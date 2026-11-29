@@ -13,6 +13,7 @@ The native **Me** tab with the few things a phone user needs, and an Advanced en
 - **Server**
     - Shows the current server URL and whether a login is saved
     - "Change server" → Connect
+    - Connect opened from Change server (or the banner's Server settings) shows the saved address, and the login switch on when a login is saved; the saved password is never shown, so leaving it empty keeps it
 - **Advanced**
     - "Open full SillyTavern" → Advanced screen
 - **About**
