@@ -29,7 +29,8 @@ interface ChatSessionRepository {
 
     /**
      * Sends [text] through SillyTavern's own send. [ChatActionResult.NotConnected]: no model is
-     * connected, nothing sent. [ChatActionResult.Failed]: refused (the session lease) or no answer.
+     * connected, nothing sent. [ChatActionResult.Failed]: refused by the session lease, nothing sent.
+     * [ChatActionResult.TimedOut]: sent, no answer in time (the message may be in the chat).
      */
     suspend fun send(text: String): ChatActionResult
 

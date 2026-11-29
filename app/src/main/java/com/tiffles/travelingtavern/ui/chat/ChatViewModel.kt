@@ -267,7 +267,9 @@ class ChatViewModel @Inject constructor(
         replyStart = ReplyStart.Send(text)
         viewModelScope.launch {
             val result = chat.send(text)
-            if (result is ChatActionResult.Done) return@launch
+            // Done, or sent with no answer in time (the message may be in the chat): the field
+            // stays empty and nothing new shows.
+            if (result is ChatActionResult.Done || result == ChatActionResult.TimedOut) return@launch
             // Not connected, or refused by the session lease: nothing was sent, so the text comes
             // back (only into an empty field). Never sent again by the app.
             replyStart = null
@@ -333,7 +335,8 @@ class ChatViewModel @Inject constructor(
                     chat.reloadChat()
                 }
                 ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
-                ChatActionResult.Busy, ChatActionResult.Failed -> _events.tryEmit(ChatEvent.ActionFailed)
+                ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
+                    _events.tryEmit(ChatEvent.ActionFailed)
             }
         }
     }
@@ -385,7 +388,8 @@ class ChatViewModel @Inject constructor(
                     chat.reloadChat()
                 }
                 ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
-                ChatActionResult.Busy, ChatActionResult.Failed -> _events.tryEmit(ChatEvent.ActionFailed)
+                ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
+                    _events.tryEmit(ChatEvent.ActionFailed)
             }
         }
     }

@@ -106,8 +106,12 @@ class ChatSessionRepositoryImplTest {
     }
 
     @Test
-    fun `no answer in time is a failure`() = runTest {
-        assertEquals(ChatActionResult.Failed, repository.runAction(tappedMessage(), MessageAction.Hide))
+    fun `no answer in time is a timeout, not a refusal`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi") } returns true
+        coEvery { client.messageAction(any(), any(), any(), any()) } returns true
+
+        assertEquals(ChatActionResult.TimedOut, repository.send("Hi"))
+        assertEquals(ChatActionResult.TimedOut, repository.runAction(tappedMessage(), MessageAction.Hide))
     }
 
     @Test

@@ -34,7 +34,7 @@ class FakeChatSessionRepository : ChatSessionRepository {
         return actionResult
     }
 
-    /** What [send] answers; anything but Done means nothing reached the page (not in [sent]). */
+    /** What [send] answers; Done and TimedOut reached the page (in [sent]), anything else didn't. */
     var sendResult: ChatActionResult = ChatActionResult.Done()
 
     /** Every [send] call, sent or not. */
@@ -51,7 +51,7 @@ class FakeChatSessionRepository : ChatSessionRepository {
     override suspend fun send(text: String): ChatActionResult {
         sendCalls++
         if (sendSuspends) sendGate.await()
-        if (sendResult is ChatActionResult.Done) sent += text
+        if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
         return sendResult
     }
 

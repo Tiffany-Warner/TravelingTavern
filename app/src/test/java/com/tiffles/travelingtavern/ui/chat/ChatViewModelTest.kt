@@ -327,6 +327,22 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a send with no answer in time leaves the field empty and shows nothing`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.TimedOut
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        assertEquals("", viewModel.input)
+        assertTrue(events.isEmpty())
+        assertEquals(1, chat.sendCalls)
+        // It may have been sent: a notice afterwards still treats the message as saved.
+        assertEquals(ReplyNotStartedNotice.MessageSaved("Good morning!"), noticeShown())
+    }
+
+    @Test
     fun `a send with no model connected keeps the text, says so and never sends it again`() = runTest {
         openReadyChat()
         val events = collectEvents()
