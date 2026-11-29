@@ -1,4 +1,4 @@
-# Phase 1.11 — API Connections (`0.1.23`)
+# Phase 1.11 — API Connections
 
 ## Overview
 
@@ -149,7 +149,7 @@ On the **test install** only; any real key is added by the user:
 - Connection profiles: create, select, save current settings, rename, delete; delete always confirms. Rename and delete repeat SillyTavern's own steps in the bridge (no command exists); no clicking through hidden popups
 - Test Message yes (a user tap); Authorize no
 - N3's snackbar gets API connections as its action
-- Version `0.1.23`, after 1.8 (the Me row) and 1.10
+- Version: the next free `0.1.x` when it starts (`0.1.22` and `0.1.23` went to the latest-message fixes), after 1.8 (the Me row) and 1.10
 - **Extension E10** (the lease presses SillyTavern's Connect once after a takeover reload) stays through 1.0.0 and is revisited later; with the Auto-connect switch here it only matters when Auto-connect is off. The extension README now says what it does
 
 ## References

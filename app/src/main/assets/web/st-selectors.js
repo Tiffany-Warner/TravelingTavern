@@ -366,7 +366,7 @@
         //                                         message markup restyled as cards
         //   .mes_reasoning_summary, .mes_reasoning_header, .mes_reasoning_arrow, .mes_reasoning_actions,
         //   .mes_reasoning                        reasoning bar (kept, can't open), its arrow, actions, text
-        //   .swipe_right, .swipe_left, .swipes-counter   swipe arrows and counter
+        //   .swipe_right, .swipe_left, .swipes-counter   swipe arrows and counter (.swipeRightBlock wraps the right arrow and counter)
         //   .mes_edit_buttons, .mes_edit_done, .mes_edit_cancel   inline editor buttons
         //   .mes[is_user="true"], .mes[is_system="true"]   user / hidden messages
         //   #bg1                                  SillyTavern's chat background (inline background-image)

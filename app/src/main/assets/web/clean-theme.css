@@ -38,6 +38,7 @@
      #tt-typing               the "…" card while a reply hasn't appeared yet
      #tt-scroll-newest        scroll-to-newest button; .tt-visible when scrolled up
      #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
+     .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
@@ -299,31 +300,96 @@ body.tt-clean.tt-has-bg #chat .tt-latest-action {
     color: rgba(255, 255, 255, 0.8);
 }
 
-/* ---- Regenerate and Continue on their own line right under the name and swipe counter, on the
-   message's side: 20px icons in 48dp targets, secondary color. The name line is 48px tall (the
-   arrows' targets; hidden arrows keep their box), so the row moves up 8px and each icon sits at the
-   top of its target. The arrows and counter stack above the row, so where the targets overlap a tap
-   goes to the arrow. Hidden outside clean mode, while the message is hidden from the AI or open in
-   the editor (SillyTavern fires no event for either; bridge.js removes the row while generating). */
+/* ---- The latest message: one action line right under its card (Regenerate / Continue on the
+   left, SillyTavern's own swipe arrows and counter on the right, moved by CSS only), then the
+   name on its own line. The arrows get fixed 48px columns, so a hidden arrow keeps its slot and the
+   counter never moves: .swipeRightBlock becomes display: contents to put its arrow and counter on
+   the grid. The message shrinks to its card (at most 85%), so the swipes end at the card's right
+   edge. Your own message last: no swipes, only Regenerate at the right edge. Regenerate and Continue
+   are 20px icons in 48dp targets, secondary color; hidden outside clean mode, while the message is
+   hidden from the AI or open in the editor (SillyTavern fires no event for either; bridge.js
+   removes the row while generating). */
+
+body.tt-clean #chat .mes.last_mes {
+    grid-template-columns: auto 1fr 48px minmax(40px, max-content) 48px;
+}
+
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]) {
+    width: fit-content;
+    max-width: 85%;
+}
+
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]) .mes_block {
+    max-width: 100%;
+}
+
+body.tt-clean #chat .mes.last_mes .swipeRightBlock {
+    display: contents !important;
+}
+
+body.tt-clean #chat .mes.last_mes .swipe_left {
+    grid-row: 2;
+    grid-column: 3;
+}
+
+body.tt-clean #chat .mes.last_mes .swipes-counter {
+    grid-row: 2;
+    grid-column: 4;
+    justify-self: center;
+    align-self: center;
+}
+
+body.tt-clean #chat .mes.last_mes .swipe_right {
+    grid-row: 2;
+    grid-column: 5;
+}
+
+/* Full strength, like the icons and the name: SillyTavern dims the arrows (0.3) and the counter
+   (0.3, 0.7 on the last reply), which is hard to read on a dark background. Arrows it hides keep
+   their own `opacity: 0 !important`. */
+body.tt-clean #chat .mes.last_mes :is(.swipe_left, .swipe_right, .swipes-counter) {
+    opacity: 1;
+}
+
+/* The action line is drawn 6px higher (over the card's bottom padding), the name 16px higher:
+   about 8px from the card to the icons and from the icons to the name. */
+body.tt-clean #chat .mes.last_mes :is(#tt-latest-actions, .swipe_left, .swipes-counter, .swipe_right) {
+    transform: translateY(-6px);
+    z-index: 1;
+}
+
+body.tt-clean #chat .mes.last_mes[is_user="true"] :is(.swipe_left, .swipe_right, .swipes-counter) {
+    display: none !important;
+}
+
+/* The name on its own line under the action line; it lets taps through to the icons it overlaps.
+   Pulled up only while the action line has something in it: the character's always holds the
+   arrows (hidden ones keep their box), yours only the Regenerate icon. */
+body.tt-clean #chat .mes.last_mes::after {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+
+body.tt-clean #chat .mes.last_mes:not([is_user="true"])::after,
+body.tt-clean #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-latest-actions):not(:has(#curEditTextarea))::after {
+    margin-top: -16px;
+}
 
 #tt-latest-actions {
     display: none;
 }
 
-body.tt-clean #chat #tt-latest-actions {
+body.tt-clean #chat .mes.last_mes #tt-latest-actions {
     display: flex;
-    grid-row: 3;
-    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-column: 1;
     justify-self: start;
-    margin-top: -8px;
 }
 
-body.tt-clean #chat .swipe_left,
-body.tt-clean #chat .swipeRightBlock {
-    z-index: 1;
-}
-
-body.tt-clean #chat .mes[is_user="true"] #tt-latest-actions {
+body.tt-clean #chat .mes.last_mes[is_user="true"] #tt-latest-actions {
+    grid-column: 1 / -1;
     justify-self: end;
 }
 
@@ -334,7 +400,7 @@ body.tt-clean #chat .mes:has(#curEditTextarea) #tt-latest-actions {
 
 body.tt-clean #chat .tt-latest-action {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
     width: 48px;
     height: 48px;
