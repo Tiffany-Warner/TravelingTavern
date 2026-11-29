@@ -35,5 +35,8 @@ sealed interface ChatActionResult {
     /** A reply is generating; only Copy runs meanwhile. */
     data object Busy : ChatActionResult
 
+    /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
+    data object NotConnected : ChatActionResult
+
     data object Failed : ChatActionResult
 }

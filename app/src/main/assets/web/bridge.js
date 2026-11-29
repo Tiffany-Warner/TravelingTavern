@@ -1248,6 +1248,14 @@
         return { outcome: outcome, connected: await connected };
     }
 
+    /**
+     * `chatResult` error for a command that would generate while no model is connected: SillyTavern's
+     * `Generate` returns early then, silently, leaving the text in its own textarea (1.7 spec Notes).
+     */
+    const NOT_CONNECTED = 'notConnected';
+    /** Message actions that start a generation. */
+    const GENERATING_ACTIONS = ['regenerate', 'continue'];
+
     function postChatResult(requestId, ok, error, extra) {
         const payload = { requestId: requestId, ok: ok };
         if (error) payload.error = error;
@@ -1420,6 +1428,8 @@
                 postChatResult(requestId, false, 'stale');
             } else if (generating) {
                 postChatResult(requestId, false, 'busy');
+            } else if (!isModelConnected(ctx)) {
+                postChatResult(requestId, false, NOT_CONNECTED);
             } else {
                 try {
                     clickElement(C.options.regenerate);
@@ -1446,6 +1456,8 @@
                 postChatResult(requestId, false, 'stale');
             } else if (generating && action !== 'copy') {
                 postChatResult(requestId, false, 'busy');
+            } else if (GENERATING_ACTIONS.indexOf(action) >= 0 && !isModelConnected(ctx)) {
+                postChatResult(requestId, false, NOT_CONNECTED);
             } else {
                 Promise.resolve()
                     .then(function () { return run(ctx, id); })
@@ -1458,17 +1470,37 @@
             }
         },
 
-        /** Sends [text] through SillyTavern's own send (a `/command` runs as if typed there). */
-        sendMessage: function (text) {
+        /**
+         * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
+         * answers `chatResult` tagged [requestId]: ok once sent, `notConnected` (before touching the
+         * textarea) when no model is connected, `failed` without the textarea. A `/command` skips the
+         * connection check, as in SillyTavern, which runs commands before checking.
+         */
+        sendMessage: function (requestId, text) {
+            const message = String(text);
             const input = document.querySelector(S.dom.sendTextarea);
-            if (!input) return;
-            setInputText(input, String(text));
-            clickElement(S.dom.sendButton);
+            if (!message.trim().startsWith('/') && !isModelConnected(context())) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+            } else if (!input) {
+                postChatResult(requestId, false, 'failed');
+            } else {
+                setInputText(input, message);
+                clickElement(S.dom.sendButton);
+                postChatResult(requestId, true);
+            }
         },
 
-        /** SillyTavern's impersonate; the text arrives as `impersonateReady`. */
-        impersonate: function () {
+        /**
+         * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
+         * when no model is connected); the text arrives as `impersonateReady`.
+         */
+        impersonate: function (requestId) {
+            if (!isModelConnected(context())) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+                return;
+            }
             clickElement(C.options.impersonate);
+            postChatResult(requestId, true);
         },
 
         /**

@@ -317,13 +317,84 @@ class ChatViewModelTest {
     @Test
     fun `a send refused by the session lease puts the text back`() = runTest {
         openReadyChat()
-        chat.sendAccepted = false
+        chat.sendResult = ChatActionResult.Failed
 
         viewModel.onInputChange("Good morning!")
         viewModel.onSend()
 
         assertEquals(emptyList<String>(), chat.sent)
         assertEquals("Good morning!", viewModel.input)
+    }
+
+    @Test
+    fun `a send with no model connected keeps the text, says so and never sends it again`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.NotConnected
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected), events)
+        assertEquals(1, chat.sendCalls)
+        assertTrue(chat.sent.isEmpty())
+        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
+    }
+
+    @Test
+    fun `a not-connected send never puts the text over new typing`() = runTest {
+        openReadyChat()
+        chat.sendResult = ChatActionResult.NotConnected
+        chat.sendSuspends = true
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        viewModel.onInputChange("Something else")
+        chat.releaseSend()
+
+        assertEquals("Something else", viewModel.input)
+    }
+
+    @Test
+    fun `Write for me with no model connected says so`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.impersonateResult = ChatActionResult.NotConnected
+
+        viewModel.onWriteForMe()
+
+        assertEquals(1, chat.impersonateCalls)
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected), events)
+    }
+
+    @Test
+    fun `Regenerate and Continue with no model connected say so, without retrying`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.actionResult = ChatActionResult.NotConnected
+
+        chat.messageTaps.emit(tappedMessage())
+        viewModel.onMessageAction(MessageAction.Regenerate)
+        chat.messageTaps.emit(tappedMessage())
+        viewModel.onMessageAction(MessageAction.Continue)
+
+        assertEquals(listOf(MessageAction.Regenerate, MessageAction.Continue), chat.actions.map { it.second })
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected, ChatEvent.NotConnected), events)
+    }
+
+    @Test
+    fun `the snackbar's Regenerate with no model connected says so and keeps the put-back text`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        sendThatCouldNotStart("Good morning!")
+        chat.regenerateReplyResult = ChatActionResult.NotConnected
+
+        viewModel.onRegenerateReply()
+
+        assertEquals(1, chat.regenerateReplyCalls)
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected), events)
     }
 
     @Test
@@ -550,7 +621,7 @@ class ChatViewModelTest {
     @Test
     fun `a refused send leaves nothing to put back later`() = runTest {
         openReadyChat()
-        chat.sendAccepted = false
+        chat.sendResult = ChatActionResult.Failed
         viewModel.onInputChange("Good morning!")
         viewModel.onSend()
 

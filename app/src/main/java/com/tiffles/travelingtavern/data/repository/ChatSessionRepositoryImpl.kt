@@ -40,14 +40,14 @@ class ChatSessionRepositoryImpl @Inject constructor(
             client.messageAction(requestId, message.messageId, message.sendDate, action.wireName())
         }
 
-    override suspend fun send(text: String): Boolean = client.sendMessage(text)
+    override suspend fun send(text: String): ChatActionResult =
+        request(ACTION_TIMEOUT_MS) { requestId -> client.sendMessage(requestId, text) }
 
     override suspend fun regenerateReply(): ChatActionResult =
         request(ACTION_TIMEOUT_MS) { requestId -> client.regenerateReply(requestId) }
 
-    override suspend fun impersonate() {
-        client.impersonate()
-    }
+    override suspend fun impersonate(): ChatActionResult =
+        request(ACTION_TIMEOUT_MS) { requestId -> client.impersonate(requestId) }
 
     override suspend fun stop() {
         client.stopGeneration()
@@ -82,6 +82,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         ok -> ChatActionResult.Done(text)
         error == ERROR_STALE -> ChatActionResult.Stale
         error == ERROR_BUSY -> ChatActionResult.Busy
+        error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
 
@@ -101,6 +102,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         const val NEW_CHAT_TIMEOUT_MS = 15_000L
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */
         fun MessageAction.wireName(): String = when (this) {

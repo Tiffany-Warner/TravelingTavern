@@ -183,6 +183,8 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_message_changed))
                 ChatEvent.ActionFailed ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_action_failed))
+                ChatEvent.NotConnected ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_connected))
             }
         }
     }

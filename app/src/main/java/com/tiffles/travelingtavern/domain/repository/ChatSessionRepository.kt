@@ -27,8 +27,11 @@ interface ChatSessionRepository {
     /** Runs [action] on [message], unless it changed meanwhile ([ChatActionResult.Stale]). */
     suspend fun runAction(message: TappedMessage, action: MessageAction): ChatActionResult
 
-    /** Sends [text] through SillyTavern's own send. False: refused (the session lease), nothing sent. */
-    suspend fun send(text: String): Boolean
+    /**
+     * Sends [text] through SillyTavern's own send. [ChatActionResult.NotConnected]: no model is
+     * connected, nothing sent. [ChatActionResult.Failed]: refused (the session lease) or no answer.
+     */
+    suspend fun send(text: String): ChatActionResult
 
     /**
      * A reply to the user's message that's last in the chat, with SillyTavern's own regenerate
@@ -36,7 +39,8 @@ interface ChatSessionRepository {
      */
     suspend fun regenerateReply(): ChatActionResult
 
-    suspend fun impersonate()
+    /** SillyTavern's impersonate (Write for me); its text arrives on [impersonations]. */
+    suspend fun impersonate(): ChatActionResult
 
     suspend fun stop()
 

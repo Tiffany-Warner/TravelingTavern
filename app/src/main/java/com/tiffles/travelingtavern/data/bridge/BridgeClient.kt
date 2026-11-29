@@ -84,11 +84,12 @@ class BridgeClient @Inject constructor(
     /** SillyTavern's regenerate for the user's message last in the chat (A7), answered by `chatResult` tagged [requestId]. */
     suspend fun regenerateReply(requestId: String) = run(BridgeScript.call("regenerateReply", JsonPrimitive(requestId)))
 
-    /** Sends [text] through SillyTavern's own send. */
-    suspend fun sendMessage(text: String) = run(BridgeScript.call("sendMessage", JsonPrimitive(text)))
+    /** Sends [text] through SillyTavern's own send, answered by `chatResult` tagged [requestId]. */
+    suspend fun sendMessage(requestId: String, text: String) =
+        run(BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text)))
 
-    /** SillyTavern's impersonate; its text arrives as `impersonateReady`. */
-    suspend fun impersonate() = run(BridgeScript.call("impersonate"))
+    /** SillyTavern's impersonate, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
+    suspend fun impersonate(requestId: String) = run(BridgeScript.call("impersonate", JsonPrimitive(requestId)))
 
     suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
 

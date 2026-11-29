@@ -54,7 +54,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to a chat command ([requestId]). [error] is `stale`, `busy` or `failed`;
+     * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `notConnected` or `failed`;
      * [text] is set by the copy action.
      */
     @Serializable
