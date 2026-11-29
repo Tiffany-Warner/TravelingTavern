@@ -38,6 +38,7 @@
      #tt-typing               the "…" card while a reply hasn't appeared yet
      #tt-scroll-newest        scroll-to-newest button; .tt-visible when scrolled up
      #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
+     .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
 
@@ -351,8 +352,8 @@ body.tt-clean #chat .mes.last_mes :is(.swipe_left, .swipe_right, .swipes-counter
     opacity: 1;
 }
 
-/* The action line is drawn 6px higher (over the card's bottom padding), the name 16px higher:
-   about 8px from the card to the icons and from the icons to the name. */
+/* The action line is drawn 6px higher (over the card's bottom padding): about 8px from the card
+   to the icons. */
 body.tt-clean #chat .mes.last_mes :is(#tt-latest-actions, .swipe_left, .swipes-counter, .swipe_right) {
     transform: translateY(-6px);
     z-index: 1;
@@ -362,19 +363,49 @@ body.tt-clean #chat .mes.last_mes[is_user="true"] :is(.swipe_left, .swipe_right,
     display: none !important;
 }
 
-/* The name on its own line under the action line; it lets taps through to the icons it overlaps.
-   Pulled up only while the action line has something in it: the character's always holds the
-   arrows (hidden ones keep their box), yours only the Regenerate icon. */
-body.tt-clean #chat .mes.last_mes::after {
-    grid-row: 3;
-    grid-column: 1 / -1;
-    overflow-wrap: anywhere;
-    pointer-events: none;
+/* The name on its own line under the action line: a real element (.tt-latest-name, added by
+   bridge.js) instead of the ::after name, because a pseudo-element isn't a tap target and Chrome's
+   touch adjustment moved taps on it to Regenerate / Continue. A tap on it opens the sheet. It never
+   overlaps the icons' or arrows' targets: it moves up only as far as the action line does (6px), to
+   the targets' bottom edge, with no top padding (about 14px from the icons to the name). Moved up
+   only while the action line has something in it: the character's always holds the arrows (hidden
+   ones keep their box), yours only the Regenerate icon. */
+.tt-latest-name {
+    display: none;
 }
 
-body.tt-clean #chat .mes.last_mes:not([is_user="true"])::after,
-body.tt-clean #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-latest-actions):not(:has(#curEditTextarea))::after {
-    margin-top: -16px;
+body.tt-clean #chat .mes.last_mes:has(.tt-latest-name)::after {
+    display: none;
+}
+
+body.tt-clean #chat .mes.last_mes .tt-latest-name {
+    display: block;
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 4px 4px 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--tt-on-surface-variant);
+    overflow-wrap: anywhere;
+}
+
+body.tt-clean #chat .mes.last_mes[is_user="true"] .tt-latest-name {
+    justify-self: end;
+}
+
+body.tt-clean #chat .mes.last_mes[is_system="true"] .tt-latest-name::after {
+    content: " · hidden from AI";
+}
+
+body.tt-clean.tt-has-bg #chat .mes.last_mes .tt-latest-name {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]) .tt-latest-name,
+body.tt-clean #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-latest-actions):not(:has(#curEditTextarea)) .tt-latest-name {
+    margin-top: -6px;
+    padding-top: 0;
 }
 
 #tt-latest-actions {

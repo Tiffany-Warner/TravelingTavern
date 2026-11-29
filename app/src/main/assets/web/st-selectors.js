@@ -127,6 +127,8 @@
             message: '.mes',
             messageIdAttr: 'mesid',
             isUserAttr: 'is_user',
+            /** The sender's name on a message element (what clean mode shows under the card). */
+            nameAttr: 'ch_name',
             /** Present on a message while SillyTavern's inline editor is open in it. */
             editTextarea: '#curEditTextarea',
             /** Shown (inline display: flex) exactly while SillyTavern is generating. */
