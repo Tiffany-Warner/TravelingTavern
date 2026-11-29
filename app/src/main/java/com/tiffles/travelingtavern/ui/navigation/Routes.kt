@@ -23,6 +23,7 @@ object Routes {
     object FullScreen {
         const val CONNECT = "connect"
         const val ADVANCED = "advanced"
+        const val LICENSES = "licenses"
 
         /**
          * One character's chat; [ARG_CHAT_FILE] (SillyTavern's chat file name without `.jsonl`)

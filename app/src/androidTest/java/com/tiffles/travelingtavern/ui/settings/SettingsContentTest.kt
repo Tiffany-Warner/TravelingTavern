@@ -41,6 +41,7 @@ class SettingsContentTest {
     private var personas = 0
     private var changeServer = 0
     private var advanced = 0
+    private var licenses = 0
 
     private fun show(
         protection: DesktopProtection?,
@@ -61,6 +62,7 @@ class SettingsContentTest {
                     onOpenPersonas = { personas++ },
                     onChangeServer = { changeServer++ },
                     onOpenAdvanced = { advanced++ },
+                    onOpenLicenses = { licenses++ },
                     onInstall = { installs++ },
                     onUpdate = { updates++ },
                     onGetAppUpdate = { appUpdates++ },
@@ -125,6 +127,14 @@ class SettingsContentTest {
         show(row(ExtensionState.Installed))
 
         composeRule.onNodeWithText(VERSION).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun licensesRowOpensLicenses() {
+        show(row(ExtensionState.Installed))
+
+        composeRule.onNodeWithText(string(R.string.settings_licenses)).performScrollTo().performClick()
+        assertEquals(1, licenses)
     }
 
     private fun row(state: ExtensionState, untested: Boolean = false, stVersion: String? = "1.19.1") =

@@ -23,6 +23,7 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 - **About**
     - App version
     - Open-source licenses → screen that starts with the app's own license (AGPL-3.0-only, no warranty, link to the source on GitHub), then each third-party notice, including the Aegis wrapper's ISC license in full
+    - Built (slice 4): `ui/licenses/`, a full-screen destination; each entry has Show license (full text from `res/raw`). The app's section shows "Copyright (C) 2026 TravelingTavern contributors" above the no-warranty notice. Entries: the bundled `session-lease.js` (AGPL-3.0-only), Aegis (ISC), Inter (OFL 1.1), Protocol Buffers inside DataStore and Tink (BSD-3-Clause), the Public Suffix List inside OkHttp (MPL 2.0), and one entry for every runtime library under Apache 2.0 (decision 15)
 
 ### Advanced (`ui/advanced/AdvancedScreen.kt`)
 
@@ -62,6 +63,10 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 12. (Implementation) Clean mode isn't switched by `AdvancedViewModel` on enter / exit: the app shell derives it from the current destination (`pageChromeFor`: off only on Advanced) and the shared WebView applies it. So it comes back however Advanced is left (arrow, gesture, Back under the scrim), a fast re-open can't race an old exit, a process restore into Advanced turns it off again, and a fresh start always has it on (it isn't saved)
 13. (Implementation) The banner is marked seen when it first shows, but stays for that whole visit until dismissed
 14. `PlaceholderScreen` is unused since Advanced is built; kept until the user decides (files aren't deleted without asking)
+15. (Implementation) Licenses: every runtime library (AndroidX, Kotlin / kotlinx, JetBrains Compose, Dagger / Hilt, OkHttp / Okio, Coil, Tink, Gson, Guava, Accompanist, Error Prone, JSR 305, javax / Jakarta Inject, JSpecify) was checked to be Apache 2.0 from its POM, so they share one entry and one license text. Code that libraries copy into their own jars has its own entries (reviewer): protobuf-lite inside DataStore and Tink (BSD-3-Clause, text from protobuf's LICENSE) and the Public Suffix List inside OkHttp (MPL 2.0, OkHttp's own NOTICE). Check the jars too, not only the POMs. The texts are copied, not retyped: AGPL from the repo's `LICENSE`, OFL from `licenses/Inter-OFL.txt`, Apache 2.0 from the AndroidX jars, ISC from `TavernWebChromeClient.kt`'s header. Keep the list in step when a runtime dependency is added. Copyright line: "Copyright (C) 2026 TravelingTavern contributors" (user, 2026-11-29), so the screen has every Appropriate Legal Notice of AGPL section 0
+16. Known limit (user, 2026-11-29: later): with TalkBack, the revealed page (Chat, Advanced) is read before the top bar's Back, because the WebView comes before the screens in the shell
+17. `PlaceholderScreen` deleted in slice 4 (user), replacing decision 14
+18. (Implementation) Licenses has no ViewModel: static content, no state beyond Show / Hide (`rememberSaveable`); a license text is read on IO only when shown
 
 ## References
 

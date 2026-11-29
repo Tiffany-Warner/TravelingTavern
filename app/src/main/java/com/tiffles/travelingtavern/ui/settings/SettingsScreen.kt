@@ -1,10 +1,6 @@
 package com.tiffles.travelingtavern.ui.settings
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
-import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
@@ -32,6 +27,7 @@ import com.tiffles.travelingtavern.ui.settings.components.DesktopProtectionRow
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.settings.components.SettingsSectionHeader
 import com.tiffles.travelingtavern.ui.protection.components.ExtensionDialogs
+import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -43,6 +39,7 @@ fun SettingsScreen(
     onOpenPersonas: () -> Unit,
     onChangeServer: () -> Unit,
     onOpenAdvanced: () -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -53,9 +50,10 @@ fun SettingsScreen(
         onOpenPersonas = onOpenPersonas,
         onChangeServer = onChangeServer,
         onOpenAdvanced = onOpenAdvanced,
+        onOpenLicenses = onOpenLicenses,
         onInstall = viewModel::install,
         onUpdate = viewModel::update,
-        onGetAppUpdate = { context.openAppReleases() },
+        onGetAppUpdate = { context.openInBrowser(ProjectLinks.APP_RELEASES_URL) },
         onConfirm = viewModel::confirm,
         onUpdateInstead = viewModel::updateInstead,
         onDismissDialog = viewModel::dismissDialog,
@@ -71,6 +69,7 @@ fun SettingsContent(
     onOpenPersonas: () -> Unit,
     onChangeServer: () -> Unit,
     onOpenAdvanced: () -> Unit,
+    onOpenLicenses: () -> Unit,
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
     onGetAppUpdate: () -> Unit,
@@ -113,6 +112,7 @@ fun SettingsContent(
             )
             SettingsSectionHeader(stringResource(R.string.settings_about))
             SettingsRow(title = stringResource(R.string.settings_version), supporting = uiState.appVersion)
+            SettingsRow(title = stringResource(R.string.settings_licenses), onClick = onOpenLicenses)
         }
     }
     uiState.dialog?.let {
@@ -131,15 +131,6 @@ private fun ServerSection(serverUrl: String?, hasLogin: Boolean, onChangeServer:
     SettingsRow(title = stringResource(R.string.settings_change_server), onClick = onChangeServer)
 }
 
-/** The app's GitHub Releases page (none before 1.0.0) in the browser. */
-private fun Context.openAppReleases() {
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, ProjectLinks.APP_RELEASES_URL.toUri()))
-    } catch (e: ActivityNotFoundException) {
-        Log.w("SettingsScreen", "No app to open the releases page", e)
-    }
-}
-
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -155,6 +146,7 @@ private fun SettingsContentPreview() {
             onOpenPersonas = {},
             onChangeServer = {},
             onOpenAdvanced = {},
+            onOpenLicenses = {},
             onInstall = {},
             onUpdate = {},
             onGetAppUpdate = {},

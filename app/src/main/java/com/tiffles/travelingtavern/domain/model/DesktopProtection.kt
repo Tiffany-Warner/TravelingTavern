@@ -57,6 +57,9 @@ object ProjectLinks {
     /** The extension's folder in SillyTavern (E11 Names), the name the update call takes. */
     const val EXTENSION_FOLDER = "TravelingTavern-Extension"
 
+    /** The app's source code (AGPL-3.0-only), linked from the licenses screen (1.8). */
+    const val APP_SOURCE_URL = "https://github.com/Tiffany-Warner/TravelingTavern"
+
     /** Where app releases are published (none before 1.0.0). */
     const val APP_RELEASES_URL = "https://github.com/Tiffany-Warner/TravelingTavern/releases"
 

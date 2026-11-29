@@ -53,6 +53,7 @@ import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.components.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.lease.LeaseGuard
+import com.tiffles.travelingtavern.ui.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
@@ -63,8 +64,8 @@ import com.tiffles.travelingtavern.ui.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
- * destinations (Connect, Chat, Advanced, lorebook detail and entry, Personas and the persona
- * editor) that hide the bar. The bar also hides while
+ * destinations (Connect, Chat, Advanced, Licenses, lorebook detail and entry, Personas and the
+ * persona editor) that hide the bar. The bar also hides while
  * the keyboard is open.
  *
  * The one SillyTavern WebView lives here, behind everything, attached for the whole session
@@ -263,7 +264,8 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // From Me no chat is showing, so picking a persona locks no chat (1.8).
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
                 onChangeServer = onOpenServerSettings,
-                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) }
+                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
+                onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )
         }
     }
@@ -297,6 +299,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
     }
     // Not covering either: below its top bar, Advanced shows the full page (clean mode off).
     composable(Routes.FullScreen.ADVANCED) { AdvancedScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     lorebookDestinations(navController)
     personaDestinations(navController)
 }

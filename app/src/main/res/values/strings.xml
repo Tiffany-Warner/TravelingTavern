@@ -46,6 +46,19 @@
     <string name="settings_open_full_detail">Presets, extensions and everything else</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
+    <string name="settings_licenses">Open-source licenses</string>
+
+    <string name="licenses_title">Open-source licenses</string>
+    <string name="licenses_back">Back</string>
+    <string name="licenses_app_license">GNU Affero General Public License v3.0 only (AGPL-3.0-only)</string>
+    <string name="licenses_app_copyright">Copyright (C) 2026 TravelingTavern contributors</string>
+    <string name="licenses_app_notice">TravelingTavern is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3 only, as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the license for details.</string>
+    <string name="licenses_source">Source code on GitHub</string>
+    <string name="licenses_show">Show license</string>
+    <string name="licenses_hide">Hide license</string>
+    <string name="licenses_show_for">Show the license for %1$s</string>
+    <string name="licenses_hide_for">Hide the license for %1$s</string>
+    <string name="licenses_third_party">Third-party notices</string>
 
     <string name="banner_unreachable">Can\'t reach your server</string>
     <string name="banner_auth_failed">Login failed</string>

@@ -4,7 +4,7 @@
 
 ## Status
 
-**In progress: slices 1–3 of 5 done** (Advanced: the parked-scrim Back check on the device is still open). Spec: `context/specs/phase1-8-settings-advanced-spec.md`. Slices are committed and pushed to `feature/me-tab` after the reviewer approves; no merge into `dev`.
+**In progress: slices 1–4 of 5 done.** Slice 5 starts with the parked-scrim Back check on Advanced, done with the user; if the takeover doesn't reach the emulator, find out why first (no-lockout rule). Spec: `context/specs/phase1-8-settings-advanced-spec.md`. Slices are committed and pushed to `feature/me-tab` after the reviewer approves; no merge into `dev`.
 
 Next version numbers: 1.10 and 1.11 each take the next free number when they start (`0.1.25` on).
 
@@ -13,7 +13,7 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 1. [x] Me layout: Personas, Server (address, login saved), Desktop protection, Advanced, About (version); "Me" only in `tab_settings`, Settings in code names
 2. [x] Change server: Connect shows the saved address and username, login switch on; empty password keeps the saved one on the same server
 3. [x] Advanced: full SillyTavern under a back / "Full SillyTavern" bar, clean mode off and back on (also after a kill or restart), first-visit banner, never traps you while parked
-4. [ ] Licenses: AGPL-3.0-only notice first, then the third-party notices; `ui-guidelines.md` full-screen list
+4. [x] Licenses: AGPL-3.0-only notice first, then the third-party notices; `ui-guidelines.md` full-screen list
 5. [ ] Final emulator pass, spec checklist, history entry; README: remove the Speech Recognition row from the SillyTavern extensions table (keyboard voice typing now, Android speech-to-text for voice notes; user, 2026-11-29)
 
 ## Decisions while building
@@ -32,4 +32,6 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 12. Decision 9 changed (user): a changed username needs the password again, like a changed address
 13. Clean mode follows the current destination (`pageChromeFor`), not Advanced's enter / exit; nothing is saved, so a fresh start always has it on and a process restore into Advanced turns it off again
 14. Advanced's banner: marked seen on first show, stays for that visit until dismissed (×)
-15. Known limit: one page re-layout (short blank) on opening and leaving Advanced. Found while checking, not fixed (older than 1.8): `#chat` has a hairline black border in clean mode
+15. Known limit: one page re-layout (short blank) on opening and leaving Advanced. Found while checking, not fixed (older than 1.8): `#chat` has a hairline black border in clean mode. **Its own fix after 1.8** (user, 2026-11-29)
+16. Licenses: hand-kept list in `ui/licenses/OpenSourceNotices.kt`; runtime libraries are Apache 2.0 (POMs) and share one entry, plus protobuf-lite inside DataStore and Tink (BSD-3) and the Public Suffix List inside OkHttp (MPL 2.0), found in the jars; license texts copied into `res/raw`, not retyped. Copyright line "Copyright (C) 2026 TravelingTavern contributors" (user). No ViewModel (static). `PlaceholderScreen.kt` deleted (user)
+17. Known limit (user: later): TalkBack reads the revealed page before the top bar's Back on Chat and Advanced
