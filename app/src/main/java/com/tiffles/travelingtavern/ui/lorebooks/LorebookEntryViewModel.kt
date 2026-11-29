@@ -76,8 +76,10 @@ class LorebookEntryViewModel @Inject constructor(
     /** One-shot: saved or deleted; leave the screen. */
     val done: SharedFlow<Unit> = _done.asSharedFlow()
 
-    private val _actionFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val actionFailed: SharedFlow<Unit> = _actionFailed.asSharedFlow()
+    private val _actionFailed = MutableSharedFlow<LorebookFailure>(extraBufferCapacity = 1)
+
+    /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time (B2). */
+    val actionFailed: SharedFlow<LorebookFailure> = _actionFailed.asSharedFlow()
 
     init {
         if (uid != null) load(uid)
@@ -99,7 +101,7 @@ class LorebookEntryViewModel @Inject constructor(
         viewModelScope.launch {
             saveEntry(lorebook, state.form.toEntry())
                 .onSuccess { _done.emit(Unit) }
-                .onFailure { fail() }
+                .onFailure { fail(it) }
         }
     }
 
@@ -110,13 +112,13 @@ class LorebookEntryViewModel @Inject constructor(
         viewModelScope.launch {
             deleteEntry(lorebook, uid)
                 .onSuccess { _done.emit(Unit) }
-                .onFailure { fail() }
+                .onFailure { fail(it) }
         }
     }
 
-    private suspend fun fail() {
+    private suspend fun fail(error: Throwable) {
         _uiState.update { if (it is LorebookEntryUiState.Editing) it.copy(isWorking = false) else it }
-        _actionFailed.emit(Unit)
+        _actionFailed.emit((error as? LorebookException)?.failure ?: LorebookFailure.Failed)
     }
 
     private fun load(uid: Int) {

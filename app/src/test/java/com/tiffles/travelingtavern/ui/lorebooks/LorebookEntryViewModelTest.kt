@@ -57,9 +57,9 @@ class LorebookEntryViewModelTest {
 
     private val LorebookEntryViewModel.editing get() = uiState.value as LorebookEntryUiState.Editing
 
-    private fun TestScope.events(vm: LorebookEntryViewModel): Pair<MutableList<Unit>, MutableList<Unit>> {
+    private fun TestScope.events(vm: LorebookEntryViewModel): Pair<MutableList<Unit>, MutableList<LorebookFailure>> {
         val done = mutableListOf<Unit>()
-        val failed = mutableListOf<Unit>()
+        val failed = mutableListOf<LorebookFailure>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.done.collect { done += it } }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.actionFailed.collect { failed += it } }
         return done to failed
@@ -115,6 +115,21 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
+    fun `a new entry that may have saved reports it, without leaving (B2)`() = runTest(dispatcher) {
+        val vm = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+        val (done, failed) = events(vm)
+        advanceUntilIdle()
+
+        repository.failure = LorebookFailure.MaybeSaved
+        vm.save()
+        advanceUntilIdle()
+
+        assertTrue(done.isEmpty())
+        assertEquals(listOf(LorebookFailure.MaybeSaved), failed)
+        assertEquals(false, vm.editing.isWorking)
+    }
+
+    @Test
     fun `delete removes it and leaves, a failure stays and reports`() = runTest(dispatcher) {
         val vm = viewModel(4)
         val (done, failed) = events(vm)
@@ -123,7 +138,7 @@ class LorebookEntryViewModelTest {
         repository.failure = LorebookFailure.Failed
         vm.delete()
         advanceUntilIdle()
-        assertEquals(1, failed.size)
+        assertEquals(listOf(LorebookFailure.Failed), failed)
         assertEquals(false, vm.editing.isWorking)
 
         repository.failure = null

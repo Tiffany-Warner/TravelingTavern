@@ -15,7 +15,13 @@ enum class LorebookFailure {
     NameTaken,
 
     /** SillyTavern reported an error, or didn't answer in time. */
-    Failed
+    Failed,
+
+    /**
+     * A create (lorebook or new entry) got no answer in time: SillyTavern may still have saved it,
+     * so a retry could make a second one (review B2).
+     */
+    MaybeSaved
 }
 
 /** Carries a [LorebookFailure] inside a [Result]. */

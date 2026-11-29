@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -58,13 +59,14 @@ fun LorebookEntryScreen(onBack: () -> Unit, viewModel: LorebookEntryViewModel = 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val failedMessage = stringResource(R.string.lorebook_action_failed)
+    val maybeSavedMessage = stringResource(R.string.create_maybe_saved)
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
     LaunchedEffect(viewModel) {
-        viewModel.actionFailed.collect {
+        viewModel.actionFailed.collect { failure ->
             deleteSheetOpen = false
-            snackbar.showSnackbar(failedMessage)
+            snackbar.showSnackbar(if (failure == LorebookFailure.MaybeSaved) maybeSavedMessage else failedMessage)
         }
     }
 

@@ -4,7 +4,7 @@ Review fixes 2026-11-27 — `0.1.21` (branch `fix/review-2026-11-27`)
 
 ## Status
 
-**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
+**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install; B2 done (unit tests).** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
 
 Still open from the session lease (`0.1.20`, Order step 6): privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first).
 
@@ -15,7 +15,8 @@ Bugs:
 - [x] N3 — send with no model connected: `sendMessage` answers `chatResult` with `notConnected` before touching the textarea; the app keeps the typed text and shows a "Not connected to a model" snackbar (no action). Same for Write for me, Regenerate, Continue. Messages starting with `/` skip the check (SillyTavern runs slash commands before its connection check). Never sends or retries by itself
 - [x] N4 — persona carries over between chats: SillyTavern's own rule when a chat has no lock and no Default is set (unchanged); the Personas screen now suggests setting a Default. Switching between chats locked to different personas switches correctly (verified). No `saveMetadata()` change (user decision 2026-11-28): a lock picked less than about 1 s before leaving may not be saved, a known limit in the 1.9 spec
 - [x] B1 — "chat is visible" becomes a counter (`AtomicInteger`), so an old Chat screen's `onCleared` can't hide a new one
-- [ ] B2 — a create that saves after the 10 s timeout must be safe to retry (new lorebook entry, persona, lorebook); timeouts stay
+- [x] B2 — a create that saves after the timeout must be safe to retry (new lorebook entry, persona, lorebook); timeouts stay. Chosen: no answer in time says "This may have saved. Check before trying again." (`MaybeSaved`) instead of a plain failure; a refusal before sending or an error from SillyTavern still says it didn't work. Not re-reading the list: an entry or persona has no key that proves it's the one just sent (titles and names may repeat), and the late save can land after the re-read
+    - Device check skipped (user decision 2026-11-28): forcing a real timeout means holding SillyTavern's save request open past the timeout through DevTools and creating a throwaway lorebook; the unit tests cover the timeout and refusal paths
 - [ ] B3 — `deleteLorebook` unlinks the lorebook from characters only after SillyTavern's delete succeeds (SillyTavern's own Delete unlinks first; noted in the 1.6b spec)
 - [ ] B4 — `openChat` and `refresh` stop ending their wait on unrelated bridge errors
 - [ ] B5 — `selectById` removes its `CHAT_CHANGED` listener and rejects after a bound

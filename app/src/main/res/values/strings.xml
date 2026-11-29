@@ -116,6 +116,7 @@
     <string name="lorebooks_name">Name</string>
     <string name="lorebooks_name_taken">A lorebook with this name already exists</string>
     <string name="lorebooks_create_failed">Couldn\'t create the lorebook. Try again.</string>
+    <string name="create_maybe_saved">This may have saved. Check before trying again.</string>
     <string name="lorebooks_create_action">Create</string>
 
     <string name="lorebook_global">On for every chat</string>

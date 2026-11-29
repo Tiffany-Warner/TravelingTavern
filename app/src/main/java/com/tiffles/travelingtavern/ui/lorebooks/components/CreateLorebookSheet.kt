@@ -67,7 +67,7 @@ private fun CreateLorebookForm(
             onValueChange = onNameChange,
             label = { Text(stringResource(R.string.lorebooks_name)) },
             singleLine = true,
-            isError = state.check == LorebookNameCheck.Taken || state.failed,
+            isError = state.check == LorebookNameCheck.Taken || state.failed || state.maybeSaved,
             supportingText = createMessage(state)?.let { message -> { Text(message) } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onCreate() }),
@@ -87,6 +87,7 @@ private fun CreateLorebookForm(
 private fun createMessage(state: CreateLorebookState): String? = when {
     state.check == LorebookNameCheck.Taken -> stringResource(R.string.lorebooks_name_taken)
     state.failed -> stringResource(R.string.lorebooks_create_failed)
+    state.maybeSaved -> stringResource(R.string.create_maybe_saved)
     else -> null
 }
 

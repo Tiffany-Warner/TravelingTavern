@@ -102,6 +102,30 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `a create with no answer in time may have saved (B2)`() = runTest {
+        coEvery { client.createLorebook(any(), any()) } returns true
+        coEvery { client.saveLorebookEntry(any(), any(), any()) } returns true
+
+        val lorebook = async { repository.create("Eldoria") }
+        val newEntry = async { repository.saveEntry("Eldoria", entry(uid = null)) }
+        val existingEntry = async { repository.saveEntry("Eldoria", entry(uid = 3)) }
+        advanceTimeBy(LorebookRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+
+        assertEquals(LorebookFailure.MaybeSaved, failureOf(lorebook.await()))
+        assertEquals(LorebookFailure.MaybeSaved, failureOf(newEntry.await()))
+        assertEquals(LorebookFailure.Failed, failureOf(existingEntry.await()))
+    }
+
+    @Test
+    fun `a create refused before sending is a plain failure`() = runTest {
+        coEvery { client.createLorebook(any(), any()) } returns false
+        coEvery { client.saveLorebookEntry(any(), any(), any()) } returns false
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.create("Eldoria")))
+        assertEquals(LorebookFailure.Failed, failureOf(repository.saveEntry("Eldoria", entry(uid = null))))
+    }
+
+    @Test
     fun `saving an entry returns its uid and announces the change`() = runTest {
         val changed = mutableListOf<String>()
         backgroundScope.launch { repository.entriesChanged.collect { changed += it } }

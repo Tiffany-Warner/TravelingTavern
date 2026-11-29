@@ -14,7 +14,10 @@ enum class PersonaFailure {
     PictureUnreadable,
 
     /** SillyTavern reported an error, or didn't answer in time. */
-    Failed
+    Failed,
+
+    /** A create got no answer in time: SillyTavern may still have saved it, so a retry could make a second one (review B2). */
+    MaybeSaved
 }
 
 /** Carries a [PersonaFailure] inside a [Result]. */
