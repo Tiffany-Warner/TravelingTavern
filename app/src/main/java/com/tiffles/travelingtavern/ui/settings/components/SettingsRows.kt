@@ -16,7 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** A section title on the Me tab, in the secondary color (no accent: it isn't an action). */
+/** A section title on the Settings tab, in the secondary color (no accent: it isn't an action). */
 @Composable
 fun SettingsSectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(

@@ -31,7 +31,7 @@ import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Me tab (1.8): Personas, Server, Desktop protection (A8), Advanced and About. The tab's
+ * The Settings tab (1.8): Personas, Server, Desktop protection (A8), Advanced and About. The tab's
  * label lives only in `R.string.tab_settings`, so renaming the tab is a one-string change.
  */
 @Composable
@@ -61,7 +61,7 @@ fun SettingsScreen(
     )
 }
 
-/** Stateless: the Me tab's sections and, while one runs, the install / update dialog. */
+/** Stateless: the Settings tab's sections and, while one runs, the install / update dialog. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(

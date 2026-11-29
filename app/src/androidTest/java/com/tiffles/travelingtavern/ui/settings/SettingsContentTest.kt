@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Me tab in stateless content: the 1.8 rows (Personas, Server, Advanced, About) and A8's
+ * The Settings tab in stateless content: the 1.8 rows (Personas, Server, Advanced, About) and A8's
  * Desktop protection row with its install / update dialogs.
  */
 @RunWith(AndroidJUnit4::class)

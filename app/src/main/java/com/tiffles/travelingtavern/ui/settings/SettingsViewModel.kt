@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
- * The Me tab. [serverUrl]: the saved server, null when none is saved. [hasLogin]: a username is
+ * The Settings tab. [serverUrl]: the saved server, null when none is saved. [hasLogin]: a username is
  * saved (the password itself is never exposed). [protection]: the Desktop protection row (A8),
  * null while not known yet. [dialog]: the install / update flow, null while none runs or while
  * the parked scrim covers the app.
@@ -34,7 +34,7 @@ data class SettingsUiState(
     val dialog: ExtensionDialog? = null
 )
 
-/** The Me tab (1.8): personas, server, Desktop protection, Advanced, About. */
+/** The Settings tab (1.8): personas, server, Desktop protection, Advanced, About. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     serverConfig: ServerConfigRepository,

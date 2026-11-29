@@ -20,7 +20,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - Accent: warm amber (one tone, plus its container variant for selected states)
 - Status colors (error, warning) only for actual status — never decoration
 - No gradients, glows, particles, or colored card borders
-- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Me, a later nice-to-have (`project-schema.md` → Later)
+- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Settings, a later nice-to-have (`project-schema.md` → Later)
 
 ## Typography
 
@@ -36,7 +36,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 
 ## Navigation
 
-- **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Me** (Me stays last)
+- **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
 - Bottom bar is hidden on full-screen destinations: Chat, Advanced, Connect, Personas, the persona editor, API connections, Create a character, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
@@ -66,7 +66,7 @@ Where each core feature lives in the app:
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
-| Me (settings and profile) | **Me** tab — personas, API connections, server, Advanced, About. Notifications return with Phase 8; Appearance is later |
-| Choose and connect a model | Me tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
+| Settings (and profile) | **Settings** tab — personas, API connections, server, Advanced, About. Notifications return with Phase 8; Appearance is later |
+| Choose and connect a model | Settings tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
 | Choose a vibe | Chat → Vibe chip next to the Persona chip → Vibes screen (Phase 2) |
 | Connection status | Nothing when connected; a banner only when disconnected |

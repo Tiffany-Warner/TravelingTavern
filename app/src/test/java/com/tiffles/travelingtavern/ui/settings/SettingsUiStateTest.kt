@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Me tab's state: the saved server and its login (1.8), the app version, the Desktop
+ * The Settings tab's state: the saved server and its login (1.8), the app version, the Desktop
  * protection row (A8) and its install / update dialog, which hides while a scrim covers the app.
  */
 class SettingsUiStateTest {

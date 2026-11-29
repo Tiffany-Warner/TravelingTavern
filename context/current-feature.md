@@ -1,6 +1,6 @@
 # Current Feature
 
-1.8 Me tab & Advanced — `0.1.24` (branch `feature/me-tab`)
+1.8 Settings tab & Advanced — `0.1.24` (branch `feature/me-tab`)
 
 ## Status
 
@@ -10,7 +10,7 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 
 ## Slices
 
-1. [x] Me layout: Personas, Server (address, login saved), Desktop protection, Advanced, About (version); "Me" only in `tab_settings`, Settings in code names
+1. [x] Me layout: Personas, Server (address, login saved), Desktop protection, Advanced, About (version); "Me" only in `tab_settings`, Settings in code names *(Update 2026-11-29: renamed Settings)*
 2. [x] Change server: Connect shows the saved address and username, login switch on; empty password keeps the saved one on the same server
 3. [x] Advanced: full SillyTavern under a back / "Full SillyTavern" bar, clean mode off and back on (also after a kill or restart), first-visit banner, never traps you while parked
 4. [x] Licenses: AGPL-3.0-only notice first, then the third-party notices; `ui-guidelines.md` full-screen list
@@ -18,8 +18,8 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 
 ## Decisions while building
 
-1. Desktop protection (A8, session lease) stays on Me, between Server and Advanced (user, 2026-11-29)
-2. "Me" lives only in the `tab_settings` string; classes, files, routes and the package use Settings (`ui/settings/`, `SettingsScreen`, `Routes.Tab.SETTINGS`), so the tab can be renamed by changing one string (user, 2026-11-29)
+1. Desktop protection (A8, session lease) stays on Me, between Server and Advanced (user, 2026-11-29) *(Update 2026-11-29: renamed Settings)*
+2. "Me" lives only in the `tab_settings` string; classes, files, routes and the package use Settings (`ui/settings/`, `SettingsScreen`, `Routes.Tab.SETTINGS`), so the tab can be renamed by changing one string (user, 2026-11-29) *(Update 2026-11-29: renamed Settings)*
 3. The saved password is kept only when the address stays on the same server; a new address needs the password again, so the login is never sent to another machine (user, 2026-11-29)
 4. Advanced reveals the shared WebView under its own bar and gives the page the input bar's space while open: one page re-layout (a short blank) on opening and closing Advanced, a known limit (user, 2026-11-29)
 5. No API connections row in 1.8: the spec has none; 1.11 adds it
@@ -39,8 +39,9 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 
 ## History
 
-### 2026-11-29 — 1.8 Me tab & Advanced — `0.1.24`
-- Me tab: Personas, Server (address, login saved), Desktop protection, Advanced, About (version, licenses); "Me" only in `tab_settings`, Settings in code names (user). Change server shows the saved address and username; an empty password keeps the saved one only for the same server and username (user decisions 3, 9), enforced on Connect, in the connection test and in saving; the test no longer borrows the saved login from the shared OkHttp client (`SkipSavedAuth`)
+### 2026-11-29 — 1.8 Settings tab & Advanced — `0.1.24`
+- Settings tab (renamed from Me before the merge, user): Personas, Server (address, login saved), Desktop protection, Advanced, About (version, licenses); "Me" only in `tab_settings`, Settings in code names (user). Change server shows the saved address and username; an empty password keeps the saved one only for the same server and username (user decisions 3, 9), enforced on Connect, in the connection test and in saving; the test no longer borrows the saved login from the shared OkHttp client (`SkipSavedAuth`)
 - Advanced: full SillyTavern under its own bar, clean mode derived from the current screen (off only on Advanced; comes back after a kill, restart or Back under the parked scrim), first-visit banner. Known limits: one re-layout blank on opening / leaving, TalkBack reads the page before Back
 - Licenses: AGPL notice with "TravelingTavern contributors" copyright first, then six notices incl. protobuf (BSD-3) and the Public Suffix List (MPL 2.0) found inside jars; texts copied, not retyped. README drops Speech Recognition
 - Gotcha: a session holder parks only at its next write or on foreground (no polling). Not verified: the login-saved path on a device (test install has no login), Pixel 8. Found, not fixed: `#chat` hairline border (own fix later). `versionCode` 52
+19. The tab is named Settings (user, 2026-11-29): only `tab_settings` changed; dated decisions keep "Me" with an update note (spec decision 20)

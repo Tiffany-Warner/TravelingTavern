@@ -1,14 +1,14 @@
-# Phase 1.8 — Me & Advanced
+# Phase 1.8 — Settings & Advanced
 
 ## Overview
 
-The native **Me** tab with the few things a phone user needs, and an Advanced entry that shows the full, unstyled SillyTavern UI for everything else (presets, lorebooks, extensions). Tuning stays on the desktop or behind Advanced.
+The native **Settings** tab with the few things a phone user needs, and an Advanced entry that shows the full, unstyled SillyTavern UI for everything else (presets, lorebooks, extensions). Tuning stays on the desktop or behind Advanced.
 
 ## Requirements
 
-### Me (`ui/settings/SettingsScreen.kt`)
+### Settings (`ui/settings/SettingsScreen.kt`)
 
-The tab's label "Me" lives only in the `tab_settings` string; code names use Settings (decision 2).
+The tab's label "Settings" lives only in the `tab_settings` string, so a rename is a one-string change (decisions 2, 20).
 
 - **Personas**
     - "Personas" → the 1.9 Personas screen (the same list the chat's chip opens; the Chat screen isn't showing, so picking doesn't lock any chat) (`phase1-9-personas-spec.md`); no separate persona UI here
@@ -41,22 +41,22 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 
 ## Notes
 
-- Keep Me short. Anything SillyTavern already has a setting for stays in SillyTavern (reachable through Advanced)
+- Keep Settings short. Anything SillyTavern already has a setting for stays in SillyTavern (reachable through Advanced)
 - Licenses screen can be a simple hand-maintained list for now
 - AGPL section 5(d): a program with an interactive interface shows its license notice and that there is no warranty; the licenses screen covers it (decided 2026-11-22)
 - **Advanced and the session lease (checked 2026-11-21):** Advanced shows the same shared WebView page, so it is under the lease like every other screen: while this phone holds the lease its changes save to SillyTavern, and while parked the scrim covers it and nothing saves. The first-visit banner ("Changes here save to your SillyTavern, same as on desktop") still fits and needs no lease wording; the scrim explains the parked case
-- **1.0.0 scope (user decision, 2026-11-21):** no "Notify me — Coming soon" row: it returns with Phase 8, wired up. No Appearance section: it's a later nice-to-have (`project-schema.md` → Later). "Settings" is renamed **Me** everywhere, matching the tab (`ui/me/MeScreen.kt` already exists as the placeholder). *Update 2026-11-29: the label stays "Me", but code names use Settings (decision 2)*
+- **1.0.0 scope (user decision, 2026-11-21):** no "Notify me — Coming soon" row: it returns with Phase 8, wired up. No Appearance section: it's a later nice-to-have (`project-schema.md` → Later). "Settings" is renamed **Me** everywhere, matching the tab (`ui/me/MeScreen.kt` already exists as the placeholder). *Update 2026-11-29: the label stays "Me", but code names use Settings (decision 2)* *(Update 2026-11-29: renamed Settings)*
 
 ## Decisions (2026-11-29, user)
 
-1. Desktop protection (A8) stays on Me, between Server and Advanced
-2. "Me" lives only in the `tab_settings` string; the package, classes, files and routes use Settings (`ui/settings/`, `SettingsScreen`, `SettingsViewModel`, `Routes.Tab.SETTINGS` = `tab/settings`), so renaming the tab is a one-string change
+1. Desktop protection (A8) stays on Me, between Server and Advanced *(Update 2026-11-29: renamed Settings)*
+2. "Me" lives only in the `tab_settings` string; the package, classes, files and routes use Settings (`ui/settings/`, `SettingsScreen`, `SettingsViewModel`, `Routes.Tab.SETTINGS` = `tab/settings`), so renaming the tab is a one-string change *(Update 2026-11-29: renamed Settings)*
 3. Change server keeps the saved password only while the address stays on the same server; a new address needs the password again, so the login is never sent to another machine (username too: decision 9)
 4. Advanced reveals the shared WebView under its own bar and gives the page the input bar's space while open. Known limit: one page re-layout (a short blank) on opening and closing Advanced
 5. Advanced: clean mode comes back after the app is killed or restarted while Advanced is open; while another device holds the session, Back always leaves Advanced (no lockout)
 6. No API connections row in 1.8 (1.11 adds it)
 7. "Login saved" means a username is saved; the password is never shown
-8. Version `0.1.24` (`versionCode` 52) for the whole feature, built in five slices: Me layout, Change server, Advanced, Licenses, final pass
+8. Version `0.1.24` (`versionCode` 52) for the whole feature, built in five slices: Me layout, Change server, Advanced, Licenses, final pass *(Update 2026-11-29: renamed Settings)*
 9. (Implementation) Change server: saving says what happens to the stored password (`PasswordUpdate`: Keep, Replace, Clear). The data layer clears a kept password if the address or the username changed or the login was turned off, and hands the stored password to the connection test only for the saved server and username, so the same-server rule holds in one place even if a screen gets it wrong; the password never enters any UI state. A changed username needs the password typed again, the same as a changed address: Keep is never used then (changed 2026-11-29, user; it first kept the password); a stored password that can't be decrypted is dropped instead of kept
 10. (Implementation) The saved address loads after Connect opens (a few ms); if the user already typed, it never overwrites their input
 11. (Implementation, reviewer) The connection test sends exactly the login typed on Connect: its request is tagged `SkipSavedAuth`, so the shared client's `BasicAuthInterceptor` never adds the saved login. Before, a test with the login switched off could pass on the saved login, and the save then dropped it
@@ -68,13 +68,14 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 17. `PlaceholderScreen` deleted in slice 4 (user), replacing decision 14
 18. (Implementation) Licenses has no ViewModel: static content, no state beyond Show / Hide (`rememberSaveable`); a license text is read on IO only when shown
 19. (Found in slice 5) A page holding the session learns of a takeover only at its next write or when the app comes back to the foreground (`onForeground()`), by the extension's design (no polling; extension spec: "the original parks at its next write"). So an idle Advanced isn't parked right away; it is as soon as it saves or the app returns. Back under the scrim was checked that way
+20. The tab is named **Settings** (user, 2026-11-29), not Me: only the `tab_settings` string changed (decision 2 kept it to one string), and the docs say Settings tab. Dated decisions keep "Me" with an update note
 
 ## Verify on Device (2026-11-29, API 37 emulator against the test install)
 
-- [x] Me: Personas (list, no chat locked), Server (address, "No login"), Change server, Desktop protection, Advanced, About (version, licenses); Back from each, Back from Me lands on Chats; light mode, plus Me in dark
+- [x] Settings: Personas (list, no chat locked), Server (address, "No login"), Change server, Desktop protection, Advanced, About (version, licenses); Back from each, Back from Settings lands on Chats; light mode, plus Settings in dark
 - [x] Change server: saved address shown, switch off without a login; Connect unchanged saves and returns; a placeholder address with the login on shows no hint (no login saved) and Back keeps the saved server. Login-saved path (switch on, keep / retype hints): unit and Compose tests only, the test install has no login
 - [x] Advanced: full UI below the bar down to the navigation bar, first-visit banner and ×, page takes taps; arrow and system Back restore clean mode; second visit no banner; killed in the background → restored with clean off, Back → on; force-stopped → fresh start, clean on; light and dark
-- [x] Advanced while parked (another page took the session, then the app returned to the foreground): the scrim shows, Back leaves Advanced (clean on) and stays parked on Me; two more Backs → Chats → out of the app
+- [x] Advanced while parked (another page took the session, then the app returned to the foreground): the scrim shows, Back leaves Advanced (clean on) and stays parked on Settings; two more Backs → Chats → out of the app
 - [x] Licenses: AGPL notice with the copyright line first, source link, Show / Hide (35 KB AGPL text), all six notices; light and dark
 - [ ] Pixel 8 (daily phone): not used for checks
 

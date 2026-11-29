@@ -56,8 +56,8 @@ private fun BottomBarCharactersPreview() {
     }
 }
 
-@Preview(name = "Me · light", showBackground = true)
-@Preview(name = "Me · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Settings · light", showBackground = true)
+@Preview(name = "Settings · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun BottomBarSettingsPreview() {
     TravelingTavernTheme {
