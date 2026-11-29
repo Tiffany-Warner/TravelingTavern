@@ -1274,6 +1274,14 @@
 
     // -- Opening a chat (1.6 + 1.7: a specific chat file, reload when stale).
 
+    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up (review B5). */
+    const SELECT_WAIT_MS = 5000;
+
+    /**
+     * Selects character [id] through SillyTavern and resolves once its chat is the open one
+     * (CHAT_CHANGED). Rejects if that doesn't happen within SELECT_WAIT_MS, and removes its
+     * listener either way, so listeners can't pile up.
+     */
     function selectById(ctx, id) {
         return new Promise(function (resolve, reject) {
             const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
@@ -1283,15 +1291,21 @@
             }
             const events = ctx[S.context.eventSource];
             const changed = eventName(ctx, S.events.chatChanged);
-            function onChatChanged() {
-                if (currentCharacterId(context()) !== id) return;
+            let timer = null;
+            function finish(error) {
+                clearTimeout(timer);
                 events.removeListener(changed, onChatChanged);
-                resolve();
+                if (error) reject(error); else resolve();
+            }
+            function onChatChanged() {
+                if (currentCharacterId(context()) === id) finish(null);
             }
             events.on(changed, onChatChanged);
+            timer = setTimeout(function () {
+                finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
+            }, SELECT_WAIT_MS);
             Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions)).catch(function (e) {
-                events.removeListener(changed, onChatChanged);
-                reject(e);
+                finish(e || new Error('selectCharacterById failed'));
             });
         });
     }
