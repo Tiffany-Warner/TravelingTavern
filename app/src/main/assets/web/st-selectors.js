@@ -109,6 +109,15 @@
 
         /** POST { avatar_url, simple: true } → [{ file_name, file_id }] for one character. */
         characterChatsApi: '/api/characters/chats',
+        /** Field names of characterChatsApi's request and of each row it answers. */
+        characterChats: Object.freeze({
+            /** Request: the character's avatar file name. */
+            avatar: 'avatar_url',
+            /** Request: true for the short list (names only, no message counts or previews). */
+            simple: 'simple',
+            /** Row: the chat file name without `.jsonl`. */
+            chatFile: 'file_id',
+        }),
 
         /** jQuery global: SillyTavern's handlers are jQuery ones, reached with trigger('click'). */
         jQuery: 'jQuery',

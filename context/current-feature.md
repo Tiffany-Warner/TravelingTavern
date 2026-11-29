@@ -4,7 +4,7 @@ Review fixes 2026-11-27 — `0.1.21` (branch `fix/review-2026-11-27`)
 
 ## Status
 
-**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install; B2 done (unit tests); B3 done; B4 done (unit tests); B5 done.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
+**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install; B2 done (unit tests); B3 done; B4 done (unit tests); B5 and B6 done.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
 
 Still open from the session lease (`0.1.20`, Order step 6): privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first).
 
@@ -20,7 +20,7 @@ Bugs:
 - [x] B3 — `deleteLorebook` unlinks the lorebook from characters only after SillyTavern's delete succeeds (SillyTavern's own Delete unlinks first; noted in the 1.6b spec). Checked on the emulator against the test install with a throwaway lorebook linked to a character's extra lorebooks: deleted, link removed on the server; the failed-delete path isn't reproducible on a device
 - [x] B4 — `openChat` and `refresh` stop ending their wait on unrelated bridge errors: each ends only on its own command's error, told apart by the error's new optional `source` (`selectCharacter`, `recentChats`; other errors have none and still parse), else the timeout
 - [x] B5 — `selectById` removes its `CHAT_CHANGED` listener and rejects after a bound (5 s, `SELECT_WAIT_MS`). Checked on the emulator: switching characters four times opens each chat and SillyTavern's `CHAT_CHANGED` listener count stays flat; the never-changes path can't be forced on a device
-- [ ] B6 — `chatFileExists`'s SillyTavern names move into `st-selectors.js`
+- [x] B6 — `chatFileExists`'s SillyTavern names move into `st-selectors.js` (`characterChats`: `avatar_url`, `simple`, `file_id`). Checked on the emulator: opening a second chat of the same character finds the file and opens it
 
 Readability:
 - [ ] R1 — rename the inner `P = S.powerUser` in `lorebookLinks`

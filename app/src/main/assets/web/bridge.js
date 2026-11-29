@@ -1311,14 +1311,18 @@
     }
 
     async function chatFileExists(ctx, id, chatFile) {
+        const F = S.characterChats;
+        const body = {};
+        body[F.avatar] = id;
+        body[F.simple] = true;
         const response = await fetch(S.characterChatsApi, {
             method: 'POST',
             headers: ctx[S.context.getRequestHeaders](),
-            body: JSON.stringify({ avatar_url: id, simple: true }),
+            body: JSON.stringify(body),
         });
         if (!response.ok) return false;
         const files = await response.json();
-        return Array.isArray(files) && files.some(function (f) { return f && f.file_id === chatFile; });
+        return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
     }
 
     function waitUntilNotGenerating() {
