@@ -1016,10 +1016,21 @@
         }
     }
 
-    function updateBackgroundFlag() {
+    /**
+     * #bg1's background-image, or 'none'; SillyTavern's transparent placeholder counts as none.
+     * Reads the inline value SillyTavern sets first: #bg1 fades with a background-image
+     * transition, so the computed value is still the old image when the style mutation fires.
+     */
+    function chatBackgroundImage() {
         const background = document.querySelector(S.dom.background);
-        const image = background ? getComputedStyle(background).backgroundImage : 'none';
-        document.body.classList.toggle(HAS_BACKGROUND_CLASS, !!image && image !== 'none');
+        const image = background ? background.style.backgroundImage || getComputedStyle(background).backgroundImage : 'none';
+        const match = /url\(["']?(.*?)["']?\)/.exec(image || '');
+        const file = match ? match[1].split(/[?#]/)[0].split('/').pop() : '';
+        return !image || file === S.dom.transparentBackgroundFile ? 'none' : image;
+    }
+
+    function updateBackgroundFlag() {
+        document.body.classList.toggle(HAS_BACKGROUND_CLASS, chatBackgroundImage() !== 'none');
         updateBackgroundGeometry();
     }
 
@@ -1055,9 +1066,7 @@
     }
 
     function backgroundImageUrl() {
-        const background = document.querySelector(S.dom.background);
-        const image = background ? getComputedStyle(background).backgroundImage : 'none';
-        const match = /url\(["']?(.*?)["']?\)/.exec(image || '');
+        const match = /url\(["']?(.*?)["']?\)/.exec(chatBackgroundImage());
         return match ? match[1] : null;
     }
 

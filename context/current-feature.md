@@ -28,15 +28,16 @@ Next version numbers: 1.8, 1.10 and 1.11 each take the next free number when the
 4. Spacing: the action line is drawn 6px higher (over the card's bottom padding, so a tap at the card's very bottom edge can hit an icon) and the name 16px higher; the name has `pointer-events: none`
 5. On your own message the name moves up only while Regenerate shows; with an empty action line (hidden from AI, editing, generating) it stays 4px under the card like older messages
 6. Long names wrap (`overflow-wrap: anywhere`)
-7. No JavaScript change: `bridge.js` already keeps the row inside the latest `.mes`
+7. No JavaScript change for the layout: `bridge.js` already keeps the row inside the latest `.mes` (the background fix, 10, is the only `bridge.js` change)
 8. Reviewer findings: `0.1.23` was still claimed by 1.11 in the schema and its spec (now "next free number"); the character's name was checked not to slide into the card while generating, editing or hidden from AI (the left arrow's box keeps the line open); arrows and counter get `z-index: 1` so the 6px overlap with the card swipes; the icons' grid placement is scoped to `.last_mes`
 9. Swipe arrows and counter at full opacity on the latest message (SillyTavern dims them to 0.3, the counter to 0.7 on the last reply: dark gray on black; user request). Hidden arrows stay hidden (SillyTavern's `opacity: 0 !important`)
+10. SillyTavern's transparent placeholder background counts as no background (user decision, option A, own commit): its gray scrim gave 2.9:1 in light mode. The flag now reads #bg1's inline value, since the computed one lags during SillyTavern's 0.375s fade
 
 ## History
 
 ### 2026-11-29 — Latest message row redesign — `0.1.23`
 - Latest message: one action line under the card (Regenerate / Continue left, SillyTavern's ‹ counter › right, ending at the card's edge), name below; your own message: Regenerate at the right edge. CSS only (user decision "A" after testing 0.1.22 on the Pixel)
-- SillyTavern's real arrows and counter moved onto the message grid (`.swipeRightBlock` → `display: contents`), fixed 48px arrow slots so the counter never moves; the last reply's right arrow stays `display: none` because the swipe gesture's jQuery `:visible` check counts `visibility: hidden` as visible
-- Swipe arrows and counter at full opacity on the latest message (SillyTavern's 0.3 / 0.7 was hard to read on dark)
+- SillyTavern's real arrows and counter moved onto the message grid (`.swipeRightBlock` → `display: contents`), fixed 48px arrow slots so the counter never moves, at full opacity (SillyTavern's 0.3 / 0.7 was hard to read on dark); the last reply's right arrow stays `display: none` because the swipe gesture's jQuery `:visible` check counts `visibility: hidden` as visible
+- SillyTavern's transparent placeholder background (`__transparent.png`) counts as no background: light theme without a picture is off-white, no longer a gray scrim (2.9:1 → 5.0:1); the background flag also no longer lags one change behind #bg1's fade
 - Gotchas: the action line overlaps the card's bottom 6px of padding; the name is pulled up only when the action line has content
 - Verified on an emulator (API 37) against the test install: 1, 2 and 4 swipes, gesture, long name, your own message, untouched greeting, light and dark, picture background; not verified: Pixel 8. `versionCode` 51

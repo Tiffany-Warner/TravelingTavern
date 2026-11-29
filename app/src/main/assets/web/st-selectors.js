@@ -332,6 +332,11 @@
             sheld: '#sheld',
             /** SillyTavern's chat background; it sets an inline background-image when one is chosen. */
             background: '#bg1',
+            /**
+             * SillyTavern's default background (`background_settings` in `scripts/backgrounds.js`):
+             * a transparent image, so the chat shows no picture. Counts as no background.
+             */
+            transparentBackgroundFile: '__transparent.png',
         }),
 
         /**
