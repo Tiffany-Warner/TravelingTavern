@@ -862,6 +862,7 @@
     const SCROLL_BUTTON_ID = 'tt-scroll-newest';
     const LATEST_ACTIONS_ID = 'tt-latest-actions';
     const LATEST_ACTION_CLASS = 'tt-latest-action';
+    const LATEST_NAME_CLASS = 'tt-latest-name';
     /** Body class while the app's actions sheet covers the bottom of the chat. */
     const REVEAL_CLASS = 'tt-revealing';
     const REVEAL_GAP_PX = 8;
@@ -1016,10 +1017,21 @@
         }
     }
 
-    function updateBackgroundFlag() {
+    /**
+     * #bg1's background-image, or 'none'; SillyTavern's transparent placeholder counts as none.
+     * Reads the inline value SillyTavern sets first: #bg1 fades with a background-image
+     * transition, so the computed value is still the old image when the style mutation fires.
+     */
+    function chatBackgroundImage() {
         const background = document.querySelector(S.dom.background);
-        const image = background ? getComputedStyle(background).backgroundImage : 'none';
-        document.body.classList.toggle(HAS_BACKGROUND_CLASS, !!image && image !== 'none');
+        const image = background ? background.style.backgroundImage || getComputedStyle(background).backgroundImage : 'none';
+        const match = /url\(["']?(.*?)["']?\)/.exec(image || '');
+        const file = match ? match[1].split(/[?#]/)[0].split('/').pop() : '';
+        return !image || file === S.dom.transparentBackgroundFile ? 'none' : image;
+    }
+
+    function updateBackgroundFlag() {
+        document.body.classList.toggle(HAS_BACKGROUND_CLASS, chatBackgroundImage() !== 'none');
         updateBackgroundGeometry();
     }
 
@@ -1055,9 +1067,7 @@
     }
 
     function backgroundImageUrl() {
-        const background = document.querySelector(S.dom.background);
-        const image = background ? getComputedStyle(background).backgroundImage : 'none';
-        const match = /url\(["']?(.*?)["']?\)/.exec(image || '');
+        const match = /url\(["']?(.*?)["']?\)/.exec(chatBackgroundImage());
         return match ? match[1] : null;
     }
 
@@ -1181,11 +1191,35 @@
         });
     }
 
+    /**
+     * The latest message's name as a real element (clean mode only; the CSS hides the message's
+     * ::after name there). A pseudo-element isn't a tap target, so Chrome's touch adjustment moved a
+     * tap on the name to the nearest button, Regenerate or Continue just above it. This element has
+     * its own click listener, so a tap on it stays on it and bubbles to onChatClick: the sheet opens.
+     */
+    function updateLatestName(ctx) {
+        const chat = chatOf(ctx);
+        const element = chat.length && document.body.classList.contains(S.cleanClass) ? messageElement(chat.length - 1) : null;
+        let name = document.querySelector('.' + LATEST_NAME_CLASS);
+        if (!element) {
+            if (name) name.remove();
+            return;
+        }
+        if (!name) {
+            name = document.createElement('div');
+            name.className = LATEST_NAME_CLASS;
+            name.addEventListener('click', function () { /* a tap target; onChatClick handles it */ });
+        }
+        name.textContent = element.getAttribute(C.nameAttr) || '';
+        if (name.parentElement !== element || element.lastElementChild !== name) element.appendChild(name);
+    }
+
     function refreshChatDecorations() {
         const ctx = context();
         if (!ctx) return;
         markSwipeEnd(ctx);
         updateLatestActions(ctx);
+        updateLatestName(ctx);
         updateTypingCard();
         scheduleScrollButton();
     }

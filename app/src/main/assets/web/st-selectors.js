@@ -127,6 +127,8 @@
             message: '.mes',
             messageIdAttr: 'mesid',
             isUserAttr: 'is_user',
+            /** The sender's name on a message element (what clean mode shows under the card). */
+            nameAttr: 'ch_name',
             /** Present on a message while SillyTavern's inline editor is open in it. */
             editTextarea: '#curEditTextarea',
             /** Shown (inline display: flex) exactly while SillyTavern is generating. */
@@ -332,6 +334,11 @@
             sheld: '#sheld',
             /** SillyTavern's chat background; it sets an inline background-image when one is chosen. */
             background: '#bg1',
+            /**
+             * SillyTavern's default background (`background_settings` in `scripts/backgrounds.js`):
+             * a transparent image, so the chat shows no picture. Counts as no background.
+             */
+            transparentBackgroundFile: '__transparent.png',
         }),
 
         /**
@@ -366,7 +373,7 @@
         //                                         message markup restyled as cards
         //   .mes_reasoning_summary, .mes_reasoning_header, .mes_reasoning_arrow, .mes_reasoning_actions,
         //   .mes_reasoning                        reasoning bar (kept, can't open), its arrow, actions, text
-        //   .swipe_right, .swipe_left, .swipes-counter   swipe arrows and counter
+        //   .swipe_right, .swipe_left, .swipes-counter   swipe arrows and counter (.swipeRightBlock wraps the right arrow and counter)
         //   .mes_edit_buttons, .mes_edit_done, .mes_edit_cancel   inline editor buttons
         //   .mes[is_user="true"], .mes[is_system="true"]   user / hidden messages
         //   #bg1                                  SillyTavern's chat background (inline background-image)
