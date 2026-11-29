@@ -25,12 +25,11 @@ class BasicAuthInterceptor @Inject constructor(
         if (request.header(AUTHORIZATION) != null) return chain.proceed(request)
 
         // Runs on an OkHttp dispatcher thread; DataStore serves this from its cache after
-        // the first read.
-        val (baseUrl, credentials) = runBlocking { repository.baseUrl() to repository.credentials() }
-        val serverUrl = baseUrl?.toHttpUrlOrNull()
-        if (credentials == null || serverUrl == null || !request.url.isSameServer(serverUrl)) {
-            return chain.proceed(request)
-        }
+        // the first read. The host is checked first, so credentials are only decrypted for
+        // requests to the configured server.
+        val serverUrl = runBlocking { repository.baseUrl() }?.toHttpUrlOrNull()
+        if (serverUrl == null || !request.url.isSameServer(serverUrl)) return chain.proceed(request)
+        val credentials = runBlocking { repository.credentials() } ?: return chain.proceed(request)
 
         val authed = request.newBuilder()
             .header(AUTHORIZATION, Credentials.basic(credentials.username, credentials.password))
