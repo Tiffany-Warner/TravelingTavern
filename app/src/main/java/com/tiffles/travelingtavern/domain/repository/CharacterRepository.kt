@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.domain.repository
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
 
@@ -33,6 +34,13 @@ interface CharacterRepository {
      */
     suspend fun deleteChat(chat: ChatRef): Boolean
 
+    /**
+     * Creates [character] with SillyTavern's own create code (the app never writes a card), then
+     * refreshes the list from the page. Succeeds with the new character's ID (its avatar file
+     * name), or fails with a [CreateCharacterException] whose [CreateCharacterFailure] says why.
+     */
+    suspend fun createCharacter(character: NewCharacter): Result<String>
+
     /** Reloads the SillyTavern page after an error. */
     fun retry()
 
@@ -52,3 +60,20 @@ interface CharacterRepository {
      */
     fun setChatVisible(visible: Boolean)
 }
+
+/** Why creating a character failed. */
+enum class CreateCharacterFailure {
+    /** The picked picture couldn't be read; nothing was sent. */
+    PictureUnreadable,
+
+    /**
+     * Sent, but no answer in time: SillyTavern may still have created it, so a retry could make a
+     * second card (a taken name gets a new file). The list is re-read from the server.
+     */
+    MaybeSaved,
+
+    /** SillyTavern reported an error, the session lease refused it, or the page never got ready. */
+    Failed
+}
+
+class CreateCharacterException(val failure: CreateCharacterFailure) : Exception(failure.name)

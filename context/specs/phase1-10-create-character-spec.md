@@ -17,7 +17,7 @@ Phase 3 grows this same screen into the full step-by-step creator. Import (a car
 
 - Top app bar: back, title "New character"
 - **Picture** (optional): a round 96 dp avatar placeholder with an icon; tap → the system photo picker. Shows the picked picture; tap again to change it, or remove it. Without a picture SillyTavern uses its default avatar
-- **Name** (required), single line
+- **Name** (required), single line. When the name has characters SillyTavern removes (Notes: `sanitize-filename`), a small hint under it: "Will be saved as: <cleaned name>". It never blocks Save; a name that cleans to nothing keeps Save disabled (decision 3)
 - **Description**, multi-line
 - **First message**, multi-line: what the character says when the chat opens
 - **Save** at the bottom above the keyboard: the screen's one filled button, enabled when the name has a character SillyTavern keeps (Notes: `sanitize-filename`) and nothing is saving or generating
@@ -28,9 +28,9 @@ Phase 3 grows this same screen into the full step-by-step creator. Import (a car
 
 ### Saving
 
-- Save sends one bridge command, `createCharacter(requestId, fields)`, answered by `characterResult { requestId, ok, avatar?, error? }`, with the 10 s action timeout lorebooks use (`ACTION_TIMEOUT_MS`). A timeout or an unreachable server is a failure (the inline error above)
+- Save sends one bridge command, `createCharacter(requestId, fields)`, answered by `characterResult { requestId, ok, avatar?, error? }`, with a 20 s timeout, as long as persona actions (`CREATE_CHARACTER_TIMEOUT_MS`; `/char-create` uploads the picture as a second request, decision 1). A timeout or an unreachable server is a failure (the inline error above; sent but unanswered is `MaybeSaved`, its wording open, decision 6)
 - `bridge.js` calls SillyTavern's own `/char-create` callback directly, as 1.9 does for personas (`SlashCommandParser.commands['char-create'].callback(args, '')`, not through the parser, so `{{char}}`, quotes and pipes in a field are kept as typed): `name`, `description`, `firstMessage`, `avatar` (the picture as a `data:image/…` URL), `avatarPromptResize=false` (no crop popup), `select=false`. It returns the new avatar key (`<file name>.png`); an empty string means it failed
-- **Picture:** shrunk and cropped on the phone before sending: center crop to 2:3 and scaled to 512 × 768 px (SillyTavern's own avatar size, `AVATAR_WIDTH` / `AVATAR_HEIGHT`), as a JPEG. SillyTavern stores an uploaded picture at its own size when no crop is given, so the phone does the crop. Reuses 1.9's `PictureEncoder`, with a new shape **(verify the card PNG looks right in SillyTavern's own character list and grid)**
+- **Picture:** shrunk and cropped on the phone before sending: center crop to 2:3 and scaled to 512 × 768 px (SillyTavern's own avatar size, `AVATAR_WIDTH` / `AVATAR_HEIGHT`), as a JPEG. SillyTavern stores an uploaded picture at its own size when no crop is given, so the phone does the crop. Reuses 1.9's `PictureEncoder`, with a new shape (`PictureShape.Card`, crop math in `CardCrop`; personas use `PictureShape.Original`) **(verify the card PNG looks right in SillyTavern's own character list and grid)**
 - After success: Characters refreshes with `requestCharacters(fromServer = false)` (`/char-create` already called `getCharacters()`, so the page's list is current), then the app opens the new character's chat through the existing Chat route (`openChat(avatar, chatFile = null)`). SillyTavern starts the chat with the first message as the greeting, as it does for any character without a chat **(verify)**. Back from that chat goes to Characters, not to the create screen (the create screen is popped)
 - **Not while a reply generates:** SillyTavern's own Create button refuses while generating ("Cannot create characters while generating"); `/char-create` doesn't check. Save is disabled while `generating` is true
 - The command goes through `BridgeClient.run()`, so the session lease's pre-check applies (it writes)
@@ -46,7 +46,8 @@ Phase 3 grows this same screen into the full step-by-step creator. Import (a car
 
 **Unit**
 
-- ViewModel: Save enabled only with a usable name, not while saving or generating; success → refresh (not from the server), then navigate to the chat with the avatar key; failure, timeout or unreachable → the same inline error, inputs kept; discard dialog only when something is typed
+- Repository: success → `requestCharacters(fromServer = false)` and the avatar key; picture unreadable, SillyTavern error, refused by the session lease, page never ready → `Failed` / `PictureUnreadable`; sent but unanswered in 20 s → `MaybeSaved` and the list re-read from the server (decisions 4, 6)
+- ViewModel: Save enabled only with a usable name, not while saving or generating; success → navigate to the chat with the avatar key; failure, timeout or unreachable → the inline error, inputs kept; discard dialog only when something is typed
 - Name check: empty, spaces only, only characters `sanitize-filename` removes → not usable
 - `characterResult` parsing (ok, failed, missing fields, unknown fields)
 
@@ -62,7 +63,21 @@ On the **test install** (throwaway characters):
 - A name with `?` or `:`: SillyTavern saves it without them (Notes); decide whether the app shows that before saving
 - Save disabled while a reply generates; parked (session lease): refused with the scrim
 
+## Decisions while building
+
+1. Timeout 20 s, like persona actions, not lorebooks' 10 s: `/char-create` uploads the picture as a second request (user, 2026-11-29)
+2. The Create / Import sheet (`AddCharacterSheet.kt`) and the strings only it uses are deleted (user, 2026-11-29)
+3. Names with characters SillyTavern removes: a hint under Name, "Will be saved as: <cleaned name>", no block; a name that cleans to nothing keeps Save disabled (user, 2026-11-29)
+4. Slice 1: the repository refreshes Characters itself after a successful create (`requestCharacters(fromServer = false)`), as `deleteChat` re-reads its lists; the screen only navigates. Every failure (picture unreadable, SillyTavern error or empty avatar key, refused by the session lease, timeout) is one `CreateCharacterException`, logged with the reason only
+5. Slice 1: `bridge.js` sends `description` and `firstMessage` as empty strings when missing (the callback would otherwise store `undefined`) and leaves `avatar` out without a picture, so SillyTavern uses its default avatar
+6. Slice 1 (reviewer): a create that was sent but got no answer in 20 s fails as `MaybeSaved`, apart from a page that never got ready or a refusal (`Failed`): SillyTavern may still have created the card, and a retry would make a second one (a taken name gets a new file). The list is then re-read from the server, so a late card still shows. What the screen says for it is decided in slice 2 (open question to the user)
+7. Known limit: a picture upload that fails inside `/char-create` isn't detected (SillyTavern returns the key anyway); the card keeps SillyTavern's default avatar. Checked on the device in slice 3
+
 ## Notes
+
+### Slice 1 check (2026-11-29, SillyTavern 1.19.1 source on the test install)
+
+- `createCharacterCallback` reads `args.name`, `args.description`, `args.firstMessage`, `args.avatar`, `args.avatarPromptResize`, `args.select` (names in `st-selectors.js` → `characterCreate`). It trims the name before posting (`ch_name: name.trim()`) and returns `''` on any failure (with a red toast). A picture upload that fails without the resize prompt is silent: the character is still created and the key returned, with SillyTavern's default avatar
 
 ### Investigation (2026-11-21, SillyTavern 1.19.1 source on the test install)
 

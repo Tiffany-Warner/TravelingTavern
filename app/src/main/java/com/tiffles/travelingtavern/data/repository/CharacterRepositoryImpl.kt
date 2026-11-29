@@ -3,17 +3,24 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.bridge.CommandOrigin
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -32,6 +39,7 @@ class CharacterRepositoryImpl @Inject constructor(
     private val client: BridgeClient,
     private val holder: WebViewHolder,
     foreground: AppForegroundTracker,
+    private val pictures: PictureEncoder,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -85,6 +93,58 @@ class CharacterRepositoryImpl @Inject constructor(
         refresh()
         return true
     }
+
+    /**
+     * Capped at [CREATE_CHARACTER_TIMEOUT_MS] including the wait for the page. `/char-create`
+     * already re-read SillyTavern's list, so the refresh after a success doesn't go to the server.
+     */
+    override suspend fun createCharacter(character: NewCharacter): Result<String> {
+        val picture = character.pictureUri?.let { uri ->
+            pictures.encode(uri, PictureShape.Card)
+                ?: return createFailure(CreateCharacterFailure.PictureUnreadable, "picture unreadable")
+        }
+        val input = CharacterInput(
+            name = character.name,
+            description = character.description,
+            firstMessage = character.firstMessage,
+            picture = picture
+        )
+        var sent = false
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(CREATE_CHARACTER_TIMEOUT_MS) {
+            bridge.isReady.first { it }
+            val send = suspend { client.createCharacter(requestId, input).also { sent = it } }
+            BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
+        } ?: BridgeReply.TimedOut
+        return when (reply) {
+            BridgeReply.TimedOut -> onCreateTimedOut(sent)
+            is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
+        }
+    }
+
+    /** Sent but unanswered: the card may still arrive, so the list is re-read from the server. */
+    private suspend fun onCreateTimedOut(sent: Boolean): Result<String> {
+        if (!sent) return createFailure(CreateCharacterFailure.Failed, "page never got ready")
+        client.requestCharacters(fromServer = true)
+        return createFailure(CreateCharacterFailure.MaybeSaved, "no answer in time")
+    }
+
+    /** [answer] null: the session lease refused the command, so nothing was sent. */
+    private suspend fun onCreateAnswered(answer: BridgeMessage.CharacterResult?): Result<String> {
+        if (answer == null) return createFailure(CreateCharacterFailure.Failed, "refused by the session lease")
+        val avatar = answer.avatar?.takeIf { answer.ok && it.isNotEmpty() }
+            ?: return createFailure(CreateCharacterFailure.Failed, "SillyTavern said ${answer.error ?: "no avatar"}")
+        client.requestCharacters(fromServer = false)
+        return Result.success(avatar)
+    }
+
+    private fun createFailure(failure: CreateCharacterFailure, reason: String): Result<String> {
+        Log.w(TAG, "Create character failed: $reason")
+        return Result.failure(CreateCharacterException(failure))
+    }
+
+    private fun BridgeMessage.isCharacterResult(requestId: String) =
+        this is BridgeMessage.CharacterResult && this.requestId == requestId
 
     /**
      * The wait for `chatOpened` is capped at [OPEN_CHAT_TIMEOUT_MS] from the moment the chat
@@ -146,5 +206,8 @@ class CharacterRepositoryImpl @Inject constructor(
         private const val SOURCE_SELECT_CHARACTER = "selectCharacter"
         private const val SOURCE_RECENT_CHATS = "recentChats"
         const val DELETE_CHAT_TIMEOUT_MS = 10_000L
+
+        /** As long as persona actions: `/char-create` uploads the picture as a second request. */
+        const val CREATE_CHARACTER_TIMEOUT_MS = 20_000L
     }
 }

@@ -3,8 +3,11 @@ package com.tiffles.travelingtavern.domain
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
@@ -47,6 +50,21 @@ class FakeCharacterRepository : CharacterRepository {
         deletedChats += chat
         deleteGate?.await()
         return deleteSucceeds
+    }
+
+    val createdCharacters = mutableListOf<NewCharacter>()
+
+    /** The avatar key [createCharacter] answers with, or null to fail with [createFailure]. */
+    var createdAvatar: String? = "New.png"
+    var createFailure = CreateCharacterFailure.Failed
+
+    /** When set, [createCharacter] suspends until it completes. */
+    var createGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun createCharacter(character: NewCharacter): Result<String> {
+        createdCharacters += character
+        createGate?.await()
+        return createdAvatar?.let { Result.success(it) } ?: Result.failure(CreateCharacterException(createFailure))
     }
 
     override fun retry() {

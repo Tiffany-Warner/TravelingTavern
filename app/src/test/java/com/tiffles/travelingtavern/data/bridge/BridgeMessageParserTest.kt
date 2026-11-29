@@ -253,6 +253,29 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `character results, ok and failed`() {
+        assertEquals(
+            BridgeMessage.CharacterResult(requestId = "ch1", ok = true, avatar = "Ash.png"),
+            parse("""{"v":1,"type":"characterResult","requestId":"ch1","ok":true,"avatar":"Ash.png"}""")
+        )
+        assertEquals(
+            BridgeMessage.CharacterResult(requestId = "ch2", ok = false, error = "failed"),
+            parse("""{"v":1,"type":"characterResult","requestId":"ch2","ok":false,"error":"failed"}""")
+        )
+    }
+
+    @Test
+    fun `character results ignore unknown fields and drop missing required ones`() {
+        assertEquals(
+            BridgeMessage.CharacterResult(requestId = "ch3", ok = true),
+            parse("""{"v":1,"type":"characterResult","requestId":"ch3","ok":true,"extra":42}""")
+        )
+        assertNull(parse("""{"v":1,"type":"characterResult","ok":true,"avatar":"Ash.png"}"""))
+        assertNull(parse("""{"v":1,"type":"characterResult","requestId":"ch4"}"""))
+        assertNull(parse("""{"v":1,"type":"characterResult","requestId":"ch5","ok":"yes"}"""))
+    }
+
+    @Test
     fun `malformed persona messages are dropped`() {
         assertNull(parse("""{"v":1,"type":"personas"}"""))
         assertNull(parse("""{"v":1,"type":"personas","items":[{"name":"No id"}]}"""))

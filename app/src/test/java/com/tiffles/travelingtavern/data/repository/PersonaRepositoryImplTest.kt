@@ -37,7 +37,7 @@ class PersonaRepositoryImplTest {
         bridge,
         client,
         mockk<WebViewHolder>(relaxed = true),
-        PictureEncoder { uri -> encodedPictures[uri] }
+        PictureEncoder { uri, _ -> encodedPictures[uri] }
     )
 
     @Before
