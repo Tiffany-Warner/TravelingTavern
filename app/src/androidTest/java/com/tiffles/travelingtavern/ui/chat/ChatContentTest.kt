@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.ModelBanner
 import com.tiffles.travelingtavern.domain.model.Persona
 import com.tiffles.travelingtavern.domain.model.TappedMessage
+import com.tiffles.travelingtavern.domain.usecase.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -71,17 +72,11 @@ class ChatContentTest {
         senderName = if (isUser) "User" else "Bob",
         isUser = isUser,
         isLatest = isLatest,
-        isHidden = false,
-        canRegenerate = isLatest,
-        canContinue = isLatest && !isUser
+        isHidden = false
     )
 
     private fun sheet(message: TappedMessage, enabled: (MessageAction) -> Boolean = { true }): MessageSheet {
-        val list = buildList {
-            if (message.canRegenerate) add(MessageAction.Regenerate)
-            if (message.canContinue) add(MessageAction.Continue)
-            addAll(listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete))
-        }
+        val list = GetMessageActionsUseCase()(message)
         return MessageSheet(message, list, list.filter(enabled).toSet())
     }
 
@@ -117,19 +112,28 @@ class ChatContentTest {
     // -- Message actions
 
     @Test
-    fun latestCharacterMessageShowsRegenerateAndContinue() {
+    fun latestCharacterMessageSheetHasNoRegenerateOrContinue() {
         show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false, isLatest = true))))
-        composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.chat_action_continue)).assertIsDisplayed()
+        assertNoRegenerateOrContinue()
         composeRule.onNodeWithText("Sent by Bob").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_action_branch)).performClick()
         assertEquals(listOf(MessageAction.Branch), actionsRun)
     }
 
     @Test
-    fun latestUserMessageShowsRegenerateButNotContinue() {
+    fun userAndOlderMessageSheetsHaveNoRegenerateOrContinue() {
         show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = true, isLatest = true))))
-        composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertIsDisplayed()
+        assertNoRegenerateOrContinue()
+        composeRule.onNodeWithText(string(R.string.chat_action_copy)).assertIsDisplayed()
+
+        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false, isLatest = false))))
+        composeRule.waitForIdle()
+        assertNoRegenerateOrContinue()
+        composeRule.onNodeWithText(string(R.string.chat_action_copy)).assertIsDisplayed()
+    }
+
+    private fun assertNoRegenerateOrContinue() {
+        composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.chat_action_continue)).assertDoesNotExist()
     }
 

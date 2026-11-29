@@ -286,7 +286,7 @@ class BridgeMessageParserTest {
         assertEquals(
             BridgeMessage.MessageTapped(
                 messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina", isUser = false,
-                isLatest = true, isHidden = false, canRegenerate = true, canContinue = true
+                isLatest = true, isHidden = false
             ),
             parse(
                 """{"v":1,"type":"messageTapped","messageId":4,"sendDate":"2026-11-19T15:04:00.000Z","name":"Seraphina",
@@ -299,6 +299,28 @@ class BridgeMessageParserTest {
         )
         assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x","isUser":true,"isLatest":false}"""))
         assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x","isUser":true,"isLatest":false}"""))
+    }
+
+    @Test
+    fun `latest action tapped is parsed for regenerate and continue`() {
+        assertEquals(
+            BridgeMessage.LatestActionTapped(messageId = 7, sendDate = "2026-11-29T10:00:00.000Z", action = "regenerate"),
+            parse("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"2026-11-29T10:00:00.000Z","action":"regenerate"}""")
+        )
+        assertEquals(
+            BridgeMessage.LatestActionTapped(messageId = 0, sendDate = "", action = "continue"),
+            parse("""{"v":1,"type":"latestActionTapped","messageId":0,"sendDate":"","action":"continue"}""")
+        )
+    }
+
+    @Test
+    fun `latest action tapped with an unknown action or missing fields is dropped`() {
+        assertNull(parse("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"x","action":"delete"}"""))
+        assertNull(parse("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"x","action":"Regenerate"}"""))
+        assertNull(parse("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"x"}"""))
+        assertNull(parse("""{"v":1,"type":"latestActionTapped","sendDate":"x","action":"continue"}"""))
+        assertNull(parse("""{"v":1,"type":"latestActionTapped","messageId":7,"action":"continue"}"""))
+        assertNull(parse("""{"v":1,"type":"latestActionTapped","messageId":"seven","sendDate":"x","action":"continue"}"""))
     }
 
     @Test

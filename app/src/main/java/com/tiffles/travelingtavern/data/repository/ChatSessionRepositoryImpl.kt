@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.model.TappedMessage
@@ -13,6 +14,7 @@ import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import javax.inject.Inject
@@ -30,15 +32,18 @@ class ChatSessionRepositoryImpl @Inject constructor(
     override val messageTaps: Flow<TappedMessage> =
         bridge.messages.filterIsInstance<BridgeMessage.MessageTapped>().map { it.toDomain() }
 
+    override val latestActionTaps: Flow<LatestActionTap> =
+        bridge.messages.filterIsInstance<BridgeMessage.LatestActionTapped>().mapNotNull { it.toDomain() }
+
     override val impersonations: Flow<String> =
         bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().map { it.text }
 
     override val chatChanges: Flow<OpenChat> =
         bridge.messages.filterIsInstance<BridgeMessage.ChatChanged>().map { OpenChat(it.characterId, it.chatFile) }
 
-    override suspend fun runAction(message: TappedMessage, action: MessageAction): ChatActionResult =
+    override suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult =
         request(ACTION_TIMEOUT_MS) { requestId ->
-            client.messageAction(requestId, message.messageId, message.sendDate, action.wireName())
+            client.messageAction(requestId, messageId, sendDate, action.wireName())
         }
 
     override suspend fun send(text: String): ChatActionResult =
@@ -102,10 +107,18 @@ class ChatSessionRepositoryImpl @Inject constructor(
         senderName = name,
         isUser = isUser,
         isLatest = isLatest,
-        isHidden = isHidden,
-        canRegenerate = canRegenerate,
-        canContinue = canContinue
+        isHidden = isHidden
     )
+
+    /** The parser lets only the two wire names through. */
+    private fun BridgeMessage.LatestActionTapped.toDomain(): LatestActionTap? {
+        val action = when (action) {
+            BridgeMessage.LatestActionTapped.REGENERATE -> MessageAction.Regenerate
+            BridgeMessage.LatestActionTapped.CONTINUE -> MessageAction.Continue
+            else -> return null
+        }
+        return LatestActionTap(messageId, sendDate, action)
+    }
 
     internal companion object {
         const val ACTION_TIMEOUT_MS = 10_000L

@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.tappedMessage
 import io.mockk.coEvery
@@ -14,6 +15,9 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,7 +58,7 @@ class ChatSessionRepositoryImplTest {
     fun `an action sends the message's index, date and wire name, and matches its own answer`() = runTest {
         answerActions(""""ok":true,"text":"Hello"""")
 
-        val result = repository.runAction(tappedMessage(id = 4), MessageAction.Copy)
+        val result = repository.runAction(4, tappedMessage(id = 4).sendDate, MessageAction.Copy)
 
         assertEquals(ChatActionResult.Done("Hello"), result)
         coVerify { client.messageAction(any(), 4, tappedMessage(id = 4).sendDate, "copy") }
@@ -63,13 +67,13 @@ class ChatSessionRepositoryImplTest {
     @Test
     fun `stale and busy answers are told apart from failures`() = runTest {
         answerActions(""""ok":false,"error":"stale"""")
-        assertEquals(ChatActionResult.Stale, repository.runAction(tappedMessage(), MessageAction.Delete))
+        assertEquals(ChatActionResult.Stale, repository.runAction(3, tappedMessage().sendDate, MessageAction.Delete))
 
         answerActions(""""ok":false,"error":"busy"""")
-        assertEquals(ChatActionResult.Busy, repository.runAction(tappedMessage(), MessageAction.Edit))
+        assertEquals(ChatActionResult.Busy, repository.runAction(3, tappedMessage().sendDate, MessageAction.Edit))
 
         answerActions(""""ok":false,"error":"failed"""")
-        assertEquals(ChatActionResult.Failed, repository.runAction(tappedMessage(), MessageAction.Branch))
+        assertEquals(ChatActionResult.Failed, repository.runAction(3, tappedMessage().sendDate, MessageAction.Branch))
     }
 
     @Test
@@ -111,7 +115,7 @@ class ChatSessionRepositoryImplTest {
         coEvery { client.messageAction(any(), any(), any(), any()) } returns true
 
         assertEquals(ChatActionResult.TimedOut, repository.send("Hi"))
-        assertEquals(ChatActionResult.TimedOut, repository.runAction(tappedMessage(), MessageAction.Hide))
+        assertEquals(ChatActionResult.TimedOut, repository.runAction(3, tappedMessage().sendDate, MessageAction.Hide))
     }
 
     @Test
@@ -149,5 +153,20 @@ class ChatSessionRepositoryImplTest {
 
         bridge.onPageStarted()
         assertFalse(bridge.generating.value)
+    }
+
+    @Test
+    fun `a tap under the latest message becomes Regenerate or Continue`() = runTest {
+        val taps = mutableListOf<LatestActionTap>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.latestActionTaps.toList(taps) }
+
+        bridge.onRawMessage("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"d7","action":"regenerate"}""")
+        bridge.onRawMessage("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"d7","action":"delete"}""")
+        bridge.onRawMessage("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"d7","action":"continue"}""")
+
+        assertEquals(
+            listOf(LatestActionTap(7, "d7", MessageAction.Regenerate), LatestActionTap(7, "d7", MessageAction.Continue)),
+            taps
+        )
     }
 }

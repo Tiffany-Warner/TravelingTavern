@@ -16,12 +16,19 @@ data class TappedMessage(
     val senderName: String,
     val isUser: Boolean,
     val isLatest: Boolean,
-    val isHidden: Boolean,
-    val canRegenerate: Boolean,
-    val canContinue: Boolean
+    val isHidden: Boolean
 )
 
-/** SillyTavern's own message actions, in the order the sheet shows them. */
+/**
+ * A tap on Regenerate or Continue under the latest message ([action] is one of those two).
+ * [messageId] and [sendDate] identify the message for the stale check, as for [TappedMessage].
+ */
+data class LatestActionTap(val messageId: Int, val sendDate: String, val action: MessageAction)
+
+/**
+ * SillyTavern's own message actions. The sheet shows Copy to Delete in this order; Regenerate and
+ * Continue are the icons under the latest message.
+ */
 enum class MessageAction { Regenerate, Continue, Copy, Edit, Branch, Hide, Show, Delete }
 
 /** How a chat command went. */

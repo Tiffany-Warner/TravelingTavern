@@ -48,10 +48,21 @@ sealed interface BridgeMessage {
         val name: String = "",
         val isUser: Boolean,
         val isLatest: Boolean,
-        val isHidden: Boolean = false,
-        val canRegenerate: Boolean = false,
-        val canContinue: Boolean = false
+        val isHidden: Boolean = false
     ) : BridgeMessage
+
+    /**
+     * Regenerate or Continue under the latest message was tapped (clean mode). [action] is
+     * [REGENERATE] or [CONTINUE]; the parser drops anything else. [sendDate] is for the stale check.
+     */
+    @Serializable
+    data class LatestActionTapped(val messageId: Int, val sendDate: String, val action: String) : BridgeMessage {
+        companion object {
+            const val REGENERATE = "regenerate"
+            const val CONTINUE = "continue"
+            val ACTIONS = setOf(REGENERATE, CONTINUE)
+        }
+    }
 
     /**
      * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `notConnected` or `failed`;

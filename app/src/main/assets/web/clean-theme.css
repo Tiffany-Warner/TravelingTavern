@@ -37,6 +37,7 @@
      .tt-swipe-end            on the latest message while it shows its last reply
      #tt-typing               the "…" card while a reply hasn't appeared yet
      #tt-scroll-newest        scroll-to-newest button; .tt-visible when scrolled up
+     #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
      body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
@@ -293,8 +294,62 @@ body.tt-clean #chat .tt-swipe-end .swipe_right {
 body.tt-clean.tt-has-bg #chat .mes::after,
 body.tt-clean.tt-has-bg #chat .swipe_left,
 body.tt-clean.tt-has-bg #chat .swipe_right,
-body.tt-clean.tt-has-bg #chat .swipes-counter {
+body.tt-clean.tt-has-bg #chat .swipes-counter,
+body.tt-clean.tt-has-bg #chat .tt-latest-action {
     color: rgba(255, 255, 255, 0.8);
+}
+
+/* ---- Regenerate and Continue on their own line right under the name and swipe counter, on the
+   message's side: 20px icons in 48dp targets, secondary color. The name line is 48px tall (the
+   arrows' targets; hidden arrows keep their box), so the row moves up 8px and each icon sits at the
+   top of its target. The arrows and counter stack above the row, so where the targets overlap a tap
+   goes to the arrow. Hidden outside clean mode, while the message is hidden from the AI or open in
+   the editor (SillyTavern fires no event for either; bridge.js removes the row while generating). */
+
+#tt-latest-actions {
+    display: none;
+}
+
+body.tt-clean #chat #tt-latest-actions {
+    display: flex;
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: -8px;
+}
+
+body.tt-clean #chat .swipe_left,
+body.tt-clean #chat .swipeRightBlock {
+    z-index: 1;
+}
+
+body.tt-clean #chat .mes[is_user="true"] #tt-latest-actions {
+    justify-self: end;
+}
+
+body.tt-clean #chat .mes[is_system="true"] #tt-latest-actions,
+body.tt-clean #chat .mes:has(#curEditTextarea) #tt-latest-actions {
+    display: none;
+}
+
+body.tt-clean #chat .tt-latest-action {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    color: var(--tt-on-surface-variant);
+    cursor: pointer;
+}
+
+body.tt-clean #chat .tt-latest-action svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
 }
 
 /* ---- "…" while a reply hasn't appeared yet. */

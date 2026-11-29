@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.ModelBanner
 import com.tiffles.travelingtavern.domain.model.PageError
@@ -29,10 +30,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 sealed interface ChatUiState {
@@ -163,6 +166,9 @@ class ChatViewModel @Inject constructor(
     /** The text put back after a reply that couldn't start, until a Regenerate or another send. */
     private var restoredText: String? = null
 
+    /** Main thread only. A Regenerate or Continue from under the latest message awaits its answer. */
+    private var latestActionRunning = false
+
     val events: SharedFlow<ChatEvent> = _events.asSharedFlow()
 
     /**
@@ -227,6 +233,9 @@ class ChatViewModel @Inject constructor(
             chat.messageTaps.collect { message ->
                 if (chatOpen.value) local.update { it.copy(tapped = message) }
             }
+        }
+        viewModelScope.launch {
+            chat.latestActionTaps.collect(::onLatestAction)
         }
         viewModelScope.launch {
             chat.impersonations.collect { text -> input = text }
@@ -375,22 +384,46 @@ class ChatViewModel @Inject constructor(
             return
         }
         onSheetDismissed()
-        if (action == MessageAction.Regenerate || action == MessageAction.Continue) replyStart = null
         runAction(message, action)
     }
 
     private fun runAction(message: TappedMessage, action: MessageAction) {
+        viewModelScope.launch { onActionResult(chat.runAction(message.messageId, message.sendDate, action)) }
+    }
+
+    /**
+     * Regenerate or Continue under the latest message: one tap, one generation. Taps are ignored
+     * while a reply is generating and until this one is answered; after an ok answer, also until
+     * the generation starts (SillyTavern reports it up to about a second later), at most
+     * [GENERATION_START_WAIT_MS]. Nothing runs again by itself.
+     */
+    private fun onLatestAction(tap: LatestActionTap) {
+        if (!chatOpen.value || generating.value || latestActionRunning) return
+        latestActionRunning = true
+        replyStart = null
         viewModelScope.launch {
-            when (val result = chat.runAction(message, action)) {
-                is ChatActionResult.Done -> result.text?.let { _events.tryEmit(ChatEvent.CopyText(it)) }
-                ChatActionResult.Stale -> {
-                    _events.tryEmit(ChatEvent.MessageChanged)
-                    chat.reloadChat()
+            try {
+                val result = chat.runAction(tap.messageId, tap.sendDate, tap.action)
+                onActionResult(result)
+                if (result is ChatActionResult.Done) {
+                    withTimeoutOrNull(GENERATION_START_WAIT_MS) { generating.first { it } }
                 }
-                ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
-                ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
-                    _events.tryEmit(ChatEvent.ActionFailed)
+            } finally {
+                latestActionRunning = false
             }
+        }
+    }
+
+    private suspend fun onActionResult(result: ChatActionResult) {
+        when (result) {
+            is ChatActionResult.Done -> result.text?.let { _events.tryEmit(ChatEvent.CopyText(it)) }
+            ChatActionResult.Stale -> {
+                _events.tryEmit(ChatEvent.MessageChanged)
+                chat.reloadChat()
+            }
+            ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
+            ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
+                _events.tryEmit(ChatEvent.ActionFailed)
         }
     }
 
@@ -429,6 +462,7 @@ class ChatViewModel @Inject constructor(
 
     internal companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
+        const val GENERATION_START_WAIT_MS = 3_000L
         const val KEY_FOLLOWED_CHAT_FILE = "followedChatFile"
     }
 }

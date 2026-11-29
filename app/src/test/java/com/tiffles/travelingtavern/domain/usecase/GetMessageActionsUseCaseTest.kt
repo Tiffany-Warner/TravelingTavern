@@ -12,40 +12,25 @@ class GetMessageActionsUseCaseTest {
     private val getActions = GetMessageActionsUseCase()
 
     @Test
-    fun `latest character message gets every action`() {
-        assertEquals(
-            listOf(
-                MessageAction.Regenerate, MessageAction.Continue, MessageAction.Copy, MessageAction.Edit,
-                MessageAction.Branch, MessageAction.Hide, MessageAction.Delete
-            ),
-            getActions(tappedMessage())
+    fun `the sheet never has Regenerate or Continue, whatever the message`() {
+        val everyAction = listOf(
+            MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete
         )
+        listOf(
+            tappedMessage(),
+            tappedMessage(isUser = true),
+            tappedMessage(id = 0),
+            tappedMessage(isLatest = false),
+            tappedMessage(isUser = true, isLatest = false)
+        ).forEach { message -> assertEquals(everyAction, getActions(message)) }
     }
 
     @Test
-    fun `latest user message gets Regenerate but not Continue`() {
-        val actions = getActions(tappedMessage(isUser = true))
-        assertTrue(MessageAction.Regenerate in actions)
-        assertFalse(MessageAction.Continue in actions)
-    }
-
-    @Test
-    fun `an untouched greeting gets no Regenerate`() {
-        val actions = getActions(tappedMessage(id = 0, canRegenerate = false))
-        assertFalse(MessageAction.Regenerate in actions)
-        assertTrue(MessageAction.Continue in actions)
-    }
-
-    @Test
-    fun `older messages get neither, a hidden one offers Show instead of Hide`() {
-        val older = getActions(tappedMessage(isLatest = false))
-        assertEquals(
-            listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete),
-            older
-        )
+    fun `a hidden message offers Show instead of Hide`() {
         val hidden = getActions(tappedMessage(isLatest = false, isHidden = true))
         assertTrue(MessageAction.Show in hidden)
         assertFalse(MessageAction.Hide in hidden)
+        assertFalse(MessageAction.Regenerate in getActions(tappedMessage(isHidden = true)))
     }
 
     @Test

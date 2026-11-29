@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.model.TappedMessage
@@ -18,14 +19,20 @@ interface ChatSessionRepository {
     /** Messages the user tapped in the page. */
     val messageTaps: Flow<TappedMessage>
 
+    /** Taps on Regenerate or Continue under the latest message. */
+    val latestActionTaps: Flow<LatestActionTap>
+
     /** Text impersonate wrote for the user. */
     val impersonations: Flow<String>
 
     /** Each time the page switches chats (branch, new chat, restart, another character). */
     val chatChanges: Flow<OpenChat>
 
-    /** Runs [action] on [message], unless it changed meanwhile ([ChatActionResult.Stale]). */
-    suspend fun runAction(message: TappedMessage, action: MessageAction): ChatActionResult
+    /**
+     * Runs [action] on message [messageId], unless it no longer has [sendDate] (it changed
+     * meanwhile: [ChatActionResult.Stale]).
+     */
+    suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult
 
     /**
      * Sends [text] through SillyTavern's own send. [ChatActionResult.NotConnected]: no model is
