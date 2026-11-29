@@ -17,11 +17,12 @@ Read the following at the start of every session:
 ## Commands
 
 ```bash
-./gradlew build          # full project build — run before every commit
-./gradlew assembleDebug  # build debug APK
-./gradlew test           # run unit tests
+git submodule update --init  # if extension/ is empty; the build needs extension/session-lease.js
+./gradlew build              # full project build — run before every commit
+./gradlew assembleDebug      # build debug APK
+./gradlew test               # run unit tests
 ./gradlew connectedDebugAndroidTest  # run Compose UI tests on a connected emulator/device
-./gradlew lint           # run lint checks
+./gradlew lint               # run lint checks
 ```
 
 ## Stack
@@ -30,11 +31,14 @@ Read the following at the start of every session:
 - **Hilt** for dependency injection
 - **Jetpack Navigation Compose** for navigation
 - **AndroidX WebKit** (`androidx.webkit`) for the WebView and JS bridge
-- **DataStore** (Preferences) for settings
+- **DataStore** (Preferences) for settings; **Tink** (with the Android Keystore) encrypts the server login
 - **Room** for app-owned data only (added when a feature needs it)
 - **OkHttp** for direct HTTP calls; **Coil** for images
-- **Kotlin Serialization** for JSON (bridge messages, settings)
-- Min SDK 31 (Android 12), Target SDK 36
+- **Kotlin Serialization** for JSON (bridge messages, lease files, SillyTavern API requests)
+- **Coroutines** and `StateFlow` for async work and UI state
+- **JUnit 4**, **MockK** and `kotlinx-coroutines-test` for unit tests; Compose UI tests in `androidTest/`
+- AGP 9 with its built-in Kotlin, Java 17
+- Min SDK 31 (Android 12), Target SDK 37, Compile SDK 37.2
 
 ## Versioning
 
@@ -52,13 +56,15 @@ MVVM + Clean Architecture. Features are organized into three layers:
 - `domain/` — Use cases, repository interfaces, and domain models (pure Kotlin)
 - `data/` — Repository implementations, DataStore, WebView/bridge plumbing, network, mappers
 
+Hilt modules live in `di/`.
+
 All navigation routes are defined in `ui/navigation/Routes.kt`.
 
 Injected web assets (JS bridge script, clean-theme CSS) live in `app/src/main/assets/web/`.
 
 ## Related Repos
 
-- **[TravelingTavern-Extension](https://github.com/Tiffany-Warner/TravelingTavern-Extension)** — the session lease (one active SillyTavern page per user) for every SillyTavern page. Source of `session-lease.js`, which this app bundles through a git submodule at `extension/` (pinned to a tag; clone with `git clone --recurse-submodules`, or run `git submodule update --init`) and injects at document start. The lease's files, messages and versions are defined in that repo's `context/specs/ext-0.2-session-lease-spec.md`; the app side is `context/specs/session-lease-app-spec.md` here
+- **[TravelingTavern-Extension](https://github.com/Tiffany-Warner/TravelingTavern-Extension)** — the session lease (one active SillyTavern page per user) for every SillyTavern page. Source of `session-lease.js`, which this app bundles through a git submodule at `extension/`, pinned to a release tag
 - **TravelingTavern-Bridge** — SillyTavern server plugin on the desktop (push events, media, reminders, card writes). In Phase 8 it also drives a headless SillyTavern page that generates proactive messages and reminders in the main chat, running this repo's `bridge.js`
 
-Changes needed on the desktop side go in that repo, not here. EchoText and EchoText-Proactive are not used (see `context/project-schema.md` → One Conversation).
+Changes needed on the desktop side go in that repo, not here.

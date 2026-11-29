@@ -15,7 +15,7 @@
 6. Commit: ask first, build must pass
 7. Merge into `dev`, push `dev`. Can't merge locally (e.g. cloud): push branch, open PR into `dev`.
 8. Ask, then delete branch
-9. Mark complete in current-feature.md, add to history
+9. Mark as completed in current-feature.md. When the next feature starts, move the finished feature's history entries to context/history.md (local only, gitignored).
 10. History entries: 3–5 lines max — what changed, cause/key decisions, gotchas, what's unverified, version. No verification logs or test counts.
 
 ## Branches
@@ -25,7 +25,7 @@
 ## Release (when asked)
 1. `dev` pushed, latest CI green
 2. `./gradlew connectedDebugAndroidTest` passes. Use emulator/spare device, not my daily phone (uninstalls app, wipes data). Multiple devices: `ANDROID_SERIAL=<serial>`. Note result in PR.
-3. PR `dev`→`main`, titled `Release x.y.z`, listing included history entries
+3. PR `dev`→`main`, titled `Release x.y.z`, listing the features and fixes since the last release by title and version, from context/history.md (local) or `git log` if it's missing
 4. I merge with merge commit (no squash/rebase)
 5. `1.0.0` (Phase 1 complete): a signed release APK attached to a GitHub Release for the merge commit's tag. Keystore and its passwords stay outside the repo, never committed (`*.jks`, `*.keystore`, `keystore.properties` are gitignored)
 

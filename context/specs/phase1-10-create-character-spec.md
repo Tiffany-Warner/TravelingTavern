@@ -1,4 +1,4 @@
-# Phase 1.10 — Create a Character (simple) — `0.1.22`
+# Phase 1.10 — Create a Character (simple)
 
 ## Overview
 

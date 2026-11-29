@@ -14,7 +14,12 @@
 - Preview every composable (WebView host: preview loading/error states only)
 
 ## Architecture
-- MVVM + clean layers: `ui/` (composables, ViewModels), `domain/` (use cases, repo interfaces, models), `data/` (repo impls, sources, mappers)
+- MVVM + clean layers. Feature code lives in its layer's folder:
+  - `ui/`: composables and ViewModels, one folder per feature (`[Feature]Screen.kt`, `[Feature]ViewModel.kt`, `components/`); shared UI in `ui/components/`; theme in `ui/theme/`
+  - `domain/`: `model/`, `repository/` (interfaces), `usecase/`. Pure Kotlin
+  - `data/`: repository impls, sources, mappers; one folder per concern (e.g. `bridge/`, `webview/`, `settings/`, `remote/`, `service/`, `repository/`)
+  - `di/`: Hilt modules. Hilt only, no service locators or manual DI
+- Injected JS/CSS only in `app/src/main/assets/web/`
 - One ViewModel per screen; exposes `StateFlow<UiState>` (sealed/data class), never mutable state
 - Use cases: single responsibility, testable
 
@@ -39,15 +44,10 @@
 - If `WEB_MESSAGE_LISTENER` unsupported, show error state
 - Messages: JSON with `v` and `type`, parsed (Kotlin Serialization) into sealed `BridgeMessage`. Unknown types: log and ignore, never crash
 - Kotlin→JS only via `BridgeClient` (wraps `evaluateJavascript`); no JS strings in ViewModels
-- Injected JS/CSS in `assets/web/`
-- ST/extension selectors and globals only in `assets/web/st-selectors.js` and `data/bridge/StSelectors.kt` (if needed)
-
-## DI
-- Hilt only; no service locators or manual DI
-- Scope correctly: `@Singleton`, `@ActivityScoped`, `@ViewModelScoped`
+- ST/extension selectors and globals only in `assets/web/st-selectors.js`
 
 ## Navigation
-- Navigation Compose; routes as sealed class/`object` with `const val` strings
+- Navigation Compose; routes as `const val` strings in `ui/navigation/Routes.kt`
 - Pass only primitive IDs; destination ViewModel fetches data
 - No composable-to-composable navigation
 
@@ -66,27 +66,7 @@
 ## Coroutines
 - `viewModelScope`; never `GlobalScope`
 - `IO` for disk/network, `Default` for CPU; WebView calls (`evaluateJavascript`, attach/detach) on `Main`
-- `StateFlow` for UI state, `SharedFlow` for one-shot events; collect with `collectAsStateWithLifecycle()`
-
-## Files
-```
-app/src/main/java/com/tiffles/travelingtavern/
-├── ui/
-│   ├── [feature]/  [Feature]Screen.kt, [Feature]ViewModel.kt, components/
-│   ├── components/   # shared
-│   ├── navigation/Routes.kt
-│   └── theme/
-├── domain/  model/, repository/, usecase/
-├── data/
-│   ├── bridge/      # BridgeClient, BridgeMessage, listeners
-│   ├── webview/     # WebViewHolder, clients, file chooser, permissions
-│   ├── settings/    # DataStore + encrypted credentials
-│   ├── remote/
-│   ├── service/     # Android services (the reply foreground service)
-│   └── repository/
-└── di/
-app/src/main/assets/web/  bridge.js, st-selectors.js, clean-theme.css
-```
+- `SharedFlow` for one-shot events; collect with `collectAsStateWithLifecycle()`
 
 ## Naming
 - `PascalCase`: classes, interfaces, composables. `camelCase`: functions, vars. `SCREAMING_SNAKE_CASE`: constants. `snake_case`: resource IDs
@@ -94,13 +74,13 @@ app/src/main/assets/web/  bridge.js, st-selectors.js, clean-theme.css
 - Injected CSS classes/DOM ids prefixed `tt-` (`tt-clean`, `tt-style-text`)
 
 ## Theming
-- Material 3; dynamic color off, brand palette used. The "Use wallpaper colors" toggle comes with Appearance (`project-schema.md` → Later)
+- Material 3; colors and dynamic color: ui-guidelines.md
 - All colors/type/shapes via `MaterialTheme`; no hardcoded colors or px (use `dp`/`sp`)
-- Light + dark from the start
+- Light + dark
 - Edge-to-edge with correct IME insets on every screen
 
 ## Errors
-- `Result<T>` or sealed `Resource<T>` for async
+- `Result<T>` for async
 - Surface via UiState, never crash silently; friendly messages, log details
 - Every server-facing screen handles: loading, unreachable (likely Tailscale off), auth failed, empty
 
@@ -111,14 +91,13 @@ app/src/main/assets/web/  bridge.js, st-selectors.js, clean-theme.css
     - Cover each state (loading/error/empty/content), taps → right callback, enabled/disabled buttons
     - Find by text/content description; `testTag` only if neither works
     - Skip layout-only composables and WebView host
-    - Run only before release (`connectedDebugAndroidTest`, needs emulator, not in CI; see `ai-guidelines.md` → Release). Unit tests run every merge via `./gradlew build`
+    - When they run: ai-guidelines.md → Workflow and Release
 - WebView/bridge: verify manually on device vs real server; note what was checked in history entry
 
 ## Quality
 - No unused imports/vars; no unexplained commented-out code
 - Functions ≲40 lines; extract well-named helpers freely
 - Self-documenting; KDoc for public APIs and non-obvious logic
-- `./gradlew lint` clean before commit
 
 ## License
 - This repo is AGPL-3.0-only (matches SillyTavern and the extension). No per-file license headers

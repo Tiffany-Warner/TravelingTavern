@@ -31,3 +31,6 @@ keystore.properties
 *.aab
 *.ap_
 *.dex
+
+# Local-only archive of finished history entries
+context/history.md
