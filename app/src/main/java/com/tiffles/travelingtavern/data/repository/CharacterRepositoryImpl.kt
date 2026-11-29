@@ -62,7 +62,7 @@ class CharacterRepositoryImpl @Inject constructor(
         withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
             // Subscribe before asking, so a fast answer can't slip past.
             bridge.messages.sendAndAwait({ client.requestCharacters(fromServer = true) && client.requestRecentChats(CommandOrigin.User) }) {
-                it is BridgeMessage.RecentChats || it is BridgeMessage.Error
+                it is BridgeMessage.RecentChats || it.isErrorFrom(SOURCE_RECENT_CHATS)
             }
         }
     }
@@ -98,7 +98,7 @@ class CharacterRepositoryImpl @Inject constructor(
         chatStale = false
         val answer = withTimeoutOrNull(OPEN_CHAT_TIMEOUT_MS) {
             bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload) }) {
-                it.isChatOpened(requestId) || it is BridgeMessage.Error
+                it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER)
             }
         }
         val opened = answer as? BridgeMessage.ChatOpened
@@ -130,10 +130,21 @@ class CharacterRepositoryImpl @Inject constructor(
     private fun BridgeMessage.isChatOpened(requestId: String) =
         this is BridgeMessage.ChatOpened && this.requestId == requestId
 
+    /**
+     * Only the waited-for command's own error ends a wait (B4), told apart by the error's [source].
+     * Any other error (a persona sync, a lorebook list) is left to the timeout.
+     */
+    private fun BridgeMessage.isErrorFrom(source: String) =
+        this is BridgeMessage.Error && this.source == source
+
     internal companion object {
         private const val TAG = "CharacterRepository"
         private const val REFRESH_TIMEOUT_MS = 5_000L
         const val OPEN_CHAT_TIMEOUT_MS = 3_000L
+
+        /** `error` sources from `bridge.js` for opening a chat and for the recent-chats list. */
+        private const val SOURCE_SELECT_CHARACTER = "selectCharacter"
+        private const val SOURCE_RECENT_CHATS = "recentChats"
         const val DELETE_CHAT_TIMEOUT_MS = 10_000L
     }
 }

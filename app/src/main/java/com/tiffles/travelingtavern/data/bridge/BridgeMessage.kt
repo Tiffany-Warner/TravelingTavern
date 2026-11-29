@@ -117,8 +117,12 @@ sealed interface BridgeMessage {
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage
 
+    /**
+     * Something failed in the page. [source]: the command it belongs to (`selectCharacter`,
+     * `recentChats`), so a wait ends on its own command's error only; null for other errors.
+     */
     @Serializable
-    data class Error(val message: String) : BridgeMessage
+    data class Error(val message: String, val source: String? = null) : BridgeMessage
 
     /**
      * The session lease's state for this page load (extension spec E11), sent by

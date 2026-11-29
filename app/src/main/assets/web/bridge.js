@@ -26,8 +26,14 @@
         }
     }
 
-    function postError(message) {
-        post('error', { message: String(message) });
+    /**
+     * Reports an error. [source], optional: the command it belongs to, so Kotlin can end a wait on
+     * its own command's error only (`selectCharacter`, `recentChats`).
+     */
+    function postError(message, source) {
+        const payload = { message: String(message) };
+        if (source) payload.source = source;
+        post('error', payload);
     }
 
     /** How long the interrupt's save watch stays armed at most (the app waits far less). */
@@ -166,7 +172,7 @@
                 post('recentChats', { items: items });
             })
             .catch(function (e) {
-                postError('Recent chats failed: ' + e);
+                postError('Recent chats failed: ' + e, 'recentChats');
             });
     }
 
@@ -1657,7 +1663,7 @@
             openChat(id, file, reload === true).then(function () {
                 postChatOpened(requestId, id);
             }, function (e) {
-                postError('selectCharacter failed: ' + e);
+                postError('selectCharacter failed: ' + e, 'selectCharacter');
             });
         },
 

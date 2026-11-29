@@ -185,6 +185,63 @@ class CharacterRepositoryImplTest {
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.User) }
     }
 
+    private fun bridgeError(message: String, source: String? = null): Boolean {
+        val sourceField = source?.let { ""","source":"$it"""" }.orEmpty()
+        bridge.onRawMessage("""{"v":1,"type":"error","message":"$message"$sourceField}""")
+        return true
+    }
+
+    @Test
+    fun `an unrelated bridge error doesn't end the wait for chatOpened (B4)`() = runTest {
+        val repository = repository()
+        pageReady()
+        coEvery { client.selectCharacter(any(), any(), any(), any()) } coAnswers { bridgeError("Persona sync failed: x") }
+        var done = false
+        launch {
+            repository.openChat("Bob.png")
+            done = true
+        }
+
+        runCurrent()
+        assertFalse(done)
+        advanceTimeBy(CharacterRepositoryImpl.OPEN_CHAT_TIMEOUT_MS + 1)
+        runCurrent()
+        assertTrue(done)
+    }
+
+    @Test
+    fun `the open's own error ends the wait at once`() = runTest {
+        val repository = repository()
+        pageReady()
+        coEvery { client.selectCharacter(any(), any(), any(), any()) } coAnswers {
+            bridgeError("selectCharacter failed: x", source = "selectCharacter")
+        }
+
+        assertNull(repository.openChat("Bob.png"))
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun `refresh keeps waiting past an unrelated error and ends on the recent chats' own error (B4)`() = runTest {
+        val repository = repository()
+        coEvery { client.requestRecentChats(any()) } coAnswers {
+            // An unrelated error, and one with the right text but no source: neither ends the wait.
+            bridgeError("Persona sync failed: x")
+            bridgeError("Recent chats failed: x")
+        }
+        var done = false
+        launch {
+            repository.refresh()
+            done = true
+        }
+        runCurrent()
+        assertFalse(done)
+
+        bridgeError("Recent chats failed: x", source = "recentChats")
+        runCurrent()
+        assertTrue(done)
+    }
+
     @Test
     fun `returning while Chat shows re-reads the open chat and the Chats list, as app-started`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()

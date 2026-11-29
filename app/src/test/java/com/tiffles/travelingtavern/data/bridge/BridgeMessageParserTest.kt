@@ -112,10 +112,14 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `error`() {
+    fun `error with and without a source`() {
         assertEquals(
-            BridgeMessage.Error(message = "Unknown character"),
+            BridgeMessage.Error(message = "Unknown character", source = null),
             parse("""{"v":1,"type":"error","message":"Unknown character"}""")
+        )
+        assertEquals(
+            BridgeMessage.Error(message = "selectCharacter failed: x", source = "selectCharacter"),
+            parse("""{"v":1,"type":"error","message":"selectCharacter failed: x","source":"selectCharacter"}""")
         )
     }
 
