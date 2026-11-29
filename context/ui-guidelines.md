@@ -10,6 +10,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
 - **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (Advanced) — the app only shows what a phone user needs
+    - Connecting a model is in the app (API connections, 1.11); presets, samplers and prompts stay in SillyTavern (Advanced)
 
 ## Color
 
@@ -37,7 +38,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Me** (Me stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, Advanced, Connect, Personas, the persona editor, Create a character (and later creator flows)
+- Bottom bar is hidden on full-screen destinations: Chat, Advanced, Connect, Personas, the persona editor, API connections, Create a character (and later creator flows)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -64,5 +65,6 @@ Where each core feature lives in the app:
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
-| Me (settings and profile) | **Me** tab — personas, server, Advanced, About. Notifications return with Phase 8; Appearance is later |
+| Me (settings and profile) | **Me** tab — personas, API connections, server, Advanced, About. Notifications return with Phase 8; Appearance is later |
+| Choose and connect a model | Me tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
 | Connection status | Nothing when connected; a banner only when disconnected |

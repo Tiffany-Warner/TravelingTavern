@@ -22,7 +22,8 @@ Inject a stylesheet that hides SillyTavern's settings clutter and makes the chat
 
 - Find selectors by inspecting the live page in `chrome://inspect` on a debug build. Don't guess **(verify every selector)**
 - Prefer stable ids over deep class chains, so SillyTavern updates break as little as possible
-- **Verified on SillyTavern 1.19.0** — selectors, findings and the two deviations (`setClean` instead of `setMode`; opening a character without the editor panel) are recorded in the 1.5 history entry in `current-feature.md`
+- **Verified on SillyTavern 1.19.0**, with two deviations from this spec: `setClean` instead of `setMode`, and opening a character without the editor panel. Findings are in these Notes
+- **Gotcha (1.19.0):** forcing `display` on the input row's buttons also showed SillyTavern's hidden `#mes_stop`. `clean-theme.css` only sets sizes there and leaves `display` to SillyTavern, which hides buttons like `#mes_stop` until they apply (1.7 later hid SillyTavern's input area altogether)
 - Expect iteration — get the big drawers hidden first, then polish spacing
 - Verify on device: Story tab looks clean, Advanced shows everything, desktop browser unchanged after using the app
 
