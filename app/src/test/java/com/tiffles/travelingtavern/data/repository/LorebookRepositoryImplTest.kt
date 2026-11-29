@@ -142,6 +142,16 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `a new entry saved without a uid in the answer returns null, not a made-up uid`() = runTest {
+        coEvery { client.saveLorebookEntry(any(), "Eldoria", any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow())
+        assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7)).getOrThrow())
+    }
+
+    @Test
     fun `token count comes back, or null on timeout`() = runTest {
         coEvery { client.countTokens(any(), "hello") } coAnswers {
             answer("""{"v":1,"type":"tokenCount","requestId":"${firstArg<String>()}","count":2}""")

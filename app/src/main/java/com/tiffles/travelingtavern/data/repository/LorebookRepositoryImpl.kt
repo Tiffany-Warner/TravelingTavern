@@ -70,11 +70,11 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         ask { client.setLorebookGlobal(it, name, enabled) }.toResult { }
 
-    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int> {
+    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
         val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
         val reply = request { client.saveLorebookEntry(it, lorebook, input) }
         // Only a new entry can be made twice by a retry; saving an existing one again is harmless.
-        val result = if (entry.uid == null) reply.toCreateResult { it.uid ?: -1 }
+        val result = if (entry.uid == null) reply.toCreateResult { it.uid }
         else reply.answer().toResult { it.uid ?: entry.uid }
         if (result.isSuccess) _entriesChanged.tryEmit(lorebook)
         return result

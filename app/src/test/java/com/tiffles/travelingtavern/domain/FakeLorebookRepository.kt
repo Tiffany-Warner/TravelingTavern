@@ -57,7 +57,7 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         act { globalChanges += name to enabled }
 
-    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int> =
+    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> =
         act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }
 
     override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> = act { deletedEntries += lorebook to uid }

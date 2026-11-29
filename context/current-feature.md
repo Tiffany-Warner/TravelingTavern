@@ -26,7 +26,7 @@ Readability:
 - [x] R1 — rename the inner `P = S.powerUser` in `lorebookLinks`
 - [x] R2 — indentation of `setUpChatScreen(ctx)` in `waitForSillyTavern`
 - [x] R3 — `CHARACTERS_DEBOUNCE_MS` → `LIST_DEBOUNCE_MS`
-- [ ] R5 — named constant or nullable result instead of the `-1` uid in `saveEntry`
+- [x] R5 — nullable result instead of the `-1` uid in `saveEntry` (`Result<Int?>`: null when SillyTavern's answer has no uid; no caller reads it)
 - [ ] R7 — `BasicAuthInterceptor` checks the host before decrypting
 - [ ] N2 — deprecated Compose calls (`ListItem` ×4, `rememberModalBottomSheetState` ×2, `PasswordVisualTransformation` on Connect), no visible change
 
