@@ -324,7 +324,10 @@
         return wi[W.module.load](name);
     }
 
-    /** Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does. */
+    /**
+     * Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does.
+     * Called only after the delete succeeded (SillyTavern unlinks first; review B3, 1.6b spec Notes).
+     */
     function removeFromCharLore(ctx, wi, name) {
         const settings = wi[W.module.settings] || {};
         const rows = settings[W.charLore];
@@ -385,8 +388,9 @@
             answer(requestId, async function () {
                 const ctx = context();
                 const wi = await worldInfo();
-                removeFromCharLore(ctx, wi, name);
                 const deleted = await wi[W.module.remove](name);
+                // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
+                if (deleted === true) removeFromCharLore(ctx, wi, name);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'failed' });
                 sendLorebooks(false);
             });
