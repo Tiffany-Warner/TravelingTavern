@@ -39,7 +39,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - **`bridge.js` never requires the app.** It runs in any SillyTavern page: it hooks SillyTavern's events and its commands work whether or not the `TravelingTavern` port exists, and only `post()` does nothing without the port. Nothing in it assumes Android
 - **SillyTavern's own IDs.** A chat is identified by the character's avatar file plus SillyTavern's chat file name, the same keys the Bridge will use. No app-side chat IDs
 - **No chat copies.** The app never keeps its own copy of messages as a source of truth (Room or otherwise); caching for display is fine, SillyTavern's file always wins. A second writer is what Phase 8 has to avoid
-- **Settings live in SillyTavern.** Anything that affects generation (model, preset, prompt) is saved in SillyTavern, never applied only in the app's WebView session, so a message generated on the desktop matches one generated in the app. **One deliberate exception:** the texting / story style (Phase 2) is a TravelingTavern-only feature, stored per chat in the app, so SillyTavern on the desktop never changes
+- **Settings live in SillyTavern.** Anything that affects generation (model, preset, prompt) is saved in SillyTavern, never applied only in the app's WebView session, so a message generated on the desktop matches one generated in the app. **One deliberate exception:** the deferred texting style (see Later), if it returns, is a TravelingTavern-only feature, stored per chat in the app, so SillyTavern on the desktop never changes. Vibes (Phase 2) keep their generation settings in SillyTavern (the connection profile and the vibe's preset copy); only the name, icon, chips and description live on the phone
 - **Reload the open chat when the app comes back** (resume, and later a notification tap). SillyTavern doesn't sync open pages, so another page may have added messages
 - **Lifecycle events reach the page:** the app going to the background and back (`ProcessLifecycleOwner`, not Activity events, which also fire on rotation) and chat switches go to `bridge.js`. In Phase 8 the same state becomes the heartbeat that tells the Bridge which chat the app has open
 - **A deep link to a chat** (character + chat) exists before Phase 8, so a notification tap only has to use it
@@ -74,13 +74,29 @@ Proactive messages and reminders come last, but every phase before them keeps to
 
 ---
 
-## Phase 2 — Texting Style
+## Phase 2 — Vibes
 
-> Goal: A second style for a chat. Texting looks like texting and the character writes like they're texting; story (1.7) stays the default. A TravelingTavern-only feature: SillyTavern on the desktop never changes. See `context/specs/phase2-texting-style-spec.md`.
+> Goal: Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is. A Vibe is a SillyTavern connection profile underneath (API, model, preset, prompt), plus a name, icon, chips and short description the app keeps on the phone. Builds on 1.11's connection profiles. App-only: no extension work.
+>
+> **Not specced yet** (decisions 2026-11-29, user). The old Phase 2, texting style, is deferred (see Later).
 
-- [ ] Style per chat (story by default), switched from the Chat screen's ⋮ menu
-- [ ] Texting instruction added in the app's page only (in-memory extension prompt), never saved in SillyTavern
-- [ ] Editable texting template (Me tab)
+- [ ] The UI says Vibe / Vibes, never "model"; a vibe's details show "Profile" for SillyTavern users
+- [ ] Vibe chip next to the Persona chip in Chat → full-screen Vibes screen: saved vibes on top (with chips), the OpenRouter model list below with search and fact chips (price, context)
+- [ ] Per-vibe settings sheet: Response length slider (max tokens), Creativity slider (temperature), Custom instruction, Reset to the preset's values
+- [ ] Save as vibe: a profile from the current settings, then name, icon, chips, description
+- [ ] Icons: an emoji, a Material Symbols drink icon, or your own picture (Android photo picker, no permission needed, cropped to a circle, stored on the phone)
+- [ ] Presets: a vibe can use any existing or imported preset. The first slider tweak saves one copy of the preset per vibe, named `<Preset> (<Vibe>)`; later tweaks save into that copy. Deleting a vibe offers to delete its copy
+- [ ] Shipped vibes (drink theme): preset settings and chips only; the model is filled in after the user connects
+- [ ] Open for the spec: where the Custom instruction is saved. It must be saved in SillyTavern (for example in the vibe's preset copy) to keep "Settings live in SillyTavern"
+
+| Vibe | Feel |
+|---|---|
+| Chamomile | Gentle |
+| House Red | Default |
+| Mulled Wine | Cozy romance |
+| Whiskey | Gritty |
+| Absinthe | Wild, dark |
+| Mead | Adventure |
 
 ---
 
@@ -95,13 +111,23 @@ Proactive messages and reminders come last, but every phase before them keeps to
 
 ---
 
-## Phase 4 — Voice Notes & Selfies in Replies
+## Phase 4 — Voice Notes & Selfies
 
-> Goal: A character's reply can come as a voice note (Eleven v4) or a selfie (ComfyUI), shown and played in the main chat.
+> Goal: You can send a voice note, and a character's reply can come as a voice note or a selfie (ComfyUI), shown and played in the main chat. Voice notes are read by SillyTavern's TTS or Android's own TTS. Comes after 1.0.0 and before voice calls (Phase 6).
 >
-> Replies only: you're in the chat when they arrive. Voice notes and selfies that arrive on their own, with notifications, are Phase 8.
+> Replies only: you're in the chat when they arrive. Voice notes and selfies that arrive on their own, with notifications, are Phase 8 (they need an opt-in exception to the no-auto-generation rule).
 
-- [ ] Voice note playback in the chat (MediaSession)
+| # | Part | Plan |
+|---|---|---|
+| 1 | You send a voice note | Mic records, on-device speech-to-text turns it into text, sent as a normal message |
+| 2 | The character replies with a voice note | Shown as a voice-note bubble; Play reads it with SillyTavern's TTS or Android's own TTS |
+| 3 | No narration: prompt | When you send a voice note, a one-time depth-0 instruction: spoken words only, inside `[VN]...[/VN]` |
+| 4 | No narration: cleanup | Before playing, strip text in asterisks or brackets |
+| 5 | No narration: fallback | No tags in the reply: play only the quoted dialogue, show the rest as text |
+
+- [ ] Send a voice note (1)
+- [ ] Voice-note bubbles with Play (MediaSession) (2)
+- [ ] No narration: prompt, cleanup, fallback (3–5)
 - [ ] Selfies shown in the chat
 - [ ] Per-character voice and style settings
 
@@ -162,7 +188,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [ ] Notify me toggle (global, a row in Me) + per-character on/off
 - [ ] One notification channel per character, avatar as large icon, hide text on lock screen option
 - [ ] Tap opens that character's chat, reloaded
-- [ ] Heartbeat to the Bridge (from the lifecycle events built in 1.7), including each chat's texting / story style, so the headless page adds the texting instruction for texting chats
+- [ ] Heartbeat to the Bridge (from the lifecycle events built in 1.7), including each chat's texting / story style if the deferred texting style returns, so the headless page adds the texting instruction for texting chats
 - [ ] Reminder chip under the message that set it; reminders list per character (upcoming / past, delete, snooze)
 - [ ] Backup alarm on the phone for a confirmed reminder, cancelled when it's delivered (covers the PC being asleep)
 - [ ] Proactive voice notes and selfies, with Play action (MediaSession) and selfie preview (BigPictureStyle) on the notification
@@ -177,6 +203,8 @@ Not in 1.0.0 and not tied to a phase yet:
 
 - **Appearance** (Me): theme choice and the "Use wallpaper colors" (dynamic color) toggle. Until then the app follows the system's light / dark setting with dynamic color off
 - **Import a character** (card file or URL) from the Characters +
+- **Texting style** (deferred 2026-11-29, very low priority): a character can already be set up for dialogue only, so it may not be needed (`context/specs/phase2-texting-style-spec.md`)
+- **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 
 ---
 

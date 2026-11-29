@@ -58,7 +58,7 @@ Rules:
 - Settings checks are limited by the guard to one per 5 s. A desktop change inside that window isn't seen by the check; the save that follows is then blocked by the guard, so it is safe, only less smooth
 - **The 1.9 persona re-read is removed.** It copied server persona fields into the page behind the guard's back, so the page held data newer than its fingerprint and `hadChanges` was wrong. `checkFresh` replaces it
 - No timer polling
-- **Phase 2 note:** page-memory-only state (the texting instruction) must be re-applied after every reload, like clean mode and theme (`BridgeInstaller.injectScripts`)
+- **Texting style note (deferred):** page-memory-only state (the texting instruction) must be re-applied after every reload, like clean mode and theme (`BridgeInstaller.injectScripts`)
 
 ## Guard Messages → App Reactions
 

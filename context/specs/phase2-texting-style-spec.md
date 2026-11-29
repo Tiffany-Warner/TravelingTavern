@@ -1,6 +1,6 @@
 # Phase 2 — Texting Style
 
-> **Not started.** Written down so the decisions aren't lost (2026-11-19, user). Builds on the 1.7 story chat. Settle the open items at the end before writing code.
+> **Deferred (2026-11-29), very low priority: not Phase 2 any more.** A character can already be set up for dialogue only, so a separate texting style may not be needed (user decision). Listed under Later in `project-schema.md`; Phase 2 is now Vibes. Written down so the decisions aren't lost (2026-11-19, user). Builds on the 1.7 story chat. Settle the open items at the end before writing code.
 
 ## Overview
 

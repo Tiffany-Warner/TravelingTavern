@@ -6,7 +6,7 @@ Chat shows the character's SillyTavern **main chat**, the only conversation per 
 
 1.7 also lays the groundwork the final phase (Phase 8, proactive messages and reminders) builds on: fresh chats when the app comes back, lifecycle events, opening a specific chat, and cleanup of the earlier plans (EchoText, the in-app mic).
 
-This is the **story** style. A second, texting style comes in Phase 2 (`phase2-texting-style-spec.md`) and builds on this layout.
+This is the **story** style. A second style, the deferred texting style (`phase2-texting-style-spec.md`), would build on this layout.
 
 **The actions are SillyTavern's.** Every action, menu item and option maps to something SillyTavern already does. Don't add features SillyTavern doesn't have. SillyTavern's wand (extensions) menu and options (hamburger) menu are not in the app at all; they stay in Advanced, and features from them come back one at a time later.
 
@@ -30,7 +30,7 @@ This is the **story** style. A second, texting style comes in Phase 2 (`phase2-t
 ### Cleanup from the earlier plans
 
 - **`bridge.js` runs without the app.** Today it ends with `if (!port) return;`, so in a desktop browser or a headless page it never hooks SillyTavern's events. Remove the early return: everything runs in any page, and only `post()` does nothing when the `TravelingTavern` port is missing
-- **Delete `setMode` / `tt-mode-*`** (`bridge.js`, `BridgeScript`, `BridgeClient.setMode`; nothing calls them). Phase 2 adds `setChatStyle` / `tt-style-*`
+- **Delete `setMode` / `tt-mode-*`** (`bridge.js`, `BridgeScript`, `BridgeClient.setMode`; nothing calls them). The deferred texting style would add `setChatStyle` / `tt-style-*`
 - **1.5 input-row rules:** the 48 × 48 sizing of SillyTavern's input-row buttons becomes unused once the input area is hidden; remove it
 - **Remove the 1.7b in-app mic; voice typing comes from the keyboard** (decision 2026-11-19, user). Android keyboards (for example Gboard) already have a voice-typing mic, and it works in the native input bar like typing does. In chat apps an in-app mic usually means sending a voice note, so the app's own speech-to-text button goes. Remove, with their tests:
     - **Page side:** `#tt-mic`, `micPressed` and `setVoiceInputAvailable` / `beginVoiceInput` / `updateVoiceInput` / `endVoiceInput` in `bridge.js`; the mic names in `st-selectors.js` (`micButtonClasses`, the `#microphone_button` and `#tt-mic` comments); in `clean-theme.css`, the `#tt-mic` and `.tt-mic-listening` rules **and** the rule hiding the Speech Recognition extension's `#microphone_button` (dead once SillyTavern's input area is hidden), with their header comments
@@ -71,7 +71,7 @@ This is the **story** style. A second, texting style comes in Phase 2 (`phase2-t
 ### Top app bar (native, from 1.6)
 
 - Back, character avatar and name, as now
-- ⋮ overflow menu with only two items (Phase 2 adds the style switch):
+- ⋮ overflow menu with only two items (the deferred texting style would add the style switch):
     - **Start new chat:** SillyTavern's own new chat for this character (its greeting starts it). The current chat is kept and stays in SillyTavern's chat list. A confirmation sheet first; then the new chat opens
     - **Restart chat:** the same, but SillyTavern also deletes the current chat, exactly like ticking "Delete the current chat" in SillyTavern's own "Start new chat" popup. A delete-chat alert dialog first (`ConfirmDeleteChatDialog`, changed from a sheet in 1.6c so it can't be mistaken for Start new chat; "Delete and restart?", bold red "This also deletes the chat on your SillyTavern.", then "Every message in it is gone for good, and a fresh chat starts with the greeting. This can't be undone.", red Delete and restart button). The ⋮ item is labelled **Delete and restart** (renamed from Restart chat in 1.6c, user decision 2026-11-19, so the menu says it deletes). No line about memories (user decision 2026-11-19): Memory Books' lorebook file stays, but in its default Automatic mode the lorebook is bound in the chat file's metadata, so after the delete no chat uses it; "memories stay" would mislead
     - Both run SillyTavern's `doNewChat({ deleteCurrentChat })` (`public/script.js`, found 2026-11-19), reached the way its own menu reaches it **(verify how to call it from the bridge)**
@@ -193,10 +193,10 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
 
 ### Out of scope
 
-- Texting style (Phase 2)
+- The deferred texting style
 - Personas: the persona chip in the input bar and the persona screen come in 1.9 (`phase1-9-personas-spec.md`); where the chip goes in the input bar is decided there
 - Anything from SillyTavern's wand (extensions) or options (hamburger) menus, including Attach a file; they stay in Advanced
-- An in-app mic of any kind (voice typing is the keyboard's); a possible later voice-note button is not on the roadmap
+- An in-app mic of any kind (voice typing is the keyboard's); voice notes are Phase 4
 - Multi-message delete
 - Group chats
 - Picking among a character's older chats in the app (SillyTavern's chat list stays in Advanced)
@@ -377,4 +377,4 @@ The icon items in Verify on Device, with the mock model: both icons under a char
 - @context/specs/phase1-6-home-character-list-spec.md
 - @context/specs/phase1-7b-voice-input-spec.md (replaced; what the cleanup removes)
 - @context/specs/phase1-9-personas-spec.md (persona chip)
-- @context/specs/phase2-texting-style-spec.md
+- @context/specs/phase2-texting-style-spec.md (the deferred texting style)
