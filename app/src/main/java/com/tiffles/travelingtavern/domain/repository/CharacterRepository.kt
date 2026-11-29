@@ -45,8 +45,10 @@ interface CharacterRepository {
     suspend fun openChat(characterId: String, chatFile: String? = null): String?
 
     /**
-     * Whether the Chat screen is showing. When the app comes back from the background the
-     * open chat is re-read if it is, and marked stale (re-read on the next open) if not.
+     * A Chat screen started showing ([visible] true) or closed (false); each Chat screen calls it
+     * once each way, and a new one may start before the old one closes. While any is showing, the
+     * open chat is re-read when the app comes back from the background; otherwise it is marked
+     * stale (re-read on the next open).
      */
     fun setChatVisible(visible: Boolean)
 }

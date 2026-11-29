@@ -213,6 +213,42 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
+    fun `an old Chat screen closing after a new one opened leaves Chat showing`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        repository.setChatVisible(true)
+        repository.setChatVisible(true)
+        repository.setChatVisible(false)
+
+        goToBackgroundAndBack()
+
+        coVerify(exactly = 1) { client.reloadChat() }
+    }
+
+    @Test
+    fun `the Chats list is asked for only when the last Chat screen closes`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        repository.setChatVisible(true)
+        repository.setChatVisible(true)
+
+        repository.setChatVisible(false)
+        coVerify(exactly = 0) { client.requestRecentChats(any()) }
+
+        repository.setChatVisible(false)
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+    }
+
+    @Test
+    fun `an extra close never goes below none showing`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        repository.setChatVisible(false)
+        repository.setChatVisible(true)
+
+        goToBackgroundAndBack()
+
+        coVerify(exactly = 1) { client.reloadChat() }
+    }
+
+    @Test
     fun `the first start is not a return`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         repository.setChatVisible(true)
