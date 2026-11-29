@@ -264,7 +264,7 @@ The previous 1.7 (EchoText thread as the chat, main chat as Story view) is dropp
 
 ### Decision (2026-11-19, user): story first, texting later
 
-1.7 is the story chat only. Texting style moved to its own spec and phase (Phase 2) so 1.7 delivers a clean, reliable chat first. Message actions open with a tap, not a long press, which also leaves text selection alone.
+1.7 is the story chat only. Texting style moved to its own spec and phase (Phase 2) so 1.7 delivers a clean, reliable chat first. Message actions open with a tap, not a long press, which also leaves text selection alone. (Update 2026-11-29: texting style is deferred, see project-schema.md Later.)
 
 ### Decision (2026-11-19, user): native input bar, no SillyTavern menus, no in-app mic
 

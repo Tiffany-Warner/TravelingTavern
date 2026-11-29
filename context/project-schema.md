@@ -149,6 +149,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 
 - [ ] Call screen + foreground service (microphone, mediaPlayback)
 - [ ] VAD turn-taking, on-device STT, Eleven v4 Turbo playback, barge-in
+- Eleven v4 Turbo is for calls only; Phase 4 voice notes use SillyTavern's or Android's TTS
 - [ ] Monthly minutes counter
 
 ---
