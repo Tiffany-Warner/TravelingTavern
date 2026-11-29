@@ -53,7 +53,9 @@ data class CreateLorebookState(
     val name: String = "",
     val check: LorebookNameCheck = LorebookNameCheck.Empty,
     val isCreating: Boolean = false,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** No answer in time: SillyTavern may still have created it (B2). */
+    val maybeSaved: Boolean = false
 ) {
     val canCreate: Boolean get() = check == LorebookNameCheck.Ok && !isCreating
 }
@@ -130,13 +132,15 @@ class LorebooksViewModel @Inject constructor(
     }
 
     fun setCreateName(name: String) {
-        _createState.update { it.copy(name = name, check = createLorebook.check(name, existingNames()), failed = false) }
+        _createState.update {
+            it.copy(name = name, check = createLorebook.check(name, existingNames()), failed = false, maybeSaved = false)
+        }
     }
 
     fun create() {
         val state = _createState.value
         if (!state.canCreate) return
-        _createState.value = state.copy(isCreating = true, failed = false)
+        _createState.value = state.copy(isCreating = true, failed = false, maybeSaved = false)
         viewModelScope.launch {
             createLorebook(state.name)
                 .onSuccess { name ->
@@ -144,10 +148,13 @@ class LorebooksViewModel @Inject constructor(
                     _openLorebook.emit(name)
                 }
                 .onFailure { error ->
-                    val taken = (error as? LorebookException)?.failure == LorebookFailure.NameTaken
+                    val failure = (error as? LorebookException)?.failure
                     _createState.update {
-                        if (taken) it.copy(isCreating = false, check = LorebookNameCheck.Taken)
-                        else it.copy(isCreating = false, failed = true)
+                        when (failure) {
+                            LorebookFailure.NameTaken -> it.copy(isCreating = false, check = LorebookNameCheck.Taken)
+                            LorebookFailure.MaybeSaved -> it.copy(isCreating = false, maybeSaved = true)
+                            else -> it.copy(isCreating = false, failed = true)
+                        }
                     }
                 }
         }

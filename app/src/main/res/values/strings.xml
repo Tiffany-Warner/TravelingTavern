@@ -116,6 +116,7 @@
     <string name="lorebooks_name">Name</string>
     <string name="lorebooks_name_taken">A lorebook with this name already exists</string>
     <string name="lorebooks_create_failed">Couldn\'t create the lorebook. Try again.</string>
+    <string name="create_maybe_saved">This may have saved. Check before trying again.</string>
     <string name="lorebooks_create_action">Create</string>
 
     <string name="lorebook_global">On for every chat</string>
@@ -157,6 +158,7 @@
     <string name="personas_title">Personas</string>
     <string name="personas_close">Close</string>
     <string name="personas_subtitle">Who you are in your chats. Characters see your persona\'s description.</string>
+    <string name="personas_no_default_hint">Set a default (⋯ → Set as default) so chats without their own persona use it.</string>
     <string name="personas_create">Create</string>
     <string name="personas_empty">You don\'t have any personas yet.</string>
     <string name="personas_badge_active">Active</string>

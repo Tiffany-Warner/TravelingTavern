@@ -78,6 +78,9 @@ sealed interface ChatEvent {
     data class CopyText(val text: String) : ChatEvent
     data object MessageChanged : ChatEvent
     data object ActionFailed : ChatEvent
+
+    /** Send, Write for me, Regenerate or Continue found no model connected in SillyTavern: nothing ran. */
+    data object NotConnected : ChatEvent
 }
 
 /** What the Chat screen says when SillyTavern couldn't start a reply (A7, D34). */
@@ -263,11 +266,15 @@ class ChatViewModel @Inject constructor(
         // Set before sending, so a notice can't arrive before the app knows about the send.
         replyStart = ReplyStart.Send(text)
         viewModelScope.launch {
-            if (!chat.send(text)) {
-                replyStart = null
-                // Refused by the session lease: nothing was sent, so the text comes back.
-                if (input.isEmpty()) input = text
-            }
+            val result = chat.send(text)
+            // Done, or sent with no answer in time (the message may be in the chat): the field
+            // stays empty and nothing new shows.
+            if (result is ChatActionResult.Done || result == ChatActionResult.TimedOut) return@launch
+            // Not connected, or refused by the session lease: nothing was sent, so the text comes
+            // back (only into an empty field). Never sent again by the app.
+            replyStart = null
+            if (input.isEmpty()) input = text
+            if (result == ChatActionResult.NotConnected) _events.tryEmit(ChatEvent.NotConnected)
         }
     }
 
@@ -327,7 +334,9 @@ class ChatViewModel @Inject constructor(
                     _events.tryEmit(ChatEvent.MessageChanged)
                     chat.reloadChat()
                 }
-                ChatActionResult.Busy, ChatActionResult.Failed -> _events.tryEmit(ChatEvent.ActionFailed)
+                ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
+                ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
+                    _events.tryEmit(ChatEvent.ActionFailed)
             }
         }
     }
@@ -335,7 +344,9 @@ class ChatViewModel @Inject constructor(
     fun onWriteForMe() {
         if (generating.value) return
         replyStart = null
-        viewModelScope.launch { chat.impersonate() }
+        viewModelScope.launch {
+            if (chat.impersonate() == ChatActionResult.NotConnected) _events.tryEmit(ChatEvent.NotConnected)
+        }
     }
 
     fun onStop() {
@@ -376,7 +387,9 @@ class ChatViewModel @Inject constructor(
                     _events.tryEmit(ChatEvent.MessageChanged)
                     chat.reloadChat()
                 }
-                ChatActionResult.Busy, ChatActionResult.Failed -> _events.tryEmit(ChatEvent.ActionFailed)
+                ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
+                ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
+                    _events.tryEmit(ChatEvent.ActionFailed)
             }
         }
     }

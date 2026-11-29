@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.data.repository
 
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
@@ -40,14 +41,14 @@ class ChatSessionRepositoryImpl @Inject constructor(
             client.messageAction(requestId, message.messageId, message.sendDate, action.wireName())
         }
 
-    override suspend fun send(text: String): Boolean = client.sendMessage(text)
+    override suspend fun send(text: String): ChatActionResult =
+        request(ACTION_TIMEOUT_MS) { requestId -> client.sendMessage(requestId, text) }
 
     override suspend fun regenerateReply(): ChatActionResult =
         request(ACTION_TIMEOUT_MS) { requestId -> client.regenerateReply(requestId) }
 
-    override suspend fun impersonate() {
-        client.impersonate()
-    }
+    override suspend fun impersonate(): ChatActionResult =
+        request(ACTION_TIMEOUT_MS) { requestId -> client.impersonate(requestId) }
 
     override suspend fun stop() {
         client.stopGeneration()
@@ -69,19 +70,29 @@ class ChatSessionRepositoryImpl @Inject constructor(
         client.endReveal()
     }
 
-    /** Sends a command tagged with a new request ID and waits for its `chatResult`. */
+    /**
+     * Sends a command tagged with a new request ID and waits for its `chatResult`. A refusal by the
+     * lease pre-check (nothing sent) is [ChatActionResult.Failed]; no answer in time is
+     * [ChatActionResult.TimedOut], since the page may still have run it.
+     */
     private suspend fun request(timeoutMs: Long, send: suspend (String) -> Boolean): ChatActionResult {
         val requestId = UUID.randomUUID().toString()
-        val answer = withTimeoutOrNull(timeoutMs) {
-            bridge.messages.sendAndAwait({ send(requestId) }) { it is BridgeMessage.ChatResult && it.requestId == requestId }
-        } as? BridgeMessage.ChatResult
-        return answer?.toDomain() ?: ChatActionResult.Failed
+        val reply = withTimeoutOrNull(timeoutMs) {
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ send(requestId) }) { it is BridgeMessage.ChatResult && it.requestId == requestId }
+            )
+        } ?: BridgeReply.TimedOut
+        return when (reply) {
+            BridgeReply.TimedOut -> ChatActionResult.TimedOut
+            is BridgeReply.Answered -> (reply.message as? BridgeMessage.ChatResult)?.toDomain() ?: ChatActionResult.Failed
+        }
     }
 
     private fun BridgeMessage.ChatResult.toDomain(): ChatActionResult = when {
         ok -> ChatActionResult.Done(text)
         error == ERROR_STALE -> ChatActionResult.Stale
         error == ERROR_BUSY -> ChatActionResult.Busy
+        error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
 
@@ -101,6 +112,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         const val NEW_CHAT_TIMEOUT_MS = 15_000L
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */
         fun MessageAction.wireName(): String = when (this) {

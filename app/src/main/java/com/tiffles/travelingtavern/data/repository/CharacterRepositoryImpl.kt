@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,7 +35,12 @@ class CharacterRepositoryImpl @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
-    @Volatile private var chatVisible = false
+    /**
+     * How many Chat screens say they're showing. A count, not a flag: a new Chat screen can start
+     * before the old one is cleared (back then open during the exit animation), and the old one's
+     * close must not hide the new one.
+     */
+    private val visibleChats = AtomicInteger(0)
 
     /** The page's open chat may be behind (another page added messages while the app was away). */
     @Volatile private var chatStale = false
@@ -56,7 +62,7 @@ class CharacterRepositoryImpl @Inject constructor(
         withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
             // Subscribe before asking, so a fast answer can't slip past.
             bridge.messages.sendAndAwait({ client.requestCharacters(fromServer = true) && client.requestRecentChats(CommandOrigin.User) }) {
-                it is BridgeMessage.RecentChats || it is BridgeMessage.Error
+                it is BridgeMessage.RecentChats || it.isErrorFrom(SOURCE_RECENT_CHATS)
             }
         }
     }
@@ -92,7 +98,7 @@ class CharacterRepositoryImpl @Inject constructor(
         chatStale = false
         val answer = withTimeoutOrNull(OPEN_CHAT_TIMEOUT_MS) {
             bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload) }) {
-                it.isChatOpened(requestId) || it is BridgeMessage.Error
+                it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER)
             }
         }
         val opened = answer as? BridgeMessage.ChatOpened
@@ -105,25 +111,40 @@ class CharacterRepositoryImpl @Inject constructor(
     }
 
     override fun setChatVisible(visible: Boolean) {
-        chatVisible = visible
-        // Leaving the chat shows the Chats list again. SillyTavern saves a reply only after its
-        // MESSAGE_RECEIVED handlers finish (and has no "saved" event), so the list fetched on that
-        // event can miss the newest message; asking again here catches the saved file.
-        if (!visible) scope.launch { client.requestRecentChats(CommandOrigin.App) }
+        if (visible) {
+            visibleChats.incrementAndGet()
+            return
+        }
+        val before = visibleChats.getAndUpdate { (it - 1).coerceAtLeast(0) }
+        // The last Chat screen closed, so the Chats list shows again. SillyTavern saves a reply
+        // only after its MESSAGE_RECEIVED handlers finish (and has no "saved" event), so the list
+        // fetched on that event can miss the newest message; asking again here catches the saved file.
+        if (before == 1) scope.launch { client.requestRecentChats(CommandOrigin.App) }
     }
 
     private suspend fun onAppReturned() {
         client.requestRecentChats(CommandOrigin.App)
-        if (chatVisible) client.reloadChat() else chatStale = true
+        if (visibleChats.get() > 0) client.reloadChat() else chatStale = true
     }
 
     private fun BridgeMessage.isChatOpened(requestId: String) =
         this is BridgeMessage.ChatOpened && this.requestId == requestId
 
+    /**
+     * Only the waited-for command's own error ends a wait (B4), told apart by the error's [source].
+     * Any other error (a persona sync, a lorebook list) is left to the timeout.
+     */
+    private fun BridgeMessage.isErrorFrom(source: String) =
+        this is BridgeMessage.Error && this.source == source
+
     internal companion object {
         private const val TAG = "CharacterRepository"
         private const val REFRESH_TIMEOUT_MS = 5_000L
         const val OPEN_CHAT_TIMEOUT_MS = 3_000L
+
+        /** `error` sources from `bridge.js` for opening a chat and for the recent-chats list. */
+        private const val SOURCE_SELECT_CHARACTER = "selectCharacter"
+        private const val SOURCE_RECENT_CHATS = "recentChats"
         const val DELETE_CHAT_TIMEOUT_MS = 10_000L
     }
 }

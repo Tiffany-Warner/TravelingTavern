@@ -36,6 +36,7 @@ What SillyTavern 1.19.0 has (read from `personas.js`, 2026-11-19), to confirm on
 
 - Full-screen destination (bottom bar hidden). Top bar: close (✕) and the title **Personas**
 - One line of secondary text under the bar: "Who you are in your chats. Characters see your persona's description."
+- When no persona is the Default, a second line under it: "Set a default (⋯ → Set as default) so chats without their own persona use it." (review N4, 2026-11-28; Notes)
 - **List of persona cards** (surface cards, 16dp corners, no borders; per `ui-guidelines.md`):
     - Left: the persona's picture, 3:4, rounded
     - Right: the name (`titleMedium`); the description, two lines, ellipsized (`bodyMedium`, secondary); then small badges from SillyTavern's data, only those that apply: **Active** (the one in use) and **Default** (user decision, 2026-11-19; **Locked to this chat** dropped 2026-11-20, user decision: picking in a chat always locks, so it only repeated Active, and chats without a lock use the Default)
@@ -162,3 +163,10 @@ Names are in `st-selectors.js` → `personas`. Still to confirm on the live page
 - **Skipped once the lease's `leaseInfo` reports the desktop extension** (`extensionLeaseVersion` not null, any version) for the current page load. Kotlin (`PersonaSyncSwitch`) tells the page with `setExtensionReported(true)` once the bridge is ready and that `leaseInfo` has arrived, again after every page load
 - **Kept while no extension is reported**, and before the first `leaseInfo` of a page load (unknown counts as no extension: the page starts every load with the re-read on). Without the extension a desktop tab outside the lease can still change personas, so the gaps listed above stay as they were in that case
 - Known limit: a desktop tab opened before the extension was installed isn't in the lease until it reloads, while the phone already skips the re-read. The app's install message asks the user to reload SillyTavern on the computer (session lease A8)
+
+### Persona carries over between chats (review N4, 2026-11-28, SillyTavern 1.19.1 source on the test install)
+
+- **SillyTavern's rule** (`loadPersonaForCurrentChat`, on a chat change only): the chat's lock (`chat_metadata.persona`), else a persona connected to the character, else the **Default** persona, else **keep the active one**. So a chat without its own lock inherits the last persona used when no Default is set. Not an app bug
+- **Decision (user, 2026-11-28):** keep SillyTavern's rule. The Personas screen suggests setting a Default when none is set (Requirements above)
+- **Verified on an emulator (API 37) against the test install,** with a throwaway second persona (deleted afterwards, both test locks removed): chat A locked to one persona and chat B to the other; switching A → B → A switches the persona each time, and the chip follows. A chat with no lock kept the persona picked in the chat before (no Default set)
+- **Known limit:** A persona lock picked less than about 1 s before leaving the chat may not be saved (SillyTavern saves it after a 1 s delay).

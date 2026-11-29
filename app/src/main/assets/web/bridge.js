@@ -9,7 +9,8 @@
     const VERSION = 1;
     const READY_TIMEOUT_MS = 60000;
     const READY_POLL_MS = 250;
-    const CHARACTERS_DEBOUNCE_MS = 300;
+    /** Debounce for re-posting a list (characters, lorebooks, personas) after SillyTavern events. */
+    const LIST_DEBOUNCE_MS = 300;
     const PREVIEW_MAX_CHARS = 200;
     const SETTLE_POLL_MS = 100;
     const SETTLE_MAX_MS = 2000;
@@ -26,8 +27,14 @@
         }
     }
 
-    function postError(message) {
-        post('error', { message: String(message) });
+    /**
+     * Reports an error. [source], optional: the command it belongs to, so Kotlin can end a wait on
+     * its own command's error only (`selectCharacter`, `recentChats`).
+     */
+    function postError(message, source) {
+        const payload = { message: String(message) };
+        if (source) payload.source = source;
+        post('error', payload);
     }
 
     /** How long the interrupt's save watch stays armed at most (the app waits far less). */
@@ -166,7 +173,7 @@
                 post('recentChats', { items: items });
             })
             .catch(function (e) {
-                postError('Recent chats failed: ' + e);
+                postError('Recent chats failed: ' + e, 'recentChats');
             });
     }
 
@@ -227,14 +234,14 @@
                 if (ids.indexOf(id) < 0) ids.push(id);
             });
         });
-        const P = S.powerUser;
+        const PU = S.powerUser;
         const pu = powerUser(ctx);
-        const personaNames = pu[P.personaNames] || {};
-        Object.entries(pu[P.personaDescriptions] || {}).forEach(function (pair) {
-            const name = pair[1] && pair[1][P.personaLorebook];
+        const personaNames = pu[PU.personaNames] || {};
+        Object.entries(pu[PU.personaDescriptions] || {}).forEach(function (pair) {
+            const name = pair[1] && pair[1][PU.personaLorebook];
             if (name) linksOf(name).personaNames.push(personaNames[pair[0]] || pair[0]);
         });
-        const current = pu[P.currentPersonaLorebook];
+        const current = pu[PU.currentPersonaLorebook];
         // The current persona's link is mirrored here, possibly before it has a descriptor.
         if (current && linksOf(current).personaNames.length === 0) linksOf(current).personaNames.push('');
         return links;
@@ -324,7 +331,10 @@
         return wi[W.module.load](name);
     }
 
-    /** Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does. */
+    /**
+     * Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does.
+     * Called only after the delete succeeded (SillyTavern unlinks first; review B3, 1.6b spec Notes).
+     */
     function removeFromCharLore(ctx, wi, name) {
         const settings = wi[W.module.settings] || {};
         const rows = settings[W.charLore];
@@ -385,8 +395,9 @@
             answer(requestId, async function () {
                 const ctx = context();
                 const wi = await worldInfo();
-                removeFromCharLore(ctx, wi, name);
                 const deleted = await wi[W.module.remove](name);
+                // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
+                if (deleted === true) removeFromCharLore(ctx, wi, name);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'failed' });
                 sendLorebooks(false);
             });
@@ -575,7 +586,7 @@
     let personasTimer = null;
     function schedulePersonas() {
         clearTimeout(personasTimer);
-        personasTimer = setTimeout(function () { sendPersonas(false); }, CHARACTERS_DEBOUNCE_MS);
+        personasTimer = setTimeout(function () { sendPersonas(false); }, LIST_DEBOUNCE_MS);
     }
 
     function postPersonaResult(requestId, ok, extra) {
@@ -743,13 +754,13 @@
     let charactersTimer = null;
     function scheduleCharacters() {
         clearTimeout(charactersTimer);
-        charactersTimer = setTimeout(sendLists, CHARACTERS_DEBOUNCE_MS);
+        charactersTimer = setTimeout(sendLists, LIST_DEBOUNCE_MS);
     }
 
     let lorebooksTimer = null;
     function scheduleLorebooks() {
         clearTimeout(lorebooksTimer);
-        lorebooksTimer = setTimeout(function () { sendLorebooks(false); }, CHARACTERS_DEBOUNCE_MS);
+        lorebooksTimer = setTimeout(function () { sendLorebooks(false); }, LIST_DEBOUNCE_MS);
     }
 
     /** Avatar file name of the open character, or null (no character, or a group chat). */
@@ -825,7 +836,7 @@
         if (ctx) {
             try {
                 listen(ctx);
-            setUpChatScreen(ctx);
+                setUpChatScreen(ctx);
             } catch (e) {
                 postError('Bridge setup failed: ' + e);
             }
@@ -1248,6 +1259,14 @@
         return { outcome: outcome, connected: await connected };
     }
 
+    /**
+     * `chatResult` error for a command that would generate while no model is connected: SillyTavern's
+     * `Generate` returns early then, silently, leaving the text in its own textarea (1.7 spec Notes).
+     */
+    const NOT_CONNECTED = 'notConnected';
+    /** Message actions that start a generation. */
+    const GENERATING_ACTIONS = ['regenerate', 'continue'];
+
     function postChatResult(requestId, ok, error, extra) {
         const payload = { requestId: requestId, ok: ok };
         if (error) payload.error = error;
@@ -1256,6 +1275,14 @@
 
     // -- Opening a chat (1.6 + 1.7: a specific chat file, reload when stale).
 
+    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up (review B5). */
+    const SELECT_WAIT_MS = 5000;
+
+    /**
+     * Selects character [id] through SillyTavern and resolves once its chat is the open one
+     * (CHAT_CHANGED). Rejects if that doesn't happen within SELECT_WAIT_MS, and removes its
+     * listener either way, so listeners can't pile up.
+     */
     function selectById(ctx, id) {
         return new Promise(function (resolve, reject) {
             const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
@@ -1265,28 +1292,38 @@
             }
             const events = ctx[S.context.eventSource];
             const changed = eventName(ctx, S.events.chatChanged);
-            function onChatChanged() {
-                if (currentCharacterId(context()) !== id) return;
+            let timer = null;
+            function finish(error) {
+                clearTimeout(timer);
                 events.removeListener(changed, onChatChanged);
-                resolve();
+                if (error) reject(error); else resolve();
+            }
+            function onChatChanged() {
+                if (currentCharacterId(context()) === id) finish(null);
             }
             events.on(changed, onChatChanged);
+            timer = setTimeout(function () {
+                finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
+            }, SELECT_WAIT_MS);
             Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions)).catch(function (e) {
-                events.removeListener(changed, onChatChanged);
-                reject(e);
+                finish(e || new Error('selectCharacterById failed'));
             });
         });
     }
 
     async function chatFileExists(ctx, id, chatFile) {
+        const F = S.characterChats;
+        const body = {};
+        body[F.avatar] = id;
+        body[F.simple] = true;
         const response = await fetch(S.characterChatsApi, {
             method: 'POST',
             headers: ctx[S.context.getRequestHeaders](),
-            body: JSON.stringify({ avatar_url: id, simple: true }),
+            body: JSON.stringify(body),
         });
         if (!response.ok) return false;
         const files = await response.json();
-        return Array.isArray(files) && files.some(function (f) { return f && f.file_id === chatFile; });
+        return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
     }
 
     function waitUntilNotGenerating() {
@@ -1420,6 +1457,8 @@
                 postChatResult(requestId, false, 'stale');
             } else if (generating) {
                 postChatResult(requestId, false, 'busy');
+            } else if (!isModelConnected(ctx)) {
+                postChatResult(requestId, false, NOT_CONNECTED);
             } else {
                 try {
                     clickElement(C.options.regenerate);
@@ -1446,6 +1485,8 @@
                 postChatResult(requestId, false, 'stale');
             } else if (generating && action !== 'copy') {
                 postChatResult(requestId, false, 'busy');
+            } else if (GENERATING_ACTIONS.indexOf(action) >= 0 && !isModelConnected(ctx)) {
+                postChatResult(requestId, false, NOT_CONNECTED);
             } else {
                 Promise.resolve()
                     .then(function () { return run(ctx, id); })
@@ -1458,17 +1499,37 @@
             }
         },
 
-        /** Sends [text] through SillyTavern's own send (a `/command` runs as if typed there). */
-        sendMessage: function (text) {
+        /**
+         * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
+         * answers `chatResult` tagged [requestId]: ok once sent, `notConnected` (before touching the
+         * textarea) when no model is connected, `failed` without the textarea. A `/command` skips the
+         * connection check, as in SillyTavern, which runs commands before checking.
+         */
+        sendMessage: function (requestId, text) {
+            const message = String(text);
             const input = document.querySelector(S.dom.sendTextarea);
-            if (!input) return;
-            setInputText(input, String(text));
-            clickElement(S.dom.sendButton);
+            if (!message.trim().startsWith('/') && !isModelConnected(context())) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+            } else if (!input) {
+                postChatResult(requestId, false, 'failed');
+            } else {
+                setInputText(input, message);
+                clickElement(S.dom.sendButton);
+                postChatResult(requestId, true);
+            }
         },
 
-        /** SillyTavern's impersonate; the text arrives as `impersonateReady`. */
-        impersonate: function () {
+        /**
+         * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
+         * when no model is connected); the text arrives as `impersonateReady`.
+         */
+        impersonate: function (requestId) {
+            if (!isModelConnected(context())) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+                return;
+            }
             clickElement(C.options.impersonate);
+            postChatResult(requestId, true);
         },
 
         /**
@@ -1621,7 +1682,7 @@
             openChat(id, file, reload === true).then(function () {
                 postChatOpened(requestId, id);
             }, function (e) {
-                postError('selectCharacter failed: ' + e);
+                postError('selectCharacter failed: ' + e, 'selectCharacter');
             });
         },
 

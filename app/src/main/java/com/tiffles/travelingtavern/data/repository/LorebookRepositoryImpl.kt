@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryDto
@@ -60,8 +61,8 @@ class LorebookRepositoryImpl @Inject constructor(
             else -> failure(answer)
         }
 
-    override suspend fun create(name: String): Result<String> = ask { client.createLorebook(it, name) }
-        .toResult { it.name ?: name }
+    override suspend fun create(name: String): Result<String> = request { client.createLorebook(it, name) }
+        .toCreateResult { it.name ?: name }
 
     override suspend fun delete(name: String): Result<Unit> = ask { client.deleteLorebook(it, name) }
         .toResult { }
@@ -69,9 +70,12 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         ask { client.setLorebookGlobal(it, name, enabled) }.toResult { }
 
-    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int> {
+    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
         val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
-        val result = ask { client.saveLorebookEntry(it, lorebook, input) }.toResult { it.uid ?: entry.uid ?: -1 }
+        val reply = request { client.saveLorebookEntry(it, lorebook, input) }
+        // Only a new entry can be made twice by a retry; saving an existing one again is harmless.
+        val result = if (entry.uid == null) reply.toCreateResult { it.uid }
+        else reply.answer().toResult { it.uid ?: entry.uid }
         if (result.isSuccess) _entriesChanged.tryEmit(lorebook)
         return result
     }
@@ -85,19 +89,32 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun countTokens(text: String): Int? =
         (ask(TOKEN_TIMEOUT_MS) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
 
-    /** Sends a tagged request (once the page is ready) and returns its answer, or null on timeout. */
+    /** Sends a tagged request (once the page is ready) and returns its answer, or null if refused or on timeout. */
     private suspend fun ask(
         timeoutMs: Long = ACTION_TIMEOUT_MS,
         send: suspend (requestId: String) -> Boolean
-    ): BridgeMessage? {
+    ): BridgeMessage? = (request(timeoutMs, send) as? BridgeReply.Answered)?.message
+
+    /** Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. */
+    private suspend fun request(
+        timeoutMs: Long = ACTION_TIMEOUT_MS,
+        send: suspend (requestId: String) -> Boolean
+    ): BridgeReply {
         val requestId = "lb${nextRequestId.incrementAndGet()}"
-        val answer = withTimeoutOrNull(timeoutMs) {
+        val reply = withTimeoutOrNull(timeoutMs) {
             bridge.isReady.first { it }
-            bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId }
-        }
-        if (answer == null) Log.w(TAG, "No answer to a lorebook request within $timeoutMs ms")
-        return answer
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
+        } ?: BridgeReply.TimedOut
+        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a lorebook request within $timeoutMs ms")
+        return reply
     }
+
+    private fun BridgeReply.answer(): BridgeMessage? = (this as? BridgeReply.Answered)?.message
+
+    /** A create's result: no answer in time is [LorebookFailure.MaybeSaved], not a plain failure (B2). */
+    private inline fun <T> BridgeReply.toCreateResult(value: (BridgeMessage.LorebookResult) -> T): Result<T> =
+        if (this == BridgeReply.TimedOut) Result.failure(LorebookException(LorebookFailure.MaybeSaved))
+        else answer().toResult(value)
 
     private fun BridgeMessage.requestId(): String? = when (this) {
         is BridgeMessage.LorebookEntries -> requestId

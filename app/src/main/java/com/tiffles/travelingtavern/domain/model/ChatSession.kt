@@ -35,5 +35,12 @@ sealed interface ChatActionResult {
     /** A reply is generating; only Copy runs meanwhile. */
     data object Busy : ChatActionResult
 
+    /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
+    data object NotConnected : ChatActionResult
+
+    /** Sent, but no answer in time: the page may still have done it. */
+    data object TimedOut : ChatActionResult
+
+    /** Refused before sending (the session lease), or SillyTavern answered with an error. */
     data object Failed : ChatActionResult
 }

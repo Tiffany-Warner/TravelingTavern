@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.model.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -33,12 +34,25 @@ class FakeChatSessionRepository : ChatSessionRepository {
         return actionResult
     }
 
-    /** False: [send] is refused (the session lease), as if nothing reached the page. */
-    var sendAccepted = true
+    /** What [send] answers; Done and TimedOut reached the page (in [sent]), anything else didn't. */
+    var sendResult: ChatActionResult = ChatActionResult.Done()
 
-    override suspend fun send(text: String): Boolean {
-        if (sendAccepted) sent += text
-        return sendAccepted
+    /** Every [send] call, sent or not. */
+    var sendCalls = 0
+
+    /** True: [send] waits for [releaseSend] before answering (typing meanwhile). */
+    var sendSuspends = false
+    private val sendGate = CompletableDeferred<Unit>()
+
+    fun releaseSend() {
+        sendGate.complete(Unit)
+    }
+
+    override suspend fun send(text: String): ChatActionResult {
+        sendCalls++
+        if (sendSuspends) sendGate.await()
+        if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
+        return sendResult
     }
 
     var regenerateReplyCalls = 0
@@ -51,8 +65,12 @@ class FakeChatSessionRepository : ChatSessionRepository {
         return regenerateReplyResult
     }
 
-    override suspend fun impersonate() {
+    /** What [impersonate] answers. */
+    var impersonateResult: ChatActionResult = ChatActionResult.Done()
+
+    override suspend fun impersonate(): ChatActionResult {
         impersonateCalls++
+        return impersonateResult
     }
 
     override suspend fun stop() {

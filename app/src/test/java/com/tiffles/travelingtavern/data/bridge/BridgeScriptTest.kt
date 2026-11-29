@@ -106,9 +106,9 @@ class BridgeScriptTest {
             "emoji \uD83D\uDE00\uD83D\uDC4D\uD83C\uDFFD and line\u2028separator\u2029paragraph",
         )
         texts.forEach { text ->
-            val script = BridgeScript.call("sendMessage", JsonPrimitive(text))
+            val script = BridgeScript.call("sendMessage", JsonPrimitive("s1"), JsonPrimitive(text))
             val argument = script
-                .removePrefix("window.__ttBridge && window.__ttBridge.sendMessage(")
+                .removePrefix("window.__ttBridge && window.__ttBridge.sendMessage(\"s1\",")
                 .removeSuffix(");")
 
             val breaksLine = listOf('\n', '\r', '\u2028', '\u2029').any { it in script }
@@ -158,7 +158,10 @@ class BridgeScriptTest {
         )
         assertEquals("window.__ttBridge && window.__ttBridge.setAppState(false);", BridgeScript.call("setAppState", JsonPrimitive(false)))
         assertEquals("window.__ttBridge && window.__ttBridge.reloadChat();", BridgeScript.call("reloadChat"))
-        assertEquals("window.__ttBridge && window.__ttBridge.impersonate();", BridgeScript.call("impersonate"))
+        assertEquals(
+            """window.__ttBridge && window.__ttBridge.impersonate("i1");""",
+            BridgeScript.call("impersonate", JsonPrimitive("i1"))
+        )
         assertEquals("window.__ttBridge && window.__ttBridge.stopGeneration();", BridgeScript.call("stopGeneration"))
         assertEquals(
             """window.__ttBridge && window.__ttBridge.newChat("n1",true);""",

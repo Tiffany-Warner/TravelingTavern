@@ -15,7 +15,13 @@ enum class LorebookFailure {
     NameTaken,
 
     /** SillyTavern reported an error, or didn't answer in time. */
-    Failed
+    Failed,
+
+    /**
+     * A create (lorebook or new entry) got no answer in time: SillyTavern may still have saved it,
+     * so a retry could make a second one (review B2).
+     */
+    MaybeSaved
 }
 
 /** Carries a [LorebookFailure] inside a [Result]. */
@@ -55,10 +61,11 @@ interface LorebookRepository {
     suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit>
 
     /**
-     * Saves [entry] into [lorebook] (a new one if its uid is null); returns its uid. Fields
-     * the app doesn't edit stay as SillyTavern has them.
+     * Saves [entry] into [lorebook] (a new one if its uid is null); returns its uid, or null for
+     * a new entry when SillyTavern's answer didn't include one. Fields the app doesn't edit stay
+     * as SillyTavern has them.
      */
-    suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int>
+    suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?>
 
     suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit>
 

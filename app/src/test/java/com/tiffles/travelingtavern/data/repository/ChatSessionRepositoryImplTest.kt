@@ -73,8 +73,45 @@ class ChatSessionRepositoryImplTest {
     }
 
     @Test
-    fun `no answer in time is a failure`() = runTest {
-        assertEquals(ChatActionResult.Failed, repository.runAction(tappedMessage(), MessageAction.Hide))
+    fun `a send matches its own answer and tells not connected apart`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":true}""")
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.NotConnected, repository.send("Hi"))
+    }
+
+    @Test
+    fun `a send that reached the page is done, a refused one fails at once`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        assertEquals(ChatActionResult.Done(), repository.send("Hi"))
+
+        coEvery { client.sendMessage(any(), "Hi") } returns false
+        assertEquals(ChatActionResult.Failed, repository.send("Hi"))
+    }
+
+    @Test
+    fun `impersonate answers not connected`() = runTest {
+        coEvery { client.impersonate(any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.NotConnected, repository.impersonate())
+    }
+
+    @Test
+    fun `no answer in time is a timeout, not a refusal`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi") } returns true
+        coEvery { client.messageAction(any(), any(), any(), any()) } returns true
+
+        assertEquals(ChatActionResult.TimedOut, repository.send("Hi"))
+        assertEquals(ChatActionResult.TimedOut, repository.runAction(tappedMessage(), MessageAction.Hide))
     }
 
     @Test

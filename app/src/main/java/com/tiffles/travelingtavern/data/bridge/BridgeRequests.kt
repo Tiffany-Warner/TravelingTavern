@@ -19,5 +19,15 @@ internal suspend fun SharedFlow<BridgeMessage>.sendAndAwait(
     null
 }
 
+/**
+ * How a request that waits for its answer ended: [Answered] ([Answered.message] null when the lease
+ * pre-check refused the command, so nothing was sent), or [TimedOut]: sent, but no answer in time,
+ * so the page may still have done it.
+ */
+internal sealed interface BridgeReply {
+    data class Answered(val message: BridgeMessage?) : BridgeReply
+    data object TimedOut : BridgeReply
+}
+
 /** Ends [sendAndAwait]'s wait when the command wasn't sent. Never leaves this file. */
 private class CommandRefused : Exception()

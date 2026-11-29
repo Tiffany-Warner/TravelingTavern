@@ -68,8 +68,11 @@ fun PersonaEditorScreen(onBack: () -> Unit, viewModel: PersonaEditorViewModel = 
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
     LaunchedEffect(viewModel) {
         viewModel.failed.collect { failure ->
-            val message = if (failure == PersonaFailure.PictureUnreadable) R.string.persona_picture_unreadable
-            else R.string.personas_action_failed
+            val message = when (failure) {
+                PersonaFailure.PictureUnreadable -> R.string.persona_picture_unreadable
+                PersonaFailure.MaybeSaved -> R.string.create_maybe_saved
+                else -> R.string.personas_action_failed
+            }
             snackbar.showSnackbar(resources.getString(message))
         }
     }

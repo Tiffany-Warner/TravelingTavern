@@ -1,40 +1,40 @@
 # Current Feature
 
-Session Lease — `0.1.20` (merged into `dev`; Order step 6 left)
+Review fixes 2026-11-27 — `0.1.21` (branch `fix/review-2026-11-27`)
 
 ## Status
 
-**Slices 1–11 done; submodule re-pinned to the released extension `v0.2.0`, one-tap install from `main` passed; merged into `dev` (Order step 5).** `context/specs/session-lease-app-spec.md` is reviewed (replaces the superseded `fix-stale-page-overwrites-spec.md`). Extension `v0.2.0` (`eb6e3af`) is pinned; its `session-lease.js` is rc.5's, byte for byte: rc.4 keeps `busy` until the reply's chat save (E8, D44); rc.5 makes every lease state offer a way out, which the app follows on its scrim and in its own states (D45–D49).
+**Done, not merged: all items fixed and committed locally on `fix/review-2026-11-27`; version `0.1.21` (`versionCode` 49).** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
 
-The decision, the spike's evidence and the requirement map are in that repo's `context/decisions/` (`session-lease-spike.md`, which now holds the direction change and the architecture assessment); the shared contract is its `context/specs/ext-0.2-session-lease-spec.md`.
+Still open from the session lease (`0.1.20`, Order step 6): privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first).
 
-## Order
+## Items
 
-1. [x] TravelingTavern-Extension builds the lease in slices and tags **`v0.2.0-rc.1`** on its `dev`
-2. [x] Extension fixes the SillyTavern context hook bug (`v0.2.0-rc.2`) and makes `onForeground()` always report (`v0.2.0-rc.3`); submodule re-pinned to rc.3 (`17004d5`) before slice 8; "unreadable read, then recovers" and the takeover reload re-tested (spec Notes, slice 8)
-3. [x] Feature branch here: submodule pinned to `v0.2.0-rc.5` (`abbfb4f`; rc.1 through slice 7, rc.3 in slices 8–10, rc.4 for D44); `0.1.20` implemented; app spec checklist (A10) and the extension's E14 checklist pass with the `leaseTest` build on the test install. Slice 10 ran them; "takeover while generating" with the phone's reply ending in the background failed there (extension E8) and passed after the re-pin to rc.4 (spec Notes). Left for step 5: the install item; document start without support isn't reproducible
-4. [x] The extension releases `v0.2.0` to its `main` (2026-11-24, `eb6e3af`)
-5. [x] Re-pin the submodule to `v0.2.0`, re-run the build and unit tests, check the app's one-tap extension install succeeds against `main` (passed on the test install, plus `409` and up to date: spec Notes, re-pin to `v0.2.0`)
-   - [x] then merge (into `dev`, 2026-11-25)
-6. [ ] After the release: privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first)
+Bugs:
+- [x] N1 — Back from Me lands on Lorebooks after visiting Lorebooks; Back on a non-Chats tab closes the app. Cause: the first tab switch's `popUpTo(Routes.Tab.CHATS)` pops `CHATS_ROOT` and the then-empty Chats graph entry, so later `popUpTo(CHATS)` does nothing and tabs pile up. Fix: `popUpTo(Routes.Tab.CHATS_ROOT) { saveState = true }` (`findStartDestination()` is Connect after a first Connect). Failing `TestNavHostController` test first
+- [x] N3 — send with no model connected: `sendMessage` answers `chatResult` with `notConnected` before touching the textarea; the app keeps the typed text and shows a "Not connected to a model" snackbar (no action). Same for Write for me, Regenerate, Continue. Messages starting with `/` skip the check (SillyTavern runs slash commands before its connection check). Never sends or retries by itself
+    - A send that times out leaves the field empty: it may have been sent; text comes back only for NotConnected or a refusal / error answer
+- [x] N4 — persona carries over between chats: SillyTavern's own rule when a chat has no lock and no Default is set (unchanged); the Personas screen now suggests setting a Default. Switching between chats locked to different personas switches correctly (verified). No `saveMetadata()` change (user decision 2026-11-28): a lock picked less than about 1 s before leaving may not be saved, a known limit in the 1.9 spec
+- [x] B1 — "chat is visible" becomes a counter (`AtomicInteger`), so an old Chat screen's `onCleared` can't hide a new one
+- [x] B2 — a create that saves after the timeout must be safe to retry (new lorebook entry, persona, lorebook); timeouts stay. Chosen: no answer in time says "This may have saved. Check before trying again." (`MaybeSaved`) instead of a plain failure; a refusal before sending or an error from SillyTavern still says it didn't work. Not re-reading the list: an entry or persona has no key that proves it's the one just sent (titles and names may repeat), and the late save can land after the re-read
+    - Device check skipped (user decision 2026-11-28): forcing a real timeout means holding SillyTavern's save request open past the timeout through DevTools and creating a throwaway lorebook; the unit tests cover the timeout and refusal paths
+- [x] B3 — `deleteLorebook` unlinks the lorebook from characters only after SillyTavern's delete succeeds (SillyTavern's own Delete unlinks first; noted in the 1.6b spec). Checked on the emulator against the test install with a throwaway lorebook linked to a character's extra lorebooks: deleted, link removed on the server; the failed-delete path isn't reproducible on a device
+- [x] B4 — `openChat` and `refresh` stop ending their wait on unrelated bridge errors: each ends only on its own command's error, told apart by the error's new optional `source` (`selectCharacter`, `recentChats`; other errors have none and still parse), else the timeout
+- [x] B5 — `selectById` removes its `CHAT_CHANGED` listener and rejects after a bound (5 s, `SELECT_WAIT_MS`). Checked on the emulator: switching characters four times opens each chat and SillyTavern's `CHAT_CHANGED` listener count stays flat; the never-changes path can't be forced on a device
+- [x] B6 — `chatFileExists`'s SillyTavern names move into `st-selectors.js` (`characterChats`: `avatar_url`, `simple`, `file_id`). Checked on the emulator: opening a second chat of the same character finds the file and opens it
+
+Readability:
+- [x] R1 — rename the inner `P = S.powerUser` in `lorebookLinks`
+- [x] R2 — indentation of `setUpChatScreen(ctx)` in `waitForSillyTavern`
+- [x] R3 — `CHARACTERS_DEBOUNCE_MS` → `LIST_DEBOUNCE_MS`
+- [x] R5 — nullable result instead of the `-1` uid in `saveEntry` (`Result<Int?>`: null when SillyTavern's answer has no uid; no caller reads it)
+- [x] R7 — `BasicAuthInterceptor` checks the host before decrypting (new `BasicAuthInterceptorTest`)
+- [x] N2 — deprecated Compose calls (`ListItem` ×4, `rememberModalBottomSheetState` ×2, `PasswordVisualTransformation` on Connect), no visible change. The new `ListItem` pads less, so the lorebook entry rows keep 12 dp vertical padding and the entry screen's Enabled row a 64 dp minimum, as before. The password field is an `OutlinedSecureTextField` with Hidden obfuscation (every character masked at once, as before). Checked on the emulator with before/after screenshots of each screen and sheet; Compose UI tests pass (new: typing a password calls back)
 
 ## History
 
-### 2026-11-27 — SDK 37 and AGP 9.5
-- Target SDK 37, compile SDK 37.2 (Compose BOM 2026.11 needs 37.1+); AGP 9.5.3, Gradle 9.6.1; the libraries held back for SDK 36 moved up (core-ktx 1.19.1, lifecycle 2.11.1, activity-compose 1.13.0, Compose BOM 2026.11.01). New lint error fixed: snackbar text now comes from `LocalResources`, not `LocalContext`
-- Verified on an emulator (API 37) against the test install: page and scrim, takeover both ways, release, the reply service starting from the background (`shortService`), insets on every tab, Compose UI test `ChatContentTest`. Android logs "Foreground service start … does not have any types" for it: seen, harmless (a service with no type can't start on target 34+). Not verified: the reply notification (no model on the test install; moves to the final sweep's end-to-end test), Pixel 8
-- No `versionName` bump (build chore); `versionCode` 48
-- Follow-up before `1.0.0`: deprecated Compose calls (`ListItem` ×4, `rememberModalBottomSheetState` ×2, `PasswordVisualTransformation` on Connect); Back from Me lands on Lorebooks instead of Chats after visiting Lorebooks, also on `dev` with SDK 36 (pre-existing)
-
-### 2026-11-23 — Session lease: never stuck (extension rc.5) — `0.1.20` (merged)
-- Rule: every lease state offers a way back in; going ahead at your own risk is a tap after a warning. Scrim buttons come from `leaseState.actions` (Use here, Refresh, Take over anyway, Turn off protection); new `damaged` and `error` rows; warning step inside the scrim; "Protection is off" banner with Turn protection back on
-- App-only states: unknown state and Restart needed get Refresh plus the app's Continue without protection when the page can't turn itself off (D45); pages without `actions` get rc.4's buttons plus Refresh (D46); pre-check results get Refresh, which falls back to a plain reload (D47); off is never holder (D49)
-- Gotchas: off lives in the WebView's `sessionStorage`, so an app restart is protected again; a Refresh or Turn off reload leaves ST unconnected when Auto-connect is off; with protection off a background reply is cut off after about 5 s
-- Verified on an emulator (API 37) against SillyTavern 1.19.1 with a real desktop tab: damaged, unknown format, error, unreadable, Take over anyway at 10 s, off and back on (spec Notes, rc.5); not verified: Restart needed and unknown states on a device (unit and UI tests only), Refresh's 2 s no-answer bound (device only, the repository test covers the fallback), Pixel 8. `versionCode` 46
-
-### 2026-11-22 — Session lease — `0.1.20` (merged)
-- Cause: SillyTavern pages save whole files from their own copy, so a stale page erased newer data. Now one active page per user (TravelingTavern-Extension's lease, bundled through a submodule pinned to `v0.2.0`, injected at document start)
-- Parked: native scrim with Use here. Kotlin checks the lease before bridge commands and releases in the background; replies run on under a `shortService` (45 s deadline, then interrupt). Notices, one-tap extension install / update, persona re-read only without the extension. Without document-start support (or when `addDocumentStartJavaScript` throws) the scrim offers Update (Android System WebView) or Continue without protection: this launch only, with a "Not protected" banner (decision 2026-11-21; A2, A3, D13, D14)
-- Slice 10 fixes: the scrim sits in its own window so it covers open sheets (D42); the interrupted-reply message no longer vanishes a frame after it appears (D43)
-- Gotchas: SillyTavern saves after the reply ends, so an interrupt waits for `chatSaved` (D30); extension rc.4 holds `busy` until that save (E8), so a reply ending in the background releases on `busy: false` (D44); a desktop tab that didn't know it lost the lease writes a stale marker on reload (E13)
-- Verified on emulators (API 33, 35, 37) against SillyTavern 1.19.1 with a real desktop Chrome tab, incl. takeover while a phone reply ends in the background (rc.4) and one-tap install from `main` (`v0.2.0`, API 37); not verified: a WebView without document-start support, API 34 / 36, Pixel 8 for slices 4–10. `versionCode` 47
+### 2026-11-28 — Review fixes 2026-11-27 — `0.1.21`
+- Bugs: Back from any tab lands on Chats (`popUpTo(CHATS_ROOT)`); sending with no model says "Not connected to a model" and keeps the text; send timeout keeps the field empty; Personas suggests a Default; the chat-visible flag is a counter; a create that times out says "This may have saved"; a lorebook is unlinked only after its delete succeeds; chat-open and refresh waits end only on their own error (new optional `source` on bridge errors); `selectById` gives up after 5 s and drops its listener; `chatFileExists`'s field names live in `st-selectors.js`
+- Cleanup: `bridge.js` names and indentation, nullable uid in `saveEntry`, `BasicAuthInterceptor` checks the server before decrypting, deprecated Compose calls replaced (two list rows keep their old padding and height explicitly; the password field is an `OutlinedSecureTextField` with Hidden masking). Skipped by decision: R4, R6, the `saveMetadata()` change
+- Known limits: a persona lock picked under ~1 s before leaving may not be saved; a stalled open that gives up after the user opened another chat can end that chat's wait early; a failed reply shows only SillyTavern's toast
+- Verified on an emulator (API 37) against the test install; not verified on a device: B2's late save (unit tests), B3's failed delete, B4's unrelated error and B5's never-changing chat (code reading and unit tests), Pixel 8. `versionCode` 49

@@ -137,6 +137,21 @@ class PersonaEditorViewModelTest {
     }
 
     @Test
+    fun `a create that may have saved reports it and keeps the form (B2)`() = runTest(dispatcher) {
+        val vm = viewModel(null)
+        val (done, failed) = events(vm)
+        repository.failure = PersonaFailure.MaybeSaved
+
+        vm.update(PersonaForm(name = "Ash"))
+        vm.save()
+        advanceUntilIdle()
+
+        assertTrue(done.isEmpty())
+        assertEquals(listOf(PersonaFailure.MaybeSaved), failed)
+        assertEquals("Ash", vm.editing.form.name)
+    }
+
+    @Test
     fun `description tokens are counted after a pause`() = runTest(dispatcher) {
         val vm = viewModel(null)
         runCurrent()

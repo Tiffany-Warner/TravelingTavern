@@ -13,7 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -42,7 +43,7 @@ fun CreateLorebookSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ) {
         CreateLorebookForm(state = state, onNameChange = onNameChange, onCreate = onCreate)
     }
@@ -67,7 +68,7 @@ private fun CreateLorebookForm(
             onValueChange = onNameChange,
             label = { Text(stringResource(R.string.lorebooks_name)) },
             singleLine = true,
-            isError = state.check == LorebookNameCheck.Taken || state.failed,
+            isError = state.check == LorebookNameCheck.Taken || state.failed || state.maybeSaved,
             supportingText = createMessage(state)?.let { message -> { Text(message) } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onCreate() }),
@@ -87,6 +88,7 @@ private fun CreateLorebookForm(
 private fun createMessage(state: CreateLorebookState): String? = when {
     state.check == LorebookNameCheck.Taken -> stringResource(R.string.lorebooks_name_taken)
     state.failed -> stringResource(R.string.lorebooks_create_failed)
+    state.maybeSaved -> stringResource(R.string.create_maybe_saved)
     else -> null
 }
 

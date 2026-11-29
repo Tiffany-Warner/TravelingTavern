@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.PersonaInput
@@ -61,7 +62,10 @@ class PersonaRepositoryImpl @Inject constructor(
 
     override suspend fun create(changes: PersonaChanges): Result<String> {
         val input = changes.toInput().getOrElse { return Result.failure(it) }
-        val answer = ask { client.createPersona(it, input) }
+        val reply = request { client.createPersona(it, input) }
+        // No answer in time: SillyTavern may still have created it, so a retry could make a second (B2).
+        if (reply == BridgeReply.TimedOut) return Result.failure(PersonaException(PersonaFailure.MaybeSaved))
+        val answer = (reply as BridgeReply.Answered).message
         val avatarId = (answer as? BridgeMessage.PersonaResult)?.takeIf { it.ok }?.avatarId
         return if (avatarId != null) Result.success(avatarId) else failure(answer)
     }
@@ -88,18 +92,24 @@ class PersonaRepositoryImpl @Inject constructor(
         return Result.success(PersonaInput(name = name, title = title, description = description, picture = picture))
     }
 
-    /** Sends a tagged request (once the page is ready) and returns its answer, or null on timeout. */
+    /** Sends a tagged request (once the page is ready) and returns its answer, or null if refused or on timeout. */
     private suspend fun ask(
         timeoutMs: Long = ACTION_TIMEOUT_MS,
         send: suspend (requestId: String) -> Boolean
-    ): BridgeMessage? {
+    ): BridgeMessage? = (request(timeoutMs, send) as? BridgeReply.Answered)?.message
+
+    /** Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. */
+    private suspend fun request(
+        timeoutMs: Long = ACTION_TIMEOUT_MS,
+        send: suspend (requestId: String) -> Boolean
+    ): BridgeReply {
         val requestId = "pe${nextRequestId.incrementAndGet()}"
-        val answer = withTimeoutOrNull(timeoutMs) {
+        val reply = withTimeoutOrNull(timeoutMs) {
             bridge.isReady.first { it }
-            bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId }
-        }
-        if (answer == null) Log.w(TAG, "No answer to a persona request within $timeoutMs ms")
-        return answer
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
+        } ?: BridgeReply.TimedOut
+        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a persona request within $timeoutMs ms")
+        return reply
     }
 
     private fun BridgeMessage.requestId(): String? = when (this) {

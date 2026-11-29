@@ -162,6 +162,22 @@ class LorebooksViewModelTest {
     }
 
     @Test
+    fun `a create that may have saved says so, not failed, until the name changes`() = runTest {
+        collectState()
+        library()
+
+        lorebooks.failure = LorebookFailure.MaybeSaved
+        viewModel.setCreateName("Kingdoms")
+        viewModel.create()
+        assertTrue(viewModel.createState.value.maybeSaved)
+        assertFalse(viewModel.createState.value.failed)
+        assertFalse(viewModel.createState.value.isCreating)
+
+        viewModel.setCreateName("Kingdoms 2")
+        assertFalse(viewModel.createState.value.maybeSaved)
+    }
+
+    @Test
     fun `refresh reports progress and ignores repeats`() = runTest {
         viewModel.refresh()
         assertEquals(1, lorebooks.refreshCalls)

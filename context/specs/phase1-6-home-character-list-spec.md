@@ -56,6 +56,7 @@ Fill the Chats and Characters tabs with real data from the JS bridge. **Chats** 
 - **Decision:** Chat in 1.6 is the start of 1.7's `ChatScreen` / `ChatViewModel` — Story mode only, top bar with back + avatar + name — so 1.7 extends it instead of replacing a placeholder
 - Later, data may come from a TravelingTavern-Bridge endpoint instead of the JS bridge. Keep the source behind `CharacterRepository` so swapping it doesn't touch the UI
 - SillyTavern character IDs are avatar file names **(verify)**
+- **Known limit (review B5, 2026-11-28):** A stalled open that gives up (5 s) after the user has opened another chat can end that chat's wait early; the bridge's errors carry no request ID.
 
 ## References
 
