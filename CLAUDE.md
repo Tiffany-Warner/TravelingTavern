@@ -44,9 +44,10 @@ git submodule update --init  # if extension/ is empty; the build needs extension
 
 Semantic versioning, pre-1.0 while the app is under construction. Both values live in `app/build.gradle.kts`.
 
-- `versionName` = `0.<phase>.<increment>` — `0.1.x` during Phase 1, `0.2.0` when Phase 2 lands, and so on. Bump the last number for each completed sub-feature or fix within a phase
+- `versionName` = `0.<phase>.<increment>` — `0.1.x` during Phase 1. Bump the last number for each completed sub-feature or fix within a phase
 - `versionCode` increments by 1 for every build that gets installed or shared; it never goes down
 - `1.0.0` is reserved for when Phase 1 is complete and the app is usable day-to-day
+- After `1.0.0` (user decision, 2026-11-29): each phase is a minor bump (Phase 2 Vibes = `1.1.0`); fixes and sub-features bump the patch number; a major bump (`2.0.0`) is only for a change that breaks existing setups (for example a new minimum SillyTavern or extension version, or settings that don't carry over)
 
 ## Architecture
 

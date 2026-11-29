@@ -23,7 +23,7 @@ The native **Me** tab with the few things a phone user needs, and an Advanced en
 ### Advanced (`ui/advanced/AdvancedScreen.kt`)
 
 - Top app bar: back, title "Full SillyTavern"
-- Body: the shared `SillyTavernWebView` with `tt-clean` **removed** (the 1.7 layout and, later, the Phase 2 `tt-style-*` classes only apply under it)
+- Body: the shared `SillyTavernWebView` with `tt-clean` **removed** (the 1.7 layout and, later, the deferred texting style's `tt-style-*` classes only apply under it)
 - On leaving: restore `tt-clean`
 - A small info banner on first visit: "Changes here save to your SillyTavern, same as on desktop"
 

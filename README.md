@@ -15,7 +15,7 @@ Take your SillyTavern companions with you. TravelingTavern is a native Android a
 - **Personas** — a "Chatting as {name}" chip under the message box shows who you're chatting as. Tap it to switch persona (the pick sticks to that chat), create, edit and delete personas, or set the default for new chats
 - **Connect screen** — enter your server address and tap Connect
 
-Protection against old copies overwriting your changes (with the TravelingTavern extension) is done. Coming next: the Me tab, creating a character in the app, and connecting to a model in the app, then the first full release. After that, a texting style for the chat, the character creator, voice notes and selfies, and the rest of the roadmap, with proactive messages and reminders as the final phase.
+Protection against old copies overwriting your changes (with the TravelingTavern extension) is done. Coming next: the Me tab, creating a character in the app, and connecting to a model in the app, then the first full release. After that, Vibes (pick how a chat feels, like gentle or gritty), the character creator, voice notes and selfies, and the rest of the roadmap, with proactive messages and reminders as the final phase.
 
 ## How It Works
 

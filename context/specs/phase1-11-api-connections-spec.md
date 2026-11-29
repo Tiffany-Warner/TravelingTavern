@@ -126,6 +126,8 @@ On the **test install** only; any real key is added by the user:
 
 ## Notes
 
+Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2).
+
 ### Investigation (2026-11-29, SillyTavern 1.19.1 source; live page still to check)
 
 - **API names** (`public/scripts/slash-commands.js`, `CONNECT_API_MAP`, on `getContext()`): maps a name (`openrouter`, `claude`, `koboldcpp`, …) to `selected` (`main_api`: `openai`, `textgenerationwebui`, `kobold`, `koboldhorde`, `novel`), `source` (Chat Completion) or `type` (Text Completion), and its Connect button
