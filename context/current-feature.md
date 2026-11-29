@@ -4,7 +4,7 @@ Review fixes 2026-11-27 — `0.1.21` (branch `fix/review-2026-11-27`)
 
 ## Status
 
-**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install; B2 done (unit tests); B3 done; B4 done (unit tests); B5 and B6 done; R1–R3, R5, R7 and N2 done.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
+**Done, not merged: all items fixed and committed locally on `fix/review-2026-11-27`; version `0.1.21` (`versionCode` 49).** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
 
 Still open from the session lease (`0.1.20`, Order step 6): privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first).
 
@@ -31,3 +31,9 @@ Readability:
 - [x] N2 — deprecated Compose calls (`ListItem` ×4, `rememberModalBottomSheetState` ×2, `PasswordVisualTransformation` on Connect), no visible change. The new `ListItem` pads less, so the lorebook entry rows keep 12 dp vertical padding and the entry screen's Enabled row a 64 dp minimum, as before. The password field is an `OutlinedSecureTextField` with Hidden obfuscation (every character masked at once, as before). Checked on the emulator with before/after screenshots of each screen and sheet; Compose UI tests pass (new: typing a password calls back)
 
 ## History
+
+### 2026-11-28 — Review fixes 2026-11-27 — `0.1.21`
+- Bugs: Back from any tab lands on Chats (`popUpTo(CHATS_ROOT)`); sending with no model says "Not connected to a model" and keeps the text; Personas suggests a Default; the chat-visible flag is a counter; a create that times out says "This may have saved"; a lorebook is unlinked only after its delete succeeds; chat-open and refresh waits end only on their own error (new optional `source` on bridge errors); `selectById` gives up after 5 s and drops its listener; `chatFileExists`'s field names live in `st-selectors.js`
+- Cleanup: `bridge.js` names and indentation, nullable uid in `saveEntry`, `BasicAuthInterceptor` checks the server before decrypting, deprecated Compose calls replaced (two list rows keep their old padding and height explicitly; the password field is an `OutlinedSecureTextField` with Hidden masking). Skipped by decision: R4, R6, the `saveMetadata()` change
+- Known limits: a persona lock picked under ~1 s before leaving may not be saved; a stalled open that gives up after the user opened another chat can end that chat's wait early; a failed reply shows only SillyTavern's toast
+- Verified on an emulator (API 37) against the test install; not verified on a device: B2's late save (unit tests), B3's failed delete, B4's unrelated error and B5's never-changing chat (code reading and unit tests), Pixel 8. `versionCode` 49
