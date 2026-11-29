@@ -104,4 +104,57 @@ class ConnectContentTest {
 
         assertEquals("pass", changes.last())
     }
+
+    @Test
+    fun changeServerShowsTheSavedAddressAndLogin() {
+        show(ConnectUiState(url = SAVED, loginEnabled = true, username = "user", savedPasswordServer = SAVED, savedPasswordUsername = "user"))
+
+        composeRule.onNodeWithText(SAVED).assertIsDisplayed()
+        composeRule.onNodeWithText("user").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aNewAddressAsksForThePassword() {
+        show(
+            ConnectUiState(
+                url = "192.0.2.2:8000",
+                loginEnabled = true,
+                username = "user",
+                savedPasswordServer = SAVED,
+                savedPasswordUsername = "user"
+            )
+        )
+
+        composeRule.onNodeWithText(string(R.string.connect_password_retype)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertDoesNotExist()
+    }
+
+    @Test
+    fun noSavedPasswordShowsNoHint() {
+        show(ConnectUiState(loginEnabled = true))
+
+        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.connect_password_retype)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aChangedUsernameAsksForThePassword() {
+        show(
+            ConnectUiState(
+                url = SAVED,
+                loginEnabled = true,
+                username = "someone",
+                savedPasswordServer = SAVED,
+                savedPasswordUsername = "user"
+            )
+        )
+
+        composeRule.onNodeWithText(string(R.string.connect_password_retype)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val SAVED = "http://192.0.2.1:8000"
+    }
 }

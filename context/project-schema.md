@@ -55,7 +55,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 > Goal: A clean, fast phone experience on top of the real SillyTavern. No companion features yet.
 
 - [x] 1.1 Project setup & app shell (dependencies, theme, navigation, placeholder screens)
-- [x] 1.1b Bottom navigation (Chats, Characters, Me) & quiet visual style
+- [x] 1.1b Bottom navigation (Chats, Characters, Me) & quiet visual style *(Update 2026-11-29: renamed Settings)*
 - [x] 1.2 Connect screen — server URL, optional login; one Connect button tests, saves and opens the app (refreshed 2026-11-19)
 - [x] 1.3 WebView host — single retained WebView, file upload, mic/camera permissions, back handling, error states
 - [x] 1.4 JS bridge foundation — injected script, typed messages, Kotlin ↔ JS calls
@@ -65,7 +65,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.6c Chats tab hide and delete — long press a chat to hide it (app only) or delete it in SillyTavern; ⋮ → Show hidden chats
 - [x] 1.7b Voice input — on-device speech-to-text mic in the main chat. **Replaced (2026-11-19):** voice typing comes from the keyboard's own mic; 1.7 removes the in-app mic
 - [x] 1.7 Chat screen — story chat: message cards, tap for SillyTavern's message actions, native input bar; reload on resume, lifecycle events, deep link to a chat
-- [ ] 1.8 Me tab & Advanced — personas row (with 1.9), API connections row (with 1.11), server, full SillyTavern UI behind Advanced, open-source licenses. No Notify me row (returns with Phase 8) and no Appearance (Later).
+- [x] 1.8 Settings tab & Advanced — personas row (with 1.9), API connections row (with 1.11), server, full SillyTavern UI behind Advanced, open-source licenses. No Notify me row (returns with Phase 8) and no Appearance (Later).
 - [x] Session lease (`0.1.20`) — one active SillyTavern page per user: bundled lease at document start, native parked state with Use here, reply foreground service, extension install / update (`context/specs/session-lease-app-spec.md`)
 - [x] 1.9 Personas — a chip in the chat's input bar shows the active persona; tapping it opens a full-screen persona list to switch (picking in a chat locks it to that chat; a chat with no lock uses SillyTavern's Default persona), create, edit and delete personas, and set the default
 - [ ] 1.10 Create a character (simple) — the Characters + opens one native screen: picture (optional), name (required), description, first message; saved through the bridge with SillyTavern's own create code, then the new chat opens. Import is later; Phase 3 grows this screen into the full creator (`context/specs/phase1-10-create-character-spec.md`)
@@ -186,7 +186,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 **App**
 
 - [ ] UnifiedPush receiver (ntfy as distributor)
-- [ ] Notify me toggle (global, a row in Me) + per-character on/off
+- [ ] Notify me toggle (global, a row in Settings) + per-character on/off
 - [ ] One notification channel per character, avatar as large icon, hide text on lock screen option
 - [ ] Tap opens that character's chat, reloaded
 - [ ] Heartbeat to the Bridge (from the lifecycle events built in 1.7), including each chat's texting / story style if the deferred texting style returns, so the headless page adds the texting instruction for texting chats
@@ -202,7 +202,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 
 Not in 1.0.0 and not tied to a phase yet:
 
-- **Appearance** (Me): theme choice and the "Use wallpaper colors" (dynamic color) toggle. Until then the app follows the system's light / dark setting with dynamic color off
+- **Appearance** (Settings): theme choice and the "Use wallpaper colors" (dynamic color) toggle. Until then the app follows the system's light / dark setting with dynamic color off
 - **Import a character** (card file or URL) from the Characters +
 - **Texting style** (deferred 2026-11-29, very low priority): a character can already be set up for dialogue only, so it may not be needed (`context/specs/phase2-texting-style-spec.md`)
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable

@@ -1,9 +1,10 @@
-package com.tiffles.travelingtavern.ui.me
+package com.tiffles.travelingtavern.ui.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -18,9 +19,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A8: the Desktop protection row's states and actions, and the install / update dialogs, in stateless content. */
+/**
+ * The Settings tab in stateless content: the 1.8 rows (Personas, Server, Advanced, About) and A8's
+ * Desktop protection row with its install / update dialogs.
+ */
 @RunWith(AndroidJUnit4::class)
-class MeContentTest {
+class SettingsContentTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -34,12 +38,31 @@ class MeContentTest {
     private var confirms = 0
     private var updateInstead = 0
     private var dismisses = 0
+    private var personas = 0
+    private var changeServer = 0
+    private var advanced = 0
+    private var licenses = 0
 
-    private fun show(protection: DesktopProtection?, dialog: ExtensionDialog? = null) {
+    private fun show(
+        protection: DesktopProtection?,
+        dialog: ExtensionDialog? = null,
+        serverUrl: String? = SERVER,
+        hasLogin: Boolean = false
+    ) {
         composeRule.setContent {
             TravelingTavernTheme {
-                MeContent(
-                    uiState = MeUiState(protection = protection, dialog = dialog),
+                SettingsContent(
+                    uiState = SettingsUiState(
+                        serverUrl = serverUrl,
+                        hasLogin = hasLogin,
+                        appVersion = VERSION,
+                        protection = protection,
+                        dialog = dialog
+                    ),
+                    onOpenPersonas = { personas++ },
+                    onChangeServer = { changeServer++ },
+                    onOpenAdvanced = { advanced++ },
+                    onOpenLicenses = { licenses++ },
                     onInstall = { installs++ },
                     onUpdate = { updates++ },
                     onGetAppUpdate = { appUpdates++ },
@@ -49,6 +72,69 @@ class MeContentTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun personasRowOpensPersonas() {
+        show(row(ExtensionState.Installed))
+
+        composeRule.onNodeWithText(string(R.string.settings_personas)).performClick()
+        assertEquals(1, personas)
+    }
+
+    @Test
+    fun serverShowsTheAddressAndASavedLogin() {
+        show(row(ExtensionState.Installed), hasLogin = true)
+
+        composeRule.onNodeWithText(SERVER).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_login_saved)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_no_login)).assertDoesNotExist()
+    }
+
+    @Test
+    fun serverWithoutLoginSaysSo() {
+        show(row(ExtensionState.Installed), hasLogin = false)
+
+        composeRule.onNodeWithText(string(R.string.settings_no_login)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_login_saved)).assertDoesNotExist()
+    }
+
+    @Test
+    fun noSavedServerSaysSo() {
+        show(row(ExtensionState.Installed), serverUrl = null)
+
+        composeRule.onNodeWithText(string(R.string.settings_no_server)).assertIsDisplayed()
+    }
+
+    @Test
+    fun changeServerOpensConnect() {
+        show(row(ExtensionState.Installed))
+
+        composeRule.onNodeWithText(string(R.string.settings_change_server)).performClick()
+        assertEquals(1, changeServer)
+    }
+
+    @Test
+    fun openFullSillyTavernOpensAdvanced() {
+        show(row(ExtensionState.Installed))
+
+        composeRule.onNodeWithText(string(R.string.settings_open_full)).performScrollTo().performClick()
+        assertEquals(1, advanced)
+    }
+
+    @Test
+    fun aboutShowsTheAppVersion() {
+        show(row(ExtensionState.Installed))
+
+        composeRule.onNodeWithText(VERSION).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun licensesRowOpensLicenses() {
+        show(row(ExtensionState.Installed))
+
+        composeRule.onNodeWithText(string(R.string.settings_licenses)).performScrollTo().performClick()
+        assertEquals(1, licenses)
     }
 
     private fun row(state: ExtensionState, untested: Boolean = false, stVersion: String? = "1.19.1") =
@@ -152,5 +238,10 @@ class MeContentTest {
         show(row(ExtensionState.UpdateAvailable), dialog = ExtensionDialog.Done(ExtensionOutcome.UpToDate))
 
         composeRule.onNodeWithText(string(R.string.protection_up_to_date)).assertIsDisplayed()
+    }
+
+    private companion object {
+        const val SERVER = "http://192.0.2.1:8000"
+        const val VERSION = "0.1.24"
     }
 }

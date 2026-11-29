@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.core.util.Consumer
 import androidx.activity.ComponentActivity
@@ -52,29 +53,32 @@ import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.components.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.lease.LeaseGuard
+import com.tiffles.travelingtavern.ui.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
-import com.tiffles.travelingtavern.ui.me.MeScreen
+import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
- * destinations (Connect, Chat, Advanced, lorebook detail and entry, Personas and the persona
- * editor) that hide the bar. The bar also hides while
+ * destinations (Connect, Chat, Advanced, Licenses, lorebook detail and entry, Personas and the
+ * persona editor) that hide the bar. The bar also hides while
  * the keyboard is open.
  *
  * The one SillyTavern WebView lives here, behind everything, attached for the whole session
- * so the JS bridge keeps feeding the tabs. Every destination except Chat covers it with an
- * opaque surface; Chat is transparent below its top bar, which reveals the page.
+ * so the JS bridge keeps feeding the tabs. Every destination except Chat and Advanced covers it
+ * with an opaque surface; those two are transparent below their top bars, which reveals the page.
  *
- * The WebView always has Chat's geometry (below the status bar and Chat's top bar, above
- * Chat's input bar and the navigation bar, clear of a display cutout), covered or not:
- * resizing it makes SillyTavern lay out the whole page again, and the WebView paints nothing
- * until it has — a visible blank on every tab ↔ Chat move. Only the keyboard and the input
- * bar growing with its text resize it, and only while Chat shows it.
+ * The WebView has Chat's geometry (below the status bar and Chat's top bar, above Chat's input
+ * bar and the navigation bar, clear of a display cutout), covered or not: resizing it makes
+ * SillyTavern lay out the whole page again, and the WebView paints nothing until it has — a
+ * visible blank on every tab ↔ Chat move. Only the keyboard and the input bar growing with its
+ * text resize it, and only while Chat or Advanced shows it. Advanced is the one exception: it
+ * shows the full page (clean mode off) down to the navigation bar ([pageChromeFor]), so opening
+ * and leaving it costs one such blank each (a known limit).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -93,7 +97,7 @@ fun TravelingTavernNavHost(
     val currentDestination = backStackEntry?.destination
     val selectedTab = currentDestination?.topLevelTab()
     val showBottomBar = selectedTab != null && !WindowInsets.isImeVisible
-    val chatShowing = currentDestination?.route == Routes.FullScreen.Chat.ROUTE
+    val pageChrome = pageChromeFor(currentDestination?.route)
     val openServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
     val reselectEvents = remember { TabReselectEvents() }
     var inputBarHeight by remember { mutableStateOf(DefaultChatInputBarHeight) }
@@ -123,11 +127,12 @@ fun TravelingTavernNavHost(
                 // Scaffold so the Scaffold's surface, which swallows touches, stays behind it.
                 Box(modifier = Modifier.fillMaxSize()) {
                     SillyTavernWebView(
-                        revealed = chatShowing,
+                        revealed = pageChrome.revealed,
+                        cleanMode = pageChrome.clean,
                         onOpenServerSettings = openServerSettings,
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                            .padding(top = ChatChromeHeight, bottom = inputBarHeight)
+                            .padding(top = ChatChromeHeight, bottom = if (pageChrome.aboveInputBar) inputBarHeight else 0.dp)
                     )
                     NavHost(
                         navController = navController,
@@ -253,8 +258,16 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             )
         }
     }
-    navigation(startDestination = Routes.Tab.ME_ROOT, route = Routes.Tab.ME) {
-        coveringComposable(Routes.Tab.ME_ROOT) { MeScreen() }
+    navigation(startDestination = Routes.Tab.SETTINGS_ROOT, route = Routes.Tab.SETTINGS) {
+        coveringComposable(Routes.Tab.SETTINGS_ROOT) {
+            SettingsScreen(
+                // From Me no chat is showing, so picking a persona locks no chat (1.8).
+                onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
+                onChangeServer = onOpenServerSettings,
+                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
+                onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
+            )
+        }
     }
 }
 
@@ -284,7 +297,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) }
         )
     }
-    coveringComposable(Routes.FullScreen.ADVANCED) { AdvancedScreen() }
+    // Not covering either: below its top bar, Advanced shows the full page (clean mode off).
+    composable(Routes.FullScreen.ADVANCED) { AdvancedScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     lorebookDestinations(navController)
     personaDestinations(navController)
 }

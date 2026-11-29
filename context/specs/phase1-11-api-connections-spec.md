@@ -2,7 +2,7 @@
 
 ## Overview
 
-A native **API connections** screen, opened from the Me tab, to choose which model SillyTavern talks to: pick a connection profile, or set up the API by hand (API, source or type, key or server address, Connect, model), then Test Message. Everything is saved by SillyTavern's own code through the bridge, so the desktop uses the same connection the next time it loads (Settings live in SillyTavern). The app stores no keys and no connection settings of its own.
+A native **API connections** screen, opened from the Settings tab, to choose which model SillyTavern talks to: pick a connection profile, or set up the API by hand (API, source or type, key or server address, Connect, model), then Test Message. Everything is saved by SillyTavern's own code through the bridge, so the desktop uses the same connection the next time it loads (Settings live in SillyTavern). The app stores no keys and no connection settings of its own.
 
 "API connections" is this screen's name everywhere. **Connect** (1.2) stays the server-address screen.
 
@@ -12,7 +12,7 @@ Presets, samplers, prompts, instruct and context templates, reverse proxies and 
 
 ### Entry
 
-- Me tab → **API connections** row (1.8): subtitle "Connected · {model}", "Not checked · {model}" (bypass, below), or "Not connected", from the bridge's `apiConnection` message
+- Settings tab → **API connections** row (1.8): subtitle "Connected · {model}", "Not checked · {model}" (bypass, below), or "Not connected", from the bridge's `apiConnection` message
 - The session lease's `notConnected` banner (A7) and N3's "Not connected to a model" snackbar link here (Lease and Connect)
 - Full-screen destination: no bottom bar (`ui-guidelines.md` → Navigation)
 
@@ -151,13 +151,13 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 - Connection profiles: create, select, save current settings, rename, delete; delete always confirms. Rename and delete repeat SillyTavern's own steps in the bridge (no command exists); no clicking through hidden popups
 - Test Message yes (a user tap); Authorize no
 - N3's snackbar gets API connections as its action
-- Version: the next free `0.1.x` when it starts (`0.1.22` and `0.1.23` went to the latest-message fixes), after 1.8 (the Me row) and 1.10
+- Version: the next free `0.1.x` when it starts (`0.1.22` and `0.1.23` went to the latest-message fixes), after 1.8 (the Settings row) and 1.10
 - **Extension E10** (the lease presses SillyTavern's Connect once after a takeover reload) stays through 1.0.0 and is revisited later; with the Auto-connect switch here it only matters when Auto-connect is off. The extension README now says what it does
 
 ## References
 
 - @context/coding-standards.md
-- @context/specs/phase1-8-settings-advanced-spec.md (Me row, Advanced)
+- @context/specs/phase1-8-settings-advanced-spec.md (Settings row, Advanced)
 - @context/specs/phase1-9-personas-spec.md (`ConfirmDeleteDialog`, slash-command callbacks)
 - @context/specs/session-lease-app-spec.md (A3, A7, D33)
 - TravelingTavern-Extension `context/specs/ext-0.2-session-lease-spec.md` (E8, E10, E11)

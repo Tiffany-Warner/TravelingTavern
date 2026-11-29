@@ -54,6 +54,11 @@ class SillyTavernWebViewModel @Inject constructor(
         viewModelScope.launch { client.setPageTheme(theme) }
     }
 
+    /** Clean theme on or off (Advanced, 1.8); remembered, so re-applied after reloads. */
+    fun setCleanMode(enabled: Boolean) {
+        viewModelScope.launch { client.setCleanMode(enabled) }
+    }
+
     fun goBack() = holder.goBack()
 
     fun flushCookies() = holder.flushCookies()

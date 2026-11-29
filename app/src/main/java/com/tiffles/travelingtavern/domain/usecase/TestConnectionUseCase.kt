@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.domain.usecase
 import com.tiffles.travelingtavern.domain.model.ConnectionResult
 import com.tiffles.travelingtavern.domain.model.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
+import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 import javax.inject.Inject
 
@@ -12,19 +13,24 @@ import javax.inject.Inject
  */
 class TestConnectionUseCase @Inject constructor(
     private val connectionTester: ConnectionTester,
-    private val serverPolicy: ServerPolicy
+    private val serverPolicy: ServerPolicy,
+    private val serverConfig: ServerConfigRepository
 ) {
+    /**
+     * [useSavedPassword]: Change server (1.8) with the password left empty tests with the stored
+     * password instead, and only for the saved server and username (the repository checks).
+     */
     suspend operator fun invoke(
         rawUrl: String,
         username: String?,
-        password: String?
+        password: String?,
+        useSavedPassword: Boolean = false
     ): ConnectionResult {
         val baseUrl = normalizeServerUrl(rawUrl) ?: return ConnectionResult.InvalidUrl
         if (!serverPolicy.allows(baseUrl)) return ConnectionResult.ServerNotAllowed
-        return connectionTester.test(
-            baseUrl = baseUrl,
-            username = username?.takeIf { it.isNotBlank() },
-            password = password?.takeIf { it.isNotEmpty() }
-        )
+        val user = username?.takeIf { it.isNotBlank() }
+        val typed = password?.takeIf { it.isNotEmpty() }
+        val effective = typed ?: if (useSavedPassword && user != null) serverConfig.savedPasswordFor(baseUrl, user) else null
+        return connectionTester.test(baseUrl = baseUrl, username = user, password = effective)
     }
 }

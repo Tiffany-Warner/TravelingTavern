@@ -120,6 +120,7 @@ fun ConnectContent(
                     LoginFields(
                         username = uiState.username,
                         password = uiState.password,
+                        passwordHint = passwordHint(uiState),
                         enabled = editable,
                         onUsernameChange = onUsernameChange,
                         onPasswordChange = onPasswordChange,
@@ -202,6 +203,7 @@ private fun AuthToggleRow(checked: Boolean, enabled: Boolean, onCheckedChange: (
 private fun LoginFields(
     username: String,
     password: String,
+    passwordHint: String?,
     enabled: Boolean,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
@@ -216,7 +218,21 @@ private fun LoginFields(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
-    PasswordField(password = password, enabled = enabled, onPasswordChange = onPasswordChange, onDone = onDone)
+    PasswordField(
+        password = password,
+        hint = passwordHint,
+        enabled = enabled,
+        onPasswordChange = onPasswordChange,
+        onDone = onDone
+    )
+}
+
+/** Change server (1.8): whether an empty password field keeps the saved password. */
+@Composable
+private fun passwordHint(uiState: ConnectUiState): String? = when {
+    uiState.keepsSavedPassword -> stringResource(R.string.connect_password_keep)
+    uiState.savedPasswordNeedsRetyping -> stringResource(R.string.connect_password_retype)
+    else -> null
 }
 
 /**
@@ -225,7 +241,13 @@ private fun LoginFields(
  * can't drift apart). Hidden obfuscation masks every character at once, as before.
  */
 @Composable
-private fun PasswordField(password: String, enabled: Boolean, onPasswordChange: (String) -> Unit, onDone: () -> Unit) {
+private fun PasswordField(
+    password: String,
+    hint: String?,
+    enabled: Boolean,
+    onPasswordChange: (String) -> Unit,
+    onDone: () -> Unit
+) {
     val state = rememberTextFieldState(initialText = password)
     val onChange by rememberUpdatedState(onPasswordChange)
     LaunchedEffect(state) {
@@ -237,6 +259,7 @@ private fun PasswordField(password: String, enabled: Boolean, onPasswordChange: 
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text(stringResource(R.string.connect_password)) },
+        supportingText = hint?.let { { Text(it) } },
         textObfuscationMode = TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
         onKeyboardAction = { onDone() }
@@ -324,3 +347,15 @@ private fun ConnectContentErrorPreview() = previewActions(
 @Composable
 private fun ConnectContentConnectingPreview() =
     previewActions(ConnectUiState(url = "desktop.tail1234.ts.net:8000", status = ConnectStatus.Connecting))
+
+@Preview(name = "Change server, saved password kept", showBackground = true)
+@Composable
+private fun ConnectContentChangeServerPreview() = previewActions(
+    ConnectUiState(
+        url = "http://192.0.2.1:8000",
+        loginEnabled = true,
+        username = "user",
+        savedPasswordServer = "http://192.0.2.1:8000",
+        savedPasswordUsername = "user"
+    )
+)

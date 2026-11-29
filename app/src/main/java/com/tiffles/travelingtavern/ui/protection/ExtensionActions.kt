@@ -21,7 +21,7 @@ sealed interface ExtensionDialog {
 }
 
 /**
- * The install / update flow shared by the Me tab's Desktop protection row and the one-time
+ * The install / update flow shared by the Settings tab's Desktop protection row and the one-time
  * dialog (A8): confirmation → call → result. Each call runs only from a tap, never retried.
  * Main thread.
  */

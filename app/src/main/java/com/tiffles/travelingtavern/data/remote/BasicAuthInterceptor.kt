@@ -23,6 +23,7 @@ class BasicAuthInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.header(AUTHORIZATION) != null) return chain.proceed(request)
+        if (request.tag(SkipSavedAuth::class.java) != null) return chain.proceed(request)
 
         // Runs on an OkHttp dispatcher thread; DataStore serves this from its cache after
         // the first read. The host is checked first, so credentials are only decrypted for

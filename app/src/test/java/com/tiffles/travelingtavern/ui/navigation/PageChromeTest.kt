@@ -1,0 +1,31 @@
+package com.tiffles.travelingtavern.ui.navigation
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** How the shared WebView is shown on each destination (1.8 Advanced). */
+class PageChromeTest {
+
+    @Test
+    fun `chat reveals the clean page above its input bar`() {
+        assertEquals(PageChrome(revealed = true, clean = true, aboveInputBar = true), pageChromeFor(Routes.FullScreen.Chat.ROUTE))
+    }
+
+    @Test
+    fun `advanced reveals the full page down to the navigation bar`() {
+        assertEquals(PageChrome(revealed = true, clean = false, aboveInputBar = false), pageChromeFor(Routes.FullScreen.ADVANCED))
+    }
+
+    @Test
+    fun `every other destination covers a clean page with chat's geometry`() {
+        listOf(Routes.Tab.CHATS_ROOT, Routes.Tab.SETTINGS_ROOT, Routes.FullScreen.CONNECT, null).forEach { route ->
+            val chrome = pageChromeFor(route)
+
+            assertFalse("$route", chrome.revealed)
+            assertTrue("$route", chrome.clean)
+            assertTrue("$route", chrome.aboveInputBar)
+        }
+    }
+}
