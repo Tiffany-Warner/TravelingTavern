@@ -41,13 +41,15 @@ import com.tiffles.travelingtavern.data.webview.WebViewHost
  * attached for as long as the Activity lives, so the JS bridge keeps running while the
  * native tabs cover it. It is never destroyed or reloaded here.
  *
- * Only while [revealed] (the Chat screen) does it show loading/error overlays, follow the
+ * [cleanMode]: the clean theme, off only on Advanced (1.8). Only while [revealed] (Chat and
+ * Advanced) does it show loading/error overlays, follow the
  * keyboard, take focus and appear to accessibility services. Screens drawn over it must be
  * opaque and consume touches.
  */
 @Composable
 fun SillyTavernWebView(
     revealed: Boolean,
+    cleanMode: Boolean,
     onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SillyTavernWebViewModel = hiltViewModel()
@@ -56,6 +58,7 @@ fun SillyTavernWebView(
     val colorScheme = MaterialTheme.colorScheme
     val pageTheme = remember(colorScheme) { colorScheme.toPageTheme() }
     LaunchedEffect(pageTheme) { viewModel.setPageTheme(pageTheme) }
+    LaunchedEffect(cleanMode) { viewModel.setCleanMode(cleanMode) }
     val sized = if (revealed) modifier.fillMaxSize().imePadding() else modifier.fillMaxSize()
 
     Box(modifier = sized) {

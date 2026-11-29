@@ -30,11 +30,13 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 - Body: the shared `SillyTavernWebView` with `tt-clean` **removed** (the 1.7 layout and, later, the deferred texting style's `tt-style-*` classes only apply under it)
 - On leaving: restore `tt-clean`
 - A small info banner on first visit: "Changes here save to your SillyTavern, same as on desktop"
+    - Dismissable (×); shown only on the first visit, remembered on the phone (`advanced_banner_seen`)
+- Back (the arrow or the system gesture) always leaves Advanced, also under the parked scrim, which hands Back to the app (decision 5)
 
 ### ViewModels
 
 - `SettingsViewModel` — observes `ServerConfig`; exposes `SettingsUiState(serverUrl, hasLogin, appVersion)` plus A8's `protection` and `dialog`
-- `AdvancedViewModel` — calls `setClean(false)` on enter and `setClean(true)` on exit
+- `AdvancedViewModel` — the first-visit banner only. Clean mode follows the current destination instead (decision 12)
 
 ## Notes
 
@@ -57,6 +59,9 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 9. (Implementation) Change server: saving says what happens to the stored password (`PasswordUpdate`: Keep, Replace, Clear). The data layer clears a kept password if the address or the username changed or the login was turned off, and hands the stored password to the connection test only for the saved server and username, so the same-server rule holds in one place even if a screen gets it wrong; the password never enters any UI state. A changed username needs the password typed again, the same as a changed address: Keep is never used then (changed 2026-11-29, user; it first kept the password); a stored password that can't be decrypted is dropped instead of kept
 10. (Implementation) The saved address loads after Connect opens (a few ms); if the user already typed, it never overwrites their input
 11. (Implementation, reviewer) The connection test sends exactly the login typed on Connect: its request is tagged `SkipSavedAuth`, so the shared client's `BasicAuthInterceptor` never adds the saved login. Before, a test with the login switched off could pass on the saved login, and the save then dropped it
+12. (Implementation) Clean mode isn't switched by `AdvancedViewModel` on enter / exit: the app shell derives it from the current destination (`pageChromeFor`: off only on Advanced) and the shared WebView applies it. So it comes back however Advanced is left (arrow, gesture, Back under the scrim), a fast re-open can't race an old exit, a process restore into Advanced turns it off again, and a fresh start always has it on (it isn't saved)
+13. (Implementation) The banner is marked seen when it first shows, but stays for that whole visit until dismissed
+14. `PlaceholderScreen` is unused since Advanced is built; kept until the user decides (files aren't deleted without asking)
 
 ## References
 

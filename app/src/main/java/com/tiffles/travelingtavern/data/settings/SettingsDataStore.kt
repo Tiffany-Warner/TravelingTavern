@@ -22,4 +22,7 @@ object SettingsKeys {
 
     /** The one-time desktop extension dialog (A8) was shown. */
     val EXTENSION_PROMPT_SHOWN = booleanPreferencesKey("extension_prompt_shown")
+
+    /** Advanced's first-visit banner (1.8) was shown. */
+    val ADVANCED_BANNER_SEEN = booleanPreferencesKey("advanced_banner_seen")
 }
