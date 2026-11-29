@@ -40,7 +40,13 @@ sealed interface PersonasUiState {
         val isWorking: Boolean = false,
         val actionsFor: Persona? = null,
         val confirmDelete: Persona? = null
-    ) : PersonasUiState
+    ) : PersonasUiState {
+        /**
+         * No Default persona: a chat without its own persona keeps whichever one was active last
+         * (SillyTavern's rule), so the screen suggests setting one (review N4, 1.9 spec Notes).
+         */
+        val suggestDefault: Boolean get() = personas.none { it.isDefault }
+    }
 }
 
 /** One-shot things for the screen to do. */

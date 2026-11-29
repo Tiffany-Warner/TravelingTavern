@@ -4,7 +4,7 @@ Review fixes 2026-11-27 — `0.1.21` (branch `fix/review-2026-11-27`)
 
 ## Status
 
-**In progress: N1 and N3 done and checked on the emulator against the test install.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
+**In progress: N1, N3 and N4 done and checked on the emulator against the test install.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
 
 Still open from the session lease (`0.1.20`, Order step 6): privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first).
 
@@ -13,7 +13,7 @@ Still open from the session lease (`0.1.20`, Order step 6): privacy check of `sp
 Bugs:
 - [x] N1 — Back from Me lands on Lorebooks after visiting Lorebooks; Back on a non-Chats tab closes the app. Cause: the first tab switch's `popUpTo(Routes.Tab.CHATS)` pops `CHATS_ROOT` and the then-empty Chats graph entry, so later `popUpTo(CHATS)` does nothing and tabs pile up. Fix: `popUpTo(Routes.Tab.CHATS_ROOT) { saveState = true }` (`findStartDestination()` is Connect after a first Connect). Failing `TestNavHostController` test first
 - [x] N3 — send with no model connected: `sendMessage` answers `chatResult` with `notConnected` before touching the textarea; the app keeps the typed text and shows a "Not connected to a model" snackbar (no action). Same for Write for me, Regenerate, Continue. Messages starting with `/` skip the check (SillyTavern runs slash commands before its connection check). Never sends or retries by itself
-- [ ] N4 — persona carries over between chats: save the chat's metadata right away (`saveMetadata()`) after `setPersonaLockState(true, 'chat')` in `selectPersona`, since SillyTavern's debounced save is cancelled when the chat changes within 1 s. A chat without its own lock uses SillyTavern's Default persona (its own rule, unchanged); the Personas screen hints when no Default is set. Findings in the 1.9 spec
+- [x] N4 — persona carries over between chats: SillyTavern's own rule when a chat has no lock and no Default is set (unchanged); the Personas screen now suggests setting a Default. Switching between chats locked to different personas switches correctly (verified). No `saveMetadata()` change (user decision 2026-11-28): a lock picked less than about 1 s before leaving may not be saved, a known limit in the 1.9 spec
 - [ ] B1 — "chat is visible" becomes a counter (`AtomicInteger`), so an old Chat screen's `onCleared` can't hide a new one
 - [ ] B2 — a create that saves after the 10 s timeout must be safe to retry (new lorebook entry, persona, lorebook); timeouts stay
 - [ ] B3 — `deleteLorebook` unlinks the lorebook from characters only after SillyTavern's delete succeeds (SillyTavern's own Delete unlinks first; noted in the 1.6b spec)

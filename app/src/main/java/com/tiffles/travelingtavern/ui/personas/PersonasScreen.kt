@@ -168,6 +168,16 @@ private fun PersonaList(state: PersonasUiState.Success, actions: PersonasActions
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
+        if (state.suggestDefault) {
+            item {
+                Text(
+                    text = stringResource(R.string.personas_no_default_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+        }
         items(state.personas, key = { it.avatarId }) { persona ->
             PersonaCard(
                 persona = persona,
@@ -216,6 +226,17 @@ internal val previewPersonas = listOf(
 private fun PersonasContentPreview() {
     TravelingTavernTheme {
         PersonasContent(uiState = PersonasUiState.Success(previewPersonas, inChat = true), actions = PersonasActions())
+    }
+}
+
+@Preview(name = "Personas · no default", showBackground = true)
+@Composable
+private fun PersonasNoDefaultPreview() {
+    TravelingTavernTheme {
+        PersonasContent(
+            uiState = PersonasUiState.Success(previewPersonas.map { it.copy(isDefault = false) }, inChat = false),
+            actions = PersonasActions()
+        )
     }
 }
 
