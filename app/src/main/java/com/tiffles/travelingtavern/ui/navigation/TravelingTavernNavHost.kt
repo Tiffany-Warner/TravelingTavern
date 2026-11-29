@@ -55,7 +55,7 @@ import com.tiffles.travelingtavern.ui.lease.LeaseGuard
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
-import com.tiffles.travelingtavern.ui.me.MeScreen
+import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.protection.ExtensionPromptHost
@@ -253,8 +253,15 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             )
         }
     }
-    navigation(startDestination = Routes.Tab.ME_ROOT, route = Routes.Tab.ME) {
-        coveringComposable(Routes.Tab.ME_ROOT) { MeScreen() }
+    navigation(startDestination = Routes.Tab.SETTINGS_ROOT, route = Routes.Tab.SETTINGS) {
+        coveringComposable(Routes.Tab.SETTINGS_ROOT) {
+            SettingsScreen(
+                // From Me no chat is showing, so picking a persona locks no chat (1.8).
+                onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
+                onChangeServer = onOpenServerSettings,
+                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) }
+            )
+        }
     }
 }
 

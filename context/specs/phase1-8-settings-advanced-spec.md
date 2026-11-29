@@ -6,7 +6,9 @@ The native **Me** tab with the few things a phone user needs, and an Advanced en
 
 ## Requirements
 
-### Me (`ui/me/MeScreen.kt`)
+### Me (`ui/settings/SettingsScreen.kt`)
+
+The tab's label "Me" lives only in the `tab_settings` string; code names use Settings (decision 2).
 
 - **Personas**
     - "Personas" → the 1.9 Personas screen (the same list the chat's chip opens; the Chat screen isn't showing, so picking doesn't lock any chat) (`phase1-9-personas-spec.md`); no separate persona UI here
@@ -14,6 +16,7 @@ The native **Me** tab with the few things a phone user needs, and an Advanced en
     - Shows the current server URL and whether a login is saved
     - "Change server" → Connect
     - Connect opened from Change server (or the banner's Server settings) shows the saved address, and the login switch on when a login is saved; the saved password is never shown, so leaving it empty keeps it
+- **Desktop protection** (session lease A8, already built): stays as it is, between Server and Advanced (decision 1)
 - **Advanced**
     - "Open full SillyTavern" → Advanced screen
 - **About**
@@ -29,7 +32,7 @@ The native **Me** tab with the few things a phone user needs, and an Advanced en
 
 ### ViewModels
 
-- `MeViewModel` — observes `ServerConfig`; exposes `UiState(serverUrl, hasLogin, appVersion)`
+- `SettingsViewModel` — observes `ServerConfig`; exposes `SettingsUiState(serverUrl, hasLogin, appVersion)` plus A8's `protection` and `dialog`
 - `AdvancedViewModel` — calls `setClean(false)` on enter and `setClean(true)` on exit
 
 ## Notes
@@ -38,7 +41,18 @@ The native **Me** tab with the few things a phone user needs, and an Advanced en
 - Licenses screen can be a simple hand-maintained list for now
 - AGPL section 5(d): a program with an interactive interface shows its license notice and that there is no warranty; the licenses screen covers it (decided 2026-11-22)
 - **Advanced and the session lease (checked 2026-11-21):** Advanced shows the same shared WebView page, so it is under the lease like every other screen: while this phone holds the lease its changes save to SillyTavern, and while parked the scrim covers it and nothing saves. The first-visit banner ("Changes here save to your SillyTavern, same as on desktop") still fits and needs no lease wording; the scrim explains the parked case
-- **1.0.0 scope (user decision, 2026-11-21):** no "Notify me — Coming soon" row: it returns with Phase 8, wired up. No Appearance section: it's a later nice-to-have (`project-schema.md` → Later). "Settings" is renamed **Me** everywhere, matching the tab (`ui/me/MeScreen.kt` already exists as the placeholder)
+- **1.0.0 scope (user decision, 2026-11-21):** no "Notify me — Coming soon" row: it returns with Phase 8, wired up. No Appearance section: it's a later nice-to-have (`project-schema.md` → Later). "Settings" is renamed **Me** everywhere, matching the tab (`ui/me/MeScreen.kt` already exists as the placeholder). *Update 2026-11-29: the label stays "Me", but code names use Settings (decision 2)*
+
+## Decisions (2026-11-29, user)
+
+1. Desktop protection (A8) stays on Me, between Server and Advanced
+2. "Me" lives only in the `tab_settings` string; the package, classes, files and routes use Settings (`ui/settings/`, `SettingsScreen`, `SettingsViewModel`, `Routes.Tab.SETTINGS` = `tab/settings`), so renaming the tab is a one-string change
+3. Change server keeps the saved password only while the address stays on the same server; a new address needs the password again, so the login is never sent to another machine
+4. Advanced reveals the shared WebView under its own bar and gives the page the input bar's space while open. Known limit: one page re-layout (a short blank) on opening and closing Advanced
+5. Advanced: clean mode comes back after the app is killed or restarted while Advanced is open; while another device holds the session, Back always leaves Advanced (no lockout)
+6. No API connections row in 1.8 (1.11 adds it)
+7. "Login saved" means a username is saved; the password is never shown
+8. Version `0.1.24` (`versionCode` 52) for the whole feature, built in five slices: Me layout, Change server, Advanced, Licenses, final pass
 
 ## References
 

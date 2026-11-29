@@ -48,7 +48,7 @@ class TabNavigationTest {
         Routes.Tab.CHATS -> Routes.Tab.CHATS_ROOT
         Routes.Tab.CHARACTERS -> Routes.Tab.CHARACTERS_ROOT
         Routes.Tab.LOREBOOKS -> Routes.Tab.LOREBOOKS_ROOT
-        else -> Routes.Tab.ME_ROOT
+        else -> Routes.Tab.SETTINGS_ROOT
     }
 
     private fun onMain(block: () -> Unit) {
@@ -74,17 +74,17 @@ class TabNavigationTest {
     }
 
     @Test
-    fun chatsLorebooksMeBack_landsOnChats() {
+    fun chatsLorebooksSettingsBack_landsOnChats() {
         launch(Routes.Tab.CHATS)
         goTo(TopLevelTab.LOREBOOKS)
-        goTo(TopLevelTab.ME)
+        goTo(TopLevelTab.SETTINGS)
         assertBackLandsOnChats()
     }
 
     @Test
-    fun meBack_landsOnChats() {
+    fun settingsBack_landsOnChats() {
         launch(Routes.Tab.CHATS)
-        goTo(TopLevelTab.ME)
+        goTo(TopLevelTab.SETTINGS)
         assertBackLandsOnChats()
     }
 
@@ -93,23 +93,23 @@ class TabNavigationTest {
         launch(Routes.Tab.CHATS)
         goTo(TopLevelTab.CHARACTERS)
         goTo(TopLevelTab.CHATS)
-        goTo(TopLevelTab.ME)
+        goTo(TopLevelTab.SETTINGS)
         assertBackLandsOnChats()
     }
 
     @Test
-    fun afterConnect_chatsLorebooksMeBack_landsOnChats() {
+    fun afterConnect_chatsLorebooksSettingsBack_landsOnChats() {
         launch(Routes.FullScreen.CONNECT)
         assertEquals(Routes.Tab.CHATS_ROOT, currentRoute())
         goTo(TopLevelTab.LOREBOOKS)
-        goTo(TopLevelTab.ME)
+        goTo(TopLevelTab.SETTINGS)
         assertBackLandsOnChats()
     }
 
     @Test
-    fun afterConnect_meBack_landsOnChats() {
+    fun afterConnect_settingsBack_landsOnChats() {
         launch(Routes.FullScreen.CONNECT)
-        goTo(TopLevelTab.ME)
+        goTo(TopLevelTab.SETTINGS)
         assertBackLandsOnChats()
     }
 }

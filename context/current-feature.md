@@ -1,26 +1,27 @@
 # Current Feature
 
-Roadmap update for the 2026-11-29 decisions — docs only, no version bump (branch `docs/phase2-vibes`)
+1.8 Me tab & Advanced — `0.1.24` (branch `feature/me-tab`)
 
 ## Status
 
-**In progress.** Docs only: no code, no version change. Pushed unmerged for review; no merge into `dev`.
+**In progress: slice 1 of 5 done.** Spec: `context/specs/phase1-8-settings-advanced-spec.md`. Slices are committed and pushed to `feature/me-tab` after the reviewer approves; no merge into `dev`.
 
-Next version numbers: 1.8, 1.10 and 1.11 each take the next free number when they start (`0.1.24` on).
+Next version numbers: 1.10 and 1.11 each take the next free number when they start (`0.1.25` on).
 
-## Decisions written in (user, 2026-11-29)
+## Slices
 
-1. **Texting style deferred**, very low priority: a character can already be set up for dialogue only, so a separate texting style may not be needed. Kept under Later in the schema; its spec stays, marked deferred
-2. **New Phase 2 = Vibes** (roadmap level, not specced): a SillyTavern connection profile plus a name, icon, chips and description kept on the phone. Vibe chip next to the Persona chip → Vibes screen; per-vibe Response length, Creativity, Custom instruction; one preset copy per vibe; six shipped drink-themed vibes. Open for the spec: where the Custom instruction is saved in SillyTavern
-3. **Voice notes in Phase 4**, before voice calls: you send voice notes (on-device speech-to-text), replies as voice-note bubbles read by SillyTavern's or Android's TTS, no-narration prompt, cleanup and fallback. Proactive voice notes stay in Phase 8
-4. **Chat break** (idea, needs planning) under Later
-5. **Versioning after 1.0.0:** each phase a minor bump (Phase 2 Vibes = 1.1.0), fixes and sub-features the patch number, 2.0.0 only for a change that breaks existing setups
+1. [x] Me layout: Personas, Server (address, login saved), Desktop protection, Advanced, About (version); "Me" only in `tab_settings`, Settings in code names
+2. [ ] Change server: Connect shows the saved address and username, login switch on; empty password keeps the saved one on the same server
+3. [ ] Advanced: full SillyTavern under a back / "Full SillyTavern" bar, clean mode off and back on (also after a kill or restart), first-visit banner, never traps you while parked
+4. [ ] Licenses: AGPL-3.0-only notice first, then the third-party notices; `ui-guidelines.md` full-screen list
+5. [ ] Final emulator pass, spec checklist, history entry
 
-## Items
+## Decisions while building
 
-- [x] `project-schema.md`: Phase 2 Vibes, Settings live in SillyTavern, Phase 4, Phase 8 heartbeat, Later
-- [x] `phase2-texting-style-spec.md`: deferred banner only
-- [x] `coding-standards.md`, `ui-guidelines.md` (Tuning lives elsewhere, Navigation, Screen Map)
-- [x] Texting-style references in the 1.7, 1.8 and stale-page specs
-- [x] `CLAUDE.md` Versioning, `README.md` roadmap sentence
-- [ ] `./gradlew build`, privacy scan, commit (ask first), push the branch unmerged (ask first)
+1. Desktop protection (A8, session lease) stays on Me, between Server and Advanced (user, 2026-11-29)
+2. "Me" lives only in the `tab_settings` string; classes, files, routes and the package use Settings (`ui/settings/`, `SettingsScreen`, `Routes.Tab.SETTINGS`), so the tab can be renamed by changing one string (user, 2026-11-29)
+3. The saved password is kept only when the address stays on the same server; a new address needs the password again, so the login is never sent to another machine (user, 2026-11-29)
+4. Advanced reveals the shared WebView under its own bar and gives the page the input bar's space while open: one page re-layout (a short blank) on opening and closing Advanced, a known limit (user, 2026-11-29)
+5. No API connections row in 1.8: the spec has none; 1.11 adds it
+6. "Login saved" means a username is saved (a login without a password is still a login); the password is never shown
+7. Versioning: `0.1.24`, `versionCode` 52, for the whole feature

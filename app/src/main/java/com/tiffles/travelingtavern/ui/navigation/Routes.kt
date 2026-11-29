@@ -10,13 +10,13 @@ object Routes {
         const val CHATS = "tab/chats"
         const val CHARACTERS = "tab/characters"
         const val LOREBOOKS = "tab/lorebooks"
-        const val ME = "tab/me"
+        const val SETTINGS = "tab/settings"
 
         /** Start destination inside each tab graph. */
         const val CHATS_ROOT = "chats"
         const val CHARACTERS_ROOT = "characters"
         const val LOREBOOKS_ROOT = "lorebooks"
-        const val ME_ROOT = "me"
+        const val SETTINGS_ROOT = "settings"
     }
 
     /** Destinations that cover the whole screen and hide the bottom bar. */

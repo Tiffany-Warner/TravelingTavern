@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.ui.me.components
+package com.tiffles.travelingtavern.ui.settings.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
