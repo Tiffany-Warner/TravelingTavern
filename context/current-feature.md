@@ -4,9 +4,7 @@ Latest message row redesign — `0.1.23` (branch `fix/latest-actions-layout`)
 
 ## Status
 
-**Built and checked on the emulator, not committed.** The 0.1.22 row (icons on their own line under the name and swipe counter) didn't work on the Pixel. New layout, user decision 2026-11-29 ("A"): one action line right under the latest message's card, Regenerate / Continue on the left and SillyTavern's swipe arrows and counter on the right (‹ 2/2 ›), the name on its own line below. Spec: `context/specs/phase1-7-chat-screen-spec.md` → Swipes, Latest message actions (Look), and the redesign note under the 2026-11-29 decision.
-
-After the commit the branch is pushed unmerged; the merge into `dev` waits for the code review.
+**Completed.** Merged into `dev` (`0e4d977`), CI green, branch deleted. The 0.1.22 row (icons on their own line under the name and swipe counter) didn't work on the Pixel. New layout, user decision 2026-11-29 ("A"): one action line right under the latest message's card, Regenerate / Continue on the left and SillyTavern's swipe arrows and counter on the right (‹ 2/2 ›), the name on its own line below. Spec: `context/specs/phase1-7-chat-screen-spec.md` → Swipes, Latest message actions (Look), and the redesign note under the 2026-11-29 decision.
 
 Next version numbers: 1.8, 1.10 and 1.11 each take the next free number when they start (`0.1.24` on).
 
@@ -18,7 +16,7 @@ Next version numbers: 1.8, 1.10 and 1.11 each take the next free number when the
 - [x] Unchanged: older messages, 48 × 48 targets, icon size and color, no labels, clean mode only, hidden while generating / editing / hidden from AI, the tap re-check, swipes never generate
 - [x] Version `0.1.23`, `versionCode` 51
 - [x] Device check on the emulator (API 37) against the test install
-- [ ] Commit (ask first), push the branch unmerged; merge after the code review
+- [x] Three `fix:` commits, code review passed, merged into `dev`, branch deleted
 
 ## Decisions while building
 
