@@ -84,7 +84,7 @@ Replaces `fix-stale-page-overwrites-spec.md` (superseded). The lease itself, its
 
 **Protection off** (`leaseState.state: "off"`, E4): no scrim. A banner at the top of the app shell on every screen, in the place of the "Not protected" banner (D20), which it replaces while both apply: "Protection is off. If this keeps happening, please report it on GitHub." ("GitHub" opens this repo's Issues page) with **Turn protection back on** → `__ttLease.turnProtectionOn()`. No warning (the safe direction) and no reload fallback: the off flag survives a plain reload, so only the page can turn it on. Off lasts until then or until the app's process ends (the flag is in the WebView's `sessionStorage`; verified, Notes)
 
-- **Known limit until Phase 1.11 (user decision 2026-11-23):** after a Refresh or Turn off protection reload, SillyTavern isn't connected to a model when its Auto-connect is off. The extension reconnects only after a claim (E10), and pressing Connect on these reloads would widen the automatic press of SillyTavern's Connect button, which 1.11's API connections screen replaces.
+- **Known limit until Phase 1.11 (user decision 2026-11-23):** after a Refresh or Turn off protection reload, SillyTavern isn't connected to a model when its Auto-connect is off. The extension reconnects only after a claim (E10), and pressing Connect on these reloads would widen the automatic press of SillyTavern's Connect button. 1.11 adds SillyTavern's Auto-connect switch for this (`phase1-11-api-connections-spec.md` → Lease and Connect).
 
 ## A4. Kotlin Lease Check (R27, R39)
 
@@ -160,10 +160,10 @@ On return the Chat screen shows "Your reply was interrupted when TravelingTavern
 
 - `leaseNotice` `notConnected` (E11: the holder is still not connected after a takeover reload and the page's own connect attempt, E10) → a **banner on the Chat screen**: "Not connected to a model", shown until `connected` turns `true`, the page stops holding the lease, or a new page load starts. Only after the notice: `connected: false` alone shows nothing
 - **Action: Connect.** Asks the page to press ST's connect button for the selected API again (the same mechanism as E10, D33). Still not connected → the banner says "Connect to a model in SillyTavern's API Connections." Connect stays (a fix made on the computer can then be picked up); while it runs it reads "Connecting…" and can't be tapped again
-- This lasts until 1.11 (API connections), which replaces the automatic press of SillyTavern's Connect button along with E10. The 1.11 spec decides what this banner's action does then.
+- This lasts until 1.11 (API connections); what the banner does then, and that E10 stays, is in `phase1-11-api-connections-spec.md` → Lease and Connect.
 - **`leaseNotice` `replyNotStarted`** (E3, E8: the page couldn't write `busy: true`, so the reply wasn't sent) → a snackbar on the Chat screen. After a send from the app (ST has already saved the user's message): "Couldn't reach SillyTavern to start the reply. Your message was saved." with **Regenerate**, shown long (`SnackbarDuration.Long`), and the typed text goes back in the message field (as for a refused send, D22), so the user chooses: edit and send it again, or Regenerate, which gets a reply to the saved message without adding it again (ST's own regenerate, D34). After any other start (Write for me, a message action): "Couldn't reach SillyTavern to start the reply. Try again." without an action. Only on the Chat screen on view when it arrives; anywhere else it is dropped, never shown later (D34). The chat's Send / Stop state follows ST's own generation end, as for a Stop
 - Unknown `leaseNotice` kinds are ignored (DEBUG log with the kind only)
-- **Known limit until Phase 1.8:** the app has no way to open SillyTavern's API Connections (Me and Advanced are placeholders), so the second banner text names a place the user can reach only on the computer. Revisit when 1.8 adds Advanced
+- **Known limit until Phase 1.8:** the app has no way to open SillyTavern's API Connections (Me and Advanced are placeholders), so the second banner text names a place the user can reach only on the computer. Revisit when 1.8 adds Advanced. 1.11 replaces this banner text (`phase1-11-api-connections-spec.md` → Lease and Connect).
 
 ## A8. Extension Install and Update
 
