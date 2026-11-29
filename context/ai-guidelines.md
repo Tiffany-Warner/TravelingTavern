@@ -26,8 +26,10 @@
 1. `dev` pushed, latest CI green
 2. `./gradlew connectedDebugAndroidTest` passes. Use emulator/spare device, not my daily phone (uninstalls app, wipes data). Multiple devices: `ANDROID_SERIAL=<serial>`. Note result in PR.
 3. PR `dev`→`main`, titled `Release x.y.z`, listing the features and fixes since the last release by title and version, from context/history.md (local) or `git log` if it's missing
-4. I merge with merge commit (no squash/rebase)
-5. `1.0.0` (Phase 1 complete): a signed release APK attached to a GitHub Release for the merge commit's tag. Keystore and its passwords stay outside the repo, never committed (`*.jks`, `*.keystore`, `keystore.properties` are gitignored)
+4. I merge with **Squash and merge**. Check that `main`'s tree equals `dev`'s (`git fetch`, then `git diff origin/dev origin/main` is empty)
+5. Tag the squash commit on `main` `vX.Y.Z` (annotated) and push the tag
+6. **Merge `main` back into `dev`** (`git merge origin/main`, push `dev`) before any new work, so the next release PR doesn't show the old commits again
+7. `1.0.0` (Phase 1 complete): a signed release APK attached to a GitHub Release for that tag. Keystore and its passwords stay outside the repo, never committed (`*.jks`, `*.keystore`, `keystore.properties` are gitignored)
 
 ## Private data (public repo)
 Nothing identifying my network/devices/accounts in code, tests, specs, history, commits or PRs: no real IPs, machine-tied ports, Tailscale machine/tailnet names, hostnames, usernames, emails, passwords, tokens, keys.
