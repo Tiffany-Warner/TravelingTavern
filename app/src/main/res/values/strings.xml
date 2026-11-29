@@ -88,9 +88,23 @@
     <string name="characters_open_full">Open full SillyTavern</string>
     <string name="characters_no_matches">No characters match \"%1$s\".</string>
     <string name="characters_add">Add character</string>
-    <string name="characters_create">Create character</string>
-    <string name="characters_import">Import card</string>
-    <string name="coming_soon">Coming soon</string>
+
+    <string name="create_character_title">New character</string>
+    <string name="create_character_picture">Choose picture</string>
+    <string name="create_character_change_picture">Change picture</string>
+    <string name="create_character_remove_picture">Remove picture</string>
+    <string name="create_character_name">Name</string>
+    <string name="create_character_saved_as">Will be saved as: %1$s</string>
+    <string name="create_character_description">Description</string>
+    <string name="create_character_first_message">First message</string>
+    <string name="create_character_first_message_hint">What they say when the chat opens</string>
+    <string name="create_character_save">Save</string>
+    <string name="create_character_saving">Saving</string>
+    <string name="create_character_failed">Couldn\'t create the character. Try again.</string>
+    <string name="create_character_maybe_saved">SillyTavern didn\'t answer in time. Check Characters before trying again.</string>
+    <string name="create_character_discard_title">Discard this character?</string>
+    <string name="create_character_discard">Discard</string>
+    <string name="create_character_keep_editing">Keep editing</string>
 
     <string name="chat_back">Back</string>
     <string name="chat_more">More options</string>

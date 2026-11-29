@@ -471,10 +471,63 @@ class CharacterRepositoryImplTest {
     fun `sent but unanswered in 20 seconds may be saved, and the list is re-read from the server`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
+        characters("Bob.png" to "Bob")
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Bob.png" to "Bob") }
 
         assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
         assertEquals(20_000L, currentTime)
         coVerify(exactly = 1) { client.requestCharacters(fromServer = true) }
+    }
+
+    @Test
+    fun `unanswered, but the re-read finds a new card with that name, so it was created`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Bob.png" to "Bob")
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers {
+            characters("Bob.png" to "Bob", "Who.png" to "Who")
+        }
+
+        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(name = "Who?")))
+    }
+
+    @Test
+    fun `unanswered, and the only card with that name was there before, so it may be saved`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Ash.png" to "Ash")
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Ash.png" to "Ash") }
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+    }
+
+    @Test
+    fun `unanswered and the re-read never comes, so it may be saved after a bounded wait`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Bob.png" to "Bob")
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+        assertEquals(
+            CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT_MS + CharacterRepositoryImpl.CREATE_RECHECK_TIMEOUT_MS,
+            currentTime
+        )
+    }
+
+    @Test
+    fun `unanswered before the list ever arrived, so it may be saved with nothing to compare`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Ash.png" to "Ash") }
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+    }
+
+    /** Delivers a characters message with (id, name) pairs; true, as a sent command returns. */
+    private fun characters(vararg items: Pair<String, String>): Boolean {
+        val json = items.joinToString(",") { (id, name) -> """{"id":"$id","name":"$name","avatarUrl":"http://192.0.2.1:8000/a"}""" }
+        bridge.onRawMessage("""{"v":1,"type":"characters","items":[$json]}""")
+        return true
     }
 
     @Test

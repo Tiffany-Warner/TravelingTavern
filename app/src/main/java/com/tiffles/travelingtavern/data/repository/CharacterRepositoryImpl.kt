@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.CharacterName
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
@@ -110,22 +111,41 @@ class CharacterRepositoryImpl @Inject constructor(
             picture = picture
         )
         var sent = false
+        // The IDs the page knew just before sending, to recognize the new card after a timeout.
+        var knownIds: Set<String>? = null
         val requestId = UUID.randomUUID().toString()
         val reply = withTimeoutOrNull(CREATE_CHARACTER_TIMEOUT_MS) {
             bridge.isReady.first { it }
-            val send = suspend { client.createCharacter(requestId, input).also { sent = it } }
+            val send = suspend {
+                knownIds = bridge.characters.value?.mapTo(HashSet()) { it.id }
+                client.createCharacter(requestId, input).also { sent = it }
+            }
             BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
         return when (reply) {
-            BridgeReply.TimedOut -> onCreateTimedOut(sent)
+            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.name))
             is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
         }
     }
 
-    /** Sent but unanswered: the card may still arrive, so the list is re-read from the server. */
-    private suspend fun onCreateTimedOut(sent: Boolean): Result<String> {
+    /**
+     * Sent but unanswered: SillyTavern may still have created it. The list is re-read from the
+     * server (waiting up to [CREATE_RECHECK_TIMEOUT_MS]); a card that wasn't in [knownIds] and
+     * carries [savedName] is the new one, so that counts as a success (decision 8). Otherwise
+     * [CreateCharacterFailure.MaybeSaved].
+     */
+    private suspend fun onCreateTimedOut(sent: Boolean, knownIds: Set<String>?, savedName: String): Result<String> {
         if (!sent) return createFailure(CreateCharacterFailure.Failed, "page never got ready")
-        client.requestCharacters(fromServer = true)
+        withTimeoutOrNull(CREATE_RECHECK_TIMEOUT_MS) {
+            bridge.messages.sendAndAwait({ client.requestCharacters(fromServer = true) }) { it is BridgeMessage.Characters }
+        }
+        val found = knownIds?.let { known ->
+            bridge.characters.value?.firstOrNull { it.id !in known && it.name == savedName }
+        }
+        if (found != null) {
+            Log.w(TAG, "Create character: no answer in time, but the re-read list has the new card")
+            return Result.success(found.id)
+        }
         return createFailure(CreateCharacterFailure.MaybeSaved, "no answer in time")
     }
 
@@ -209,5 +229,8 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /** As long as persona actions: `/char-create` uploads the picture as a second request. */
         const val CREATE_CHARACTER_TIMEOUT_MS = 20_000L
+
+        /** After a create timed out: how long the re-read of the list from the server may take. */
+        const val CREATE_RECHECK_TIMEOUT_MS = 5_000L
     }
 }

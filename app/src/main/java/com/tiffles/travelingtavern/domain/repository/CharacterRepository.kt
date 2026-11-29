@@ -68,7 +68,8 @@ enum class CreateCharacterFailure {
 
     /**
      * Sent, but no answer in time: SillyTavern may still have created it, so a retry could make a
-     * second card (a taken name gets a new file). The list is re-read from the server.
+     * second card (a taken name gets a new file). The list was re-read from the server and showed
+     * no new card with that name (one that did counts as a success).
      */
     MaybeSaved,
 

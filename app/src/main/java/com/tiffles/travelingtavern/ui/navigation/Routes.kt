@@ -25,6 +25,9 @@ object Routes {
         const val ADVANCED = "advanced"
         const val LICENSES = "licenses"
 
+        /** Create a character (1.10), from the + on Characters. */
+        const val CREATE_CHARACTER = "character/new"
+
         /**
          * One character's chat; [ARG_CHAT_FILE] (SillyTavern's chat file name without `.jsonl`)
          * is optional — without it SillyTavern's current chat for the character opens.
