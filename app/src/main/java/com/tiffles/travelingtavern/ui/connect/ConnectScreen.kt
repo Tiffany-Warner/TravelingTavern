@@ -22,6 +22,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -30,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +45,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,6 +54,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.ConnectionResult
 import com.tiffles.travelingtavern.ui.components.AppLogo
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun ConnectScreen(
@@ -211,16 +216,30 @@ private fun LoginFields(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
-    OutlinedTextField(
-        value = password,
-        onValueChange = onPasswordChange,
+    PasswordField(password = password, enabled = enabled, onPasswordChange = onPasswordChange, onDone = onDone)
+}
+
+/**
+ * The password field. The secure field keeps its own text state, seeded from [password]; each
+ * edit after that goes to [onPasswordChange] (only typing changes the password, so the two
+ * can't drift apart). Hidden obfuscation masks every character at once, as before.
+ */
+@Composable
+private fun PasswordField(password: String, enabled: Boolean, onPasswordChange: (String) -> Unit, onDone: () -> Unit) {
+    val state = rememberTextFieldState(initialText = password)
+    val onChange by rememberUpdatedState(onPasswordChange)
+    LaunchedEffect(state) {
+        // drop(1): the seeded value isn't an edit (an edit also clears the last connect result).
+        snapshotFlow { state.text.toString() }.drop(1).collect { onChange(it) }
+    }
+    OutlinedSecureTextField(
+        state = state,
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text(stringResource(R.string.connect_password)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        textObfuscationMode = TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() })
+        onKeyboardAction = { onDone() }
     )
 }
 

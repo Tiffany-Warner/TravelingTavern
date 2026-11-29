@@ -17,7 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +57,7 @@ fun MessageActionsSheet(
     onDismiss: () -> Unit,
     onShown: (sheetTopOnScreen: Float) -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
     LaunchedEffect(sheetState.currentValue, sheetTop) {
         if (sheetState.currentValue == SheetValue.Expanded && !sheetTop.isNaN()) onShown(sheetTop)

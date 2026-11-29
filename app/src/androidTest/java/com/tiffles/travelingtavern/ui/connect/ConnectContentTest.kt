@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -27,6 +28,7 @@ class ConnectContentTest {
     private fun show(
         state: ConnectUiState,
         onLoginEnabledChange: (Boolean) -> Unit = {},
+        onPasswordChange: (String) -> Unit = {},
         onConnect: () -> Unit = {}
     ) {
         composeRule.setContent {
@@ -34,7 +36,7 @@ class ConnectContentTest {
                 ConnectContent(
                     uiState = state,
                     onUrlChange = {}, onLoginEnabledChange = onLoginEnabledChange,
-                    onUsernameChange = {}, onPasswordChange = {}, onConnect = onConnect
+                    onUsernameChange = {}, onPasswordChange = onPasswordChange, onConnect = onConnect
                 )
             }
         }
@@ -88,5 +90,18 @@ class ConnectContentTest {
 
         composeRule.onNodeWithText(string(R.string.connect_username)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.connect_password)).assertIsDisplayed()
+    }
+
+    @Test
+    fun typingAPasswordCallsBackWithItButNotBefore() {
+        val changes = mutableListOf<String>()
+        show(ConnectUiState(loginEnabled = true), onPasswordChange = { changes += it })
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), changes)
+
+        composeRule.onNodeWithText(string(R.string.connect_password)).performTextInput("pass")
+        composeRule.waitForIdle()
+
+        assertEquals("pass", changes.last())
     }
 }

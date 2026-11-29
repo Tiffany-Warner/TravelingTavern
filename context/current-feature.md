@@ -4,7 +4,7 @@ Review fixes 2026-11-27 — `0.1.21` (branch `fix/review-2026-11-27`)
 
 ## Status
 
-**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install; B2 done (unit tests); B3 done; B4 done (unit tests); B5 and B6 done.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
+**In progress: N1, N3, N4 and B1 done and checked on the emulator against the test install; B2 done (unit tests); B3 done; B4 done (unit tests); B5 and B6 done; R1–R3, R5, R7 and N2 done.** Fixes every item of the 2026-11-27 app code review (local review file, not committed) before `1.0.0`. No GitHub issues. Skipped: R4 (split `bridge.js`), R6 (one request-ID helper).
 
 Still open from the session lease (`0.1.20`, Order step 6): privacy check of `spike/session-lease`, tag `archive/spike-session-lease`, push the tag, delete the branch (ask first).
 
@@ -28,6 +28,6 @@ Readability:
 - [x] R3 — `CHARACTERS_DEBOUNCE_MS` → `LIST_DEBOUNCE_MS`
 - [x] R5 — nullable result instead of the `-1` uid in `saveEntry` (`Result<Int?>`: null when SillyTavern's answer has no uid; no caller reads it)
 - [x] R7 — `BasicAuthInterceptor` checks the host before decrypting (new `BasicAuthInterceptorTest`)
-- [ ] N2 — deprecated Compose calls (`ListItem` ×4, `rememberModalBottomSheetState` ×2, `PasswordVisualTransformation` on Connect), no visible change
+- [x] N2 — deprecated Compose calls (`ListItem` ×4, `rememberModalBottomSheetState` ×2, `PasswordVisualTransformation` on Connect), no visible change. The new `ListItem` pads less, so the lorebook entry rows keep 12 dp vertical padding and the entry screen's Enabled row a 64 dp minimum, as before. The password field is an `OutlinedSecureTextField` with Hidden obfuscation (every character masked at once, as before). Checked on the emulator with before/after screenshots of each screen and sheet; Compose UI tests pass (new: typing a password calls back)
 
 ## History

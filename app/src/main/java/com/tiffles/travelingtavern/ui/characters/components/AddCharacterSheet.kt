@@ -39,13 +39,14 @@ private fun AddCharacterOptions(modifier: Modifier = Modifier) {
 @Composable
 private fun ComingSoonOption(label: String) {
     ListItem(
-        headlineContent = { Text(label) },
         supportingContent = { Text(stringResource(R.string.coming_soon)) },
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             headlineColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    )
+    ) {
+        Text(label)
+    }
 }
 
 @Preview(showBackground = true)

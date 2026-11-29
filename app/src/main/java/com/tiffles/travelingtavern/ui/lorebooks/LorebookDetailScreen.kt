@@ -251,34 +251,38 @@ private fun GlobalRow(state: LorebookDetailUiState.Success, onGlobalChange: (Boo
     val linked = linkedNames(state.characters, state.personaNames)
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(stringResource(R.string.lorebook_global)) },
         supportingContent = if (linked.isEmpty()) null else {
             { Text(stringResource(R.string.lorebook_attached_to, linked)) }
         },
         trailingContent = {
             Switch(checked = state.isGlobal, onCheckedChange = onGlobalChange, enabled = !state.isWorking)
         }
-    )
+    ) {
+        Text(stringResource(R.string.lorebook_global))
+    }
 }
+
+/** The three-line padding of the ListItem this row used before Material 3 1.5 (N2: no visible change). */
+private val EntryRowPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 
 @Composable
 private fun EntryRow(entry: LorebookEntry, onClick: () -> Unit) {
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = {
-            Text(
-                text = entry.title.ifBlank { stringResource(R.string.lorebook_untitled_entry) },
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
+        contentPadding = EntryRowPadding,
         supportingContent = { EntrySummary(entry) },
         trailingContent = if (entry.enabled) null else {
             { Text(stringResource(R.string.lorebook_entry_off), style = MaterialTheme.typography.labelMedium) }
         }
-    )
+    ) {
+        Text(
+            text = entry.title.ifBlank { stringResource(R.string.lorebook_untitled_entry) },
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable

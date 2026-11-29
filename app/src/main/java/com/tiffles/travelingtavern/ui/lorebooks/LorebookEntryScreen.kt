@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -205,10 +206,14 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
             modifier = Modifier.fillMaxWidth()
         )
         ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text(stringResource(R.string.entry_enabled)) },
+            // The height the ListItem before Material 3 1.5 gave this row: 8 dp around the switch's
+            // 48 dp touch target (N2: no visible change).
+            modifier = Modifier.heightIn(min = 64.dp),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             trailingContent = { Switch(checked = form.enabled, onCheckedChange = { onFormChange(form.copy(enabled = it)) }) }
-        )
+        ) {
+            Text(stringResource(R.string.entry_enabled))
+        }
         Text(
             text = stringResource(R.string.entry_more_settings),
             style = MaterialTheme.typography.bodySmall,
