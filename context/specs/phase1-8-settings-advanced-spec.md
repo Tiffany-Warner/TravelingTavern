@@ -67,6 +67,16 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 16. Known limit (user, 2026-11-29: later): with TalkBack, the revealed page (Chat, Advanced) is read before the top bar's Back, because the WebView comes before the screens in the shell
 17. `PlaceholderScreen` deleted in slice 4 (user), replacing decision 14
 18. (Implementation) Licenses has no ViewModel: static content, no state beyond Show / Hide (`rememberSaveable`); a license text is read on IO only when shown
+19. (Found in slice 5) A page holding the session learns of a takeover only at its next write or when the app comes back to the foreground (`onForeground()`), by the extension's design (no polling; extension spec: "the original parks at its next write"). So an idle Advanced isn't parked right away; it is as soon as it saves or the app returns. Back under the scrim was checked that way
+
+## Verify on Device (2026-11-29, API 37 emulator against the test install)
+
+- [x] Me: Personas (list, no chat locked), Server (address, "No login"), Change server, Desktop protection, Advanced, About (version, licenses); Back from each, Back from Me lands on Chats; light mode, plus Me in dark
+- [x] Change server: saved address shown, switch off without a login; Connect unchanged saves and returns; a placeholder address with the login on shows no hint (no login saved) and Back keeps the saved server. Login-saved path (switch on, keep / retype hints): unit and Compose tests only, the test install has no login
+- [x] Advanced: full UI below the bar down to the navigation bar, first-visit banner and ×, page takes taps; arrow and system Back restore clean mode; second visit no banner; killed in the background → restored with clean off, Back → on; force-stopped → fresh start, clean on; light and dark
+- [x] Advanced while parked (another page took the session, then the app returned to the foreground): the scrim shows, Back leaves Advanced (clean on) and stays parked on Me; two more Backs → Chats → out of the app
+- [x] Licenses: AGPL notice with the copyright line first, source link, Show / Hide (35 KB AGPL text), all six notices; light and dark
+- [ ] Pixel 8 (daily phone): not used for checks
 
 ## References
 

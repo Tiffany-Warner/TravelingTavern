@@ -4,7 +4,7 @@
 
 ## Status
 
-**In progress: slices 1–4 of 5 done.** Slice 5 starts with the parked-scrim Back check on Advanced, done with the user; if the takeover doesn't reach the emulator, find out why first (no-lockout rule). Spec: `context/specs/phase1-8-settings-advanced-spec.md`. Slices are committed and pushed to `feature/me-tab` after the reviewer approves; no merge into `dev`.
+**Built and checked, awaiting the slice 5 review.** All five slices done on `feature/me-tab`; no merge into `dev` until the user says so.
 
 Next version numbers: 1.10 and 1.11 each take the next free number when they start (`0.1.25` on).
 
@@ -14,7 +14,7 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 2. [x] Change server: Connect shows the saved address and username, login switch on; empty password keeps the saved one on the same server
 3. [x] Advanced: full SillyTavern under a back / "Full SillyTavern" bar, clean mode off and back on (also after a kill or restart), first-visit banner, never traps you while parked
 4. [x] Licenses: AGPL-3.0-only notice first, then the third-party notices; `ui-guidelines.md` full-screen list
-5. [ ] Final emulator pass, spec checklist, history entry; README: remove the Speech Recognition row from the SillyTavern extensions table (keyboard voice typing now, Android speech-to-text for voice notes; user, 2026-11-29)
+5. [x] Final emulator pass, spec checklist, history entry; README: remove the Speech Recognition row from the SillyTavern extensions table (keyboard voice typing now, Android speech-to-text for voice notes; user, 2026-11-29)
 
 ## Decisions while building
 
@@ -35,3 +35,12 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 15. Known limit: one page re-layout (short blank) on opening and leaving Advanced. Found while checking, not fixed (older than 1.8): `#chat` has a hairline black border in clean mode. **Its own fix after 1.8** (user, 2026-11-29)
 16. Licenses: hand-kept list in `ui/licenses/OpenSourceNotices.kt`; runtime libraries are Apache 2.0 (POMs) and share one entry, plus protobuf-lite inside DataStore and Tink (BSD-3) and the Public Suffix List inside OkHttp (MPL 2.0), found in the jars; license texts copied into `res/raw`, not retyped. Copyright line "Copyright (C) 2026 TravelingTavern contributors" (user). No ViewModel (static). `PlaceholderScreen.kt` deleted (user)
 17. Known limit (user: later): TalkBack reads the revealed page before the top bar's Back on Chat and Advanced
+18. Parked-screen Back check (with the user): an idle holder parks only at its next write or on returning to the foreground (extension design, no polling), so the check sends the app to the background and back. Back leaves Advanced under the scrim and goes on out of the app (no lockout)
+
+## History
+
+### 2026-11-29 — 1.8 Me tab & Advanced — `0.1.24`
+- Me tab: Personas, Server (address, login saved), Desktop protection, Advanced, About (version, licenses); "Me" only in `tab_settings`, Settings in code names (user). Change server shows the saved address and username; an empty password keeps the saved one only for the same server and username (user decisions 3, 9), enforced on Connect, in the connection test and in saving; the test no longer borrows the saved login from the shared OkHttp client (`SkipSavedAuth`)
+- Advanced: full SillyTavern under its own bar, clean mode derived from the current screen (off only on Advanced; comes back after a kill, restart or Back under the parked scrim), first-visit banner. Known limits: one re-layout blank on opening / leaving, TalkBack reads the page before Back
+- Licenses: AGPL notice with "TravelingTavern contributors" copyright first, then six notices incl. protobuf (BSD-3) and the Public Suffix List (MPL 2.0) found inside jars; texts copied, not retyped. README drops Speech Recognition
+- Gotcha: a session holder parks only at its next write or on foreground (no polling). Not verified: the login-saved path on a device (test install has no login), Pixel 8. Found, not fixed: `#chat` hairline border (own fix later). `versionCode` 52
