@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.navigation
 
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -173,12 +174,18 @@ private fun NavDestination.topLevelTab(): TopLevelTab? =
     TopLevelTab.entries.firstOrNull { tab -> hierarchy.any { it.route == tab.graphRoute } }
 
 /**
- * Switches tabs, keeping each tab's own back stack (saveState / restoreState). Pops to the
- * Chats graph rather than the root start destination, which may be Connect on first launch.
+ * Switches tabs, keeping each tab's own back stack (saveState / restoreState), with Chats always
+ * under the other tabs so Back from any tab lands on Chats.
+ *
+ * Pops to the Chats tab's own screen, not to its graph: popping to the graph pops that screen
+ * too, which leaves the graph empty and Navigation removes it as well, so every later popUpTo
+ * finds nothing and the tabs pile up (Back from Me landing on Lorebooks, or closing the app).
+ * Not the root start destination either: after a first launch that is Connect.
  */
-private fun NavHostController.navigateToTab(tab: TopLevelTab) {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.navigateToTab(tab: TopLevelTab) {
     navigate(tab.graphRoute) {
-        popUpTo(Routes.Tab.CHATS) { saveState = true }
+        popUpTo(Routes.Tab.CHATS_ROOT) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
@@ -188,7 +195,8 @@ private fun NavHostController.navigateToTab(tab: TopLevelTab) {
  * After a successful save on Connect. Opened from inside the app (an error state): go back
  * to where the user was. Opened as the first screen: go to Chats and drop Connect.
  */
-private fun NavHostController.leaveConnectAfterSave() {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.leaveConnectAfterSave() {
     if (previousBackStackEntry != null) {
         popBackStack()
         return
