@@ -9,7 +9,8 @@
     const VERSION = 1;
     const READY_TIMEOUT_MS = 60000;
     const READY_POLL_MS = 250;
-    const CHARACTERS_DEBOUNCE_MS = 300;
+    /** Debounce for re-posting a list (characters, lorebooks, personas) after SillyTavern events. */
+    const LIST_DEBOUNCE_MS = 300;
     const PREVIEW_MAX_CHARS = 200;
     const SETTLE_POLL_MS = 100;
     const SETTLE_MAX_MS = 2000;
@@ -233,14 +234,14 @@
                 if (ids.indexOf(id) < 0) ids.push(id);
             });
         });
-        const P = S.powerUser;
+        const PU = S.powerUser;
         const pu = powerUser(ctx);
-        const personaNames = pu[P.personaNames] || {};
-        Object.entries(pu[P.personaDescriptions] || {}).forEach(function (pair) {
-            const name = pair[1] && pair[1][P.personaLorebook];
+        const personaNames = pu[PU.personaNames] || {};
+        Object.entries(pu[PU.personaDescriptions] || {}).forEach(function (pair) {
+            const name = pair[1] && pair[1][PU.personaLorebook];
             if (name) linksOf(name).personaNames.push(personaNames[pair[0]] || pair[0]);
         });
-        const current = pu[P.currentPersonaLorebook];
+        const current = pu[PU.currentPersonaLorebook];
         // The current persona's link is mirrored here, possibly before it has a descriptor.
         if (current && linksOf(current).personaNames.length === 0) linksOf(current).personaNames.push('');
         return links;
@@ -585,7 +586,7 @@
     let personasTimer = null;
     function schedulePersonas() {
         clearTimeout(personasTimer);
-        personasTimer = setTimeout(function () { sendPersonas(false); }, CHARACTERS_DEBOUNCE_MS);
+        personasTimer = setTimeout(function () { sendPersonas(false); }, LIST_DEBOUNCE_MS);
     }
 
     function postPersonaResult(requestId, ok, extra) {
@@ -753,13 +754,13 @@
     let charactersTimer = null;
     function scheduleCharacters() {
         clearTimeout(charactersTimer);
-        charactersTimer = setTimeout(sendLists, CHARACTERS_DEBOUNCE_MS);
+        charactersTimer = setTimeout(sendLists, LIST_DEBOUNCE_MS);
     }
 
     let lorebooksTimer = null;
     function scheduleLorebooks() {
         clearTimeout(lorebooksTimer);
-        lorebooksTimer = setTimeout(function () { sendLorebooks(false); }, CHARACTERS_DEBOUNCE_MS);
+        lorebooksTimer = setTimeout(function () { sendLorebooks(false); }, LIST_DEBOUNCE_MS);
     }
 
     /** Avatar file name of the open character, or null (no character, or a group chat). */
@@ -835,7 +836,7 @@
         if (ctx) {
             try {
                 listen(ctx);
-            setUpChatScreen(ctx);
+                setUpChatScreen(ctx);
             } catch (e) {
                 postError('Bridge setup failed: ' + e);
             }
