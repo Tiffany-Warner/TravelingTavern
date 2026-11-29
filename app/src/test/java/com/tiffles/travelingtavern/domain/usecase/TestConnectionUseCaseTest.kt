@@ -16,8 +16,8 @@ class TestConnectionUseCaseTest {
     private val tester: ConnectionTester = mockk()
     private var allowed = true
     private val serverConfig: ServerConfigRepository = mockk {
-        coEvery { savedPasswordFor(any()) } returns null
-        coEvery { savedPasswordFor("http://192.0.2.1:8000") } returns "saved"
+        coEvery { savedPasswordFor(any(), any()) } returns null
+        coEvery { savedPasswordFor("http://192.0.2.1:8000", "user") } returns "saved"
     }
     private val useCase = TestConnectionUseCase(tester, ServerPolicy { allowed }, serverConfig)
 
@@ -91,6 +91,15 @@ class TestConnectionUseCaseTest {
 
         useCase(rawUrl = "192.0.2.1:8000", username = "user", password = "")
 
-        coVerify(exactly = 0) { serverConfig.savedPasswordFor(any()) }
+        coVerify(exactly = 0) { serverConfig.savedPasswordFor(any(), any()) }
+    }
+
+    @Test
+    fun `the saved password never goes with another username`() = runTest {
+        coEvery { tester.test("http://192.0.2.1:8000", "someone", null) } returns ConnectionResult.AuthFailed
+
+        useCase(rawUrl = "192.0.2.1:8000", username = "someone", password = "", useSavedPassword = true)
+
+        coVerify(exactly = 0) { tester.test(any(), any(), "saved") }
     }
 }

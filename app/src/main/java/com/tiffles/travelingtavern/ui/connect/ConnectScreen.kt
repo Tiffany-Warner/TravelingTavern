@@ -231,7 +231,7 @@ private fun LoginFields(
 @Composable
 private fun passwordHint(uiState: ConnectUiState): String? = when {
     uiState.keepsSavedPassword -> stringResource(R.string.connect_password_keep)
-    uiState.savedPasswordNeedsRetyping -> stringResource(R.string.connect_password_new_server)
+    uiState.savedPasswordNeedsRetyping -> stringResource(R.string.connect_password_retype)
     else -> null
 }
 
@@ -355,6 +355,7 @@ private fun ConnectContentChangeServerPreview() = previewActions(
         url = "http://192.0.2.1:8000",
         loginEnabled = true,
         username = "user",
-        savedPasswordServer = "http://192.0.2.1:8000"
+        savedPasswordServer = "http://192.0.2.1:8000",
+        savedPasswordUsername = "user"
     )
 )

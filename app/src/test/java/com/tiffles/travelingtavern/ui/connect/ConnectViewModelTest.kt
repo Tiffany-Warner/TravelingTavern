@@ -252,6 +252,19 @@ class ConnectViewModelTest {
         assertFalse(viewModel.uiState.value.loginEnabled)
     }
 
+    @Test
+    fun `a changed username needs the password again`() = runTest {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+        viewModel.onUsernameChange("someone")
+
+        val state = viewModel.uiState.value
+        assertFalse(state.keepsSavedPassword)
+        assertTrue(state.savedPasswordNeedsRetyping)
+        coEvery { testConnection(any(), "someone", "", false) } returns ConnectionResult.Success
+        viewModel.connect()
+        coVerify { repository.save(SERVER, "someone", PasswordUpdate.Clear) }
+    }
+
     private companion object {
         const val SERVER = "http://192.0.2.1:8000"
     }

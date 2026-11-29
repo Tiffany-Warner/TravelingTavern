@@ -25,7 +25,7 @@ Next version numbers: 1.10 and 1.11 each take the next free number when they sta
 5. No API connections row in 1.8: the spec has none; 1.11 adds it
 6. "Login saved" means a username is saved (a login without a password is still a login); the password is never shown
 7. Versioning: `0.1.24`, `versionCode` 52, for the whole feature
-8. Change server: saves say Keep / Replace / Clear (`PasswordUpdate`); the data layer re-checks the same-server rule and only hands the stored password to the connection test for the saved server. The password never enters UI state; `Replace.toString()` masks it. A changed username on the same server keeps it; an undecryptable one is dropped
-9. Password hints under the empty field: "Leave empty to keep your saved password" (same server) or "New server: enter its password" (address changed)
+8. Change server: saves say Keep / Replace / Clear (`PasswordUpdate`); the data layer re-checks the same-server rule and only hands the stored password to the connection test for the saved server. The password never enters UI state; `Replace.toString()` masks it. A changed username needs the password again, like a changed address (user, 2026-11-29); an undecryptable one is dropped
+9. Password hints under the empty field: "Leave empty to keep your saved password" (same server and username) or "New server or username: enter the password" (either changed)
 10. The saved address loads after Connect opens and never overwrites what the user already typed
 11. The connection test sends only the login typed on Connect (`SkipSavedAuth` tag), never the saved one the shared OkHttp client adds (reviewer, slice 2)

@@ -18,7 +18,7 @@ class TestConnectionUseCase @Inject constructor(
 ) {
     /**
      * [useSavedPassword]: Change server (1.8) with the password left empty tests with the stored
-     * password instead, and only when the address is the saved server (the repository checks).
+     * password instead, and only for the saved server and username (the repository checks).
      */
     suspend operator fun invoke(
         rawUrl: String,
@@ -30,7 +30,7 @@ class TestConnectionUseCase @Inject constructor(
         if (!serverPolicy.allows(baseUrl)) return ConnectionResult.ServerNotAllowed
         val user = username?.takeIf { it.isNotBlank() }
         val typed = password?.takeIf { it.isNotEmpty() }
-        val effective = typed ?: if (useSavedPassword && user != null) serverConfig.savedPasswordFor(baseUrl) else null
+        val effective = typed ?: if (useSavedPassword && user != null) serverConfig.savedPasswordFor(baseUrl, user) else null
         return connectionTester.test(baseUrl = baseUrl, username = user, password = effective)
     }
 }

@@ -15,10 +15,11 @@ interface ServerConfigRepository {
     suspend fun save(baseUrl: String, username: String?, password: PasswordUpdate)
 
     /**
-     * The stored password, only when [baseUrl] (normalized) is the saved server; null otherwise.
-     * For testing a connection with a password the user left empty, never for display.
+     * The stored password, only when [baseUrl] (normalized) is the saved server and [username]
+     * the saved username; null otherwise. For testing a connection with a password the user left
+     * empty, never for display.
      */
-    suspend fun savedPasswordFor(baseUrl: String): String?
+    suspend fun savedPasswordFor(baseUrl: String, username: String): String?
 
     suspend fun clear()
 }

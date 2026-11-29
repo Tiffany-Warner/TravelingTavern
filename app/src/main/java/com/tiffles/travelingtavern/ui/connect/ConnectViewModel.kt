@@ -21,8 +21,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * [savedPasswordServer]: Change server (1.8) — the saved server's address while a login with a
- * password is saved, null otherwise. The password itself never reaches this state.
+ * [savedPasswordServer] and [savedPasswordUsername]: Change server (1.8) — the saved server's
+ * address and username while a login with a password is saved, null otherwise. The password
+ * itself never reaches this state.
  */
 data class ConnectUiState(
     val url: String = "",
@@ -30,7 +31,8 @@ data class ConnectUiState(
     val username: String = "",
     val password: String = "",
     val status: ConnectStatus = ConnectStatus.Idle,
-    val savedPasswordServer: String? = null
+    val savedPasswordServer: String? = null,
+    val savedPasswordUsername: String? = null
 ) {
     val isConnecting: Boolean
         get() = status is ConnectStatus.Connecting
@@ -41,11 +43,16 @@ data class ConnectUiState(
     private val passwordLeftEmpty: Boolean
         get() = loginEnabled && password.isEmpty() && savedPasswordServer != null
 
-    /** The password field is empty and the address is still the saved server: the saved password is kept. */
+    /**
+     * The password field is empty and the address and username are still the saved ones: the
+     * saved password is kept (decisions 3 and 9).
+     */
     val keepsSavedPassword: Boolean
-        get() = passwordLeftEmpty && normalizeServerUrl(url) == savedPasswordServer
+        get() = passwordLeftEmpty &&
+            normalizeServerUrl(url) == savedPasswordServer &&
+            username == savedPasswordUsername
 
-    /** The password field is empty but the address changed: the saved password won't go to it. */
+    /** The password field is empty but the address or username changed: the saved password won't go to it. */
     val savedPasswordNeedsRetyping: Boolean
         get() = passwordLeftEmpty && !keepsSavedPassword
 }
@@ -128,15 +135,18 @@ class ConnectViewModel @Inject constructor(
      * saved. The password field stays empty. Skipped if the user already started typing.
      */
     private fun showSaved(config: ServerConfig) = _uiState.update {
-        val savedPasswordServer = config.baseUrl.takeIf { config.hasPassword && config.username != null }
+        val hasSavedPassword = config.hasPassword && config.username != null
+        val saved = it.copy(
+            savedPasswordServer = config.baseUrl.takeIf { hasSavedPassword },
+            savedPasswordUsername = config.username.takeIf { hasSavedPassword }
+        )
         if (it.url.isNotEmpty() || it.loginEnabled || it.username.isNotEmpty()) {
-            it.copy(savedPasswordServer = savedPasswordServer)
+            saved
         } else {
-            it.copy(
+            saved.copy(
                 url = config.baseUrl,
                 loginEnabled = config.username != null,
-                username = config.username.orEmpty(),
-                savedPasswordServer = savedPasswordServer
+                username = config.username.orEmpty()
             )
         }
     }

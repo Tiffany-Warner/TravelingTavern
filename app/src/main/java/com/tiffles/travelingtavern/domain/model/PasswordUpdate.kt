@@ -4,9 +4,9 @@ package com.tiffles.travelingtavern.domain.model
 sealed interface PasswordUpdate {
 
     /**
-     * Keep the stored password. Only honored while the address stays on the saved server and a
-     * username is saved; otherwise the stored password is cleared, so it never follows the user
-     * to another machine.
+     * Keep the stored password. Only honored while the address and the username stay the saved
+     * ones; otherwise the stored password is cleared, so it never follows the user to another
+     * machine or login (1.8 decisions 3 and 9).
      */
     data object Keep : PasswordUpdate
 

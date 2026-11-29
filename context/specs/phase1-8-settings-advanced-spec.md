@@ -16,7 +16,7 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
     - Shows the current server URL and whether a login is saved
     - "Change server" → Connect
     - Connect opened from Change server (or the banner's Server settings) shows the saved address, and the login switch on when a login is saved; the saved password is never shown, so leaving it empty keeps it
-    - Under the empty password field: "Leave empty to keep your saved password" while the address is the saved server; "New server: enter its password" once it isn't (decisions 3, 9)
+    - Under the empty password field: "Leave empty to keep your saved password" while the address and username are the saved ones; "New server or username: enter the password" once either changed (decisions 3, 9)
 - **Desktop protection** (session lease A8, already built): stays as it is, between Server and Advanced (decision 1)
 - **Advanced**
     - "Open full SillyTavern" → Advanced screen
@@ -48,13 +48,13 @@ The tab's label "Me" lives only in the `tab_settings` string; code names use Set
 
 1. Desktop protection (A8) stays on Me, between Server and Advanced
 2. "Me" lives only in the `tab_settings` string; the package, classes, files and routes use Settings (`ui/settings/`, `SettingsScreen`, `SettingsViewModel`, `Routes.Tab.SETTINGS` = `tab/settings`), so renaming the tab is a one-string change
-3. Change server keeps the saved password only while the address stays on the same server; a new address needs the password again, so the login is never sent to another machine
+3. Change server keeps the saved password only while the address stays on the same server; a new address needs the password again, so the login is never sent to another machine (username too: decision 9)
 4. Advanced reveals the shared WebView under its own bar and gives the page the input bar's space while open. Known limit: one page re-layout (a short blank) on opening and closing Advanced
 5. Advanced: clean mode comes back after the app is killed or restarted while Advanced is open; while another device holds the session, Back always leaves Advanced (no lockout)
 6. No API connections row in 1.8 (1.11 adds it)
 7. "Login saved" means a username is saved; the password is never shown
 8. Version `0.1.24` (`versionCode` 52) for the whole feature, built in five slices: Me layout, Change server, Advanced, Licenses, final pass
-9. (Implementation) Change server: saving says what happens to the stored password (`PasswordUpdate`: Keep, Replace, Clear). The data layer clears a kept password if the address changed or the login was turned off, and hands the stored password to the connection test only for the saved server, so the same-server rule holds in one place even if a screen gets it wrong; the password never enters any UI state. A changed username on the same server still keeps the password (decision 3 is about the address); a stored password that can't be decrypted is dropped instead of kept
+9. (Implementation) Change server: saving says what happens to the stored password (`PasswordUpdate`: Keep, Replace, Clear). The data layer clears a kept password if the address or the username changed or the login was turned off, and hands the stored password to the connection test only for the saved server and username, so the same-server rule holds in one place even if a screen gets it wrong; the password never enters any UI state. A changed username needs the password typed again, the same as a changed address: Keep is never used then (changed 2026-11-29, user; it first kept the password); a stored password that can't be decrypted is dropped instead of kept
 10. (Implementation) The saved address loads after Connect opens (a few ms); if the user already typed, it never overwrites their input
 11. (Implementation, reviewer) The connection test sends exactly the login typed on Connect: its request is tagged `SkipSavedAuth`, so the shared client's `BasicAuthInterceptor` never adds the saved login. Before, a test with the login switched off could pass on the saved login, and the save then dropped it
 

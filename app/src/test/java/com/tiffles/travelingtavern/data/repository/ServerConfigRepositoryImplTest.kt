@@ -90,6 +90,18 @@ class ServerConfigRepositoryImplTest {
     }
 
     @Test
+    fun `keep with another username clears the stored password`() = runTest {
+        val repository = repository()
+        repository.save(SERVER, "user", PasswordUpdate.Replace("pass"))
+
+        repository.save(SERVER, "someone", PasswordUpdate.Keep)
+
+        val saved = repository.observe().first()!!
+        assertEquals("someone", saved.username)
+        assertFalse(saved.hasPassword)
+    }
+
+    @Test
     fun `clear removes the stored password`() = runTest {
         val repository = repository()
         repository.save(SERVER, "user", PasswordUpdate.Replace("pass"))
@@ -104,11 +116,12 @@ class ServerConfigRepositoryImplTest {
     @Test
     fun `the stored password is only handed out for the saved server`() = runTest {
         val repository = repository()
-        assertNull(repository.savedPasswordFor(SERVER))
+        assertNull(repository.savedPasswordFor(SERVER, "user"))
         repository.save(SERVER, "user", PasswordUpdate.Replace("pass"))
 
-        assertEquals("pass", repository.savedPasswordFor(SERVER))
-        assertNull(repository.savedPasswordFor(OTHER_SERVER))
+        assertEquals("pass", repository.savedPasswordFor(SERVER, "user"))
+        assertNull(repository.savedPasswordFor(OTHER_SERVER, "user"))
+        assertNull(repository.savedPasswordFor(SERVER, "someone"))
     }
 
     @Test

@@ -45,12 +45,13 @@ class ServerConfigRepositoryImpl @Inject constructor(
 
     override suspend fun save(baseUrl: String, username: String?, password: PasswordUpdate) {
         dataStore.edit { prefs ->
-            val sameServer = prefs[SettingsKeys.SERVER_BASE_URL] == baseUrl
+            val sameLogin = prefs[SettingsKeys.SERVER_BASE_URL] == baseUrl && !username.isNullOrEmpty() &&
+                prefs[SettingsKeys.SERVER_USERNAME_ENCRYPTED]?.let(cipher::decrypt) == username
             prefs[SettingsKeys.SERVER_BASE_URL] = baseUrl
             prefs.putEncrypted(SettingsKeys.SERVER_USERNAME_ENCRYPTED, username)
             when (password) {
-                // Checked here as well as on Connect: a kept password never moves to another server.
-                PasswordUpdate.Keep -> if (!sameServer || username.isNullOrEmpty() || !prefs.passwordDecrypts()) {
+                // Checked here as well as on Connect: a kept password never moves to another server or login.
+                PasswordUpdate.Keep -> if (!sameLogin || !prefs.passwordDecrypts()) {
                     prefs.remove(SettingsKeys.SERVER_PASSWORD_ENCRYPTED)
                 }
                 is PasswordUpdate.Replace -> prefs.putEncrypted(SettingsKeys.SERVER_PASSWORD_ENCRYPTED, password.password)
@@ -60,9 +61,10 @@ class ServerConfigRepositoryImpl @Inject constructor(
         _saves.tryEmit(Unit)
     }
 
-    override suspend fun savedPasswordFor(baseUrl: String): String? {
+    override suspend fun savedPasswordFor(baseUrl: String, username: String): String? {
         val prefs = dataStore.data.first()
         if (prefs[SettingsKeys.SERVER_BASE_URL] != baseUrl) return null
+        if (prefs[SettingsKeys.SERVER_USERNAME_ENCRYPTED]?.let(cipher::decrypt) != username) return null
         return prefs[SettingsKeys.SERVER_PASSWORD_ENCRYPTED]?.let(cipher::decrypt)
     }
 
