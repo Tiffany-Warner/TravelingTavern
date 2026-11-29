@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.PasswordUpdate
 import com.tiffles.travelingtavern.domain.model.ServerConfig
 import kotlinx.coroutines.flow.Flow
 
@@ -7,8 +8,17 @@ interface ServerConfigRepository {
     /** Emits the saved server, or null when none is configured. */
     fun observe(): Flow<ServerConfig?>
 
-    /** Saves the server. A null [password] clears any stored password. */
-    suspend fun save(config: ServerConfig, password: String?)
+    /**
+     * Saves the server at [baseUrl] (normalized) with [username] (null: no login), and does
+     * [password] with the stored password (see [PasswordUpdate.Keep] for when keeping clears).
+     */
+    suspend fun save(baseUrl: String, username: String?, password: PasswordUpdate)
+
+    /**
+     * The stored password, only when [baseUrl] (normalized) is the saved server; null otherwise.
+     * For testing a connection with a password the user left empty, never for display.
+     */
+    suspend fun savedPasswordFor(baseUrl: String): String?
 
     suspend fun clear()
 }

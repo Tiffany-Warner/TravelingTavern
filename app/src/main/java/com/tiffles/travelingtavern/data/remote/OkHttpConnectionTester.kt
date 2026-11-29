@@ -42,7 +42,10 @@ class OkHttpConnectionTester @Inject constructor(
         }
 
     private fun buildRequest(url: okhttp3.HttpUrl, username: String?, password: String?): Request {
-        val builder = Request.Builder().url(url.newBuilder().encodedPath("/").build())
+        val builder = Request.Builder()
+            .url(url.newBuilder().encodedPath("/").build())
+            // Only the login typed on Connect, never the saved one the shared client would add.
+            .tag(SkipSavedAuth::class.java, SkipSavedAuth)
         if (username != null && password != null) {
             builder.header("Authorization", Credentials.basic(username, password))
         }

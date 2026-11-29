@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.connect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.ConnectionResult
+import com.tiffles.travelingtavern.domain.model.PasswordUpdate
 import com.tiffles.travelingtavern.domain.model.ServerConfig
 import com.tiffles.travelingtavern.domain.model.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
@@ -14,22 +15,39 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * [savedPasswordServer]: Change server (1.8) — the saved server's address while a login with a
+ * password is saved, null otherwise. The password itself never reaches this state.
+ */
 data class ConnectUiState(
     val url: String = "",
     val loginEnabled: Boolean = false,
     val username: String = "",
     val password: String = "",
-    val status: ConnectStatus = ConnectStatus.Idle
+    val status: ConnectStatus = ConnectStatus.Idle,
+    val savedPasswordServer: String? = null
 ) {
     val isConnecting: Boolean
         get() = status is ConnectStatus.Connecting
 
     val canConnect: Boolean
         get() = url.isNotBlank() && !isConnecting
+
+    private val passwordLeftEmpty: Boolean
+        get() = loginEnabled && password.isEmpty() && savedPasswordServer != null
+
+    /** The password field is empty and the address is still the saved server: the saved password is kept. */
+    val keepsSavedPassword: Boolean
+        get() = passwordLeftEmpty && normalizeServerUrl(url) == savedPasswordServer
+
+    /** The password field is empty but the address changed: the saved password won't go to it. */
+    val savedPasswordNeedsRetyping: Boolean
+        get() = passwordLeftEmpty && !keepsSavedPassword
 }
 
 sealed class ConnectStatus {
@@ -56,6 +74,10 @@ class ConnectViewModel @Inject constructor(
     private val _events = MutableSharedFlow<ConnectEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<ConnectEvent> = _events.asSharedFlow()
 
+    init {
+        viewModelScope.launch { repository.observe().first()?.let(::showSaved) }
+    }
+
     fun onUrlChange(url: String) = edit { copy(url = url) }
 
     fun onLoginEnabledChange(enabled: Boolean) = edit { copy(loginEnabled = enabled) }
@@ -75,7 +97,12 @@ class ConnectViewModel @Inject constructor(
         viewModelScope.launch {
             val username = state.username.takeIf { state.loginEnabled }
             val password = state.password.takeIf { state.loginEnabled }
-            val result = testConnection(rawUrl = state.url, username = username, password = password)
+            val result = testConnection(
+                rawUrl = state.url,
+                username = username,
+                password = password,
+                useSavedPassword = state.keepsSavedPassword
+            )
             val baseUrl = normalizeServerUrl(state.url)
             if (result is ConnectionResult.Success && baseUrl != null) {
                 save(state, baseUrl)
@@ -87,12 +114,31 @@ class ConnectViewModel @Inject constructor(
 
     private suspend fun save(state: ConnectUiState, baseUrl: String) {
         val username = state.username.takeIf { state.loginEnabled && it.isNotBlank() }
-        val password = state.password.takeIf { state.loginEnabled && it.isNotEmpty() }
-        repository.save(
-            config = ServerConfig(baseUrl = baseUrl, username = username, hasPassword = password != null),
-            password = password
-        )
+        val password = when {
+            state.loginEnabled && state.password.isNotEmpty() -> PasswordUpdate.Replace(state.password)
+            state.keepsSavedPassword -> PasswordUpdate.Keep
+            else -> PasswordUpdate.Clear
+        }
+        repository.save(baseUrl = baseUrl, username = username, password = password)
         _events.emit(ConnectEvent.Saved)
+    }
+
+    /**
+     * Change server (1.8): the saved address and username, the login switch on when a login is
+     * saved. The password field stays empty. Skipped if the user already started typing.
+     */
+    private fun showSaved(config: ServerConfig) = _uiState.update {
+        val savedPasswordServer = config.baseUrl.takeIf { config.hasPassword && config.username != null }
+        if (it.url.isNotEmpty() || it.loginEnabled || it.username.isNotEmpty()) {
+            it.copy(savedPasswordServer = savedPasswordServer)
+        } else {
+            it.copy(
+                url = config.baseUrl,
+                loginEnabled = config.username != null,
+                username = config.username.orEmpty(),
+                savedPasswordServer = savedPasswordServer
+            )
+        }
     }
 
     private fun onFailed(result: ConnectionResult) {

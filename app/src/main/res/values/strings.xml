@@ -14,6 +14,8 @@
     <string name="connect_requires_auth">Server requires authentication</string>
     <string name="connect_username">Username</string>
     <string name="connect_password">Password</string>
+    <string name="connect_password_keep">Leave empty to keep your saved password</string>
+    <string name="connect_password_new_server">New server: enter its password</string>
     <string name="connect_action">Connect</string>
     <string name="connect_connecting">Connecting…</string>
     <string name="connect_result_unreachable">Can\'t reach the server. Check your connection (and Tailscale, if you use it) and that SillyTavern is running.</string>

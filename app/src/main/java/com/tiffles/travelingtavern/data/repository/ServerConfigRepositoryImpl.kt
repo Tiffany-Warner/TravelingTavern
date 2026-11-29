@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import com.tiffles.travelingtavern.data.settings.CredentialCipher
 import com.tiffles.travelingtavern.data.settings.ServerCredentials
 import com.tiffles.travelingtavern.data.settings.SettingsKeys
+import com.tiffles.travelingtavern.domain.model.PasswordUpdate
 import com.tiffles.travelingtavern.domain.model.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import kotlinx.coroutines.flow.Flow
@@ -42,13 +43,27 @@ class ServerConfigRepositoryImpl @Inject constructor(
      */
     val saves: SharedFlow<Unit> = _saves.asSharedFlow()
 
-    override suspend fun save(config: ServerConfig, password: String?) {
+    override suspend fun save(baseUrl: String, username: String?, password: PasswordUpdate) {
         dataStore.edit { prefs ->
-            prefs[SettingsKeys.SERVER_BASE_URL] = config.baseUrl
-            prefs.putEncrypted(SettingsKeys.SERVER_USERNAME_ENCRYPTED, config.username)
-            prefs.putEncrypted(SettingsKeys.SERVER_PASSWORD_ENCRYPTED, password)
+            val sameServer = prefs[SettingsKeys.SERVER_BASE_URL] == baseUrl
+            prefs[SettingsKeys.SERVER_BASE_URL] = baseUrl
+            prefs.putEncrypted(SettingsKeys.SERVER_USERNAME_ENCRYPTED, username)
+            when (password) {
+                // Checked here as well as on Connect: a kept password never moves to another server.
+                PasswordUpdate.Keep -> if (!sameServer || username.isNullOrEmpty() || !prefs.passwordDecrypts()) {
+                    prefs.remove(SettingsKeys.SERVER_PASSWORD_ENCRYPTED)
+                }
+                is PasswordUpdate.Replace -> prefs.putEncrypted(SettingsKeys.SERVER_PASSWORD_ENCRYPTED, password.password)
+                PasswordUpdate.Clear -> prefs.remove(SettingsKeys.SERVER_PASSWORD_ENCRYPTED)
+            }
         }
         _saves.tryEmit(Unit)
+    }
+
+    override suspend fun savedPasswordFor(baseUrl: String): String? {
+        val prefs = dataStore.data.first()
+        if (prefs[SettingsKeys.SERVER_BASE_URL] != baseUrl) return null
+        return prefs[SettingsKeys.SERVER_PASSWORD_ENCRYPTED]?.let(cipher::decrypt)
     }
 
     override suspend fun clear() {
@@ -72,6 +87,10 @@ class ServerConfigRepositoryImpl @Inject constructor(
 
     /** The saved base URL, for host matching in the network layer. */
     suspend fun baseUrl(): String? = dataStore.data.first()[SettingsKeys.SERVER_BASE_URL]
+
+    /** False when the stored password can't be decrypted (e.g. the keystore key was lost): keeping it is useless. */
+    private fun MutablePreferences.passwordDecrypts(): Boolean =
+        this[SettingsKeys.SERVER_PASSWORD_ENCRYPTED]?.let(cipher::decrypt) != null
 
     private fun MutablePreferences.putEncrypted(key: Preferences.Key<String>, value: String?) {
         if (value.isNullOrEmpty()) remove(key) else this[key] = cipher.encrypt(value)

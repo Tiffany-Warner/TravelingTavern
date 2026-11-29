@@ -74,4 +74,15 @@ class BasicAuthInterceptorTest {
 
         assertNull(intercept(get("http://192.0.2.1:8000/")).header("Authorization"))
     }
+
+    @Test
+    fun `a connection test request never gets the saved login`() {
+        val request = Request.Builder()
+            .url("http://192.0.2.1:8000/")
+            .tag(SkipSavedAuth::class.java, SkipSavedAuth)
+            .build()
+
+        assertNull(intercept(request).header("Authorization"))
+        coVerify(exactly = 0) { repository.credentials() }
+    }
 }
