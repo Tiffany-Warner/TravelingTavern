@@ -43,6 +43,8 @@ object BridgeMessageParser {
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())
             "messageTapped" -> decode(obj, BridgeMessage.MessageTapped.serializer())
+            "latestActionTapped" -> decode(obj, BridgeMessage.LatestActionTapped.serializer())
+                ?.takeIf { it.action in BridgeMessage.LatestActionTapped.ACTIONS }
             "chatResult" -> decode(obj, BridgeMessage.ChatResult.serializer())
             "impersonateReady" -> decode(obj, BridgeMessage.ImpersonateReady.serializer())
             "error" -> decode(obj, BridgeMessage.Error.serializer())

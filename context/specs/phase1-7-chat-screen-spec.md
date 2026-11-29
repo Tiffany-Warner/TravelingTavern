@@ -65,7 +65,7 @@ This is the **story** style. A second, texting style comes in Phase 2 (`phase2-t
 
 - Swipes stay on the latest character message as SillyTavern shows them (arrows and counter), with 48 × 48 touch targets, plus SillyTavern's own swipe gesture
 - **In clean mode, swipes never generate.** They only move between replies that already exist. On the last existing reply, the right arrow is hidden or inert and the swipe gesture does nothing **(verify how, see Investigation)**
-- **Regenerate** in the message sheet is the only way to get a new reply. Advanced keeps SillyTavern's normal swipe behavior
+- **Regenerate** (under the latest message) is the only way to get a new reply. Advanced keeps SillyTavern's normal swipe behavior
 
 ### Top app bar (native, from 1.6)
 
@@ -86,8 +86,8 @@ This is the **story** style. A second, texting style comes in Phase 2 (`phase2-t
 
 | Action | Shown on | What runs |
 |---|---|---|
-| Regenerate | The latest message, whoever sent it | On a character message: a new reply added as a new swipe (SillyTavern's swipe generation), so a failed or stopped generation leaves the previous reply in place **(verify, see Investigation)**. On a user message (for example after a failed first reply): SillyTavern's Regenerate, which asks the character to reply |
-| Continue | The latest message, if it's the character's | SillyTavern's continue |
+| Regenerate | Not in the sheet: icons under the latest message (see Latest message actions) | On a character message: a new reply added as a new swipe (SillyTavern's swipe generation), so a failed or stopped generation leaves the previous reply in place **(verify, see Investigation)**. On a user message (for example after a failed first reply): SillyTavern's Regenerate, which asks the character to reply |
+| Continue | Not in the sheet: icons under the latest message (see Latest message actions) | SillyTavern's continue |
 | Copy | Every message | Copies the message text (as SillyTavern's copy button does) |
 | Edit | Every message | SillyTavern's inline editor opens in the card, with its own confirm and cancel kept visible. Editing never regenerates |
 | Branch | Every message | SillyTavern's "create branch": a new chat up to this message, which then opens |
@@ -102,6 +102,26 @@ This is the **story** style. A second, texting style comes in Phase 2 (`phase2-t
     - `messageAction(messageId, sendDate, action)` runs an action and answers with a request ID and success or error, like the lorebook commands
     - **Stale check:** a message's index moves when anything earlier is deleted (for example on the desktop). Before acting, the bridge checks that the message at `messageId` still has that `sendDate`; if not, it answers `stale`, the app shows "This message has changed. Try again." and re-reads the chat
     - `generationState { running }` is posted when a generation starts and when it ends or stops (impersonate included), so Kotlin knows when to disable actions and show Stop
+    - `latestActionTapped { messageId, sendDate, action }` (`action` = `regenerate` | `continue`) when an icon under the latest message is tapped; an unknown action or a missing field is logged and ignored
+
+### Latest message actions
+
+Regenerate and Continue are two small icons under the latest message instead of items in the sheet (decision 2026-11-29, Notes), so a new reply is one tap.
+
+| Latest message | Regenerate | Continue |
+|---|---|---|
+| Character's reply | Yes (adds a new swipe) | Yes |
+| Your own message (e.g. the reply failed) | Yes (asks the character to reply) | No |
+| Untouched greeting | No | Yes |
+| Hidden from AI | No | No |
+
+- **Hidden** (not just disabled) while a reply is generating (impersonate included) and while the latest message is open in the editor; they come back when that ends
+- **Not connected to a model:** the icons stay enabled; a tap gets the "Not connected to a model" snackbar (N3) and nothing changes in the chat
+- **One tap, one generation:** further taps are ignored until the tap is answered and, after an ok answer, until the generation starts (at most 3 s). Nothing generates on its own: no retry, no regenerate after a failure
+- **Clean mode only** (`body.tt-clean`): the bridge doesn't add the row outside clean mode, so Advanced and the desktop are unchanged. Nothing changes in SillyTavern's data
+- **Look:** on their own line right under the name and swipe counter, on the message's side (left for the character, right for you), never on top of the swipe arrows or counter. Icons about 20px in the secondary text color (the swipe arrows' light color over a chat background), each a 48 × 48 touch target with the icon drawn at its top, no accent color, no text labels. The Material icons the sheet used (`ic_refresh`, `ic_fast_forward`) as fixed inline SVGs; `aria-label` "Regenerate" / "Continue" for TalkBack
+- **Page side:** a row of `<button>`s (`#tt-latest-actions`) that `bridge.js` keeps inside the latest `.mes`, refreshed by `refreshChatDecorations()`. Taps on it never open the sheet (`button` is in `tapIgnore`). At tap time the bridge checks again that the message is still the latest, not hidden, and allows that action; otherwise nothing is posted
+- **App side:** `latestActionTapped` runs through the same `messageAction(messageId, sendDate, action)` path the sheet used, so the stale check ("This message has changed. Try again." and a re-read), the N3 snackbar and the generation state stay in one place. The "couldn't start the reply" snackbar's Regenerate (A7) is unchanged
 
 ### Input bar (native, `ui/chat/components/ChatInputBar.kt`)
 
@@ -187,17 +207,18 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
 - Unit tests:
     - `ChatViewModel`:
         - `chatFile` passed to the open; the followed chat file updated on `chatChanged` and restored from `SavedStateHandle` (process death) instead of the route's
-        - Tap → actions for that message: Regenerate on the latest message whoever sent it, Continue only on the latest character message; all but Copy disabled while generating; Delete asks first, then calls the bridge; a stale answer shows the message and re-reads the chat
+        - Tap → actions for that message: never Regenerate or Continue (they're the icons under the latest message); all but Copy disabled while generating; Delete asks first, then calls the bridge; a stale answer shows the message and re-reads the chat
+        - Icon under the latest message → that action with its `messageId` and `sendDate`; not connected → snackbar, nothing sent; stale → "This message has changed" and a re-read; no second run while one is in flight or before its generation starts
         - Start new chat and Restart chat call SillyTavern with the right `deleteCurrentChat` only after confirming, and are disabled while generating
         - Input bar: Send disabled while the field is empty, sends the field's text and clears it; Write for me's text fills the field; Stop replaces Send and Write for me is disabled while generating
-    - `BridgeMessageParser`: `messageTapped`, `generationState`, `chatOpened` and `chatChanged` with and without `chatFile` (valid, missing, malformed); `micPressed` is now an unknown type (logged and ignored)
+    - `BridgeMessageParser`: `messageTapped`, `latestActionTapped` (valid, unknown action, missing fields), `generationState`, `chatOpened` and `chatChanged` with and without `chatFile` (valid, missing, malformed); `micPressed` is now an unknown type (logged and ignored)
     - `BridgeScript`: `messageAction`, `sendMessage`, `impersonate`, `stopGeneration`, `setAppState`, `reloadChat`, the theme variables, `selectCharacter` with a chat file (argument encoding: quotes, newlines, emoji, a `/command`)
     - `CharacterRepositoryImpl.openChat()`: matches on character and chat file; another chat of the same character doesn't count
     - Return handling: reload when Chat is showing, wait for a running generation, stale mark when it isn't, Chats list refreshed; no reload for a configuration change
     - Navigation: the route and deep link parse `characterId` and an optional `chatFile` (including names with spaces)
 - Compose UI tests:
     - `ChatInputBar`: Send disabled when empty and enabled with text; Stop replaces Send and Write for me is disabled while generating; Write for me has its content description; no mic button
-    - Actions sheet: the right actions for the latest character message, the latest user message (Regenerate, no Continue) and other messages; all but Copy disabled while generating; Delete asks for confirmation before calling back
+    - Actions sheet: no Regenerate or Continue on any message; all but Copy disabled while generating; Delete asks for confirmation before calling back. The icons under the latest message are page elements, so no Compose test for them
     - ⋮ menu: Start new chat and Restart chat each ask first, Restart asks in the delete-chat dialog, both disabled while generating
 - Version bump per `CLAUDE.md`
 
@@ -206,9 +227,17 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
 - [ ] Character and user cards on the correct sides, names under them, narration in italic secondary color, no avatars, message numbers or per-message buttons; light and dark
 - [ ] SillyTavern's background shows behind the chat and text stays readable; SillyTavern's own input area and Quick Replies' bar are hidden
 - [ ] Tap on a message opens the sheet with its time and sender; long press still selects text, and a tap while text is selected only clears it; links and swipe arrows still work
-- [ ] Each action does what SillyTavern's own button does, and the desktop shows the same result after a reload: copy, edit (nothing regenerates), branch, hide / show, delete (including a message in the middle), regenerate, continue
-- [ ] Regenerate on the latest character message adds a new swipe and the previous reply is still reachable; a generation that fails or is stopped leaves the previous reply showing
-- [ ] Regenerate after a failed first reply (your message is the latest): the character replies
+- [ ] Each action does what SillyTavern's own button does, and the desktop shows the same result after a reload: copy, edit (nothing regenerates), branch, hide / show, delete (including a message in the middle)
+- [ ] Character reply last: both icons under it, on its side, below the swipe arrows; arrows still work
+- [ ] Your message last (stop or fail a reply): only Regenerate, on your side; tap → the character replies
+- [ ] Untouched greeting: only Continue
+- [ ] Regenerate adds a new swipe and the old reply is still reachable; Continue extends the reply; a generation that fails or is stopped leaves the previous reply showing
+- [ ] Icons hidden while generating (incl. Write for me) and while editing the latest message; back afterwards
+- [ ] Tap on an icon doesn't open the sheet; tap on the message still does, and the sheet has no Regenerate / Continue
+- [ ] Not connected: tap → "Not connected to a model" snackbar, nothing changes in the chat
+- [ ] Hidden-from-AI latest message: no icons
+- [ ] Light and dark; TalkBack reads "Regenerate" / "Continue"
+- [ ] Advanced (clean off) and the desktop: no icons
 - [ ] Swipes move between existing replies; on the last one, the right arrow and the swipe gesture don't generate anything. In Advanced, swiping right on the last reply generates as usual
 - [ ] Actions and the ⋮ items are disabled while a reply is generating; a message changed on the desktop gives "This message has changed" instead of acting on the wrong one
 - [ ] ⋮ Start new chat opens a new chat and the old one is still in SillyTavern's chat list; Restart chat deletes the current chat (gone from the list on the desktop too) and opens a fresh one; both ask first
@@ -273,7 +302,7 @@ Hiding the whole reasoning block needed extra JavaScript for the thinking phase 
 
 #### Decision (2026-11-19, user): no Regenerate on an untouched greeting
 
-SillyTavern itself never generates on the greeting of an untouched chat (its arrows loop through the alternate greetings). The sheet doesn't offer Regenerate on that message (`messageTapped` carries `canRegenerate`); swiping cycles the existing greetings. Once you reply, the chat is no longer untouched and Regenerate works as specified.
+SillyTavern itself never generates on the greeting of an untouched chat (its arrows loop through the alternate greetings). No Regenerate on that message (since 2026-11-29: no Regenerate icon under it; only Continue); swiping cycles the existing greetings. Once you reply, the chat is no longer untouched and Regenerate works as specified.
 
 ### Review of this spec against the code (2026-11-19)
 
@@ -287,6 +316,27 @@ A review against `dev` found the early `if (!port) return;` in `bridge.js`, the 
 - **Verified on an emulator (API 37) against the test install:** send keeps the text and shows the snackbar, Write for me and Regenerate (message actions) show it too, and the chat stays as it was; `/echo` still runs. Not on a device: Continue (needs a character message last) and the snackbar's Regenerate (needs a reply that couldn't start); unit tests cover both
 - **Known limit (2026-11-28):** a reply that starts and then fails (for example the model's endpoint refuses the connection, seen with "Bypass status check" on) shows only SillyTavern's own red error toast over the chat for a few seconds. The user's message stays saved, the field is cleared, and the app shows no snackbar of its own
 - **Testing it:** SillyTavern 1.19.1 has no Disconnect button. The page's own `cancelStatusCheck()` (exported from `script.js`, what a click on a connecting API's spinner runs) sets `no_connection` in memory only. A test install with "Bypass status check" on counts as connected (`Status check bypassed`), so a send there does start a request
+
+### Decision (2026-11-29, user): Regenerate and Continue under the latest message
+
+Moved out of the sheet so a new reply is one tap; the sheet keeps Copy, Edit, Branch, Hide / Show and Delete. Icons only, no text labels. Enabled when no model is connected (a tap gets the N3 snackbar): a greyed-out icon wouldn't say why. See Latest message actions.
+
+- **Names stay in clean mode** (2026-11-29, user decision; hiding them was considered). The icons sit on their own line right under the name and swipe counter
+- **`canRegenerate` / `canContinue` removed** from `messageTapped` and `TappedMessage`: once the sheet stopped offering Regenerate / Continue, nothing read them. `isLatest` stays (already unread before this change; out of scope)
+
+#### Findings (SillyTavern 1.19.1 source and the live page on the test install, 2026-11-29)
+
+- **Where the row goes: inside the latest `.mes`.** A swipe re-renders the message in place (`addOneMessage(…, { type: 'swipe' })` updates the same element), and a new message is appended as a new `.mes`, so `refreshChatDecorations()` moves the row and never duplicates it (checked: one row after swipes, Regenerate, Continue and an edit). A sibling after the message would be at risk: delete mode removes `.nextAll('div')` after a message. SillyTavern finds messages with `children('.mes')` / `[mesid]`; the row has neither
+- **Taps:** the icons are `<button>`s, already in `tapIgnore`, so they never open the sheet; a tap on the message around them still does (checked)
+- **When the row refreshes:** `refreshChatDecorations()` already runs on swipes, renders (character and user), deletes, chat changes and generation start / end. Hiding (`hideChatMessageRange`) only sets the `is_system` attribute, and opening the editor fires no event, so both are handled in CSS (`.mes[is_system="true"]`, `.mes:has(#curEditTextarea)`; `:has` works in the app's WebView) instead of new events. The bridge also refreshes when clean mode is switched
+- **Continue on your own message (1.19.1):** SillyTavern's Continue extends *your* message (the model writes more of it; its comment: "This allows to use continue on user messages"); it doesn't reply. No Continue under your message either way
+- **Double taps:** SillyTavern guards against a second generation itself (`swipe()` allows one swipe at a time, `#option_continue` checks `is_send_press`), but the answer comes about 0.8 s before `generationState` on the emulator, so a second tap in that window reached the page and was answered "ok" without generating. The app now also waits for the generation to start (at most 3 s) before taking another tap
+- **The gap under the name line:** the name / counter line is a grid row 48px tall (the left arrow's 48 × 48 target; hidden arrows keep their box, because SillyTavern hides them with `visibility: hidden` and `pointer-events: none`), with the 16px name centered (about 14px of space under it), and each 20px icon was centered in its 48px target (14px more): about 28px in all. No margins, and `.mes` has no padding. Now the row moves up 8px and each icon sits at the top of its target: about 6px between the name line and the icons. The arrows and counter stack above the row (`z-index`), so where the targets overlap (8px, next to the left arrow) a tap goes to the arrow (checked)
+- **Side note (not this feature):** after Write for me, SillyTavern's swipe counter stays hidden (`hideSwipeButtons({ hideCounters: true })`) until the next swipe
+
+#### Verified on the emulator (API 37) against the test install (2026-11-29)
+
+The icon items in Verify on Device, with the mock model: both icons under a character reply and only Regenerate under your own message, each on its side; Regenerate adds a swipe (also from an earlier swipe) and the older ones stay reachable; Continue extends the reply; hidden while generating, during Write for me and in the editor, back afterwards; hidden from AI: no icons; untouched greeting: only Continue; not connected: snackbar, chat unchanged, no sheet; the sheet has no Regenerate / Continue; light and dark; clean off: no row. TalkBack: the buttons' accessible names ("Regenerate", "Continue") were read from the WebView's accessibility tree over DevTools, not heard with TalkBack running. Not checked: the desktop (it doesn't load `bridge.js`), Pixel 8
 
 ### From 1.6
 

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.model.TappedMessage
@@ -13,10 +14,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeChatSessionRepository : ChatSessionRepository {
     override val generating = MutableStateFlow(false)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
+    override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
     override val impersonations = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val chatChanges = MutableSharedFlow<OpenChat>(extraBufferCapacity = 8)
 
-    val actions = mutableListOf<Pair<TappedMessage, MessageAction>>()
+    /** Every [runAction]: message index, `send_date`, action. */
+    val actions = mutableListOf<Triple<Int, String, MessageAction>>()
     val sent = mutableListOf<String>()
     val newChats = mutableListOf<Boolean>()
     var impersonateCalls = 0
@@ -29,8 +32,17 @@ class FakeChatSessionRepository : ChatSessionRepository {
     /** What [startNewChat] answers. */
     var newChatResult: ChatActionResult = ChatActionResult.Done()
 
-    override suspend fun runAction(message: TappedMessage, action: MessageAction): ChatActionResult {
-        actions += message to action
+    /** True: [runAction] waits for [releaseAction] before answering. */
+    var actionSuspends = false
+    private val actionGate = CompletableDeferred<Unit>()
+
+    fun releaseAction() {
+        actionGate.complete(Unit)
+    }
+
+    override suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult {
+        actions += Triple(messageId, sendDate, action)
+        if (actionSuspends) actionGate.await()
         return actionResult
     }
 
@@ -102,16 +114,12 @@ fun tappedMessage(
     id: Int = 3,
     isUser: Boolean = false,
     isLatest: Boolean = true,
-    isHidden: Boolean = false,
-    canRegenerate: Boolean = isLatest && !isHidden,
-    canContinue: Boolean = isLatest && !isUser && !isHidden
+    isHidden: Boolean = false
 ) = TappedMessage(
     messageId = id,
     sendDate = "2026-11-19T15:0$id:00.000Z",
     senderName = if (isUser) "User" else "Tide Pods",
     isUser = isUser,
     isLatest = isLatest,
-    isHidden = isHidden,
-    canRegenerate = canRegenerate,
-    canContinue = canContinue
+    isHidden = isHidden
 )

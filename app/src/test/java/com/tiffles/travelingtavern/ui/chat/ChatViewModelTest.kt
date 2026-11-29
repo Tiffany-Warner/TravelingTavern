@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.ModelBanner
 import com.tiffles.travelingtavern.domain.model.OpenChat
@@ -163,31 +164,19 @@ class ChatViewModelTest {
     // -- Message actions
 
     @Test
-    fun `a tap on the latest character message offers Regenerate and Continue`() = runTest {
+    fun `a tap on the latest message opens the sheet without Regenerate or Continue`() = runTest {
         openReadyChat()
 
         chat.messageTaps.emit(tappedMessage())
 
         val sheet = ready().sheet!!
         assertEquals(
-            listOf(
-                MessageAction.Regenerate, MessageAction.Continue, MessageAction.Copy, MessageAction.Edit,
-                MessageAction.Branch, MessageAction.Hide, MessageAction.Delete
-            ),
+            listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete),
             sheet.actions
         )
         assertEquals(sheet.actions.toSet(), sheet.enabled)
-    }
-
-    @Test
-    fun `the latest user message offers Regenerate but not Continue, older ones neither`() = runTest {
-        openReadyChat()
 
         chat.messageTaps.emit(tappedMessage(isUser = true))
-        assertTrue(MessageAction.Regenerate in ready().sheet!!.actions)
-        assertFalse(MessageAction.Continue in ready().sheet!!.actions)
-
-        chat.messageTaps.emit(tappedMessage(isLatest = false))
         assertFalse(MessageAction.Regenerate in ready().sheet!!.actions)
         assertFalse(MessageAction.Continue in ready().sheet!!.actions)
     }
@@ -211,7 +200,7 @@ class ChatViewModelTest {
 
         viewModel.onMessageAction(MessageAction.Branch)
 
-        assertEquals(listOf(tappedMessage(id = 5) to MessageAction.Branch), chat.actions)
+        assertEquals(listOf(Triple(5, tappedMessage(id = 5).sendDate, MessageAction.Branch)), chat.actions)
         assertNull(ready().sheet)
     }
 
@@ -240,7 +229,7 @@ class ChatViewModelTest {
         assertTrue(chat.actions.isEmpty())
 
         viewModel.onConfirm()
-        assertEquals(listOf(tappedMessage() to MessageAction.Delete), chat.actions)
+        assertEquals(listOf(Triple(3, tappedMessage().sendDate, MessageAction.Delete)), chat.actions)
         assertNull(ready().confirmation)
     }
 
@@ -384,19 +373,117 @@ class ChatViewModelTest {
         assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected), events)
     }
 
+    // -- Regenerate and Continue under the latest message
+
+    @Test
+    fun `an icon tap runs that action on the message's index and date`() = runTest {
+        openReadyChat()
+
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+        generationRuns()
+        chat.latestActionTaps.emit(LatestActionTap(8, "d8", MessageAction.Continue))
+
+        assertEquals(
+            listOf(Triple(7, "d7", MessageAction.Regenerate), Triple(8, "d8", MessageAction.Continue)),
+            chat.actions
+        )
+    }
+
     @Test
     fun `Regenerate and Continue with no model connected say so, without retrying`() = runTest {
         openReadyChat()
         val events = collectEvents()
         chat.actionResult = ChatActionResult.NotConnected
 
-        chat.messageTaps.emit(tappedMessage())
-        viewModel.onMessageAction(MessageAction.Regenerate)
-        chat.messageTaps.emit(tappedMessage())
-        viewModel.onMessageAction(MessageAction.Continue)
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Continue))
 
-        assertEquals(listOf(MessageAction.Regenerate, MessageAction.Continue), chat.actions.map { it.second })
+        assertEquals(listOf(MessageAction.Regenerate, MessageAction.Continue), chat.actions.map { it.third })
         assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected, ChatEvent.NotConnected), events)
+        assertEquals(0, chat.reloadCalls)
+    }
+
+    @Test
+    fun `an icon tap on a changed message says so and re-reads the chat`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.actionResult = ChatActionResult.Stale
+
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.MessageChanged), events)
+        assertEquals(1, chat.reloadCalls)
+    }
+
+    /** SillyTavern starts generating, then finishes. */
+    private fun generationRuns() {
+        chat.generating.value = true
+        chat.generating.value = false
+    }
+
+    @Test
+    fun `further icon taps are ignored until the first is answered and its generation starts`() = runTest {
+        openReadyChat()
+        chat.actionSuspends = true
+        val tap = LatestActionTap(7, "d7", MessageAction.Regenerate)
+
+        chat.latestActionTaps.emit(tap)
+        chat.latestActionTaps.emit(tap)
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Continue))
+        assertEquals(1, chat.actions.size)
+
+        chat.releaseAction()
+        chat.latestActionTaps.emit(tap)
+        assertEquals(1, chat.actions.size)
+
+        chat.generating.value = true
+        chat.latestActionTaps.emit(tap)
+        assertEquals(1, chat.actions.size)
+
+        chat.generating.value = false
+        chat.latestActionTaps.emit(tap)
+        assertEquals(2, chat.actions.size)
+    }
+
+    @Test
+    fun `an ok answer whose generation never starts frees the icons after a while`() = runTest {
+        openReadyChat()
+        val tap = LatestActionTap(7, "d7", MessageAction.Continue)
+
+        chat.latestActionTaps.emit(tap)
+        testScheduler.advanceTimeBy(ChatViewModel.GENERATION_START_WAIT_MS - 1)
+        chat.latestActionTaps.emit(tap)
+        assertEquals(1, chat.actions.size)
+
+        testScheduler.advanceTimeBy(2)
+        chat.latestActionTaps.emit(tap)
+        assertEquals(2, chat.actions.size)
+    }
+
+    @Test
+    fun `an answer that isn't ok frees the icons at once`() = runTest {
+        openReadyChat()
+        chat.actionResult = ChatActionResult.Failed
+        val tap = LatestActionTap(7, "d7", MessageAction.Regenerate)
+
+        chat.latestActionTaps.emit(tap)
+        chat.latestActionTaps.emit(tap)
+
+        assertEquals(2, chat.actions.size)
+    }
+
+    @Test
+    fun `icon taps do nothing while generating or before the chat is open`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        repository.openGate = CompletableDeferred()
+        createViewModel()
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+        assertTrue(chat.actions.isEmpty())
+
+        repository.openGate!!.complete(Unit)
+        chat.generating.value = true
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Continue))
+        assertTrue(chat.actions.isEmpty())
     }
 
     @Test
@@ -620,8 +707,7 @@ class ChatViewModelTest {
 
         viewModel.onInputChange("Hi")
         viewModel.onSend()
-        chat.messageTaps.emit(tappedMessage())
-        viewModel.onMessageAction(MessageAction.Continue)
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Continue))
         assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
         assertEquals("", viewModel.input)
     }

@@ -860,6 +860,8 @@
     const DARK_CLASS = 'tt-dark';
     const TYPING_ID = 'tt-typing';
     const SCROLL_BUTTON_ID = 'tt-scroll-newest';
+    const LATEST_ACTIONS_ID = 'tt-latest-actions';
+    const LATEST_ACTION_CLASS = 'tt-latest-action';
     /** Body class while the app's actions sheet covers the bottom of the chat. */
     const REVEAL_CLASS = 'tt-revealing';
     const REVEAL_GAP_PX = 8;
@@ -1102,10 +1104,88 @@
         requestAnimationFrame(updateScrollButton);
     }
 
+    // -- Regenerate and Continue under the latest message (clean mode only, by CSS).
+
+    /** Fixed markup: the same Material icons as the app's sheet (ic_refresh, ic_fast_forward). */
+    const LATEST_ACTION_BUTTONS = {
+        regenerate: '<button type="button" class="tt-latest-action" data-action="regenerate" aria-label="Regenerate">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 ' +
+            '-7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 ' +
+            '6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z"/></svg></button>',
+        continue: '<button type="button" class="tt-latest-action" data-action="continue" aria-label="Continue">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4,18l8.5,-6L4,6v12zM13,6v12l8.5,-6L13,6z"/></svg></button>',
+    };
+
+    /**
+     * Which icons go under the latest message: Regenerate unless it's an untouched greeting,
+     * Continue unless it's the user's. Hidden from the AI and being edited are left to the CSS
+     * (SillyTavern fires no event for either), so the row is rendered for them and hidden there.
+     */
+    function latestActionNames(ctx, id, message) {
+        const names = [];
+        if (!isPristineGreeting(ctx, id)) names.push('regenerate');
+        if (!message[S.message.isUser]) names.push('continue');
+        return names;
+    }
+
+    function latestActionsRow() {
+        let row = document.getElementById(LATEST_ACTIONS_ID);
+        if (row) return row;
+        row = document.createElement('div');
+        row.id = LATEST_ACTIONS_ID;
+        row.addEventListener('click', onLatestActionClick);
+        return row;
+    }
+
+    /**
+     * Puts the row inside the latest message (it moves with it). Removed while generating and
+     * outside clean mode, so a page without clean-theme.css never shows it.
+     */
+    function updateLatestActions(ctx) {
+        const chat = chatOf(ctx);
+        const id = chat.length - 1;
+        const message = chat[id];
+        const clean = document.body.classList.contains(S.cleanClass);
+        const element = message && clean && !generating ? messageElement(id) : null;
+        const names = element ? latestActionNames(ctx, id, message) : [];
+        const existing = document.getElementById(LATEST_ACTIONS_ID);
+        if (!names.length) {
+            if (existing) existing.remove();
+            return;
+        }
+        const row = latestActionsRow();
+        const key = names.join(' ');
+        if (row.dataset.actions !== key) {
+            row.dataset.actions = key;
+            row.innerHTML = names.map(function (name) { return LATEST_ACTION_BUTTONS[name]; }).join('');
+        }
+        if (row.parentElement !== element || element.lastElementChild !== row) element.appendChild(row);
+    }
+
+    function onLatestActionClick(event) {
+        if (!document.body.classList.contains(S.cleanClass) || generating) return;
+        const button = event.target instanceof Element ? event.target.closest('.' + LATEST_ACTION_CLASS) : null;
+        const element = button ? button.closest(C.message) : null;
+        const ctx = context();
+        if (!element || !ctx) return;
+        const id = Number(element.getAttribute(C.messageIdAttr));
+        const message = chatOf(ctx)[id];
+        const action = button.dataset.action;
+        // Checked again at tap time, so a row left on a message that changed can't run anything.
+        if (!message || id !== chatOf(ctx).length - 1 || message[S.message.isSystem] ||
+            latestActionNames(ctx, id, message).indexOf(action) < 0) return;
+        post('latestActionTapped', {
+            messageId: id,
+            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            action: action,
+        });
+    }
+
     function refreshChatDecorations() {
         const ctx = context();
         if (!ctx) return;
         markSwipeEnd(ctx);
+        updateLatestActions(ctx);
         updateTypingCard();
         scheduleScrollButton();
     }
@@ -1147,8 +1227,6 @@
             isUser: isUser,
             isLatest: isLatest,
             isHidden: isHidden,
-            canRegenerate: isLatest && !isHidden && !isPristineGreeting(ctx, id),
-            canContinue: isLatest && !isUser && !isHidden,
         };
     }
 
@@ -1689,6 +1767,7 @@
         /** Turns the clean theme (clean-theme.css) on or off. */
         setClean: function (enabled) {
             document.body.classList.toggle(S.cleanClass, enabled === true);
+            refreshChatDecorations();
         },
 
         /**
