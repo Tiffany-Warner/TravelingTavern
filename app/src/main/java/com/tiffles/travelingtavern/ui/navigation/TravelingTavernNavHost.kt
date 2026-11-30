@@ -46,6 +46,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.tiffles.travelingtavern.ui.advanced.AdvancedScreen
 import com.tiffles.travelingtavern.ui.characters.CharactersScreen
+import com.tiffles.travelingtavern.ui.createcharacter.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.DefaultChatInputBarHeight
@@ -213,6 +214,16 @@ internal fun NavHostController.leaveConnectAfterSave() {
 }
 
 /**
+ * After Create a character: the new chat replaces the create screen, so Back from the chat goes to
+ * Characters (where the + was), not back into the form.
+ */
+private fun NavHostController.openCreatedCharacterChat(characterId: String) {
+    navigate(Routes.FullScreen.Chat.create(characterId)) {
+        popUpTo(Routes.FullScreen.CREATE_CHARACTER) { inclusive = true }
+    }
+}
+
+/**
  * Back from Chat. Opened from a list: back to it. Opened by a deep link (nothing under it but
  * the start destination, or a fresh task): the Chats tab.
  */
@@ -245,6 +256,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
         coveringComposable(Routes.Tab.CHARACTERS_ROOT) {
             CharactersScreen(
                 onOpenChat = { characterId -> openChat(characterId, null) },
+                onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
                 onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
                 onOpenServerSettings = onOpenServerSettings
             )
@@ -300,6 +312,12 @@ private fun NavGraphBuilder.fullScreenDestinations(
     // Not covering either: below its top bar, Advanced shows the full page (clean mode off).
     composable(Routes.FullScreen.ADVANCED) { AdvancedScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.CREATE_CHARACTER) {
+        CreateCharacterScreen(
+            onClose = { navController.popBackStack() },
+            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) }
+        )
+    }
     lorebookDestinations(navController)
     personaDestinations(navController)
 }

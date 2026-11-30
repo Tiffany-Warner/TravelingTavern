@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.data.media
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.ImageDecoder
 import android.util.Log
 import androidx.core.net.toUri
@@ -15,17 +16,18 @@ import javax.inject.Inject
 import kotlin.math.max
 
 /**
- * [PictureEncoder] for content URIs. Scales the picture down to [MAX_EDGE_PX] on its long edge
- * first: SillyTavern crops and resizes it to its avatar size on the server anyway, and a
- * full-size photo would make the script handed to the WebView several megabytes long.
+ * [PictureEncoder] for content URIs. [PictureShape.Original] scales the picture down to
+ * [MAX_EDGE_PX] on its long edge (SillyTavern crops and resizes a persona picture itself, and a
+ * full-size photo would make the script handed to the WebView several megabytes long);
+ * [PictureShape.Card] crops and scales it to a character card ([CardCrop]).
  */
 class ContentPictureEncoder @Inject constructor(
     @ApplicationContext private val context: Context
 ) : PictureEncoder {
 
-    override suspend fun encode(uri: String): String? = withContext(Dispatchers.IO) {
+    override suspend fun encode(uri: String, shape: PictureShape): String? = withContext(Dispatchers.IO) {
         try {
-            val bitmap = decodeScaled(uri)
+            val bitmap = decode(uri, shape)
             val bytes = ByteArrayOutputStream().use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
                 out.toByteArray()
@@ -44,17 +46,31 @@ class ContentPictureEncoder @Inject constructor(
         }
     }
 
-    private fun decodeScaled(uri: String): Bitmap {
+    private fun decode(uri: String, shape: PictureShape): Bitmap {
         val source = ImageDecoder.createSource(context.contentResolver, uri.toUri())
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            val longEdge = max(info.size.width, info.size.height)
-            if (longEdge > MAX_EDGE_PX) {
-                val scale = MAX_EDGE_PX.toFloat() / longEdge
-                decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
+            when (shape) {
+                PictureShape.Original -> scaleDown(decoder, info.size.width, info.size.height)
+                PictureShape.Card -> cropToCard(decoder, info.size.width, info.size.height)
             }
             // Hardware bitmaps can't be compressed.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
+    }
+
+    private fun scaleDown(decoder: ImageDecoder, width: Int, height: Int) {
+        val longEdge = max(width, height)
+        if (longEdge > MAX_EDGE_PX) {
+            val scale = MAX_EDGE_PX.toFloat() / longEdge
+            decoder.setTargetSize((width * scale).toInt(), (height * scale).toInt())
+        }
+    }
+
+    /** Scales to cover the card, then crops it centered (the crop is in scaled pixels). */
+    private fun cropToCard(decoder: ImageDecoder, width: Int, height: Int) {
+        val crop = CardCrop.of(width, height)
+        decoder.setTargetSize(crop.scaledWidth, crop.scaledHeight)
+        decoder.crop = Rect(crop.left, crop.top, crop.left + CardCrop.WIDTH, crop.top + CardCrop.HEIGHT)
     }
 
     private companion object {

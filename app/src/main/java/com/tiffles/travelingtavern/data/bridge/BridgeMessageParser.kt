@@ -40,6 +40,7 @@ object BridgeMessageParser {
             "lorebookResult" -> decode(obj, BridgeMessage.LorebookResult.serializer())
             "personas" -> decode(obj, BridgeMessage.Personas.serializer())
             "personaResult" -> decode(obj, BridgeMessage.PersonaResult.serializer())
+            "characterResult" -> decode(obj, BridgeMessage.CharacterResult.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())
             "messageTapped" -> decode(obj, BridgeMessage.MessageTapped.serializer())

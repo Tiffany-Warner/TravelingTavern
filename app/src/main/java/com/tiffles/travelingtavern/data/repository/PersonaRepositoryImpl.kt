@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.PersonaInput
 import com.tiffles.travelingtavern.data.bridge.toDomain
 import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.Persona
@@ -87,7 +88,7 @@ class PersonaRepositoryImpl @Inject constructor(
     /** The bridge's fields; a picked picture is read and encoded here. */
     private suspend fun PersonaChanges.toInput(): Result<PersonaInput> {
         val picture = pictureUri?.let { uri ->
-            pictures.encode(uri) ?: return Result.failure(PersonaException(PersonaFailure.PictureUnreadable))
+            pictures.encode(uri, PictureShape.Original) ?: return Result.failure(PersonaException(PersonaFailure.PictureUnreadable))
         }
         return Result.success(PersonaInput(name = name, title = title, description = description, picture = picture))
     }

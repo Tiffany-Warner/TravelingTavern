@@ -38,6 +38,7 @@ class CharactersContentTest {
         initialQuery: String = "",
         onQueryChange: (String) -> Unit = {},
         onCharacterClick: (String) -> Unit = {},
+        onCreateCharacter: () -> Unit = {},
         onOpenAdvanced: () -> Unit = {},
         onRetry: () -> Unit = {}
     ) {
@@ -52,6 +53,7 @@ class CharactersContentTest {
                         onQueryChange(it)
                     },
                     onCharacterClick = onCharacterClick,
+                    onCreateCharacter = onCreateCharacter,
                     onOpenAdvanced = onOpenAdvanced,
                     onRetry = onRetry,
                     onOpenServerSettings = {}
@@ -101,13 +103,13 @@ class CharactersContentTest {
     }
 
     @Test
-    fun fabOpensCreateAndImportAsComingSoon() {
-        show(CharactersUiState.Success(listOf(character("Bob")), ""))
+    fun fabOpensCreateACharacter() {
+        var created = false
+        show(CharactersUiState.Success(listOf(character("Bob")), ""), onCreateCharacter = { created = true })
 
         composeRule.onNodeWithContentDescription(string(R.string.characters_add)).performClick()
 
-        composeRule.onNodeWithText(string(R.string.characters_create)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.characters_import)).assertIsDisplayed()
+        assertEquals(true, created)
     }
 
     @Test

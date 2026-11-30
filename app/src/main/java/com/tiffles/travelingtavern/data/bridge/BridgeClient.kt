@@ -40,6 +40,13 @@ class BridgeClient @Inject constructor(
     suspend fun requestCharacters(fromServer: Boolean) =
         run(BridgeScript.call("requestCharacters", JsonPrimitive(fromServer)))
 
+    /**
+     * Creates a character from [fields] with SillyTavern's own `/char-create`, without selecting
+     * it. Answered by `characterResult` tagged [requestId].
+     */
+    suspend fun createCharacter(requestId: String, fields: CharacterInput) =
+        run(BridgeScript.call("createCharacter", JsonPrimitive(requestId), fields.toJson()))
+
     /** Asks the page to send a fresh `recentChats` message. */
     suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)
 
@@ -308,4 +315,24 @@ data class PersonaInput(
         description?.let { put("description", JsonPrimitive(it)) }
         picture?.let { put("picture", JsonPrimitive(it)) }
     }
+}
+
+/** A new character's fields. [picture] is an image as a `data:` URL, or null for SillyTavern's default avatar. */
+data class CharacterInput(
+    val name: String,
+    val description: String,
+    val firstMessage: String,
+    val picture: String?
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("name", JsonPrimitive(name))
+        put("description", JsonPrimitive(description))
+        put("firstMessage", JsonPrimitive(firstMessage))
+        picture?.let { put("picture", JsonPrimitive(it)) }
+    }
+
+    /** Never prints what the user typed or the picture: lengths only. */
+    override fun toString() =
+        "CharacterInput(name=${name.length}, description=${description.length}, " +
+            "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
 }

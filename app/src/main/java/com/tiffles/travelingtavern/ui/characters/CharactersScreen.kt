@@ -47,7 +47,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.ui.characters.components.AddCharacterSheet
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
@@ -60,6 +59,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 @Composable
 fun CharactersScreen(
     onOpenChat: (characterId: String) -> Unit,
+    onCreateCharacter: () -> Unit,
     onOpenAdvanced: () -> Unit,
     onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -77,6 +77,7 @@ fun CharactersScreen(
         query = query,
         onQueryChange = viewModel::setQuery,
         onCharacterClick = onOpenChat,
+        onCreateCharacter = onCreateCharacter,
         onOpenAdvanced = onOpenAdvanced,
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
@@ -94,6 +95,7 @@ fun CharactersContent(
     query: String,
     onQueryChange: (String) -> Unit,
     onCharacterClick: (characterId: String) -> Unit,
+    onCreateCharacter: () -> Unit,
     onOpenAdvanced: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
@@ -104,7 +106,6 @@ fun CharactersContent(
 ) {
     // Saveable so the open search survives tab switches and rotation, like the query does.
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
-    var addSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -121,7 +122,7 @@ fun CharactersContent(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { addSheetOpen = true }) {
+            FloatingActionButton(onClick = onCreateCharacter) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.characters_add))
             }
         }
@@ -139,8 +140,6 @@ fun CharactersContent(
             )
         }
     }
-
-    if (addSheetOpen) AddCharacterSheet(onDismiss = { addSheetOpen = false })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -291,7 +290,7 @@ private fun CharactersContentSuccessPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Success(previewCharacters, query = ""), query = "",
-            onQueryChange = {}, onCharacterClick = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }
@@ -302,7 +301,7 @@ private fun CharactersContentNoMatchesPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Success(emptyList(), query = "zed"), query = "zed",
-            onQueryChange = {}, onCharacterClick = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }
@@ -313,7 +312,7 @@ private fun CharactersContentEmptyPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Empty, query = "",
-            onQueryChange = {}, onCharacterClick = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }
@@ -324,7 +323,7 @@ private fun CharactersContentErrorPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Error(PageError.AuthFailed), query = "",
-            onQueryChange = {}, onCharacterClick = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenAdvanced = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }

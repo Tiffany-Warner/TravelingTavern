@@ -1,0 +1,141 @@
+package com.tiffles.travelingtavern.ui.createcharacter
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.CharacterName
+import com.tiffles.travelingtavern.domain.model.NewCharacter
+import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** The fields as typed. */
+data class CharacterForm(
+    val name: String = "",
+    val description: String = "",
+    val firstMessage: String = ""
+)
+
+/** The inline error above Save. */
+enum class CreateCharacterError {
+    /** "Couldn't create the character. Try again." */
+    Failed,
+
+    /** Sent but unanswered, and no new card found: "Check Characters before trying again." */
+    MaybeSaved
+}
+
+/**
+ * [pictureUri] is a picture picked on the phone (a content URI). [isGenerating]: SillyTavern is
+ * writing a reply, so Save waits (SillyTavern's own Create refuses meanwhile).
+ */
+data class CreateCharacterUiState(
+    val form: CharacterForm = CharacterForm(),
+    val pictureUri: String? = null,
+    val isSaving: Boolean = false,
+    val isGenerating: Boolean = false,
+    val error: CreateCharacterError? = null,
+    val showDiscard: Boolean = false
+) {
+    val canSave: Boolean
+        get() = CharacterName.isUsable(form.name) && !isSaving && !isGenerating
+
+    /** The name SillyTavern will save, when it differs from what was typed (decision 3). */
+    val savedAs: String?
+        get() = CharacterName.savedAs(form.name)
+
+    /** Anything that Back would throw away. */
+    val hasInput: Boolean
+        get() = form.name.isNotBlank() || form.description.isNotBlank() || form.firstMessage.isNotBlank() || pictureUri != null
+}
+
+sealed interface CreateCharacterEvent {
+    /** Leave the screen. */
+    data object Close : CreateCharacterEvent
+
+    /** Created: open [characterId]'s chat in place of this screen. */
+    data class OpenChat(val characterId: String) : CreateCharacterEvent
+}
+
+/** Create a character (1.10): saved with SillyTavern's own create code through the repository. */
+@HiltViewModel
+class CreateCharacterViewModel @Inject constructor(
+    private val repository: CharacterRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CreateCharacterUiState())
+    val uiState: StateFlow<CreateCharacterUiState> = _uiState.asStateFlow()
+
+    // A channel, not a SharedFlow: an event sent while the screen isn't collecting (a rotation)
+    // waits for it instead of being dropped, which would leave Save spinning.
+    private val _events = Channel<CreateCharacterEvent>(Channel.BUFFERED)
+    val events: Flow<CreateCharacterEvent> = _events.receiveAsFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.generatingChat.collect { chat -> _uiState.update { it.copy(isGenerating = chat != null) } }
+        }
+    }
+
+    /** Ignored while saving: the fields are read-only then. */
+    fun update(form: CharacterForm) = updateUnlessSaving { it.copy(form = form, error = null) }
+
+    fun setPicture(uri: String) = updateUnlessSaving { it.copy(pictureUri = uri, error = null) }
+
+    fun removePicture() = updateUnlessSaving { it.copy(pictureUri = null) }
+
+    fun save() {
+        val state = _uiState.value
+        if (!state.canSave) return
+        _uiState.value = state.copy(isSaving = true, error = null)
+        viewModelScope.launch {
+            repository.createCharacter(state.newCharacter())
+                .onSuccess { avatar -> _events.send(CreateCharacterEvent.OpenChat(avatar)) }
+                .onFailure { error -> _uiState.update { it.copy(isSaving = false, error = error.toUiError()) } }
+        }
+    }
+
+    /**
+     * Back: asks first when something would be thrown away. While saving there is nothing to
+     * discard (it is on its way to SillyTavern), so it just leaves (decision 9).
+     */
+    fun back() {
+        val state = _uiState.value
+        if (state.hasInput && !state.isSaving) {
+            _uiState.update { it.copy(showDiscard = true) }
+        } else {
+            _events.trySend(CreateCharacterEvent.Close)
+        }
+    }
+
+    fun keepEditing() = _uiState.update { it.copy(showDiscard = false) }
+
+    fun discard() {
+        _uiState.update { it.copy(showDiscard = false) }
+        _events.trySend(CreateCharacterEvent.Close)
+    }
+
+    private fun CreateCharacterUiState.newCharacter() = NewCharacter(
+        name = form.name.trim(),
+        description = form.description,
+        firstMessage = form.firstMessage,
+        pictureUri = pictureUri
+    )
+
+    private fun Throwable.toUiError(): CreateCharacterError =
+        if ((this as? CreateCharacterException)?.failure == CreateCharacterFailure.MaybeSaved) CreateCharacterError.MaybeSaved
+        else CreateCharacterError.Failed
+
+    private inline fun updateUnlessSaving(crossinline change: (CreateCharacterUiState) -> CreateCharacterUiState) {
+        _uiState.update { if (it.isSaving) it else change(it) }
+    }
+}

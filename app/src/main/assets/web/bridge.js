@@ -744,6 +744,44 @@
         },
     };
 
+    /**
+     * Creates a character with SillyTavern's own /char-create callback (not through the parser,
+     * so `{{char}}`, quotes and pipes are saved as typed), without selecting it and without the
+     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key.
+     * /char-create already re-reads SillyTavern's character list.
+     */
+    function createCharacter(requestId, fields) {
+        const K = S.characterCreate;
+        Promise.resolve()
+            .then(function () {
+                const f = fields || {};
+                if (typeof f.name !== 'string' || !f.name.trim()) throw new Error('No name');
+                const command = context()[K.parser].commands[K.command];
+                if (!command) throw new Error('Missing command ' + K.command);
+                const args = {};
+                args[K.args.name] = f.name;
+                args[K.args.description] = typeof f.description === 'string' ? f.description : '';
+                args[K.args.firstMessage] = typeof f.firstMessage === 'string' ? f.firstMessage : '';
+                args[K.args.select] = 'false';
+                if (typeof f.picture === 'string' && f.picture) {
+                    args[K.args.avatar] = f.picture;
+                    args[K.args.avatarPromptResize] = 'false';
+                }
+                return command.callback(args, '');
+            })
+            .then(function (avatar) {
+                if (typeof avatar === 'string' && avatar) {
+                    post('characterResult', { requestId: requestId, ok: true, avatar: avatar });
+                } else {
+                    post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                }
+            })
+            .catch(function (e) {
+                post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Create character failed: ' + e);
+            });
+    }
+
     function sendLists() {
         sendCharacters();
         sendRecentChats();
@@ -1781,6 +1819,7 @@
             sendCharacters(fromServer === true);
         },
         requestRecentChats: sendRecentChats,
+        createCharacter: createCharacter,
 
         /**
          * Opens [id]'s chat (by avatar file name) through SillyTavern's own code: [chatFile]

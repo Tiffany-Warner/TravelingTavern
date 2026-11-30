@@ -3,12 +3,18 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import androidx.lifecycle.LifecycleOwner
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.CommandOrigin
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.NewCharacter
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -41,6 +47,14 @@ class CharacterRepositoryImplTest {
     private val foreground = AppForegroundTracker()
     private val owner: LifecycleOwner = mockk(relaxed = true)
 
+    /** Content URI → data URL; a missing URI can't be read. Records the shape asked for. */
+    private val encodedPictures = mutableMapOf<String, String>()
+    private val askedShapes = mutableListOf<PictureShape>()
+    private val pictures = PictureEncoder { uri, shape ->
+        askedShapes += shape
+        encodedPictures[uri]
+    }
+
     @Before
     fun setUp() {
         mockkStatic(Log::class)
@@ -53,6 +67,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.deleteChat(any(), any(), any()) } returns true
         coEvery { client.reloadChat() } returns true
         coEvery { client.setAppState(any()) } returns true
+        coEvery { client.createCharacter(any(), any()) } returns true
     }
 
     @After
@@ -65,6 +80,7 @@ class CharacterRepositoryImplTest {
         client = client,
         holder = mockk<WebViewHolder>(relaxed = true),
         foreground = foreground,
+        pictures = pictures,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -366,6 +382,152 @@ class CharacterRepositoryImplTest {
         assertFalse(repository.deleteChat(bobChat))
         assertEquals(CharacterRepositoryImpl.DELETE_CHAT_TIMEOUT_MS, currentTime)
         coVerify(exactly = 0) { client.deleteChat(any(), any(), any()) }
+    }
+
+    private val ash = NewCharacter(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
+
+    /** Delivers a characterResult; true, as a sent command returns. */
+    private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null): Boolean {
+        val avatarField = avatar?.let { ""","avatar":"$it"""" }.orEmpty()
+        bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"$requestId","ok":$ok$avatarField}""")
+        return true
+    }
+
+    private fun Result<String>.failure() = (exceptionOrNull() as CreateCharacterException).failure
+
+    @Test
+    fun `createCharacter answers with the new avatar key and refreshes the list from the page`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.createCharacter(any(), any()) } coAnswers {
+            characterResult("another request", ok = true, avatar = "Other.png")
+            characterResult(firstArg(), ok = true, avatar = "Ash.png")
+        }
+
+        assertEquals(Result.success("Ash.png"), repository.createCharacter(ash))
+        coVerify(exactly = 1) {
+            client.createCharacter(any(), CharacterInput(name = "Ash", description = "A ranger.", firstMessage = "Hello there.", picture = null))
+        }
+        coVerify(exactly = 1) { client.requestCharacters(fromServer = false) }
+        assertTrue(askedShapes.isEmpty())
+    }
+
+    @Test
+    fun `createCharacter sends a picked picture cropped to SillyTavern's card shape`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        encodedPictures["content://picked/1"] = "data:image/jpeg;base64,AAAA"
+        coEvery { client.createCharacter(any(), any()) } coAnswers { characterResult(firstArg(), ok = true, avatar = "Ash.png") }
+
+        assertTrue(repository.createCharacter(ash.copy(pictureUri = "content://picked/1")).isSuccess)
+        coVerify { client.createCharacter(any(), match { it.picture == "data:image/jpeg;base64,AAAA" }) }
+        assertEquals(listOf(PictureShape.Card), askedShapes)
+    }
+
+    @Test
+    fun `createCharacter fails without sending when the picture can't be read`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+
+        assertEquals(CreateCharacterFailure.PictureUnreadable, repository.createCharacter(ash.copy(pictureUri = "content://gone")).failure())
+        coVerify(exactly = 0) { client.createCharacter(any(), any()) }
+    }
+
+    @Test
+    fun `createCharacter fails when SillyTavern says so or names no avatar`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.createCharacter(any(), any()) } coAnswers { characterResult(firstArg(), ok = false) }
+        assertEquals(CreateCharacterFailure.Failed, repository.createCharacter(ash).failure())
+
+        coEvery { client.createCharacter(any(), any()) } coAnswers { characterResult(firstArg(), ok = true) }
+        assertEquals(CreateCharacterFailure.Failed, repository.createCharacter(ash).failure())
+
+        coVerify(exactly = 0) { client.requestCharacters(any()) }
+    }
+
+    @Test
+    fun `createCharacter fails at once when the session lease refuses it`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.createCharacter(any(), any()) } returns false
+
+        assertEquals(CreateCharacterFailure.Failed, repository.createCharacter(ash).failure())
+        assertEquals(0L, currentTime)
+        coVerify(exactly = 0) { client.requestCharacters(any()) }
+    }
+
+    @Test
+    fun `createCharacter gives up when the page never loads (Tailscale off)`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+
+        assertEquals(CreateCharacterFailure.Failed, repository.createCharacter(ash).failure())
+        assertEquals(CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT_MS, currentTime)
+        coVerify(exactly = 0) { client.createCharacter(any(), any()) }
+        coVerify(exactly = 0) { client.requestCharacters(any()) }
+    }
+
+    @Test
+    fun `sent but unanswered in 20 seconds may be saved, and the list is re-read from the server`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Bob.png" to "Bob")
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Bob.png" to "Bob") }
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+        assertEquals(20_000L, currentTime)
+        coVerify(exactly = 1) { client.requestCharacters(fromServer = true) }
+    }
+
+    @Test
+    fun `unanswered, but the re-read finds a new card with that name, so it was created`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Bob.png" to "Bob")
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers {
+            characters("Bob.png" to "Bob", "Who.png" to "Who")
+        }
+
+        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(name = "Who?")))
+    }
+
+    @Test
+    fun `unanswered, and the only card with that name was there before, so it may be saved`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Ash.png" to "Ash")
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Ash.png" to "Ash") }
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+    }
+
+    @Test
+    fun `unanswered and the re-read never comes, so it may be saved after a bounded wait`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Bob.png" to "Bob")
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+        assertEquals(
+            CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT_MS + CharacterRepositoryImpl.CREATE_RECHECK_TIMEOUT_MS,
+            currentTime
+        )
+    }
+
+    @Test
+    fun `unanswered before the list ever arrived, so it may be saved with nothing to compare`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Ash.png" to "Ash") }
+
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+    }
+
+    /** Delivers a characters message with (id, name) pairs; true, as a sent command returns. */
+    private fun characters(vararg items: Pair<String, String>): Boolean {
+        val json = items.joinToString(",") { (id, name) -> """{"id":"$id","name":"$name","avatarUrl":"http://192.0.2.1:8000/a"}""" }
+        bridge.onRawMessage("""{"v":1,"type":"characters","items":[$json]}""")
+        return true
     }
 
     @Test

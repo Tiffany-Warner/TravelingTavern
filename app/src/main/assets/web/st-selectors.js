@@ -296,6 +296,28 @@
         }),
 
         /**
+         * Create a character (1.10): SillyTavern's own `/char-create` callback, called directly
+         * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes
+         * stay as typed. Verified against 1.19.1 source (`createCharacterCallback` in
+         * `slash-commands.js`); see the 1.10 spec's Notes. Returns the new avatar key, or '' on failure.
+         */
+        characterCreate: Object.freeze({
+            parser: 'SlashCommandParser',
+            command: 'char-create',
+            args: Object.freeze({
+                name: 'name',
+                description: 'description',
+                firstMessage: 'firstMessage',
+                /** A `data:image/…` URL (resolveAvatarData). */
+                avatar: 'avatar',
+                /** 'false': no crop popup in the hidden page. */
+                avatarPromptResize: 'avatarPromptResize',
+                /** 'false': the new character isn't selected. */
+                select: 'select',
+            }),
+        }),
+
+        /**
          * The model connection (A7 Connect). The same buttons SillyTavern's auto-connect presses
          * (`RossAscends-mods.js` `RA_autoconnect`), by `main_api`; other APIs (e.g. `koboldhorde`)
          * have none. Each carries the `disabled` class while an attempt runs (`startStatusLoading()`

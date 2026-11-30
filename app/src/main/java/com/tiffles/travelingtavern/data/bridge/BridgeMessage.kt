@@ -125,6 +125,18 @@ sealed interface BridgeMessage {
         val persona: PersonaDto? = null
     ) : BridgeMessage
 
+    /**
+     * The answer to `createCharacter`. [avatar] is the new character's ID (its avatar file name,
+     * e.g. `Ash.png`); [error] is `failed`.
+     */
+    @Serializable
+    data class CharacterResult(
+        val requestId: String,
+        val ok: Boolean,
+        val avatar: String? = null,
+        val error: String? = null
+    ) : BridgeMessage
+
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage
 
