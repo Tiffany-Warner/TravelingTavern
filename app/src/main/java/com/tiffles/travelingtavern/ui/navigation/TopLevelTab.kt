@@ -32,7 +32,7 @@ enum class TopLevelTab(
     SETTINGS(
         graphRoute = Routes.Tab.SETTINGS,
         labelRes = R.string.tab_settings,
-        iconRes = R.drawable.ic_person_outline,
-        selectedIconRes = R.drawable.ic_person_filled
+        iconRes = R.drawable.ic_settings_outline,
+        selectedIconRes = R.drawable.ic_settings_filled
     )
 }

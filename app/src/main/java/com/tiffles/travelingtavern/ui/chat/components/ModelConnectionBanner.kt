@@ -20,13 +20,15 @@ import com.tiffles.travelingtavern.domain.model.ModelBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * "Not connected to a model" with Connect (A7). After a Connect that didn't help, it points to
- * SillyTavern's API Connections instead; Connect stays, for a fix made on the computer.
+ * "Not connected to a model" with Connect (A7). After a Connect that didn't help it says
+ * "Couldn't connect." and adds API connections (1.11), which opens that screen; Connect stays,
+ * for a fix made on the computer.
  */
 @Composable
 fun ModelConnectionBanner(
     banner: ModelBanner,
     onConnect: () -> Unit,
+    onOpenApiConnections: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -42,11 +44,14 @@ fun ModelConnectionBanner(
         ) {
             Text(
                 text = stringResource(
-                    if (banner.stillNotConnected) R.string.chat_still_not_connected else R.string.chat_not_connected
+                    if (banner.stillNotConnected) R.string.chat_couldnt_connect else R.string.chat_not_connected
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp)
             )
+            if (banner.stillNotConnected) {
+                TextButton(onClick = onOpenApiConnections) { Text(stringResource(R.string.chat_open_api_connections)) }
+            }
             TextButton(onClick = onConnect, enabled = !banner.connecting) {
                 Text(stringResource(if (banner.connecting) R.string.chat_connecting else R.string.chat_connect))
             }
@@ -59,7 +64,7 @@ fun ModelConnectionBanner(
 @Composable
 private fun ModelConnectionBannerPreview() {
     TravelingTavernTheme {
-        ModelConnectionBanner(banner = ModelBanner(), onConnect = {})
+        ModelConnectionBanner(banner = ModelBanner(), onConnect = {}, onOpenApiConnections = {})
     }
 }
 
@@ -67,7 +72,7 @@ private fun ModelConnectionBannerPreview() {
 @Composable
 private fun ModelConnectionBannerConnectingPreview() {
     TravelingTavernTheme {
-        ModelConnectionBanner(banner = ModelBanner(connecting = true), onConnect = {})
+        ModelConnectionBanner(banner = ModelBanner(connecting = true), onConnect = {}, onOpenApiConnections = {})
     }
 }
 
@@ -75,6 +80,6 @@ private fun ModelConnectionBannerConnectingPreview() {
 @Composable
 private fun ModelConnectionBannerStillPreview() {
     TravelingTavernTheme {
-        ModelConnectionBanner(banner = ModelBanner(stillNotConnected = true), onConnect = {})
+        ModelConnectionBanner(banner = ModelBanner(stillNotConnected = true), onConnect = {}, onOpenApiConnections = {})
     }
 }

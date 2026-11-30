@@ -24,8 +24,8 @@ import kotlin.coroutines.resume
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor is [interruptReply] (A6), nor [setExtensionReported] (a page flag).
  *
- * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas]
- * and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
+ * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
+ * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
  * (D25). An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message.
  */
@@ -192,6 +192,58 @@ class BridgeClient @Inject constructor(
     suspend fun requestPersonas(refreshPictures: Boolean) =
         run(BridgeScript.call("requestPersonas", JsonPrimitive(refreshPictures)), CommandOrigin.App)
 
+    /** Asks for a fresh `apiConnection` message (1.11). App-started (API connections' refresh on opening). */
+    suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)
+
+    /**
+     * Connect on API connections (1.11): the page writes the key, address and model, then runs
+     * SillyTavern's connect, answering `apiConnectResult` tagged [requestId]. The key travels only
+     * inside this script (JSON-encoded); it is never logged.
+     */
+    suspend fun connectApi(requestId: String, input: ApiConnectInput) =
+        run(BridgeScript.call("connectApi", JsonPrimitive(requestId), input.toJson()))
+
+    /** The selected setup's model list (1.11); answers `apiModels` tagged [requestId]. A read: app-started. */
+    suspend fun requestApiModels(requestId: String) =
+        run(BridgeScript.call("requestApiModels", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Picks model [value], exactly one of the listed ones (1.11); answers `apiResult` tagged [requestId]. */
+    suspend fun setModel(requestId: String, value: String) =
+        run(BridgeScript.call("setModel", JsonPrimitive(requestId), JsonPrimitive(value)))
+
+    /**
+     * Test Message (1.11): one short generation, only ever from the user's tap; answers `apiResult`
+     * tagged [requestId] (ok when the model answered). The answer's text never leaves the page.
+     */
+    suspend fun testMessage(requestId: String) = run(BridgeScript.call("testMessage", JsonPrimitive(requestId)))
+
+    /** Selects profile [id], or none when null (1.11); answers `apiResult` tagged [requestId]. */
+    suspend fun selectProfile(requestId: String, id: String?) =
+        run(BridgeScript.call("selectProfile", JsonPrimitive(requestId), id?.let(::JsonPrimitive) ?: JsonNull))
+
+    /** Creates profile [name] from the current settings (1.11); answers `apiResult`. */
+    suspend fun createProfile(requestId: String, name: String) =
+        run(BridgeScript.call("createProfile", JsonPrimitive(requestId), JsonPrimitive(name)))
+
+    /** Overwrites the selected profile with the current settings (1.11); answers `apiResult`. */
+    suspend fun updateProfile(requestId: String) = run(BridgeScript.call("updateProfile", JsonPrimitive(requestId)))
+
+    /** Renames profile [id] to [name] (1.11); answers `apiResult`. */
+    suspend fun renameProfile(requestId: String, id: String, name: String) =
+        run(BridgeScript.call("renameProfile", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(name)))
+
+    /** Deletes profile [id], the selected one, after the app's confirm (1.11); answers `apiResult`. */
+    suspend fun deleteProfile(requestId: String, id: String) =
+        run(BridgeScript.call("deleteProfile", JsonPrimitive(requestId), JsonPrimitive(id)))
+
+    /** SillyTavern's suggested name for a new profile (1.11), in `apiResult.name`. A read: app-started. */
+    suspend fun requestProfileName(requestId: String) =
+        run(BridgeScript.call("requestProfileName", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** SillyTavern's Auto-connect setting (1.11); answers `apiResult` tagged [requestId]. */
+    suspend fun setAutoConnect(requestId: String, enabled: Boolean) =
+        run(BridgeScript.call("setAutoConnect", JsonPrimitive(requestId), JsonPrimitive(enabled)))
+
     /** Switches to persona [avatarId]; [lockToChat] also locks it to the open chat. */
     suspend fun selectPersona(requestId: String, avatarId: String, lockToChat: Boolean) =
         run(BridgeScript.call("selectPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), JsonPrimitive(lockToChat)))
@@ -339,4 +391,29 @@ data class CharacterInput(
     override fun toString() =
         "CharacterInput(name=${name.length}, description=${description.length}, " +
             "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
+}
+
+/**
+ * What Connect sends (1.11). Blank [key], [url] and [model] are left out, so SillyTavern keeps
+ * what it has (a blank key would delete the saved one). [toString] never shows the key.
+ */
+class ApiConnectInput(
+    val api: String,
+    val source: String?,
+    val type: String?,
+    val key: String?,
+    val url: String?,
+    val model: String?
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("api", JsonPrimitive(api))
+        source?.let { put("source", JsonPrimitive(it)) }
+        type?.let { put("type", JsonPrimitive(it)) }
+        key?.takeIf { it.isNotBlank() }?.let { put("key", JsonPrimitive(it)) }
+        url?.takeIf { it.isNotBlank() }?.let { put("url", JsonPrimitive(it)) }
+        model?.takeIf { it.isNotBlank() }?.let { put("model", JsonPrimitive(it)) }
+    }
+
+    override fun toString(): String =
+        "ApiConnectInput(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"})"
 }

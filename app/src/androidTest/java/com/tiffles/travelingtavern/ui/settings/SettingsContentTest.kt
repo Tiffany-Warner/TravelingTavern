@@ -14,6 +14,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -34,6 +35,7 @@ class SettingsContentTest {
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
     private var personas = 0
+    private var apiConnections = 0
     private var server = 0
     private var protection = 0
     private var advanced = 0
@@ -46,6 +48,7 @@ class SettingsContentTest {
                 SettingsContent(
                     uiState = state,
                     onOpenPersonas = { personas++ },
+                    onOpenApiConnections = { apiConnections++ },
                     onOpenServer = { server++ },
                     onOpenProtection = { protection++ },
                     onOpenAdvanced = { advanced++ },
@@ -81,8 +84,15 @@ class SettingsContentTest {
 
     @Test
     fun personasRowIsCheckingUntilTheListArrives() {
-        // Protection known, so only the Personas row says "Checking SillyTavern…".
-        show(SettingsUiState(defaultPersona = DefaultPersona.Checking, protection = known(ExtensionState.Installed), appVersion = VERSION))
+        // Protection and the connection known, so only the Personas row says "Checking SillyTavern…".
+        show(
+            SettingsUiState(
+                defaultPersona = DefaultPersona.Checking,
+                apiConnection = ApiRowStatus(previewConnection()),
+                protection = known(ExtensionState.Installed),
+                appVersion = VERSION
+            )
+        )
 
         composeRule.onNodeWithText(string(R.string.settings_checking)).assertIsDisplayed()
     }
@@ -134,14 +144,16 @@ class SettingsContentTest {
         composeRule.setContent {
             TravelingTavernTheme {
                 SettingsContent(
-                    // Personas known, so only the protection row can say "Checking SillyTavern…".
+                    // Personas and the connection known, so only the protection row can say "Checking SillyTavern…".
                     uiState = SettingsUiState(
                         defaultPersona = DefaultPersona.None,
+                        apiConnection = ApiRowStatus(previewConnection()),
                         serverAddress = SERVER,
                         protection = status,
                         appVersion = VERSION
                     ),
                     onOpenPersonas = {},
+                    onOpenApiConnections = {},
                     onOpenServer = {},
                     onOpenProtection = {},
                     onOpenAdvanced = {},
@@ -185,5 +197,42 @@ class SettingsContentTest {
     private companion object {
         const val SERVER = "192.0.2.1:8000"
         const val VERSION = "0.1.26"
+    }
+
+    @Test
+    fun apiConnectionsRowShowsEachStatusAndOpensTheScreen() {
+        var row by mutableStateOf(ApiRowStatus())
+        composeRule.setContent {
+            TravelingTavernTheme {
+                SettingsContent(
+                    uiState = SettingsUiState(
+                        defaultPersona = DefaultPersona.None,
+                        apiConnection = row,
+                        protection = known(ExtensionState.Installed),
+                        appVersion = VERSION
+                    ),
+                    onOpenPersonas = {},
+                    onOpenApiConnections = { apiConnections++ },
+                    onOpenServer = {},
+                    onOpenProtection = {},
+                    onOpenAdvanced = {},
+                    onOpenLicenses = {},
+                    onOpenSource = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.settings_checking)).assertIsDisplayed()
+
+        row = ApiRowStatus(previewConnection())
+        composeRule.onNodeWithText(string(R.string.api_status_connected_model, "mock-model")).assertIsDisplayed()
+
+        row = ApiRowStatus(previewConnection(bypassed = true))
+        composeRule.onNodeWithText(string(R.string.api_status_not_checked_model, "mock-model")).assertIsDisplayed()
+
+        row = ApiRowStatus(previewConnection(connected = false))
+        composeRule.onNodeWithText(string(R.string.api_status_not_connected)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.api_title)).performClick()
+        assertEquals(1, apiConnections)
     }
 }

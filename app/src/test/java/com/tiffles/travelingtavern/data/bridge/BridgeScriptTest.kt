@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -205,5 +206,29 @@ class BridgeScriptTest {
     @Test(expected = IllegalArgumentException::class)
     fun `only the lease's own functions can be called`() {
         BridgeScript.leaseCall("start")
+    }
+
+    @Test
+    fun `connectApi carries a key with quotes, backslashes, newlines and line separators safely`() {
+        val key = "a\"b'c\\d\ne</script>\u2028f\u2029g"
+        val input = ApiConnectInput("openai", "custom", null, key, "http://192.0.2.1:5001/v1", null)
+        val script = BridgeScript.call("connectApi", JsonPrimitive("ac1"), input.toJson())
+
+        val breaksLine = listOf('\n', '\r', '\u2028', '\u2029').any { it in script }
+        assertFalse(breaksLine)
+        val args = Json.parseToJsonElement("[" + script.removePrefix("window.__ttBridge && window.__ttBridge.connectApi(").removeSuffix(");") + "]").jsonArray
+        assertEquals(key, args[1].jsonObject["key"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `connectApi leaves out a blank key, address and model`() {
+        val json = ApiConnectInput("openai", "openrouter", null, "  ", "", null).toJson()
+
+        assertEquals(setOf("api", "source"), json.keys)
+    }
+
+    @Test
+    fun `ApiConnectInput never shows the key in toString`() {
+        assertFalse(ApiConnectInput("openai", "openrouter", null, "sk-secret", null, null).toString().contains("sk-secret"))
     }
 }

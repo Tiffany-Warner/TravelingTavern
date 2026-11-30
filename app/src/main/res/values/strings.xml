@@ -169,7 +169,7 @@
     <string name="lorebook_delete">Delete lorebook</string>
     <string name="lorebook_delete_title">Delete %1$s?</string>
     <string name="lorebook_delete_message">This can\'t be undone.</string>
-    <string name="lorebook_delete_linked">%1$s will keep a link to this name. Clear it in Advanced if you plan to reuse the name.</string>
+    <string name="lorebook_delete_linked">%1$s will keep a link to this name. Clear it in full SillyTavern if you plan to reuse the name.</string>
     <string name="lorebook_delete_action">Delete</string>
     <string name="lorebook_cancel">Cancel</string>
     <string name="lorebook_no_entries">No entries yet.</string>
@@ -197,7 +197,7 @@
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_not_found">This entry no longer exists.</string>
-    <string name="entry_more_settings">Position, order, depth and other settings stay as they are. Change them in Advanced.</string>
+    <string name="entry_more_settings">Position, order, depth and other settings stay as they are. Change them in full SillyTavern.</string>
 
     <string name="personas_title">Personas</string>
     <string name="personas_close">Close</string>
@@ -230,7 +230,7 @@
     <string name="persona_load_failed">Couldn\'t load this persona.</string>
     <string name="persona_retry">Retry</string>
     <string name="persona_picture_unreadable">Couldn\'t read that picture. Try another one.</string>
-    <string name="persona_more_settings">Description position, depth, persona lorebook and connections stay as they are. Change them in Advanced.</string>
+    <string name="persona_more_settings">Description position, depth, persona lorebook and connections stay as they are. Change them in full SillyTavern.</string>
 
     <!-- Session lease: parked state (A3) and the unprotected banner (A2) -->
     <string name="lease_in_use_title">In use on another device</string>
@@ -281,7 +281,8 @@
 
     <!-- Session lease: notices (A7) -->
     <string name="chat_not_connected">Not connected to a model</string>
-    <string name="chat_still_not_connected">Connect to a model in SillyTavern\'s API Connections.</string>
+    <string name="chat_couldnt_connect">Couldn\'t connect.</string>
+    <string name="chat_open_api_connections">API connections</string>
     <string name="chat_connect">Connect</string>
     <string name="chat_connecting">Connecting…</string>
     <string name="chat_reply_not_started">Couldn\'t reach SillyTavern to start the reply. Try again.</string>
@@ -338,7 +339,77 @@
     <string name="protection_confirm_uninstall_text">Your other devices and browsers will no longer be protected: they can save over newer changes from this phone, and this phone over theirs. Your chats and settings are not touched. SillyTavern on this phone then reloads.</string>
     <string name="protection_uninstalled_title">Extension uninstalled</string>
     <string name="protection_uninstalled_text">Reload SillyTavern on your other devices to finish.</string>
-    <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in SillyTavern\'s Manage extensions (Advanced).</string>
+    <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in Manage extensions in full SillyTavern.</string>
     <string name="protection_uninstall_failed_title">Couldn\'t uninstall</string>
-    <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in SillyTavern\'s Manage extensions (Advanced): delete TravelingTavern.</string>
+    <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in Manage extensions in full SillyTavern: delete TravelingTavern.</string>
+    <!-- API connections (1.11) -->
+    <string name="api_title">API connections</string>
+    <string name="api_status_connected">Connected</string>
+    <string name="api_status_connected_model">Connected · %1$s</string>
+    <string name="api_status_not_checked">Not checked</string>
+    <string name="api_status_not_checked_model">Not checked · %1$s</string>
+    <string name="api_status_not_connected">Not connected</string>
+    <string name="api_status_connecting">Connecting…</string>
+    <string name="api_not_checked_hint">Use Test Message to check it works.</string>
+    <string name="api_section_connection">Connection</string>
+    <string name="api_field_api">API</string>
+    <string name="api_field_source">Chat Completion Source</string>
+    <string name="api_field_type">Text Completion Type</string>
+    <string name="api_set_up_in_full">Set up %1$s in full SillyTavern.</string>
+    <string name="api_open_full">Open full SillyTavern</string>
+    <string name="api_field_key">API key</string>
+    <string name="api_field_key_optional">API key (optional)</string>
+    <string name="api_key_saved">Key saved</string>
+    <string name="api_key_saved_label">Key saved: %1$s</string>
+    <string name="api_key_show">Show key</string>
+    <string name="api_key_hide">Hide key</string>
+    <string name="api_field_address">Server address</string>
+    <string name="api_address_placeholder">http://192.0.2.1:5001</string>
+    <string name="api_field_model">Model</string>
+    <string name="api_model_none">No model selected</string>
+    <string name="api_model_connect_first">Connect to load models</string>
+    <string name="api_model_server_connect_first">Connect to see the loaded model</string>
+    <string name="api_auto_connect">Auto-connect when SillyTavern starts</string>
+    <string name="api_connect">Connect</string>
+    <string name="api_full_note">Presets, samplers, templates and prompts are in full SillyTavern.</string>
+    <string name="api_error_check_key">Couldn\'t connect. Check the key and try again.</string>
+    <string name="api_error_unreachable">Couldn\'t reach %1$s. Is it running?</string>
+    <string name="api_error_key_save">Couldn\'t save the key.</string>
+    <string name="api_test_message">Test Message</string>
+    <string name="api_test_sending">Sending…</string>
+    <string name="api_test_message_note">Test Message sends a short message to the model. Your provider may charge for it.</string>
+    <string name="api_test_answered">The model answered.</string>
+    <string name="api_test_no_answer">No answer from the model. Check the key, address and model.</string>
+    <string name="api_models_title">Model</string>
+    <string name="api_models_search">Search models</string>
+    <string name="api_models_empty">No models found.</string>
+    <string name="api_models_failed">Couldn\'t load the models. Go back and connect again.</string>
+    <string name="api_model_set_failed">Couldn\'t change the model. Try again.</string>
+    <string name="api_test_connect_first">Connect first to test your changes.</string>
+    <string name="api_use_connect_first">Connect first to use your changes.</string>
+    <string name="api_error_profile">Couldn\'t update the profile.</string>
+    <string name="api_profile">Profile</string>
+    <string name="api_profile_none">None</string>
+    <string name="api_profile_hint">A profile also switches its saved preset and templates.</string>
+    <string name="api_profile_more">Profile actions</string>
+    <string name="api_profile_new">New profile</string>
+    <string name="api_profile_save">Save current settings</string>
+    <string name="api_profile_rename">Rename</string>
+    <string name="api_profile_delete">Delete</string>
+    <string name="api_profile_saved">Saved to %1$s</string>
+    <string name="api_profile_name">Name</string>
+    <string name="api_profile_new_title">New profile</string>
+    <string name="api_profile_rename_title">Rename profile</string>
+    <string name="api_profile_create">Create</string>
+    <string name="api_profile_save_name">Save</string>
+    <string name="api_profile_cancel">Cancel</string>
+    <string name="api_profile_name_empty">Enter a name.</string>
+    <string name="api_profile_name_taken">A profile with this name already exists.</string>
+    <string name="api_profile_name_reserved">This name is reserved by SillyTavern.</string>
+    <string name="api_profile_delete_title">Delete %1$s?</string>
+    <string name="api_profile_delete_warning">This deletes the profile in your SillyTavern.</string>
+    <string name="api_profile_delete_message">Your keys and presets stay.</string>
+    <string name="api_discard_title">Discard changes?</string>
+    <string name="api_discard">Discard</string>
+    <string name="api_keep_editing">Keep editing</string>
 </resources>

@@ -24,6 +24,7 @@ import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.settings.components.SettingsFooter
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
@@ -31,12 +32,13 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The Settings tab (1.8b): one list of large rows, each opening its own page, and a quiet footer.
- * The tab's label lives only in `R.string.tab_settings`. 1.11 adds the API connections row
- * between Personas and Server (S2).
+ * The tab's label lives only in `R.string.tab_settings`. API connections (1.11) sits between
+ * Personas and Server (S2).
  */
 @Composable
 fun SettingsScreen(
     onOpenPersonas: () -> Unit,
+    onOpenApiConnections: () -> Unit,
     onOpenServer: () -> Unit,
     onOpenProtection: () -> Unit,
     onOpenAdvanced: () -> Unit,
@@ -49,6 +51,7 @@ fun SettingsScreen(
     SettingsContent(
         uiState = uiState,
         onOpenPersonas = onOpenPersonas,
+        onOpenApiConnections = onOpenApiConnections,
         onOpenServer = onOpenServer,
         onOpenProtection = onOpenProtection,
         onOpenAdvanced = onOpenAdvanced,
@@ -64,6 +67,7 @@ fun SettingsScreen(
 fun SettingsContent(
     uiState: SettingsUiState,
     onOpenPersonas: () -> Unit,
+    onOpenApiConnections: () -> Unit,
     onOpenServer: () -> Unit,
     onOpenProtection: () -> Unit,
     onOpenAdvanced: () -> Unit,
@@ -87,6 +91,12 @@ fun SettingsContent(
                 title = stringResource(R.string.settings_personas),
                 status = personaStatus(uiState.defaultPersona),
                 onClick = onOpenPersonas
+            )
+            SettingsRow(
+                icon = R.drawable.ic_cable,
+                title = stringResource(R.string.api_title),
+                status = apiStatus(uiState.apiConnection),
+                onClick = onOpenApiConnections
             )
             SettingsRow(
                 icon = R.drawable.ic_dns,
@@ -114,6 +124,13 @@ fun SettingsContent(
             )
         }
     }
+}
+
+/** "Connected · {model}" / "Not checked · {model}" / "Not connected"; "Checking SillyTavern…" until it reports. */
+@Composable
+private fun apiStatus(row: ApiRowStatus): String {
+    val connection = row.connection ?: return stringResource(R.string.settings_checking)
+    return statusText(connection.status, connection.model)
 }
 
 @Composable
@@ -174,6 +191,7 @@ private fun SettingsContentPreview() {
                 appVersion = "0.1.26"
             ),
             onOpenPersonas = {},
+            onOpenApiConnections = {},
             onOpenServer = {},
             onOpenProtection = {},
             onOpenAdvanced = {},

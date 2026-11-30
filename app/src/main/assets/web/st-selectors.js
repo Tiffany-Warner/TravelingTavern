@@ -70,6 +70,7 @@
             /** { to(event, direction, { forceMesId, forceSwipeId }) }: past the last swipe it generates. */
             swipe: 'swipe',
             chatMetadata: 'chatMetadata',
+            extensionSettings: 'extensionSettings',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -342,6 +343,188 @@
                 openai: '#api_button_openai',
             }),
             connectingClass: 'disabled',
+        }),
+
+        /**
+         * API connections (1.11). Verified against 1.19.1's source and the live test install (see the
+         * 1.11 spec's Notes, "Live page"). SillyTavern's own maps: `onConnectButtonClick`'s key per
+         * source (`openai.js`), the Text Completion connect button's key list and `SERVER_INPUTS`
+         * (`textgen-settings.js`), `getModelOptions`' model control per source or type
+         * (`slash-commands.js`). Keys are SECRET_KEYS member names (`secrets.js`), resolved at runtime.
+         */
+        apiConnection: Object.freeze({
+            /** `main_api` select; option text is SillyTavern's own (translated) name. */
+            apiSelect: '#main_api',
+            sourceSelect: '#chat_completion_source',
+            typeSelect: '#textgen_type',
+            /** `main_api` values the app sets up; every other API is "Set up in Advanced". */
+            chatApi: 'openai',
+            textApi: 'textgenerationwebui',
+            /** getContext() members: settings objects (live, read each time). */
+            chatSettings: 'chatCompletionSettings',
+            textSettings: 'textCompletionSettings',
+            chatSourceField: 'chat_completion_source',
+            textTypeField: 'type',
+            /** chatCompletionSettings: Custom's server address and model name. */
+            customUrlField: 'custom_url',
+            customModelField: 'custom_model',
+            /** textCompletionSettings.server_urls[type]: each local type's saved address. */
+            serverUrlsField: 'server_urls',
+            /** getContext(): the selected Chat Completion model, per source (openai.js). */
+            getChatModel: 'getChatCompletionModel',
+            /** `power_user.auto_connect`; the checkbox's `input` handler saves it (power-user.js). */
+            powerUserAutoConnect: 'auto_connect',
+            autoConnectCheckbox: '#auto-connect-checkbox',
+            autoConnectEvent: 'input',
+            /**
+             * The status SillyTavern sets for a check it skips (`t\`Status check bypassed\``): Custom
+             * whenever its check fails, OpenAI and Text Completion Generic / Text Generation WebUI with
+             * Bypass status check on. Compared through SillyTavern's own `translate`, so any UI
+             * language matches.
+             */
+            i18nModulePath: '/scripts/i18n.js',
+            translate: 'translate',
+            bypassedStatus: 'Status check bypassed',
+            secretsModulePath: '/scripts/secrets.js',
+            /** secrets.js exports: SECRET_KEYS (name → key) and secret_state (live binding). */
+            secretKeys: 'SECRET_KEYS',
+            secretState: 'secret_state',
+            /** One secret_state entry: never read its `value` (masked, or the whole key with allowKeysExposure). */
+            secretActive: 'active',
+            secretLabel: 'label',
+            /**
+             * Chat Completion sources the app sets up: SECRET_KEYS member and model control id.
+             * `keyOptional`: SillyTavern connects without a key (`keyless`). `address`: Custom's
+             * server address (`/api-url api=custom`). Endpoint / region selects (SiliconFlow,
+             * MiniMax, Z.AI) keep their saved choice, set in Advanced. Sources not listed here
+             * (Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations: extra required setup)
+             * are "Set up in Advanced".
+             */
+            chatSources: Object.freeze({
+                openai: Object.freeze({ secret: 'OPENAI', model: 'model_openai_select' }),
+                custom: Object.freeze({ secret: 'CUSTOM', model: 'custom_model_id', keyOptional: true, address: true }),
+                ai21: Object.freeze({ secret: 'AI21', model: 'model_ai21_select' }),
+                aimlapi: Object.freeze({ secret: 'AIMLAPI', model: 'model_aimlapi_select' }),
+                chutes: Object.freeze({ secret: 'CHUTES', model: 'model_chutes_select' }),
+                claude: Object.freeze({ secret: 'CLAUDE', model: 'model_claude_select' }),
+                cohere: Object.freeze({ secret: 'COHERE', model: 'model_cohere_select' }),
+                deepseek: Object.freeze({ secret: 'DEEPSEEK', model: 'model_deepseek_select' }),
+                electronhub: Object.freeze({ secret: 'ELECTRONHUB', model: 'model_electronhub_select' }),
+                fireworks: Object.freeze({ secret: 'FIREWORKS', model: 'model_fireworks_select' }),
+                groq: Object.freeze({ secret: 'GROQ', model: 'model_groq_select' }),
+                makersuite: Object.freeze({ secret: 'MAKERSUITE', model: 'model_google_select' }),
+                mistralai: Object.freeze({ secret: 'MISTRALAI', model: 'model_mistralai_select' }),
+                minimax: Object.freeze({ secret: 'MINIMAX', model: 'model_minimax_select' }),
+                moonshot: Object.freeze({ secret: 'MOONSHOT', model: 'model_moonshot_select' }),
+                nanogpt: Object.freeze({ secret: 'NANOGPT', model: 'model_nanogpt_select' }),
+                openrouter: Object.freeze({ secret: 'OPENROUTER', model: 'model_openrouter_select' }),
+                perplexity: Object.freeze({ secret: 'PERPLEXITY', model: 'model_perplexity_select' }),
+                siliconflow: Object.freeze({ secret: 'SILICONFLOW', model: 'model_siliconflow_select' }),
+                xai: Object.freeze({ secret: 'XAI', model: 'model_xai_select' }),
+                zai: Object.freeze({ secret: 'ZAI', model: 'model_zai_select' }),
+            }),
+            /**
+             * Text Completion types: SECRET_KEYS member (null: no key field) and the model control id
+             * (null: the server's loaded model, shown from SillyTavern's status). `keyOptional`: local
+             * servers, where a key is optional; online services need one. `address`: a `SERVER_INPUTS`
+             * type (`/api-url`).
+             */
+            textTypes: Object.freeze({
+                ooba: Object.freeze({ secret: 'OOBA', model: 'custom_model_textgenerationwebui', keyOptional: true, address: true }),
+                vllm: Object.freeze({ secret: 'VLLM', model: 'vllm_model', keyOptional: true, address: true }),
+                aphrodite: Object.freeze({ secret: 'APHRODITE', model: 'aphrodite_model', keyOptional: true, address: true }),
+                tabby: Object.freeze({ secret: 'TABBY', model: 'tabby_model', keyOptional: true, address: true }),
+                koboldcpp: Object.freeze({ secret: 'KOBOLDCPP', model: null, keyOptional: true, address: true }),
+                llamacpp: Object.freeze({ secret: 'LLAMACPP', model: 'llamacpp_model', keyOptional: true, address: true }),
+                ollama: Object.freeze({ secret: null, model: 'ollama_model', address: true }),
+                huggingface: Object.freeze({ secret: 'HUGGINGFACE', model: null, keyOptional: true, address: true }),
+                generic: Object.freeze({ secret: 'GENERIC', model: 'generic_model_textgenerationwebui', keyOptional: true, address: true }),
+                mancer: Object.freeze({ secret: 'MANCER', model: 'mancer_model' }),
+                togetherai: Object.freeze({ secret: 'TOGETHERAI', model: 'model_togetherai_select' }),
+                infermaticai: Object.freeze({ secret: 'INFERMATICAI', model: 'model_infermaticai_select' }),
+                dreamgen: Object.freeze({ secret: 'DREAMGEN', model: 'model_dreamgen_select' }),
+                openrouter: Object.freeze({ secret: 'OPENROUTER', model: 'openrouter_model' }),
+                featherless: Object.freeze({ secret: 'FEATHERLESS', model: 'featherless_model' }),
+            }),
+            /** secrets.js export: (key, value) → the new key's id, or null on failure. An empty value DELETES the key. */
+            writeSecret: 'writeSecret',
+            /**
+             * Slash command callbacks, called directly (SlashCommandParser.commands[name].callback(args, value)).
+             * `api` (value: a CONNECT_API_MAP name; presses SillyTavern's Connect when anything changed),
+             * `api-url` (args `api` = a Text Completion type or `custom`, `connect: 'false'`, `quiet`;
+             * returns '' when it refused), `model` (args `quiet`; value = an option value; returns the
+             * selected value; falls back to a text, then a fuzzy match, so the bridge checks for an exact
+             * value first). Verified in 1.19.1 (`slash-commands.js`), `model` also live (1.11 Notes).
+             */
+            commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url', model: 'model' }),
+            /**
+             * getContext(): SillyTavern's raw generation ({ prompt, responseLength }) for both Chat and
+             * Text Completion; resolves to the reply text or throws. Test Message uses it (1.11).
+             */
+            generateRaw: 'generateRaw',
+            /** getContext(): name → { selected (main_api), source?, type?, button? } (`setupConnectAPIMap`). */
+            connectApiMap: 'CONNECT_API_MAP',
+            connectMapSelected: 'selected',
+            connectMapSource: 'source',
+            connectMapType: 'type',
+            /** api-url's `api` value for Chat Completion's Custom. */
+            customApiUrlTarget: 'custom',
+            /** A free-text model field counts as typed after this (SillyTavern's handlers save it). */
+            modelInputEvent: 'input',
+            /**
+             * Connection Manager (built-in extension). Its slash commands exist only while it is
+             * enabled, so `profile` being registered means profiles are available.
+             */
+            profiles: Object.freeze({
+                parser: 'SlashCommandParser',
+                command: 'profile',
+                settings: 'connectionManager',
+                list: 'profiles',
+                selected: 'selectedProfile',
+                id: 'id',
+                name: 'name',
+                /**
+                 * Commands (Connection Manager's `index.js`, 1.19.1). `profile` (value: a name; `<None>`
+                 * clears; an unknown name falls back to a FUZZY match, so the bridge passes only exact
+                 * names; arg `await` waits for the profile and up to 2 s for a connection; returns the
+                 * name, '' when not found), `profile-create` (value: the name; no popup; every field;
+                 * selects it; returns the sanitized name, '' when empty, taken or `<None>`),
+                 * `profile-update` (overwrites the selected profile; '' when none is selected).
+                 */
+                create: 'profile-create',
+                update: 'profile-update',
+                /** Value `/profile` takes for "no profile", and the name no profile may have. */
+                none: '<None>',
+                /**
+                 * The suggested name for a new profile, as `createConnectionProfile` builds it: these
+                 * commands called with no value only read the current setting ("{api} {model} - {preset}").
+                 */
+                suggestionCommands: Object.freeze(['api', 'model', 'preset']),
+                /** SillyTavern's profile dropdown; rebuilt as `renderConnectionProfiles` does after a rename or delete. */
+                dropdown: '#connection_profiles',
+                /** Global HTML sanitizer SillyTavern runs on a profile name (rename repeats it). */
+                sanitizer: 'DOMPurify',
+                /** Event keys (context.event_types) a rename or delete emits, as SillyTavern's own buttons do. */
+                updatedEvent: 'CONNECTION_PROFILE_UPDATED',
+                deletedEvent: 'CONNECTION_PROFILE_DELETED',
+                loadedEvent: 'CONNECTION_PROFILE_LOADED',
+            }),
+            /** Event keys after which the connection state may have changed (SETTINGS_UPDATED: after every settings save). */
+            events: Object.freeze([
+                'MAIN_API_CHANGED',
+                'CHATCOMPLETION_SOURCE_CHANGED',
+                'CHATCOMPLETION_MODEL_CHANGED',
+                'ONLINE_STATUS_CHANGED',
+                'SECRET_WRITTEN',
+                'SECRET_DELETED',
+                'SECRET_ROTATED',
+                'SECRET_EDITED',
+                'CONNECTION_PROFILE_LOADED',
+                'CONNECTION_PROFILE_CREATED',
+                'CONNECTION_PROFILE_UPDATED',
+                'CONNECTION_PROFILE_DELETED',
+                'SETTINGS_UPDATED',
+            ]),
         }),
 
         /** selectCharacterById option: false opens the chat without the character editor panel. */

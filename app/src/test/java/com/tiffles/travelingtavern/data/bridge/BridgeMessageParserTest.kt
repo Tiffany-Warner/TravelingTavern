@@ -546,4 +546,99 @@ class BridgeMessageParserTest {
     fun `lease messages without a version are not ours`() {
         assertNull(parse(parkedState.replace("\"v\":1,", "")))
     }
+
+    @Test
+    fun `apiConnection with sources, types and profiles`() {
+        val raw = """
+            {"v":1,"type":"apiConnection","api":"openai","chatSource":"custom","textType":"koboldcpp",
+             "connected":true,"bypassed":true,"model":"mock-model","autoConnect":false,
+             "apis":[{"id":"openai","name":"Chat Completion","setUp":true},{"id":"koboldhorde","name":"AI Horde","setUp":false}],
+             "chatSources":[
+               {"id":"custom","name":"Custom (OpenAI-compatible)","setUp":true,"key":"optional","keyLabel":null,
+                "hasAddress":true,"address":"http://192.0.2.1:5001/v1","modelKind":"text","model":"mock-model"},
+               {"id":"azure_openai","name":"Azure OpenAI","setUp":false}],
+             "textTypes":[{"id":"koboldcpp","name":"KoboldCpp","setUp":true,"key":"optional","keyLabel":"home",
+                "hasAddress":true,"address":"","modelKind":"server","model":null}],
+             "profilesAvailable":true,"profiles":[{"id":"p1","name":"Mock"}],"selectedProfile":"p1"}
+        """.trimIndent()
+
+        val message = parse(raw) as BridgeMessage.ApiConnection
+
+        assertEquals("openai", message.api)
+        assertEquals(true, message.bypassed)
+        assertEquals(listOf("openai", "koboldhorde"), message.apis.map { it.id })
+        assertEquals(listOf(true, false), message.chatSources.map { it.setUp })
+        assertNull(message.chatSources[0].keyLabel)
+        assertEquals("http://192.0.2.1:5001/v1", message.chatSources[0].address)
+        assertEquals("home", message.textTypes[0].keyLabel)
+        assertEquals(listOf(ConnectionProfileDto("p1", "Mock")), message.profiles)
+        assertEquals("p1", message.selectedProfile)
+    }
+
+    @Test
+    fun `apiConnection with only the required fields`() {
+        val message = parse("""{"v":1,"type":"apiConnection","api":"koboldhorde","connected":false}""") as BridgeMessage.ApiConnection
+
+        assertEquals("koboldhorde", message.api)
+        assertEquals(false, message.connected)
+        assertEquals(false, message.profilesAvailable)
+        assertEquals(emptyList<ApiSetupDto>(), message.chatSources)
+    }
+
+    @Test
+    fun `apiConnection with unknown fields still parses`() {
+        val raw = """{"v":1,"type":"apiConnection","api":"openai","connected":true,"future":1,
+            "chatSources":[{"id":"x","setUp":true,"key":"required","modelKind":"list","extra":"y"}]}"""
+
+        val message = parse(raw) as BridgeMessage.ApiConnection
+
+        assertEquals("x", message.chatSources.single().id)
+    }
+
+    @Test
+    fun `apiConnection missing api or connected is dropped`() {
+        assertNull(parse("""{"v":1,"type":"apiConnection","connected":true}"""))
+        assertNull(parse("""{"v":1,"type":"apiConnection","api":"openai"}"""))
+        assertNull(parse("""{"v":1,"type":"apiConnection","api":"openai","connected":"yes"}"""))
+    }
+
+    @Test
+    fun `apiConnectResult and apiResult`() {
+        assertEquals(
+            BridgeMessage.ApiConnectResult("ac1", "keyFailed", false),
+            parse("""{"v":1,"type":"apiConnectResult","requestId":"ac1","outcome":"keyFailed","connected":false}""")
+        )
+        assertEquals(
+            BridgeMessage.ApiConnectResult("ac2", "somethingNew", true),
+            parse("""{"v":1,"type":"apiConnectResult","requestId":"ac2","outcome":"somethingNew","connected":true,"extra":1}""")
+        )
+        assertEquals(BridgeMessage.ApiResult("ac3", true), parse("""{"v":1,"type":"apiResult","requestId":"ac3","ok":true}"""))
+    }
+
+    @Test
+    fun `apiConnectResult and apiResult with missing fields are dropped`() {
+        assertNull(parse("""{"v":1,"type":"apiConnectResult","requestId":"ac1","connected":false}"""))
+        assertNull(parse("""{"v":1,"type":"apiConnectResult","outcome":"connected","connected":true}"""))
+        assertNull(parse("""{"v":1,"type":"apiResult","requestId":"ac3"}"""))
+        assertNull(parse("""{"v":1,"type":"apiResult","ok":true}"""))
+    }
+
+    @Test
+    fun `apiModels with and without models`() {
+        assertEquals(
+            BridgeMessage.ApiModels("ac1", true, listOf(ApiModelDto("vendor/a", "Vendor: A"), ApiModelDto("b"))),
+            parse("""{"v":1,"type":"apiModels","requestId":"ac1","ok":true,"models":[{"id":"vendor/a","name":"Vendor: A"},{"id":"b"}]}""")
+        )
+        assertEquals(BridgeMessage.ApiModels("ac2", false), parse("""{"v":1,"type":"apiModels","requestId":"ac2","ok":false}"""))
+        assertNull(parse("""{"v":1,"type":"apiModels","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"apiModels","requestId":"ac3","ok":true,"models":[{"name":"no id"}]}"""))
+    }
+
+    @Test
+    fun `apiResult carries an optional name`() {
+        assertEquals(
+            BridgeMessage.ApiResult("ac1", true, "custom mock-model - Default"),
+            parse("""{"v":1,"type":"apiResult","requestId":"ac1","ok":true,"name":"custom mock-model - Default"}""")
+        )
+    }
 }

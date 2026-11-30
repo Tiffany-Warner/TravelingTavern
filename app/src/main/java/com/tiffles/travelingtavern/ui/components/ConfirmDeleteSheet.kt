@@ -102,7 +102,7 @@ private fun ConfirmDeleteContentPreview() {
         ConfirmDeleteContent(
             title = "Delete Eldoria?",
             message = "This can't be undone.",
-            details = listOf("Seraphina will keep a link to this name. Clear it in Advanced if you plan to reuse the name."),
+            details = listOf("Seraphina will keep a link to this name. Clear it in full SillyTavern if you plan to reuse the name."),
             isWorking = false,
             confirmLabel = "Delete",
             destructive = true,

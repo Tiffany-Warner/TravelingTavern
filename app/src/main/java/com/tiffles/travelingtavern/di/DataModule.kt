@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
 import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
+import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
@@ -28,6 +29,7 @@ import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
@@ -64,6 +66,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPersonaRepository(impl: PersonaRepositoryImpl): PersonaRepository
+
+    @Binds
+    abstract fun bindApiConnectionRepository(impl: ApiConnectionRepositoryImpl): ApiConnectionRepository
 
     @Binds
     abstract fun bindPictureEncoder(impl: ContentPictureEncoder): PictureEncoder

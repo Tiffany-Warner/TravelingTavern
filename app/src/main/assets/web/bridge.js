@@ -862,10 +862,15 @@
             const name = eventName(ctx, key);
             if (name) events.on(name, schedulePersonas);
         });
+        A.events.forEach(function (key) {
+            const name = eventName(ctx, key);
+            if (name) events.on(name, scheduleApiConnection);
+        });
         // APP_READY re-fires for late listeners, so this also covers an injection after load.
         events.on(eventName(ctx, S.events.ready), function () {
             post('ready');
             sendLists();
+            sendApiConnection();
         });
     }
 
@@ -1822,11 +1827,566 @@
         },
     };
 
-    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, {
+    // ---- API connections (1.11): the connection state for the native screen. Reads only:
+    // never a key's value, only whether one is saved and its label.
+
+    const A = S.apiConnection;
+    let i18nModule = null;
+    let secretsModule = null;
+
+    function i18nApi() {
+        if (!i18nModule) i18nModule = import(new URL(A.i18nModulePath, location.href).href);
+        return i18nModule;
+    }
+
+    function secretsApi() {
+        if (!secretsModule) secretsModule = import(new URL(A.secretsModulePath, location.href).href);
+        return secretsModule;
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    /** A select's options as `{ id, name }`, names as SillyTavern shows them. */
+    function selectOptions(selector) {
+        return Array.prototype.map.call(document.querySelectorAll(selector + ' option'), function (option) {
+            return { id: option.value, name: (option.textContent || '').trim() };
+        });
+    }
+
+    /** `list` (a select), `text` (a free-text input) or `server` (no control: the server's loaded model). */
+    function modelKind(controlId) {
+        const control = controlId ? document.getElementById(controlId) : null;
+        if (control instanceof HTMLSelectElement) return 'list';
+        if (control instanceof HTMLInputElement) return 'text';
+        return 'server';
+    }
+
+    function controlValue(controlId) {
+        const control = controlId ? document.getElementById(controlId) : null;
+        const value = control && typeof control.value === 'string' ? control.value : '';
+        return value || null;
+    }
+
+    /** The active key's label for SECRET_KEYS member [name]: '' when unlabeled, null when none is saved. */
+    function activeKeyLabel(secrets, name) {
+        const key = name ? secrets[A.secretKeys][name] : null;
+        const entries = key ? secrets[A.secretState][key] : null;
+        if (!Array.isArray(entries)) return null;
+        const active = entries.find(function (entry) { return entry && entry[A.secretActive]; });
+        if (!active) return null;
+        const label = active[A.secretLabel];
+        return typeof label === 'string' ? label : '';
+    }
+
+    function keyRule(rule) {
+        if (!rule.secret) return 'none';
+        return rule.keyOptional ? 'optional' : 'required';
+    }
+
+    function chatSourceOption(ctx, secrets, option) {
+        const rule = hasOwn(A.chatSources, option.id) ? A.chatSources[option.id] : null;
+        if (!rule) return Object.assign(option, { setUp: false });
+        const settings = ctx[A.chatSettings] || {};
+        return Object.assign(option, {
+            setUp: true,
+            key: keyRule(rule),
+            keyLabel: activeKeyLabel(secrets, rule.secret),
+            hasAddress: rule.address === true,
+            address: rule.address === true ? String(settings[A.customUrlField] || '') : '',
+            modelKind: modelKind(rule.model),
+            model: rule.address === true ? (settings[A.customModelField] || null) : controlValue(rule.model),
+        });
+    }
+
+    function textTypeOption(ctx, secrets, option) {
+        const rule = hasOwn(A.textTypes, option.id) ? A.textTypes[option.id] : null;
+        if (!rule) return Object.assign(option, { setUp: false });
+        const urls = (ctx[A.textSettings] || {})[A.serverUrlsField] || {};
+        return Object.assign(option, {
+            setUp: true,
+            key: keyRule(rule),
+            keyLabel: activeKeyLabel(secrets, rule.secret),
+            hasAddress: rule.address === true,
+            address: rule.address === true ? String(urls[option.id] || '') : '',
+            modelKind: modelKind(rule.model),
+            model: controlValue(rule.model),
+        });
+    }
+
+    /** The model the status line names: SillyTavern's selection, or a local server's loaded model (its status text). */
+    function currentModel(ctx, api, textType, connected, bypassed) {
+        if (api === A.chatApi) return ctx[A.getChatModel]() || null;
+        if (api !== A.textApi || !hasOwn(A.textTypes, textType)) return null;
+        const rule = A.textTypes[textType];
+        if (rule.model) return controlValue(rule.model);
+        return connected && !bypassed ? ctx[M.onlineStatus] : null;
+    }
+
+    /** Connection Manager names (st-selectors.js), declared before the first use. */
+    const CM = A.profiles;
+
+    function profileState(ctx) {
+        const parser = ctx[CM.parser];
+        const available = !!(parser && parser.commands && parser.commands[CM.command]);
+        const settings = (ctx[S.context.extensionSettings] || {})[CM.settings] || {};
+        const list = Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
+        return {
+            profilesAvailable: available,
+            profiles: available ? list.map(function (p) { return { id: String(p[CM.id]), name: String(p[CM.name]) }; }) : [],
+            selectedProfile: available && settings[CM.selected] ? String(settings[CM.selected]) : null,
+            noneProfileName: CM.none,
+        };
+    }
+
+    /** Posts `apiConnection`: the selected API, source and type, status, every option's setup and the profiles. */
+    async function sendApiConnection() {
+        const ctx = context();
+        if (!ctx) return;
+        try {
+            const results = await Promise.all([secretsApi(), i18nApi()]);
+            const secrets = results[0];
+            const api = ctx[M.mainApi];
+            // Before SillyTavern has read its settings (a page parked at load) there is no API yet.
+            if (typeof api !== 'string' || !api) return;
+            const chatSource = String((ctx[A.chatSettings] || {})[A.chatSourceField] || '');
+            const textType = String((ctx[A.textSettings] || {})[A.textTypeField] || '');
+            const connected = isModelConnected(ctx);
+            const bypassed = connected && ctx[M.onlineStatus] === results[1][A.translate](A.bypassedStatus);
+            post('apiConnection', Object.assign({
+                api: api,
+                chatSource: chatSource,
+                textType: textType,
+                connected: connected,
+                bypassed: bypassed,
+                model: currentModel(ctx, api, textType, connected, bypassed),
+                autoConnect: (ctx[S.powerUser.context] || {})[A.powerUserAutoConnect] === true,
+                apis: selectOptions(A.apiSelect).map(function (option) {
+                    const form = option.id === A.chatApi ? 'chat' : (option.id === A.textApi ? 'text' : null);
+                    return Object.assign(option, { setUp: form !== null, form: form });
+                }),
+                chatSources: selectOptions(A.sourceSelect).map(function (o) { return chatSourceOption(ctx, secrets, o); }),
+                textTypes: selectOptions(A.typeSelect).map(function (o) { return textTypeOption(ctx, secrets, o); }),
+            }, profileState(ctx)));
+        } catch (e) {
+            postError('API connection state failed: ' + e);
+        }
+    }
+
+    let apiConnectionTimer = null;
+    function scheduleApiConnection() {
+        clearTimeout(apiConnectionTimer);
+        apiConnectionTimer = setTimeout(sendApiConnection, LIST_DEBOUNCE_MS);
+    }
+
+    /** How long Connect waits for SillyTavern's own check to finish (1.11 spec, connectApi step 5). */
+    const CONNECT_ATTEMPT_MAX_MS = 15000;
+    /** A check that hasn't started by then (its Connect button never got `disabled`) didn't run. */
+    const CONNECT_START_MS = 2000;
+    /** The button must stay idle this long: a source change can press Connect twice in a row. */
+    const CONNECT_SETTLE_MS = 300;
+    const CONNECT_POLL_MS = 100;
+
+    /** The rule and CONNECT_API_MAP name for [request]'s API and source or type, or null when the app doesn't set it up. */
+    function connectTarget(ctx, request) {
+        const api = request.api;
+        let id = null;
+        if (api === A.chatApi && hasOwn(A.chatSources, request.source)) id = request.source;
+        else if (api === A.textApi && hasOwn(A.textTypes, request.type)) id = request.type;
+        if (!id) return null;
+        const rule = api === A.chatApi ? A.chatSources[id] : A.textTypes[id];
+        const map = ctx[A.connectApiMap] || {};
+        const name = Object.keys(map).find(function (key) {
+            const entry = map[key];
+            if (entry[A.connectMapSelected] !== api) return false;
+            return (api === A.chatApi ? entry[A.connectMapSource] : entry[A.connectMapType]) === id;
+        });
+        return name ? { api: api, id: id, rule: rule, name: name } : null;
+    }
+
+    function isCurrentTarget(ctx, target) {
+        if (ctx[M.mainApi] !== target.api) return false;
+        const current = target.api === A.chatApi
+            ? (ctx[A.chatSettings] || {})[A.chatSourceField]
+            : (ctx[A.textSettings] || {})[A.textTypeField];
+        return current === target.id;
+    }
+
+    function apiCommand(ctx, name) {
+        const parser = ctx[A.commands.parser];
+        const command = parser && parser.commands ? parser.commands[name] : null;
+        if (!command) throw new Error('No /' + name + ' command');
+        return command;
+    }
+
+    /**
+     * Resolves once SillyTavern's check on [button] has finished: it started (the `disabled`
+     * class, `startStatusLoading`) and stayed idle for CONNECT_SETTLE_MS, or never started within
+     * CONNECT_START_MS (e.g. no key saved: SillyTavern returns before checking), or after
+     * CONNECT_ATTEMPT_MAX_MS. Polls, bounded, as SillyTavern's own `/api` waits.
+     */
+    function waitForAttempt(button) {
+        return new Promise(function (resolve) {
+            const startedAt = Date.now();
+            let seen = false;
+            let idleSince = startedAt;
+            (function check() {
+                const now = Date.now();
+                const busy = !!button && button.classList.contains(M.connectingClass);
+                if (busy) {
+                    seen = true;
+                    idleSince = now;
+                }
+                const settled = !busy && now - idleSince >= CONNECT_SETTLE_MS;
+                if ((settled && (seen || now - startedAt >= CONNECT_START_MS)) || now - startedAt >= CONNECT_ATTEMPT_MAX_MS) {
+                    resolve();
+                    return;
+                }
+                setTimeout(check, CONNECT_POLL_MS);
+            })();
+        });
+    }
+
+    function trimmed(value) {
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
+    /** Step 1: adds [key] as the active key. Never called empty: writeSecret DELETES the key then. */
+    async function writeKey(target, key) {
+        if (!key || !target.rule.secret) return true;
+        const secrets = await secretsApi();
+        const id = await secrets[A.writeSecret](secrets[A.secretKeys][target.rule.secret], key);
+        return !!id;
+    }
+
+    /** Step 2: the server address, through SillyTavern's `/api-url` without its auto-connect. */
+    async function writeAddress(ctx, target, url) {
+        if (!url || !target.rule.address) return true;
+        const urlTarget = target.api === A.chatApi ? A.customApiUrlTarget : target.id;
+        const result = await apiCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
+        return !!result;
+    }
+
+    /** Step 3: a free-text model, typed into SillyTavern's own field (its handler saves it). */
+    function writeTextModel(target, model) {
+        if (!model || modelKind(target.rule.model) !== 'text') return;
+        jq()(document.getElementById(target.rule.model)).val(model).trigger(A.modelInputEvent);
+    }
+
+    /**
+     * Connect (1.11): key, address and model first, stopping at the first failure, then SillyTavern's
+     * own `/api` when the API, source or type changes (it presses Connect), else its Connect button;
+     * then waits for that check to finish. The request is never logged or sent back.
+     * Outcome: `connected`, `notConnected`, `keyFailed`, `failed`, `unsupported` or `noContext`.
+     */
+    async function connectApi(request) {
+        const ctx = context();
+        if (!ctx) return { outcome: 'noContext', connected: false };
+        const target = connectTarget(ctx, request || {});
+        if (!target) return { outcome: 'unsupported', connected: false };
+        if (!await writeKey(target, trimmed(request.key))) return { outcome: 'keyFailed', connected: false };
+        if (!await writeAddress(ctx, target, trimmed(request.url))) return { outcome: 'failed', connected: false };
+        writeTextModel(target, trimmed(request.model));
+        const button = document.querySelector(M.connectButtons[target.api]);
+        const attempt = waitForAttempt(button);
+        if (!isCurrentTarget(ctx, target)) {
+            await apiCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
+        } else if (button && !button.classList.contains(M.connectingClass)) {
+            button.click();
+        }
+        await attempt;
+        const connected = isModelConnected(context());
+        return { outcome: connected ? 'connected' : 'notConnected', connected: connected };
+    }
+
+    /** The selected setup's model control, or null when SillyTavern has selected one the app doesn't set up. */
+    function currentModelControl(ctx) {
+        const api = ctx[M.mainApi];
+        let rule = null;
+        if (api === A.chatApi) rule = A.chatSources[(ctx[A.chatSettings] || {})[A.chatSourceField]];
+        else if (api === A.textApi) rule = A.textTypes[(ctx[A.textSettings] || {})[A.textTypeField]];
+        return rule && rule.model ? document.getElementById(rule.model) : null;
+    }
+
+    /** The model list SillyTavern loaded for the selected setup (a select's options), as `{ id, name }`. */
+    function apiModels(ctx) {
+        const control = currentModelControl(ctx);
+        if (!(control instanceof HTMLSelectElement)) return null;
+        const seen = {};
+        return Array.prototype.filter.call(control.options, function (option) {
+            if (!option.value || seen[option.value]) return false;
+            seen[option.value] = true;
+            return true;
+        }).map(function (option) {
+            return { id: option.value, name: (option.textContent || '').trim() || option.value };
+        });
+    }
+
+    /**
+     * Picks [value] through SillyTavern's `/model`, but only when it is exactly one of the current
+     * options: `/model` would otherwise fall back to a case-insensitive or fuzzy match.
+     */
+    async function setApiModel(value) {
+        const ctx = context();
+        const models = ctx ? apiModels(ctx) : null;
+        if (!models || typeof value !== 'string' || !models.some(function (m) { return m.id === value; })) return false;
+        const result = await apiCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
+        return result === value;
+    }
+
+    /** The prompt and length of Test Message (1.11): a short message, as SillyTavern's own test sends "Hi". */
+    const TEST_MESSAGE_PROMPT = 'Hi';
+    const TEST_MESSAGE_LENGTH = 16;
+
+    /**
+     * Test Message (1.11): one short generation through SillyTavern's `generateRaw`, only ever on
+     * the user's tap. True when the model answered with any text. The answer itself is never
+     * posted or logged.
+     */
+    async function testMessage() {
+        const ctx = context();
+        if (!ctx) return false;
+        const answer = await ctx[A.generateRaw]({ prompt: TEST_MESSAGE_PROMPT, responseLength: TEST_MESSAGE_LENGTH });
+        return typeof answer === 'string' && answer.trim().length > 0;
+    }
+
+    // ---- Connection profiles (1.11): SillyTavern's Connection Manager. Select, create and save use its
+    // commands; rename and delete have none, so the bridge repeats what its own buttons do once their
+    // popups are confirmed (connection-manager/index.js, 1.19.1). Never a popup in the hidden page.
+
+
+    function profileSettings(ctx) {
+        return (ctx[S.context.extensionSettings] || {})[CM.settings] || null;
+    }
+
+    function findProfile(ctx, id) {
+        const settings = profileSettings(ctx);
+        const list = settings && Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
+        return list.find(function (p) { return String(p[CM.id]) === String(id); }) || null;
+    }
+
+    function profileCommand(ctx, name) {
+        return apiCommand(ctx, name);
+    }
+
+    /** SillyTavern's dropdown, rebuilt as `renderConnectionProfiles` does: `<None>` first, then the profiles by name. */
+    function renderProfileDropdown(ctx) {
+        const select = document.querySelector(CM.dropdown);
+        const settings = profileSettings(ctx);
+        if (!select || !settings) return;
+        const selected = settings[CM.selected];
+        select.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = CM.none;
+        none.selected = !selected;
+        select.appendChild(none);
+        settings[CM.list].sort(function (a, b) { return a[CM.name].localeCompare(b[CM.name]); }).forEach(function (p) {
+            const option = document.createElement('option');
+            option.value = p[CM.id];
+            option.textContent = p[CM.name];
+            option.selected = p[CM.id] === selected;
+            select.appendChild(option);
+        });
+    }
+
+    async function emitEvent(ctx, key) {
+        const args = Array.prototype.slice.call(arguments, 2);
+        const events = ctx[S.context.eventSource];
+        await events.emit.apply(events, [eventName(ctx, key)].concat(args));
+    }
+
+    /** Selects profile [id] (null: none) with `/profile`, by its exact name only. */
+    async function selectProfile(id) {
+        const ctx = context();
+        if (!ctx) return false;
+        const command = profileCommand(ctx, CM.command);
+        if (id === null || id === undefined) return (await command.callback({}, CM.none)) === CM.none;
+        const profile = findProfile(ctx, id);
+        if (!profile) return false;
+        return (await command.callback({ await: 'true' }, profile[CM.name])) === profile[CM.name];
+    }
+
+    /** `/profile-create`: SillyTavern saves every field of the current connection and selects it. */
+    async function createProfile(name) {
+        const ctx = context();
+        if (!ctx || typeof name !== 'string' || !name.trim()) return false;
+        return !!(await profileCommand(ctx, CM.create).callback({}, name));
+    }
+
+    /** `/profile-update`: overwrites the selected profile with the current settings. */
+    async function updateProfile() {
+        const ctx = context();
+        if (!ctx) return false;
+        return !!(await profileCommand(ctx, CM.update).callback({}, ''));
+    }
+
+    /**
+     * Renames profile [id] as SillyTavern's edit popup does once confirmed: sanitize, refuse an empty
+     * or taken name (and `<None>`), set it, save, emit CONNECTION_PROFILE_UPDATED, redraw the dropdown.
+     */
+    async function renameProfile(id, name) {
+        const ctx = context();
+        const profile = ctx ? findProfile(ctx, id) : null;
+        if (!profile || typeof name !== 'string') return false;
+        const sanitizer = window[CM.sanitizer];
+        const clean = sanitizer ? String(sanitizer.sanitize(name)) : name;
+        const taken = profileSettings(ctx)[CM.list].some(function (p) { return p !== profile && p[CM.name] === clean; });
+        if (!clean.trim() || taken || clean === CM.none) return false;
+        const before = structuredClone(profile);
+        profile[CM.name] = clean;
+        ctx[S.context.saveSettingsDebounced]();
+        await emitEvent(ctx, CM.updatedEvent, before, profile);
+        renderProfileDropdown(ctx);
+        return true;
+    }
+
+    /**
+     * Deletes profile [id], the selected one, as SillyTavern's delete button does once its confirm is
+     * accepted (the app asked first): remove it, clear the selection, save, emit
+     * CONNECTION_PROFILE_DELETED, redraw the dropdown, emit CONNECTION_PROFILE_LOADED `<None>`.
+     */
+    async function deleteProfile(id) {
+        const ctx = context();
+        const settings = ctx ? profileSettings(ctx) : null;
+        if (!settings || String(settings[CM.selected]) !== String(id)) return false;
+        const index = settings[CM.list].findIndex(function (p) { return String(p[CM.id]) === String(id); });
+        if (index === -1) return false;
+        const profile = settings[CM.list][index];
+        settings[CM.list].splice(index, 1);
+        settings[CM.selected] = null;
+        ctx[S.context.saveSettingsDebounced]();
+        await emitEvent(ctx, CM.deletedEvent, profile);
+        renderProfileDropdown(ctx);
+        await emitEvent(ctx, CM.loadedEvent, CM.none);
+        return true;
+    }
+
+    /** The suggested name for a new profile, built as SillyTavern's own create popup does. */
+    async function profileNameSuggestion() {
+        const ctx = context();
+        if (!ctx) return '';
+        const parts = [];
+        for (const name of CM.suggestionCommands) {
+            try {
+                parts.push(String(await apiCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
+            } catch (e) {
+                parts.push('');
+            }
+        }
+        const base = (parts[0] + ' ' + parts[1] + ' - ' + parts[2]).replace(/\s+/g, ' ').trim();
+        const names = (profileSettings(ctx) || {})[CM.list] || [];
+        const taken = function (n) { return names.some(function (p) { return p[CM.name] === n; }); };
+        for (let i = 0; i < 1000; i++) {
+            const candidate = i === 0 ? base : base + ' (' + i + ')';
+            if (!taken(candidate)) return candidate;
+        }
+        return '';
+    }
+
+    /** Runs a profile action and answers `apiResult` tagged [requestId]; never throws into the page. */
+    function answerProfileAction(requestId, source, action) {
+        Promise.resolve().then(action).then(function (ok) {
+            post('apiResult', { requestId: requestId, ok: ok === true });
+        }, function (e) {
+            postError(source + ' failed: ' + e, source);
+            post('apiResult', { requestId: requestId, ok: false });
+        });
+    }
+
+    /** SillyTavern's Auto-connect checkbox, set as a click would (its `input` handler saves settings). */
+    function setAutoConnect(enabled) {
+        const box = document.querySelector(A.autoConnectCheckbox);
+        if (!box) return false;
+        jq()(box).prop('checked', enabled === true).trigger(A.autoConnectEvent);
+        scheduleApiConnection();
+        return true;
+    }
+
+    const apiConnectionActions = {
+        /** Answers `apiConnectResult` tagged [requestId]; see connectApi. */
+        connectApi: function (requestId, request) {
+            connectApi(request).then(function (result) {
+                post('apiConnectResult', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                postError('connectApi failed: ' + e, 'connectApi');
+                post('apiConnectResult', { requestId: requestId, outcome: 'failed', connected: false });
+            });
+        },
+        /** Answers `apiModels` tagged [requestId]: the selected setup's loaded list, ok false when it has none. */
+        requestApiModels: function (requestId) {
+            let models = null;
+            try {
+                const ctx = context();
+                models = ctx ? apiModels(ctx) : null;
+            } catch (e) {
+                postError('requestApiModels failed: ' + e, 'requestApiModels');
+            }
+            post('apiModels', { requestId: requestId, ok: models !== null, models: models || [] });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok once SillyTavern selected exactly [value]. */
+        setModel: function (requestId, value) {
+            setApiModel(value).then(function (ok) {
+                post('apiResult', { requestId: requestId, ok: ok });
+            }, function (e) {
+                postError('setModel failed: ' + e, 'setModel');
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok when the model answered. */
+        testMessage: function (requestId) {
+            testMessage().then(function (ok) {
+                post('apiResult', { requestId: requestId, ok: ok });
+            }, function () {
+                // SillyTavern's error may quote the provider's answer: only a fixed text is posted.
+                postError('testMessage failed', 'testMessage');
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Profiles (1.11): each answers `apiResult` tagged [requestId]. */
+        selectProfile: function (requestId, id) {
+            answerProfileAction(requestId, 'selectProfile', function () { return selectProfile(id); });
+        },
+        createProfile: function (requestId, name) {
+            answerProfileAction(requestId, 'createProfile', function () { return createProfile(name); });
+        },
+        updateProfile: function (requestId) {
+            answerProfileAction(requestId, 'updateProfile', updateProfile);
+        },
+        renameProfile: function (requestId, id, name) {
+            answerProfileAction(requestId, 'renameProfile', function () { return renameProfile(id, name); });
+        },
+        deleteProfile: function (requestId, id) {
+            answerProfileAction(requestId, 'deleteProfile', function () { return deleteProfile(id); });
+        },
+        /** Answers `apiResult` tagged [requestId] with `name`: SillyTavern's suggestion for a new profile. */
+        requestProfileName: function (requestId) {
+            profileNameSuggestion().then(function (name) {
+                post('apiResult', { requestId: requestId, ok: !!name, name: name });
+            }, function () {
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok once the checkbox was set. */
+        setAutoConnect: function (requestId, enabled) {
+            let ok = false;
+            try {
+                ok = setAutoConnect(enabled);
+            } catch (e) {
+                postError('setAutoConnect failed: ' + e, 'setAutoConnect');
+            }
+            post('apiResult', { requestId: requestId, ok: ok });
+        },
+    };
+
+    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, apiConnectionActions, {
         requestCharacters: function (fromServer) {
             sendCharacters(fromServer === true);
         },
         requestRecentChats: sendRecentChats,
+        /** Posts `apiConnection` now (1.11). */
+        requestApiConnection: sendApiConnection,
         createCharacter: createCharacter,
 
         /**

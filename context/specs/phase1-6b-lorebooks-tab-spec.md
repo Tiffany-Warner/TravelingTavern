@@ -50,7 +50,7 @@ Lorebooks (SillyTavern calls them **World Info**) are a core SillyTavern feature
 - List of entries: title/comment, trigger keywords as chips, one-line content preview, enabled state
 - Toggle a lorebook's global activation from here **(verified — see Notes)**
 - FAB (`+`) adds a new entry and opens it in the editor
-- Overflow menu → "Delete lorebook" → confirmation sheet ("Delete <name>? This can't be undone.") → delete through SillyTavern, then return to the list. If it is attached to characters or personas, say so in the sheet: name them, and add that they keep a link to this name (SillyTavern only clears the current character's and persona's), e.g. "Seraphina will keep a link to this name. Clear it in Advanced if you plan to reuse the name." **(verified — see Notes)**
+- Overflow menu → "Delete lorebook" → confirmation sheet ("Delete <name>? This can't be undone.") → delete through SillyTavern, then return to the list. If it is attached to characters or personas, say so in the sheet: name them, and add that they keep a link to this name (SillyTavern only clears the current character's and persona's), e.g. "Seraphina will keep a link to this name. Clear it in full SillyTavern if you plan to reuse the name." *(Update 2026-11-30, 1.11: was "…in Advanced…")* **(verified — see Notes)**
 
 ### Entry editor (full-screen)
 
