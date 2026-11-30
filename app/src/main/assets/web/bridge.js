@@ -782,6 +782,151 @@
             });
     }
 
+    function findCharacter(ctx, id) {
+        return characterList(ctx).find(function (c) { return c[S.character.id] === id; });
+    }
+
+    /**
+     * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
+     * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
+     * its name, description and first message. getOneCharacter fails silently, so a read counts
+     * only when it replaced the page's entry.
+     */
+    function requestCharacterCard(requestId, id) {
+        Promise.resolve()
+            .then(function () {
+                const ctx = context();
+                const before = findCharacter(ctx, id);
+                if (!before) return null;
+                return Promise.resolve(ctx[S.context.getOneCharacter](id)).then(function () {
+                    const after = findCharacter(ctx, id);
+                    if (!after || after === before) throw new Error('Card not re-read');
+                    return after;
+                });
+            })
+            .then(function (card) {
+                if (!card) {
+                    post('characterCard', { requestId: requestId, ok: false, error: 'notFound' });
+                    return;
+                }
+                const text = function (value) { return typeof value === 'string' ? value : ''; };
+                post('characterCard', {
+                    requestId: requestId,
+                    ok: true,
+                    name: text(card[S.character.name]),
+                    description: text(card[S.character.description]),
+                    firstMessage: text(card[S.character.firstMessage]),
+                });
+            })
+            .catch(function (e) {
+                post('characterCard', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Character card failed: ' + e);
+            });
+    }
+
+    /** How long after /char-update returns its picture upload's resource entry may still arrive. */
+    const AVATAR_UPLOAD_WAIT_MS = 2000;
+    /** The upload watch disarms itself after this long, past the app's 20 s wait (a hung command). */
+    const UPLOAD_WATCH_MAX_MS = 25000;
+
+    function isSameOriginPath(url, path) {
+        try {
+            const u = new URL(url, location.href);
+            return u.origin === location.origin && u.pathname.toLowerCase().replace(/\/+$/, '') === path;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * Watches for the first [path] request that starts from now on. Passive (a PerformanceObserver
+     * on resource entries, like the save watch), so the lease's fetch wrapper stays the only one.
+     * `uploaded()` resolves true once that request answered 2xx, false on any other status, a
+     * network error (status 0) or no entry within AVATAR_UPLOAD_WAIT_MS; `stop()` disarms it, and
+     * it disarms itself after UPLOAD_WATCH_MAX_MS. Null when the page has no PerformanceObserver.
+     * Fails closed: a WebView older than Chrome 109 has no `responseStatus`, so every upload
+     * there counts as failed.
+     */
+    function watchUpload(path) {
+        if (typeof PerformanceObserver !== 'function') return null;
+        const armedAt = performance.now();
+        let status = null;
+        let onStatus = null;
+        const observer = new PerformanceObserver(function (list) {
+            list.getEntries().forEach(function (entry) {
+                if (status !== null || entry.startTime < armedAt || !isSameOriginPath(entry.name, path)) return;
+                status = entry.responseStatus || 0;
+                if (onStatus) onStatus();
+            });
+        });
+        observer.observe({ type: 'resource' });
+        const cap = setTimeout(stop, UPLOAD_WATCH_MAX_MS);
+        function stop() {
+            clearTimeout(cap);
+            observer.disconnect();
+        }
+        function uploaded() {
+            return new Promise(function (resolve) {
+                let timer = null;
+                function finish() {
+                    clearTimeout(timer);
+                    stop();
+                    resolve(status !== null && status >= 200 && status < 300);
+                }
+                if (status !== null) {
+                    finish();
+                    return;
+                }
+                onStatus = finish;
+                timer = setTimeout(finish, AVATAR_UPLOAD_WAIT_MS);
+            });
+        }
+        return { uploaded: uploaded, stop: stop };
+    }
+
+    /**
+     * Updates character [id] with SillyTavern's own /char-update callback (not through the parser,
+     * so `{{char}}`, quotes and pipes are saved as typed), sending only the fields in [fields]
+     * (`description`, `firstMessage`, `picture` as a `data:image/…` URL; never the name) and no
+     * crop popup. Answers `characterResult` tagged [requestId]: ok only when SillyTavern returned
+     * [id] itself and, with a picture, its upload answered 2xx (a failed upload only toasts).
+     */
+    function updateCharacter(requestId, id, fields) {
+        const K = S.characterUpdate;
+        let watch = null;
+        Promise.resolve()
+            .then(function () {
+                if (typeof id !== 'string' || !id) throw new Error('No character');
+                const f = fields || {};
+                const command = context()[K.parser].commands[K.command];
+                if (!command) throw new Error('Missing command ' + K.command);
+                const args = {};
+                args[K.args.char] = id;
+                if (typeof f.description === 'string') args[K.args.description] = f.description;
+                if (typeof f.firstMessage === 'string') args[K.args.firstMessage] = f.firstMessage;
+                args[K.args.avatarPromptResize] = 'false';
+                if (typeof f.picture === 'string' && f.picture) {
+                    watch = watchUpload(K.avatarUploadPath);
+                    if (!watch) throw new Error('Cannot watch the picture upload');
+                    args[K.args.avatar] = f.picture;
+                }
+                return command.callback(args, '');
+            })
+            .then(function (avatar) {
+                if (avatar !== id) throw new Error('Not updated');
+                return watch ? watch.uploaded() : true;
+            })
+            .then(function (uploaded) {
+                if (!uploaded) throw new Error('Picture not uploaded');
+                post('characterResult', { requestId: requestId, ok: true, avatar: id });
+            })
+            .catch(function (e) {
+                if (watch) watch.stop();
+                post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Update character failed: ' + e);
+            });
+    }
+
     function sendLists() {
         sendCharacters();
         sendRecentChats();
@@ -2388,6 +2533,9 @@
         /** Posts `apiConnection` now (1.11). */
         requestApiConnection: sendApiConnection,
         createCharacter: createCharacter,
+        /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server (1.10b). */
+        requestCharacterCard: requestCharacterCard,
+        updateCharacter: updateCharacter,
 
         /**
          * Opens [id]'s chat (by avatar file name) through SillyTavern's own code: [chatFile]

@@ -31,12 +31,13 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ### Loading and saving (bridge)
 
-- **EC14** **Load:** new bridge command `requestCharacterCard(requestId, characterId)`. It calls SillyTavern's `getOneCharacter(avatar)` (re-reads the card from the server, so a change made on the desktop shows; it also refreshes the page's own copy), then answers `characterCard { requestId, ok, name?, description?, firstMessage?, error? }`. Only these three text fields cross the bridge; nothing is logged but the type. **(verify)** `getOneCharacter` is reachable from the bridge (exported from `script.js`, imported by absolute URL as lorebooks do, or via `getContext()`)
+- **EC14** **Load:** new bridge command `requestCharacterCard(requestId, characterId)`. It calls SillyTavern's `getOneCharacter(avatar)` (re-reads the card from the server, so a change made on the desktop shows; it also refreshes the page's own copy), then answers `characterCard { requestId, ok, name?, description?, firstMessage?, error? }`. Only these three text fields cross the bridge; nothing is logged but the type. Verified (slice 1): `getOneCharacter` is on `getContext()`; it returns nothing and fails silently, so the bridge reads the page's refreshed entry and counts the read only when that entry was replaced (decision 2)
 - **EC15** **Save:** new bridge command `updateCharacter(requestId, characterId, fields)`, which calls SillyTavern's own `/char-update` callback directly, as 1.10 does for `/char-create` (`SlashCommandParser.commands['char-update'].callback(args, '')`, not through the parser, so `{{char}}`, quotes and pipes are kept as typed). Arguments: `char` = the avatar key, then **only the fields that changed** (`description`, `firstMessage`, `avatar` as a `data:image/…` URL; never `name`, EC21) and `avatarPromptResize=false`. Answer: `characterResult { requestId, ok, avatar?, error? }` (reused from 1.10). It returns the avatar key; an empty string means it failed
   - What `/char-update` does (1.19.1 source, `updateCharacterCallback`): posts only the given fields to `/api/characters/merge-attributes`, which **reads the card file on the server and merges into it**, so every other field, and any change the desktop made to a field the app didn't touch, is kept. Then it uploads the picture (`uploadCharacterAvatar`, same file name), re-reads the card (`getOneCharacter`), emits `CHARACTER_EDITED`, and refreshes SillyTavern's panel if it's the open character
-  - **(verify)** `findChar` matches `char` by avatar key first (it does in source: `allowAvatar`), and the bridge checks the returned key equals `characterId`; anything else is a failure
+  - Verified (slice 1): `findChar` matches the open character by name or key first, then any character by key; the bridge checks the returned key equals `characterId`; anything else is a failure
+  - A failed picture upload only toasts and `/char-update` still returns the key, so the bridge also watches that upload's answer (decision 1)
 - **EC16** **Timeout 20 s** (`UPDATE_CHARACTER_TIMEOUT_MS`, like create: the picture is a second request). A timeout, a refusal, an unreachable server or an empty key are one failure: the inline error (EC13). No `MaybeSaved` state: saving the same changes again is harmless (a merge, not a new card)
-- **EC17** After success: Characters refreshes (`requestCharacters(fromServer = false)`; `getOneCharacter` already updated the page's list) and the screen closes back to where it came from (Chat or Characters). The new picture shows without a pull to refresh: the card file's change time moves, so `tt_v` changes (0.1.15). **(verify)** the bridge's `characters` message follows `CHARACTER_EDITED` (it's in `st-selectors.js`'s event list) and Chat's top bar shows the new picture
+- **EC17** After success: Characters refreshes (`requestCharacters(fromServer = false)`; `getOneCharacter` already updated the page's list) and the screen closes back to where it came from (Chat or Characters). The new picture shows without a pull to refresh: the card file's change time moves, so `tt_v` changes (0.1.15). Verified (slice 1): the bridge's `characters` message follows `CHARACTER_EDITED`. Chat's top bar showing the new picture is checked in the device pass
 - **EC18** Both commands go through `BridgeClient.run()`, so the session lease's pre-check applies to Save (it writes). Parked: refused with the scrim, inputs kept
 - **EC19** All new SillyTavern names (`char-update`, its argument names, `getOneCharacter`) go in `st-selectors.js`
 - **EC20** Never an LLM call: nothing here generates. `/char-update` doesn't, and the screen has no Draft with AI
@@ -50,6 +51,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - Every other card field (personality, scenario, example messages, tags, creator notes, alternate greetings, lorebook, depth prompt): Phase 3. Until then: Settings → Open full SillyTavern
 - Renaming (EC21), and a "save as a copy with a new name" workaround: SillyTavern's duplicate copies only the card file (as `<file name>_1.png`), not its chats, so it isn't a rename; the old character would still need deleting, which the app can't do yet
 - Resetting to SillyTavern's default avatar, crop UI
+- **Later:** Create (1.10) has the same picture gap as decision 1: `/char-create` with a picture whose upload fails only toasts and still returns the new key, so the app reports success with the default avatar. Not fixed here (user, 2026-11-30)
 - Deleting a character, duplicating, favorites, groups
 
 ## Tests
@@ -67,7 +69,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 On the **test install** only (throwaway characters):
 
-- Edit each field alone and all four together; the desktop shows the same after a reload, and fields the app doesn't edit (personality, scenario, tags, a lorebook link) are unchanged
+- Edit each field alone and all three together; the desktop shows the same after a reload, and fields the app doesn't edit (personality, scenario, tags, a lorebook link) are unchanged
 - Change a field on the desktop, then open Edit in the app: the new value shows (fresh read)
 - New picture: shows in Characters, Chats and Chat's top bar without a pull to refresh; 2:3 shape
 - Name field is read-only in edit mode and shows the current name
@@ -77,7 +79,9 @@ On the **test install** only (throwaway characters):
 
 ## Decisions while building
 
-*(Claude Code adds them here, numbered.)*
+1. **A failed picture upload is a failed save** (user, 2026-11-30, slice 1). `/char-update` merges the text, then uploads the picture; a failed upload only toasts and the command still returns the avatar key. The bridge watches only that one call's `/api/characters/edit-avatar` request, passively (a `PerformanceObserver` on resource entries and their `responseStatus`, like the interrupt's save watch, so the lease's fetch wrapper stays the only one), and waits at most 2 s after the command returns for its entry (`AVATAR_UPLOAD_WAIT_MS`). Only a same-origin entry with a 2xx status counts; another status, a network error (status 0) or no entry is a failure. It fails closed: a WebView before Chrome 109 has no `responseStatus`, so a picture save there always reports a failure (the emulator's is 124). The watch disarms itself after 25 s if the command never returns The text merged by the same call is already saved then; retrying is harmless (a merge)
+2. **EC14 changes** (slice 1): `getOneCharacter` is taken from `getContext()` (no module import needed), and since it returns nothing and fails silently, the bridge reads the refreshed entry from `characters` and treats an entry that wasn't replaced (same object) as a failed read; a character that isn't in the page's list answers `notFound`
+3. `requestCharacterCard` answers `characterCard` with `error` `notFound` (not in the page's list) or `failed`; `updateCharacter` answers `characterResult` with `error` always `failed`, an unknown character included; `characterCard` sends `name`, `description` and `firstMessage` (`first_mes`) as strings, empty when missing. `avatarPromptResize=false` is always sent (harmless without a picture)
 
 ## Notes
 
@@ -88,6 +92,13 @@ On the **test install** only (throwaway characters):
 - `getOneCharacter(avatarUrl)` (`public/script.js`, exported): `POST /api/characters/get`, replaces the page's entry in `characters`
 - `renameCharacter` (`public/script.js`): the desktop's Rename. `/api/characters/rename` gives a **new avatar key**, then moves tags, lorebook and Author's Note links, group membership, optionally rewrites past chats, and on any error **reloads the page**. Not used here
 - SillyTavern's own desktop editor updates the chat's greeting when a chat has only the greeting and the first message is edited; `/char-update` doesn't
+
+### Live check (2026-11-30, slice 1: SillyTavern 1.19.1 test install over `chrome://inspect`, a throwaway character, deleted afterwards)
+
+- `getOneCharacter` is on `getContext()` and exported from `script.js`; it resolves `undefined`, replaces the entry in `characters` (a new object), and for an unknown key resolves without changing anything. A change written to the card outside the page (`merge-attributes`, as the desktop does) shows after it
+- `/char-update` lists `char`, `description`, `firstMessage`, `avatar`, `avatarPromptResize` (plus fields the app doesn't send). Quotes, pipes, `{{char}}`, backslashes, newlines and emoji are saved as typed; personality, scenario and tags stay as they were; an unknown `char` returns `''`. CHARACTER_EDITED fires once per call, and the bridge's `characters` message followed
+- Picture: a 512 × 768 JPEG data URL replaces the picture (`edit-avatar` 200). An unreadable data URL also got 200 and the card kept its previous picture (the server falls back); the app only sends pictures it encoded. The upload's resource entry arrives just **after** the command returns (so the watch waits), with `responseStatus` 400 for a refused upload and 0 for a network error. With the upload blocked (DevTools `Network.setBlockedURLs`), `updateCharacter` answered `failed`, and the first message sent in the same call was saved
+- Bridge commands live: `requestCharacterCard` → `characterCard ok` / `notFound`; `updateCharacter` → `characterResult ok` for text and for a picture, `failed` for a blocked upload and an unknown character
 
 ## References
 

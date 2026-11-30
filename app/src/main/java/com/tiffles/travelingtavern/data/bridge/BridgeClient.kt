@@ -47,6 +47,20 @@ class BridgeClient @Inject constructor(
     suspend fun createCharacter(requestId: String, fields: CharacterInput) =
         run(BridgeScript.call("createCharacter", JsonPrimitive(requestId), fields.toJson()))
 
+    /**
+     * Re-reads character [characterId]'s card from the server (1.10b). Answered by
+     * `characterCard` tagged [requestId].
+     */
+    suspend fun requestCharacterCard(requestId: String, characterId: String) =
+        run(BridgeScript.call("requestCharacterCard", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
+    /**
+     * Saves [changes] to character [characterId] with SillyTavern's own `/char-update` (1.10b).
+     * Answered by `characterResult` tagged [requestId].
+     */
+    suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterChangesInput) =
+        run(BridgeScript.call("updateCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId), changes.toJson()))
+
     /** Asks the page to send a fresh `recentChats` message. */
     suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)
 
@@ -391,6 +405,27 @@ data class CharacterInput(
     override fun toString() =
         "CharacterInput(name=${name.length}, description=${description.length}, " +
             "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
+}
+
+/**
+ * What Edit character sends (1.10b): only the fields that changed; null ones are left out, so
+ * SillyTavern keeps them. Never a name (renaming isn't offered). [picture] is a `data:image/…` URL.
+ */
+data class CharacterChangesInput(
+    val description: String? = null,
+    val firstMessage: String? = null,
+    val picture: String? = null
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        description?.let { put("description", JsonPrimitive(it)) }
+        firstMessage?.let { put("firstMessage", JsonPrimitive(it)) }
+        picture?.let { put("picture", JsonPrimitive(it)) }
+    }
+
+    /** Never prints what the user typed or the picture: lengths only. */
+    override fun toString() =
+        "CharacterChangesInput(description=${description?.length}, firstMessage=${firstMessage?.length}, " +
+            "picture=${if (picture != null) "set" else "none"})"
 }
 
 /**

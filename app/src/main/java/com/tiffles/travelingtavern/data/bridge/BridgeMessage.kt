@@ -126,8 +126,8 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to `createCharacter`. [avatar] is the new character's ID (its avatar file name,
-     * e.g. `Ash.png`); [error] is `failed`.
+     * The answer to `createCharacter` and `updateCharacter`. [avatar] is the created or updated
+     * character's ID (its avatar file name, e.g. `Ash.png`); [error] is `failed`.
      */
     @Serializable
     data class CharacterResult(
@@ -136,6 +136,24 @@ sealed interface BridgeMessage {
         val avatar: String? = null,
         val error: String? = null
     ) : BridgeMessage
+
+    /**
+     * The answer to `requestCharacterCard` (1.10b): the card's text fields, re-read from the
+     * server. [error] is `notFound` or `failed`. [toString] never shows the text.
+     */
+    @Serializable
+    data class CharacterCard(
+        val requestId: String,
+        val ok: Boolean,
+        val name: String? = null,
+        val description: String? = null,
+        val firstMessage: String? = null,
+        val error: String? = null
+    ) : BridgeMessage {
+        override fun toString() =
+            "CharacterCard(requestId=$requestId, ok=$ok, name=${name?.length}, " +
+                "description=${description?.length}, firstMessage=${firstMessage?.length}, error=$error)"
+    }
 
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage
