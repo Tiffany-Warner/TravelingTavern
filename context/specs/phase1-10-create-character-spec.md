@@ -41,7 +41,7 @@ Phase 3 grows this same screen into the full step-by-step creator. Import (a car
 ### Out of scope
 
 - Import (card file or URL): later
-- Every other card field (personality, scenario, example messages, tags, lorebook, alternate greetings, creator notes, depth prompt), editing an existing card, crop UI, AI drafting: Phase 3
+- Every other card field (personality, scenario, example messages, tags, lorebook, alternate greetings, creator notes, depth prompt), editing an existing card (1.10b: picture, description, first message), crop UI, AI drafting: Phase 3
 - Groups
 
 ## Tests
