@@ -208,6 +208,29 @@ sealed interface BridgeMessage {
         val upToDate: Boolean? = null
     ) : BridgeMessage
 
+    /**
+     * SillyTavern's model connection (1.11), sent after `ready` and (debounced) after its
+     * connection, key, profile and settings events. [api] is `main_api`; [chatSource] / [textType]
+     * the selected source and type. Keys appear only as a saved key's label, never a value.
+     * [selectedProfile] is a profile id. See [ApiSetupDto] for each source or type.
+     */
+    @Serializable
+    data class ApiConnection(
+        val api: String,
+        val chatSource: String = "",
+        val textType: String = "",
+        val connected: Boolean,
+        val bypassed: Boolean = false,
+        val model: String? = null,
+        val autoConnect: Boolean = false,
+        val apis: List<ApiChoiceDto> = emptyList(),
+        val chatSources: List<ApiSetupDto> = emptyList(),
+        val textTypes: List<ApiSetupDto> = emptyList(),
+        val profilesAvailable: Boolean = false,
+        val profiles: List<ConnectionProfileDto> = emptyList(),
+        val selectedProfile: String? = null
+    ) : BridgeMessage
+
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
 }
@@ -275,3 +298,30 @@ data class PersonaDto(
     val isActive: Boolean = false,
     val isDefault: Boolean = false
 )
+
+/** One of SillyTavern's APIs (`#main_api`): [setUp] when the app has a form for it. */
+@Serializable
+data class ApiChoiceDto(val id: String, val name: String = "", val setUp: Boolean = false)
+
+/**
+ * One Chat Completion source or Text Completion type. Only [id] and [setUp] are sent for one
+ * the app doesn't set up. [key] is `required` / `optional` / `none`; [keyLabel] the active key's
+ * label ('' when unlabeled), null when none is saved; [modelKind] is `list` / `text` / `server`.
+ * Unknown [key] or [modelKind] values are kept here and make the option "Set up in Advanced".
+ */
+@Serializable
+data class ApiSetupDto(
+    val id: String,
+    val name: String = "",
+    val setUp: Boolean = false,
+    val key: String = "none",
+    val keyLabel: String? = null,
+    val hasAddress: Boolean = false,
+    val address: String = "",
+    val modelKind: String = "server",
+    val model: String? = null
+)
+
+/** A Connection Manager profile: SillyTavern's [id] and its [name]. */
+@Serializable
+data class ConnectionProfileDto(val id: String, val name: String)

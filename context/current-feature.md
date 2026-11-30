@@ -1,33 +1,25 @@
 # Current Feature
 
-1.8b Settings redesign — `0.1.26` (branch `feature/settings-redesign`)
+1.11 API connections — `0.1.27` (branch `feature/api-connections`)
 
 ## Status
 
-**Completed.** Merged into `dev`, branch `feature/settings-redesign` deleted. Spec: `context/specs/phase1-8b-settings-redesign-spec.md`. Four slices (plan OK'd by the user, 2026-11-29).
+**Building.** Spec: `context/specs/phase1-11-api-connections-spec.md`. Five slices (plan OK'd by the user, 2026-11-29).
 
 ## Slices
 
-1. [x] Rename and uninstall plumbing: `Protection…` code names, S11 wording, status model (S7, "Off on this phone" first, extension version), `uninstallExtension` in `bridge.js` / `BridgeClient` / `ExtensionRepository` (30 s; `200` reloads and marks the prompt shown), version `0.1.26`
-2. [x] Settings list and footer: icon rows with status lines, Server opens Connect, footer (licenses, source code, version), `SettingsContentTest`
-3. [x] Protection page: full-screen route, status, explanation, actions (S8), uninstall confirm and result dialogs, `ProtectionContentTest`
-4. [x] Device pass on the test install and emulator (S14), spec Notes for the **(verify)** item, history entry
+1. [x] Live-page checks and read side: every **(verify)** item checked on the test install and recorded in spec Notes; names in `st-selectors.js`; `apiConnection` state message (`bridge.js`, parser, `ApiConnectionRepository` read side); version `0.1.27`
+2. [ ] API connections page, setup and Connect: route and Settings row; API / source / type form (key, address, free-text model, "Set up in Advanced"); secure key field and "Key saved"; `connectApi` (15 s wait, 20 s bound); status line incl. Not checked; inline errors; Discard changes; Auto-connect switch
+3. [ ] Model list and Test Message: `requestApiModels`, full-screen searchable list, exact `setModel`; `testMessage` (user tap only, answer never sent to Kotlin); disabled while generating
+4. [ ] Connection profiles: section (hidden without Connection Manager), profile sheet, ⋮ New / Save current settings / Rename / Delete (always confirmed), bridge steps for rename and delete
+5. [ ] Lease and Connect links, device pass: A7 banner "Couldn't connect." with API connections, N3 snackbar action, `session-lease-app-spec.md` A3 / A7; Verify on Device on the test install and emulator (live Connect / Test Message on Horde or a Custom endpoint, the user picks; no OpenRouter key on the test install); history entry
 
 ## Decisions while building
 
-1. "Off on this phone" page text splits: Turn off protection → "Off on this phone. Turn it back on from the banner."; Continue without protection (no button on its banner) → "Off on this phone until the app restarts." Row status "Off on this phone" for both (user, 2026-11-29)
-2. Personas row says "Checking SillyTavern…" until SillyTavern reports the persona list (user, 2026-11-29)
-3. "Off on this phone" wins even over Checking; turned off in the page wins over Continue without protection (spec decision 7, slice 1 reviewer)
-4. Spec decision dates corrected to 2026-11-29; the user's first name in the 1.8b spec replaced with "the user" (user, 2026-11-29)
-5. Install / update failure texts name no device: "in SillyTavern's Extensions panel" (user, 2026-11-29)
-6. `ProtectionRow.kt` moved (not deleted) to `ui/protection/components/ProtectionStatusSection.kt` and became the page's status (slices 2–3)
-7. Install / Update / Uninstall share `ExtensionActions`; uninstall is optional there so the one-time dialog never offers it (slice 3)
+1. No OpenRouter key on the test install (deliberate): the live Connect and Test Message checks use Horde or a Custom endpoint (the user picks at slice 5); the "key never in logcat" check uses whichever key the user enters (user, 2026-11-29)
+2. From the live page (slice 1): Text Generation WebUI and Generic have free-text model fields like Custom, so they get the free-text model (saved on Connect, `connectApi` step 3); only KoboldCpp and Hugging Face show the server's loaded model. llama.cpp has a model list (the spec had it as server-loaded)
+3. Custom's key is optional (SillyTavern's `keyless`), and Custom has no Bypass checkbox: a failed check always shows "Not checked". Detected with SillyTavern's own `translate('Status check bypassed')`
+4. "Set up in Advanced" sources: Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations. SiliconFlow, MiniMax and Z.AI get the form and keep their saved endpoint
+5. `apiConnection` uses `chatSource` / `textType` (`type` is the message's own field) and carries each source's / type's setup (key rule, saved key label, address, model kind), so the app needs no per-source table of its own
 
 ## History
-
-### 2026-11-29 — 1.8b Settings redesign — `0.1.26`
-- Settings is one list of icon rows with a status line (Personas: default; Server: host:port, opens Connect; Overwrite protection; Open full SillyTavern) and a quiet footer (licenses, source code, version). "Desktop protection" renamed Overwrite protection (one string, neutral `Protection…` code names); its own page with Install, Update and Uninstall
-- Uninstall: always confirmed, SillyTavern's own `POST /api/extensions/delete` through the bridge (per user, no `global`), 30 s; `200` marks the one-time dialog shown, clears the cache and reloads; `404` explains all-users installs; no lockout (the phone's lease is bundled, lease files kept). Install / update failure texts name no device
-- Gotchas: "Off on this phone" wins even over Checking (Continue without protection never gets `leaseInfo` without the extension); known limits: an uninstall answering after 30 s, or the page left mid-uninstall after a takeover, skips the prompt mark and reload
-- Verified on an emulator (API 37) against the test install: S14 incl. the uninstall → desktop Use here → phone park → reinstall round trip, the `404` case, Back on every page, light and dark. Not verified: TalkBack's spoken output (tree checked only), Turn off protection on a device, Pixel 8. `versionCode` 54
-

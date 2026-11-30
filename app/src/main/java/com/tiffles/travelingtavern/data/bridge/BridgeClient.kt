@@ -24,8 +24,8 @@ import kotlin.coroutines.resume
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor is [interruptReply] (A6), nor [setExtensionReported] (a page flag).
  *
- * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas]
- * and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
+ * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
+ * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
  * (D25). An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message.
  */
@@ -191,6 +191,9 @@ class BridgeClient @Inject constructor(
      */
     suspend fun requestPersonas(refreshPictures: Boolean) =
         run(BridgeScript.call("requestPersonas", JsonPrimitive(refreshPictures)), CommandOrigin.App)
+
+    /** Asks for a fresh `apiConnection` message (1.11). App-started (API connections' refresh on opening). */
+    suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)
 
     /** Switches to persona [avatarId]; [lockToChat] also locks it to the open chat. */
     suspend fun selectPersona(requestId: String, avatarId: String, lockToChat: Boolean) =

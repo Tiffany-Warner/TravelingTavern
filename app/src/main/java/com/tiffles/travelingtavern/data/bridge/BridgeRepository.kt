@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import android.util.Log
+import com.tiffles.travelingtavern.domain.model.ApiConnection
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
@@ -25,6 +26,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _chatActivity = MutableStateFlow<List<ChatActivity>?>(null)
     private val _lorebooks = MutableStateFlow<List<Lorebook>?>(null)
     private val _personas = MutableStateFlow<List<Persona>?>(null)
+    private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
     private val _isReady = MutableStateFlow(false)
     private val _generating = MutableStateFlow(false)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
@@ -43,6 +45,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
 
     /** Every persona, unsorted. Null until the page first reports them. */
     val personas: StateFlow<List<Persona>?> = _personas.asStateFlow()
+
+    /** SillyTavern's model connection (1.11). Null until the page first reports it; kept across reloads until replaced. */
+    val apiConnection: StateFlow<ApiConnection?> = _apiConnection.asStateFlow()
 
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
@@ -79,6 +84,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.RecentChats -> _chatActivity.value = message.items.map { it.toDomain() }
             is BridgeMessage.Lorebooks -> _lorebooks.value = message.items.map { it.toDomain() }
             is BridgeMessage.Personas -> _personas.value = message.items.map { it.toDomain() }
+            is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.ChatChanged -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.ChatOpened -> _openChat.value = chatRef(message.characterId, message.chatFile)
@@ -114,6 +120,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.LeaseNotice -> "leaseNotice $kind"
         is BridgeMessage.ConnectResult -> "connectResult $outcome connected=$connected"
         is BridgeMessage.ExtensionResult -> "extensionResult ok=$ok status=$status upToDate=$upToDate"
+        // No addresses, models or key labels.
+        is BridgeMessage.ApiConnection -> "apiConnection connected=$connected bypassed=$bypassed"
         else -> this::class.simpleName.orEmpty()
     }
 

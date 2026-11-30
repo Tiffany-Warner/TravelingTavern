@@ -1,5 +1,7 @@
 # Phase 1.11 — API Connections
 
+Status: **building** (`0.1.27`, branch `feature/api-connections`). Slice 1 (live-page checks, read side) done.
+
 > Comes after 1.8b (Settings redesign): the API connections row goes into the slot 1.8b's spec S1 defines.
 
 ## Overview
@@ -24,7 +26,7 @@ The top section of the screen. Shown only when SillyTavern's built-in Connection
 
 - **Profile** row: the selected profile's name or "None"; tap → a sheet listing the profiles (single select, "None" first). Picking one applies it at once through SillyTavern (`/profile <name>`), which also switches the preset, templates and key the profile saved. One line under the row: "A profile also switches its saved preset and templates."
 - ⋮ next to the row (dropdown, `ui-guidelines.md` → Overflow menus):
-  - **New profile** → name dialog (pre-filled with SillyTavern's own suggestion "{api} {model} - {preset}" **(verify)**); Create disabled while empty or taken, or "<None>". `/profile-create <name>`: saves every field of the current connection (the app has no field checkboxes; SillyTavern's own popup ticks them all by default), and selects it
+  - **New profile** → name dialog (pre-filled with SillyTavern's own suggestion "{api} {model} - {preset}", spaces collapsed, " (1)" added while taken; verified in source, Notes); Create disabled while empty or taken, or "<None>". `/profile-create <name>`: saves every field of the current connection (the app has no field checkboxes; SillyTavern's own popup ticks them all by default), and selects it
   - **Save current settings** (a profile selected) → `/profile-update`. No dialog: it overwrites the profile with the current settings, as SillyTavern's save button does. Snackbar "Saved to {name}"
   - **Rename** (a profile selected) → name dialog, same checks as New
   - **Delete** (a profile selected) → **always** the confirm dialog (`ConfirmDeleteDialog`, as 1.9): "Delete {name}?", "This deletes the profile in your SillyTavern. Your keys and presets stay." Delete / Cancel
@@ -34,17 +36,18 @@ The top section of the screen. Shown only when SillyTavern's built-in Connection
 
 Below the profile section, under the heading "Connection".
 
-- **API** dropdown: SillyTavern's APIs (Chat Completion, Text Completion, KoboldAI Classic, NovelAI, AI Horde), names from SillyTavern's own `#main_api` options **(verify)**. Chat Completion and Text Completion get the form below. The others show "Set up {API} in Advanced."
-- **Chat Completion Source** dropdown (Chat Completion): SillyTavern's source list. Every source whose setup is a key plus a model list gets the form: the key and model list SillyTavern uses for it come from its own maps (`onConnectButtonClick`'s key per source, `getModelOptions`' model select per source; Notes). **Custom (OpenAI-compatible)** also gets a server address and a free-text model name. Sources with other setup (Azure OpenAI, Vertex AI, Pollinations' endpoint choice **(verify the full list)**) show "Set up {source} in Advanced."
-- **Text Completion Type** dropdown (Text Completion): SillyTavern's type list. Local servers (`SERVER_INPUTS`: Text Generation WebUI, KoboldCpp, llama.cpp, Ollama, TabbyAPI, vLLM, Aphrodite, Generic, Hugging Face) get a server address; online types (OpenRouter, Featherless, Mancer, TogetherAI, InfermaticAI, DreamGen) get a key; a type with both gets both **(verify which local types take an optional key)**
+- **API** dropdown: SillyTavern's APIs (Chat Completion, Text Completion, KoboldAI Classic, NovelAI, AI Horde), names from SillyTavern's own `#main_api` options (verified: Text Completion, Chat Completion, NovelAI, AI Horde, KoboldAI Classic). Chat Completion and Text Completion get the form below. The others show "Set up {API} in Advanced."
+- **Chat Completion Source** dropdown (Chat Completion): SillyTavern's source list. Every source whose setup is a key plus a model list gets the form: the key and model list SillyTavern uses for it come from its own maps (`onConnectButtonClick`'s key per source, `getModelOptions`' model select per source; Notes). **Custom (OpenAI-compatible)** also gets a server address and a free-text model name, and its key is optional (SillyTavern's `keyless`). Sources with other required setup (Azure OpenAI, Google Vertex AI, Cloudflare Workers AI's account ID, Pollinations' endpoint choice; verified, Notes) show "Set up {source} in Advanced." SiliconFlow, MiniMax and Z.AI keep their saved endpoint / region (set in Advanced) and get the form
+- **Text Completion Type** dropdown (Text Completion): SillyTavern's type list. Local servers (`SERVER_INPUTS`: Text Generation WebUI, KoboldCpp, llama.cpp, Ollama, TabbyAPI, vLLM, Aphrodite, Generic, Hugging Face) get a server address; online types (OpenRouter, Featherless, Mancer, TogetherAI, InfermaticAI, DreamGen) get a key; local types also take an optional key, except Ollama (no key field; verified, Notes)
 - **API key**: a password field, never pre-filled. Under it: "Key saved" when SillyTavern has an active key for this source or type (`secret_state`, Notes), with the key's label, never its value or masked value. Empty field + a saved key → Connect uses the saved key. Typing a key adds it as the active key; SillyTavern keeps the old one in its key manager (Notes), so nothing is deleted
 - **Server address**: pre-filled with SillyTavern's saved address for that type. Placeholder `http://192.0.2.1:5001` style (private-data rule)
 - **Model**
   - From a list (most Chat Completion sources, Ollama, the online Text Completion types): row → a full-screen, searchable list of SillyTavern's model options (OpenRouter's has hundreds). Disabled until connected ("Connect to load models"). Tap a model → saved at once through SillyTavern, list closes
-  - Free text (Custom): saved on Connect
-  - Loaded by the server (KoboldCpp, llama.cpp and other local servers without a model list): read-only, SillyTavern's status text (the loaded model's name, Notes)
+  - From a list also: vLLM, Aphrodite, TabbyAPI, llama.cpp (verified: their model controls are selects)
+  - Free text (Custom, and Text Completion's Text Generation WebUI and Generic, whose model controls are text inputs): saved on Connect
+  - Loaded by the server (KoboldCpp, Hugging Face: no model control): read-only, SillyTavern's status text (the loaded model's name, Notes)
 - **Status line** above Connect: "Connected · {model}" / "Connecting…" / "Not connected"
-  - SillyTavern's **Bypass status check** on (Custom, Text Completion): "Not checked · {model}" with "SillyTavern skips its connection check, so replies may still fail. Use Test Message to check." SillyTavern then counts as connected even when the server isn't running (Notes), so the app never shows a plain "Connected" for it **(verify how to detect bypass: SillyTavern's setting, not its translated status text)**
+  - SillyTavern skipped its check (status "Status check bypassed"): "Not checked · {model}" with "SillyTavern skips its connection check, so replies may still fail. Use Test Message to check." That is Custom whenever its check fails (it has no Bypass checkbox), and OpenAI or Text Completion Generic / Text Generation WebUI with **Bypass status check** on. SillyTavern then counts as connected even when the server isn't running (Notes), so the app never shows a plain "Connected" for it. Detected by comparing the status with SillyTavern's own `translate('Status check bypassed')`, so any UI language matches (verified, Notes)
 - **Auto-connect when SillyTavern starts** switch: SillyTavern's own setting ("Auto-connect to Last Server"), on or off, saved in SillyTavern
 - **Connect**: the screen's one filled button, at the bottom above the keyboard. Enabled when the form is complete (key typed or saved where a key is required; address where one is required) and no reply is generating. While it runs: "Connecting…", fields read-only
 - **Test Message**: a tonal button next to Connect, enabled while connected (or "Not checked") and no reply is generating. One line under it: "Sends a short message to the model. Your provider may charge for it." Result as a snackbar: "The model answered." / "No answer from the model. Check the key, address and model." Never sent by the app on its own (generation rule)
@@ -64,14 +67,14 @@ Every command answers with a request ID and goes through `BridgeClient.run()`, s
 - **`connectApi(requestId, { api, source?, type?, key?, url?, model? })`** → `apiConnectResult { requestId, outcome, connected }`, in this order, stopping at the first failure:
   1. `key` given → SillyTavern's `writeSecret(<secret key for this source or type>, key)` (imported by absolute URL, as 1.6b's lorebook functions). Never called with an empty value: `writeSecret` **deletes** the key when the value is empty (Notes). `null` back → outcome `keyFailed`
   2. `url` given → SillyTavern's `/api-url` callback with `api=<type or custom>`, `connect=false`, `quiet=true`
-  3. `model` given (Custom) → SillyTavern's Custom model field set and its `input` event fired, as typing would
+  3. `model` given (a free-text model: Custom, Text Generation WebUI, Generic) → SillyTavern's model field set and its `input` event fired, as typing would
   4. API / source / type differ from SillyTavern's → `/api` callback with `quiet=true` (SillyTavern presses its own Connect when they change, Notes); otherwise press the API's Connect button (D33's `connectModel`, reused)
   5. Wait for `ONLINE_STATUS_CHANGED` to anything but `no_connection` (subscribed before step 4, D33), at most **15 s** → `connected` / `notConnected`
 - **`setModel(requestId, value)`** → `ok`: checks `value` is one of the current model options exactly, then SillyTavern's `/model` callback with `quiet=true`. Never a fuzzy match (`/model` falls back to one, Notes)
-- **`setAutoConnect(requestId, enabled)`** → `ok`: `#auto-connect-checkbox` set and the event SillyTavern listens to fired, as a click would (its handler saves settings) **(verify the event)**
-- **`testMessage(requestId)`** → `{ requestId, ok }`: SillyTavern's `generateRaw({ prompt: 'Hi', responseLength: 16 })` from `getContext()` (works for Chat and Text Completion; SillyTavern's own Test Message button only toasts and returns nothing). `ok` = a non-empty answer; the answer's text is not sent to Kotlin or logged. Runs through SillyTavern's generation endpoints, so the lease's `busy` applies (E8) **(verify)**
+- **`setAutoConnect(requestId, enabled)`** → `ok`: `#auto-connect-checkbox` set and its `input` event fired, as a click would (its handler sets `power_user.auto_connect` and saves settings; verified)
+- **`testMessage(requestId)`** → `{ requestId, ok }`: SillyTavern's `generateRaw({ prompt: 'Hi', responseLength: 16 })` from `getContext()` (works for Chat and Text Completion; SillyTavern's own Test Message button only toasts and returns nothing). `ok` = a non-empty answer; the answer's text is not sent to Kotlin or logged. Runs through SillyTavern's generation endpoints (`/api/backends/chat-completions/generate`, `…/text-completions/generate`), which match the lease's generation paths, so its `busy` applies (E8; verified in source, live check in slice 3)
 - **Profiles:** `selectProfile(requestId, name | null)`, `createProfile(requestId, name)`, `updateProfile(requestId)`, `renameProfile(requestId, id, name)`, `deleteProfile(requestId, id)` → `{ requestId, ok }` (as above)
-- **`apiConnection`** message (state): `api`, `source`, `type`, `connected`, `bypassed`, `model`, `keySaved` (per source or type: true / false and the active key's label), `url` (per local type), `autoConnect`, `profiles` (`id`, `name`), `selectedProfile`, `profilesAvailable`. Models only on request (`requestApiModels(requestId)`: value + text). Sent after `ready` and on `MAIN_API_CHANGED`, `CHATCOMPLETION_SOURCE_CHANGED`, `CHATCOMPLETION_MODEL_CHANGED`, `ONLINE_STATUS_CHANGED`, `SECRET_WRITTEN`, `SECRET_DELETED`, `CONNECTION_PROFILE_LOADED` / `_CREATED` / `_UPDATED` / `_DELETED` (debounced, as `characters`)
+- **`apiConnection`** message (state): `api`, `chatSource`, `textType` (not `source` / `type`: `type` is the message's own field), `connected`, `bypassed`, `model`, `autoConnect`, `apis` (`#main_api`'s options: `id`, `name`, `setUp`), `chatSources` and `textTypes` (each option: `id`, `name`, `setUp`; when set up also `key` `required` / `optional` / `none`, `keyLabel` (the active key's label, '' unlabeled, null none saved), `hasAddress`, `address`, `modelKind` `list` / `text` / `server`, `model`), `profilesAvailable`, `profiles` (`id`, `name`), `selectedProfile`. Not sent before SillyTavern has an API (a page parked at load). Models only on request (`requestApiModels(requestId)`: value + text). Sent after `ready`, on `requestApiConnection`, and on `MAIN_API_CHANGED`, `CHATCOMPLETION_SOURCE_CHANGED`, `CHATCOMPLETION_MODEL_CHANGED`, `ONLINE_STATUS_CHANGED`, `SECRET_WRITTEN` / `_DELETED` / `_ROTATED` / `_EDITED`, `CONNECTION_PROFILE_LOADED` / `_CREATED` / `_UPDATED` / `_DELETED` and `SETTINGS_UPDATED` (after every settings save: Text Completion models, addresses, Auto-connect), debounced as `characters`
 - All names (APIs, sources, types, secret keys, model selects, server inputs, `#auto-connect-checkbox`, slash commands, profile settings and events) in `st-selectors.js`
 
 ### Keys (security)
@@ -122,7 +125,7 @@ On the **test install** only; any real key is added by the user:
 - Profiles: create, select another, save current settings, rename, delete (dialog every time); the desktop's Connection Manager matches after Use here; Connection Manager disabled → the section is gone, the rest works
 - Switch from an API the app doesn't set up (e.g. Horde) to a supported one and back in Advanced: the old settings are still there
 - Auto-connect on → takeover reload → connected without any press; off → A7 banner, Connect, then a failed Connect shows API connections
-- Bypass status check on (Custom) with the endpoint stopped: "Not checked", never "Connected"; Test Message → the failure snackbar
+- Custom with the endpoint stopped (SillyTavern counts it as bypassed): "Not checked", never "Connected"; Test Message → the failure snackbar
 - Disabled while a reply generates; parked → refused with the scrim
 - Server down mid-Connect → error within the bound, screen usable
 
@@ -130,7 +133,7 @@ On the **test install** only; any real key is added by the user:
 
 Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2).
 
-### Investigation (2026-11-29, SillyTavern 1.19.1 source; live page still to check)
+### Investigation (2026-11-29, SillyTavern 1.19.1 source; live page: see Live page below)
 
 - **API names** (`public/scripts/slash-commands.js`, `CONNECT_API_MAP`, on `getContext()`): maps a name (`openrouter`, `claude`, `koboldcpp`, …) to `selected` (`main_api`: `openai`, `textgenerationwebui`, `kobold`, `koboldhorde`, `novel`), `source` (Chat Completion) or `type` (Text Completion), and its Connect button
 - **`/api` callback:** sets `#main_api`, `#chat_completion_source` or `#textgen_type` and fires `change` (SillyTavern's own handlers save settings), presses the Connect button when anything changed, waits up to 5 s for a connection, toasts unless `quiet=true`. The source `change` handler also presses Connect (`reconnectOpenAi`)
@@ -146,6 +149,18 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 - **Authorize** (`secrets.js` `authorizeOpenRouter`): stores a PKCE verifier, saves settings, then sets `location.href` to openrouter.ai; the return (`/callback/openrouter`) exchanges the code and calls `writeSecret` in whichever page loads it
 - **Text Completion** (`textgen-settings.js`): `textgen_types`; `SERVER_INPUTS` maps the local types to their address fields
 
+### Live page (2026-11-29, slice 1: SillyTavern 1.19.1 test install over `chrome://inspect`, plus source)
+
+- **APIs** (`#main_api`): `textgenerationwebui` Text Completion, `openai` Chat Completion, `novel` NovelAI, `koboldhorde` AI Horde, `kobold` KoboldAI Classic
+- **Chat Completion sources** (`#chat_completion_source`, 25): every source in `onConnectButtonClick`'s key map has a `SECRET_KEYS` member and a `getModelOptions` control, all found in the page. Custom is `keyless` (key optional). Extra required setup: Azure OpenAI (base URL, deployment, version), Vertex AI (auth mode, project, region, service account), Cloudflare Workers AI (account ID), Pollinations (its endpoint choice decides whether a key is needed). SiliconFlow, MiniMax and Z.AI only add an endpoint / region select with a saved default. CometAPI is in the maps but not in the dropdown, so it never shows
+- **Text Completion types** (`#textgen_type`, 15): the Connect button writes any typed key for 14 types (`textgen-settings.js`); Ollama has no key field. `SERVER_INPUTS` (address): Text Generation WebUI, vLLM, Aphrodite, TabbyAPI, KoboldCpp, llama.cpp, Ollama, Hugging Face, Generic. Model controls: selects for vLLM, Aphrodite, TabbyAPI, llama.cpp, Ollama and the online types; text inputs for Text Generation WebUI and Generic; none for KoboldCpp and Hugging Face
+- **Bypass:** Custom has no Bypass status check box: `getStatusOpen` sets "Status check bypassed" first and keeps it when the check fails (`canBypass` is always true for Custom), "Valid" when it succeeds. OpenAI has the box (`bypass_status_check`); Text Completion has it for Generic and Text Generation WebUI and then skips the check. The status is translated (`t`), so the bridge compares it with `translate('Status check bypassed')` from `i18n.js`; matched live (Custom, mock endpoint down)
+- **Auto-connect:** `#auto-connect-checkbox`; its `input` handler (`power-user.js`) sets `power_user.auto_connect` and calls `saveSettingsDebounced()`. Off on the test install
+- **Keys:** `secret_state` entries carry `id`, `value` (masked), `label`, `active`; the bridge reads only `active` and `label`. The key manager also emits `SECRET_ROTATED` and `SECRET_EDITED`
+- **Settings:** `getContext().chatCompletionSettings` (`chat_completion_source`, `custom_url`, `custom_model`, `bypass_status_check`) and `textCompletionSettings` (`type`, `server_urls`) are SillyTavern's live objects; `getContext().getChatCompletionModel()` names the selected Chat Completion model
+- **Profiles:** `extensionSettings.connectionManager` = `{ selectedProfile, profiles }`; a profile has `id`, `name`, `mode` and the saved settings. The `/profile` command is registered only while Connection Manager is enabled, so the bridge uses it to tell whether profiles are available. `/profile-create <name>` sanitizes the name (DOMPurify) and refuses an empty, taken or `<None>` name with a toast and `''`. The suggestion is built in `createConnectionProfile` from `readProfileFromCommands` (`api`, `model`, `preset`); slice 4 decides how the bridge gets those values without the popup
+- **Parked page:** a page parked at load hasn't read SillyTavern's settings (`mainApi` undefined, default values in the selects), so the bridge sends nothing until it has an API
+
 ## Decisions (2026-11-28, user)
 
 - Chat Completion and Text Completion both get setup in the app; OpenRouter and Custom are the ones the user uses (and tests)
@@ -155,6 +170,14 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 - N3's snackbar gets API connections as its action
 - Version: the next free `0.1.x` when it starts (`0.1.22` and `0.1.23` went to the latest-message fixes), after 1.8 (the Settings row) and 1.10
 - **Extension E10** (the lease presses SillyTavern's Connect once after a takeover reload) stays through 1.0.0 and is revisited later; with the Auto-connect switch here it only matters when Auto-connect is off. The extension README now says what it does
+
+## Decisions while building
+
+1. No OpenRouter key on the test install: live Connect and Test Message checks use Horde or a Custom endpoint, picked at slice 5; the "key never in logcat" check uses whichever key the user enters (user, 2026-11-29)
+2. Text Generation WebUI and Generic get the free-text model, as Custom does (their model controls are text inputs). Only KoboldCpp and Hugging Face show the server's loaded model; llama.cpp has a list (slice 1, live page)
+3. Custom's key is optional (`keyless`). Custom has no Bypass checkbox, so a failed check shows "Not checked"; detected with SillyTavern's own `translate('Status check bypassed')` (slice 1)
+4. "Set up in Advanced": Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations. SiliconFlow, MiniMax and Z.AI get the form and keep their saved endpoint (slice 1)
+5. `apiConnection` sends `chatSource` / `textType` (`type` is the message's own field) and each option's setup, so the app keeps no per-source table (slice 1)
 
 ## References
 

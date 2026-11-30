@@ -546,4 +546,59 @@ class BridgeMessageParserTest {
     fun `lease messages without a version are not ours`() {
         assertNull(parse(parkedState.replace("\"v\":1,", "")))
     }
+
+    @Test
+    fun `apiConnection with sources, types and profiles`() {
+        val raw = """
+            {"v":1,"type":"apiConnection","api":"openai","chatSource":"custom","textType":"koboldcpp",
+             "connected":true,"bypassed":true,"model":"mock-model","autoConnect":false,
+             "apis":[{"id":"openai","name":"Chat Completion","setUp":true},{"id":"koboldhorde","name":"AI Horde","setUp":false}],
+             "chatSources":[
+               {"id":"custom","name":"Custom (OpenAI-compatible)","setUp":true,"key":"optional","keyLabel":null,
+                "hasAddress":true,"address":"http://192.0.2.1:5001/v1","modelKind":"text","model":"mock-model"},
+               {"id":"azure_openai","name":"Azure OpenAI","setUp":false}],
+             "textTypes":[{"id":"koboldcpp","name":"KoboldCpp","setUp":true,"key":"optional","keyLabel":"home",
+                "hasAddress":true,"address":"","modelKind":"server","model":null}],
+             "profilesAvailable":true,"profiles":[{"id":"p1","name":"Mock"}],"selectedProfile":"p1"}
+        """.trimIndent()
+
+        val message = parse(raw) as BridgeMessage.ApiConnection
+
+        assertEquals("openai", message.api)
+        assertEquals(true, message.bypassed)
+        assertEquals(listOf("openai", "koboldhorde"), message.apis.map { it.id })
+        assertEquals(listOf(true, false), message.chatSources.map { it.setUp })
+        assertNull(message.chatSources[0].keyLabel)
+        assertEquals("http://192.0.2.1:5001/v1", message.chatSources[0].address)
+        assertEquals("home", message.textTypes[0].keyLabel)
+        assertEquals(listOf(ConnectionProfileDto("p1", "Mock")), message.profiles)
+        assertEquals("p1", message.selectedProfile)
+    }
+
+    @Test
+    fun `apiConnection with only the required fields`() {
+        val message = parse("""{"v":1,"type":"apiConnection","api":"koboldhorde","connected":false}""") as BridgeMessage.ApiConnection
+
+        assertEquals("koboldhorde", message.api)
+        assertEquals(false, message.connected)
+        assertEquals(false, message.profilesAvailable)
+        assertEquals(emptyList<ApiSetupDto>(), message.chatSources)
+    }
+
+    @Test
+    fun `apiConnection with unknown fields still parses`() {
+        val raw = """{"v":1,"type":"apiConnection","api":"openai","connected":true,"future":1,
+            "chatSources":[{"id":"x","setUp":true,"key":"required","modelKind":"list","extra":"y"}]}"""
+
+        val message = parse(raw) as BridgeMessage.ApiConnection
+
+        assertEquals("x", message.chatSources.single().id)
+    }
+
+    @Test
+    fun `apiConnection missing api or connected is dropped`() {
+        assertNull(parse("""{"v":1,"type":"apiConnection","connected":true}"""))
+        assertNull(parse("""{"v":1,"type":"apiConnection","api":"openai"}"""))
+        assertNull(parse("""{"v":1,"type":"apiConnection","api":"openai","connected":"yes"}"""))
+    }
 }

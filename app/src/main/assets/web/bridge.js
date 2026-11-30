@@ -862,10 +862,15 @@
             const name = eventName(ctx, key);
             if (name) events.on(name, schedulePersonas);
         });
+        A.events.forEach(function (key) {
+            const name = eventName(ctx, key);
+            if (name) events.on(name, scheduleApiConnection);
+        });
         // APP_READY re-fires for late listeners, so this also covers an injection after load.
         events.on(eventName(ctx, S.events.ready), function () {
             post('ready');
             sendLists();
+            sendApiConnection();
         });
     }
 
@@ -1822,11 +1827,162 @@
         },
     };
 
+    // ---- API connections (1.11): the connection state for the native screen. Reads only:
+    // never a key's value, only whether one is saved and its label.
+
+    const A = S.apiConnection;
+    let i18nModule = null;
+    let secretsModule = null;
+
+    function i18nApi() {
+        if (!i18nModule) i18nModule = import(new URL(A.i18nModulePath, location.href).href);
+        return i18nModule;
+    }
+
+    function secretsApi() {
+        if (!secretsModule) secretsModule = import(new URL(A.secretsModulePath, location.href).href);
+        return secretsModule;
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    /** A select's options as `{ id, name }`, names as SillyTavern shows them. */
+    function selectOptions(selector) {
+        return Array.prototype.map.call(document.querySelectorAll(selector + ' option'), function (option) {
+            return { id: option.value, name: (option.textContent || '').trim() };
+        });
+    }
+
+    /** `list` (a select), `text` (a free-text input) or `server` (no control: the server's loaded model). */
+    function modelKind(controlId) {
+        const control = controlId ? document.getElementById(controlId) : null;
+        if (control instanceof HTMLSelectElement) return 'list';
+        if (control instanceof HTMLInputElement) return 'text';
+        return 'server';
+    }
+
+    function controlValue(controlId) {
+        const control = controlId ? document.getElementById(controlId) : null;
+        const value = control && typeof control.value === 'string' ? control.value : '';
+        return value || null;
+    }
+
+    /** The active key's label for SECRET_KEYS member [name]: '' when unlabeled, null when none is saved. */
+    function activeKeyLabel(secrets, name) {
+        const key = name ? secrets[A.secretKeys][name] : null;
+        const entries = key ? secrets[A.secretState][key] : null;
+        if (!Array.isArray(entries)) return null;
+        const active = entries.find(function (entry) { return entry && entry[A.secretActive]; });
+        if (!active) return null;
+        const label = active[A.secretLabel];
+        return typeof label === 'string' ? label : '';
+    }
+
+    function keyRule(rule) {
+        if (!rule.secret) return 'none';
+        return rule.keyOptional ? 'optional' : 'required';
+    }
+
+    function chatSourceOption(ctx, secrets, option) {
+        const rule = hasOwn(A.chatSources, option.id) ? A.chatSources[option.id] : null;
+        if (!rule) return Object.assign(option, { setUp: false });
+        const settings = ctx[A.chatSettings] || {};
+        return Object.assign(option, {
+            setUp: true,
+            key: keyRule(rule),
+            keyLabel: activeKeyLabel(secrets, rule.secret),
+            hasAddress: rule.address === true,
+            address: rule.address === true ? String(settings[A.customUrlField] || '') : '',
+            modelKind: modelKind(rule.model),
+            model: rule.address === true ? (settings[A.customModelField] || null) : controlValue(rule.model),
+        });
+    }
+
+    function textTypeOption(ctx, secrets, option) {
+        const rule = hasOwn(A.textTypes, option.id) ? A.textTypes[option.id] : null;
+        if (!rule) return Object.assign(option, { setUp: false });
+        const urls = (ctx[A.textSettings] || {})[A.serverUrlsField] || {};
+        return Object.assign(option, {
+            setUp: true,
+            key: keyRule(rule),
+            keyLabel: activeKeyLabel(secrets, rule.secret),
+            hasAddress: rule.address === true,
+            address: rule.address === true ? String(urls[option.id] || '') : '',
+            modelKind: modelKind(rule.model),
+            model: controlValue(rule.model),
+        });
+    }
+
+    /** The model the status line names: SillyTavern's selection, or a local server's loaded model (its status text). */
+    function currentModel(ctx, api, textType, connected, bypassed) {
+        if (api === A.chatApi) return ctx[A.getChatModel]() || null;
+        if (api !== A.textApi || !hasOwn(A.textTypes, textType)) return null;
+        const rule = A.textTypes[textType];
+        if (rule.model) return controlValue(rule.model);
+        return connected && !bypassed ? ctx[M.onlineStatus] : null;
+    }
+
+    function profileState(ctx) {
+        const CM = A.profiles;
+        const parser = ctx[CM.parser];
+        const available = !!(parser && parser.commands && parser.commands[CM.command]);
+        const settings = (ctx[S.context.extensionSettings] || {})[CM.settings] || {};
+        const list = Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
+        return {
+            profilesAvailable: available,
+            profiles: available ? list.map(function (p) { return { id: String(p[CM.id]), name: String(p[CM.name]) }; }) : [],
+            selectedProfile: available && settings[CM.selected] ? String(settings[CM.selected]) : null,
+        };
+    }
+
+    /** Posts `apiConnection`: the selected API, source and type, status, every option's setup and the profiles. */
+    async function sendApiConnection() {
+        const ctx = context();
+        if (!ctx) return;
+        try {
+            const results = await Promise.all([secretsApi(), i18nApi()]);
+            const secrets = results[0];
+            const api = ctx[M.mainApi];
+            // Before SillyTavern has read its settings (a page parked at load) there is no API yet.
+            if (typeof api !== 'string' || !api) return;
+            const chatSource = String((ctx[A.chatSettings] || {})[A.chatSourceField] || '');
+            const textType = String((ctx[A.textSettings] || {})[A.textTypeField] || '');
+            const connected = isModelConnected(ctx);
+            const bypassed = connected && ctx[M.onlineStatus] === results[1][A.translate](A.bypassedStatus);
+            post('apiConnection', Object.assign({
+                api: api,
+                chatSource: chatSource,
+                textType: textType,
+                connected: connected,
+                bypassed: bypassed,
+                model: currentModel(ctx, api, textType, connected, bypassed),
+                autoConnect: (ctx[S.powerUser.context] || {})[A.powerUserAutoConnect] === true,
+                apis: selectOptions(A.apiSelect).map(function (option) {
+                    return Object.assign(option, { setUp: option.id === A.chatApi || option.id === A.textApi });
+                }),
+                chatSources: selectOptions(A.sourceSelect).map(function (o) { return chatSourceOption(ctx, secrets, o); }),
+                textTypes: selectOptions(A.typeSelect).map(function (o) { return textTypeOption(ctx, secrets, o); }),
+            }, profileState(ctx)));
+        } catch (e) {
+            postError('API connection state failed: ' + e);
+        }
+    }
+
+    let apiConnectionTimer = null;
+    function scheduleApiConnection() {
+        clearTimeout(apiConnectionTimer);
+        apiConnectionTimer = setTimeout(sendApiConnection, LIST_DEBOUNCE_MS);
+    }
+
     window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, {
         requestCharacters: function (fromServer) {
             sendCharacters(fromServer === true);
         },
         requestRecentChats: sendRecentChats,
+        /** Posts `apiConnection` now (1.11). */
+        requestApiConnection: sendApiConnection,
         createCharacter: createCharacter,
 
         /**
