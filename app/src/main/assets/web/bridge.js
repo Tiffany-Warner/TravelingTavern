@@ -1960,7 +1960,8 @@
                 model: currentModel(ctx, api, textType, connected, bypassed),
                 autoConnect: (ctx[S.powerUser.context] || {})[A.powerUserAutoConnect] === true,
                 apis: selectOptions(A.apiSelect).map(function (option) {
-                    return Object.assign(option, { setUp: option.id === A.chatApi || option.id === A.textApi });
+                    const form = option.id === A.chatApi ? 'chat' : (option.id === A.textApi ? 'text' : null);
+                    return Object.assign(option, { setUp: form !== null, form: form });
                 }),
                 chatSources: selectOptions(A.sourceSelect).map(function (o) { return chatSourceOption(ctx, secrets, o); }),
                 textTypes: selectOptions(A.typeSelect).map(function (o) { return textTypeOption(ctx, secrets, o); }),
@@ -1976,7 +1977,158 @@
         apiConnectionTimer = setTimeout(sendApiConnection, LIST_DEBOUNCE_MS);
     }
 
-    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, {
+    /** How long Connect waits for SillyTavern's own check to finish (1.11 spec, connectApi step 5). */
+    const CONNECT_ATTEMPT_MAX_MS = 15000;
+    /** A check that hasn't started by then (its Connect button never got `disabled`) didn't run. */
+    const CONNECT_START_MS = 2000;
+    /** The button must stay idle this long: a source change can press Connect twice in a row. */
+    const CONNECT_SETTLE_MS = 300;
+    const CONNECT_POLL_MS = 100;
+
+    /** The rule and CONNECT_API_MAP name for [request]'s API and source or type, or null when the app doesn't set it up. */
+    function connectTarget(ctx, request) {
+        const api = request.api;
+        let id = null;
+        if (api === A.chatApi && hasOwn(A.chatSources, request.source)) id = request.source;
+        else if (api === A.textApi && hasOwn(A.textTypes, request.type)) id = request.type;
+        if (!id) return null;
+        const rule = api === A.chatApi ? A.chatSources[id] : A.textTypes[id];
+        const map = ctx[A.connectApiMap] || {};
+        const name = Object.keys(map).find(function (key) {
+            const entry = map[key];
+            if (entry[A.connectMapSelected] !== api) return false;
+            return (api === A.chatApi ? entry[A.connectMapSource] : entry[A.connectMapType]) === id;
+        });
+        return name ? { api: api, id: id, rule: rule, name: name } : null;
+    }
+
+    function isCurrentTarget(ctx, target) {
+        if (ctx[M.mainApi] !== target.api) return false;
+        const current = target.api === A.chatApi
+            ? (ctx[A.chatSettings] || {})[A.chatSourceField]
+            : (ctx[A.textSettings] || {})[A.textTypeField];
+        return current === target.id;
+    }
+
+    function apiCommand(ctx, name) {
+        const parser = ctx[A.commands.parser];
+        const command = parser && parser.commands ? parser.commands[name] : null;
+        if (!command) throw new Error('No /' + name + ' command');
+        return command;
+    }
+
+    /**
+     * Resolves once SillyTavern's check on [button] has finished: it started (the `disabled`
+     * class, `startStatusLoading`) and stayed idle for CONNECT_SETTLE_MS, or never started within
+     * CONNECT_START_MS (e.g. no key saved: SillyTavern returns before checking), or after
+     * CONNECT_ATTEMPT_MAX_MS. Polls, bounded, as SillyTavern's own `/api` waits.
+     */
+    function waitForAttempt(button) {
+        return new Promise(function (resolve) {
+            const startedAt = Date.now();
+            let seen = false;
+            let idleSince = startedAt;
+            (function check() {
+                const now = Date.now();
+                const busy = !!button && button.classList.contains(M.connectingClass);
+                if (busy) {
+                    seen = true;
+                    idleSince = now;
+                }
+                const settled = !busy && now - idleSince >= CONNECT_SETTLE_MS;
+                if ((settled && (seen || now - startedAt >= CONNECT_START_MS)) || now - startedAt >= CONNECT_ATTEMPT_MAX_MS) {
+                    resolve();
+                    return;
+                }
+                setTimeout(check, CONNECT_POLL_MS);
+            })();
+        });
+    }
+
+    function trimmed(value) {
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
+    /** Step 1: adds [key] as the active key. Never called empty: writeSecret DELETES the key then. */
+    async function writeKey(target, key) {
+        if (!key || !target.rule.secret) return true;
+        const secrets = await secretsApi();
+        const id = await secrets[A.writeSecret](secrets[A.secretKeys][target.rule.secret], key);
+        return !!id;
+    }
+
+    /** Step 2: the server address, through SillyTavern's `/api-url` without its auto-connect. */
+    async function writeAddress(ctx, target, url) {
+        if (!url || !target.rule.address) return true;
+        const urlTarget = target.api === A.chatApi ? A.customApiUrlTarget : target.id;
+        const result = await apiCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
+        return !!result;
+    }
+
+    /** Step 3: a free-text model, typed into SillyTavern's own field (its handler saves it). */
+    function writeTextModel(target, model) {
+        if (!model || modelKind(target.rule.model) !== 'text') return;
+        jq()(document.getElementById(target.rule.model)).val(model).trigger(A.modelInputEvent);
+    }
+
+    /**
+     * Connect (1.11): key, address and model first, stopping at the first failure, then SillyTavern's
+     * own `/api` when the API, source or type changes (it presses Connect), else its Connect button;
+     * then waits for that check to finish. The request is never logged or sent back.
+     * Outcome: `connected`, `notConnected`, `keyFailed`, `failed`, `unsupported` or `noContext`.
+     */
+    async function connectApi(request) {
+        const ctx = context();
+        if (!ctx) return { outcome: 'noContext', connected: false };
+        const target = connectTarget(ctx, request || {});
+        if (!target) return { outcome: 'unsupported', connected: false };
+        if (!await writeKey(target, trimmed(request.key))) return { outcome: 'keyFailed', connected: false };
+        if (!await writeAddress(ctx, target, trimmed(request.url))) return { outcome: 'failed', connected: false };
+        writeTextModel(target, trimmed(request.model));
+        const button = document.querySelector(M.connectButtons[target.api]);
+        const attempt = waitForAttempt(button);
+        if (!isCurrentTarget(ctx, target)) {
+            await apiCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
+        } else if (button && !button.classList.contains(M.connectingClass)) {
+            button.click();
+        }
+        await attempt;
+        const connected = isModelConnected(context());
+        return { outcome: connected ? 'connected' : 'notConnected', connected: connected };
+    }
+
+    /** SillyTavern's Auto-connect checkbox, set as a click would (its `input` handler saves settings). */
+    function setAutoConnect(enabled) {
+        const box = document.querySelector(A.autoConnectCheckbox);
+        if (!box) return false;
+        jq()(box).prop('checked', enabled === true).trigger(A.autoConnectEvent);
+        scheduleApiConnection();
+        return true;
+    }
+
+    const apiConnectionActions = {
+        /** Answers `apiConnectResult` tagged [requestId]; see connectApi. */
+        connectApi: function (requestId, request) {
+            connectApi(request).then(function (result) {
+                post('apiConnectResult', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                postError('connectApi failed: ' + e, 'connectApi');
+                post('apiConnectResult', { requestId: requestId, outcome: 'failed', connected: false });
+            });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok once the checkbox was set. */
+        setAutoConnect: function (requestId, enabled) {
+            let ok = false;
+            try {
+                ok = setAutoConnect(enabled);
+            } catch (e) {
+                postError('setAutoConnect failed: ' + e, 'setAutoConnect');
+            }
+            post('apiResult', { requestId: requestId, ok: ok });
+        },
+    };
+
+    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, apiConnectionActions, {
         requestCharacters: function (fromServer) {
             sendCharacters(fromServer === true);
         },

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.domain.model.ApiChoice
+import com.tiffles.travelingtavern.domain.model.ApiForm
 import com.tiffles.travelingtavern.domain.model.ApiSetup
 import com.tiffles.travelingtavern.domain.model.ApiStatus
 import com.tiffles.travelingtavern.domain.model.ConnectionProfile
@@ -29,7 +30,7 @@ class ApiConnectionMapperTest {
         bypassed = bypassed,
         model = "mock-model",
         autoConnect = true,
-        apis = listOf(ApiChoiceDto("openai", "Chat Completion", setUp = true), ApiChoiceDto("koboldhorde", "AI Horde")),
+        apis = listOf(ApiChoiceDto("openai", "Chat Completion", setUp = true, form = "chat"), ApiChoiceDto("koboldhorde", "AI Horde")),
         chatSources = chatSources,
         profilesAvailable = profilesAvailable,
         profiles = profiles,
@@ -53,7 +54,7 @@ class ApiConnectionMapperTest {
         assertEquals("mock-model", connection.model)
         assertTrue(connection.autoConnect)
         assertEquals(
-            listOf(ApiChoice("openai", "Chat Completion", setUp = true), ApiChoice("koboldhorde", "AI Horde", setUp = false)),
+            listOf(ApiChoice("openai", "Chat Completion", ApiForm.Chat), ApiChoice("koboldhorde", "AI Horde", null)),
             connection.apis
         )
     }
@@ -104,6 +105,15 @@ class ApiConnectionMapperTest {
 
         assertEquals(listOf(false, false), mapped.map { it.setUp })
         assertEquals(listOf("A", "B"), mapped.map { it.name })
+    }
+
+    @Test
+    fun `an API with an unknown form, or not set up, gets no form`() {
+        val apis = listOf(ApiChoiceDto("x", "X", setUp = true, form = "voice"), ApiChoiceDto("y", "Y", setUp = false, form = "chat"))
+
+        val mapped = message().copy(apis = apis).toDomain().apis
+
+        assertEquals(listOf(null, null), mapped.map { it.form })
     }
 
     @Test

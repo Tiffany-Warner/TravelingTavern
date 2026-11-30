@@ -1,16 +1,20 @@
 package com.tiffles.travelingtavern.data.repository
 
 import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.ApiConnectInput
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
+import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -109,5 +113,80 @@ class ApiConnectionRepositoryImplTest {
         bridge.onRawMessage("""{"v":1,"type":"generationState","running":true}""")
 
         assertTrue(repository.generating.first())
+    }
+
+    private val request = ApiConnectRequest(api = "openai", source = "openrouter", key = "sk-test")
+
+    @Test
+    fun `connect matches its answer by request id and maps each outcome`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        val outcomes = mapOf(
+            "connected" to ApiConnectOutcome.Connected,
+            "notConnected" to ApiConnectOutcome.NotConnected,
+            "keyFailed" to ApiConnectOutcome.KeyFailed,
+            "failed" to ApiConnectOutcome.Failed,
+            "unsupported" to ApiConnectOutcome.Failed
+        )
+        outcomes.forEach { (sent, expected) ->
+            coEvery { client.connectApi(any(), any()) } answers {
+                val id = firstArg<String>()
+                bridge.onRawMessage("""{"v":1,"type":"apiConnectResult","requestId":"other","outcome":"connected","connected":true}""")
+                bridge.onRawMessage("""{"v":1,"type":"apiConnectResult","requestId":"$id","outcome":"$sent","connected":false}""")
+                true
+            }
+            assertEquals(sent, expected, repository.connect(request))
+        }
+    }
+
+    @Test
+    fun `connect passes the request on to the page, key included`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        val input = slot<ApiConnectInput>()
+        coEvery { client.connectApi(any(), capture(input)) } returns false
+
+        repository.connect(request)
+
+        assertEquals("sk-test", input.captured.key)
+        assertEquals("openrouter", input.captured.source)
+    }
+
+    @Test
+    fun `a refused connect sends nothing and says Refused at once`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.connectApi(any(), any()) } returns false
+
+        assertEquals(ApiConnectOutcome.Refused, repository.connect(request))
+        assertEquals(0L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `connect gives up after 20 s without an answer`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.connectApi(any(), any()) } returns true
+
+        val result = async { repository.connect(request) }
+        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS + 1)
+
+        assertEquals(ApiConnectOutcome.Failed, result.await())
+    }
+
+    @Test
+    fun `setAutoConnect succeeds only on an ok answer and times out after 10 s`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.setAutoConnect(any(), true) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        coEvery { client.setAutoConnect(any(), false) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":false}""")
+            true
+        }
+        assertTrue(repository.setAutoConnect(true).isSuccess)
+        assertTrue(repository.setAutoConnect(false).isFailure)
+
+        coEvery { client.setAutoConnect(any(), any()) } returns true
+        val late = async { repository.setAutoConnect(true) }
+        advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        assertTrue(late.await().isFailure)
     }
 }

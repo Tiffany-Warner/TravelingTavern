@@ -1,20 +1,29 @@
 package com.tiffles.travelingtavern.data.repository
 
+import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.ApiConnectInput
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
+import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiConnection
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** [ApiConnectionRepository] backed by the JS bridge's `apiConnection` state message. */
+/**
+ * [ApiConnectionRepository] backed by the JS bridge: the `apiConnection` state message, and
+ * commands tagged with a request ID that wait for the page's answer carrying the same ID.
+ */
 @Singleton
 class ApiConnectionRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
@@ -22,11 +31,15 @@ class ApiConnectionRepositoryImpl @Inject constructor(
     private val holder: WebViewHolder
 ) : ApiConnectionRepository {
 
+    private val nextRequestId = AtomicLong()
+
     override val connection: Flow<ApiConnection?> = bridge.apiConnection
 
     override val generating: Flow<Boolean> = bridge.generating
 
     override val pageState: Flow<PageState> = holder.pageState
+
+    override fun retry() = holder.retry()
 
     override suspend fun refresh() {
         withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
@@ -37,7 +50,51 @@ class ApiConnectionRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun connect(request: ApiConnectRequest): ApiConnectOutcome {
+        val input = ApiConnectInput(request.api, request.source, request.type, request.key, request.url, request.model)
+        return when (val reply = request(CONNECT_TIMEOUT_MS) { client.connectApi(it, input) }) {
+            BridgeReply.TimedOut -> ApiConnectOutcome.Failed
+            is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiConnectResult)?.outcome) {
+                null -> if (reply.message == null) ApiConnectOutcome.Refused else ApiConnectOutcome.Failed
+                OUTCOME_CONNECTED -> ApiConnectOutcome.Connected
+                OUTCOME_NOT_CONNECTED -> ApiConnectOutcome.NotConnected
+                OUTCOME_KEY_FAILED -> ApiConnectOutcome.KeyFailed
+                else -> ApiConnectOutcome.Failed
+            }
+        }
+    }
+
+    override suspend fun setAutoConnect(enabled: Boolean): Result<Unit> {
+        val answer = (request(ACTION_TIMEOUT_MS) { client.setAutoConnect(it, enabled) } as? BridgeReply.Answered)?.message
+        return if ((answer as? BridgeMessage.ApiResult)?.ok == true) Result.success(Unit) else Result.failure(IllegalStateException("setAutoConnect"))
+    }
+
+    /** Sends a tagged request (once the page is ready); a refusal answers null, no answer in time is [BridgeReply.TimedOut]. */
+    private suspend fun request(timeoutMs: Long, send: suspend (requestId: String) -> Boolean): BridgeReply {
+        val requestId = "ac${nextRequestId.incrementAndGet()}"
+        val reply = withTimeoutOrNull(timeoutMs) {
+            bridge.isReady.first { it }
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
+        } ?: BridgeReply.TimedOut
+        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to an API connections request within $timeoutMs ms")
+        return reply
+    }
+
+    private fun BridgeMessage.requestId(): String? = when (this) {
+        is BridgeMessage.ApiConnectResult -> requestId
+        is BridgeMessage.ApiResult -> requestId
+        else -> null
+    }
+
     internal companion object {
+        private const val TAG = "ApiConnectionRepository"
+        private const val OUTCOME_CONNECTED = "connected"
+        private const val OUTCOME_NOT_CONNECTED = "notConnected"
+        private const val OUTCOME_KEY_FAILED = "keyFailed"
         const val REFRESH_TIMEOUT_MS = 15_000L
+
+        /** Connect: SillyTavern's own check waits up to 15 s; key and address writes come first. */
+        const val CONNECT_TIMEOUT_MS = 20_000L
+        const val ACTION_TIMEOUT_MS = 10_000L
     }
 }

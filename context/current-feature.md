@@ -9,7 +9,7 @@
 ## Slices
 
 1. [x] Live-page checks and read side: every **(verify)** item checked on the test install and recorded in spec Notes; names in `st-selectors.js`; `apiConnection` state message (`bridge.js`, parser, `ApiConnectionRepository` read side); version `0.1.27`
-2. [ ] API connections page, setup and Connect: route and Settings row; API / source / type form (key, address, free-text model, "Set up in Advanced"); secure key field and "Key saved"; `connectApi` (15 s wait, 20 s bound); status line incl. Not checked; inline errors; Discard changes; Auto-connect switch
+2. [x] API connections page, setup and Connect: route and Settings row; API / source / type form (key, address, free-text model, "Set up in Advanced"); secure key field and "Key saved"; `connectApi` (15 s wait, 20 s bound); status line incl. Not checked; inline errors; Discard changes; Auto-connect switch
 3. [ ] Model list and Test Message: `requestApiModels`, full-screen searchable list, exact `setModel`; `testMessage` (user tap only, answer never sent to Kotlin); disabled while generating
 4. [ ] Connection profiles: section (hidden without Connection Manager), profile sheet, ⋮ New / Save current settings / Rename / Delete (always confirmed), bridge steps for rename and delete
 5. [ ] Lease and Connect links, device pass: A7 banner "Couldn't connect." with API connections, N3 snackbar action, `session-lease-app-spec.md` A3 / A7; Verify on Device on the test install and emulator (live Connect / Test Message on Horde or a Custom endpoint, the user picks; no OpenRouter key on the test install); history entry
@@ -21,5 +21,10 @@
 3. Custom's key is optional (SillyTavern's `keyless`), and Custom has no Bypass checkbox: a failed check always shows "Not checked". Detected with SillyTavern's own `translate('Status check bypassed')`
 4. "Set up in Advanced" sources: Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations. SiliconFlow, MiniMax and Z.AI get the form and keep their saved endpoint
 5. `apiConnection` uses `chatSource` / `textType` (`type` is the message's own field) and carries each source's / type's setup (key rule, saved key label, address, model kind), so the app needs no per-source table of its own
+6. "Not checked" adds the hint "Use Test Message to check it works." (user, 2026-11-29)
+7. Connect waits for SillyTavern's check to finish (its Connect button's loading class), not the first status change, which would report a stale status (slice 2)
+8. A Connect refused by the session lease shows no inline error; the scrim explains (slice 2)
+9. The status line is SillyTavern's current connection even while the form shows another selection (slice 2)
+10. Known limit for the history entry: a page parked at load sends no `apiConnection`, so the Settings row stays "Checking SillyTavern…" and the page spins until Use here (as Personas); Back always works (slice 2 reviewer)
 
 ## History

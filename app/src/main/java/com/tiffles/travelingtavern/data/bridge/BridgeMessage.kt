@@ -231,6 +231,18 @@ sealed interface BridgeMessage {
         val selectedProfile: String? = null
     ) : BridgeMessage
 
+    /**
+     * The answer to `connectApi` (1.11), tagged [requestId]. [outcome] `connected`, `notConnected`,
+     * `keyFailed`, `failed`, `unsupported` or `noContext`, kept as sent; [connected] is SillyTavern's
+     * status once its check finished. Never carries the key.
+     */
+    @Serializable
+    data class ApiConnectResult(val requestId: String, val outcome: String, val connected: Boolean) : BridgeMessage
+
+    /** The answer to an API connections command without its own result type (1.11), tagged [requestId]. */
+    @Serializable
+    data class ApiResult(val requestId: String, val ok: Boolean) : BridgeMessage
+
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
 }
@@ -299,9 +311,12 @@ data class PersonaDto(
     val isDefault: Boolean = false
 )
 
-/** One of SillyTavern's APIs (`#main_api`): [setUp] when the app has a form for it. */
+/**
+ * One of SillyTavern's APIs (`#main_api`): [setUp] when the app has a form for it, and [form]
+ * `chat` (Chat Completion sources) or `text` (Text Completion types).
+ */
 @Serializable
-data class ApiChoiceDto(val id: String, val name: String = "", val setUp: Boolean = false)
+data class ApiChoiceDto(val id: String, val name: String = "", val setUp: Boolean = false, val form: String? = null)
 
 /**
  * One Chat Completion source or Text Completion type. Only [id] and [setUp] are sent for one

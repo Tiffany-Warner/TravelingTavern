@@ -446,6 +446,24 @@
                 openrouter: Object.freeze({ secret: 'OPENROUTER', model: 'openrouter_model' }),
                 featherless: Object.freeze({ secret: 'FEATHERLESS', model: 'featherless_model' }),
             }),
+            /** secrets.js export: (key, value) → the new key's id, or null on failure. An empty value DELETES the key. */
+            writeSecret: 'writeSecret',
+            /**
+             * Slash command callbacks, called directly (SlashCommandParser.commands[name].callback(args, value)).
+             * `api` (value: a CONNECT_API_MAP name; presses SillyTavern's Connect when anything changed),
+             * `api-url` (args `api` = a Text Completion type or `custom`, `connect: 'false'`, `quiet`;
+             * returns '' when it refused). Verified in 1.19.1 (`slash-commands.js`).
+             */
+            commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url' }),
+            /** getContext(): name → { selected (main_api), source?, type?, button? } (`setupConnectAPIMap`). */
+            connectApiMap: 'CONNECT_API_MAP',
+            connectMapSelected: 'selected',
+            connectMapSource: 'source',
+            connectMapType: 'type',
+            /** api-url's `api` value for Chat Completion's Custom. */
+            customApiUrlTarget: 'custom',
+            /** A free-text model field counts as typed after this (SillyTavern's handlers save it). */
+            modelInputEvent: 'input',
             /**
              * Connection Manager (built-in extension). Its slash commands exist only while it is
              * enabled, so `profile` being registered means profiles are available.

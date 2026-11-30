@@ -37,8 +37,16 @@ data class ApiConnection(
 /** The connection's status line (1.11 spec, Status line). */
 enum class ApiStatus { Connected, NotChecked, NotConnected }
 
-/** One of SillyTavern's APIs. [setUp]: the app has a form for it, else "Set up {name} in Advanced". */
-data class ApiChoice(val id: String, val name: String, val setUp: Boolean)
+/**
+ * One of SillyTavern's APIs. [form]: which of the app's forms it gets, null for "Set up {name}
+ * in Advanced".
+ */
+data class ApiChoice(val id: String, val name: String, val form: ApiForm?) {
+    val setUp: Boolean get() = form != null
+}
+
+/** Chat Completion (pick a source) or Text Completion (pick a type). */
+enum class ApiForm { Chat, Text }
 
 /**
  * One Chat Completion source or Text Completion type, with SillyTavern's saved setup for it.
@@ -69,3 +77,41 @@ enum class ModelKind { List, Text, Server }
 
 /** A Connection Manager profile. [id] is SillyTavern's; [name] is what the user sees. */
 data class ConnectionProfile(val id: String, val name: String)
+
+/**
+ * What Connect asks SillyTavern to do (1.11). [source] is set for Chat Completion, [type] for
+ * Text Completion. Blank [key] / [url] / [model] mean "keep SillyTavern's". [toString] never
+ * shows the key, so it can't end up in a log or a test report.
+ */
+class ApiConnectRequest(
+    val api: String,
+    val source: String? = null,
+    val type: String? = null,
+    val key: String? = null,
+    val url: String? = null,
+    val model: String? = null
+) {
+    override fun toString(): String =
+        "ApiConnectRequest(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"}, " +
+            "url=${if (url.isNullOrBlank()) "none" else "set"}, model=$model)"
+}
+
+/** How Connect ended. */
+enum class ApiConnectOutcome {
+    Connected,
+
+    /** SillyTavern's check finished without a connection. */
+    NotConnected,
+
+    /** The key couldn't be saved; nothing else changed. */
+    KeyFailed,
+
+    /**
+     * SillyTavern refused a step, or no answer came in time. Also the page's rare `unsupported`
+     * and `noContext`, which the screen can't tell apart, so they show the same inline error.
+     */
+    Failed,
+
+    /** The session lease refused the command (another device holds it): nothing was sent. */
+    Refused
+}

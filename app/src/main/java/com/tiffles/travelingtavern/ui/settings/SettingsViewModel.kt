@@ -3,9 +3,11 @@ package com.tiffles.travelingtavern.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
+import com.tiffles.travelingtavern.domain.model.ApiConnection
 import com.tiffles.travelingtavern.domain.model.Persona
 import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.ServerConfig
+import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
@@ -26,12 +28,16 @@ sealed interface DefaultPersona {
     data class Named(val name: String) : DefaultPersona
 }
 
+/** The API connections row's status line (1.11): null `connection` while SillyTavern hasn't reported. */
+data class ApiRowStatus(val connection: ApiConnection? = null)
+
 /**
  * The Settings list (1.8b S1). [serverAddress]: the saved server's host and port, null when none
  * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
  */
 data class SettingsUiState(
     val defaultPersona: DefaultPersona = DefaultPersona.Checking,
+    val apiConnection: ApiRowStatus = ApiRowStatus(),
     val serverAddress: String? = null,
     val hasLogin: Boolean = false,
     val protection: ProtectionStatus = ProtectionStatus.Checking,
@@ -43,12 +49,18 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     serverConfig: ServerConfigRepository,
     personas: PersonaRepository,
-    lease: LeaseRepository
+    lease: LeaseRepository,
+    apiConnections: ApiConnectionRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(serverConfig.observe(), personas.personas, lease.protectionStatus) { config, list, protection ->
-            settingsUiState(config, list, protection, BuildConfig.VERSION_NAME)
+        combine(
+            serverConfig.observe(),
+            personas.personas,
+            lease.protectionStatus,
+            apiConnections.connection
+        ) { config, list, protection, connection ->
+            settingsUiState(config, list, protection, BuildConfig.VERSION_NAME, connection)
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -64,12 +76,14 @@ internal fun settingsUiState(
     config: ServerConfig?,
     personas: List<Persona>?,
     protection: ProtectionStatus,
-    appVersion: String
+    appVersion: String,
+    connection: ApiConnection? = null
 ) = SettingsUiState(
     defaultPersona = when {
         personas == null -> DefaultPersona.Checking
         else -> personas.firstOrNull { it.isDefault }?.let { DefaultPersona.Named(it.name) } ?: DefaultPersona.None
     },
+    apiConnection = ApiRowStatus(connection),
     serverAddress = config?.baseUrl?.substringAfter("://"),
     hasLogin = config?.username != null,
     protection = protection,

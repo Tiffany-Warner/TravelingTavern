@@ -25,6 +25,9 @@ object Routes {
         const val ADVANCED = "advanced"
         const val LICENSES = "licenses"
 
+        /** API connections (1.11), from its Settings row. */
+        const val API_CONNECTIONS = "api-connections"
+
         /** The Overwrite protection page (1.8b), from its Settings row. */
         const val PROTECTION = "protection"
 

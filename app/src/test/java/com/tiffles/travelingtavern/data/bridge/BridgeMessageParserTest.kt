@@ -601,4 +601,25 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"apiConnection","api":"openai"}"""))
         assertNull(parse("""{"v":1,"type":"apiConnection","api":"openai","connected":"yes"}"""))
     }
+
+    @Test
+    fun `apiConnectResult and apiResult`() {
+        assertEquals(
+            BridgeMessage.ApiConnectResult("ac1", "keyFailed", false),
+            parse("""{"v":1,"type":"apiConnectResult","requestId":"ac1","outcome":"keyFailed","connected":false}""")
+        )
+        assertEquals(
+            BridgeMessage.ApiConnectResult("ac2", "somethingNew", true),
+            parse("""{"v":1,"type":"apiConnectResult","requestId":"ac2","outcome":"somethingNew","connected":true,"extra":1}""")
+        )
+        assertEquals(BridgeMessage.ApiResult("ac3", true), parse("""{"v":1,"type":"apiResult","requestId":"ac3","ok":true}"""))
+    }
+
+    @Test
+    fun `apiConnectResult and apiResult with missing fields are dropped`() {
+        assertNull(parse("""{"v":1,"type":"apiConnectResult","requestId":"ac1","connected":false}"""))
+        assertNull(parse("""{"v":1,"type":"apiConnectResult","outcome":"connected","connected":true}"""))
+        assertNull(parse("""{"v":1,"type":"apiResult","requestId":"ac3"}"""))
+        assertNull(parse("""{"v":1,"type":"apiResult","ok":true}"""))
+    }
 }

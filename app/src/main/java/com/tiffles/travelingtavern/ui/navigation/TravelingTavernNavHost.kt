@@ -45,6 +45,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.tiffles.travelingtavern.ui.advanced.AdvancedScreen
+import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
 import com.tiffles.travelingtavern.ui.characters.CharactersScreen
 import com.tiffles.travelingtavern.ui.createcharacter.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
@@ -276,6 +277,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             SettingsScreen(
                 // From Settings no chat is showing, so picking a persona locks no chat (1.8).
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
+                onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
                 // 1.8b S3: Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
@@ -316,6 +318,12 @@ private fun NavGraphBuilder.fullScreenDestinations(
     composable(Routes.FullScreen.ADVANCED) { AdvancedScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.API_CONNECTIONS) {
+        ApiConnectionsScreen(
+            onClose = { navController.popBackStack() },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+        )
+    }
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) {
         CreateCharacterScreen(
             onClose = { navController.popBackStack() },

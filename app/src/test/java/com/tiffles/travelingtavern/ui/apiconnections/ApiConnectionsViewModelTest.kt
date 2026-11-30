@@ -1,0 +1,353 @@
+package com.tiffles.travelingtavern.ui.apiconnections
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
+import com.tiffles.travelingtavern.domain.model.ApiChoice
+import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
+import com.tiffles.travelingtavern.domain.model.ApiConnection
+import com.tiffles.travelingtavern.domain.model.ApiForm
+import com.tiffles.travelingtavern.domain.model.ApiSetup
+import com.tiffles.travelingtavern.domain.model.ApiStatus
+import com.tiffles.travelingtavern.domain.model.KeyRule
+import com.tiffles.travelingtavern.domain.model.ModelKind
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ApiConnectionsViewModelTest {
+
+    private val repository = FakeApiConnectionRepository()
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    private val custom = ApiSetup(
+        id = "custom", name = "Custom (OpenAI-compatible)", setUp = true, key = KeyRule.Optional,
+        hasAddress = true, address = "http://192.0.2.1:5001/v1", modelKind = ModelKind.Text, model = "mock-model"
+    )
+    private val openRouter = ApiSetup(id = "openrouter", name = "OpenRouter", setUp = true, key = KeyRule.Required, modelKind = ModelKind.List)
+    private val azure = ApiSetup(id = "azure_openai", name = "Azure OpenAI", setUp = false)
+    private val koboldCpp = ApiSetup(
+        id = "koboldcpp", name = "KoboldCpp", setUp = true, key = KeyRule.Optional, hasAddress = true, modelKind = ModelKind.Server
+    )
+
+    private fun connection(
+        source: String = "custom",
+        connected: Boolean = true,
+        bypassed: Boolean = false,
+        chatSources: List<ApiSetup> = listOf(custom, openRouter, azure)
+    ) = ApiConnection(
+        api = "openai", chatSource = source, textType = "koboldcpp", connected = connected, bypassed = bypassed,
+        model = "mock-model", autoConnect = false,
+        apis = listOf(
+            ApiChoice("openai", "Chat Completion", ApiForm.Chat),
+            ApiChoice("textgenerationwebui", "Text Completion", ApiForm.Text),
+            ApiChoice("koboldhorde", "AI Horde", null)
+        ),
+        chatSources = chatSources, textTypes = listOf(koboldCpp),
+        profilesAvailable = false, profiles = emptyList(), selectedProfileId = null
+    )
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun TestScope.viewModel(state: ApiConnection? = connection()): ApiConnectionsViewModel {
+        repository.connection.value = state
+        val vm = ApiConnectionsViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+        return vm
+    }
+
+    private fun TestScope.events(vm: ApiConnectionsViewModel): MutableList<ApiConnectionsEvent> {
+        val events = mutableListOf<ApiConnectionsEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.events.collect { events += it } }
+        return events
+    }
+
+    private fun ApiConnectionsViewModel.content() = uiState.value as ApiConnectionsUiState.Content
+
+    private fun ApiConnectionsViewModel.typeKey(key: String) {
+        keyField.setTextAndPlaceCursorAtEnd(key)
+        onKeyChanged(key.isNotEmpty())
+    }
+
+    @Test
+    fun `loading until SillyTavern reports, error when the page failed, and a refresh on open`() = runTest(dispatcher) {
+        val vm = viewModel(state = null)
+        assertEquals(ApiConnectionsUiState.Loading, vm.uiState.value)
+        assertEquals(1, repository.refreshCount)
+
+        repository.pageState.value = PageState.Error(PageError.Unreachable)
+        runCurrent()
+        assertEquals(ApiConnectionsUiState.Error(PageError.Unreachable), vm.uiState.value)
+    }
+
+    @Test
+    fun `the form follows SillyTavern's selection`() = runTest(dispatcher) {
+        val content = viewModel().content()
+
+        assertEquals("openai", content.api?.id)
+        assertTrue(content.isChat)
+        assertEquals(custom, content.setup)
+        assertEquals("http://192.0.2.1:5001/v1", content.address)
+        assertEquals("mock-model", content.model)
+        assertFalse(content.hasChanges)
+    }
+
+    @Test
+    fun `status is Not checked when bypassed`() = runTest(dispatcher) {
+        assertEquals(ApiStatus.NotChecked, viewModel(connection(bypassed = true)).content().status)
+    }
+
+    @Test
+    fun `the form per API and source - key, address, model kind, Set up in Advanced`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.selectChoice("openrouter")
+        assertEquals(KeyRule.Required, vm.content().setup?.key)
+        assertFalse(vm.content().setup!!.hasAddress)
+        assertEquals(ModelKind.List, vm.content().setup?.modelKind)
+
+        vm.selectChoice("azure_openai")
+        assertFalse(vm.content().hasForm)
+
+        vm.selectApi("textgenerationwebui")
+        assertEquals(koboldCpp, vm.content().setup)
+        assertEquals(ModelKind.Server, vm.content().setup?.modelKind)
+
+        vm.selectApi("koboldhorde")
+        assertFalse(vm.content().hasForm)
+    }
+
+    @Test
+    fun `Connect needs a key typed or saved where one is required`() = runTest(dispatcher) {
+        val vm = viewModel(connection(source = "openrouter"))
+        assertFalse(vm.content().canConnect)
+
+        vm.typeKey("k")
+        assertTrue(vm.content().canConnect)
+
+        repository.connection.value = connection(
+            source = "openrouter",
+            chatSources = listOf(custom, openRouter.copy(keyLabel = "home"), azure)
+        )
+        vm.typeKey("")
+        runCurrent()
+        assertTrue(vm.content().canConnect)
+    }
+
+    @Test
+    fun `Connect needs an address where one is taken`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertTrue(vm.content().canConnect)
+
+        vm.setAddress("  ")
+        assertFalse(vm.content().canConnect)
+    }
+
+    @Test
+    fun `Connect is disabled while a reply generates`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.generating.value = true
+        runCurrent()
+
+        assertFalse(vm.content().canConnect)
+        vm.connect()
+        assertTrue(repository.connectRequests.isEmpty())
+    }
+
+    @Test
+    fun `Connect sends the typed key, a changed address and a typed model, then clears the key`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.typeKey("sk-test")
+        vm.setAddress("http://192.0.2.2:5001/v1")
+        vm.setModel("other-model")
+
+        vm.connect()
+        runCurrent()
+
+        val request = repository.connectRequests.single()
+        assertEquals("openai", request.api)
+        assertEquals("custom", request.source)
+        assertNull(request.type)
+        assertEquals("sk-test", request.key)
+        assertEquals("http://192.0.2.2:5001/v1", request.url)
+        assertEquals("other-model", request.model)
+        assertEquals("", vm.keyField.text.toString())
+        assertFalse(vm.content().keyTyped)
+    }
+
+    @Test
+    fun `Connect leaves out an empty key and an unchanged address and model`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.connect()
+        runCurrent()
+
+        val request = repository.connectRequests.single()
+        assertNull(request.key)
+        assertNull(request.url)
+        assertNull(request.model)
+    }
+
+    @Test
+    fun `the key is cleared after a failure and after a timeout too`() = runTest(dispatcher) {
+        val vm = viewModel(connection(source = "openrouter"))
+        listOf(
+            ApiConnectOutcome.NotConnected,
+            ApiConnectOutcome.Failed,
+            ApiConnectOutcome.KeyFailed,
+            ApiConnectOutcome.Refused,
+            ApiConnectOutcome.Connected
+        ).forEach { outcome ->
+            repository.connectAnswer = CompletableDeferred(outcome)
+            vm.typeKey("sk-test")
+            vm.connect()
+            runCurrent()
+            assertEquals(outcome.name, "", vm.keyField.text.toString())
+            assertFalse(vm.content().keyTyped)
+        }
+    }
+
+    @Test
+    fun `the key never appears in the UI state`() = runTest(dispatcher) {
+        val vm = viewModel(connection(source = "openrouter"))
+        vm.typeKey("sk-secret-123")
+        assertFalse(vm.uiState.value.toString().contains("sk-secret-123"))
+
+        repository.connectAnswer = CompletableDeferred()
+        vm.connect()
+        runCurrent()
+        assertFalse(vm.uiState.value.toString().contains("sk-secret-123"))
+        assertFalse(repository.connectRequests.single().toString().contains("sk-secret-123"))
+    }
+
+    @Test
+    fun `while connecting the form is read-only and the status says so`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.connectAnswer = CompletableDeferred()
+
+        vm.connect()
+        runCurrent()
+        assertTrue(vm.content().connecting)
+        assertFalse(vm.content().canConnect)
+
+        vm.setAddress("http://192.0.2.9:1/v1")
+        assertEquals("http://192.0.2.1:5001/v1", vm.content().address)
+    }
+
+    @Test
+    fun `outcomes map to the inline errors`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.NotConnected)
+        vm.connect()
+        runCurrent()
+        assertEquals(ApiConnectionsError.Unreachable("http://192.0.2.1:5001/v1"), vm.content().error)
+
+        vm.selectChoice("openrouter")
+        vm.typeKey("k")
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.Failed)
+        vm.connect()
+        runCurrent()
+        assertEquals(ApiConnectionsError.CheckKey, vm.content().error)
+
+        vm.typeKey("k")
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.KeyFailed)
+        vm.connect()
+        runCurrent()
+        assertEquals(ApiConnectionsError.KeySaveFailed, vm.content().error)
+    }
+
+    @Test
+    fun `a refused Connect shows no error, a successful one drops the edits`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.Refused)
+        vm.connect()
+        runCurrent()
+        assertNull(vm.content().error)
+
+        vm.setAddress("http://192.0.2.2:5001/v1")
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.Connected)
+        vm.connect()
+        runCurrent()
+        assertNull(vm.content().error)
+        assertFalse(vm.content().hasChanges)
+    }
+
+    @Test
+    fun `Back asks first only with a typed key or a change`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+
+        vm.back()
+        assertEquals(listOf(ApiConnectionsEvent.Close), events)
+
+        vm.typeKey("k")
+        vm.back()
+        assertTrue(vm.content().showDiscard)
+        vm.keepEditing()
+        assertFalse(vm.content().showDiscard)
+
+        vm.typeKey("")
+        vm.selectChoice("openrouter")
+        vm.back()
+        assertTrue(vm.content().showDiscard)
+        vm.discard()
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun `discard clears a typed key`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.typeKey("k")
+        vm.back()
+        vm.discard()
+
+        assertEquals("", vm.keyField.text.toString())
+    }
+
+    @Test
+    fun `a changed model alone doesn't ask before leaving`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.setModel("other")
+
+        assertFalse(vm.content().asksBeforeLeaving)
+    }
+
+    @Test
+    fun `Auto-connect saves through SillyTavern and is ignored while generating`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.setAutoConnect(true)
+        runCurrent()
+        assertEquals(listOf(true), repository.autoConnectCalls)
+
+        repository.generating.value = true
+        runCurrent()
+        vm.setAutoConnect(false)
+        runCurrent()
+        assertEquals(listOf(true), repository.autoConnectCalls)
+    }
+}

@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.domain.model.ApiChoice
 import com.tiffles.travelingtavern.domain.model.ApiConnection
+import com.tiffles.travelingtavern.domain.model.ApiForm
 import com.tiffles.travelingtavern.domain.model.ApiSetup
 import com.tiffles.travelingtavern.domain.model.ConnectionProfile
 import com.tiffles.travelingtavern.domain.model.KeyRule
@@ -21,7 +22,7 @@ internal fun BridgeMessage.ApiConnection.toDomain(): ApiConnection {
         bypassed = bypassed,
         model = model,
         autoConnect = autoConnect,
-        apis = apis.map { ApiChoice(it.id, it.name, it.setUp) },
+        apis = apis.map { ApiChoice(it.id, it.name, if (it.setUp) apiForm(it.form) else null) },
         chatSources = chatSources.map { it.toDomain() },
         textTypes = textTypes.map { it.toDomain() },
         profilesAvailable = profilesAvailable,
@@ -46,6 +47,12 @@ private fun ApiSetupDto.toDomain(): ApiSetup {
         modelKind = kind,
         model = model
     )
+}
+
+private fun apiForm(value: String?): ApiForm? = when (value) {
+    "chat" -> ApiForm.Chat
+    "text" -> ApiForm.Text
+    else -> null
 }
 
 private fun keyRule(value: String): KeyRule? = when (value) {

@@ -195,6 +195,18 @@ class BridgeClient @Inject constructor(
     /** Asks for a fresh `apiConnection` message (1.11). App-started (API connections' refresh on opening). */
     suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)
 
+    /**
+     * Connect on API connections (1.11): the page writes the key, address and model, then runs
+     * SillyTavern's connect, answering `apiConnectResult` tagged [requestId]. The key travels only
+     * inside this script (JSON-encoded); it is never logged.
+     */
+    suspend fun connectApi(requestId: String, input: ApiConnectInput) =
+        run(BridgeScript.call("connectApi", JsonPrimitive(requestId), input.toJson()))
+
+    /** SillyTavern's Auto-connect setting (1.11); answers `apiResult` tagged [requestId]. */
+    suspend fun setAutoConnect(requestId: String, enabled: Boolean) =
+        run(BridgeScript.call("setAutoConnect", JsonPrimitive(requestId), JsonPrimitive(enabled)))
+
     /** Switches to persona [avatarId]; [lockToChat] also locks it to the open chat. */
     suspend fun selectPersona(requestId: String, avatarId: String, lockToChat: Boolean) =
         run(BridgeScript.call("selectPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), JsonPrimitive(lockToChat)))
@@ -342,4 +354,29 @@ data class CharacterInput(
     override fun toString() =
         "CharacterInput(name=${name.length}, description=${description.length}, " +
             "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
+}
+
+/**
+ * What Connect sends (1.11). Blank [key], [url] and [model] are left out, so SillyTavern keeps
+ * what it has (a blank key would delete the saved one). [toString] never shows the key.
+ */
+class ApiConnectInput(
+    val api: String,
+    val source: String?,
+    val type: String?,
+    val key: String?,
+    val url: String?,
+    val model: String?
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("api", JsonPrimitive(api))
+        source?.let { put("source", JsonPrimitive(it)) }
+        type?.let { put("type", JsonPrimitive(it)) }
+        key?.takeIf { it.isNotBlank() }?.let { put("key", JsonPrimitive(it)) }
+        url?.takeIf { it.isNotBlank() }?.let { put("url", JsonPrimitive(it)) }
+        model?.takeIf { it.isNotBlank() }?.let { put("model", JsonPrimitive(it)) }
+    }
+
+    override fun toString(): String =
+        "ApiConnectInput(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"})"
 }
