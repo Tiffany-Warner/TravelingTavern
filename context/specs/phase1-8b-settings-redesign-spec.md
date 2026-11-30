@@ -1,6 +1,6 @@
 # Phase 1.8b — Settings Tab Redesign
 
-Status: **building** on `feature/settings-redesign` (all 4 slices done: rename and uninstall plumbing; Settings list and footer; protection page; device pass). Not merged into `dev` yet. Built after 1.10 (Create a character), before 1.11 (API connections).
+Status: **completed** (`0.1.26`), merged into `dev`. Built after 1.10 (Create a character), before 1.11 (API connections).
 Version: `0.1.26` (versionCode 54).
 
 ## Overview
