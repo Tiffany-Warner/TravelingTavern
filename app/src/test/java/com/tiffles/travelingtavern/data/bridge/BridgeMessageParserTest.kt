@@ -622,4 +622,15 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"apiResult","requestId":"ac3"}"""))
         assertNull(parse("""{"v":1,"type":"apiResult","ok":true}"""))
     }
+
+    @Test
+    fun `apiModels with and without models`() {
+        assertEquals(
+            BridgeMessage.ApiModels("ac1", true, listOf(ApiModelDto("vendor/a", "Vendor: A"), ApiModelDto("b"))),
+            parse("""{"v":1,"type":"apiModels","requestId":"ac1","ok":true,"models":[{"id":"vendor/a","name":"Vendor: A"},{"id":"b"}]}""")
+        )
+        assertEquals(BridgeMessage.ApiModels("ac2", false), parse("""{"v":1,"type":"apiModels","requestId":"ac2","ok":false}"""))
+        assertNull(parse("""{"v":1,"type":"apiModels","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"apiModels","requestId":"ac3","ok":true,"models":[{"name":"no id"}]}"""))
+    }
 }

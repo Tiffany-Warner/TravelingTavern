@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.KeyRule
 import com.tiffles.travelingtavern.domain.model.ModelKind
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -335,6 +336,94 @@ class ApiConnectionsViewModelTest {
         vm.setModel("other")
 
         assertFalse(vm.content().asksBeforeLeaving)
+    }
+
+    @Test
+    fun `the model list opens only once this list setup is the connected one`() = runTest(dispatcher) {
+        val vm = viewModel(connection(source = "openrouter", connected = false))
+        val events = events(vm)
+        assertFalse(vm.content().canPickModel)
+        vm.openModels()
+        assertTrue(events.isEmpty())
+
+        repository.connection.value = connection(source = "openrouter", connected = true)
+        assertTrue(vm.content().canPickModel)
+        vm.openModels()
+        assertEquals(listOf(ApiConnectionsEvent.OpenModels), events)
+
+        vm.selectChoice("custom")
+        assertFalse(vm.content().canPickModel)
+    }
+
+    @Test
+    fun `the model list waits while a reply generates`() = runTest(dispatcher) {
+        val vm = viewModel(connection(source = "openrouter", connected = true))
+        repository.generating.value = true
+
+        assertFalse(vm.content().canPickModel)
+    }
+
+    @Test
+    fun `Test Message is enabled while connected or not checked, and not while generating`() = runTest(dispatcher) {
+        val vm = viewModel(connection(connected = false))
+        assertFalse(vm.content().canTestMessage)
+
+        repository.connection.value = connection(connected = true, bypassed = true)
+        assertTrue(vm.content().canTestMessage)
+
+        repository.connection.value = connection(connected = true)
+        assertTrue(vm.content().canTestMessage)
+
+        repository.generating.value = true
+        assertFalse(vm.content().canTestMessage)
+        vm.testMessage()
+        assertEquals(0, repository.testCalls)
+    }
+
+    @Test
+    fun `Test Message runs once per tap and reports its result`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        repository.testAnswer = CompletableDeferred()
+
+        vm.testMessage()
+        vm.testMessage()
+        assertEquals(1, repository.testCalls)
+        assertTrue(vm.content().testing)
+        assertFalse(vm.content().canConnect)
+
+        repository.testAnswer.complete(TestMessageOutcome.Answered)
+        runCurrent()
+        assertFalse(vm.content().testing)
+        assertEquals(listOf(ApiConnectionsEvent.TestResult(answered = true)), events)
+
+        repository.testAnswer = CompletableDeferred(TestMessageOutcome.NoAnswer)
+        vm.testMessage()
+        runCurrent()
+        assertEquals(ApiConnectionsEvent.TestResult(answered = false), events.last())
+        assertEquals(2, repository.testCalls)
+    }
+
+    @Test
+    fun `a refused Test Message shows nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        repository.testAnswer = CompletableDeferred(TestMessageOutcome.Refused)
+
+        vm.testMessage()
+        runCurrent()
+
+        assertTrue(events.isEmpty())
+        assertFalse(vm.content().testing)
+    }
+
+    @Test
+    fun `nothing generates on its own - opening the screen and connecting send no Test Message`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.connect()
+        runCurrent()
+
+        assertEquals(0, repository.testCalls)
     }
 
     @Test

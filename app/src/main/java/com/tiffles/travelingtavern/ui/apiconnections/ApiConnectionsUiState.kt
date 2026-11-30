@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.ApiForm
 import com.tiffles.travelingtavern.domain.model.ApiSetup
 import com.tiffles.travelingtavern.domain.model.ApiStatus
 import com.tiffles.travelingtavern.domain.model.KeyRule
+import com.tiffles.travelingtavern.domain.model.ModelKind
 import com.tiffles.travelingtavern.domain.model.PageError
 
 /** The inline banner at the top of API connections (1.11 spec, Errors). */
@@ -51,6 +52,7 @@ sealed interface ApiConnectionsUiState {
         val model: String,
         val keyTyped: Boolean = false,
         val connecting: Boolean = false,
+        val testing: Boolean = false,
         val generating: Boolean = false,
         val autoConnect: Boolean = connection.autoConnect,
         val error: ApiConnectionsError? = null,
@@ -72,12 +74,20 @@ sealed interface ApiConnectionsUiState {
                 val current = setup?.takeIf { hasForm } ?: return false
                 val keyReady = current.key != KeyRule.Required || keyTyped || current.keySaved
                 val addressReady = !current.hasAddress || address.isNotBlank()
-                return keyReady && addressReady && !connecting && !generating
+                return keyReady && addressReady && !connecting && !testing && !generating
             }
 
         /** The form's selection is what SillyTavern has selected now (the status line is about it). */
         val isCurrent: Boolean
             get() = api?.id == connection.api && setup?.id == (if (isChat) connection.chatSource else connection.textType)
+
+        /** A list model can be picked once SillyTavern has loaded that list: this setup is the connected one. */
+        val canPickModel: Boolean
+            get() = setup?.modelKind == ModelKind.List && isCurrent && connection.connected && !generating && !connecting && !testing
+
+        /** Test Message needs a connection (or a skipped check) and nothing else running. */
+        val canTestMessage: Boolean
+            get() = connection.connected && !generating && !connecting && !testing
 
         /** Back asks first: a typed key or a changed API, source, type or address would be lost. */
         val asksBeforeLeaving: Boolean get() = keyTyped || hasChanges

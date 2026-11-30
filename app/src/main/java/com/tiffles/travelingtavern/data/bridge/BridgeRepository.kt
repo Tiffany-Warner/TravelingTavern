@@ -98,7 +98,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.LorebookEntries, is BridgeMessage.LorebookResult, is BridgeMessage.TokenCount,
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
-            is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult,
+            is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady -> Unit
         }
@@ -125,6 +125,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.ApiConnection -> "apiConnection connected=$connected bypassed=$bypassed"
         is BridgeMessage.ApiConnectResult -> "apiConnectResult $outcome connected=$connected"
         is BridgeMessage.ApiResult -> "apiResult ok=$ok"
+        is BridgeMessage.ApiModels -> "apiModels ok=$ok (${models.size})"
         else -> this::class.simpleName.orEmpty()
     }
 

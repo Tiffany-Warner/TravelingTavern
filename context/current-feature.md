@@ -10,7 +10,7 @@
 
 1. [x] Live-page checks and read side: every **(verify)** item checked on the test install and recorded in spec Notes; names in `st-selectors.js`; `apiConnection` state message (`bridge.js`, parser, `ApiConnectionRepository` read side); version `0.1.27`
 2. [x] API connections page, setup and Connect: route and Settings row; API / source / type form (key, address, free-text model, "Set up in Advanced"); secure key field and "Key saved"; `connectApi` (15 s wait, 20 s bound); status line incl. Not checked; inline errors; Discard changes; Auto-connect switch
-3. [ ] Model list and Test Message: `requestApiModels`, full-screen searchable list, exact `setModel`; `testMessage` (user tap only, answer never sent to Kotlin); disabled while generating
+3. [x] Model list and Test Message: `requestApiModels`, full-screen searchable list, exact `setModel`; `testMessage` (user tap only, answer never sent to Kotlin); disabled while generating
 4. [ ] Connection profiles: section (hidden without Connection Manager), profile sheet, ⋮ New / Save current settings / Rename / Delete (always confirmed), bridge steps for rename and delete
 5. [ ] Lease and Connect links, device pass: A7 banner "Couldn't connect." with API connections, N3 snackbar action, `session-lease-app-spec.md` A3 / A7; Verify on Device on the test install and emulator (live Connect / Test Message on Horde or a Custom endpoint, the user picks; no OpenRouter key on the test install); history entry
 
@@ -26,5 +26,9 @@
 8. A Connect refused by the session lease shows no inline error; the scrim explains (slice 2)
 9. The status line is SillyTavern's current connection even while the form shows another selection (slice 2)
 10. Known limit for the history entry: a page parked at load sends no `apiConnection`, so the Settings row stays "Checking SillyTavern…" and the page spins until Use here (as Personas); Back always works (slice 2 reviewer)
+11. Model list: its own route and ViewModel; opens only once the list setup is the connected one; exact-value pick (slice 3)
+12. Test Message shares a row with Connect; the cost line names Test Message; each waits for the other (slice 3)
+13. A new inline error scrolls the form to the top (slice 3)
+14. Test Message tests SillyTavern's current connection; a refused model pick shows no error (slice 3 reviewer)
 
 ## History

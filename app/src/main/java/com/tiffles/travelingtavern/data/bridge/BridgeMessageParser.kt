@@ -57,6 +57,7 @@ object BridgeMessageParser {
             "apiConnection" -> decode(obj, BridgeMessage.ApiConnection.serializer())
             "apiConnectResult" -> decode(obj, BridgeMessage.ApiConnectResult.serializer())
             "apiResult" -> decode(obj, BridgeMessage.ApiResult.serializer())
+            "apiModels" -> decode(obj, BridgeMessage.ApiModels.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

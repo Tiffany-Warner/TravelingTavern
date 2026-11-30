@@ -115,3 +115,29 @@ enum class ApiConnectOutcome {
     /** The session lease refused the command (another device holds it): nothing was sent. */
     Refused
 }
+
+/** One model SillyTavern can use: its value ([id]) and the name its list shows. */
+data class ApiModel(val id: String, val name: String)
+
+/** How a model pick ended. */
+enum class ModelPickOutcome {
+    Picked,
+
+    /** SillyTavern didn't take it, or no answer came in time. */
+    Failed,
+
+    /** The session lease refused the command: nothing was sent. */
+    Refused
+}
+
+/** How Test Message ended. */
+enum class TestMessageOutcome {
+    /** The model answered with some text. */
+    Answered,
+
+    /** An error, an empty answer, or no answer in time. */
+    NoAnswer,
+
+    /** The session lease refused the command: nothing was sent. */
+    Refused
+}

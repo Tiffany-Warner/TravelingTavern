@@ -2097,6 +2097,57 @@
         return { outcome: connected ? 'connected' : 'notConnected', connected: connected };
     }
 
+    /** The selected setup's model control, or null when SillyTavern has selected one the app doesn't set up. */
+    function currentModelControl(ctx) {
+        const api = ctx[M.mainApi];
+        let rule = null;
+        if (api === A.chatApi) rule = A.chatSources[(ctx[A.chatSettings] || {})[A.chatSourceField]];
+        else if (api === A.textApi) rule = A.textTypes[(ctx[A.textSettings] || {})[A.textTypeField]];
+        return rule && rule.model ? document.getElementById(rule.model) : null;
+    }
+
+    /** The model list SillyTavern loaded for the selected setup (a select's options), as `{ id, name }`. */
+    function apiModels(ctx) {
+        const control = currentModelControl(ctx);
+        if (!(control instanceof HTMLSelectElement)) return null;
+        const seen = {};
+        return Array.prototype.filter.call(control.options, function (option) {
+            if (!option.value || seen[option.value]) return false;
+            seen[option.value] = true;
+            return true;
+        }).map(function (option) {
+            return { id: option.value, name: (option.textContent || '').trim() || option.value };
+        });
+    }
+
+    /**
+     * Picks [value] through SillyTavern's `/model`, but only when it is exactly one of the current
+     * options: `/model` would otherwise fall back to a case-insensitive or fuzzy match.
+     */
+    async function setApiModel(value) {
+        const ctx = context();
+        const models = ctx ? apiModels(ctx) : null;
+        if (!models || typeof value !== 'string' || !models.some(function (m) { return m.id === value; })) return false;
+        const result = await apiCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
+        return result === value;
+    }
+
+    /** The prompt and length of Test Message (1.11): a short message, as SillyTavern's own test sends "Hi". */
+    const TEST_MESSAGE_PROMPT = 'Hi';
+    const TEST_MESSAGE_LENGTH = 16;
+
+    /**
+     * Test Message (1.11): one short generation through SillyTavern's `generateRaw`, only ever on
+     * the user's tap. True when the model answered with any text. The answer itself is never
+     * posted or logged.
+     */
+    async function testMessage() {
+        const ctx = context();
+        if (!ctx) return false;
+        const answer = await ctx[A.generateRaw]({ prompt: TEST_MESSAGE_PROMPT, responseLength: TEST_MESSAGE_LENGTH });
+        return typeof answer === 'string' && answer.trim().length > 0;
+    }
+
     /** SillyTavern's Auto-connect checkbox, set as a click would (its `input` handler saves settings). */
     function setAutoConnect(enabled) {
         const box = document.querySelector(A.autoConnectCheckbox);
@@ -2114,6 +2165,36 @@
             }, function (e) {
                 postError('connectApi failed: ' + e, 'connectApi');
                 post('apiConnectResult', { requestId: requestId, outcome: 'failed', connected: false });
+            });
+        },
+        /** Answers `apiModels` tagged [requestId]: the selected setup's loaded list, ok false when it has none. */
+        requestApiModels: function (requestId) {
+            let models = null;
+            try {
+                const ctx = context();
+                models = ctx ? apiModels(ctx) : null;
+            } catch (e) {
+                postError('requestApiModels failed: ' + e, 'requestApiModels');
+            }
+            post('apiModels', { requestId: requestId, ok: models !== null, models: models || [] });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok once SillyTavern selected exactly [value]. */
+        setModel: function (requestId, value) {
+            setApiModel(value).then(function (ok) {
+                post('apiResult', { requestId: requestId, ok: ok });
+            }, function (e) {
+                postError('setModel failed: ' + e, 'setModel');
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok when the model answered. */
+        testMessage: function (requestId) {
+            testMessage().then(function (ok) {
+                post('apiResult', { requestId: requestId, ok: ok });
+            }, function () {
+                // SillyTavern's error may quote the provider's answer: only a fixed text is posted.
+                postError('testMessage failed', 'testMessage');
+                post('apiResult', { requestId: requestId, ok: false });
             });
         },
         /** Answers `apiResult` tagged [requestId]: ok once the checkbox was set. */

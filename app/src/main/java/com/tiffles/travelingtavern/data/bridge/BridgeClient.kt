@@ -203,6 +203,20 @@ class BridgeClient @Inject constructor(
     suspend fun connectApi(requestId: String, input: ApiConnectInput) =
         run(BridgeScript.call("connectApi", JsonPrimitive(requestId), input.toJson()))
 
+    /** The selected setup's model list (1.11); answers `apiModels` tagged [requestId]. A read: app-started. */
+    suspend fun requestApiModels(requestId: String) =
+        run(BridgeScript.call("requestApiModels", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Picks model [value], exactly one of the listed ones (1.11); answers `apiResult` tagged [requestId]. */
+    suspend fun setModel(requestId: String, value: String) =
+        run(BridgeScript.call("setModel", JsonPrimitive(requestId), JsonPrimitive(value)))
+
+    /**
+     * Test Message (1.11): one short generation, only ever from the user's tap; answers `apiResult`
+     * tagged [requestId] (ok when the model answered). The answer's text never leaves the page.
+     */
+    suspend fun testMessage(requestId: String) = run(BridgeScript.call("testMessage", JsonPrimitive(requestId)))
+
     /** SillyTavern's Auto-connect setting (1.11); answers `apiResult` tagged [requestId]. */
     suspend fun setAutoConnect(requestId: String, enabled: Boolean) =
         run(BridgeScript.call("setAutoConnect", JsonPrimitive(requestId), JsonPrimitive(enabled)))

@@ -452,9 +452,16 @@
              * Slash command callbacks, called directly (SlashCommandParser.commands[name].callback(args, value)).
              * `api` (value: a CONNECT_API_MAP name; presses SillyTavern's Connect when anything changed),
              * `api-url` (args `api` = a Text Completion type or `custom`, `connect: 'false'`, `quiet`;
-             * returns '' when it refused). Verified in 1.19.1 (`slash-commands.js`).
+             * returns '' when it refused), `model` (args `quiet`; value = an option value; returns the
+             * selected value; falls back to a text, then a fuzzy match, so the bridge checks for an exact
+             * value first). Verified in 1.19.1 (`slash-commands.js`), `model` also live (1.11 Notes).
              */
-            commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url' }),
+            commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url', model: 'model' }),
+            /**
+             * getContext(): SillyTavern's raw generation ({ prompt, responseLength }) for both Chat and
+             * Text Completion; resolves to the reply text or throws. Test Message uses it (1.11).
+             */
+            generateRaw: 'generateRaw',
             /** getContext(): name → { selected (main_api), source?, type?, button? } (`setupConnectAPIMap`). */
             connectApiMap: 'CONNECT_API_MAP',
             connectMapSelected: 'selected',

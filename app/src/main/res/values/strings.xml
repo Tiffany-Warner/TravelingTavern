@@ -371,6 +371,16 @@
     <string name="api_error_check_key">Couldn\'t connect. Check the key and try again.</string>
     <string name="api_error_unreachable">Couldn\'t reach %1$s. Is it running?</string>
     <string name="api_error_key_save">Couldn\'t save the key.</string>
+    <string name="api_test_message">Test Message</string>
+    <string name="api_test_sending">Sending…</string>
+    <string name="api_test_message_note">Test Message sends a short message to the model. Your provider may charge for it.</string>
+    <string name="api_test_answered">The model answered.</string>
+    <string name="api_test_no_answer">No answer from the model. Check the key, address and model.</string>
+    <string name="api_models_title">Model</string>
+    <string name="api_models_search">Search models</string>
+    <string name="api_models_empty">No models found.</string>
+    <string name="api_models_failed">Couldn\'t load the models. Go back and connect again.</string>
+    <string name="api_model_set_failed">Couldn\'t change the model. Try again.</string>
     <string name="api_discard_title">Discard changes?</string>
     <string name="api_discard">Discard</string>
     <string name="api_keep_editing">Keep editing</string>

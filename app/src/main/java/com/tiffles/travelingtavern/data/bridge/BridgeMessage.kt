@@ -239,6 +239,13 @@ sealed interface BridgeMessage {
     @Serializable
     data class ApiConnectResult(val requestId: String, val outcome: String, val connected: Boolean) : BridgeMessage
 
+    /**
+     * The answer to `requestApiModels` (1.11), tagged [requestId]: the model list SillyTavern loaded
+     * for the selected setup. [ok] false when that setup has no list (or none is loaded).
+     */
+    @Serializable
+    data class ApiModels(val requestId: String, val ok: Boolean, val models: List<ApiModelDto> = emptyList()) : BridgeMessage
+
     /** The answer to an API connections command without its own result type (1.11), tagged [requestId]. */
     @Serializable
     data class ApiResult(val requestId: String, val ok: Boolean) : BridgeMessage
@@ -336,6 +343,10 @@ data class ApiSetupDto(
     val modelKind: String = "server",
     val model: String? = null
 )
+
+/** One model option: SillyTavern's value ([id]) and the text its list shows. */
+@Serializable
+data class ApiModelDto(val id: String, val name: String = "")
 
 /** A Connection Manager profile: SillyTavern's [id] and its [name]. */
 @Serializable

@@ -11,6 +11,9 @@ import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiConnection
+import com.tiffles.travelingtavern.domain.model.ApiModel
+import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
+import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import kotlinx.coroutines.flow.Flow
@@ -64,9 +67,38 @@ class ApiConnectionRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun setAutoConnect(enabled: Boolean): Result<Unit> {
-        val answer = (request(ACTION_TIMEOUT_MS) { client.setAutoConnect(it, enabled) } as? BridgeReply.Answered)?.message
-        return if ((answer as? BridgeMessage.ApiResult)?.ok == true) Result.success(Unit) else Result.failure(IllegalStateException("setAutoConnect"))
+    override suspend fun models(): Result<List<ApiModel>> {
+        val answer = (request(ACTION_TIMEOUT_MS) { client.requestApiModels(it) } as? BridgeReply.Answered)?.message
+        val list = (answer as? BridgeMessage.ApiModels)?.takeIf { it.ok } ?: return Result.failure(IllegalStateException("models"))
+        return Result.success(list.models.map { ApiModel(it.id, it.name.ifBlank { it.id }) })
+    }
+
+    override suspend fun setModel(id: String): ModelPickOutcome =
+        when (val reply = request(ACTION_TIMEOUT_MS) { client.setModel(it, id) }) {
+            BridgeReply.TimedOut -> ModelPickOutcome.Failed
+            is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiResult)?.ok) {
+                true -> ModelPickOutcome.Picked
+                false -> ModelPickOutcome.Failed
+                null -> if (reply.message == null) ModelPickOutcome.Refused else ModelPickOutcome.Failed
+            }
+        }
+
+    override suspend fun testMessage(): TestMessageOutcome =
+        when (val reply = request(CONNECT_TIMEOUT_MS) { client.testMessage(it) }) {
+            BridgeReply.TimedOut -> TestMessageOutcome.NoAnswer
+            is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiResult)?.ok) {
+                true -> TestMessageOutcome.Answered
+                false -> TestMessageOutcome.NoAnswer
+                null -> if (reply.message == null) TestMessageOutcome.Refused else TestMessageOutcome.NoAnswer
+            }
+        }
+
+    override suspend fun setAutoConnect(enabled: Boolean): Result<Unit> = okResult(ACTION_TIMEOUT_MS) { client.setAutoConnect(it, enabled) }
+
+    /** A command answered by `apiResult`: success only on `ok`. */
+    private suspend fun okResult(timeoutMs: Long, send: suspend (requestId: String) -> Boolean): Result<Unit> {
+        val answer = (request(timeoutMs, send) as? BridgeReply.Answered)?.message
+        return if ((answer as? BridgeMessage.ApiResult)?.ok == true) Result.success(Unit) else Result.failure(IllegalStateException("apiResult"))
     }
 
     /** Sends a tagged request (once the page is ready); a refusal answers null, no answer in time is [BridgeReply.TimedOut]. */
@@ -83,6 +115,7 @@ class ApiConnectionRepositoryImpl @Inject constructor(
     private fun BridgeMessage.requestId(): String? = when (this) {
         is BridgeMessage.ApiConnectResult -> requestId
         is BridgeMessage.ApiResult -> requestId
+        is BridgeMessage.ApiModels -> requestId
         else -> null
     }
 

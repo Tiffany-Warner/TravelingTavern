@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -24,15 +26,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -61,13 +67,20 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 fun ApiConnectionsScreen(
     onClose: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenModels: () -> Unit,
     viewModel: ApiConnectionsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 ApiConnectionsEvent.Close -> onClose()
+                ApiConnectionsEvent.OpenModels -> onOpenModels()
+                is ApiConnectionsEvent.TestResult -> snackbarHostState.showSnackbar(
+                    resources.getString(if (event.answered) R.string.api_test_answered else R.string.api_test_no_answer)
+                )
             }
         }
     }
@@ -81,6 +94,7 @@ fun ApiConnectionsScreen(
     ApiConnectionsContent(
         uiState = uiState,
         keyField = viewModel.keyField,
+        snackbarHostState = snackbarHostState,
         actions = ApiConnectionsActions(
             onBack = viewModel::back,
             onRetry = viewModel::retry,
@@ -91,6 +105,8 @@ fun ApiConnectionsScreen(
             onModelChange = viewModel::setModel,
             onAutoConnectChange = viewModel::setAutoConnect,
             onConnect = viewModel::connect,
+            onTestMessage = viewModel::testMessage,
+            onOpenModels = viewModel::openModels,
             onDiscard = viewModel::discard,
             onKeepEditing = viewModel::keepEditing
         )
@@ -108,6 +124,8 @@ data class ApiConnectionsActions(
     val onModelChange: (String) -> Unit = {},
     val onAutoConnectChange: (Boolean) -> Unit = {},
     val onConnect: () -> Unit = {},
+    val onTestMessage: () -> Unit = {},
+    val onOpenModels: () -> Unit = {},
     val onDiscard: () -> Unit = {},
     val onKeepEditing: () -> Unit = {}
 )
@@ -118,10 +136,12 @@ fun ApiConnectionsContent(
     uiState: ApiConnectionsUiState,
     keyField: TextFieldState,
     actions: ApiConnectionsActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.api_title)) },
@@ -132,7 +152,7 @@ fun ApiConnectionsContent(
                 }
             )
         },
-        bottomBar = { (uiState as? ApiConnectionsUiState.Content)?.let { ConnectBar(it, actions.onConnect) } }
+        bottomBar = { (uiState as? ApiConnectionsUiState.Content)?.let { ConnectBar(it, actions) } }
     ) { innerPadding ->
         val inner = Modifier.padding(innerPadding)
         when (uiState) {
@@ -161,8 +181,13 @@ private fun ConnectionForm(
     modifier: Modifier = Modifier
 ) {
     val editable = !content.connecting
+    val scroll = rememberScrollState()
+    // The banner sits at the top: bring it into view when an attempt fails while scrolled down.
+    LaunchedEffect(content.error) {
+        if (content.error != null) scroll.animateScrollTo(0)
+    }
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         content.error?.let { ApiErrorBanner(it) }
@@ -229,16 +254,16 @@ private fun SetupFields(
             modifier = Modifier.fillMaxWidth()
         )
     }
-    ModelField(content, setup, editable, actions.onModelChange)
+    ModelField(content, setup, editable, actions)
 }
 
 @Composable
-private fun ModelField(content: ApiConnectionsUiState.Content, setup: ApiSetup, editable: Boolean, onModelChange: (String) -> Unit) {
+private fun ModelField(content: ApiConnectionsUiState.Content, setup: ApiSetup, editable: Boolean, actions: ApiConnectionsActions) {
     val label = stringResource(R.string.api_field_model)
     when (setup.modelKind) {
         ModelKind.Text -> OutlinedTextField(
             value = content.model,
-            onValueChange = onModelChange,
+            onValueChange = actions.onModelChange,
             label = { Text(label) },
             readOnly = !editable,
             singleLine = true,
@@ -250,7 +275,8 @@ private fun ModelField(content: ApiConnectionsUiState.Content, setup: ApiSetup, 
                 content.model.ifBlank { stringResource(R.string.api_model_none) }
             } else {
                 stringResource(R.string.api_model_connect_first)
-            }
+            },
+            onClick = actions.onOpenModels.takeIf { content.canPickModel }
         )
         ModelKind.Server -> ApiValueRow(
             label = label,
@@ -272,17 +298,30 @@ private fun AdvancedNote(name: String) {
     )
 }
 
-/** The status line and the screen's one filled button, riding above the keyboard. */
+/**
+ * The status line, Test Message (tonal) and the screen's one filled button, Connect, riding
+ * above the keyboard. The line under them says Test Message sends a message that may cost.
+ */
 @Composable
-private fun ConnectBar(content: ApiConnectionsUiState.Content, onConnect: () -> Unit) {
+private fun ConnectBar(content: ApiConnectionsUiState.Content, actions: ApiConnectionsActions) {
     Column(
         modifier = Modifier.fillMaxWidth().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ApiStatusLine(status = content.status, model = content.connection.model, connecting = content.connecting)
-        Button(onClick = onConnect, enabled = content.canConnect, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.api_connect))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = actions.onTestMessage, enabled = content.canTestMessage, modifier = Modifier.weight(1f)) {
+                Text(stringResource(if (content.testing) R.string.api_test_sending else R.string.api_test_message))
+            }
+            Button(onClick = actions.onConnect, enabled = content.canConnect, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.api_connect))
+            }
         }
+        Text(
+            text = stringResource(R.string.api_test_message_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

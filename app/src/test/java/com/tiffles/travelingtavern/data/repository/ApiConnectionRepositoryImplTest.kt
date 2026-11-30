@@ -8,7 +8,10 @@ import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
+import com.tiffles.travelingtavern.domain.model.ApiModel
+import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
 import com.tiffles.travelingtavern.domain.model.ApiStatus
+import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -188,5 +191,63 @@ class ApiConnectionRepositoryImplTest {
         val late = async { repository.setAutoConnect(true) }
         advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT_MS + 1)
         assertTrue(late.await().isFailure)
+    }
+
+    @Test
+    fun `models maps the page's list and fails when it has none`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.requestApiModels(any()) } answers {
+            bridge.onRawMessage(
+                """{"v":1,"type":"apiModels","requestId":"${firstArg<String>()}","ok":true,""" +
+                    """"models":[{"id":"vendor/a","name":"Vendor: A"},{"id":"b","name":""}]}"""
+            )
+            true
+        }
+        assertEquals(listOf(ApiModel("vendor/a", "Vendor: A"), ApiModel("b", "b")), repository.models().getOrThrow())
+
+        coEvery { client.requestApiModels(any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiModels","requestId":"${firstArg<String>()}","ok":false}""")
+            true
+        }
+        assertTrue(repository.models().isFailure)
+    }
+
+    @Test
+    fun `setModel maps picked, failed and refused`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.setModel(any(), "a") } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        coEvery { client.setModel(any(), "b") } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":false}""")
+            true
+        }
+
+        assertEquals(ModelPickOutcome.Picked, repository.setModel("a"))
+        assertEquals(ModelPickOutcome.Failed, repository.setModel("b"))
+
+        coEvery { client.setModel(any(), "c") } returns false
+        assertEquals(ModelPickOutcome.Refused, repository.setModel("c"))
+    }
+
+    @Test
+    fun `testMessage maps answered, no answer, refused and timeout`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        listOf(true to TestMessageOutcome.Answered, false to TestMessageOutcome.NoAnswer).forEach { (ok, expected) ->
+            coEvery { client.testMessage(any()) } answers {
+                bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":$ok}""")
+                true
+            }
+            assertEquals(expected, repository.testMessage())
+        }
+
+        coEvery { client.testMessage(any()) } returns false
+        assertEquals(TestMessageOutcome.Refused, repository.testMessage())
+
+        coEvery { client.testMessage(any()) } returns true
+        val late = async { repository.testMessage() }
+        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS + 1)
+        assertEquals(TestMessageOutcome.NoAnswer, late.await())
     }
 }

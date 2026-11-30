@@ -1,9 +1,11 @@
 package com.tiffles.travelingtavern.ui.apiconnections
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -161,6 +164,22 @@ class ApiConnectionsContentTest {
     }
 
     @Test
+    fun aNewErrorScrollsTheBannerIntoView() {
+        var state by mutableStateOf(previewContent())
+        composeRule.setContent {
+            // Short enough that the form must scroll, whatever the device's screen.
+            TravelingTavernTheme {
+                ApiConnectionsContent(state, TextFieldState(), ApiConnectionsActions(), modifier = Modifier.height(SHORT_SCREEN))
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.api_advanced_note)).performScrollTo()
+
+        state = previewContent().copy(error = ApiConnectionsError.CheckKey)
+
+        composeRule.onNodeWithText(string(R.string.api_error_check_key)).assertIsDisplayed()
+    }
+
+    @Test
     fun discardDialogButtons() {
         show(previewContent().copy(showDiscard = true))
 
@@ -172,10 +191,60 @@ class ApiConnectionsContentTest {
     }
 
     @Test
+    fun testMessageEnabledWhileConnectedWithItsCostLine() {
+        var tests = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ApiConnectionsContent(previewContent(), TextFieldState(), ApiConnectionsActions(onTestMessage = { tests++ }))
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.api_test_message_note)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_test_message)).assertIsEnabled().performClick()
+        assertEquals(1, tests)
+    }
+
+    @Test
+    fun testMessageDisabledWhenNotConnectedOrGenerating() {
+        var state by mutableStateOf<ApiConnectionsUiState>(openRouter())
+        composeRule.setContent {
+            TravelingTavernTheme { ApiConnectionsContent(state, TextFieldState(), ApiConnectionsActions()) }
+        }
+        composeRule.onNodeWithText(string(R.string.api_test_message)).assertIsNotEnabled()
+
+        state = previewContent().copy(generating = true)
+        composeRule.onNodeWithText(string(R.string.api_test_message)).assertIsNotEnabled()
+
+        state = previewContent().copy(testing = true)
+        composeRule.onNodeWithText(string(R.string.api_test_sending)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun modelRowOpensTheListOnceConnected() {
+        var opened = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ApiConnectionsContent(
+                    openRouter(connected = true).copy(model = "vendor/model-a"),
+                    TextFieldState(),
+                    ApiConnectionsActions(onOpenModels = { opened++ })
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("vendor/model-a").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun pageErrorShowsTheBannerWithRetry() {
         show(ApiConnectionsUiState.Error(PageError.Unreachable))
 
         composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
         assertEquals(1, retries)
+    }
+
+    private companion object {
+        val SHORT_SCREEN = 420.dp
     }
 }

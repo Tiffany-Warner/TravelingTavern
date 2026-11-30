@@ -46,6 +46,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.tiffles.travelingtavern.ui.advanced.AdvancedScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
+import com.tiffles.travelingtavern.ui.apimodels.ApiModelsScreen
 import com.tiffles.travelingtavern.ui.characters.CharactersScreen
 import com.tiffles.travelingtavern.ui.createcharacter.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
@@ -321,9 +322,11 @@ private fun NavGraphBuilder.fullScreenDestinations(
     coveringComposable(Routes.FullScreen.API_CONNECTIONS) {
         ApiConnectionsScreen(
             onClose = { navController.popBackStack() },
-            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenModels = { navController.navigate(Routes.FullScreen.API_MODELS) }
         )
     }
+    coveringComposable(Routes.FullScreen.API_MODELS) { ApiModelsScreen(onClose = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) {
         CreateCharacterScreen(
             onClose = { navController.popBackStack() },

@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.ApiForm
 import com.tiffles.travelingtavern.domain.model.ApiSetup
 import com.tiffles.travelingtavern.domain.model.ModelKind
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -30,6 +31,8 @@ internal data class ApiLocalState(
     val edits: ApiEdits = ApiEdits(),
     val keyTyped: Boolean = false,
     val connecting: Boolean = false,
+    /** Test Message is waiting for the model's answer. */
+    val testing: Boolean = false,
     /** The Auto-connect switch while its save is on the way; null otherwise. */
     val autoConnectPending: Boolean? = null,
     val error: ApiConnectionsError? = null,
@@ -38,6 +41,12 @@ internal data class ApiLocalState(
 
 sealed interface ApiConnectionsEvent {
     data object Close : ApiConnectionsEvent
+
+    /** Open the model list for SillyTavern's selected setup. */
+    data object OpenModels : ApiConnectionsEvent
+
+    /** Test Message's result for the snackbar: [answered] or not. */
+    data class TestResult(val answered: Boolean) : ApiConnectionsEvent
 }
 
 /**
@@ -98,6 +107,24 @@ class ApiConnectionsViewModel @Inject constructor(
                 clearKey()
             }
             local.update { it.afterConnect(outcome, content, setup) }
+        }
+    }
+
+    /** The model row: opens SillyTavern's list once this setup is connected. */
+    fun openModels() {
+        if (content()?.canPickModel == true) _events.trySend(ApiConnectionsEvent.OpenModels)
+    }
+
+    /** Test Message: one short generation, only from this tap (never retried or sent on its own). */
+    fun testMessage() {
+        if (content()?.canTestMessage != true) return
+        local.update { it.copy(testing = true) }
+        viewModelScope.launch {
+            val outcome = repository.testMessage()
+            local.update { it.copy(testing = false) }
+            if (outcome != TestMessageOutcome.Refused) {
+                _events.send(ApiConnectionsEvent.TestResult(answered = outcome == TestMessageOutcome.Answered))
+            }
         }
     }
 
@@ -208,6 +235,7 @@ private fun content(connection: ApiConnection, generating: Boolean, local: ApiLo
         model = model,
         keyTyped = local.keyTyped,
         connecting = local.connecting,
+        testing = local.testing,
         generating = generating,
         autoConnect = local.autoConnectPending ?: connection.autoConnect,
         error = local.error,
