@@ -1,6 +1,6 @@
 # Phase 1.8b — Settings Tab Redesign (draft)
 
-Status: **building** on `feature/settings-redesign` (slices 1–2 of 4 done: rename and uninstall plumbing; Settings list and footer). Built after 1.10 (Create a character), before 1.11 (API connections).
+Status: **building** on `feature/settings-redesign` (slices 1–3 of 4 done: rename and uninstall plumbing; Settings list and footer; protection page). Next: device pass. Built after 1.10 (Create a character), before 1.11 (API connections).
 Version: `0.1.26` (versionCode 54).
 
 ## Overview
@@ -131,9 +131,11 @@ No change needed. The uninstall is a SillyTavern endpoint call; the lease contra
 
 - Checked in SillyTavern 1.19.1: `POST /api/extensions/delete` takes `extensionName` (sanitized) and `global`; `global` without admin → `403`; missing folder → `404`; else `fs.promises.rm(path, { recursive: true })`, `200` with a text body. Client `deleteExtension()` ignores the answer (see S9)
 - On Windows, `rm` can fail partway (a locked file); the folder may then be half there. SillyTavern skips an extension it can't load, and the app's own lease doesn't depend on it, so this can't lock anyone out; the failure text points to Manage extensions
-- Slice 2: icons are Material Icons Outlined vector drawables (`ic_person_outline`, `ic_dns`, `ic_shield`, `ic_tune`; Apache 2.0, already covered by the licenses screen's Apache entry, "Material Icons"), copied from Android Studio's bundled icon set. The Personas row reads SillyTavern's persona list, which `bridge.js` posts on its own once SillyTavern is ready (no extra request). The protection row's tap does nothing until slice 3 adds the page; until then Install / Update are reachable only from the one-time dialog
+- Slice 2: icons are Material Icons Outlined vector drawables (`ic_person_outline`, `ic_dns`, `ic_shield`, `ic_tune`; Apache 2.0, already covered by the licenses screen's Apache entry, "Material Icons"), copied from Android Studio's bundled icon set. The Personas row reads SillyTavern's persona list, which `bridge.js` posts on its own once SillyTavern is ready (no extra request).
+- Slice 3: the page (`ui/protection/ProtectionScreen.kt`, route `protection`) shows the status (`titleLarge`), then in the secondary color the extension version ("Extension 0.2.0"), what the state means (the existing not installed / update available / app older detail lines) and the untested line; the two explanation paragraphs; the actions in the bottom bar (filled button full width, Uninstall a text button under it). The old Settings card (`ProtectionRow.kt`) became `ui/protection/components/ProtectionStatusSection.kt`. `ExtensionActions` takes an optional uninstall (the one-time dialog has none); `ExtensionDialog.Working` names its call (`ExtensionWork`) so uninstall shows "Uninstalling the extension…". The confirm's Uninstall is an error-colored text button, Cancel a plain one
 - Slice 1: uninstall results are dialogs like install / update ("Extension uninstalled" + "Reload SillyTavern on your other devices to finish."; the `404` text with no title; "Couldn't uninstall" + the failure text). `protection_reload_computer` is now `protection_reload_other_devices`. The install / update failure texts now name no device: "Use Install extension in SillyTavern's Extensions panel with this address:" and "…update it in SillyTavern's Extensions panel (Manage extensions)." (decision 8)
 - Known limit (slice 1): an uninstall that succeeds on the server but answers after 30 s shows the failure text and doesn't mark the one-time prompt shown, so the prompt can come back on a later load if it was never shown before
+- Known limit (slice 3): the call runs in the page's ViewModel. The working dialog blocks Back, but it hides under the parked scrim; if another device takes over mid-uninstall and the page is left, SillyTavern still deletes the folder while the app skips marking the prompt shown and the cache-clearing reload (same effect as the late-answer limit)
 - **(verify)** whether `leaseInfo` is still reported while protection is off on this phone; S7 doesn't depend on it ("Off on this phone" wins)
 
 ## Decisions

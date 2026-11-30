@@ -7,28 +7,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** The extension install / update dialog on view (A8). */
+/** Which extension call is running. */
+enum class ExtensionWork { Install, Update, Uninstall }
+
+/** The extension install / update (A8) or uninstall (1.8b S9) dialog on view. */
 sealed interface ExtensionDialog {
     data object ConfirmInstall : ExtensionDialog
 
     data object ConfirmUpdate : ExtensionDialog
 
+    /** Asked every time, no "don't ask again" (S9). */
+    data object ConfirmUninstall : ExtensionDialog
+
     /** The call is running; the dialog can't be dismissed. */
-    data class Working(val update: Boolean) : ExtensionDialog
+    data class Working(val work: ExtensionWork) : ExtensionDialog
 
     /** How it ended. Never [ExtensionOutcome.Refused]: the pre-check's own handling shows that. */
     data class Done(val outcome: ExtensionOutcome) : ExtensionDialog
 }
 
 /**
- * The install / update flow shared by the Settings tab's Overwrite protection row and the one-time
- * dialog (A8): confirmation → call → result. Each call runs only from a tap, never retried.
- * Main thread.
+ * The install / update / uninstall flow shared by the Overwrite protection page and the one-time
+ * dialog (A8, 1.8b S9): confirmation → call → result. Each call runs only from a tap, never
+ * retried. [uninstall] null: this caller offers no Uninstall (the one-time dialog). Main thread.
  */
 class ExtensionActions(
     private val scope: CoroutineScope,
     private val install: suspend () -> ExtensionOutcome,
-    private val update: suspend () -> ExtensionOutcome
+    private val update: suspend () -> ExtensionOutcome,
+    private val uninstall: (suspend () -> ExtensionOutcome)? = null
 ) {
     private val _dialog = MutableStateFlow<ExtensionDialog?>(null)
     val dialog: StateFlow<ExtensionDialog?> = _dialog.asStateFlow()
@@ -37,20 +44,25 @@ class ExtensionActions(
 
     fun askUpdate() = ask(ExtensionDialog.ConfirmUpdate)
 
+    fun askUninstall() {
+        if (uninstall != null) ask(ExtensionDialog.ConfirmUninstall)
+    }
+
     /** The confirmation's button: runs what it asked about. */
     fun confirm() {
         when (_dialog.value) {
             ExtensionDialog.ConfirmInstall -> runInstall()
             ExtensionDialog.ConfirmUpdate -> runUpdate()
+            ExtensionDialog.ConfirmUninstall -> uninstall?.let { run(ExtensionWork.Uninstall, it) }
             else -> Unit
         }
     }
 
     /** Install without a second confirmation: the one-time dialog already asked. */
-    fun runInstall() = run(isUpdate = false)
+    fun runInstall() = run(ExtensionWork.Install, install)
 
     /** Update without a second confirmation: "Already installed" offers it as its button. */
-    fun runUpdate() = run(isUpdate = true)
+    fun runUpdate() = run(ExtensionWork.Update, update)
 
     /** Closes the dialog, except while the call runs. */
     fun dismiss() {
@@ -61,11 +73,11 @@ class ExtensionActions(
         if (_dialog.value !is ExtensionDialog.Working) _dialog.value = dialog
     }
 
-    private fun run(isUpdate: Boolean) {
+    private fun run(work: ExtensionWork, call: suspend () -> ExtensionOutcome) {
         if (_dialog.value is ExtensionDialog.Working) return
-        _dialog.value = ExtensionDialog.Working(isUpdate)
+        _dialog.value = ExtensionDialog.Working(work)
         scope.launch {
-            val outcome = if (isUpdate) update() else install()
+            val outcome = call()
             _dialog.value = if (outcome == ExtensionOutcome.Refused) null else ExtensionDialog.Done(outcome)
         }
     }

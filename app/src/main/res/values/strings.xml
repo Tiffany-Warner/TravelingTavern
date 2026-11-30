@@ -289,6 +289,8 @@
 
     <!-- Overwrite protection: the TravelingTavern extension (session lease A8) -->
     <string name="protection_title">Overwrite protection</string>
+    <string name="protection_back">Back</string>
+    <string name="protection_cancel">Cancel</string>
     <string name="protection_checking">Checking SillyTavern…</string>
     <string name="protection_not_installed">Not installed</string>
     <string name="protection_not_installed_detail">Without the TravelingTavern extension, SillyTavern on your other devices can overwrite changes made on this phone.</string>
@@ -296,8 +298,12 @@
     <string name="protection_update_available_detail">The TravelingTavern extension on your SillyTavern is older than this app.</string>
     <string name="protection_update_app">Update TravelingTavern</string>
     <string name="protection_update_app_detail">The extension on your SillyTavern is newer than this app.</string>
-    <string name="protection_installed">Installed</string>
     <string name="protection_row_off">Off on this phone</string>
+    <string name="protection_page_off">Off on this phone. Turn it back on from the banner.</string>
+    <string name="protection_page_off_until_restart">Off on this phone until the app restarts.</string>
+    <string name="protection_extension_version">Extension %1$s</string>
+    <string name="protection_explanation_lease">Only one device saves to SillyTavern at a time. When you switch, the other device shows Use here, so an old copy can\'t overwrite newer chats, personas or settings.</string>
+    <string name="protection_explanation_extension">This app has protection built in. Computers and other browsers need the TravelingTavern extension in SillyTavern. Install it once for your SillyTavern user.</string>
     <string name="protection_row_update_available">Update available · extension %1$s</string>
     <string name="protection_on">On</string>
     <string name="protection_on_version">On · extension %1$s</string>
@@ -326,6 +332,10 @@
     <string name="protection_install_failed_text">Couldn\'t install the extension. Use Install extension in SillyTavern\'s Extensions panel with this address:</string>
     <string name="protection_update_failed_title">Couldn\'t update</string>
     <string name="protection_update_failed_text">Couldn\'t update the extension. If it was installed for all users, or extensions are turned off, update it in SillyTavern\'s Extensions panel (Manage extensions).</string>
+    <string name="protection_uninstall">Uninstall</string>
+    <string name="protection_uninstalling">Uninstalling the extension…</string>
+    <string name="protection_confirm_uninstall_title">Uninstall the TravelingTavern extension?</string>
+    <string name="protection_confirm_uninstall_text">Your other devices and browsers will no longer be protected: they can save over newer changes from this phone, and this phone over theirs. Your chats and settings are not touched. SillyTavern on this phone then reloads.</string>
     <string name="protection_uninstalled_title">Extension uninstalled</string>
     <string name="protection_uninstalled_text">Reload SillyTavern on your other devices to finish.</string>
     <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in SillyTavern\'s Manage extensions (Advanced).</string>
