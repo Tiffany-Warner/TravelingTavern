@@ -81,7 +81,8 @@ class SettingsContentTest {
 
     @Test
     fun personasRowIsCheckingUntilTheListArrives() {
-        show(SettingsUiState(defaultPersona = DefaultPersona.Checking, appVersion = VERSION))
+        // Protection known, so only the Personas row says "Checking SillyTavern…".
+        show(SettingsUiState(defaultPersona = DefaultPersona.Checking, protection = known(ExtensionState.Installed), appVersion = VERSION))
 
         composeRule.onNodeWithText(string(R.string.settings_checking)).assertIsDisplayed()
     }
@@ -133,7 +134,13 @@ class SettingsContentTest {
         composeRule.setContent {
             TravelingTavernTheme {
                 SettingsContent(
-                    uiState = SettingsUiState(serverAddress = SERVER, protection = status, appVersion = VERSION),
+                    // Personas known, so only the protection row can say "Checking SillyTavern…".
+                    uiState = SettingsUiState(
+                        defaultPersona = DefaultPersona.None,
+                        serverAddress = SERVER,
+                        protection = status,
+                        appVersion = VERSION
+                    ),
                     onOpenPersonas = {},
                     onOpenServer = {},
                     onOpenProtection = {},
