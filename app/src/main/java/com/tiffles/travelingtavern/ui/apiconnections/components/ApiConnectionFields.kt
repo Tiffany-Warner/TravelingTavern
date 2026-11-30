@@ -22,6 +22,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -95,9 +97,10 @@ fun ApiDropdownField(
 }
 
 /**
- * The API key: never pre-filled, every character masked. Under it, "Key saved" with the active
- * key's label when SillyTavern has one (never its value). [state] belongs to the ViewModel and
- * is not saveable, so a key never outlives the screen.
+ * The API key: never pre-filled, masked unless [visible]. The eye (only while something is typed)
+ * shows or masks what's typed; a saved key is never in the field, so it can never be shown. Under
+ * it, "Key saved" with the active key's label when SillyTavern has one (never its value). [state]
+ * belongs to the ViewModel and is not saveable, so a key never outlives the screen.
  */
 @Composable
 fun ApiKeyField(
@@ -105,6 +108,8 @@ fun ApiKeyField(
     optional: Boolean,
     savedLabel: String?,
     enabled: Boolean,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     OutlinedSecureTextField(
@@ -115,9 +120,23 @@ fun ApiKeyField(
         supportingText = savedLabel?.let { label ->
             { Text(if (label.isBlank()) stringResource(R.string.api_key_saved) else stringResource(R.string.api_key_saved_label, label)) }
         },
-        textObfuscationMode = TextObfuscationMode.Hidden,
+        trailingIcon = if (state.text.isEmpty()) null else {
+            { KeyVisibilityButton(visible = visible, enabled = enabled, onClick = onToggleVisible) }
+        },
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
     )
+}
+
+/** The key field's eye; TalkBack reads "Show key" or "Hide key". */
+@Composable
+private fun KeyVisibilityButton(visible: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(
+            painter = painterResource(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+            contentDescription = stringResource(if (visible) R.string.api_key_hide else R.string.api_key_show)
+        )
+    }
 }
 
 /**
@@ -219,7 +238,8 @@ private fun ApiConnectionFieldsPreview() {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 ApiErrorBanner(ApiConnectionsError.Unreachable("http://192.0.2.1:5001/v1"))
                 ApiDropdownField("API", DropdownChoice("openai", "Chat Completion"), emptyList(), enabled = true, onSelect = {})
-                ApiKeyField(TextFieldState(), optional = false, savedLabel = "home", enabled = true)
+                ApiKeyField(TextFieldState(), optional = false, savedLabel = "home", enabled = true, visible = false, onToggleVisible = {})
+                ApiKeyField(TextFieldState("typed"), optional = true, savedLabel = null, enabled = true, visible = true, onToggleVisible = {})
                 ApiValueRow("Model", "mock-model")
                 ApiSwitchRow("Auto-connect when SillyTavern starts", checked = true, enabled = true, onCheckedChange = {})
                 ApiStatusLine(ApiStatus.NotChecked, "mock-model", connecting = false)

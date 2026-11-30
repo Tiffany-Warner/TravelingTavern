@@ -54,7 +54,7 @@ enum class ApiForm { Chat, Text }
 
 /**
  * One Chat Completion source or Text Completion type, with SillyTavern's saved setup for it.
- * When [setUp] is false the app shows "Set up {name} in Advanced" and the rest is unused.
+ * When [setUp] is false the app shows "Set up {name} in full SillyTavern" and the rest is unused.
  * [keyLabel] is the active key's label ('' when unlabeled), null when no key is saved.
  * [address] is the saved server address ('' when none) and only used when [hasAddress].
  * [model] is the selected (or typed) model, null when none.

@@ -31,6 +31,8 @@ import javax.inject.Inject
 internal data class ApiLocalState(
     val edits: ApiEdits = ApiEdits(),
     val keyTyped: Boolean = false,
+    /** The typed key is shown instead of masked (the eye); only while something is typed. */
+    val keyVisible: Boolean = false,
     val connecting: Boolean = false,
     /** Test Message is waiting for the model's answer. */
     val testing: Boolean = false,
@@ -100,8 +102,15 @@ class ApiConnectionsViewModel @Inject constructor(
 
     fun setModel(value: String) = edit { it.copy(model = value) }
 
-    /** The key field changed: only whether it has text reaches the state. */
-    fun onKeyChanged(typed: Boolean) = local.update { it.copy(keyTyped = typed, error = null) }
+    /** The key field changed: only whether it has text reaches the state. An empty field masks again. */
+    fun onKeyChanged(typed: Boolean) =
+        local.update { it.copy(keyTyped = typed, keyVisible = it.keyVisible && typed, error = null) }
+
+    /** The eye: shows or masks what's typed. Nothing to show without a typed key (a saved key never is). */
+    fun toggleKeyVisible() = local.update { if (it.keyTyped) it.copy(keyVisible = !it.keyVisible) else it }
+
+    /** Masks the key again: the screen left view (another screen, the app in the background). */
+    fun hideKey() = local.update { it.copy(keyVisible = false) }
 
     fun connect() {
         val content = content()?.takeIf { it.canConnect } ?: return
@@ -274,7 +283,7 @@ class ApiConnectionsViewModel @Inject constructor(
 
     private fun clearKey() {
         keyField.clearText()
-        local.update { it.copy(keyTyped = false) }
+        local.update { it.copy(keyTyped = false, keyVisible = false) }
     }
 
     private fun content(): ApiConnectionsUiState.Content? = uiState.value as? ApiConnectionsUiState.Content
@@ -346,6 +355,7 @@ private fun content(connection: ApiConnection, generating: Boolean, local: ApiLo
         address = address,
         model = model,
         keyTyped = local.keyTyped,
+        keyVisible = local.keyVisible,
         connecting = local.connecting,
         testing = local.testing,
         generating = generating,

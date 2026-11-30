@@ -70,9 +70,12 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.9 Personas — a chip in the chat's input bar shows the active persona; tapping it opens a full-screen persona list to switch (picking in a chat locks it to that chat; a chat with no lock uses SillyTavern's Default persona), create, edit and delete personas, and set the default
 - [x] 1.10 Create a character (simple) — the Characters + opens one native screen: picture (optional), name (required), description, first message; saved through the bridge with SillyTavern's own create code, then the new chat opens. Import is later; Phase 3 grows this screen into the full creator (`context/specs/phase1-10-create-character-spec.md`)
 - [x] 1.8b Settings redesign (`0.1.26`) — the Settings tab becomes a short list of large rows (icon, name, one status line): Personas, Server (opens Connect), Overwrite protection (renamed from Desktop protection; its own page with Install, Update and Uninstall), Open full SillyTavern; a quiet footer with licenses, source code and version. 1.11 adds the API connections row (`context/specs/phase1-8b-settings-redesign-spec.md`)
-- [ ] 1.11 API connections (next free `0.1.x` when it starts) — a native screen to choose and connect a model, saved through SillyTavern's own code so the desktop uses the same connection (Settings live in SillyTavern). The extension's automatic Connect press after a takeover (E10) stays through 1.0.0; revisit later (`context/specs/phase1-11-api-connections-spec.md`)
+- [x] 1.11 API connections (`0.1.27`) — a native screen to choose and connect a model, saved through SillyTavern's own code so the desktop uses the same connection (Settings live in SillyTavern). The extension's automatic Connect press after a takeover (E10) stays through 1.0.0; revisit later (`context/specs/phase1-11-api-connections-spec.md`)
 - [ ] **1.0.0 release** — Phase 1 complete and usable day-to-day (`CLAUDE.md` → Versioning): a signed release APK attached to a GitHub Release
-    - Final end-to-end test before it, on a real model: the reply notification (session lease); API connections with the server stopped in the middle of a Connect: an error within the bound and a usable screen (1.11)
+    - Final end-to-end test before it, on a real model:
+        - The reply notification (session lease)
+        - API connections (1.11): the server stopped in the middle of a Connect (an error within the bound and a usable screen); OpenRouter with a real key (key saved, model list, a model pick, a wrong key); Connect with only a saved key (empty key field); one local Text Completion type with a loaded model; the desktop tab after Use here showing the same source, address, model and Connection Manager profiles
+        - On the Pixel 8
 
 ---
 

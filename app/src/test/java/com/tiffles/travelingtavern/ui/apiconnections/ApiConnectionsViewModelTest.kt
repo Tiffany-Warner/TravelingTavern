@@ -215,6 +215,34 @@ class ApiConnectionsViewModelTest {
     }
 
     @Test
+    fun `the eye shows only a typed key and masks it again after Connect, an empty field and leaving view`() = runTest(dispatcher) {
+        val vm = viewModel(connection(source = "openrouter"))
+        vm.toggleKeyVisible()
+        assertFalse(vm.content().keyVisible)
+
+        vm.typeKey("sk-test")
+        assertFalse(vm.content().keyVisible)
+        vm.toggleKeyVisible()
+        assertTrue(vm.content().keyVisible)
+        vm.toggleKeyVisible()
+        assertFalse(vm.content().keyVisible)
+
+        vm.toggleKeyVisible()
+        vm.typeKey("")
+        assertFalse(vm.content().keyVisible)
+
+        vm.typeKey("sk-test")
+        vm.toggleKeyVisible()
+        vm.hideKey()
+        assertFalse(vm.content().keyVisible)
+
+        vm.toggleKeyVisible()
+        vm.connect()
+        runCurrent()
+        assertFalse(vm.content().keyVisible)
+    }
+
+    @Test
     fun `the key is cleared after a failure and after a timeout too`() = runTest(dispatcher) {
         val vm = viewModel(connection(source = "openrouter"))
         listOf(

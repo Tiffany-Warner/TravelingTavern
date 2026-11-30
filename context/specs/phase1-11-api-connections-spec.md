@@ -1,6 +1,6 @@
 # Phase 1.11 — API Connections
 
-Status: **slices done, in review** (`0.1.27`, branch `feature/api-connections`). Slices 1 (live-page checks, read side), 2 (the page, setup and Connect), 3 (model list, Test Message), 4 (connection profiles) and 5 (lease and Connect links, device pass) done.
+Status: **done** (`0.1.27`, branch `feature/api-connections`; waiting for the merge into `dev`). Slices 1 (live-page checks, read side), 2 (the page, setup and Connect), 3 (model list, Test Message), 4 (connection profiles) and 5 (lease and Connect links, device pass) done.
 
 > Comes after 1.8b (Settings redesign): the API connections row goes into the slot 1.8b's spec S1 defines.
 
@@ -37,8 +37,8 @@ The top section of the screen. Shown only when SillyTavern's built-in Connection
 
 Below the profile section, under the heading "Connection".
 
-- **API** dropdown: SillyTavern's APIs (Chat Completion, Text Completion, KoboldAI Classic, NovelAI, AI Horde), names from SillyTavern's own `#main_api` options (verified: Text Completion, Chat Completion, NovelAI, AI Horde, KoboldAI Classic). Chat Completion and Text Completion get the form below. The others show "Set up {API} in Advanced."
-- **Chat Completion Source** dropdown (Chat Completion): SillyTavern's source list. Every source whose setup is a key plus a model list gets the form: the key and model list SillyTavern uses for it come from its own maps (`onConnectButtonClick`'s key per source, `getModelOptions`' model select per source; Notes). **Custom (OpenAI-compatible)** also gets a server address and a free-text model name, and its key is optional (SillyTavern's `keyless`). Sources with other required setup (Azure OpenAI, Google Vertex AI, Cloudflare Workers AI's account ID, Pollinations' endpoint choice; verified, Notes) show "Set up {source} in Advanced." SiliconFlow, MiniMax and Z.AI keep their saved endpoint / region (set in Advanced) and get the form
+- **API** dropdown: SillyTavern's APIs (Chat Completion, Text Completion, KoboldAI Classic, NovelAI, AI Horde), names from SillyTavern's own `#main_api` options (verified: Text Completion, Chat Completion, NovelAI, AI Horde, KoboldAI Classic). Chat Completion and Text Completion get the form below. The others show "Set up {API} in full SillyTavern." with an **Open full SillyTavern** text button, which opens the same screen as the Settings row (user, 2026-11-30)
+- **Chat Completion Source** dropdown (Chat Completion): SillyTavern's source list. Every source whose setup is a key plus a model list gets the form: the key and model list SillyTavern uses for it come from its own maps (`onConnectButtonClick`'s key per source, `getModelOptions`' model select per source; Notes). **Custom (OpenAI-compatible)** also gets a server address and a free-text model name, and its key is optional (SillyTavern's `keyless`). Sources with other required setup (Azure OpenAI, Google Vertex AI, Cloudflare Workers AI's account ID, Pollinations' endpoint choice; verified, Notes) show "Set up {source} in full SillyTavern." with the same button SiliconFlow, MiniMax and Z.AI keep their saved endpoint / region (set in Advanced) and get the form
 - **Text Completion Type** dropdown (Text Completion): SillyTavern's type list. Local servers (`SERVER_INPUTS`: Text Generation WebUI, KoboldCpp, llama.cpp, Ollama, TabbyAPI, vLLM, Aphrodite, Generic, Hugging Face) get a server address; online types (OpenRouter, Featherless, Mancer, TogetherAI, InfermaticAI, DreamGen) get a key; local types also take an optional key, except Ollama (no key field; verified, Notes)
 - **API key**: a password field, never pre-filled. Under it: "Key saved" when SillyTavern has an active key for this source or type (`secret_state`, Notes), with the key's label, never its value or masked value. Empty field + a saved key → Connect uses the saved key. Typing a key adds it as the active key; SillyTavern keeps the old one in its key manager (Notes), so nothing is deleted
 - **Server address**: pre-filled with SillyTavern's saved address for that type. Placeholder `http://192.0.2.1:5001` style (private-data rule)
@@ -52,7 +52,7 @@ Below the profile section, under the heading "Connection".
 - **Auto-connect when SillyTavern starts** switch: SillyTavern's own setting ("Auto-connect to Last Server"), on or off, saved in SillyTavern
 - **Connect**: the screen's one filled button, at the bottom above the keyboard. Enabled when the form is complete (key typed or saved where a key is required; address where one is required), no reply is generating and Test Message isn't running. While it runs: "Connecting…", fields read-only
 - **Test Message**: a tonal button beside Connect, enabled while connected (or "Not checked"), no reply is generating, Connect isn't running and the form has no unsaved change (a typed key, or an API, source, type, address or model SillyTavern doesn't have yet). While there is one, it is disabled and a line says "Connect first to test your changes." (user, 2026-11-29). It tests SillyTavern's current connection, the one the status line names. One line under both buttons: "Test Message sends a short message to the model. Your provider may charge for it." Result as a snackbar: "The model answered." / "No answer from the model. Check the key, address and model." Never sent by the app on its own (generation rule)
-- One line of secondary text at the bottom: "Presets, samplers, templates and prompts are in Advanced."
+- One line of secondary text at the bottom: "Presets, samplers, templates and prompts are in full SillyTavern."
 - Errors: inline banner at the top, inputs kept except the key field (cleared after every attempt):
   - "Couldn't connect. Check the key and try again." (key-only setups)
   - "Couldn't reach {address}. Is it running?" (setups with an address)
@@ -83,6 +83,7 @@ Every command answers with a request ID and goes through `BridgeClient.run()`, s
 - The key goes from the native field straight into the `connectApi` call (JSON-encoded, `BridgeScript`), then the field is cleared. Not in `UiState` after the call, not in `SavedStateHandle` / `rememberSaveable`, not in DataStore, never logged (not even at DEBUG), never in a bridge message back
 - The screen never shows a key's value or SillyTavern's masked value (with `allowKeysExposure` on, SillyTavern sends the whole key: Notes)
 - The field uses the non-deprecated secure text field (review item (c): no `PasswordVisualTransformation`)
+- **Show / hide (user, 2026-11-30):** an eye icon in the field, only while something is typed, shows or masks the typed text (`TextObfuscationMode`); TalkBack reads "Show key" / "Hide key". Masked by default, and masked again after every Connect attempt, when the field is emptied, when the screen leaves view (the model list, the app in the background) and when leaving the page. A saved key is never in the field, so it is never shown
 - Keys are typed by the user. Claude never enters one, in code, tests or on the test install
 
 ### Not while a reply generates
@@ -107,13 +108,13 @@ Connect, Test Message, the model list, the Auto-connect switch and every profile
 
 **Unit**
 
-- `ApiConnectionsViewModel`: Connect enabled only with a complete form and not while generating; outcome → status / inline error; key field cleared after every attempt (success, failure, timeout); key never in `UiState` after Connect; discard dialog only with changes; model list disabled until connected; a model tap calls `setModel`; Test Message enabled only while connected or bypassed and not generating, result snackbar; "Not checked" when `bypassed`; the form per API / source / type (key, address, model kind, "Set up in Advanced")
+- `ApiConnectionsViewModel`: Connect enabled only with a complete form and not while generating; outcome → status / inline error; key field cleared after every attempt (success, failure, timeout); key never in `UiState` after Connect; discard dialog only with changes; model list disabled until connected; a model tap calls `setModel`; Test Message enabled only while connected or bypassed and not generating, result snackbar; "Not checked" when `bypassed`; the form per API / source / type (key, address, model kind, "Set up in full SillyTavern")
 - Profiles: section hidden when unavailable; New / Rename name checks (empty, taken, "<None>"); Delete always goes through the dialog; Save current settings and Delete only with a profile selected
 - `ApiConnectionRepositoryImpl`: request-ID matching, timeouts → failure, pre-check refusal → no call
 - Parser: `apiConnection`, `apiConnectResult` (each outcome), the `{ requestId, ok }` results (ok, failed, missing and unknown fields)
 - `BridgeScriptTest`: a key with quotes, backslashes, newlines, U+2028/2029 encodes safely
 
-**Compose UI** (`ApiConnectionsContent`): each status (incl. Not checked), keyed vs address forms, "Key saved" line, "Set up in Advanced", Connect / Test Message enabled and disabled, each inline error, profile section shown / hidden, delete dialog, discard dialog.
+**Compose UI** (`ApiConnectionsContent`): each status (incl. Not checked), keyed vs address forms, "Key saved" line, "Set up in full SillyTavern", Connect / Test Message enabled and disabled, each inline error, profile section shown / hidden, delete dialog, discard dialog.
 
 ## Verify on Device
 
@@ -128,7 +129,7 @@ On the **test install** only; any real key is added by the user:
 - Auto-connect on → takeover reload → connected without any press; off → A7 banner, Connect, then a failed Connect shows API connections
 - Custom with the endpoint stopped (SillyTavern counts it as bypassed): "Not checked", never "Connected"; Test Message → the failure snackbar
 - Disabled while a reply generates; parked → refused with the scrim
-- Server down mid-Connect → error within the bound, screen usable (unverified in slice 5: moved to the final end-to-end test before 1.0.0, project-schema.md)
+- Server down mid-Connect → error within the bound, screen usable (unverified in slice 5: moved to the final end-to-end test before 1.0.0, project-schema.md, with the other items under Device pass → Not verified)
 
 ## Notes
 
@@ -190,7 +191,7 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 - **Custom:** address and model, Connect → "Connected · mock-model"; Test Message → "The model answered."; the answer text never reached logcat
 - **Key never in logcat:** the user typed a made-up key and tapped Connect; "Key saved" showed, the field cleared, and a fragment of the key matched nothing in logcat in any case (the whole log since the emulator booted). The dummy keys were then deleted from the test install's key manager
 - **Not while a reply generates:** with a mock reply running (sent from the chat by a tap), Connect, Test Message, the Profile row and its ⋮ and the Auto-connect switch were disabled, Back enabled; all came back when the reply ended
-- **Horde:** "Set up AI Horde in Advanced."; switching back left Custom's address and model as they were
+- **Horde:** "Set up AI Horde in Advanced." (the wording then, now "…in full SillyTavern."); switching back left Custom's address and model as they were
 - **N3:** the "Not connected to a model" snackbar's API connections opened this screen, with no send
 - **A7:** after a takeover (the emulator's Chrome claimed the session, then Use here in the app) with Auto-connect off, the banner showed; a Connect against the stopped mock gave "Couldn't connect." with API connections, which opened this screen. With Auto-connect on, the takeover reload came back connected with no press from the lease
 - **Mock stopped:** "Not checked" with the hint, never "Connected"; Test Message → "No answer from the model. Check the key, address and model."
@@ -213,7 +214,7 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 1. No OpenRouter key on the test install: live Connect and Test Message checks use Horde or a Custom endpoint, picked at slice 5; the "key never in logcat" check uses whichever key the user enters (user, 2026-11-29)
 2. Text Generation WebUI and Generic get the free-text model, as Custom does (their model controls are text inputs). Only KoboldCpp and Hugging Face show the server's loaded model; llama.cpp has a list (slice 1, live page)
 3. Custom's key is optional (`keyless`). Custom has no Bypass checkbox, so a failed check shows "Not checked"; detected with SillyTavern's own `translate('Status check bypassed')` (slice 1)
-4. "Set up in Advanced": Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations. SiliconFlow, MiniMax and Z.AI get the form and keep their saved endpoint (slice 1)
+4. "Set up in full SillyTavern": Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations. SiliconFlow, MiniMax and Z.AI get the form and keep their saved endpoint (slice 1)
 5. `apiConnection` sends `chatSource` / `textType` (`type` is the message's own field) and each option's setup, so the app keeps no per-source table (slice 1)
 6. "Not checked" shows the hint "Use Test Message to check it works." (user, 2026-11-29)
 7. Connect waits for SillyTavern's check to finish (its Connect button's loading class), not for the first status change (slice 2, Bridge step 5)
@@ -228,6 +229,8 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 16. Picking a profile drops the form's unsaved edits: the form follows what SillyTavern applied. A profile action the lease refuses closes its dialog without an error (as decision 8); a failed one shows "Couldn't update the profile." (slice 4)
 17. The profile row, its sheet, ⋮ and the delete dialog's Delete button (never its Cancel: the dialog can always be closed) wait while a reply generates, Connect or Test Message runs, or another profile action runs; Connect, Test Message, the model list and the form's fields wait for a running profile action. Picking a profile clears a typed key, so it can never be saved to the applied profile's source (slice 4, reviewer)
 18. New profile and Save current settings are disabled while the form has unsaved changes (they would save SillyTavern's older settings); the "Connect first…" line also shows when profiles are available, connected or not: "…to test your changes." while connected, "…to use your changes." while not (user, 2026-11-29). Rename and Delete stay available (user, 2026-11-29, slice 4 reviewer question)
+19. The user-facing name of the full SillyTavern page is "full SillyTavern", never "Advanced" (no screen or row is called Advanced any more): "Set up {name} in full SillyTavern." gets an **Open full SillyTavern** button to the same screen as the Settings row; the other app texts that said "in Advanced" changed with it (user, 2026-11-30, before merge)
+20. The Settings tab's bottom-bar icon is the Material Symbols gear ("settings": outlined when unselected, filled when selected), replacing the person icon left from "Me" (user, 2026-11-30, before merge)
 
 ## References
 

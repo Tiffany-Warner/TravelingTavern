@@ -32,7 +32,7 @@ internal fun BridgeMessage.ApiConnection.toDomain(): ApiConnection {
     )
 }
 
-/** An unknown key rule or model kind (a newer bridge) makes the option "Set up in Advanced". */
+/** An unknown key rule or model kind (a newer bridge) makes the option "Set up in full SillyTavern". */
 private fun ApiSetupDto.toDomain(): ApiSetup {
     val keyRule = keyRule(key)
     val kind = modelKind(modelKind)

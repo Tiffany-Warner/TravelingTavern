@@ -44,7 +44,8 @@ sealed interface ApiConnectionsUiState {
     /**
      * The form over SillyTavern's [connection]. [api] and [setup] are what the form has selected
      * ([setup] null when the API isn't one the app sets up); [address] and [model] the form's
-     * values. [keyTyped]: the key field has text (its value never enters the UI state).
+     * values. [keyTyped]: the key field has text (its value never enters the UI state);
+     * [keyVisible]: that text is shown rather than masked.
      */
     data class Content(
         val connection: ApiConnection,
@@ -54,6 +55,7 @@ sealed interface ApiConnectionsUiState {
         val address: String,
         val model: String,
         val keyTyped: Boolean = false,
+        val keyVisible: Boolean = false,
         val connecting: Boolean = false,
         val testing: Boolean = false,
         val generating: Boolean = false,
@@ -72,7 +74,7 @@ sealed interface ApiConnectionsUiState {
         /** The form's API is Chat Completion (sources) rather than Text Completion (types). */
         val isChat: Boolean get() = api?.form == ApiForm.Chat
 
-        /** The selected source or type has the app's form (else "Set up {name} in Advanced"). */
+        /** The selected source or type has the app's form (else "Set up {name} in full SillyTavern"). */
         val hasForm: Boolean get() = api?.setUp == true && setup?.setUp == true
 
         val status: ApiStatus get() = connection.status

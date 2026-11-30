@@ -44,6 +44,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.ApiChoice
@@ -73,6 +75,7 @@ fun ApiConnectionsScreen(
     onClose: () -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenModels: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     viewModel: ApiConnectionsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,6 +99,8 @@ fun ApiConnectionsScreen(
     LaunchedEffect(viewModel.keyField) {
         snapshotFlow { viewModel.keyField.text.isNotEmpty() }.collect(viewModel::onKeyChanged)
     }
+    // A shown key is masked again whenever the screen leaves view (model list, background).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.hideKey() }
     // The system Back goes the same way as the top bar's: it asks first when something would be lost.
     BackHandler(onBack = viewModel::back)
 
@@ -107,12 +112,14 @@ fun ApiConnectionsScreen(
             onBack = viewModel::back,
             onRetry = viewModel::retry,
             onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             onSelectApi = viewModel::selectApi,
             onSelectChoice = viewModel::selectChoice,
             onAddressChange = viewModel::setAddress,
             onModelChange = viewModel::setModel,
             onAutoConnectChange = viewModel::setAutoConnect,
             onConnect = viewModel::connect,
+            onToggleKeyVisible = viewModel::toggleKeyVisible,
             onTestMessage = viewModel::testMessage,
             onOpenModels = viewModel::openModels,
             profile = ProfileActions(
@@ -140,12 +147,14 @@ data class ApiConnectionsActions(
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenServerSettings: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {},
     val onSelectApi: (String) -> Unit = {},
     val onSelectChoice: (String) -> Unit = {},
     val onAddressChange: (String) -> Unit = {},
     val onModelChange: (String) -> Unit = {},
     val onAutoConnectChange: (Boolean) -> Unit = {},
     val onConnect: () -> Unit = {},
+    val onToggleKeyVisible: () -> Unit = {},
     val onTestMessage: () -> Unit = {},
     val onOpenModels: () -> Unit = {},
     val profile: ProfileActions = ProfileActions(),
@@ -284,14 +293,14 @@ private fun ConnectionForm(
             onCheckedChange = actions.onAutoConnectChange
         )
         Text(
-            text = stringResource(R.string.api_advanced_note),
+            text = stringResource(R.string.api_full_note),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
-/** The source or type dropdown and its form, or "Set up {name} in Advanced". */
+/** The source or type dropdown and its form, or "Set up {name} in full SillyTavern". */
 @Composable
 private fun SetupFields(
     content: ApiConnectionsUiState.Content,
@@ -301,7 +310,7 @@ private fun SetupFields(
 ) {
     val api = content.api
     if (api == null || !api.setUp) {
-        AdvancedNote(api?.name.orEmpty())
+        FullSillyTavernNote(api?.name.orEmpty(), actions.onOpenFullSillyTavern)
         return
     }
     ApiDropdownField(
@@ -313,11 +322,18 @@ private fun SetupFields(
     )
     val setup = content.setup ?: return
     if (!setup.setUp) {
-        AdvancedNote(setup.name)
+        FullSillyTavernNote(setup.name, actions.onOpenFullSillyTavern)
         return
     }
     if (setup.key != KeyRule.None) {
-        ApiKeyField(state = keyField, optional = setup.key == KeyRule.Optional, savedLabel = setup.keyLabel, enabled = editable)
+        ApiKeyField(
+            state = keyField,
+            optional = setup.key == KeyRule.Optional,
+            savedLabel = setup.keyLabel,
+            enabled = editable,
+            visible = content.keyVisible,
+            onToggleVisible = actions.onToggleKeyVisible
+        )
     }
     if (setup.hasAddress) {
         OutlinedTextField(
@@ -367,12 +383,16 @@ private fun ModelField(content: ApiConnectionsUiState.Content, setup: ApiSetup, 
 }
 
 @Composable
-private fun AdvancedNote(name: String) {
-    Text(
-        text = stringResource(R.string.api_set_up_in_advanced, name),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+private fun FullSillyTavernNote(name: String, onOpenFullSillyTavern: () -> Unit) {
+    Column {
+        Text(
+            text = stringResource(R.string.api_set_up_in_full, name),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        // A text button: Connect stays the screen's one filled button.
+        TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.api_open_full)) }
+    }
 }
 
 /**

@@ -169,7 +169,7 @@
     <string name="lorebook_delete">Delete lorebook</string>
     <string name="lorebook_delete_title">Delete %1$s?</string>
     <string name="lorebook_delete_message">This can\'t be undone.</string>
-    <string name="lorebook_delete_linked">%1$s will keep a link to this name. Clear it in Advanced if you plan to reuse the name.</string>
+    <string name="lorebook_delete_linked">%1$s will keep a link to this name. Clear it in full SillyTavern if you plan to reuse the name.</string>
     <string name="lorebook_delete_action">Delete</string>
     <string name="lorebook_cancel">Cancel</string>
     <string name="lorebook_no_entries">No entries yet.</string>
@@ -197,7 +197,7 @@
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_not_found">This entry no longer exists.</string>
-    <string name="entry_more_settings">Position, order, depth and other settings stay as they are. Change them in Advanced.</string>
+    <string name="entry_more_settings">Position, order, depth and other settings stay as they are. Change them in full SillyTavern.</string>
 
     <string name="personas_title">Personas</string>
     <string name="personas_close">Close</string>
@@ -230,7 +230,7 @@
     <string name="persona_load_failed">Couldn\'t load this persona.</string>
     <string name="persona_retry">Retry</string>
     <string name="persona_picture_unreadable">Couldn\'t read that picture. Try another one.</string>
-    <string name="persona_more_settings">Description position, depth, persona lorebook and connections stay as they are. Change them in Advanced.</string>
+    <string name="persona_more_settings">Description position, depth, persona lorebook and connections stay as they are. Change them in full SillyTavern.</string>
 
     <!-- Session lease: parked state (A3) and the unprotected banner (A2) -->
     <string name="lease_in_use_title">In use on another device</string>
@@ -339,9 +339,9 @@
     <string name="protection_confirm_uninstall_text">Your other devices and browsers will no longer be protected: they can save over newer changes from this phone, and this phone over theirs. Your chats and settings are not touched. SillyTavern on this phone then reloads.</string>
     <string name="protection_uninstalled_title">Extension uninstalled</string>
     <string name="protection_uninstalled_text">Reload SillyTavern on your other devices to finish.</string>
-    <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in SillyTavern\'s Manage extensions (Advanced).</string>
+    <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in Manage extensions in full SillyTavern.</string>
     <string name="protection_uninstall_failed_title">Couldn\'t uninstall</string>
-    <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in SillyTavern\'s Manage extensions (Advanced): delete TravelingTavern.</string>
+    <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in Manage extensions in full SillyTavern: delete TravelingTavern.</string>
     <!-- API connections (1.11) -->
     <string name="api_title">API connections</string>
     <string name="api_status_connected">Connected</string>
@@ -355,11 +355,14 @@
     <string name="api_field_api">API</string>
     <string name="api_field_source">Chat Completion Source</string>
     <string name="api_field_type">Text Completion Type</string>
-    <string name="api_set_up_in_advanced">Set up %1$s in Advanced.</string>
+    <string name="api_set_up_in_full">Set up %1$s in full SillyTavern.</string>
+    <string name="api_open_full">Open full SillyTavern</string>
     <string name="api_field_key">API key</string>
     <string name="api_field_key_optional">API key (optional)</string>
     <string name="api_key_saved">Key saved</string>
     <string name="api_key_saved_label">Key saved: %1$s</string>
+    <string name="api_key_show">Show key</string>
+    <string name="api_key_hide">Hide key</string>
     <string name="api_field_address">Server address</string>
     <string name="api_address_placeholder">http://192.0.2.1:5001</string>
     <string name="api_field_model">Model</string>
@@ -368,7 +371,7 @@
     <string name="api_model_server_connect_first">Connect to see the loaded model</string>
     <string name="api_auto_connect">Auto-connect when SillyTavern starts</string>
     <string name="api_connect">Connect</string>
-    <string name="api_advanced_note">Presets, samplers, templates and prompts are in Advanced.</string>
+    <string name="api_full_note">Presets, samplers, templates and prompts are in full SillyTavern.</string>
     <string name="api_error_check_key">Couldn\'t connect. Check the key and try again.</string>
     <string name="api_error_unreachable">Couldn\'t reach %1$s. Is it running?</string>
     <string name="api_error_key_save">Couldn\'t save the key.</string>

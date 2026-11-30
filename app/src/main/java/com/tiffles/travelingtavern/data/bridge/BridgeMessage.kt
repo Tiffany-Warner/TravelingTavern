@@ -334,7 +334,7 @@ data class ApiChoiceDto(val id: String, val name: String = "", val setUp: Boolea
  * One Chat Completion source or Text Completion type. Only [id] and [setUp] are sent for one
  * the app doesn't set up. [key] is `required` / `optional` / `none`; [keyLabel] the active key's
  * label ('' when unlabeled), null when none is saved; [modelKind] is `list` / `text` / `server`.
- * Unknown [key] or [modelKind] values are kept here and make the option "Set up in Advanced".
+ * Unknown [key] or [modelKind] values are kept here and make the option "Set up in full SillyTavern".
  */
 @Serializable
 data class ApiSetupDto(

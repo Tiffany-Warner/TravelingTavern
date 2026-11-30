@@ -6,10 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,7 +30,7 @@ import org.junit.runner.RunWith
 
 /**
  * API connections in stateless content (1.11): each status, the keyed and address forms, the
- * saved-key line, "Set up in Advanced", Connect enabled and disabled, each inline error and the
+ * saved-key line, "Set up in full SillyTavern" with its button, Connect enabled and disabled, each inline error and the
  * discard dialog.
  */
 @RunWith(AndroidJUnit4::class)
@@ -42,16 +46,20 @@ class ApiConnectionsContentTest {
     private var discards = 0
     private var keepEditing = 0
     private var retries = 0
+    private var keyToggles = 0
+    private var fullOpens = 0
 
-    private fun show(state: ApiConnectionsUiState) {
+    private fun show(state: ApiConnectionsUiState, keyField: TextFieldState = TextFieldState()) {
         composeRule.setContent {
             TravelingTavernTheme {
                 ApiConnectionsContent(
                     uiState = state,
-                    keyField = TextFieldState(),
+                    keyField = keyField,
                     actions = ApiConnectionsActions(
                         onRetry = { retries++ },
                         onConnect = { connects++ },
+                        onToggleKeyVisible = { keyToggles++ },
+                        onOpenFullSillyTavern = { fullOpens++ },
                         onDiscard = { discards++ },
                         onKeepEditing = { keepEditing++ }
                     )
@@ -113,20 +121,53 @@ class ApiConnectionsContentTest {
     }
 
     @Test
-    fun sourceWithOtherSetupSaysSetUpInAdvanced() {
-        val content = previewContent()
-        show(content.copy(setup = content.connection.chatSources.first { it.id == "azure_openai" }))
+    fun keyEyeOnlyWithATypedKey() {
+        show(openRouter())
 
-        composeRule.onNodeWithText(string(R.string.api_set_up_in_advanced, "Azure OpenAI")).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_connect)).assertIsNotEnabled()
+        // A saved key only: no eye, so there is nothing to show.
+        composeRule.onNodeWithContentDescription(string(R.string.api_key_show)).assertDoesNotExist()
     }
 
     @Test
-    fun apiWithoutAFormSaysSetUpInAdvanced() {
+    fun keyEyeMasksByDefaultAndOffersShow() {
+        show(openRouter().copy(keyTyped = true), TextFieldState(TYPED_KEY))
+
+        // The semantics tree holds the field's text and the password flag in both modes, so the
+        // mask itself is checked on the device; here: the eye, its label and its tap.
+        composeRule.onNodeWithText(TYPED_KEY).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        composeRule.onNodeWithContentDescription(string(R.string.api_key_hide)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.api_key_show)).performClick()
+        assertEquals(1, keyToggles)
+    }
+
+    @Test
+    fun keyEyeWhenVisibleOffersHide() {
+        show(openRouter().copy(keyTyped = true, keyVisible = true), TextFieldState(TYPED_KEY))
+
+        composeRule.onNodeWithContentDescription(string(R.string.api_key_show)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.api_key_hide)).performClick()
+        assertEquals(1, keyToggles)
+    }
+
+    @Test
+    fun sourceWithOtherSetupSaysSetUpInFullSillyTavernAndOpensIt() {
+        val content = previewContent()
+        show(content.copy(setup = content.connection.chatSources.first { it.id == "azure_openai" }))
+
+        composeRule.onNodeWithText(string(R.string.api_set_up_in_full, "Azure OpenAI")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_connect)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.api_open_full)).performClick()
+        assertEquals(1, fullOpens)
+    }
+
+    @Test
+    fun apiWithoutAFormSaysSetUpInFullSillyTavernAndOpensIt() {
         val content = previewContent()
         show(content.copy(api = content.connection.apis.first { it.id == "koboldhorde" }))
 
-        composeRule.onNodeWithText(string(R.string.api_set_up_in_advanced, "AI Horde")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_set_up_in_full, "AI Horde")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_open_full)).performClick()
+        assertEquals(1, fullOpens)
     }
 
     @Test
@@ -172,7 +213,7 @@ class ApiConnectionsContentTest {
                 ApiConnectionsContent(state, TextFieldState(), ApiConnectionsActions(), modifier = Modifier.height(SHORT_SCREEN))
             }
         }
-        composeRule.onNodeWithText(string(R.string.api_advanced_note)).performScrollTo()
+        composeRule.onNodeWithText(string(R.string.api_full_note)).performScrollTo()
 
         state = previewContent().copy(error = ApiConnectionsError.CheckKey)
 
@@ -246,5 +287,8 @@ class ApiConnectionsContentTest {
 
     private companion object {
         val SHORT_SCREEN = 420.dp
+
+        /** Not a key: a placeholder that only has to be findable as text. */
+        const val TYPED_KEY = "typed-placeholder"
     }
 }

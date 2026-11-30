@@ -324,7 +324,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
         ApiConnectionsScreen(
             onClose = { navController.popBackStack() },
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
-            onOpenModels = { navController.navigate(Routes.FullScreen.API_MODELS) }
+            onOpenModels = { navController.navigate(Routes.FullScreen.API_MODELS) },
+            // The same screen as Settings' Open full SillyTavern row.
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.ADVANCED) }
         )
     }
     coveringComposable(Routes.FullScreen.API_MODELS) { ApiModelsScreen(onClose = { navController.popBackStack() }) }
