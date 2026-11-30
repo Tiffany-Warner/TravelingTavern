@@ -25,15 +25,16 @@ import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
+import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.settings.components.SettingsFooter
+import com.tiffles.travelingtavern.ui.settings.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Settings tab (1.8b): one list of large rows, each opening its own page, and a quiet footer.
- * The tab's label lives only in `R.string.tab_settings`. API connections (1.11) sits between
- * Personas and Server (S2).
+ * The Settings tab (1.8b): large rows in three groups (You, Connection, SillyTavern; S1), each
+ * opening its own page, and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
  */
 @Composable
 fun SettingsScreen(
@@ -61,7 +62,7 @@ fun SettingsScreen(
     )
 }
 
-/** Stateless: the Settings rows (S1) and the footer (S4). */
+/** Stateless: the grouped Settings rows (S1, S15) and the footer (S4). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
@@ -86,36 +87,9 @@ fun SettingsContent(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
-            SettingsRow(
-                icon = R.drawable.ic_person_outline,
-                title = stringResource(R.string.settings_personas),
-                status = personaStatus(uiState.defaultPersona),
-                onClick = onOpenPersonas
-            )
-            SettingsRow(
-                icon = R.drawable.ic_cable,
-                title = stringResource(R.string.api_title),
-                status = apiStatus(uiState.apiConnection),
-                onClick = onOpenApiConnections
-            )
-            SettingsRow(
-                icon = R.drawable.ic_dns,
-                title = stringResource(R.string.settings_server),
-                status = serverStatus(uiState.serverAddress, uiState.hasLogin),
-                onClick = onOpenServer
-            )
-            SettingsRow(
-                icon = R.drawable.ic_shield,
-                title = stringResource(R.string.protection_title),
-                status = protectionRowStatus(uiState.protection),
-                onClick = onOpenProtection
-            )
-            SettingsRow(
-                icon = R.drawable.ic_tune,
-                title = stringResource(R.string.settings_open_full),
-                status = stringResource(R.string.settings_open_full_detail),
-                onClick = onOpenAdvanced
-            )
+            YouGroup(uiState, onOpenPersonas)
+            ConnectionGroup(uiState, onOpenApiConnections, onOpenServer)
+            SillyTavernGroup(uiState, onOpenProtection, onOpenAdvanced)
             SettingsFooter(
                 appVersion = uiState.appVersion,
                 onOpenLicenses = onOpenLicenses,
@@ -124,6 +98,56 @@ fun SettingsContent(
             )
         }
     }
+}
+
+/** You (S1): Personas. The first group, so no space above its header. */
+@Composable
+private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_you), first = true)
+    SettingsRow(
+        icon = R.drawable.ic_person_outline,
+        title = stringResource(R.string.settings_personas),
+        status = personaStatus(uiState.defaultPersona),
+        onClick = onOpenPersonas
+    )
+}
+
+/** Connection (S1): API connections (with its status icon, S15) and Server. */
+@Composable
+private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -> Unit, onOpenServer: () -> Unit) {
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_connection))
+    SettingsRow(
+        icon = R.drawable.ic_cable,
+        title = stringResource(R.string.api_title),
+        status = apiStatus(uiState.apiConnection),
+        onClick = onOpenApiConnections,
+        statusIcon = apiIcon(uiState.apiConnection)
+    )
+    SettingsRow(
+        icon = R.drawable.ic_dns,
+        title = stringResource(R.string.settings_server),
+        status = serverStatus(uiState.serverAddress, uiState.hasLogin),
+        onClick = onOpenServer
+    )
+}
+
+/** SillyTavern (S1): Overwrite protection (with its status icon, S15) and the escape hatch last. */
+@Composable
+private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> Unit, onOpenAdvanced: () -> Unit) {
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_sillytavern))
+    SettingsRow(
+        icon = R.drawable.ic_shield,
+        title = stringResource(R.string.protection_title),
+        status = protectionRowStatus(uiState.protection),
+        onClick = onOpenProtection,
+        statusIcon = protectionIcon(uiState.protection)
+    )
+    SettingsRow(
+        icon = R.drawable.ic_tune,
+        title = stringResource(R.string.settings_open_full),
+        status = stringResource(R.string.settings_open_full_detail),
+        onClick = onOpenAdvanced
+    )
 }
 
 /** "Connected · {model}" / "Not checked · {model}" / "Not connected"; "Checking SillyTavern…" until it reports. */
@@ -178,17 +202,39 @@ private fun knownRowStatus(protection: Protection): String {
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun SettingsContentPreview() {
+private fun SettingsContentOkPreview() {
+    SettingsPreview(
+        apiConnection = ApiRowStatus(previewConnection()),
+        protection = ProtectionStatus.Known(
+            Protection(ExtensionState.Installed, extensionVersion = "0.2.0", untestedServer = false, stVersion = "1.19.1")
+        )
+    )
+}
+
+/** Off (API not connected, protection off on this phone) and Problem (extension not installed) are two rows. */
+@Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SettingsContentOffAndProblemPreview() {
+    SettingsPreview(
+        apiConnection = ApiRowStatus(previewConnection(connected = false)),
+        protection = ProtectionStatus.Known(
+            Protection(ExtensionState.NotInstalled, extensionVersion = null, untestedServer = false, stVersion = "1.19.1")
+        )
+    )
+}
+
+@Composable
+private fun SettingsPreview(apiConnection: ApiRowStatus, protection: ProtectionStatus) {
     TravelingTavernTheme {
         SettingsContent(
             uiState = SettingsUiState(
                 defaultPersona = DefaultPersona.Named("Sam"),
+                apiConnection = apiConnection,
                 serverAddress = "192.0.2.1:8000",
                 hasLogin = true,
-                protection = ProtectionStatus.Known(
-                    Protection(ExtensionState.Installed, extensionVersion = "0.2.0", untestedServer = false, stVersion = "1.19.1")
-                ),
-                appVersion = "0.1.26"
+                protection = protection,
+                appVersion = "0.1.28"
             ),
             onOpenPersonas = {},
             onOpenApiConnections = {},

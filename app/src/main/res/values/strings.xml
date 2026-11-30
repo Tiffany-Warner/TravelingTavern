@@ -34,6 +34,9 @@
     <string name="advanced_banner">Changes here save to your SillyTavern, same as on desktop</string>
     <string name="advanced_banner_dismiss">Dismiss</string>
 
+    <string name="settings_group_you">You</string>
+    <string name="settings_group_connection">Connection</string>
+    <string name="settings_group_sillytavern">SillyTavern</string>
     <string name="settings_personas">Personas</string>
     <string name="settings_personas_default">Default: %1$s</string>
     <string name="settings_personas_no_default">No default persona</string>

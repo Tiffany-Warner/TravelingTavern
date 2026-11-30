@@ -43,3 +43,8 @@ val OutlineVariantDark = Color(0xFF333333)
 // Text on the dark scrim over a character portrait — the image is the same in both themes,
 // so this is too.
 val OnImageScrim = Color(0xFFFFFFFF)
+
+// Status "ok" (a Settings row's green check): green for status only, never decoration.
+// Contrast against the surface: light 5.1:1 on #FFFFFF, dark 9.5:1 on #0F0F0F (3:1 needed).
+val StatusOkLight = Color(0xFF2E7D32)
+val StatusOkDark = Color(0xFF81C784)

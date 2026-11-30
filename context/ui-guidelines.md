@@ -18,7 +18,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - Dark theme (default): near-black background, slightly lighter surfaces for cards and sheets, high-contrast white text, muted gray secondary text
 - Light theme: off-white background, white surfaces, near-black text
 - Accent: warm amber (one tone, plus its container variant for selected states)
-- Status colors (error, warning) only for actual status — never decoration
+- Status colors (ok, error, warning) only for actual status — never decoration
 - No gradients, glows, particles, or colored card borders
 - Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Settings, a later nice-to-have (`project-schema.md` → Later)
 
@@ -45,6 +45,8 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 ## Common Patterns
 
 - **Lists:** avatar (48dp, round) + name + one line of secondary text + trailing timestamp or dot. No dividers; spacing separates rows
+- **Settings groups:** a short header (`labelLarge`, secondary color, a TalkBack heading) above each group of rows; no dividers, no cards
+- **Status icons** (a trailing 20dp icon on a Settings row): a different shape per state (check, bar, exclamation) so color is never the only signal; Ok uses the theme's `statusOk` green, Off the secondary color, Problem `error`. Red only for something the user has to fix
 - **Grids:** portrait cards (2 columns, 3:4 ratio), name over a subtle bottom scrim
 - **Item grids** (things without a portrait, e.g. lorebooks): 2 columns, surface card with 16dp corners and no border, a 4:3 neutral cover tile with an icon, then name and one or two lines of secondary text below. One tap target per card
 - **Filter chips:** single-select row under the app bar; the selected chip uses the accent container. Filters and search text survive tab switches on the image

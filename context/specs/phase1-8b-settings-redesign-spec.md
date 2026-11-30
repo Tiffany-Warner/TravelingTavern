@@ -15,7 +15,15 @@ Nothing new on the SillyTavern side except one more call to SillyTavern's own ex
 
 ### Settings list
 
-S1. The tab shows one list of rows, in this order. Each row: a 24dp icon, the name (`titleMedium`), one status line (`bodyMedium`, secondary color), at least 64dp tall, the whole row is the tap target. No section headers, no cards, no dividers (`ui-guidelines.md` → Lists).
+S1. The tab shows the rows in three groups, in this order (decision 9). Each row: a 24dp icon, the name (`titleMedium`), one status line (`bodyMedium`, secondary color), at least 64dp tall, the whole row is the tap target. No cards, no dividers (`ui-guidelines.md` → Lists). *(Update 2026-11-30, fix `0.1.28`: was one list with no section headers, Personas, API connections, Server, Overwrite protection, Open full SillyTavern.)*
+
+| Header | Rows |
+|---|---|
+| You | Personas |
+| Connection | API connections, Server |
+| SillyTavern | Overwrite protection, Open full SillyTavern |
+
+Headers: `labelLarge`, `onSurfaceVariant` (no accent), 16dp start padding, 16dp above (none above the first), 8dp below, marked as headings (`semantics { heading() }`) so TalkBack can jump between groups. Never "Advanced" (say "full SillyTavern"). The footer (S4) is unchanged.
 
 | Row | Icon (Material Symbols, vector drawable) | Status line | Opens |
 |---|---|---|---|
@@ -114,6 +122,27 @@ S12. Unit: status (S7) for each case incl. "Off on this phone" winning over the 
 S13. Compose UI (`SettingsContentTest`, new `ProtectionContentTest`): each row's text and status and its callback; footer links; each protection state's buttons; the uninstall dialog (confirm calls, Cancel doesn't).
 S14. Manual, `leaseTest` build on the test install only: install → On · extension 0.2.0 → Uninstall (confirm) → reload → Not installed, the folder gone from the test install, the lease files still there; a desktop tab parked before the uninstall → Use here works and loads without the extension; the phone then parks and its Use here works; Install again → On; uninstall with the extension installed for all users → the `404` text; light and dark; TalkBack reads icon rows as one item.
 
+### Status icons (fix `0.1.28`)
+
+S15. **Status icon (decision 9):** the Overwrite protection and API connections rows end with an optional 20dp status icon (Material Icons Outlined, before the end padding). Each kind has its own shape, so color is never the only signal; red only for states the user has to fix. The icon has no content description (the status line already says the state; TalkBack reads the row as one item). No icon while the status is Checking or not reported yet; the other rows have none.
+
+| Kind | Icon | Color |
+|---|---|---|
+| Ok | `check_circle` | `statusOk` (theme extended color): light `#2E7D32` (5.1:1 on `#FFFFFF`), dark `#81C784` (9.5:1 on `#0F0F0F`) |
+| Off | `do_not_disturb_on` | `onSurfaceVariant` |
+| Problem | `error` | `colorScheme.error` |
+
+| Row | State | Kind |
+|---|---|---|
+| Overwrite protection | Installed | Ok |
+| Overwrite protection | Update available (still protected; the line says an update is available) | Ok |
+| Overwrite protection | Off on this phone (either cause) | Off |
+| Overwrite protection | Not installed, App update needed | Problem |
+| API connections | Connected | Ok |
+| API connections | Not checked, Not connected (not a failure; the line says it) | Off |
+
+Tests: unit tests for `protectionIcon` and `apiIcon` (every state, Checking → no icon); `SettingsContentTest`: the headers in order above their rows, as headings.
+
 ## Extension Side
 
 No change needed. The uninstall is a SillyTavern endpoint call; the lease contract (E11) is untouched; `LEASE_VERSION` stays 1. If the open question on a `delete` hook (below) is answered yes, that is extension-repo work, done there and re-pinned, never inside the app's `extension/` submodule.
@@ -129,6 +158,7 @@ No change needed. The uninstall is a SillyTavern endpoint call; the lease contra
 
 ## Notes
 
+- Fix `0.1.28` (emulator API 35, debug build, SillyTavern test install with extension 0.2.0, mock model): headers You / Connection / SillyTavern in order above their rows, no space above the first, light and dark. Protection On → green check. API connections: Connected → green check; the mock model stopped and Connect pressed → "Not checked · mock-model" (Custom has no Bypass, 1.11 decision 3) with the grey bar; mock back and Connect → green again. The accessibility tree has one clickable 64dp node per row and non-clickable header texts; the heading flag isn't in a uiautomator dump, so it rests on `SettingsContentTest`. Protection: the lease file truncated (backup first) → the damaged park → Turn off protection → "Off on this phone" with the grey bar (API connections then "Not connected", also grey, the mock being down); the file restored → Turn protection back on → Use here → "On · extension 0.2.0" with the green check. Not checked on the device (user, unit tests and previews cover it): Not installed / App update needed (Problem); TalkBack's spoken output
 - Checked in SillyTavern 1.19.1: `POST /api/extensions/delete` takes `extensionName` (sanitized) and `global`; `global` without admin → `403`; missing folder → `404`; else `fs.promises.rm(path, { recursive: true })`, `200` with a text body. Client `deleteExtension()` ignores the answer (see S9)
 - On Windows, `rm` can fail partway (a locked file); the folder may then be half there. SillyTavern skips an extension it can't load, and the app's own lease doesn't depend on it, so this can't lock anyone out; the failure text points to Manage extensions
 - Slice 4 (device pass, emulator API 37, leaseTest build, SillyTavern 1.19.1 test install with extension 0.2.0): S14 done. Settings rows and statuses, light and dark; Back from every row's page (Personas, Connect, the protection page by system Back and by its back arrow, Full SillyTavern, Licenses) and from the browser after Source code. Uninstall: Cancel leaves the folder; confirm → `200`, "Extension uninstalled", reload, "Not installed" with Install, the folder gone, both lease files kept, no one-time dialog afterwards. A desktop page (headless Chrome) parked before the uninstall: Use here reloaded it without the extension, loading normally, unprotected; the phone then parked on its next foreground and its Use here worked. Install again → `200`, "On · extension 0.2.0". Extension moved to the all-users folder → Uninstall answered `404` with its text, no reload; moved back afterwards. TalkBack: the accessibility tree has one clickable 64dp node per row (icon without a description); TalkBack itself couldn't be driven over adb (its speech wasn't ready, and simulated taps activated rows), so its spoken output is unverified. All 142 Compose UI tests pass (two new Settings tests first failed on a duplicate "Checking SillyTavern…" text, a test bug, fixed)
@@ -149,6 +179,7 @@ No change needed. The uninstall is a SillyTavern endpoint call; the lease contra
 6. The Personas row says "Checking SillyTavern…" until SillyTavern reports the persona list (user, 2026-11-29)
 7. "Off on this phone" wins even over "Not known yet": without the extension, Continue without protection never gets a `leaseInfo`. With the extension installed it does (the extension's own lease reports it), and the status still says Off, matching the "Not protected" banner. Turned off in the page wins over Continue without protection, as the banners do (slice 1, reviewer)
 8. The install and update failure texts say where to finish without naming a device ("in SillyTavern's Extensions panel") (user, 2026-11-29)
+9. Settings groups and status icons (fix `0.1.28`): rows ordered by how often they're used (Personas, then the model, set-once rows lower, Open full SillyTavern last, like Android's own settings), under three headers (You, Connection, SillyTavern); the header says "SillyTavern", not "Advanced". Status icons: grey for off on purpose and not connected, red only for problems, a different shape per kind (user, 2026-11-30)
 
 ## References
 
