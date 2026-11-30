@@ -33,10 +33,10 @@ Fill the Chats and Characters tabs with real data from the JS bridge. **Chats** 
 - Cards load the **full-size** avatar, not the thumbnail from 1.4. SillyTavern's thumbnails are small and look blurry at card size. Add a `fullAvatarUrl` (or derive it in `CharacterRepository`) **(verify the full-size avatar URL format, e.g. `/characters/<encoded avatar>`)**. The Chats list's 48dp avatars keep using the thumbnail
 - Crossfade images in; keep a placeholder surface at the card's 3:4 size so the grid doesn't jump while images load
 - Sorted alphabetically
-- FAB (`+`) opens a bottom sheet with two options, both "Coming soon" in Phase 1:
+- FAB (`+`) opens a bottom sheet with two options, both "Coming soon" in Phase 1 *(Update 2026-11-29, 1.10: + opens the Create a character screen; the sheet is removed until Import)*:
     - Create character (Phase 3 creator)
     - Import card
-- Empty state: "No characters yet. Create or import one in SillyTavern." + button "Open full SillyTavern" → Advanced
+- Empty state: "No characters yet. Create or import one in SillyTavern." + button "Open full SillyTavern" → Advanced *(Update 2026-11-29, 1.10: the text is now "No characters yet. Tap + to create one.")*
 
 ### ViewModels
 

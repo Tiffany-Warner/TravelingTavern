@@ -84,7 +84,7 @@
 
     <string name="characters_search">Search characters</string>
     <string name="characters_close_search">Close search</string>
-    <string name="characters_empty">No characters yet. Create or import one in SillyTavern.</string>
+    <string name="characters_empty">No characters yet. Tap + to create one.</string>
     <string name="characters_open_full">Open full SillyTavern</string>
     <string name="characters_no_matches">No characters match \"%1$s\".</string>
     <string name="characters_add">Add character</string>
