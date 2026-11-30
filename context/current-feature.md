@@ -4,9 +4,9 @@
 
 ## Status
 
-**Done on the branch, not merged.** Slices 1 (bridge and data), 2 (screen) and 3 (device pass) done; waiting for the user before merging into `dev`. Spec: `context/specs/phase1-10-create-character-spec.md`.
+**Completed.** Merged into `dev`, branch `feature/create-character` deleted. Three slices; spec: `context/specs/phase1-10-create-character-spec.md`.
 
-Versioning: `0.1.25`, `versionCode` 53, for the whole feature. 1.11 takes the next free number when it starts.
+Next version number: 1.11 takes the next free number when it starts (`0.1.26`).
 
 ## Slices
 
