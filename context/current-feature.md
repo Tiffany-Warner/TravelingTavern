@@ -4,7 +4,7 @@
 
 ## Status
 
-**Done; waiting for the merge OK.** Spec: `context/specs/phase1-11-api-connections-spec.md`. Five slices (plan OK'd by the user, 2026-11-29).
+**Completed.** Merged into `dev`, branch `feature/api-connections` deleted. Spec: `context/specs/phase1-11-api-connections-spec.md`. Five slices (plan OK'd by the user, 2026-11-29).
 
 ## Slices
 

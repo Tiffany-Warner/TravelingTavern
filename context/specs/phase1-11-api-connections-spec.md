@@ -1,6 +1,6 @@
 # Phase 1.11 — API Connections
 
-Status: **done** (`0.1.27`, branch `feature/api-connections`; waiting for the merge into `dev`). Slices 1 (live-page checks, read side), 2 (the page, setup and Connect), 3 (model list, Test Message), 4 (connection profiles) and 5 (lease and Connect links, device pass) done.
+Status: **completed** (`0.1.27`), merged into `dev`. Slices 1 (live-page checks, read side), 2 (the page, setup and Connect), 3 (model list, Test Message), 4 (connection profiles) and 5 (lease and Connect links, device pass) done.
 
 > Comes after 1.8b (Settings redesign): the API connections row goes into the slot 1.8b's spec S1 defines.
 
