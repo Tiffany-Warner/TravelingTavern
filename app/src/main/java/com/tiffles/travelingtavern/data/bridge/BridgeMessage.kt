@@ -228,7 +228,9 @@ sealed interface BridgeMessage {
         val textTypes: List<ApiSetupDto> = emptyList(),
         val profilesAvailable: Boolean = false,
         val profiles: List<ConnectionProfileDto> = emptyList(),
-        val selectedProfile: String? = null
+        val selectedProfile: String? = null,
+        /** The name `/profile` takes for "no profile", which no profile may have (`<None>`). */
+        val noneProfileName: String = ""
     ) : BridgeMessage
 
     /**
@@ -246,9 +248,12 @@ sealed interface BridgeMessage {
     @Serializable
     data class ApiModels(val requestId: String, val ok: Boolean, val models: List<ApiModelDto> = emptyList()) : BridgeMessage
 
-    /** The answer to an API connections command without its own result type (1.11), tagged [requestId]. */
+    /**
+     * The answer to an API connections command without its own result type (1.11), tagged
+     * [requestId]. [name]: only from `requestProfileName`, SillyTavern's suggestion for a new profile.
+     */
     @Serializable
-    data class ApiResult(val requestId: String, val ok: Boolean) : BridgeMessage
+    data class ApiResult(val requestId: String, val ok: Boolean, val name: String? = null) : BridgeMessage
 
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage

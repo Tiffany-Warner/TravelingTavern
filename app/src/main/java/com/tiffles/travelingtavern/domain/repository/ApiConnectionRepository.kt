@@ -1,10 +1,10 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiConnection
 import com.tiffles.travelingtavern.domain.model.ApiModel
-import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import kotlinx.coroutines.flow.Flow
@@ -41,10 +41,28 @@ interface ApiConnectionRepository {
     suspend fun models(): Result<List<ApiModel>>
 
     /** Picks [id], exactly one of [models], through SillyTavern. Bounded (10 s). */
-    suspend fun setModel(id: String): ModelPickOutcome
+    suspend fun setModel(id: String): ApiActionOutcome
 
     /** One short generation (only from a user tap). Bounded (20 s). */
     suspend fun testMessage(): TestMessageOutcome
+
+    /** Selects profile [id] (null: none); SillyTavern applies it. Bounded (20 s). */
+    suspend fun selectProfile(id: String?): ApiActionOutcome
+
+    /** Creates profile [name] from every current setting and selects it. Bounded (10 s). */
+    suspend fun createProfile(name: String): ApiActionOutcome
+
+    /** Overwrites the selected profile with the current settings. Bounded (10 s). */
+    suspend fun updateProfile(): ApiActionOutcome
+
+    /** Renames profile [id]. Bounded (10 s). */
+    suspend fun renameProfile(id: String, name: String): ApiActionOutcome
+
+    /** Deletes profile [id], the selected one. The caller has confirmed. Bounded (10 s). */
+    suspend fun deleteProfile(id: String): ApiActionOutcome
+
+    /** SillyTavern's suggested name for a new profile, null when none came. Bounded (10 s). */
+    suspend fun suggestProfileName(): String?
 
     /** SillyTavern's "Auto-connect to Last Server". Bounded (10 s). */
     suspend fun setAutoConnect(enabled: Boolean): Result<Unit>

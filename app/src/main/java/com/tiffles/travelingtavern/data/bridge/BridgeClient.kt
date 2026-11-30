@@ -217,6 +217,29 @@ class BridgeClient @Inject constructor(
      */
     suspend fun testMessage(requestId: String) = run(BridgeScript.call("testMessage", JsonPrimitive(requestId)))
 
+    /** Selects profile [id], or none when null (1.11); answers `apiResult` tagged [requestId]. */
+    suspend fun selectProfile(requestId: String, id: String?) =
+        run(BridgeScript.call("selectProfile", JsonPrimitive(requestId), id?.let(::JsonPrimitive) ?: JsonNull))
+
+    /** Creates profile [name] from the current settings (1.11); answers `apiResult`. */
+    suspend fun createProfile(requestId: String, name: String) =
+        run(BridgeScript.call("createProfile", JsonPrimitive(requestId), JsonPrimitive(name)))
+
+    /** Overwrites the selected profile with the current settings (1.11); answers `apiResult`. */
+    suspend fun updateProfile(requestId: String) = run(BridgeScript.call("updateProfile", JsonPrimitive(requestId)))
+
+    /** Renames profile [id] to [name] (1.11); answers `apiResult`. */
+    suspend fun renameProfile(requestId: String, id: String, name: String) =
+        run(BridgeScript.call("renameProfile", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(name)))
+
+    /** Deletes profile [id], the selected one, after the app's confirm (1.11); answers `apiResult`. */
+    suspend fun deleteProfile(requestId: String, id: String) =
+        run(BridgeScript.call("deleteProfile", JsonPrimitive(requestId), JsonPrimitive(id)))
+
+    /** SillyTavern's suggested name for a new profile (1.11), in `apiResult.name`. A read: app-started. */
+    suspend fun requestProfileName(requestId: String) =
+        run(BridgeScript.call("requestProfileName", JsonPrimitive(requestId)), CommandOrigin.App)
+
     /** SillyTavern's Auto-connect setting (1.11); answers `apiResult` tagged [requestId]. */
     suspend fun setAutoConnect(requestId: String, enabled: Boolean) =
         run(BridgeScript.call("setAutoConnect", JsonPrimitive(requestId), JsonPrimitive(enabled)))

@@ -1,11 +1,11 @@
 package com.tiffles.travelingtavern.ui.apimodels
 
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
+import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
 import com.tiffles.travelingtavern.domain.model.ApiChoice
 import com.tiffles.travelingtavern.domain.model.ApiConnection
 import com.tiffles.travelingtavern.domain.model.ApiForm
 import com.tiffles.travelingtavern.domain.model.ApiModel
-import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -126,7 +126,7 @@ class ApiModelsViewModelTest {
         assertEquals(listOf("vendor/model-a"), repository.setModelCalls)
         assertFalse(vm.content().canPick)
 
-        repository.setModelAnswer.complete(ModelPickOutcome.Failed)
+        repository.setModelAnswer.complete(ApiActionOutcome.Failed)
         runCurrent()
         assertTrue(vm.content().pickFailed)
         assertTrue(vm.content().canPick)
@@ -137,7 +137,7 @@ class ApiModelsViewModelTest {
     fun `a refused pick shows no error and can be tried again`() = runTest(dispatcher) {
         val vm = viewModel()
         val events = events(vm)
-        repository.setModelAnswer = CompletableDeferred(ModelPickOutcome.Refused)
+        repository.setModelAnswer = CompletableDeferred(ApiActionOutcome.Refused)
 
         vm.pick("vendor/model-a")
         runCurrent()

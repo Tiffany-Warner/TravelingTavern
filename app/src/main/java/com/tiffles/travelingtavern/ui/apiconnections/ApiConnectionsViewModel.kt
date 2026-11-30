@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiConnection
@@ -36,7 +37,11 @@ internal data class ApiLocalState(
     /** The Auto-connect switch while its save is on the way; null otherwise. */
     val autoConnectPending: Boolean? = null,
     val error: ApiConnectionsError? = null,
-    val showDiscard: Boolean = false
+    val showDiscard: Boolean = false,
+    val profileSheet: Boolean = false,
+    val nameDialog: ProfileNameDialog? = null,
+    val confirmDeleteProfile: Boolean = false,
+    val profileBusy: Boolean = false
 )
 
 sealed interface ApiConnectionsEvent {
@@ -47,6 +52,9 @@ sealed interface ApiConnectionsEvent {
 
     /** Test Message's result for the snackbar: [answered] or not. */
     data class TestResult(val answered: Boolean) : ApiConnectionsEvent
+
+    /** "Saved to {name}" after Save current settings. */
+    data class ProfileSaved(val name: String) : ApiConnectionsEvent
 }
 
 /**
@@ -128,6 +136,109 @@ class ApiConnectionsViewModel @Inject constructor(
         }
     }
 
+    // ---- Connection profiles: each goes through SillyTavern; delete always asks first.
+
+    fun openProfiles() {
+        if (content()?.canUseProfiles == true) local.update { it.copy(profileSheet = true) }
+    }
+
+    fun dismissProfiles() = local.update { it.copy(profileSheet = false) }
+
+    /** Picks profile [id] (null: none): SillyTavern applies it, and the form follows. */
+    fun pickProfile(id: String?) {
+        local.update { it.copy(profileSheet = false) }
+        if (content()?.canUseProfiles != true) return
+        // A typed key belongs to the old selection: never carried into the applied profile's source.
+        clearKey()
+        runProfileAction(onDone = { it.copy(edits = ApiEdits()) }) { repository.selectProfile(id) }
+    }
+
+    fun newProfile() {
+        if (content()?.canSaveToProfile != true) return
+        local.update { it.copy(nameDialog = ProfileNameDialog(suggested = true)) }
+        viewModelScope.launch {
+            val suggestion = repository.suggestProfileName() ?: return@launch
+            // Only while the field still holds the (empty) suggestion: never over what was typed.
+            local.update { state ->
+                val dialog = state.nameDialog?.takeIf { !it.isRename && it.suggested } ?: return@update state
+                state.copy(nameDialog = dialog.copy(name = suggestion))
+            }
+        }
+    }
+
+    fun renameProfile() {
+        val content = content()?.takeIf { it.canUseProfiles } ?: return
+        val profile = content.connection.selectedProfile ?: return
+        local.update { it.copy(nameDialog = ProfileNameDialog(renamingId = profile.id, name = profile.name)) }
+    }
+
+    fun setProfileName(name: String) = local.update { state ->
+        state.copy(nameDialog = state.nameDialog?.copy(name = name, suggested = false))
+    }
+
+    fun dismissNameDialog() = local.update { if (it.profileBusy) it else it.copy(nameDialog = null) }
+
+    /** Create or Rename from the dialog, once the name passes SillyTavern's checks. */
+    fun confirmProfileName() {
+        val content = content() ?: return
+        val dialog = content.nameDialog ?: return
+        if (content.nameError != null || !content.canUseProfiles) return
+        if (!dialog.isRename && !content.canSaveToProfile) return
+        val renamingId = dialog.renamingId
+        runProfileAction(onDone = { it.copy(nameDialog = null) }) {
+            if (renamingId == null) repository.createProfile(dialog.name) else repository.renameProfile(renamingId, dialog.name)
+        }
+    }
+
+    /** Save current settings: overwrites the selected profile, as SillyTavern's save button does. */
+    fun saveProfile() {
+        val content = content()?.takeIf { it.canSaveToProfile } ?: return
+        val profile = content.connection.selectedProfile ?: return
+        runProfileAction(onSaved = { _events.send(ApiConnectionsEvent.ProfileSaved(profile.name)) }) { repository.updateProfile() }
+    }
+
+    fun askDeleteProfile() {
+        if (content()?.let { it.canUseProfiles && it.connection.selectedProfile != null } == true) {
+            local.update { it.copy(confirmDeleteProfile = true) }
+        }
+    }
+
+    fun dismissDeleteProfile() = local.update { if (it.profileBusy) it else it.copy(confirmDeleteProfile = false) }
+
+    /** Only from the confirm dialog: deletes the selected profile in SillyTavern. */
+    fun confirmDeleteProfile() {
+        val content = content() ?: return
+        val profile = content.connection.selectedProfile ?: return
+        if (!content.confirmDeleteProfile || !content.canUseProfiles) return
+        runProfileAction(onDone = { it.copy(confirmDeleteProfile = false) }) { repository.deleteProfile(profile.id) }
+    }
+
+    /**
+     * One profile action at a time. Done applies [onDone] and runs [onSaved]; Failed shows "Couldn't
+     * update the profile." and closes the dialogs; Refused only closes them (the scrim explains).
+     */
+    private fun runProfileAction(
+        onDone: (ApiLocalState) -> ApiLocalState = { it },
+        onSaved: suspend () -> Unit = {},
+        action: suspend () -> ApiActionOutcome
+    ) {
+        if (local.value.profileBusy) return
+        local.update { it.copy(profileBusy = true, error = null) }
+        viewModelScope.launch {
+            val outcome = action()
+            local.update { state ->
+                val idle = state.copy(profileBusy = false)
+                when (outcome) {
+                    ApiActionOutcome.Done -> onDone(idle)
+                    ApiActionOutcome.Failed ->
+                        idle.copy(error = ApiConnectionsError.ProfileFailed, nameDialog = null, confirmDeleteProfile = false)
+                    ApiActionOutcome.Refused -> idle.copy(nameDialog = null, confirmDeleteProfile = false)
+                }
+            }
+            if (outcome == ApiActionOutcome.Done) onSaved()
+        }
+    }
+
     fun setAutoConnect(enabled: Boolean) {
         val content = content() ?: return
         if (content.generating || local.value.autoConnectPending != null) return
@@ -170,7 +281,7 @@ class ApiConnectionsViewModel @Inject constructor(
 
     /** Form edits are ignored while Connect runs: the fields are read-only then. */
     private inline fun edit(crossinline change: (ApiEdits) -> ApiEdits) =
-        local.update { if (it.connecting) it else it.copy(edits = change(it.edits), error = null) }
+        local.update { if (it.connecting || it.profileBusy) it else it.copy(edits = change(it.edits), error = null) }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
@@ -222,6 +333,7 @@ private fun content(connection: ApiConnection, generating: Boolean, local: ApiLo
     val setup = choices.firstOrNull { it.id == choiceId }
     val address = edits.address ?: setup?.address.orEmpty()
     val model = edits.model ?: setup?.model.orEmpty()
+    val modelChanged = edits.model != null && edits.model != setup?.model.orEmpty()
     val changed = (edits.api != null && edits.api != connection.api) ||
         (edits.source != null && edits.source != connection.chatSource) ||
         (edits.type != null && edits.type != connection.textType) ||
@@ -240,6 +352,11 @@ private fun content(connection: ApiConnection, generating: Boolean, local: ApiLo
         autoConnect = local.autoConnectPending ?: connection.autoConnect,
         error = local.error,
         showDiscard = local.showDiscard,
-        hasChanges = changed
+        hasChanges = changed,
+        modelChanged = modelChanged,
+        profileSheet = local.profileSheet,
+        nameDialog = local.nameDialog,
+        confirmDeleteProfile = local.confirmDeleteProfile,
+        profileBusy = local.profileBusy
     )
 }

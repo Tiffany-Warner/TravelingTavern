@@ -145,4 +145,13 @@ class ApiConnectionMapperTest {
         assertTrue(connection.profiles.isEmpty())
         assertNull(connection.selectedProfileId)
     }
+
+    @Test
+    fun `the none profile name carries over and selectedProfile resolves`() {
+        val connection = message(profiles = listOf(ConnectionProfileDto("p1", "Mock")), selectedProfile = "p1")
+            .copy(noneProfileName = "<None>").toDomain()
+
+        assertEquals("<None>", connection.noneProfileName)
+        assertEquals(ConnectionProfile("p1", "Mock"), connection.selectedProfile)
+    }
 }

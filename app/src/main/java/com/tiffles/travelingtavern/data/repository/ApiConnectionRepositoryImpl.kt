@@ -8,13 +8,13 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiConnection
 import com.tiffles.travelingtavern.domain.model.ApiModel
-import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
-import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -73,15 +73,23 @@ class ApiConnectionRepositoryImpl @Inject constructor(
         return Result.success(list.models.map { ApiModel(it.id, it.name.ifBlank { it.id }) })
     }
 
-    override suspend fun setModel(id: String): ModelPickOutcome =
-        when (val reply = request(ACTION_TIMEOUT_MS) { client.setModel(it, id) }) {
-            BridgeReply.TimedOut -> ModelPickOutcome.Failed
-            is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiResult)?.ok) {
-                true -> ModelPickOutcome.Picked
-                false -> ModelPickOutcome.Failed
-                null -> if (reply.message == null) ModelPickOutcome.Refused else ModelPickOutcome.Failed
-            }
-        }
+    override suspend fun setModel(id: String): ApiActionOutcome = action(ACTION_TIMEOUT_MS) { client.setModel(it, id) }
+
+    override suspend fun selectProfile(id: String?): ApiActionOutcome = action(CONNECT_TIMEOUT_MS) { client.selectProfile(it, id) }
+
+    override suspend fun createProfile(name: String): ApiActionOutcome = action(ACTION_TIMEOUT_MS) { client.createProfile(it, name) }
+
+    override suspend fun updateProfile(): ApiActionOutcome = action(ACTION_TIMEOUT_MS) { client.updateProfile(it) }
+
+    override suspend fun renameProfile(id: String, name: String): ApiActionOutcome =
+        action(ACTION_TIMEOUT_MS) { client.renameProfile(it, id, name) }
+
+    override suspend fun deleteProfile(id: String): ApiActionOutcome = action(ACTION_TIMEOUT_MS) { client.deleteProfile(it, id) }
+
+    override suspend fun suggestProfileName(): String? {
+        val answer = (request(ACTION_TIMEOUT_MS) { client.requestProfileName(it) } as? BridgeReply.Answered)?.message
+        return (answer as? BridgeMessage.ApiResult)?.takeIf { it.ok }?.name?.takeIf { it.isNotBlank() }
+    }
 
     override suspend fun testMessage(): TestMessageOutcome =
         when (val reply = request(CONNECT_TIMEOUT_MS) { client.testMessage(it) }) {
@@ -94,6 +102,17 @@ class ApiConnectionRepositoryImpl @Inject constructor(
         }
 
     override suspend fun setAutoConnect(enabled: Boolean): Result<Unit> = okResult(ACTION_TIMEOUT_MS) { client.setAutoConnect(it, enabled) }
+
+    /** A command answered by `apiResult`: [ApiActionOutcome.Refused] when the lease refused it, else Done only on `ok`. */
+    private suspend fun action(timeoutMs: Long, send: suspend (requestId: String) -> Boolean): ApiActionOutcome =
+        when (val reply = request(timeoutMs, send)) {
+            BridgeReply.TimedOut -> ApiActionOutcome.Failed
+            is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiResult)?.ok) {
+                true -> ApiActionOutcome.Done
+                false -> ApiActionOutcome.Failed
+                null -> if (reply.message == null) ApiActionOutcome.Refused else ApiActionOutcome.Failed
+            }
+        }
 
     /** A command answered by `apiResult`: success only on `ok`. */
     private suspend fun okResult(timeoutMs: Long, send: suspend (requestId: String) -> Boolean): Result<Unit> {
@@ -126,7 +145,7 @@ class ApiConnectionRepositoryImpl @Inject constructor(
         private const val OUTCOME_KEY_FAILED = "keyFailed"
         const val REFRESH_TIMEOUT_MS = 15_000L
 
-        /** Connect: SillyTavern's own check waits up to 15 s; key and address writes come first. */
+        /** Connect (and selecting a profile, which applies it): SillyTavern's own check waits up to 15 s. */
         const val CONNECT_TIMEOUT_MS = 20_000L
         const val ACTION_TIMEOUT_MS = 10_000L
     }

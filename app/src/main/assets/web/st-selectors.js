@@ -483,6 +483,31 @@
                 selected: 'selectedProfile',
                 id: 'id',
                 name: 'name',
+                /**
+                 * Commands (Connection Manager's `index.js`, 1.19.1). `profile` (value: a name; `<None>`
+                 * clears; an unknown name falls back to a FUZZY match, so the bridge passes only exact
+                 * names; arg `await` waits for the profile and up to 2 s for a connection; returns the
+                 * name, '' when not found), `profile-create` (value: the name; no popup; every field;
+                 * selects it; returns the sanitized name, '' when empty, taken or `<None>`),
+                 * `profile-update` (overwrites the selected profile; '' when none is selected).
+                 */
+                create: 'profile-create',
+                update: 'profile-update',
+                /** Value `/profile` takes for "no profile", and the name no profile may have. */
+                none: '<None>',
+                /**
+                 * The suggested name for a new profile, as `createConnectionProfile` builds it: these
+                 * commands called with no value only read the current setting ("{api} {model} - {preset}").
+                 */
+                suggestionCommands: Object.freeze(['api', 'model', 'preset']),
+                /** SillyTavern's profile dropdown; rebuilt as `renderConnectionProfiles` does after a rename or delete. */
+                dropdown: '#connection_profiles',
+                /** Global HTML sanitizer SillyTavern runs on a profile name (rename repeats it). */
+                sanitizer: 'DOMPurify',
+                /** Event keys (context.event_types) a rename or delete emits, as SillyTavern's own buttons do. */
+                updatedEvent: 'CONNECTION_PROFILE_UPDATED',
+                deletedEvent: 'CONNECTION_PROFILE_DELETED',
+                loadedEvent: 'CONNECTION_PROFILE_LOADED',
             }),
             /** Event keys after which the connection state may have changed (SETTINGS_UPDATED: after every settings save). */
             events: Object.freeze([

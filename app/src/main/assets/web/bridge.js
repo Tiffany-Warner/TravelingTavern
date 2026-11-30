@@ -1924,8 +1924,10 @@
         return connected && !bypassed ? ctx[M.onlineStatus] : null;
     }
 
+    /** Connection Manager names (st-selectors.js), declared before the first use. */
+    const CM = A.profiles;
+
     function profileState(ctx) {
-        const CM = A.profiles;
         const parser = ctx[CM.parser];
         const available = !!(parser && parser.commands && parser.commands[CM.command]);
         const settings = (ctx[S.context.extensionSettings] || {})[CM.settings] || {};
@@ -1934,6 +1936,7 @@
             profilesAvailable: available,
             profiles: available ? list.map(function (p) { return { id: String(p[CM.id]), name: String(p[CM.name]) }; }) : [],
             selectedProfile: available && settings[CM.selected] ? String(settings[CM.selected]) : null,
+            noneProfileName: CM.none,
         };
     }
 
@@ -2148,6 +2151,150 @@
         return typeof answer === 'string' && answer.trim().length > 0;
     }
 
+    // ---- Connection profiles (1.11): SillyTavern's Connection Manager. Select, create and save use its
+    // commands; rename and delete have none, so the bridge repeats what its own buttons do once their
+    // popups are confirmed (connection-manager/index.js, 1.19.1). Never a popup in the hidden page.
+
+
+    function profileSettings(ctx) {
+        return (ctx[S.context.extensionSettings] || {})[CM.settings] || null;
+    }
+
+    function findProfile(ctx, id) {
+        const settings = profileSettings(ctx);
+        const list = settings && Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
+        return list.find(function (p) { return String(p[CM.id]) === String(id); }) || null;
+    }
+
+    function profileCommand(ctx, name) {
+        return apiCommand(ctx, name);
+    }
+
+    /** SillyTavern's dropdown, rebuilt as `renderConnectionProfiles` does: `<None>` first, then the profiles by name. */
+    function renderProfileDropdown(ctx) {
+        const select = document.querySelector(CM.dropdown);
+        const settings = profileSettings(ctx);
+        if (!select || !settings) return;
+        const selected = settings[CM.selected];
+        select.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = CM.none;
+        none.selected = !selected;
+        select.appendChild(none);
+        settings[CM.list].sort(function (a, b) { return a[CM.name].localeCompare(b[CM.name]); }).forEach(function (p) {
+            const option = document.createElement('option');
+            option.value = p[CM.id];
+            option.textContent = p[CM.name];
+            option.selected = p[CM.id] === selected;
+            select.appendChild(option);
+        });
+    }
+
+    async function emitEvent(ctx, key) {
+        const args = Array.prototype.slice.call(arguments, 2);
+        const events = ctx[S.context.eventSource];
+        await events.emit.apply(events, [eventName(ctx, key)].concat(args));
+    }
+
+    /** Selects profile [id] (null: none) with `/profile`, by its exact name only. */
+    async function selectProfile(id) {
+        const ctx = context();
+        if (!ctx) return false;
+        const command = profileCommand(ctx, CM.command);
+        if (id === null || id === undefined) return (await command.callback({}, CM.none)) === CM.none;
+        const profile = findProfile(ctx, id);
+        if (!profile) return false;
+        return (await command.callback({ await: 'true' }, profile[CM.name])) === profile[CM.name];
+    }
+
+    /** `/profile-create`: SillyTavern saves every field of the current connection and selects it. */
+    async function createProfile(name) {
+        const ctx = context();
+        if (!ctx || typeof name !== 'string' || !name.trim()) return false;
+        return !!(await profileCommand(ctx, CM.create).callback({}, name));
+    }
+
+    /** `/profile-update`: overwrites the selected profile with the current settings. */
+    async function updateProfile() {
+        const ctx = context();
+        if (!ctx) return false;
+        return !!(await profileCommand(ctx, CM.update).callback({}, ''));
+    }
+
+    /**
+     * Renames profile [id] as SillyTavern's edit popup does once confirmed: sanitize, refuse an empty
+     * or taken name (and `<None>`), set it, save, emit CONNECTION_PROFILE_UPDATED, redraw the dropdown.
+     */
+    async function renameProfile(id, name) {
+        const ctx = context();
+        const profile = ctx ? findProfile(ctx, id) : null;
+        if (!profile || typeof name !== 'string') return false;
+        const sanitizer = window[CM.sanitizer];
+        const clean = sanitizer ? String(sanitizer.sanitize(name)) : name;
+        const taken = profileSettings(ctx)[CM.list].some(function (p) { return p !== profile && p[CM.name] === clean; });
+        if (!clean.trim() || taken || clean === CM.none) return false;
+        const before = structuredClone(profile);
+        profile[CM.name] = clean;
+        ctx[S.context.saveSettingsDebounced]();
+        await emitEvent(ctx, CM.updatedEvent, before, profile);
+        renderProfileDropdown(ctx);
+        return true;
+    }
+
+    /**
+     * Deletes profile [id], the selected one, as SillyTavern's delete button does once its confirm is
+     * accepted (the app asked first): remove it, clear the selection, save, emit
+     * CONNECTION_PROFILE_DELETED, redraw the dropdown, emit CONNECTION_PROFILE_LOADED `<None>`.
+     */
+    async function deleteProfile(id) {
+        const ctx = context();
+        const settings = ctx ? profileSettings(ctx) : null;
+        if (!settings || String(settings[CM.selected]) !== String(id)) return false;
+        const index = settings[CM.list].findIndex(function (p) { return String(p[CM.id]) === String(id); });
+        if (index === -1) return false;
+        const profile = settings[CM.list][index];
+        settings[CM.list].splice(index, 1);
+        settings[CM.selected] = null;
+        ctx[S.context.saveSettingsDebounced]();
+        await emitEvent(ctx, CM.deletedEvent, profile);
+        renderProfileDropdown(ctx);
+        await emitEvent(ctx, CM.loadedEvent, CM.none);
+        return true;
+    }
+
+    /** The suggested name for a new profile, built as SillyTavern's own create popup does. */
+    async function profileNameSuggestion() {
+        const ctx = context();
+        if (!ctx) return '';
+        const parts = [];
+        for (const name of CM.suggestionCommands) {
+            try {
+                parts.push(String(await apiCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
+            } catch (e) {
+                parts.push('');
+            }
+        }
+        const base = (parts[0] + ' ' + parts[1] + ' - ' + parts[2]).replace(/\s+/g, ' ').trim();
+        const names = (profileSettings(ctx) || {})[CM.list] || [];
+        const taken = function (n) { return names.some(function (p) { return p[CM.name] === n; }); };
+        for (let i = 0; i < 1000; i++) {
+            const candidate = i === 0 ? base : base + ' (' + i + ')';
+            if (!taken(candidate)) return candidate;
+        }
+        return '';
+    }
+
+    /** Runs a profile action and answers `apiResult` tagged [requestId]; never throws into the page. */
+    function answerProfileAction(requestId, source, action) {
+        Promise.resolve().then(action).then(function (ok) {
+            post('apiResult', { requestId: requestId, ok: ok === true });
+        }, function (e) {
+            postError(source + ' failed: ' + e, source);
+            post('apiResult', { requestId: requestId, ok: false });
+        });
+    }
+
     /** SillyTavern's Auto-connect checkbox, set as a click would (its `input` handler saves settings). */
     function setAutoConnect(enabled) {
         const box = document.querySelector(A.autoConnectCheckbox);
@@ -2194,6 +2341,30 @@
             }, function () {
                 // SillyTavern's error may quote the provider's answer: only a fixed text is posted.
                 postError('testMessage failed', 'testMessage');
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Profiles (1.11): each answers `apiResult` tagged [requestId]. */
+        selectProfile: function (requestId, id) {
+            answerProfileAction(requestId, 'selectProfile', function () { return selectProfile(id); });
+        },
+        createProfile: function (requestId, name) {
+            answerProfileAction(requestId, 'createProfile', function () { return createProfile(name); });
+        },
+        updateProfile: function (requestId) {
+            answerProfileAction(requestId, 'updateProfile', updateProfile);
+        },
+        renameProfile: function (requestId, id, name) {
+            answerProfileAction(requestId, 'renameProfile', function () { return renameProfile(id, name); });
+        },
+        deleteProfile: function (requestId, id) {
+            answerProfileAction(requestId, 'deleteProfile', function () { return deleteProfile(id); });
+        },
+        /** Answers `apiResult` tagged [requestId] with `name`: SillyTavern's suggestion for a new profile. */
+        requestProfileName: function (requestId) {
+            profileNameSuggestion().then(function (name) {
+                post('apiResult', { requestId: requestId, ok: !!name, name: name });
+            }, function () {
                 post('apiResult', { requestId: requestId, ok: false });
             });
         },

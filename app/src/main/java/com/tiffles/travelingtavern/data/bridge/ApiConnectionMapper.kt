@@ -27,7 +27,8 @@ internal fun BridgeMessage.ApiConnection.toDomain(): ApiConnection {
         textTypes = textTypes.map { it.toDomain() },
         profilesAvailable = profilesAvailable,
         profiles = profileList,
-        selectedProfileId = selectedProfile?.takeIf { id -> profileList.any { it.id == id } }
+        selectedProfileId = selectedProfile?.takeIf { id -> profileList.any { it.id == id } },
+        noneProfileName = noneProfileName
     )
 }
 

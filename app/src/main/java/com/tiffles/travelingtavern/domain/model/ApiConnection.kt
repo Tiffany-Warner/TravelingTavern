@@ -23,8 +23,12 @@ data class ApiConnection(
     val textTypes: List<ApiSetup>,
     val profilesAvailable: Boolean,
     val profiles: List<ConnectionProfile>,
-    val selectedProfileId: String?
+    val selectedProfileId: String?,
+    /** SillyTavern's name for "no profile", which a profile can't be called. */
+    val noneProfileName: String = ""
 ) {
+    val selectedProfile: ConnectionProfile? get() = profiles.firstOrNull { it.id == selectedProfileId }
+
     /** The status line's state: Not checked wins over Connected. */
     val status: ApiStatus
         get() = when {
@@ -119,9 +123,9 @@ enum class ApiConnectOutcome {
 /** One model SillyTavern can use: its value ([id]) and the name its list shows. */
 data class ApiModel(val id: String, val name: String)
 
-/** How a model pick ended. */
-enum class ModelPickOutcome {
-    Picked,
+/** How a model pick or a profile action ended. */
+enum class ApiActionOutcome {
+    Done,
 
     /** SillyTavern didn't take it, or no answer came in time. */
     Failed,

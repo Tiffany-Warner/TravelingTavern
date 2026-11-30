@@ -202,6 +202,7 @@ fun ApiErrorBanner(error: ApiConnectionsError, modifier: Modifier = Modifier) {
                 ApiConnectionsError.CheckKey -> stringResource(R.string.api_error_check_key)
                 is ApiConnectionsError.Unreachable -> stringResource(R.string.api_error_unreachable, error.address)
                 ApiConnectionsError.KeySaveFailed -> stringResource(R.string.api_error_key_save)
+                ApiConnectionsError.ProfileFailed -> stringResource(R.string.api_error_profile)
             },
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(16.dp)

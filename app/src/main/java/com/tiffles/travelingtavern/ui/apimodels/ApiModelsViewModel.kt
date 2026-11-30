@@ -2,8 +2,8 @@ package com.tiffles.travelingtavern.ui.apimodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
 import com.tiffles.travelingtavern.domain.model.ApiModel
-import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -97,10 +97,10 @@ class ApiModelsViewModel @Inject constructor(
         local.update { it.copy(saving = true, pickFailed = false) }
         viewModelScope.launch {
             when (repository.setModel(id)) {
-                ModelPickOutcome.Picked -> _events.send(ApiModelsEvent.Close)
-                ModelPickOutcome.Failed -> local.update { it.copy(saving = false, pickFailed = true) }
+                ApiActionOutcome.Done -> _events.send(ApiModelsEvent.Close)
+                ApiActionOutcome.Failed -> local.update { it.copy(saving = false, pickFailed = true) }
                 // The parked scrim already says why (decision 13).
-                ModelPickOutcome.Refused -> local.update { it.copy(saving = false) }
+                ApiActionOutcome.Refused -> local.update { it.copy(saving = false) }
             }
         }
     }

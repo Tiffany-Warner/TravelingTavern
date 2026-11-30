@@ -633,4 +633,12 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"apiModels","ok":true}"""))
         assertNull(parse("""{"v":1,"type":"apiModels","requestId":"ac3","ok":true,"models":[{"name":"no id"}]}"""))
     }
+
+    @Test
+    fun `apiResult carries an optional name`() {
+        assertEquals(
+            BridgeMessage.ApiResult("ac1", true, "custom mock-model - Default"),
+            parse("""{"v":1,"type":"apiResult","requestId":"ac1","ok":true,"name":"custom mock-model - Default"}""")
+        )
+    }
 }

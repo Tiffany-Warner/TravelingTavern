@@ -11,7 +11,7 @@
 1. [x] Live-page checks and read side: every **(verify)** item checked on the test install and recorded in spec Notes; names in `st-selectors.js`; `apiConnection` state message (`bridge.js`, parser, `ApiConnectionRepository` read side); version `0.1.27`
 2. [x] API connections page, setup and Connect: route and Settings row; API / source / type form (key, address, free-text model, "Set up in Advanced"); secure key field and "Key saved"; `connectApi` (15 s wait, 20 s bound); status line incl. Not checked; inline errors; Discard changes; Auto-connect switch
 3. [x] Model list and Test Message: `requestApiModels`, full-screen searchable list, exact `setModel`; `testMessage` (user tap only, answer never sent to Kotlin); disabled while generating
-4. [ ] Connection profiles: section (hidden without Connection Manager), profile sheet, ⋮ New / Save current settings / Rename / Delete (always confirmed), bridge steps for rename and delete
+4. [x] Connection profiles: section (hidden without Connection Manager), profile sheet, ⋮ New / Save current settings / Rename / Delete (always confirmed), bridge steps for rename and delete
 5. [ ] Lease and Connect links, device pass: A7 banner "Couldn't connect." with API connections, N3 snackbar action, `session-lease-app-spec.md` A3 / A7; Verify on Device on the test install and emulator (live Connect / Test Message on Horde or a Custom endpoint, the user picks; no OpenRouter key on the test install); history entry
 
 ## Decisions while building
@@ -30,5 +30,9 @@
 12. Test Message shares a row with Connect; the cost line names Test Message; each waits for the other (slice 3)
 13. A new inline error scrolls the form to the top (slice 3)
 14. Test Message tests SillyTavern's current connection; a refused model pick shows no error (slice 3 reviewer)
+15. Unsaved changes disable Test Message with "Connect first to test your changes." (user, after slice 3)
+16. Profiles: select by id (exact name to `/profile`); picking drops the form's edits; refused actions close silently; one action at a time (slice 4)
+17. Connect, Test Message, the model list and the form wait while a profile action runs; picking a profile clears a typed key (slice 4 reviewer)
+18. New profile and Save current settings wait for unsaved changes, as Test Message; not connected, the line says "Connect first to use your changes." (user, slice 4)
 
 ## History

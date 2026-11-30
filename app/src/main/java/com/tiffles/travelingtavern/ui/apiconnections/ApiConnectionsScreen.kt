@@ -59,6 +59,11 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.ApiStatusLine
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiSwitchRow
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiValueRow
 import com.tiffles.travelingtavern.ui.apiconnections.components.DropdownChoice
+import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileActions
+import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileNameDialogView
+import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSection
+import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSheet
+import com.tiffles.travelingtavern.ui.components.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -80,6 +85,9 @@ fun ApiConnectionsScreen(
                 ApiConnectionsEvent.OpenModels -> onOpenModels()
                 is ApiConnectionsEvent.TestResult -> snackbarHostState.showSnackbar(
                     resources.getString(if (event.answered) R.string.api_test_answered else R.string.api_test_no_answer)
+                )
+                is ApiConnectionsEvent.ProfileSaved -> snackbarHostState.showSnackbar(
+                    resources.getString(R.string.api_profile_saved, event.name)
                 )
             }
         }
@@ -107,6 +115,20 @@ fun ApiConnectionsScreen(
             onConnect = viewModel::connect,
             onTestMessage = viewModel::testMessage,
             onOpenModels = viewModel::openModels,
+            profile = ProfileActions(
+                onOpen = viewModel::openProfiles,
+                onNew = viewModel::newProfile,
+                onSave = viewModel::saveProfile,
+                onRename = viewModel::renameProfile,
+                onDelete = viewModel::askDeleteProfile
+            ),
+            onPickProfile = viewModel::pickProfile,
+            onDismissProfiles = viewModel::dismissProfiles,
+            onProfileNameChange = viewModel::setProfileName,
+            onConfirmProfileName = viewModel::confirmProfileName,
+            onDismissProfileName = viewModel::dismissNameDialog,
+            onConfirmDeleteProfile = viewModel::confirmDeleteProfile,
+            onDismissDeleteProfile = viewModel::dismissDeleteProfile,
             onDiscard = viewModel::discard,
             onKeepEditing = viewModel::keepEditing
         )
@@ -126,6 +148,14 @@ data class ApiConnectionsActions(
     val onConnect: () -> Unit = {},
     val onTestMessage: () -> Unit = {},
     val onOpenModels: () -> Unit = {},
+    val profile: ProfileActions = ProfileActions(),
+    val onPickProfile: (String?) -> Unit = {},
+    val onDismissProfiles: () -> Unit = {},
+    val onProfileNameChange: (String) -> Unit = {},
+    val onConfirmProfileName: () -> Unit = {},
+    val onDismissProfileName: () -> Unit = {},
+    val onConfirmDeleteProfile: () -> Unit = {},
+    val onDismissDeleteProfile: () -> Unit = {},
     val onDiscard: () -> Unit = {},
     val onKeepEditing: () -> Unit = {}
 )
@@ -168,8 +198,46 @@ fun ApiConnectionsContent(
             is ApiConnectionsUiState.Content -> ConnectionForm(uiState, keyField, actions, inner)
         }
     }
-    if ((uiState as? ApiConnectionsUiState.Content)?.showDiscard == true) {
-        DiscardDialog(onDiscard = actions.onDiscard, onKeepEditing = actions.onKeepEditing)
+    (uiState as? ApiConnectionsUiState.Content)?.let { ContentDialogs(it, actions) }
+}
+
+/** The discard dialog and the profile sheet and dialogs, over the form. */
+@Composable
+private fun ContentDialogs(content: ApiConnectionsUiState.Content, actions: ApiConnectionsActions) {
+    if (content.showDiscard) DiscardDialog(onDiscard = actions.onDiscard, onKeepEditing = actions.onKeepEditing)
+    if (content.profileSheet) {
+        ProfileSheet(
+            profiles = content.connection.profiles,
+            selectedId = content.connection.selectedProfileId,
+            enabled = content.canUseProfiles,
+            onPick = actions.onPickProfile,
+            onDismiss = actions.onDismissProfiles
+        )
+    }
+    content.nameDialog?.let { dialog ->
+        ProfileNameDialogView(
+            dialog = dialog,
+            error = content.nameError,
+            busy = content.profileBusy,
+            onNameChange = actions.onProfileNameChange,
+            onConfirm = actions.onConfirmProfileName,
+            onDismiss = actions.onDismissProfileName
+        )
+    }
+    val selected = content.connection.selectedProfile
+    if (content.confirmDeleteProfile && selected != null) {
+        // Always asks first (spec): the same dialog as deleting a chat or a persona.
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.api_profile_delete_title, selected.name),
+            warning = stringResource(R.string.api_profile_delete_warning),
+            message = stringResource(R.string.api_profile_delete_message),
+            confirmLabel = stringResource(R.string.api_profile_delete),
+            isWorking = content.profileBusy,
+            // Not while a reply generates or Connect / Test Message runs, but Cancel always works.
+            canConfirm = content.canUseProfiles,
+            onConfirm = actions.onConfirmDeleteProfile,
+            onDismiss = actions.onDismissDeleteProfile
+        )
     }
 }
 
@@ -180,7 +248,7 @@ private fun ConnectionForm(
     actions: ApiConnectionsActions,
     modifier: Modifier = Modifier
 ) {
-    val editable = !content.connecting
+    val editable = !content.connecting && !content.profileBusy
     val scroll = rememberScrollState()
     // The banner sits at the top: bring it into view when an attempt fails while scrolled down.
     LaunchedEffect(content.error) {
@@ -191,6 +259,15 @@ private fun ConnectionForm(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         content.error?.let { ApiErrorBanner(it) }
+        // Only while SillyTavern's Connection Manager is enabled; the rest works without it.
+        if (content.connection.profilesAvailable) {
+            ProfileSection(
+                selected = content.connection.selectedProfile,
+                enabled = content.canUseProfiles,
+                canSaveSettings = content.canSaveToProfile,
+                actions = actions.profile
+            )
+        }
         Text(stringResource(R.string.api_section_connection), style = MaterialTheme.typography.titleMedium)
         ApiDropdownField(
             label = stringResource(R.string.api_field_api),
@@ -316,6 +393,15 @@ private fun ConnectBar(content: ApiConnectionsUiState.Content, actions: ApiConne
             Button(onClick = actions.onConnect, enabled = content.canConnect, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.api_connect))
             }
+        }
+        // Test Message and the profile menu's New / Save wait for unsaved changes (decisions 14, 18).
+        if (content.hasUnsavedChanges && (content.connection.connected || content.connection.profilesAvailable)) {
+            Text(
+                // Connected: about Test Message; not connected: about the profile menu's New / Save (user, 2026-11-29).
+                text = stringResource(if (content.connection.connected) R.string.api_test_connect_first else R.string.api_use_connect_first),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Text(
             text = stringResource(R.string.api_test_message_note),

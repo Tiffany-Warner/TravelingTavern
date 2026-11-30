@@ -6,10 +6,10 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
 import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
 import com.tiffles.travelingtavern.domain.model.ApiModel
-import com.tiffles.travelingtavern.domain.model.ModelPickOutcome
 import com.tiffles.travelingtavern.domain.model.ApiStatus
 import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
 import io.mockk.coEvery
@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -224,11 +225,11 @@ class ApiConnectionRepositoryImplTest {
             true
         }
 
-        assertEquals(ModelPickOutcome.Picked, repository.setModel("a"))
-        assertEquals(ModelPickOutcome.Failed, repository.setModel("b"))
+        assertEquals(ApiActionOutcome.Done, repository.setModel("a"))
+        assertEquals(ApiActionOutcome.Failed, repository.setModel("b"))
 
         coEvery { client.setModel(any(), "c") } returns false
-        assertEquals(ModelPickOutcome.Refused, repository.setModel("c"))
+        assertEquals(ApiActionOutcome.Refused, repository.setModel("c"))
     }
 
     @Test
@@ -249,5 +250,45 @@ class ApiConnectionRepositoryImplTest {
         val late = async { repository.testMessage() }
         advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS + 1)
         assertEquals(TestMessageOutcome.NoAnswer, late.await())
+    }
+
+    @Test
+    fun `profile commands map done, failed and refused, and the suggestion comes back`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.updateProfile(any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        coEvery { client.deleteProfile(any(), any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":false}""")
+            true
+        }
+        coEvery { client.renameProfile(any(), any(), any()) } returns false
+        coEvery { client.requestProfileName(any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"apiResult","requestId":"${firstArg<String>()}","ok":true,"name":"custom m - Default"}""")
+            true
+        }
+
+        assertEquals(ApiActionOutcome.Done, repository.updateProfile())
+        assertEquals(ApiActionOutcome.Failed, repository.deleteProfile("p1"))
+        assertEquals(ApiActionOutcome.Refused, repository.renameProfile("p1", "New"))
+        assertEquals("custom m - Default", repository.suggestProfileName())
+    }
+
+    @Test
+    fun `selecting a profile waits up to 20 s, the others 10 s`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        coEvery { client.selectProfile(any(), any()) } returns true
+        coEvery { client.createProfile(any(), any()) } returns true
+
+        val select = async { repository.selectProfile("p1") }
+        val create = async { repository.createProfile("New") }
+        advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        assertTrue(create.isCompleted)
+        assertFalse(select.isCompleted)
+        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS)
+
+        assertEquals(ApiActionOutcome.Failed, select.await())
+        assertEquals(ApiActionOutcome.Failed, create.await())
     }
 }
