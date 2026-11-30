@@ -1,0 +1,146 @@
+# Phase 1.8b — Settings Tab Redesign (draft)
+
+Status: **final draft** (decisions 1–4 from the review), no code. Built after 1.10 (Create a character), before 1.11 (API connections).
+Version: the next free `0.1.x` when it starts (`0.1.24` is the latest; 1.10 takes the next one, so this is expected to be `0.1.26`).
+
+## Overview
+
+The Settings tab today is one long column of sections (Personas, Server, a protection card, Advanced, About). It reads as a form, not a settings screen. 1.8b turns it into a short list of large rows, like Android's own Settings: each row has an icon, a name and one status line, and opens its own full-screen page. A quiet footer holds the licenses, source link and version.
+
+It also renames "Desktop protection" (the lease protects every device, not only computers) and adds **Uninstall** next to Install and Update (user, 2026-11-30).
+
+Nothing new on the SillyTavern side except one more call to SillyTavern's own extension endpoint (Uninstall). No extension-repo change is needed (see Extension side).
+
+## Requirements
+
+### Settings list
+
+S1. The tab shows one list of rows, in this order. Each row: a 24dp icon, the name (`titleMedium`), one status line (`bodyMedium`, secondary color), at least 64dp tall, the whole row is the tap target. No section headers, no cards, no dividers (`ui-guidelines.md` → Lists).
+
+| Row | Icon (Material Symbols, vector drawable) | Status line | Opens |
+|---|---|---|---|
+| Personas | person | "Default: {name}" or "No default persona" | the 1.9 Personas screen (unchanged) |
+| API connections | cable | "Connected · {model}" / "Not checked · {model}" / "Not connected" (1.11 spec) | 1.11's screen; **row added by 1.11** (S2) |
+| Server | dns | the saved address (host and port), plus " · Login saved" when a username is saved | Connect (S3) |
+| Overwrite protection (decision 2) | shield | see S7 | the protection page (S5) |
+| Open full SillyTavern (decision 1) | tune | "Presets, extensions and everything else" | Advanced (unchanged; its screen title stays "Full SillyTavern") |
+
+S2. **API connections row (decision 3):** not added in 1.8b. 1.11 adds it in the position above, with its status line. Reason: no placeholder rows (same rule as tabs), and 1.11's spec already owns the row. The list layout leaves the slot defined, so 1.11 adds one row and nothing moves.
+
+S3. **Server row opens Connect directly (decision 4).** Connect already is the server page (saved address shown, login switch, the keep-password hints, decisions 3 and 9 of 1.8). No separate Server page in between. The old "Change server" row goes away.
+
+S4. **Footer** under the list, small and quiet (`labelMedium`, secondary color, centered): "Open-source licenses" (→ the existing Licenses screen), "Source code" (→ the app's GitHub page in the browser, `ProjectLinks.APP_SOURCE_URL`), and the app version ("Version 0.1.26"). Links are text buttons at least 48dp tall. The About section goes away; its contents are all here.
+
+### Protection page
+
+S5. Full-screen page (bottom bar hidden, back arrow, title "Overwrite protection"). From top to bottom:
+1. **Status** (`titleLarge`): one of S7's states, plus the extension version when installed ("Extension 0.2.0"), and the untested-SillyTavern line when it applies (as today)
+2. **Explanation** (two short paragraphs, `bodyMedium`): "Only one device saves to SillyTavern at a time. When you switch, the other device shows Use here, so an old copy can't overwrite newer chats, personas or settings." / "This app has protection built in. Computers and other browsers need the TravelingTavern extension in SillyTavern. Install it once for your SillyTavern user."
+3. **Actions** at the bottom (thumb reach), per S8
+
+S6. The one-time install dialog after connecting (A8) is unchanged, apart from wording (S11).
+
+S7. **Status** (row status line and page title), first match wins:
+
+| Case | Row status line | Page status |
+|---|---|---|
+| Not known yet (no `leaseInfo` or bridge not ready) | Checking SillyTavern… | Checking SillyTavern… |
+| This phone runs unprotected (Turn off protection or Continue without protection) | Off on this phone | Off on this phone. Turn it back on from the banner. |
+| `extensionLeaseVersion` null | Not installed | Not installed |
+| extension older than the app | Update available · extension {version} | Update available |
+| extension newer than the app | Update TravelingTavern | Update TravelingTavern (the app is older than the extension) |
+| same lease version | On · extension {version} | On |
+
+`{version}` is `leaseInfo.extensionVersion` (already parsed, not shown today). If it is null, the version part is left out.
+
+S8. **Actions** per case (filled button = the primary, at most one; others tonal or text):
+
+| Case | Primary | Other |
+|---|---|---|
+| Checking, Off on this phone | none | none |
+| Not installed | Install | none |
+| Update available | Update | Uninstall (text button) |
+| Update TravelingTavern | Get the update (app releases page) | Uninstall (text button) |
+| On | none | Uninstall (text button) |
+
+Install and Update keep A8's flow, dialogs and failure texts exactly (confirm, call, `clearCache(true)`, reload, "Reload SillyTavern on your computer…" reworded per S11).
+
+### Uninstall
+
+S9. **Uninstall flow:**
+1. **Confirm every time** (dialog, no "don't ask again"): title "Uninstall the TravelingTavern extension?", text "Your other devices and browsers will no longer be protected: they can save over newer changes from this phone, and this phone over theirs. Your chats and settings are not touched. SillyTavern on this phone then reloads." Buttons: **Uninstall** (error color text button), Cancel
+2. **Call** SillyTavern's own extension endpoint through the bridge, exactly like Install and Update (`bridge.js` command with SillyTavern's request headers, gated by the Kotlin pre-check and the page's lease, so the phone must hold the session): `POST /api/extensions/delete` `{ "extensionName": "TravelingTavern-Extension" }`, per user (no `global`)
+3. **Answer:** `200` → uninstalled. `404` → not in this user's extensions folder (installed for all users, or already gone). `403` or anything else, or no answer within 30 s → failed
+4. **After success:** `WebView.clearCache(true)` (never cookies or web storage, A2), reload the page; the page's new `leaseInfo` then reports no extension and the row says "Not installed". Message: "Extension uninstalled. Reload SillyTavern on your other devices to finish." Mark the one-time install dialog as shown, so it never comes back after a deliberate uninstall
+5. **After `404`:** "The extension isn't installed for your user. If it was installed for all users, an admin can remove it in SillyTavern's Manage extensions (Advanced)." No reload
+6. **After a failure:** "Couldn't uninstall the extension. It may be partly removed. Finish in SillyTavern's Manage extensions (Advanced): delete TravelingTavern." No reload
+
+**Why the endpoint, not SillyTavern's `deleteExtension()`** (checked in SillyTavern 1.19.1, `public/scripts/extensions.js` and `src/endpoints/extensions.js`): `deleteExtension()` runs the extension's `delete` / `clean` hooks, posts to the same endpoint, then `saveSettings()` and `location.reload()`. It never checks the answer, so a `403` or `404` still shows "deleted" and reloads. The TravelingTavern extension's `manifest.json` declares no hooks, so calling the endpoint does everything `deleteExtension()` would, and the app gets a real answer. If the extension ever adds hooks, revisit (Notes). The server does the deletion with `fs.promises.rm` on the user's own extension folder; the app never deletes files itself.
+
+**What happens to the session lease (no lockout):**
+
+- **This phone keeps its protection.** The lease is bundled in the app and injected at document start (A2), so the phone runs it with or without the extension
+- **The lease files stay.** `tt-session-lease.json` and `tt-session-release.json` are still used by the app's own lease, and deleting SillyTavern data is off limits anyway. The app never removes them
+- **Open desktop tabs** keep the extension's code in memory until they reload. A parked tab still shows Use here, and Use here still works: it claims and reloads, and after the reload the tab has no extension and loads normally, unprotected. A tab holding the session goes on as holder until it reloads
+- **The phone after a desktop Use here:** a parked tab that takes over after the uninstall writes the lease once, so the phone parks ("In use on another device") at its next write or return to the foreground. Use here on the phone works (the desktop no longer contests it). Never stuck, but one extra tap. Known limit
+- **Persona re-read** comes back automatically (it runs while `leaseInfo` reports no extension)
+- Uninstall is offered only while this phone holds the session; while parked, the scrim covers everything anyway
+
+### Name
+
+S10. Rename "Desktop protection" to **Overwrite protection** (decision 2). Options considered:
+
+| Name | For | Against |
+|---|---|---|
+| **Overwrite protection** (chosen) | Says exactly what it stops; fits every device; matches the one-time dialog ("Keep your devices from overwriting each other") | Slightly technical |
+| Data protection | Tiffany's own phrase; plain | Reads like privacy (GDPR, encryption) |
+| Chat protection | Plainest | Too narrow: it also guards personas, lorebooks and settings |
+| Sync protection | Short | Wrong: nothing syncs (real-time sync is out of scope) |
+
+S11. **Where the old name and computer-only wording change** (the label lives in one string, `protection_title`):
+
+| Place | Change |
+|---|---|
+| `strings.xml` `protection_title` | the new name |
+| `strings.xml` `protection_not_installed_detail`, `protection_prompt_text`, `protection_reload_computer` | "your computer" / "a tab on your computer" → "your other devices" / "other browsers" |
+| Code names | `DesktopProtection`, `DesktopProtectionRow`, `DesktopProtectionRules` → neutral `Protection…` names (like `ui/protection/` and the `protection_*` strings), so a future rename is one string (same idea as 1.8 decision 2) |
+| App `README.md` | the one "Desktop protection" mention |
+| `session-lease-app-spec.md` A8, `phase1-8-settings-advanced-spec.md`, `fix-stale-page-overwrites-spec.md` | current text uses the new name; dated decisions keep the old one with "(Update: renamed …)", as done for Me → Settings |
+| Extension repo | nothing: it never uses "Desktop protection" (its overlay says "Protection is off in this tab") |
+
+### Tests
+
+S12. Unit: status (S7) for each case incl. "Off on this phone" winning over the extension state and a null `extensionVersion`; actions (S8); uninstall answers (`200`, `404`, `403`, no answer, refused by the pre-check), `clearCache` + reload only on `200`, the prompt marked shown; uninstall body has no `global`.
+S13. Compose UI (`SettingsContentTest`, new `ProtectionContentTest`): each row's text and status and its callback; footer links; each protection state's buttons; the uninstall dialog (confirm calls, Cancel doesn't).
+S14. Manual, `leaseTest` build on the test install only: install → On · extension 0.2.0 → Uninstall (confirm) → reload → Not installed, the folder gone from the test install, the lease files still there; a desktop tab parked before the uninstall → Use here works and loads without the extension; the phone then parks and its Use here works; Install again → On; uninstall with the extension installed for all users → the `404` text; light and dark; TalkBack reads icon rows as one item.
+
+## Extension Side
+
+No change needed. The uninstall is a SillyTavern endpoint call; the lease contract (E11) is untouched; `LEASE_VERSION` stays 1. If the open question on a `delete` hook (below) is answered yes, that is extension-repo work, done there and re-pinned, never inside the app's `extension/` submodule.
+
+## Optional (not in scope; recommendation for each)
+
+| Item | Recommendation |
+|---|---|
+| Turn protection back on button on the protection page (duplicates the banner) | No: the banner already has it |
+| Uninstall also removes the lease files | No: the app's own lease uses them, and it would be deleting SillyTavern data |
+| An extension `delete` hook that releases the lease before the folder goes | No for now: the known limit costs one tap, and it adds extension work and a re-pin |
+| Icons for the footer links | No: quiet text is the point |
+
+## Notes
+
+- Checked in SillyTavern 1.19.1: `POST /api/extensions/delete` takes `extensionName` (sanitized) and `global`; `global` without admin → `403`; missing folder → `404`; else `fs.promises.rm(path, { recursive: true })`, `200` with a text body. Client `deleteExtension()` ignores the answer (see S9)
+- On Windows, `rm` can fail partway (a locked file); the folder may then be half there. SillyTavern skips an extension it can't load, and the app's own lease doesn't depend on it, so this can't lock anyone out; the failure text points to Manage extensions
+- **(verify)** whether `leaseInfo` is still reported while protection is off on this phone; S7 doesn't depend on it ("Off on this phone" wins)
+
+## Decisions
+
+1. The Advanced row is labelled **Open full SillyTavern** on the list, not "Advanced": more obvious (user, 2026-11-30). Code names keep Advanced (`AdvancedScreen`, the route)
+2. "Desktop protection" is renamed **Overwrite protection**: the lease protects every device, not only computers (user, 2026-11-30). One string (`protection_title`); code names become neutral `Protection…`
+3. 1.11 adds the API connections row, in the slot S1 defines; 1.8b ships no placeholder row (user, 2026-11-30)
+4. The Server row opens Connect directly; no Server page in between (user, 2026-11-30)
+
+## References
+
+- `context/specs/phase1-8-settings-advanced-spec.md`, `session-lease-app-spec.md` (A2, A3, A8), `phase1-11-api-connections-spec.md`, `ui-guidelines.md`
+- SillyTavern 1.19.1: `src/endpoints/extensions.js` (`/delete`), `public/scripts/extensions.js` (`deleteExtension`, `onDeleteClick`, hooks)

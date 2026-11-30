@@ -1,5 +1,7 @@
 # Phase 1.11 — API Connections
 
+> Comes after 1.8b (Settings redesign): the API connections row goes into the slot 1.8b's spec S1 defines.
+
 ## Overview
 
 A native **API connections** screen, opened from the Settings tab, to choose which model SillyTavern talks to: pick a connection profile, or set up the API by hand (API, source or type, key or server address, Connect, model), then Test Message. Everything is saved by SillyTavern's own code through the bridge, so the desktop uses the same connection the next time it loads (Settings live in SillyTavern). The app stores no keys and no connection settings of its own.
