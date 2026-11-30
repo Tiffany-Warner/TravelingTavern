@@ -17,18 +17,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Desktop protection row (A8): the extension's state from `leaseInfo`, an untested-version
+ * The Overwrite protection row (A8): the extension's state from `leaseInfo`, an untested-version
  * line when it applies, and one action: Install, Update, or Get the update (the app's releases).
  * [protection] null: not known yet ("Checking SillyTavern…", no action).
  */
 @Composable
-fun DesktopProtectionRow(
-    protection: DesktopProtection?,
+fun ProtectionRow(
+    protection: Protection?,
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
     onGetAppUpdate: () -> Unit,
@@ -63,7 +63,7 @@ private fun SecondaryText(text: String) {
 }
 
 @Composable
-private fun statusText(protection: DesktopProtection?): String = stringResource(
+private fun statusText(protection: Protection?): String = stringResource(
     when (protection?.extension) {
         null -> R.string.protection_checking
         ExtensionState.NotInstalled -> R.string.protection_not_installed
@@ -74,7 +74,7 @@ private fun statusText(protection: DesktopProtection?): String = stringResource(
 )
 
 @Composable
-private fun detailText(protection: DesktopProtection?): String? = when (protection?.extension) {
+private fun detailText(protection: Protection?): String? = when (protection?.extension) {
     ExtensionState.NotInstalled -> stringResource(R.string.protection_not_installed_detail)
     ExtensionState.UpdateAvailable -> stringResource(R.string.protection_update_available_detail)
     ExtensionState.AppUpdateNeeded -> stringResource(R.string.protection_update_app_detail)
@@ -82,7 +82,7 @@ private fun detailText(protection: DesktopProtection?): String? = when (protecti
 }
 
 @Composable
-private fun untestedText(protection: DesktopProtection?): String? = when {
+private fun untestedText(protection: Protection?): String? = when {
     protection == null || !protection.untestedServer -> null
     protection.stVersion != null -> stringResource(R.string.protection_untested, protection.stVersion)
     else -> stringResource(R.string.protection_untested_unknown)
@@ -90,7 +90,7 @@ private fun untestedText(protection: DesktopProtection?): String? = when {
 
 @Composable
 private fun action(
-    protection: DesktopProtection?,
+    protection: Protection?,
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
     onGetAppUpdate: () -> Unit
@@ -105,7 +105,7 @@ private fun action(
 @Composable
 private fun NotInstalledPreview() {
     TravelingTavernTheme {
-        DesktopProtectionRow(DesktopProtection(ExtensionState.NotInstalled, untestedServer = false, stVersion = "1.19.1"), {}, {}, {})
+        ProtectionRow(Protection(ExtensionState.NotInstalled, extensionVersion = null, untestedServer = false, stVersion = "1.19.1"), {}, {}, {})
     }
 }
 
@@ -113,12 +113,12 @@ private fun NotInstalledPreview() {
 @Composable
 private fun InstalledUntestedPreview() {
     TravelingTavernTheme {
-        DesktopProtectionRow(DesktopProtection(ExtensionState.Installed, untestedServer = true, stVersion = "1.20.0"), {}, {}, {})
+        ProtectionRow(Protection(ExtensionState.Installed, extensionVersion = "0.2.0", untestedServer = true, stVersion = "1.20.0"), {}, {}, {})
     }
 }
 
 @Preview(name = "Checking", showBackground = true)
 @Composable
 private fun CheckingPreview() {
-    TravelingTavernTheme { DesktopProtectionRow(null, {}, {}, {}) }
+    TravelingTavernTheme { ProtectionRow(null, {}, {}, {}) }
 }

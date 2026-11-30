@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.ui.settings
 
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.domain.model.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.ParkReason
@@ -18,7 +18,7 @@ import org.junit.Test
  */
 class SettingsUiStateTest {
 
-    private val row = DesktopProtection(ExtensionState.UpdateAvailable, untestedServer = false, stVersion = "1.19.1")
+    private val row = Protection(ExtensionState.UpdateAvailable, extensionVersion = "0.2.0", untestedServer = false, stVersion = "1.19.1")
     private val dialog = ExtensionDialog.ConfirmUpdate
     private val holder = LeaseStatus.Holder(busy = false, connected = true)
     private val server = ServerConfig(baseUrl = "http://192.0.2.1:8000", username = null, hasPassword = false)

@@ -3,7 +3,7 @@ package com.tiffles.travelingtavern.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
@@ -22,7 +22,7 @@ import javax.inject.Inject
 
 /**
  * The Settings tab. [serverUrl]: the saved server, null when none is saved. [hasLogin]: a username is
- * saved (the password itself is never exposed). [protection]: the Desktop protection row (A8),
+ * saved (the password itself is never exposed). [protection]: the Overwrite protection row (A8),
  * null while not known yet. [dialog]: the install / update flow, null while none runs or while
  * the parked scrim covers the app.
  */
@@ -30,11 +30,11 @@ data class SettingsUiState(
     val serverUrl: String? = null,
     val hasLogin: Boolean = false,
     val appVersion: String = "",
-    val protection: DesktopProtection? = null,
+    val protection: Protection? = null,
     val dialog: ExtensionDialog? = null
 )
 
-/** The Settings tab (1.8): personas, server, Desktop protection, Advanced, About. */
+/** The Settings tab (1.8): personas, server, Overwrite protection, Advanced, About. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     serverConfig: ServerConfigRepository,
@@ -46,7 +46,7 @@ class SettingsViewModel @Inject constructor(
     private val actions = ExtensionActions(viewModelScope, { installExtension() }, { updateExtension() })
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(serverConfig.observe(), repository.desktopProtection, actions.dialog, repository.status) {
+        combine(serverConfig.observe(), repository.protection, actions.dialog, repository.status) {
                 config, protection, dialog, status ->
             settingsUiState(config, protection, dialog, status, BuildConfig.VERSION_NAME)
         }.stateIn(
@@ -72,7 +72,7 @@ class SettingsViewModel @Inject constructor(
 
 internal fun settingsUiState(
     config: ServerConfig?,
-    protection: DesktopProtection?,
+    protection: Protection?,
     dialog: ExtensionDialog?,
     status: LeaseStatus,
     appVersion: String

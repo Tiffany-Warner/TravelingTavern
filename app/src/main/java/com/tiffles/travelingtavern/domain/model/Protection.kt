@@ -16,16 +16,34 @@ enum class ExtensionState {
 }
 
 /**
- * The Desktop protection row (A8). [untestedServer]: SillyTavern [stVersion] (null if it couldn't
- * be read) isn't in the lease's tested list.
+ * Overwrite protection as the current load's `leaseInfo` reports it (A8). [extensionVersion]: the
+ * extension's own version ("0.2.0"), null when none is installed or it wasn't reported.
+ * [untestedServer]: SillyTavern [stVersion] (null if it couldn't be read) isn't in the lease's
+ * tested list.
  */
-data class DesktopProtection(
+data class Protection(
     val extension: ExtensionState,
+    val extensionVersion: String?,
     val untestedServer: Boolean,
     val stVersion: String?
 )
 
-/** How an extension install or update from the app ended (A8). */
+/** The Overwrite protection status on the Settings row and its page (1.8b S7), first match wins. */
+sealed interface ProtectionStatus {
+    /**
+     * This phone runs without the lease. [untilRestart]: Continue without protection (this
+     * launch); else Turn off protection, which the banner turns back on.
+     */
+    data class Off(val untilRestart: Boolean) : ProtectionStatus
+
+    /** Not known yet: no `leaseInfo`, or the bridge isn't ready. */
+    data object Checking : ProtectionStatus
+
+    /** Known from this load's `leaseInfo`. */
+    data class Known(val protection: Protection) : ProtectionStatus
+}
+
+/** How an extension install, update (A8) or uninstall (1.8b S9) from the app ended. */
 enum class ExtensionOutcome {
     /** Installed; the page was reloaded with a cleared cache. */
     Installed,
@@ -44,6 +62,15 @@ enum class ExtensionOutcome {
 
     /** Update failed: `404` (not in the user's folder, installed for all users, extensions off) or another error. */
     UpdateFailed,
+
+    /** `200`: uninstalled; the one-time prompt was marked shown and the page reloaded with a cleared cache. */
+    Uninstalled,
+
+    /** `404`: not in this user's extensions folder (installed for all users, or already gone); no reload. */
+    UninstallNotFound,
+
+    /** `403`, any other failure or no answer: it may be partly removed; no reload. */
+    UninstallFailed,
 
     /** Refused by the lease pre-check (A4); its own handling (scrim, loading message) applies. */
     Refused

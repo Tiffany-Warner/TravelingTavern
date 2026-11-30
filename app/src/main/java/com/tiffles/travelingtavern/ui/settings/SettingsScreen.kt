@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
-import com.tiffles.travelingtavern.ui.settings.components.DesktopProtectionRow
+import com.tiffles.travelingtavern.ui.settings.components.ProtectionRow
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.settings.components.SettingsSectionHeader
 import com.tiffles.travelingtavern.ui.protection.components.ExtensionDialogs
@@ -31,7 +31,7 @@ import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Settings tab (1.8): Personas, Server, Desktop protection (A8), Advanced and About. The tab's
+ * The Settings tab (1.8): Personas, Server, Overwrite protection (A8), Advanced and About. The tab's
  * label lives only in `R.string.tab_settings`, so renaming the tab is a one-string change.
  */
 @Composable
@@ -97,7 +97,7 @@ fun SettingsContent(
                 modifier = Modifier.padding(top = 8.dp)
             )
             ServerSection(serverUrl = uiState.serverUrl, hasLogin = uiState.hasLogin, onChangeServer = onChangeServer)
-            DesktopProtectionRow(
+            ProtectionRow(
                 protection = uiState.protection,
                 onInstall = onInstall,
                 onUpdate = onUpdate,
@@ -141,7 +141,7 @@ private fun SettingsContentPreview() {
                 serverUrl = "http://192.0.2.1:8000",
                 hasLogin = true,
                 appVersion = "0.1.24",
-                protection = DesktopProtection(ExtensionState.UpdateAvailable, untestedServer = false, stVersion = "1.19.1")
+                protection = Protection(ExtensionState.UpdateAvailable, extensionVersion = "0.2.0", untestedServer = false, stVersion = "1.19.1")
             ),
             onOpenPersonas = {},
             onChangeServer = {},

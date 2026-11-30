@@ -8,7 +8,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ExtensionOutcome
 import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 
 /**
  * The Settings tab in stateless content: the 1.8 rows (Personas, Server, Advanced, About) and A8's
- * Desktop protection row with its install / update dialogs.
+ * Overwrite protection row with its install / update dialogs.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsContentTest {
@@ -44,7 +44,7 @@ class SettingsContentTest {
     private var licenses = 0
 
     private fun show(
-        protection: DesktopProtection?,
+        protection: Protection?,
         dialog: ExtensionDialog? = null,
         serverUrl: String? = SERVER,
         hasLogin: Boolean = false
@@ -138,7 +138,7 @@ class SettingsContentTest {
     }
 
     private fun row(state: ExtensionState, untested: Boolean = false, stVersion: String? = "1.19.1") =
-        DesktopProtection(state, untestedServer = untested, stVersion = stVersion)
+        Protection(state, extensionVersion = null, untestedServer = untested, stVersion = stVersion)
 
     @Test
     fun checkingShowsNoAction() {
@@ -205,7 +205,7 @@ class SettingsContentTest {
     fun installedResultAsksToReloadTheComputer() {
         show(row(ExtensionState.Installed), dialog = ExtensionDialog.Done(ExtensionOutcome.Installed))
 
-        composeRule.onNodeWithText(string(R.string.protection_reload_computer)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.protection_reload_other_devices)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.protection_ok)).performClick()
         assertEquals(1, dismisses)
     }

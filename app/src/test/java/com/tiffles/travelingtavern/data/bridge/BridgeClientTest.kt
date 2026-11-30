@@ -155,17 +155,20 @@ class BridgeClientTest {
 
         assertTrue(client.installExtension("r1", body))
         assertTrue(client.updateExtension("r2", body))
+        assertTrue(client.uninstallExtension("r3", body))
 
-        coVerify(exactly = 2) { gate.check(CommandOrigin.User) }
+        coVerify(exactly = 3) { gate.check(CommandOrigin.User) }
         assertTrue(scriptsRun()[0].contains("__ttBridge.installExtension(\"r1\",{\"url\":\"u\"})"))
         assertTrue(scriptsRun()[1].contains("__ttBridge.updateExtension(\"r2\","))
+        assertTrue(scriptsRun()[2].contains("__ttBridge.uninstallExtension(\"r3\","))
     }
 
     @Test
-    fun `extension install refused by the pre-check never reaches the page`() = runTest {
+    fun `extension install or uninstall refused by the pre-check never reaches the page`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
 
         assertFalse(client.installExtension("r1", JsonObject(emptyMap())))
+        assertFalse(client.uninstallExtension("r2", JsonObject(emptyMap())))
 
         assertTrue(scriptsRun().isEmpty())
     }

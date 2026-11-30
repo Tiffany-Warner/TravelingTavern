@@ -1,8 +1,9 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.ModelBanner
+import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -63,8 +64,11 @@ interface LeaseRepository {
     /** Loads SillyTavern without the lease, for this app launch only (no document-start support). */
     suspend fun continueWithoutProtection()
 
-    /** The Desktop protection row (A8), from the current load's `leaseInfo`; null while not known yet. */
-    val desktopProtection: Flow<DesktopProtection?>
+    /** The Overwrite protection row (A8), from the current load's `leaseInfo`; null while not known yet. */
+    val protection: Flow<Protection?>
+
+    /** The Overwrite protection status (1.8b S7): off on this phone, checking, or [protection] once known. */
+    val protectionStatus: Flow<ProtectionStatus>
 
     /** The one-time "Keep your devices from overwriting each other" dialog should show now (A8). */
     val extensionPromptDue: Flow<Boolean>

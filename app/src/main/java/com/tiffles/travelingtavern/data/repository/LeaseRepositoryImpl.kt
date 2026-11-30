@@ -9,13 +9,15 @@ import com.tiffles.travelingtavern.data.bridge.LeaseGate
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.data.bridge.isExtensionPromptDue
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
-import com.tiffles.travelingtavern.data.bridge.toDesktopProtection
+import com.tiffles.travelingtavern.data.bridge.toProtection
+import com.tiffles.travelingtavern.data.bridge.toProtectionStatus
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.ModelBanner
+import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -131,12 +133,15 @@ class LeaseRepositoryImpl internal constructor(
 
     override suspend fun continueWithoutProtection() = withContext(Dispatchers.Main) { holder.continueWithoutLease() }
 
-    override val desktopProtection: Flow<DesktopProtection?> =
-        combine(store.info, bridge.isReady) { info, ready -> toDesktopProtection(info, ready, appLeaseVersion) }
+    override val protection: Flow<Protection?> =
+        combine(store.info, bridge.isReady) { info, ready -> toProtection(info, ready, appLeaseVersion) }
             .distinctUntilChanged()
 
+    override val protectionStatus: Flow<ProtectionStatus> =
+        combine(protection, store.status, store.unprotected, ::toProtectionStatus).distinctUntilChanged()
+
     override val extensionPromptDue: Flow<Boolean> =
-        combine(desktopProtection, store.status, store.unprotected, promptFlag.shown, ::isExtensionPromptDue)
+        combine(protection, store.status, store.unprotected, promptFlag.shown, ::isExtensionPromptDue)
             .distinctUntilChanged()
 
     override suspend fun onExtensionPromptShown() = promptFlag.markShown()

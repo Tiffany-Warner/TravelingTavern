@@ -1,13 +1,13 @@
 # Phase 1.8b — Settings Tab Redesign (draft)
 
-Status: **final draft** (decisions 1–4 from the review), no code. Built after 1.10 (Create a character), before 1.11 (API connections).
-Version: the next free `0.1.x` when it starts (`0.1.24` is the latest; 1.10 takes the next one, so this is expected to be `0.1.26`).
+Status: **building** on `feature/settings-redesign` (slice 1 of 4 done: rename and uninstall plumbing). Built after 1.10 (Create a character), before 1.11 (API connections).
+Version: `0.1.26` (versionCode 54).
 
 ## Overview
 
 The Settings tab today is one long column of sections (Personas, Server, a protection card, Advanced, About). It reads as a form, not a settings screen. 1.8b turns it into a short list of large rows, like Android's own Settings: each row has an icon, a name and one status line, and opens its own full-screen page. A quiet footer holds the licenses, source link and version.
 
-It also renames "Desktop protection" (the lease protects every device, not only computers) and adds **Uninstall** next to Install and Update (user, 2026-11-30).
+It also renames "Desktop protection" (the lease protects every device, not only computers) and adds **Uninstall** next to Install and Update (user, 2026-11-29).
 
 Nothing new on the SillyTavern side except one more call to SillyTavern's own extension endpoint (Uninstall). No extension-repo change is needed (see Extension side).
 
@@ -40,12 +40,12 @@ S5. Full-screen page (bottom bar hidden, back arrow, title "Overwrite protection
 
 S6. The one-time install dialog after connecting (A8) is unchanged, apart from wording (S11).
 
-S7. **Status** (row status line and page title), first match wins:
+S7. **Status** (row status line and page title), first match wins, except that "Off on this phone" wins even over "Not known yet": Continue without protection loads SillyTavern without the lease, so no `leaseInfo` ever comes (decision 7):
 
 | Case | Row status line | Page status |
 |---|---|---|
 | Not known yet (no `leaseInfo` or bridge not ready) | Checking SillyTavern… | Checking SillyTavern… |
-| This phone runs unprotected (Turn off protection or Continue without protection) | Off on this phone | Off on this phone. Turn it back on from the banner. |
+| This phone runs unprotected (Turn off protection or Continue without protection) | Off on this phone | Turn off protection: "Off on this phone. Turn it back on from the banner." Continue without protection (its banner has no button): "Off on this phone until the app restarts." (decision 5) |
 | `extensionLeaseVersion` null | Not installed | Not installed |
 | extension older than the app | Update available · extension {version} | Update available |
 | extension newer than the app | Update TravelingTavern | Update TravelingTavern (the app is older than the extension) |
@@ -93,7 +93,7 @@ S10. Rename "Desktop protection" to **Overwrite protection** (decision 2). Optio
 | Name | For | Against |
 |---|---|---|
 | **Overwrite protection** (chosen) | Says exactly what it stops; fits every device; matches the one-time dialog ("Keep your devices from overwriting each other") | Slightly technical |
-| Data protection | Tiffany's own phrase; plain | Reads like privacy (GDPR, encryption) |
+| Data protection | The user's own phrase; plain | Reads like privacy (GDPR, encryption) |
 | Chat protection | Plainest | Too narrow: it also guards personas, lorebooks and settings |
 | Sync protection | Short | Wrong: nothing syncs (real-time sync is out of scope) |
 
@@ -131,14 +131,19 @@ No change needed. The uninstall is a SillyTavern endpoint call; the lease contra
 
 - Checked in SillyTavern 1.19.1: `POST /api/extensions/delete` takes `extensionName` (sanitized) and `global`; `global` without admin → `403`; missing folder → `404`; else `fs.promises.rm(path, { recursive: true })`, `200` with a text body. Client `deleteExtension()` ignores the answer (see S9)
 - On Windows, `rm` can fail partway (a locked file); the folder may then be half there. SillyTavern skips an extension it can't load, and the app's own lease doesn't depend on it, so this can't lock anyone out; the failure text points to Manage extensions
+- Slice 1: uninstall results are dialogs like install / update ("Extension uninstalled" + "Reload SillyTavern on your other devices to finish."; the `404` text with no title; "Couldn't uninstall" + the failure text). `protection_reload_computer` is now `protection_reload_other_devices`. The install / update failure texts keep "on your computer": they say where to finish by hand, and S11 doesn't list them
+- Known limit (slice 1): an uninstall that succeeds on the server but answers after 30 s shows the failure text and doesn't mark the one-time prompt shown, so the prompt can come back on a later load if it was never shown before
 - **(verify)** whether `leaseInfo` is still reported while protection is off on this phone; S7 doesn't depend on it ("Off on this phone" wins)
 
 ## Decisions
 
-1. The Advanced row is labelled **Open full SillyTavern** on the list, not "Advanced": more obvious (user, 2026-11-30). Code names keep Advanced (`AdvancedScreen`, the route)
-2. "Desktop protection" is renamed **Overwrite protection**: the lease protects every device, not only computers (user, 2026-11-30). One string (`protection_title`); code names become neutral `Protection…`
-3. 1.11 adds the API connections row, in the slot S1 defines; 1.8b ships no placeholder row (user, 2026-11-30)
-4. The Server row opens Connect directly; no Server page in between (user, 2026-11-30)
+1. The Advanced row is labelled **Open full SillyTavern** on the list, not "Advanced": more obvious (user, 2026-11-29). Code names keep Advanced (`AdvancedScreen`, the route)
+2. "Desktop protection" is renamed **Overwrite protection**: the lease protects every device, not only computers (user, 2026-11-29). One string (`protection_title`); code names become neutral `Protection…`
+3. 1.11 adds the API connections row, in the slot S1 defines; 1.8b ships no placeholder row (user, 2026-11-29)
+4. The Server row opens Connect directly; no Server page in between (user, 2026-11-29)
+5. "Off on this phone" page text splits by cause: Turn off protection → "… Turn it back on from the banner."; Continue without protection → "Off on this phone until the app restarts." (its "Not protected" banner has no button). Row status line the same for both (user, 2026-11-29)
+6. The Personas row says "Checking SillyTavern…" until SillyTavern reports the persona list (user, 2026-11-29)
+7. "Off on this phone" wins even over "Not known yet": without the extension, Continue without protection never gets a `leaseInfo`. With the extension installed it does (the extension's own lease reports it), and the status still says Off, matching the "Not protected" banner. Turned off in the page wins over Continue without protection, as the banners do (slice 1, reviewer)
 
 ## References
 

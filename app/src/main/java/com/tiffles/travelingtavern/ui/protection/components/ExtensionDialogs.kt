@@ -26,7 +26,7 @@ import com.tiffles.travelingtavern.ui.protection.ExtensionDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The extension install / update dialogs (A8), one per [dialog] state. Stateless: [onConfirm]
+ * The extension install / update dialogs (A8) and the uninstall results (1.8b S9), one per [dialog] state. Stateless: [onConfirm]
  * runs what a confirmation asked about, [onUpdateInstead] is "Already installed"'s Update,
  * [onDismiss] closes (ignored while working).
  */
@@ -88,14 +88,23 @@ private fun WorkingDialog(update: Boolean) {
 private fun ResultDialog(outcome: ExtensionOutcome, onUpdateInstead: () -> Unit, onDismiss: () -> Unit) {
     when (outcome) {
         ExtensionOutcome.Installed ->
-            MessageDialog(title = R.string.protection_installed_title, text = R.string.protection_reload_computer, onDismiss = onDismiss)
+            MessageDialog(title = R.string.protection_installed_title, text = R.string.protection_reload_other_devices, onDismiss = onDismiss)
         ExtensionOutcome.Updated ->
-            MessageDialog(title = R.string.protection_updated_title, text = R.string.protection_reload_computer, onDismiss = onDismiss)
+            MessageDialog(title = R.string.protection_updated_title, text = R.string.protection_reload_other_devices, onDismiss = onDismiss)
         ExtensionOutcome.UpToDate ->
             MessageDialog(title = null, text = R.string.protection_up_to_date, onDismiss = onDismiss)
         ExtensionOutcome.UpdateFailed ->
             MessageDialog(title = R.string.protection_update_failed_title, text = R.string.protection_update_failed_text, onDismiss = onDismiss)
         ExtensionOutcome.InstallFailed -> InstallFailedDialog(onDismiss)
+        ExtensionOutcome.Uninstalled ->
+            MessageDialog(title = R.string.protection_uninstalled_title, text = R.string.protection_uninstalled_text, onDismiss = onDismiss)
+        ExtensionOutcome.UninstallNotFound ->
+            MessageDialog(title = null, text = R.string.protection_uninstall_not_found, onDismiss = onDismiss)
+        ExtensionOutcome.UninstallFailed -> MessageDialog(
+            title = R.string.protection_uninstall_failed_title,
+            text = R.string.protection_uninstall_failed_text,
+            onDismiss = onDismiss
+        )
         ExtensionOutcome.AlreadyInstalled -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.protection_already_installed_title)) },
