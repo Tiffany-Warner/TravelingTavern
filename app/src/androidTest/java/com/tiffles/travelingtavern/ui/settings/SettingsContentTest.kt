@@ -3,7 +3,11 @@ package com.tiffles.travelingtavern.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,13 +21,14 @@ import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Settings tab in stateless content (1.8b): each row's name, status line and callback, and the
- * footer's links and version.
+ * The Settings tab in stateless content (1.8b): the group headers (S1), each row's name, status line
+ * and callback, and the footer's links and version.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsContentTest {
@@ -65,6 +70,30 @@ class SettingsContentTest {
 
     private fun showProtection(status: ProtectionStatus) =
         show(SettingsUiState(serverAddress = SERVER, protection = status, appVersion = VERSION))
+
+    @Test
+    fun groupHeadersAreHeadingsAboveTheirRowsInOrder() {
+        show()
+
+        // Each header, then the group's rows: You, Connection, SillyTavern.
+        val order = listOf(
+            R.string.settings_group_you,
+            R.string.settings_personas,
+            R.string.settings_group_connection,
+            R.string.api_title,
+            R.string.settings_server,
+            R.string.settings_group_sillytavern,
+            R.string.protection_title,
+            R.string.settings_open_full
+        ).map { string(it) }
+        val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
+        listOf(R.string.settings_group_you, R.string.settings_group_connection, R.string.settings_group_sillytavern)
+            .forEach { header ->
+                composeRule.onNodeWithText(string(header))
+                    .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            }
+    }
 
     @Test
     fun personasRowShowsTheDefaultAndOpensPersonas() {
@@ -164,7 +193,7 @@ class SettingsContentTest {
         }
         cases.forEach { (case, text) ->
             status = case
-            composeRule.onNodeWithText(text).assertIsDisplayed()
+            composeRule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
         }
     }
 
@@ -172,8 +201,8 @@ class SettingsContentTest {
     fun openFullSillyTavernOpensAdvanced() {
         show()
 
-        composeRule.onNodeWithText(string(R.string.settings_open_full_detail)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_open_full)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_open_full_detail)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_open_full)).performScrollTo().performClick()
         assertEquals(1, advanced)
     }
 
