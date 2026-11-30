@@ -113,10 +113,12 @@ class ExtensionPromptViewModelTest {
 /** Counts calls; answers with the given outcomes. */
 class FakeExtensionRepository(
     private val installOutcome: ExtensionOutcome = ExtensionOutcome.Installed,
-    private val updateOutcome: ExtensionOutcome = ExtensionOutcome.Updated
+    private val updateOutcome: ExtensionOutcome = ExtensionOutcome.Updated,
+    private val uninstallOutcome: ExtensionOutcome = ExtensionOutcome.Uninstalled
 ) : ExtensionRepository {
     var installs = 0
     var updates = 0
+    var uninstalls = 0
 
     override suspend fun install(): ExtensionOutcome {
         installs++
@@ -126,5 +128,10 @@ class FakeExtensionRepository(
     override suspend fun update(): ExtensionOutcome {
         updates++
         return updateOutcome
+    }
+
+    override suspend fun uninstall(): ExtensionOutcome {
+        uninstalls++
+        return uninstallOutcome
     }
 }

@@ -188,10 +188,10 @@ class LeaseRepositoryImplTest {
         leaseState(connected = true)
         leaseInfo(extensionLeaseVersion = null)
         assertEquals("before APP_READY the extension may not have announced itself", false, repository.extensionPromptDue.first())
-        assertNull(repository.desktopProtection.first())
+        assertNull(repository.protection.first())
 
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
-        assertEquals(ExtensionState.NotInstalled, repository.desktopProtection.first()?.extension)
+        assertEquals(ExtensionState.NotInstalled, repository.protection.first()?.extension)
         assertEquals(true, repository.extensionPromptDue.first())
 
         repository.onExtensionPromptShown()
@@ -206,7 +206,7 @@ class LeaseRepositoryImplTest {
         leaseInfo(extensionLeaseVersion = 1)
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
 
-        assertEquals(ExtensionState.Installed, repository.desktopProtection.first()?.extension)
+        assertEquals(ExtensionState.Installed, repository.protection.first()?.extension)
         assertEquals(false, repository.extensionPromptDue.first())
     }
 }

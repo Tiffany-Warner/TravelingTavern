@@ -157,6 +157,10 @@ class BridgeClient @Inject constructor(
     suspend fun updateExtension(requestId: String, body: JsonObject) =
         run(BridgeScript.call("updateExtension", JsonPrimitive(requestId), body))
 
+    /** Uninstalls the desktop extension (1.8b S9) with SillyTavern's delete endpoint, like [installExtension]. */
+    suspend fun uninstallExtension(requestId: String, body: JsonObject) =
+        run(BridgeScript.call("uninstallExtension", JsonPrimitive(requestId), body))
+
     /** Asks for a fresh `lorebooks` message; [fromServer] re-reads everything from the server first. */
     suspend fun requestLorebooks(fromServer: Boolean) =
         run(BridgeScript.call("requestLorebooks", JsonPrimitive(fromServer)))

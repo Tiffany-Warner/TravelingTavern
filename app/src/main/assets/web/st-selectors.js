@@ -182,10 +182,13 @@
              * POST with getRequestHeaders(). Install body `{ url }` (no `branch`: the default
              * branch; no `global`: needs admin), `409` when the folder exists. Update body
              * `{ extensionName }`, answer field `isUpToDate` (the state before its pull), `404`
-             * when not in the user's folder.
+             * when not in the user's folder. Delete body `{ extensionName }` (no `global`: needs
+             * admin, else `403`), `404` when not in the user's folder, `200` with a text body
+             * (1.8b S9).
              */
             extensionInstall: '/api/extensions/install',
             extensionUpdate: '/api/extensions/update',
+            extensionDelete: '/api/extensions/delete',
             extensionUpToDate: 'isUpToDate',
         }),
         /** Fields of one /api/chats/recent row. */

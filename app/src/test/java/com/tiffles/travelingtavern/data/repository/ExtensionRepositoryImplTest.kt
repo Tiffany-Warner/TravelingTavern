@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
+import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.domain.model.ExtensionOutcome
 import io.mockk.coEvery
@@ -13,6 +14,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -21,19 +23,36 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** A8: install and update through the page, their outcomes, and the cache-clearing reload. */
+/** A8 and 1.8b S9: install, update and uninstall through the page, their outcomes, and the cache-clearing reload. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExtensionRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore(appLeaseVersion = 1))
     private val client: BridgeClient = mockk()
     private var reloads = 0
-    private val page = PageReloader { reloads++ }
+
+    /** Reloads and prompt marks in the order they happened. */
+    private val events = mutableListOf<String>()
+    private val page = PageReloader {
+        reloads++
+        events += "reload"
+    }
+    private val promptFlag = object : ExtensionPromptFlag {
+        override val shown = MutableStateFlow(false)
+
+        override suspend fun markShown() {
+            shown.value = true
+            events += "promptShown"
+        }
+    }
     private val bodies = mutableListOf<JsonObject>()
-    private val repository = ExtensionRepositoryImpl(client, bridge, page, answerTimeoutMs = 1_000)
+    private val repository =
+        ExtensionRepositoryImpl(client, bridge, page, promptFlag, answerTimeoutMs = 1_000, uninstallTimeoutMs = 500)
 
     @Before
     fun setUp() {
@@ -61,6 +80,14 @@ class ExtensionRepositoryImplTest {
 
     private fun pageAnswersUpdate(answer: String?, sent: Boolean = true) {
         coEvery { client.updateExtension(any(), any()) } answers {
+            bodies += secondArg<JsonObject>()
+            if (answer != null) reply(firstArg(), answer)
+            sent
+        }
+    }
+
+    private fun pageAnswersUninstall(answer: String?, sent: Boolean = true) {
+        coEvery { client.uninstallExtension(any(), any()) } answers {
             bodies += secondArg<JsonObject>()
             if (answer != null) reply(firstArg(), answer)
             sent
@@ -169,5 +196,57 @@ class ExtensionRepositoryImplTest {
 
         assertEquals(ExtensionOutcome.InstallFailed, repository.install())
         assertEquals(0, reloads)
+    }
+
+    @Test
+    fun `uninstall sends the extension folder name only, without global`() = runTest {
+        pageAnswersUninstall(""""ok":true,"status":200,"upToDate":null""")
+
+        repository.uninstall()
+
+        val body = bodies.single()
+        assertEquals(setOf("extensionName"), body.keys)
+        assertEquals("TravelingTavern-Extension", body.getValue("extensionName").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `200 uninstalls, marks the prompt shown, then clears the cache and reloads`() = runTest {
+        pageAnswersUninstall(""""ok":true,"status":200,"upToDate":null""")
+
+        assertEquals(ExtensionOutcome.Uninstalled, repository.uninstall())
+        // Marked before the reload, so the reloaded page's "no extension" can't bring the prompt back.
+        assertEquals(listOf("promptShown", "reload"), events)
+        assertTrue(promptFlag.shown.value)
+    }
+
+    @Test
+    fun `404 means not in this user's folder, with no reload`() = runTest {
+        pageAnswersUninstall(""""ok":false,"status":404,"upToDate":null""")
+
+        assertEquals(ExtensionOutcome.UninstallNotFound, repository.uninstall())
+        assertEquals(emptyList<String>(), events)
+        assertFalse(promptFlag.shown.value)
+    }
+
+    @Test
+    fun `403, any other failure, or no answer is an uninstall failure, with no reload`() = runTest {
+        pageAnswersUninstall(""""ok":false,"status":403,"upToDate":null""")
+        assertEquals(ExtensionOutcome.UninstallFailed, repository.uninstall())
+
+        pageAnswersUninstall(""""ok":false,"status":0,"upToDate":null""")
+        assertEquals(ExtensionOutcome.UninstallFailed, repository.uninstall())
+
+        pageAnswersUninstall(answer = null)
+        assertEquals(ExtensionOutcome.UninstallFailed, repository.uninstall())
+
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun `uninstall refused by the pre-check is reported as refused, with no reload`() = runTest {
+        pageAnswersUninstall(answer = null, sent = false)
+
+        assertEquals(ExtensionOutcome.Refused, repository.uninstall())
+        assertEquals(emptyList<String>(), events)
     }
 }

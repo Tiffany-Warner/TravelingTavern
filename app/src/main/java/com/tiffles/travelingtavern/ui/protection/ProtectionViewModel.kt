@@ -1,0 +1,87 @@
+package com.tiffles.travelingtavern.ui.protection
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.ExtensionState
+import com.tiffles.travelingtavern.domain.model.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.usecase.InstallExtensionUseCase
+import com.tiffles.travelingtavern.domain.usecase.UninstallExtensionUseCase
+import com.tiffles.travelingtavern.domain.usecase.UpdateExtensionUseCase
+import com.tiffles.travelingtavern.ui.lease.toScrimState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
+
+/** The protection page's filled button (1.8b S8), at most one. */
+enum class PrimaryAction { Install, Update, GetAppUpdate }
+
+/** The protection page's buttons (S8): [primary] filled, [uninstall] a text button. */
+data class ProtectionActions(val primary: PrimaryAction?, val uninstall: Boolean)
+
+/**
+ * The Overwrite protection page (1.8b S5). [dialog]: the install / update / uninstall flow, null
+ * while none runs or while the parked scrim covers the app.
+ */
+data class ProtectionUiState(
+    val status: ProtectionStatus = ProtectionStatus.Checking,
+    val actions: ProtectionActions = ProtectionActions(primary = null, uninstall = false),
+    val dialog: ExtensionDialog? = null
+)
+
+/** The Overwrite protection page: status, explanation, and Install, Update or Uninstall (1.8b). */
+@HiltViewModel
+class ProtectionViewModel @Inject constructor(
+    lease: LeaseRepository,
+    installExtension: InstallExtensionUseCase,
+    updateExtension: UpdateExtensionUseCase,
+    uninstallExtension: UninstallExtensionUseCase
+) : ViewModel() {
+
+    private val actions =
+        ExtensionActions(viewModelScope, { installExtension() }, { updateExtension() }, { uninstallExtension() })
+
+    val uiState: StateFlow<ProtectionUiState> =
+        combine(lease.protectionStatus, actions.dialog, lease.status, ::protectionUiState)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ProtectionUiState())
+
+    fun install() = actions.askInstall()
+
+    fun update() = actions.askUpdate()
+
+    fun uninstall() = actions.askUninstall()
+
+    fun confirm() = actions.confirm()
+
+    fun updateInstead() = actions.runUpdate()
+
+    fun dismissDialog() = actions.dismiss()
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
+internal fun protectionUiState(status: ProtectionStatus, dialog: ExtensionDialog?, leaseStatus: LeaseStatus) =
+    ProtectionUiState(
+        status = status,
+        actions = protectionActions(status),
+        dialog = if (leaseStatus.toScrimState() != null) null else dialog
+    )
+
+/** S8: Install when missing, Update or Get the update when versions differ; Uninstall whenever it's installed. */
+internal fun protectionActions(status: ProtectionStatus): ProtectionActions {
+    val extension = (status as? ProtectionStatus.Known)?.protection?.extension
+    val primary = when (extension) {
+        ExtensionState.NotInstalled -> PrimaryAction.Install
+        ExtensionState.UpdateAvailable -> PrimaryAction.Update
+        ExtensionState.AppUpdateNeeded -> PrimaryAction.GetAppUpdate
+        ExtensionState.Installed, null -> null
+    }
+    val installed = extension != null && extension != ExtensionState.NotInstalled
+    return ProtectionActions(primary = primary, uninstall = installed)
+}

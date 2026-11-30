@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
-import com.tiffles.travelingtavern.domain.model.DesktopProtection
+import com.tiffles.travelingtavern.domain.model.Protection
+import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.ModelBanner
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
@@ -11,7 +12,8 @@ class FakeLeaseRepository : LeaseRepository {
 
     override val status = MutableStateFlow<LeaseStatus>(LeaseStatus.NotReported)
     override val unprotected = MutableStateFlow(false)
-    override val desktopProtection = MutableStateFlow<DesktopProtection?>(null)
+    override val protection = MutableStateFlow<Protection?>(null)
+    override val protectionStatus = MutableStateFlow<ProtectionStatus>(ProtectionStatus.Checking)
     override val extensionPromptDue = MutableStateFlow(false)
     var extensionPromptShownCalls = 0
     override val commandWaiting = MutableStateFlow(false)

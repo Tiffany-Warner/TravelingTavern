@@ -17,7 +17,7 @@ The tab's label "Settings" lives only in the `tab_settings` string, so a rename 
     - "Change server" → Connect
     - Connect opened from Change server (or the banner's Server settings) shows the saved address, and the login switch on when a login is saved; the saved password is never shown, so leaving it empty keeps it
     - Under the empty password field: "Leave empty to keep your saved password" while the address and username are the saved ones; "New server or username: enter the password" once either changed (decisions 3, 9)
-- **Desktop protection** (session lease A8, already built): stays as it is, between Server and Advanced (decision 1)
+- **Overwrite protection** (session lease A8, already built; renamed from Desktop protection in 1.8b, which also moves it to its own page): stays as it is, between Server and Advanced (decision 1)
 - **Advanced**
     - "Open full SillyTavern" → Advanced screen
 - **About**
@@ -49,7 +49,7 @@ The tab's label "Settings" lives only in the `tab_settings` string, so a rename 
 
 ## Decisions (2026-11-29, user)
 
-1. Desktop protection (A8) stays on Me, between Server and Advanced *(Update 2026-11-29: renamed Settings)*
+1. Desktop protection (A8) stays on Me, between Server and Advanced *(Update 2026-11-29: renamed Settings)* *(Update 2026-11-29: renamed Overwrite protection, 1.8b)*
 2. "Me" lives only in the `tab_settings` string; the package, classes, files and routes use Settings (`ui/settings/`, `SettingsScreen`, `SettingsViewModel`, `Routes.Tab.SETTINGS` = `tab/settings`), so renaming the tab is a one-string change *(Update 2026-11-29: renamed Settings)*
 3. Change server keeps the saved password only while the address stays on the same server; a new address needs the password again, so the login is never sent to another machine (username too: decision 9)
 4. Advanced reveals the shared WebView under its own bar and gives the page the input bar's space while open. Known limit: one page re-layout (a short blank) on opening and closing Advanced

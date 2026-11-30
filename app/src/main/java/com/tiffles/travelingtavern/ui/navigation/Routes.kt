@@ -25,6 +25,9 @@ object Routes {
         const val ADVANCED = "advanced"
         const val LICENSES = "licenses"
 
+        /** The Overwrite protection page (1.8b), from its Settings row. */
+        const val PROTECTION = "protection"
+
         /** Create a character (1.10), from the + on Characters. */
         const val CREATE_CHARACTER = "character/new"
 

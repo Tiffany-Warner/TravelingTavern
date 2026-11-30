@@ -1747,6 +1747,14 @@
             extensionRequest(requestId, S.api.extensionUpdate, body, true);
         },
 
+        /**
+         * Uninstalls the desktop extension (1.8b S9) with SillyTavern's delete endpoint, like
+         * [installExtension]. Not SillyTavern's `deleteExtension()`: it ignores the answer and reloads.
+         */
+        uninstallExtension: function (requestId, body) {
+            extensionRequest(requestId, S.api.extensionDelete, body, false);
+        },
+
         /** The desktop extension is reported for this load: the persona re-read stops (only `true` turns it off). */
         setExtensionReported: function (reported) {
             if (reported === true) extensionReported = true;

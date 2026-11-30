@@ -58,6 +58,7 @@ import com.tiffles.travelingtavern.ui.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
+import com.tiffles.travelingtavern.ui.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
@@ -273,9 +274,11 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
     navigation(startDestination = Routes.Tab.SETTINGS_ROOT, route = Routes.Tab.SETTINGS) {
         coveringComposable(Routes.Tab.SETTINGS_ROOT) {
             SettingsScreen(
-                // From Me no chat is showing, so picking a persona locks no chat (1.8).
+                // From Settings no chat is showing, so picking a persona locks no chat (1.8).
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
-                onChangeServer = onOpenServerSettings,
+                // 1.8b S3: Server opens Connect directly.
+                onOpenServer = onOpenServerSettings,
+                onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
                 onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
                 onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )
@@ -312,6 +315,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
     // Not covering either: below its top bar, Advanced shows the full page (clean mode off).
     composable(Routes.FullScreen.ADVANCED) { AdvancedScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) {
         CreateCharacterScreen(
             onClose = { navController.popBackStack() },

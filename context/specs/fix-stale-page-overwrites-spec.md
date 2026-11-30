@@ -86,7 +86,7 @@ Rules:
 
 **`guardInfo { guardVersion, extensionVersion?, extensionGuardVersion?, stVersion, untestedServer }`** (per page load; again when the extension announces itself):
 
-- **extension missing** → one-time dialog after connecting + Settings row "Desktop protection: Not installed"
+- **extension missing** → one-time dialog after connecting + Settings row "Desktop protection: Not installed" *(Update 2026-11-29: renamed Overwrite protection, 1.8b)*
     - Title "Protect changes made on this phone"
     - Body "A SillyTavern tab left open on your computer can overwrite changes made on this phone. Install the TravelingTavern extension on your SillyTavern to prevent it."
     - **Install** / Not now
