@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,7 +101,8 @@ data class ChatActions(
     val onConfirmationDismissed: () -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
     val onPersonaClick: () -> Unit = {},
-    val onConnectModel: () -> Unit = {}
+    val onConnectModel: () -> Unit = {},
+    val onOpenApiConnections: () -> Unit = {}
 )
 
 /**
@@ -112,12 +114,13 @@ fun ChatScreen(
     onBack: () -> Unit,
     onInputBarHeightChange: (Dp) -> Unit,
     onOpenPersonas: () -> Unit,
+    onOpenApiConnections: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    ChatEventsEffect(viewModel, snackbarHostState)
+    ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
     // System Back leaves the same way as the top bar's arrow (to the Chats tab when the chat was
     // opened by link). Registered first so the page's own Back, while it has history, wins.
     BackHandler(onBack = onBack)
@@ -140,7 +143,8 @@ fun ChatScreen(
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
             onInputBarHeightChange = onInputBarHeightChange,
             onPersonaClick = onOpenPersonas,
-            onConnectModel = viewModel::onConnectModel
+            onConnectModel = viewModel::onConnectModel,
+            onOpenApiConnections = onOpenApiConnections
         ),
         snackbarHostState = snackbarHostState,
         modifier = modifier
@@ -149,7 +153,7 @@ fun ChatScreen(
 
 /** Copies text for the Copy action and shows short notices. */
 @Composable
-private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: SnackbarHostState) {
+private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: SnackbarHostState, onOpenApiConnections: () -> Unit) {
     val clipboard = LocalClipboard.current
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -174,6 +178,7 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
             }
         }
     }
+    val openApiConnections by rememberUpdatedState(onOpenApiConnections)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -183,12 +188,23 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_message_changed))
                 ChatEvent.ActionFailed ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_action_failed))
+                // Its action only opens API connections, never a send (N3, user 2026-11-28).
                 ChatEvent.NotConnected ->
-                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_connected))
+                    if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
             }
         }
     }
 }
+
+/**
+ * "Not connected to a model" with the action API connections (N3, 1.11). Shown long: with an
+ * action and no duration it would stay until tapped and hold back the screen's other events.
+ */
+internal suspend fun SnackbarHostState.showNotConnected(resources: Resources): SnackbarResult = showSnackbar(
+    message = resources.getString(R.string.chat_not_connected),
+    actionLabel = resources.getString(R.string.chat_open_api_connections),
+    duration = SnackbarDuration.Long
+)
 
 /**
  * The "couldn't start the reply" snackbar (A7). After a send it says the message was saved and
@@ -240,6 +256,7 @@ fun ChatContent(
                     ModelConnectionBanner(
                         banner = banner,
                         onConnect = actions.onConnectModel,
+                        onOpenApiConnections = actions.onOpenApiConnections,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }

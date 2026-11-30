@@ -1,6 +1,6 @@
 # Phase 1.11 — API Connections
 
-Status: **building** (`0.1.27`, branch `feature/api-connections`). Slices 1 (live-page checks, read side), 2 (the page, setup and Connect), 3 (model list, Test Message) and 4 (connection profiles) done.
+Status: **slices done, in review** (`0.1.27`, branch `feature/api-connections`). Slices 1 (live-page checks, read side), 2 (the page, setup and Connect), 3 (model list, Test Message), 4 (connection profiles) and 5 (lease and Connect links, device pass) done.
 
 > Comes after 1.8b (Settings redesign): the API connections row goes into the slot 1.8b's spec S1 defines.
 
@@ -92,7 +92,7 @@ Connect, Test Message, the model list, the Auto-connect switch and every profile
 ### Lease and Connect
 
 - **App:** A7's `notConnected` banner keeps **Connect** (D33, a user tap). After a failed Connect, its second text "Connect to a model in SillyTavern's API Connections." is replaced by "Couldn't connect." with **API connections** (opens this screen)
-- **N3** (`fix/review-2026-11-27`): the "Not connected to a model" snackbar gets the action **API connections** (navigation only, never a send; user decision 2026-11-28)
+- **N3** (`fix/review-2026-11-27`): the "Not connected to a model" snackbar gets the action **API connections** (navigation only, never a send; user decision 2026-11-28), shown long (`SnackbarDuration.Long`) so it goes away untapped (slice 5 reviewer)
 - `session-lease-app-spec.md`: A3's known limit (no reconnect after Refresh / Turn off) and A7's "until 1.11" lines updated to point at the Auto-connect switch and this screen
 - **Extension E10** (the automatic Connect press after a takeover): unchanged in 1.11 (Decisions)
 
@@ -128,7 +128,7 @@ On the **test install** only; any real key is added by the user:
 - Auto-connect on → takeover reload → connected without any press; off → A7 banner, Connect, then a failed Connect shows API connections
 - Custom with the endpoint stopped (SillyTavern counts it as bypassed): "Not checked", never "Connected"; Test Message → the failure snackbar
 - Disabled while a reply generates; parked → refused with the scrim
-- Server down mid-Connect → error within the bound, screen usable
+- Server down mid-Connect → error within the bound, screen usable (unverified in slice 5: moved to the final end-to-end test before 1.0.0, project-schema.md)
 
 ## Notes
 
@@ -184,6 +184,19 @@ Phase 2 Vibes builds on these connection profiles (see project-schema.md Phase 2
 - **Delete:** the dialog named the profile; Cancel kept it; Delete removed it from the page and the server's settings, selection `null` (as SillyTavern's own button), the app back to None
 - **Known gap:** the app checks a name as typed, the bridge after SillyTavern's `DOMPurify` (as its popup). A name that only collides once sanitized (e.g. with markup) ends as "Couldn't update the profile." rather than the dialog's own hint. Accepted
 - **Gotcha (testing):** `adb shell input keyevent KEYCODE_DEL` before the field has focus does nothing, and the emulator keyboard mangles quick key bursts; one keyevent per call, then `input text` with plain letters
+
+### Device pass (2026-11-29 and 30, slice 5: emulator, test install 1.19.1, Custom against the mock model)
+
+- **Custom:** address and model, Connect → "Connected · mock-model"; Test Message → "The model answered."; the answer text never reached logcat
+- **Key never in logcat:** the user typed a made-up key and tapped Connect; "Key saved" showed, the field cleared, and a fragment of the key matched nothing in logcat in any case (the whole log since the emulator booted). The dummy keys were then deleted from the test install's key manager
+- **Not while a reply generates:** with a mock reply running (sent from the chat by a tap), Connect, Test Message, the Profile row and its ⋮ and the Auto-connect switch were disabled, Back enabled; all came back when the reply ended
+- **Horde:** "Set up AI Horde in Advanced."; switching back left Custom's address and model as they were
+- **N3:** the "Not connected to a model" snackbar's API connections opened this screen, with no send
+- **A7:** after a takeover (the emulator's Chrome claimed the session, then Use here in the app) with Auto-connect off, the banner showed; a Connect against the stopped mock gave "Couldn't connect." with API connections, which opened this screen. With Auto-connect on, the takeover reload came back connected with no press from the lease
+- **Mock stopped:** "Not checked" with the hint, never "Connected"; Test Message → "No answer from the model. Check the key, address and model."
+- **Connection Manager disabled** (SillyTavern's own `disableExtension`, then `enableExtension`): the Profile section was gone, the rest of the screen worked
+- **Not verified:** server down mid-Connect (final end-to-end test); OpenRouter (no key on the test install, decision 1); a Text Completion local type with a loaded model; Connect with an empty key field and a saved key; a Connect refused while parked (unit-tested only); the desktop tab after Use here showing the same source, address and model, and the same profiles in its Connection Manager (slice 4 checked the server's saved settings, which the desktop loads, not a desktop tab); the Pixel 8
+- **Gotcha (testing):** the mock ignores `max_tokens`, so at its default 500 ms per token a Test Message takes about 22 s, past the 20 s bound, and ends as "No answer". Run it at 50 ms for Test Message; a chat reply at 300 ms lasts long enough (about 13 s) to open this screen while it runs
 
 ## Decisions (2026-11-28, user)
 

@@ -312,7 +312,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
-            onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) }
+            onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
+            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) }
         )
     }
     // Not covering either: below its top bar, Advanced shows the full page (clean mode off).

@@ -72,6 +72,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.8b Settings redesign (`0.1.26`) — the Settings tab becomes a short list of large rows (icon, name, one status line): Personas, Server (opens Connect), Overwrite protection (renamed from Desktop protection; its own page with Install, Update and Uninstall), Open full SillyTavern; a quiet footer with licenses, source code and version. 1.11 adds the API connections row (`context/specs/phase1-8b-settings-redesign-spec.md`)
 - [ ] 1.11 API connections (next free `0.1.x` when it starts) — a native screen to choose and connect a model, saved through SillyTavern's own code so the desktop uses the same connection (Settings live in SillyTavern). The extension's automatic Connect press after a takeover (E10) stays through 1.0.0; revisit later (`context/specs/phase1-11-api-connections-spec.md`)
 - [ ] **1.0.0 release** — Phase 1 complete and usable day-to-day (`CLAUDE.md` → Versioning): a signed release APK attached to a GitHub Release
+    - Final end-to-end test before it, on a real model: the reply notification (session lease); API connections with the server stopped in the middle of a Connect: an error within the bound and a usable screen (1.11)
 
 ---
 

@@ -50,7 +50,8 @@ class ChatContentTest {
         onRestartChat = { calls += "restartChat" },
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
-        onConnectModel = { calls += "connect" }
+        onConnectModel = { calls += "connect" },
+        onOpenApiConnections = { calls += "apiConnections" }
     )
 
     private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
@@ -210,6 +211,7 @@ class ChatContentTest {
         show(ChatUiState.Ready(bob, modelBanner = ModelBanner()))
 
         composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_open_api_connections)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.chat_connect)).assertIsEnabled().performClick()
 
         assertEquals(listOf("connect"), calls)
@@ -219,11 +221,12 @@ class ChatContentTest {
     fun modelBannerAfterAFailedConnectPointsToApiConnections() {
         show(ChatUiState.Ready(bob, modelBanner = ModelBanner(stillNotConnected = true)))
 
-        composeRule.onNodeWithText(string(R.string.chat_still_not_connected)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_couldnt_connect)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_open_api_connections)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_connect)).performClick()
 
-        assertEquals(listOf("connect"), calls)
+        assertEquals(listOf("apiConnections", "connect"), calls)
     }
 
     @Test
@@ -266,5 +269,26 @@ class ChatContentTest {
 
         composeRule.onNodeWithText(string(R.string.chat_reply_not_started)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertDoesNotExist()
+    }
+
+    // -- Not connected to a model (N3)
+
+    @Test
+    fun notConnectedSnackbarOffersApiConnections() {
+        composeRule.setContent {
+            TravelingTavernTheme {
+                val resources = LocalResources.current
+                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = actions, snackbarHostState = snackbars)
+                LaunchedEffect(Unit) { snackbarResult = snackbars.showNotConnected(resources) }
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()
+        assertEquals(SnackbarDuration.Long, snackbars.currentSnackbarData?.visuals?.duration)
+        composeRule.onNodeWithText(string(R.string.chat_open_api_connections)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(SnackbarResult.ActionPerformed, snackbarResult)
+        assertEquals(emptyList<String>(), calls)
     }
 }

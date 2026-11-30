@@ -4,7 +4,7 @@
 
 ## Status
 
-**Building.** Spec: `context/specs/phase1-11-api-connections-spec.md`. Five slices (plan OK'd by the user, 2026-11-29).
+**Slices done, in review.** Spec: `context/specs/phase1-11-api-connections-spec.md`. Five slices (plan OK'd by the user, 2026-11-29).
 
 ## Slices
 
@@ -12,7 +12,7 @@
 2. [x] API connections page, setup and Connect: route and Settings row; API / source / type form (key, address, free-text model, "Set up in Advanced"); secure key field and "Key saved"; `connectApi` (15 s wait, 20 s bound); status line incl. Not checked; inline errors; Discard changes; Auto-connect switch
 3. [x] Model list and Test Message: `requestApiModels`, full-screen searchable list, exact `setModel`; `testMessage` (user tap only, answer never sent to Kotlin); disabled while generating
 4. [x] Connection profiles: section (hidden without Connection Manager), profile sheet, ⋮ New / Save current settings / Rename / Delete (always confirmed), bridge steps for rename and delete
-5. [ ] Lease and Connect links, device pass: A7 banner "Couldn't connect." with API connections, N3 snackbar action, `session-lease-app-spec.md` A3 / A7; Verify on Device on the test install and emulator (live Connect / Test Message on Horde or a Custom endpoint, the user picks; no OpenRouter key on the test install); history entry
+5. [x] Lease and Connect links, device pass: A7 banner "Couldn't connect." with API connections, N3 snackbar action, `session-lease-app-spec.md` A3 / A7; Verify on Device on the test install and emulator (live Connect / Test Message on Horde or a Custom endpoint, the user picks; no OpenRouter key on the test install); history entry
 
 ## Decisions while building
 
@@ -36,3 +36,9 @@
 18. New profile and Save current settings wait for unsaved changes, as Test Message; not connected, the line says "Connect first to use your changes." (user, slice 4)
 
 ## History
+
+- **1.11 API connections (`0.1.27`):** a native API connections screen (Settings row): API / source / type form with a secure key field, Connect through SillyTavern's own code, the model list, Test Message (a user tap only), the Auto-connect switch and connection profiles (rename and delete repeat SillyTavern's own steps). The chat's A7 banner says "Couldn't connect." with API connections, and N3's snackbar gets that action
+- Decisions: the status line is SillyTavern's current connection; unsaved changes disable Test Message, New and Save to profile ("Connect first…"); everything waits while a reply generates; profiles are picked by id (exact name to `/profile`). Custom has no Bypass, so a failed check shows "Not checked"
+- Known limit: a page parked at load sends no `apiConnection`, so the Settings row stays "Checking SillyTavern…" and the screen spins until Use here; Back always works (decision 10)
+- Gotchas: the mock ignores `max_tokens` (Test Message at 500 ms per token goes past the 20 s bound); the emulator keyboard mangles quick key bursts
+- Not verified (spec Notes, Device pass): server down mid-Connect (final end-to-end test), OpenRouter, a Text Completion local type, Connect with only a saved key, a Connect refused while parked, the desktop tab after Use here, the Pixel 8
