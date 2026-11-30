@@ -20,24 +20,25 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.Protection
 import com.tiffles.travelingtavern.domain.model.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
-import com.tiffles.travelingtavern.ui.settings.components.ProtectionRow
-import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
-import com.tiffles.travelingtavern.ui.settings.components.SettingsSectionHeader
-import com.tiffles.travelingtavern.ui.protection.components.ExtensionDialogs
+import com.tiffles.travelingtavern.domain.model.Protection
+import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.ui.components.openInBrowser
+import com.tiffles.travelingtavern.ui.settings.components.SettingsFooter
+import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Settings tab (1.8): Personas, Server, Overwrite protection (A8), Advanced and About. The tab's
- * label lives only in `R.string.tab_settings`, so renaming the tab is a one-string change.
+ * The Settings tab (1.8b): one list of large rows, each opening its own page, and a quiet footer.
+ * The tab's label lives only in `R.string.tab_settings`. 1.11 adds the API connections row
+ * between Personas and Server (S2).
  */
 @Composable
 fun SettingsScreen(
     onOpenPersonas: () -> Unit,
-    onChangeServer: () -> Unit,
+    onOpenServer: () -> Unit,
+    onOpenProtection: () -> Unit,
     onOpenAdvanced: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
@@ -48,34 +49,26 @@ fun SettingsScreen(
     SettingsContent(
         uiState = uiState,
         onOpenPersonas = onOpenPersonas,
-        onChangeServer = onChangeServer,
+        onOpenServer = onOpenServer,
+        onOpenProtection = onOpenProtection,
         onOpenAdvanced = onOpenAdvanced,
         onOpenLicenses = onOpenLicenses,
-        onInstall = viewModel::install,
-        onUpdate = viewModel::update,
-        onGetAppUpdate = { context.openInBrowser(ProjectLinks.APP_RELEASES_URL) },
-        onConfirm = viewModel::confirm,
-        onUpdateInstead = viewModel::updateInstead,
-        onDismissDialog = viewModel::dismissDialog,
+        onOpenSource = { context.openInBrowser(ProjectLinks.APP_SOURCE_URL) },
         modifier = modifier
     )
 }
 
-/** Stateless: the Settings tab's sections and, while one runs, the install / update dialog. */
+/** Stateless: the Settings rows (S1) and the footer (S4). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
     uiState: SettingsUiState,
     onOpenPersonas: () -> Unit,
-    onChangeServer: () -> Unit,
+    onOpenServer: () -> Unit,
+    onOpenProtection: () -> Unit,
     onOpenAdvanced: () -> Unit,
     onOpenLicenses: () -> Unit,
-    onInstall: () -> Unit,
-    onUpdate: () -> Unit,
-    onGetAppUpdate: () -> Unit,
-    onConfirm: () -> Unit,
-    onUpdateInstead: () -> Unit,
-    onDismissDialog: () -> Unit,
+    onOpenSource: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -87,48 +80,82 @@ fun SettingsContent(
                 .padding(innerPadding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
+                .padding(vertical = 8.dp)
         ) {
             SettingsRow(
+                icon = R.drawable.ic_person_outline,
                 title = stringResource(R.string.settings_personas),
-                supporting = stringResource(R.string.settings_personas_detail),
-                onClick = onOpenPersonas,
-                modifier = Modifier.padding(top = 8.dp)
+                status = personaStatus(uiState.defaultPersona),
+                onClick = onOpenPersonas
             )
-            ServerSection(serverUrl = uiState.serverUrl, hasLogin = uiState.hasLogin, onChangeServer = onChangeServer)
-            ProtectionRow(
-                protection = uiState.protection,
-                onInstall = onInstall,
-                onUpdate = onUpdate,
-                onGetAppUpdate = onGetAppUpdate,
-                modifier = Modifier.padding(top = 24.dp)
-            )
-            SettingsSectionHeader(stringResource(R.string.settings_advanced))
             SettingsRow(
+                icon = R.drawable.ic_dns,
+                title = stringResource(R.string.settings_server),
+                status = serverStatus(uiState.serverAddress, uiState.hasLogin),
+                onClick = onOpenServer
+            )
+            SettingsRow(
+                icon = R.drawable.ic_shield,
+                title = stringResource(R.string.protection_title),
+                status = protectionRowStatus(uiState.protection),
+                onClick = onOpenProtection
+            )
+            SettingsRow(
+                icon = R.drawable.ic_tune,
                 title = stringResource(R.string.settings_open_full),
-                supporting = stringResource(R.string.settings_open_full_detail),
+                status = stringResource(R.string.settings_open_full_detail),
                 onClick = onOpenAdvanced
             )
-            SettingsSectionHeader(stringResource(R.string.settings_about))
-            SettingsRow(title = stringResource(R.string.settings_version), supporting = uiState.appVersion)
-            SettingsRow(title = stringResource(R.string.settings_licenses), onClick = onOpenLicenses)
+            SettingsFooter(
+                appVersion = uiState.appVersion,
+                onOpenLicenses = onOpenLicenses,
+                onOpenSource = onOpenSource,
+                modifier = Modifier.padding(top = 24.dp)
+            )
         }
-    }
-    uiState.dialog?.let {
-        ExtensionDialogs(dialog = it, onConfirm = onConfirm, onUpdateInstead = onUpdateInstead, onDismiss = onDismissDialog)
     }
 }
 
-/** The saved address and whether a login is saved (never the password), then Change server. */
 @Composable
-private fun ServerSection(serverUrl: String?, hasLogin: Boolean, onChangeServer: () -> Unit) {
-    SettingsSectionHeader(stringResource(R.string.settings_server))
-    SettingsRow(
-        title = serverUrl ?: stringResource(R.string.settings_no_server),
-        supporting = stringResource(if (hasLogin) R.string.settings_login_saved else R.string.settings_no_login)
-    )
-    SettingsRow(title = stringResource(R.string.settings_change_server), onClick = onChangeServer)
+private fun personaStatus(persona: DefaultPersona): String = when (persona) {
+    DefaultPersona.Checking -> stringResource(R.string.settings_checking)
+    DefaultPersona.None -> stringResource(R.string.settings_personas_no_default)
+    is DefaultPersona.Named -> stringResource(R.string.settings_personas_default, persona.name)
+}
+
+/** The saved address, plus " · Login saved" when a username is saved (never the password). */
+@Composable
+private fun serverStatus(address: String?, hasLogin: Boolean): String = when {
+    address == null -> stringResource(R.string.settings_no_server)
+    hasLogin -> stringResource(R.string.settings_server_login_saved, address)
+    else -> address
+}
+
+/** The row's status line (S7); the version part is left out when the extension didn't report one. */
+@Composable
+private fun protectionRowStatus(status: ProtectionStatus): String = when (status) {
+    is ProtectionStatus.Off -> stringResource(R.string.protection_row_off)
+    ProtectionStatus.Checking -> stringResource(R.string.protection_checking)
+    is ProtectionStatus.Known -> knownRowStatus(status.protection)
+}
+
+@Composable
+private fun knownRowStatus(protection: Protection): String {
+    val version = protection.extensionVersion
+    return when (protection.extension) {
+        ExtensionState.NotInstalled -> stringResource(R.string.protection_not_installed)
+        ExtensionState.UpdateAvailable -> if (version != null) {
+            stringResource(R.string.protection_row_update_available, version)
+        } else {
+            stringResource(R.string.protection_update_available)
+        }
+        ExtensionState.AppUpdateNeeded -> stringResource(R.string.protection_update_app)
+        ExtensionState.Installed -> if (version != null) {
+            stringResource(R.string.protection_on_version, version)
+        } else {
+            stringResource(R.string.protection_on)
+        }
+    }
 }
 
 @Preview(showBackground = true)
@@ -138,21 +165,20 @@ private fun SettingsContentPreview() {
     TravelingTavernTheme {
         SettingsContent(
             uiState = SettingsUiState(
-                serverUrl = "http://192.0.2.1:8000",
+                defaultPersona = DefaultPersona.Named("Sam"),
+                serverAddress = "192.0.2.1:8000",
                 hasLogin = true,
-                appVersion = "0.1.24",
-                protection = Protection(ExtensionState.UpdateAvailable, extensionVersion = "0.2.0", untestedServer = false, stVersion = "1.19.1")
+                protection = ProtectionStatus.Known(
+                    Protection(ExtensionState.Installed, extensionVersion = "0.2.0", untestedServer = false, stVersion = "1.19.1")
+                ),
+                appVersion = "0.1.26"
             ),
             onOpenPersonas = {},
-            onChangeServer = {},
+            onOpenServer = {},
+            onOpenProtection = {},
             onOpenAdvanced = {},
             onOpenLicenses = {},
-            onInstall = {},
-            onUpdate = {},
-            onGetAppUpdate = {},
-            onConfirm = {},
-            onUpdateInstead = {},
-            onDismissDialog = {}
+            onOpenSource = {}
         )
     }
 }

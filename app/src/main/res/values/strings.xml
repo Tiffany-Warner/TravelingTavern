@@ -35,18 +35,17 @@
     <string name="advanced_banner_dismiss">Dismiss</string>
 
     <string name="settings_personas">Personas</string>
-    <string name="settings_personas_detail">Who you are in your chats</string>
+    <string name="settings_personas_default">Default: %1$s</string>
+    <string name="settings_personas_no_default">No default persona</string>
+    <string name="settings_checking">Checking SillyTavern…</string>
     <string name="settings_server">Server</string>
     <string name="settings_no_server">No server saved</string>
-    <string name="settings_login_saved">Login saved</string>
-    <string name="settings_no_login">No login</string>
-    <string name="settings_change_server">Change server</string>
-    <string name="settings_advanced">Advanced</string>
+    <string name="settings_server_login_saved">%1$s · Login saved</string>
     <string name="settings_open_full">Open full SillyTavern</string>
     <string name="settings_open_full_detail">Presets, extensions and everything else</string>
-    <string name="settings_about">About</string>
-    <string name="settings_version">Version</string>
     <string name="settings_licenses">Open-source licenses</string>
+    <string name="settings_source_code">Source code</string>
+    <string name="settings_version_value">Version %1$s</string>
 
     <string name="licenses_title">Open-source licenses</string>
     <string name="licenses_back">Back</string>
@@ -298,6 +297,10 @@
     <string name="protection_update_app">Update TravelingTavern</string>
     <string name="protection_update_app_detail">The extension on your SillyTavern is newer than this app.</string>
     <string name="protection_installed">Installed</string>
+    <string name="protection_row_off">Off on this phone</string>
+    <string name="protection_row_update_available">Update available · extension %1$s</string>
+    <string name="protection_on">On</string>
+    <string name="protection_on_version">On · extension %1$s</string>
     <string name="protection_untested">Not tested with SillyTavern %1$s yet.</string>
     <string name="protection_untested_unknown">Not tested with this SillyTavern version yet.</string>
     <string name="protection_install">Install</string>
@@ -320,9 +323,9 @@
     <string name="protection_already_installed_text">The extension is already installed in SillyTavern.</string>
     <string name="protection_up_to_date">The extension is already up to date.</string>
     <string name="protection_install_failed_title">Couldn\'t install</string>
-    <string name="protection_install_failed_text">Couldn\'t install the extension. On your computer, use SillyTavern\'s Install extension with this address:</string>
+    <string name="protection_install_failed_text">Couldn\'t install the extension. Use Install extension in SillyTavern\'s Extensions panel with this address:</string>
     <string name="protection_update_failed_title">Couldn\'t update</string>
-    <string name="protection_update_failed_text">Couldn\'t update the extension. If it was installed for all users, or extensions are turned off, update it in SillyTavern\'s Manage extensions on your computer.</string>
+    <string name="protection_update_failed_text">Couldn\'t update the extension. If it was installed for all users, or extensions are turned off, update it in SillyTavern\'s Extensions panel (Manage extensions).</string>
     <string name="protection_uninstalled_title">Extension uninstalled</string>
     <string name="protection_uninstalled_text">Reload SillyTavern on your other devices to finish.</string>
     <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in SillyTavern\'s Manage extensions (Advanced).</string>

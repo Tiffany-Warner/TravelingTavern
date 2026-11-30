@@ -273,9 +273,12 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
     navigation(startDestination = Routes.Tab.SETTINGS_ROOT, route = Routes.Tab.SETTINGS) {
         coveringComposable(Routes.Tab.SETTINGS_ROOT) {
             SettingsScreen(
-                // From Me no chat is showing, so picking a persona locks no chat (1.8).
+                // From Settings no chat is showing, so picking a persona locks no chat (1.8).
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
-                onChangeServer = onOpenServerSettings,
+                // 1.8b S3: Server opens Connect directly.
+                onOpenServer = onOpenServerSettings,
+                // The Overwrite protection page comes with 1.8b slice 3.
+                onOpenProtection = {},
                 onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
                 onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )

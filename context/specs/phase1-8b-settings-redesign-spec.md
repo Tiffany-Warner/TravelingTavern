@@ -1,6 +1,6 @@
 # Phase 1.8b — Settings Tab Redesign (draft)
 
-Status: **building** on `feature/settings-redesign` (slice 1 of 4 done: rename and uninstall plumbing). Built after 1.10 (Create a character), before 1.11 (API connections).
+Status: **building** on `feature/settings-redesign` (slices 1–2 of 4 done: rename and uninstall plumbing; Settings list and footer). Built after 1.10 (Create a character), before 1.11 (API connections).
 Version: `0.1.26` (versionCode 54).
 
 ## Overview
@@ -131,7 +131,8 @@ No change needed. The uninstall is a SillyTavern endpoint call; the lease contra
 
 - Checked in SillyTavern 1.19.1: `POST /api/extensions/delete` takes `extensionName` (sanitized) and `global`; `global` without admin → `403`; missing folder → `404`; else `fs.promises.rm(path, { recursive: true })`, `200` with a text body. Client `deleteExtension()` ignores the answer (see S9)
 - On Windows, `rm` can fail partway (a locked file); the folder may then be half there. SillyTavern skips an extension it can't load, and the app's own lease doesn't depend on it, so this can't lock anyone out; the failure text points to Manage extensions
-- Slice 1: uninstall results are dialogs like install / update ("Extension uninstalled" + "Reload SillyTavern on your other devices to finish."; the `404` text with no title; "Couldn't uninstall" + the failure text). `protection_reload_computer` is now `protection_reload_other_devices`. The install / update failure texts keep "on your computer": they say where to finish by hand, and S11 doesn't list them
+- Slice 2: icons are Material Icons Outlined vector drawables (`ic_person_outline`, `ic_dns`, `ic_shield`, `ic_tune`; Apache 2.0, already covered by the licenses screen's Apache entry, "Material Icons"), copied from Android Studio's bundled icon set. The Personas row reads SillyTavern's persona list, which `bridge.js` posts on its own once SillyTavern is ready (no extra request). The protection row's tap does nothing until slice 3 adds the page; until then Install / Update are reachable only from the one-time dialog
+- Slice 1: uninstall results are dialogs like install / update ("Extension uninstalled" + "Reload SillyTavern on your other devices to finish."; the `404` text with no title; "Couldn't uninstall" + the failure text). `protection_reload_computer` is now `protection_reload_other_devices`. The install / update failure texts now name no device: "Use Install extension in SillyTavern's Extensions panel with this address:" and "…update it in SillyTavern's Extensions panel (Manage extensions)." (decision 8)
 - Known limit (slice 1): an uninstall that succeeds on the server but answers after 30 s shows the failure text and doesn't mark the one-time prompt shown, so the prompt can come back on a later load if it was never shown before
 - **(verify)** whether `leaseInfo` is still reported while protection is off on this phone; S7 doesn't depend on it ("Off on this phone" wins)
 
@@ -144,6 +145,7 @@ No change needed. The uninstall is a SillyTavern endpoint call; the lease contra
 5. "Off on this phone" page text splits by cause: Turn off protection → "… Turn it back on from the banner."; Continue without protection → "Off on this phone until the app restarts." (its "Not protected" banner has no button). Row status line the same for both (user, 2026-11-29)
 6. The Personas row says "Checking SillyTavern…" until SillyTavern reports the persona list (user, 2026-11-29)
 7. "Off on this phone" wins even over "Not known yet": without the extension, Continue without protection never gets a `leaseInfo`. With the extension installed it does (the extension's own lease reports it), and the status still says Off, matching the "Not protected" banner. Turned off in the page wins over Continue without protection, as the banners do (slice 1, reviewer)
+8. The install and update failure texts say where to finish without naming a device ("in SillyTavern's Extensions panel") (user, 2026-11-29)
 
 ## References
 

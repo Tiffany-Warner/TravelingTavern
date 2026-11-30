@@ -3,16 +3,12 @@ package com.tiffles.travelingtavern.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
-import com.tiffles.travelingtavern.domain.model.Protection
-import com.tiffles.travelingtavern.domain.model.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.Persona
+import com.tiffles.travelingtavern.domain.model.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
-import com.tiffles.travelingtavern.domain.usecase.InstallExtensionUseCase
-import com.tiffles.travelingtavern.domain.usecase.UpdateExtensionUseCase
-import com.tiffles.travelingtavern.ui.lease.toScrimState
-import com.tiffles.travelingtavern.ui.protection.ExtensionActions
-import com.tiffles.travelingtavern.ui.protection.ExtensionDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,50 +16,44 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+/** The Personas row's status line (1.8b S1). */
+sealed interface DefaultPersona {
+    /** SillyTavern hasn't reported the persona list yet (decision 6). */
+    data object Checking : DefaultPersona
+
+    data object None : DefaultPersona
+
+    data class Named(val name: String) : DefaultPersona
+}
+
 /**
- * The Settings tab. [serverUrl]: the saved server, null when none is saved. [hasLogin]: a username is
- * saved (the password itself is never exposed). [protection]: the Overwrite protection row (A8),
- * null while not known yet. [dialog]: the install / update flow, null while none runs or while
- * the parked scrim covers the app.
+ * The Settings list (1.8b S1). [serverAddress]: the saved server's host and port, null when none
+ * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
  */
 data class SettingsUiState(
-    val serverUrl: String? = null,
+    val defaultPersona: DefaultPersona = DefaultPersona.Checking,
+    val serverAddress: String? = null,
     val hasLogin: Boolean = false,
-    val appVersion: String = "",
-    val protection: Protection? = null,
-    val dialog: ExtensionDialog? = null
+    val protection: ProtectionStatus = ProtectionStatus.Checking,
+    val appVersion: String = ""
 )
 
-/** The Settings tab (1.8): personas, server, Overwrite protection, Advanced, About. */
+/** The Settings tab (1.8b): one list of rows, each opening its own page, and a footer. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     serverConfig: ServerConfigRepository,
-    repository: LeaseRepository,
-    installExtension: InstallExtensionUseCase,
-    updateExtension: UpdateExtensionUseCase
+    personas: PersonaRepository,
+    lease: LeaseRepository
 ) : ViewModel() {
 
-    private val actions = ExtensionActions(viewModelScope, { installExtension() }, { updateExtension() })
-
     val uiState: StateFlow<SettingsUiState> =
-        combine(serverConfig.observe(), repository.protection, actions.dialog, repository.status) {
-                config, protection, dialog, status ->
-            settingsUiState(config, protection, dialog, status, BuildConfig.VERSION_NAME)
+        combine(serverConfig.observe(), personas.personas, lease.protectionStatus) { config, list, protection ->
+            settingsUiState(config, list, protection, BuildConfig.VERSION_NAME)
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
         )
-
-    fun install() = actions.askInstall()
-
-    fun update() = actions.askUpdate()
-
-    fun confirm() = actions.confirm()
-
-    fun updateInstead() = actions.runUpdate()
-
-    fun dismissDialog() = actions.dismiss()
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
@@ -72,14 +62,16 @@ class SettingsViewModel @Inject constructor(
 
 internal fun settingsUiState(
     config: ServerConfig?,
-    protection: Protection?,
-    dialog: ExtensionDialog?,
-    status: LeaseStatus,
+    personas: List<Persona>?,
+    protection: ProtectionStatus,
     appVersion: String
 ) = SettingsUiState(
-    serverUrl = config?.baseUrl,
+    defaultPersona = when {
+        personas == null -> DefaultPersona.Checking
+        else -> personas.firstOrNull { it.isDefault }?.let { DefaultPersona.Named(it.name) } ?: DefaultPersona.None
+    },
+    serverAddress = config?.baseUrl?.substringAfter("://"),
     hasLogin = config?.username != null,
-    appVersion = appVersion,
     protection = protection,
-    dialog = if (status.toScrimState() != null) null else dialog
+    appVersion = appVersion
 )

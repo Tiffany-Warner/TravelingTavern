@@ -9,7 +9,7 @@
 ## Slices
 
 1. [x] Rename and uninstall plumbing: `Protection…` code names, S11 wording, status model (S7, "Off on this phone" first, extension version), `uninstallExtension` in `bridge.js` / `BridgeClient` / `ExtensionRepository` (30 s; `200` reloads and marks the prompt shown), version `0.1.26`
-2. [ ] Settings list and footer: icon rows with status lines, Server opens Connect, footer (licenses, source code, version), `SettingsContentTest`
+2. [x] Settings list and footer: icon rows with status lines, Server opens Connect, footer (licenses, source code, version), `SettingsContentTest`
 3. [ ] Protection page: full-screen route, status, explanation, actions (S8), uninstall confirm and result dialogs, `ProtectionContentTest`
 4. [ ] Device pass on the test install and emulator (S14), spec Notes for the **(verify)** item, history entry
 
@@ -19,5 +19,7 @@
 2. Personas row says "Checking SillyTavern…" until SillyTavern reports the persona list (user, 2026-11-29)
 3. "Off on this phone" wins even over Checking; turned off in the page wins over Continue without protection (spec decision 7, slice 1 reviewer)
 4. Spec decision dates corrected to 2026-11-29; the user's first name in the 1.8b spec replaced with "the user" (user, 2026-11-29)
+5. Install / update failure texts name no device: "in SillyTavern's Extensions panel" (user, 2026-11-29)
+6. Slice 2 keeps `ProtectionRow.kt` (now unused) for slice 3 to grow into the page's status section, rather than deleting a file; the protection row's tap is a no-op until slice 3
 
 ## History
