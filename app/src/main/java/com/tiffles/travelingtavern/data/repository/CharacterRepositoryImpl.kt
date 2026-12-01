@@ -308,10 +308,10 @@ class CharacterRepositoryImpl @Inject constructor(
         /** After a create timed out: how long the re-read of the list from the server may take. */
         const val CREATE_RECHECK_TIMEOUT_MS = 5_000L
 
-        /** Edit character's fresh read of the card, including the wait for the page (EC7). */
+        /** Edit character's fresh read of the card, including the wait for the page. */
         const val LOAD_CHARACTER_TIMEOUT_MS = 10_000L
 
-        /** Like create: `/char-update` uploads a new picture as a second request (EC16). */
+        /** Like create: `/char-update` uploads a new picture as a second request. */
         const val UPDATE_CHARACTER_TIMEOUT_MS = 20_000L
     }
 }

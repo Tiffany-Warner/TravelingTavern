@@ -31,7 +31,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * The optional picture: a round 96 dp avatar (a placeholder icon until one is picked). Tapping it
  * or the button picks one with the system photo picker; a picked one can be removed. In edit mode
  * [currentPictureUrl] is the card's own picture, shown until a new one is picked; Remove only
- * drops the new pick (1.10b EC8).
+ * drops the new pick.
  */
 @Composable
 fun CharacterPictureField(

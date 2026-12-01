@@ -2533,7 +2533,7 @@
         /** Posts `apiConnection` now (1.11). */
         requestApiConnection: sendApiConnection,
         createCharacter: createCharacter,
-        /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server (1.10b). */
+        /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server. */
         requestCharacterCard: requestCharacterCard,
         updateCharacter: updateCharacter,
 

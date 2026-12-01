@@ -126,7 +126,7 @@ class CharactersContentTest {
         assertEquals(true, retried)
     }
 
-    // Edit character (1.10b EC2)
+    // Long-press options: Edit character
 
     @Test
     fun longPressOpensOptions_andEditCallsBackWithThatCharacter() {

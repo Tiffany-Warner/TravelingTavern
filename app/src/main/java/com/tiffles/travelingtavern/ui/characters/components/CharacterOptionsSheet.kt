@@ -23,7 +23,7 @@ import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.SheetOptionRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** Long press options for a Characters card (1.10b EC2): Edit character, like the Chats list's sheet. */
+/** Long press options for a Characters card: Edit character, like the Chats list's sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CharacterOptionsSheet(character: CharacterSummary, onEdit: () -> Unit, onDismiss: () -> Unit) {

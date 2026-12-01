@@ -112,7 +112,7 @@ fun CharactersContent(
 ) {
     // Saveable so the open search survives tab switches and rotation, like the query does.
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
-    // The card whose long-press options sheet is open (1.10b EC2), by ID.
+    // The card whose long-press options sheet is open, by ID.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(

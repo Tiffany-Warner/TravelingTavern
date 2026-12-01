@@ -156,7 +156,7 @@ class CreateCharacterContentTest {
         assertEquals(1, picks)
     }
 
-    // Edit mode (1.10b)
+    // Edit mode
 
     private val card = CharacterForm(name = "Seraphina", description = "Guards the glade.", firstMessage = "Welcome back.")
 

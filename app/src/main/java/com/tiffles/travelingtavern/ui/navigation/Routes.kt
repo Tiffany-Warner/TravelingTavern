@@ -38,7 +38,7 @@ object Routes {
         const val CREATE_CHARACTER = "character/new"
 
         /**
-         * Edit a character (1.10b), from Chat's ⋮ and a Characters card's long-press: the same
+         * Edit a character, from Chat's ⋮ and a Characters card's long-press: the same
          * screen as [CREATE_CHARACTER], in edit mode. Only the ID travels; the screen reads the card.
          * Avatar file names contain spaces, so it is URL-encoded.
          */

@@ -38,14 +38,14 @@ enum class CreateCharacterError {
     MaybeSaved
 }
 
-/** Edit mode's card read (1.10b EC6, EC7). Create mode is always [Loaded]. */
+/** Edit mode's card read. Create mode is always [Loaded]. */
 enum class CardLoad { Loading, Failed, Loaded }
 
 /**
  * [pictureUri] is a picture picked on the phone (a content URI). [isGenerating]: SillyTavern is
  * writing a reply, so Save waits (SillyTavern's own Create refuses meanwhile).
  *
- * Edit mode (1.10b) when [editingId] is set: [original] holds the values read from the card,
+ * Edit mode when [editingId] is set: [original] holds the values read from the card,
  * [currentPictureUrl] its portrait, and the name can't change.
  */
 data class CreateCharacterUiState(
@@ -82,7 +82,7 @@ data class CreateCharacterUiState(
             else -> CharacterName.isUsable(form.name)
         }
 
-    /** The name SillyTavern will save, when it differs from what was typed (decision 3). Create only. */
+    /** The name SillyTavern will save, when it differs from what was typed. Create only. */
     val savedAs: String?
         get() = if (isEditing) null else CharacterName.savedAs(form.name)
 
@@ -104,7 +104,7 @@ sealed interface CreateCharacterEvent {
 }
 
 /**
- * Create a character (1.10), or edit one (1.10b) when the route carries a character ID: saved
+ * Create a character, or edit one when the route carries a character ID: saved
  * with SillyTavern's own create and update code through the repository.
  */
 @HiltViewModel
@@ -148,7 +148,7 @@ class CreateCharacterViewModel @Inject constructor(
         if (_uiState.value.load == CardLoad.Failed) loadCard(id)
     }
 
-    /** Ignored while saving: the fields are read-only then. The name never changes in edit mode (EC21). */
+    /** Ignored while saving: the fields are read-only then. The name never changes in edit mode. */
     fun update(form: CharacterForm) = updateUnlessSaving {
         val kept = if (it.isEditing) form.copy(name = it.form.name) else form
         it.copy(form = kept, error = null)
@@ -179,7 +179,7 @@ class CreateCharacterViewModel @Inject constructor(
 
     /**
      * Back: asks first when something would be thrown away. While saving there is nothing to
-     * discard (it is on its way to SillyTavern), so it just leaves (decision 9); while loading
+     * discard (it is on its way to SillyTavern), so it just leaves; while loading
      * nothing was typed yet. Back never waits (no lockout).
      */
     fun back() {
@@ -198,7 +198,7 @@ class CreateCharacterViewModel @Inject constructor(
         _events.trySend(CreateCharacterEvent.Close)
     }
 
-    /** The fields appear only once the card arrived, so nothing typed can be overwritten (EC6). */
+    /** The fields appear only once the card arrived, so nothing typed can be overwritten. */
     private fun loadCard(id: String) {
         loadJob?.cancel()
         _uiState.update { it.copy(load = CardLoad.Loading) }

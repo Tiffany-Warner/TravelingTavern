@@ -58,7 +58,7 @@
             getRequestHeaders: 'getRequestHeaders',
             /**
              * (avatar) re-reads one card from the server and replaces its entry in `characters`.
-             * Returns nothing and fails silently (1.10b, verified live on 1.19.1): the entry not
+             * Returns nothing and fails silently (verified live on 1.19.1): the entry not
              * being replaced is the only sign of a failed read.
              */
             getOneCharacter: 'getOneCharacter',
@@ -330,12 +330,12 @@
         }),
 
         /**
-         * Edit a character (1.10b): SillyTavern's own `/char-update` callback, called directly like
+         * Edit a character: SillyTavern's own `/char-update` callback, called directly like
          * `/char-create`. It merges only the given fields into the card on the server
          * (`/api/characters/merge-attributes`), then uploads the picture, re-reads the card and
          * emits CHARACTER_EDITED. Returns the avatar key, or '' on failure. `char` finds the open
          * character by name or key first, then any character by key. Verified on 1.19.1 (source and
-         * the live test install); see the 1.10b spec's Notes.
+         * the live test install); see `phase1-10b-edit-character-spec.md` → Notes.
          */
         characterUpdate: Object.freeze({
             parser: 'SlashCommandParser',

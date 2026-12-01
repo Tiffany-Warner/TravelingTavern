@@ -133,7 +133,7 @@ fun CreateCharacterContent(
     }
 }
 
-/** Edit mode, while the card is read: no fields yet, so nothing typed can be overwritten (EC6). */
+/** Edit mode, while the card is read: no fields yet, so nothing typed can be overwritten. */
 @Composable
 private fun CardLoading(modifier: Modifier = Modifier) {
     val loading = stringResource(R.string.edit_character_loading)
@@ -142,7 +142,7 @@ private fun CardLoading(modifier: Modifier = Modifier) {
     }
 }
 
-/** Edit mode, the card couldn't be read (or not within 10 s): Retry; Back still works (EC7). */
+/** Edit mode, the card couldn't be read (or not within 10 s): Retry; Back still works. */
 @Composable
 private fun CardLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
@@ -188,7 +188,7 @@ private fun CharacterFields(
             onValueChange = { onFormChange(form.copy(name = it)) },
             label = { Text(stringResource(R.string.create_character_name)) },
             supportingText = uiState.savedAs?.let { saved -> { Text(stringResource(R.string.create_character_saved_as, saved)) } },
-            // Renaming isn't offered in edit mode (EC21): shown, never changed.
+            // Renaming isn't offered in edit mode: shown, never changed.
             readOnly = !editable || uiState.isEditing,
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),

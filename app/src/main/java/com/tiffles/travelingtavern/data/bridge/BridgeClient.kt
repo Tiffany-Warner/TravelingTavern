@@ -48,14 +48,14 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("createCharacter", JsonPrimitive(requestId), fields.toJson()))
 
     /**
-     * Re-reads character [characterId]'s card from the server (1.10b). Answered by
+     * Re-reads character [characterId]'s card from the server. Answered by
      * `characterCard` tagged [requestId].
      */
     suspend fun requestCharacterCard(requestId: String, characterId: String) =
         run(BridgeScript.call("requestCharacterCard", JsonPrimitive(requestId), JsonPrimitive(characterId)))
 
     /**
-     * Saves [changes] to character [characterId] with SillyTavern's own `/char-update` (1.10b).
+     * Saves [changes] to character [characterId] with SillyTavern's own `/char-update`.
      * Answered by `characterResult` tagged [requestId].
      */
     suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterChangesInput) =
@@ -408,7 +408,7 @@ data class CharacterInput(
 }
 
 /**
- * What Edit character sends (1.10b): only the fields that changed; null ones are left out, so
+ * What Edit character sends: only the fields that changed; null ones are left out, so
  * SillyTavern keeps them. Never a name (renaming isn't offered). [picture] is a `data:image/…` URL.
  */
 data class CharacterChangesInput(

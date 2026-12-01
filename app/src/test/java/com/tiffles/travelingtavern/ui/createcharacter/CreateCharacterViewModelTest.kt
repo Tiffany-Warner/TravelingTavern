@@ -47,7 +47,7 @@ class CreateCharacterViewModelTest {
 
     private fun TestScope.viewModel() = CreateCharacterViewModel(repository, SavedStateHandle()).also { runCurrent() }
 
-    /** Edit mode (1.10b): the route carries [characterId]. */
+    /** Edit mode: the route carries [characterId]. */
     private fun TestScope.editViewModel(characterId: String = "Ash.png") = CreateCharacterViewModel(
         repository,
         SavedStateHandle(mapOf(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID to characterId))
@@ -239,7 +239,7 @@ class CreateCharacterViewModelTest {
         assertNull(vm.uiState.value.pictureUri)
     }
 
-    // Edit mode (1.10b)
+    // Edit mode
 
     @Test
     fun `create mode has no character ID and is loaded at once`() = runTest(dispatcher) {

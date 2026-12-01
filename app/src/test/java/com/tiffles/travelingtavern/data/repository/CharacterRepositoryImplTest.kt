@@ -529,7 +529,7 @@ class CharacterRepositoryImplTest {
         assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
     }
 
-    // Edit character (1.10b)
+    // Edit character
 
     /** Delivers a characterCard; true, as a sent command returns. */
     private fun characterCard(requestId: String, ok: Boolean, fields: String = ""): Boolean {

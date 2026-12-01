@@ -138,7 +138,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to `requestCharacterCard` (1.10b): the card's text fields, re-read from the
+     * The answer to `requestCharacterCard`: the card's text fields, re-read from the
      * server. [error] is `notFound` or `failed`. [toString] never shows the text.
      */
     @Serializable

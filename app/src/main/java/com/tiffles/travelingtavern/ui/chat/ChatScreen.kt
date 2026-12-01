@@ -406,7 +406,7 @@ private fun ChatTitle(character: CharacterSummary) {
 
 /**
  * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, and
- * Edit character (1.10b EC1), which doesn't: only its Save waits.
+ * Edit character, which doesn't: only its Save waits.
  */
 @Composable
 private fun ChatMenu(

@@ -345,7 +345,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
     ) {
         // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
         // Pops only while this entry is resumed: a second Close (Back tapped twice, or a save
-        // finishing after Back) must not also close the Chat underneath (decision 8).
+        // finishing after Back) must not also close the Chat underneath.
         CreateCharacterScreen(onClose = dropUnlessResumed { navController.popBackStack() }, onCreated = {})
     }
     lorebookDestinations(navController)
