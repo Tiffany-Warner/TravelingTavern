@@ -80,6 +80,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Untouched chats (0.1.30): delete the chat open in the app while a desktop tab is open; the desktop gets Use here as usual and no chat file is recreated
         - Edit character name field (0.1.31): TalkBack reads the disabled Name field (the name and "disabled")
         - Greeting of an untouched chat (0.1.32): edit the First message while a desktop tab has that character's untouched chat open; open it in the app: the new greeting shows, the desktop gets Use here as usual, and no second chat file appears
+        - Server change with an error page (0.1.34): switch servers so the new server fails right after Connect's test (stop it in between); after it recovers, Back in Chat never reaches the old server and Open full SillyTavern shows the new one
         - On the Pixel 8
 
 ---
@@ -215,6 +216,7 @@ Not in 1.0.0 and not tied to a phase yet:
 - **Appearance** (Settings): theme choice and the "Use wallpaper colors" (dynamic color) toggle. Until then the app follows the system's light / dark setting with dynamic color off
 - **Import a character** (card file or URL) from the Characters +
 - **Texting style** (deferred 2026-11-29, very low priority): a character can already be set up for dialogue only, so it may not be needed (`context/specs/phase2-texting-style-spec.md`)
+- **Release on server switch:** switching servers in the app doesn't write a lease release on the old server, so the new server's page parks with Use here (not stuck). Release the old server's lease on a switch (0.1.34 known limit)
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 
 ---
