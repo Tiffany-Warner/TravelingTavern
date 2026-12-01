@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,6 +51,7 @@ class WebViewHolder @Inject constructor(
     private val contextWrapper = MutableContextWrapper(appContext)
     private val tracker = PageStateTracker()
     private val watchdog = LoadWatchdog(scope)
+    private val historyReset = HistoryReset()
 
     private val _pageFinished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _canGoBack = MutableStateFlow(false)
@@ -75,11 +77,15 @@ class WebViewHolder @Inject constructor(
             startWatchdog()
         },
         onServerAnswered = { watchdog.onServerAnswered() },
-        onPageLoaded = { view ->
+        onPageLoaded = { view, url ->
             bridge.injectScripts(view)
+            // The finished page's own URL: view.url may already name a load that hasn't committed.
+            if (historyReset.shouldClearOnFinish(url)) view.clearHistory()
+            updateCanGoBack(view)
+            logHistory(view)
             _pageFinished.tryEmit(Unit)
         },
-        onHistoryChanged = { _canGoBack.value = it }
+        onHistoryChanged = ::updateCanGoBack
     )
 
     val pageState: StateFlow<PageState> = tracker.state
@@ -132,8 +138,26 @@ class WebViewHolder @Inject constructor(
         retry()
     }
 
+    /** Back within the saved server only; never to a page of another server. */
     fun goBack() {
-        if (webView.canGoBack()) webView.goBack()
+        if (canGoBackWithin(previousUrl(webView), serverBaseUrl)) {
+            webView.goBack()
+        } else {
+            // canGoBack was stale (e.g. the server changed with no navigation since): turn the back
+            // handler off so the next Back leaves the screen instead of being swallowed.
+            updateCanGoBack(webView)
+        }
+    }
+
+    private fun updateCanGoBack(view: WebView) {
+        _canGoBack.value = canGoBackWithin(previousUrl(view), serverBaseUrl)
+    }
+
+    /** The URL of the history entry before the current one, or null when there is none. */
+    private fun previousUrl(view: WebView): String? {
+        val list = view.copyBackForwardList()
+        val previous = list.currentIndex - 1
+        return if (previous >= 0) list.getItemAtIndex(previous)?.url else null
     }
 
     /** Call when the app goes to the background so the session survives a process kill. */
@@ -179,6 +203,7 @@ class WebViewHolder @Inject constructor(
         scope.launch {
             repository.observe().collect { config ->
                 serverBaseUrl = config?.baseUrl
+                updateCanGoBack(view)
                 credentials = repository.credentials()
                 val baseUrl = config?.baseUrl ?: return@collect
                 if (baseUrl != loadedBaseUrl || pageState.value is PageState.Error) load(view, baseUrl)
@@ -217,6 +242,7 @@ class WebViewHolder @Inject constructor(
                 onNoDocumentStart()
                 return@doOnNonZeroSize
             }
+            historyReset.onLoad(baseUrl)
             view.loadUrl(baseUrl)
             startWatchdog()
         }
@@ -239,6 +265,17 @@ class WebViewHolder @Inject constructor(
             tracker.onMainFrameError(PageError.Unreachable)
         }
     }
+
+    /** Debug builds only: the WebView's back history (size, current index, origins). */
+    private fun logHistory(view: WebView) {
+        if (!BuildConfig.DEBUG) return
+        val list = view.copyBackForwardList()
+        val origins = (0 until list.size).map { i -> list.getItemAtIndex(i)?.url?.let(::originOf) }
+        Log.d(TAG, "History: size=${list.size} current=${list.currentIndex} origins=$origins")
+    }
+
+    private fun originOf(url: String): String =
+        url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}:${it.port}" } ?: "(not http)"
 
     private companion object {
         const val TAG = "WebViewHolder"

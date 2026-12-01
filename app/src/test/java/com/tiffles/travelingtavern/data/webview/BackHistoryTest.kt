@@ -1,0 +1,71 @@
+package com.tiffles.travelingtavern.data.webview
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackHistoryTest {
+
+    private val server = "http://192.0.2.1:8000"
+
+    // -- canGoBackWithin
+
+    @Test
+    fun `back is allowed to a previous page on the saved server`() {
+        assertTrue(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/", serverBaseUrl = server))
+        assertTrue(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/?x=1#top", serverBaseUrl = server))
+    }
+
+    @Test
+    fun `back is refused to another port or host`() {
+        assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.1:8001/", serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.2:8000/", serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "https://192.0.2.1:8000/", serverBaseUrl = server))
+    }
+
+    @Test
+    fun `back is refused with no previous entry, a malformed URL or no saved server`() {
+        assertFalse(canGoBackWithin(previousUrl = null, serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "about:blank", serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "not a url", serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/", serverBaseUrl = null))
+    }
+
+    // -- HistoryReset
+
+    @Test
+    fun `a load clears the history once, on the next finish on that load's server`() {
+        val reset = HistoryReset()
+        reset.onLoad(server)
+
+        assertTrue(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))
+        assertFalse(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))
+    }
+
+    @Test
+    fun `each load arms it again`() {
+        val reset = HistoryReset()
+        reset.onLoad(server)
+        assertTrue(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))
+
+        reset.onLoad(server)
+        assertTrue(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))
+    }
+
+    @Test
+    fun `a finish with no load before it, like a plain reload, clears nothing`() {
+        val reset = HistoryReset()
+
+        assertFalse(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))
+    }
+
+    @Test
+    fun `a late finish of the old server's page, or no URL, doesn't use up the clear`() {
+        val reset = HistoryReset()
+        reset.onLoad(server)
+
+        assertFalse(reset.shouldClearOnFinish("http://192.0.2.2:8000/"))
+        assertFalse(reset.shouldClearOnFinish(null))
+        assertTrue(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))
+    }
+}
