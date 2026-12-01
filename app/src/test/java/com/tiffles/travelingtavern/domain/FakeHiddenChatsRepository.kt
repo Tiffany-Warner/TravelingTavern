@@ -13,6 +13,9 @@ class FakeHiddenChatsRepository : HiddenChatsRepository {
 
     override suspend fun unhide(chat: ChatRef) = hiddenChats.update { it - chat }
 
+    override suspend fun unhideCharacter(characterId: String) =
+        hiddenChats.update { chats -> chats.filterNot { it.characterId == characterId }.toSet() }
+
     override suspend fun showAll() {
         hiddenChats.value = emptySet()
     }

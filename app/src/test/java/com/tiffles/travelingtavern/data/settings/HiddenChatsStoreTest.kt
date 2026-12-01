@@ -45,6 +45,19 @@ class HiddenChatsStoreTest {
     }
 
     @Test
+    fun `unhiding a character forgets all of its chats and no one else's`() = runTest {
+        val store = store()
+        val bobSide = ChatRef("Bob.png", "Bob / side story")
+        store.hide(bob)
+        store.hide(bobSide)
+        store.hide(oliver)
+
+        store.unhideCharacter("Bob.png")
+
+        assertEquals(setOf(oliver), store.hiddenChats.first())
+    }
+
+    @Test
     fun `keys split at the first slash, so chat names may contain one`() {
         val chat = ChatRef("Bob.png", "Bob / side story")
         assertEquals(chat, HiddenChatsStore.decode(HiddenChatsStore.encode(chat)))

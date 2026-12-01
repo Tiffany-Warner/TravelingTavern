@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CompletableDeferred
@@ -95,6 +96,21 @@ class FakeCharacterRepository : CharacterRepository {
         updates += characterId to changes
         updateGate?.await()
         return if (updateSucceeds) Result.success(Unit) else Result.failure(EditCharacterException("failed"))
+    }
+
+    /** Characters [deleteCharacter] was asked to delete, in order. */
+    val deletedCharacters = mutableListOf<String>()
+
+    /** What [deleteCharacter] answers: null = success. */
+    var deleteFailure: DeleteCharacterException? = null
+
+    /** When set, [deleteCharacter] suspends until it completes. */
+    var deleteCharacterGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun deleteCharacter(characterId: String): Result<Unit> {
+        deletedCharacters += characterId
+        deleteCharacterGate?.await()
+        return deleteFailure?.let { Result.failure(it) } ?: Result.success(Unit)
     }
 
     override fun retry() {

@@ -15,6 +15,9 @@ interface HiddenChatsRepository {
 
     suspend fun unhide(chat: ChatRef)
 
+    /** Forgets every hidden chat of character [characterId] (after the character was deleted). */
+    suspend fun unhideCharacter(characterId: String)
+
     /** Shows every hidden chat again. */
     suspend fun showAll()
 }

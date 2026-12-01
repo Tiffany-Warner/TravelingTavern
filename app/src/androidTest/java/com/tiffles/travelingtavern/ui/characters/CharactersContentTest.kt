@@ -6,6 +6,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -44,7 +47,13 @@ class CharactersContentTest {
         onCreateCharacter: () -> Unit = {},
         onOpenAdvanced: () -> Unit = {},
         onRetry: () -> Unit = {},
-        onEditCharacter: (String) -> Unit = {}
+        onEditCharacter: (String) -> Unit = {},
+        options: CharacterOptionsState = CharacterOptionsState(),
+        onLongPress: (CharacterSummary) -> Unit = {},
+        onDismissOptions: () -> Unit = {},
+        onDeleteCharacter: () -> Unit = {},
+        onConfirmDelete: () -> Unit = {},
+        onDismissDelete: () -> Unit = {}
     ) {
         composeRule.setContent {
             var query by remember { mutableStateOf(initialQuery) }
@@ -61,7 +70,13 @@ class CharactersContentTest {
                     onOpenAdvanced = onOpenAdvanced,
                     onRetry = onRetry,
                     onOpenServerSettings = {},
-                    onEditCharacter = onEditCharacter
+                    onEditCharacter = onEditCharacter,
+                    options = options,
+                    onCharacterLongPress = onLongPress,
+                    onDismissOptions = onDismissOptions,
+                    onDeleteCharacter = onDeleteCharacter,
+                    onConfirmDelete = onConfirmDelete,
+                    onDismissDelete = onDismissDelete
                 )
             }
         }
@@ -126,41 +141,118 @@ class CharactersContentTest {
         assertEquals(true, retried)
     }
 
-    // Long-press options: Edit character
+    // Long-press options: Edit character and Delete character
+
+    private val bob = character("Bob")
+    private val seraphina = character("Seraphina")
 
     @Test
-    fun longPressOpensOptions_andEditCallsBackWithThatCharacter() {
+    fun longPressReportsThatCharacter_andATapStillOpensTheChat() {
+        var pressed: CharacterSummary? = null
         var opened: String? = null
-        var edited: String? = null
         show(
-            CharactersUiState.Success(listOf(character("Bob"), character("Seraphina")), ""),
+            CharactersUiState.Success(listOf(bob, seraphina), ""),
             onCharacterClick = { opened = it },
-            onEditCharacter = { edited = it }
+            onLongPress = { pressed = it }
         )
 
         composeRule.onNodeWithText("Seraphina").performTouchInput { longClick() }
-        composeRule.onNodeWithText(string(R.string.edit_character_menu)).performClick()
-
-        assertEquals("Seraphina.png", edited)
+        assertEquals(seraphina, pressed)
         assertEquals(null, opened)
-        composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertDoesNotExist()
+
+        composeRule.onNodeWithText("Bob").performClick()
+        assertEquals("Bob.png", opened)
     }
 
     @Test
-    fun tapStillOpensTheChat_withoutTheOptions() {
-        var opened: String? = null
+    fun optionsEditClosesTheSheetAndCallsBackWithThatCharacter() {
         var edited: String? = null
+        var dismissed = 0
         show(
-            CharactersUiState.Success(listOf(character("Bob")), ""),
-            onCharacterClick = { opened = it },
-            onEditCharacter = { edited = it }
+            CharactersUiState.Success(listOf(bob, seraphina), ""),
+            options = CharacterOptionsState(optionsFor = seraphina),
+            onEditCharacter = { edited = it },
+            onDismissOptions = { dismissed++ }
         )
 
-        composeRule.onNodeWithText("Bob").performClick()
+        composeRule.onNodeWithText(string(R.string.edit_character_menu)).performClick()
 
-        assertEquals("Bob.png", opened)
-        assertEquals(null, edited)
-        composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertDoesNotExist()
+        assertEquals("Seraphina.png", edited)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun optionsShowDeleteCharacter_whichCallsBack() {
+        var deletes = 0
+        show(
+            CharactersUiState.Success(listOf(bob), ""),
+            options = CharacterOptionsState(optionsFor = bob),
+            onDeleteCharacter = { deletes++ }
+        )
+
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).performClick()
+
+        assertEquals(1, deletes)
+    }
+
+    @Test
+    fun optionsDeleteCharacterIsDisabledWhileAReplyGenerates() {
+        var deletes = 0
+        show(
+            CharactersUiState.Success(listOf(bob), ""),
+            options = CharacterOptionsState(optionsFor = bob, canDelete = false),
+            onDeleteCharacter = { deletes++ }
+        )
+
+        composeRule.onNode(hasClickAction() and hasText(string(R.string.delete_character_menu))).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).performClick()
+        assertEquals(0, deletes)
+    }
+
+    @Test
+    fun deleteDialogNamesWhatGoes_DeleteConfirms_CancelDismisses() {
+        var confirms = 0
+        var dismisses = 0
+        show(
+            CharactersUiState.Success(listOf(bob), ""),
+            options = CharacterOptionsState(confirmDeleteFor = bob),
+            onConfirmDelete = { confirms++ },
+            onDismissDelete = { dismisses++ }
+        )
+
+        composeRule.onNodeWithText(string(R.string.delete_character_title, "Bob")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.delete_character_warning, "Bob")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.delete_character_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.delete_character_confirm)).performClick()
+        composeRule.onNodeWithText(string(R.string.lorebook_cancel)).performClick()
+
+        assertEquals(1, confirms)
+        assertEquals(1, dismisses)
+    }
+
+    @Test
+    fun deleteDialogButtonsAreDisabledWhileDeleting() {
+        show(
+            CharactersUiState.Success(listOf(bob), ""),
+            options = CharacterOptionsState(confirmDeleteFor = bob, isDeleting = true)
+        )
+
+        composeRule.onNodeWithText(string(R.string.delete_character_confirm)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.lorebook_cancel)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun deleteDialogDeleteIsDisabledWhileAReplyGenerates_butCancelWorks() {
+        var dismisses = 0
+        show(
+            CharactersUiState.Success(listOf(bob), ""),
+            options = CharacterOptionsState(confirmDeleteFor = bob, canDelete = false),
+            onDismissDelete = { dismisses++ }
+        )
+
+        composeRule.onNodeWithText(string(R.string.delete_character_confirm)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.lorebook_cancel)).performClick()
+        assertEquals(1, dismisses)
     }
 
     @Test

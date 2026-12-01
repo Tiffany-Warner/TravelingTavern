@@ -949,6 +949,52 @@
             });
     }
 
+    /**
+     * Deletes character [id] (avatar file name), its picture and all of its chats with SillyTavern's
+     * own deleteCharacter, the function the desktop's Delete ends in. The page's chat is closed
+     * first: after one delete SillyTavern is left in its "temporary chat" state, where the next
+     * deleteCharacter would wait on a confirm popup in the hidden page. Answers `characterResult`
+     * tagged [requestId]: ok only when SillyTavern returned true and its re-read list no longer has
+     * [id]; `notFound` (not in the page's list), `busy` (a reply generating), else `failed`.
+     */
+    function deleteCharacter(requestId, id) {
+        function answer(ok, error) {
+            post('characterResult', ok
+                ? { requestId: requestId, ok: true, avatar: id }
+                : { requestId: requestId, ok: false, error: error });
+        }
+        function isListed() {
+            const ctx = context();
+            return !!ctx && characterList(ctx).some(function (c) { return c && c[S.character.id] === id; });
+        }
+        if (typeof id !== 'string' || !id || !isListed()) {
+            answer(false, 'notFound');
+            return;
+        }
+        if (generating) {
+            answer(false, 'busy');
+            return;
+        }
+        scriptModule()
+            .then(function (script) {
+                return script[S.closeCurrentChat]().then(function (closed) {
+                    if (closed !== true) return 'busy';
+                    const options = {};
+                    options[S.deleteCharacterOptions.deleteChats] = true;
+                    return script[S.deleteCharacter](id, options).then(function (deleted) {
+                        return deleted === true && !isListed() ? 'ok' : 'failed';
+                    });
+                });
+            })
+            .then(function (outcome) {
+                if (outcome === 'ok') answer(true); else answer(false, outcome);
+            })
+            .catch(function (e) {
+                postError('Delete character failed: ' + e);
+                answer(false, 'failed');
+            });
+    }
+
     function sendLists() {
         sendCharacters();
         sendRecentChats();
@@ -2702,6 +2748,7 @@
         /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server. */
         requestCharacterCard: requestCharacterCard,
         updateCharacter: updateCharacter,
+        deleteCharacter: deleteCharacter,
 
         /**
          * Opens [id]'s chat (by avatar file name) through SillyTavern's own code: [chatFile]

@@ -12,12 +12,15 @@ import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.model.CharacterCard
 import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.ChatRef
 import com.tiffles.travelingtavern.domain.model.NewCharacter
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import io.mockk.coEvery
@@ -28,6 +31,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -48,6 +52,7 @@ import org.junit.Test
 class CharacterRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
+    private val hiddenChats = FakeHiddenChatsRepository()
     private val client: BridgeClient = mockk(relaxed = true)
     private val foreground = AppForegroundTracker()
     private val owner: LifecycleOwner = mockk(relaxed = true)
@@ -75,6 +80,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.createCharacter(any(), any()) } returns true
         coEvery { client.requestCharacterCard(any(), any()) } returns true
         coEvery { client.updateCharacter(any(), any(), any()) } returns true
+        coEvery { client.deleteCharacter(any(), any()) } returns true
     }
 
     @After
@@ -88,6 +94,7 @@ class CharacterRepositoryImplTest {
         holder = mockk<WebViewHolder>(relaxed = true),
         foreground = foreground,
         pictures = pictures,
+        hiddenChats = hiddenChats,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -703,6 +710,89 @@ class CharacterRepositoryImplTest {
         assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).isFailure)
         assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT_MS, currentTime)
         coVerify(exactly = 0) { client.updateCharacter(any(), any(), any()) }
+    }
+
+    /** Delivers a failed characterResult with [error]; true, as a sent command returns. */
+    private fun characterError(requestId: String, error: String): Boolean {
+        bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"$requestId","ok":false,"error":"$error"}""")
+        return true
+    }
+
+    private fun Result<Unit>.deleteFailure() = exceptionOrNull() as DeleteCharacterException
+
+    @Test
+    fun `deleteCharacter succeeds on its own answer and forgets that character's hidden chats only`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        hiddenChats.hiddenChats.value = setOf(ChatRef("Ash.png", "Ash - 1"), ChatRef("Ash.png", "Ash - 2"), ChatRef("Bob.png", "Bob - 1"))
+        coEvery { client.deleteCharacter(any(), any()) } coAnswers {
+            characterError("another request", "failed")
+            characterResult(firstArg(), ok = true, avatar = "Ash.png")
+        }
+
+        assertEquals(Result.success(Unit), repository.deleteCharacter("Ash.png"))
+        coVerify(exactly = 1) { client.deleteCharacter(any(), "Ash.png") }
+        assertEquals(setOf(ChatRef("Bob.png", "Bob - 1")), hiddenChats.hiddenChats.value)
+        coVerify(exactly = 0) { client.requestCharacters(any()) }
+    }
+
+    @Test
+    fun `deleteCharacter fails on notFound, busy and failed, re-reads from the server and keeps hidden chats`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        hiddenChats.hiddenChats.value = setOf(ChatRef("Ash.png", "Ash - 1"))
+        mapOf(
+            "notFound" to DeleteCharacterFailure.Failed,
+            "busy" to DeleteCharacterFailure.Busy,
+            "failed" to DeleteCharacterFailure.Failed
+        ).forEach { (error, failure) ->
+            coEvery { client.deleteCharacter(any(), any()) } coAnswers { characterError(firstArg(), error) }
+            assertEquals(error, failure, repository.deleteCharacter("Ash.png").deleteFailure().failure)
+        }
+        coVerify(exactly = 3) { client.requestCharacters(fromServer = true) }
+        assertEquals(setOf(ChatRef("Ash.png", "Ash - 1")), hiddenChats.hiddenChats.value)
+    }
+
+    @Test
+    fun `deleteCharacter fails at once as refused when the session lease refuses it, without a re-read`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.deleteCharacter(any(), any()) } returns false
+
+        assertEquals(DeleteCharacterFailure.Refused, repository.deleteCharacter("Ash.png").deleteFailure().failure)
+        assertEquals(0L, currentTime)
+        coVerify(exactly = 0) { client.requestCharacters(any()) }
+    }
+
+    @Test
+    fun `deleteCharacter returns at 15 s even when the re-read after it hangs`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { awaitCancellation() }
+
+        assertTrue(repository.deleteCharacter("Ash.png").isFailure)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT_MS, currentTime)
+        coVerify(exactly = 1) { client.requestCharacters(fromServer = true) }
+    }
+
+    @Test
+    fun `deleteCharacter gives up after 15 s without an answer and re-reads from the server`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+
+        assertTrue(repository.deleteCharacter("Ash.png").isFailure)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT_MS, currentTime)
+        coVerify(exactly = 1) { client.requestCharacters(fromServer = true) }
+    }
+
+    @Test
+    fun `deleteCharacter gives up within 15 s when the page never loads, with nothing to re-read`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+
+        assertTrue(repository.deleteCharacter("Ash.png").isFailure)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT_MS, currentTime)
+        coVerify(exactly = 0) { client.deleteCharacter(any(), any()) }
+        coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
 
     /** Delivers a characters message with (id, name) pairs; true, as a sent command returns. */
