@@ -4,7 +4,7 @@
 
 ## Status
 
-**In progress.** All four slices done; waiting for the user's review (merge into `dev`, then branch deletion). One open question: SillyTavern's success toast over the chat after editing from Chat's ⋮ (spec Notes → Device pass). Spec: `context/specs/phase1-10b-edit-character-spec.md`.
+**Completed.** All four slices done and reviewed; merged into `dev`, branch `feature/edit-character` deleted. Spec: `context/specs/phase1-10b-edit-character-spec.md`.
 
 ## Goal
 
@@ -19,7 +19,7 @@ Edit a character's picture, description and first message from Chat's ⋮ and a 
 
 ## History
 
-- **Slice 1:** the (verify) items checked on the 1.19.1 test install (spec Notes → Live check). `getOneCharacter` comes from `getContext()`; it returns nothing and fails silently, so a read counts only when the page's entry was replaced (decision 2). A failed picture upload only toasts while `/char-update` still returns the key, so the bridge watches that call's `edit-avatar` answer passively and treats an error or no answer within 2 s as a failed save (decision 1, user). The same gap in Create is logged as a later item
-- **Slice 2:** `CharacterRepository.loadCharacterCard` (`LOAD_CHARACTER_TIMEOUT_MS` 10 s, including the wait for the page, so a parked or hung page ends in an error, never a spinner) and `updateCharacter` (`UPDATE_CHARACTER_TIMEOUT_MS` 20 s; only the changed fields; a successful save refreshes Characters from the page). Every failure is one `EditCharacterException`. New domain models `CharacterCard` and `CharacterChanges`. Source check: an emptied Description or First message is saved as empty, so no UI block (spec Notes → Clearing a field)
-- **Slice 3:** edit mode in `CreateCharacterViewModel` / `CreateCharacterScreen` (names kept): route `character/edit/{characterId}`, the card read before the fields show, the error with Retry, the name read-only, "Used when a new chat starts." under First message, changes compared exactly as typed, Save and Back rules (decisions 4, 6, 7). Chat's ⋮ gets Edit character (enabled while a reply generates); a long-press on a Characters card opens a sheet with Edit character (label "Character options", decision 5). Unit tests for the ViewModel; Compose tests for edit mode and the long-press, run once the emulator is up
-- **Slice 4:** Compose tests ran on the emulator (28 passed). Device pass on the test install (spec Notes → Device pass): every Verify on Device item passed except the server-off load (on the 1.0.0 end-to-end list), the new picture in the Chats list (not looked at), TalkBack's speech and the Pixel 8. Found: SillyTavern's toast shows over the chat after editing from Chat's ⋮ (open). Comments on this branch no longer carry requirement IDs, decision numbers or phase tags (new rule in coding-standards.md → Quality)
+- **1.10b Edit a character (`0.1.29`, `versionCode` 57):** the Create a character screen gets an edit mode (route `character/edit/{characterId}`), opened from Chat's ⋮ (enabled while a reply generates) and a long-press sheet on Characters cards ("Character options"). The card is read fresh with SillyTavern's `getOneCharacter` (10 s, Retry; fields hidden until it arrives); Save sends only fields that differ exactly as typed through `/char-update`, which merges on the server; the name is read-only
+- Decisions: a failed picture upload only toasts while `/char-update` returns the key, so the bridge watches that call's `edit-avatar` answer passively (2 xx within 2 s, self-disarms at 25 s) and fails the save otherwise; the same gap in Create is a later item. An emptied Description or First message is saved as empty (source), so no UI block. The edit route pops only while resumed. New coding standard: comments say what code does, no spec IDs or phase tags
+- Known look: SillyTavern's success toast shows over the chat after saving from Chat's ⋮ (left as is; app-wide toast handling later)
+- Not verified: the server-off load (on the 1.0.0 end-to-end list), the new picture in the Chats list, TalkBack's speech, the Pixel 8
