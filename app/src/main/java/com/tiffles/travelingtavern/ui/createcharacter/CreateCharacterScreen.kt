@@ -187,9 +187,10 @@ private fun CharacterFields(
             value = form.name,
             onValueChange = { onFormChange(form.copy(name = it)) },
             label = { Text(stringResource(R.string.create_character_name)) },
-            supportingText = uiState.savedAs?.let { saved -> { Text(stringResource(R.string.create_character_saved_as, saved)) } },
-            // Renaming isn't offered in edit mode: shown, never changed.
-            readOnly = !editable || uiState.isEditing,
+            supportingText = nameSupportingText(uiState),
+            // Renaming isn't offered in edit mode: shown disabled, so it can't be focused or selected.
+            enabled = !uiState.isEditing,
+            readOnly = !editable,
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth()
@@ -245,6 +246,12 @@ private fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit) {
             }
         }
     }
+}
+
+/** Edit mode says the name can't change; Create shows the file name SillyTavern will use, if it differs. */
+private fun nameSupportingText(uiState: CreateCharacterUiState): (@Composable () -> Unit)? = when {
+    uiState.isEditing -> { { Text(stringResource(R.string.edit_character_name_locked)) } }
+    else -> uiState.savedAs?.let { saved -> { Text(stringResource(R.string.create_character_saved_as, saved)) } }
 }
 
 @Composable
