@@ -2064,10 +2064,19 @@
             if (reported === true) extensionReported = true;
         },
 
-        /** Start new chat ([deleteCurrent] false) or Restart chat (true), answered with `chatResult`. */
+        /**
+         * Start new chat ([deleteCurrent] false) or Restart chat (true), answered with `chatResult`.
+         * Refused with `noChat` when no character's chat is open: SillyTavern's doNewChat() then
+         * returns without doing anything.
+         */
         newChat: function (requestId, deleteCurrent) {
             if (generating) {
                 postChatResult(requestId, false, 'busy');
+                return;
+            }
+            const ctx = context();
+            if (!ctx || !currentCharacterId(ctx)) {
+                postChatResult(requestId, false, 'noChat');
                 return;
             }
             scriptModule()

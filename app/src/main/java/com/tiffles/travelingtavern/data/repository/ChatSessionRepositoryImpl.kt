@@ -12,6 +12,8 @@ import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.model.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -40,6 +42,11 @@ class ChatSessionRepositoryImpl @Inject constructor(
 
     override val chatChanges: Flow<OpenChat> =
         bridge.messages.filterIsInstance<BridgeMessage.ChatChanged>().map { OpenChat(it.characterId, it.chatFile) }
+
+    override val pageChat: Flow<OpenChat?> =
+        combine(bridge.isReady, bridge.openChat) { ready, open ->
+            if (ready) OpenChat(open?.characterId, open?.chatFile) else null
+        }.distinctUntilChanged()
 
     override suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult =
         request(ACTION_TIMEOUT_MS) { requestId ->

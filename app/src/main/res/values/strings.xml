@@ -296,6 +296,8 @@
     <string name="chat_not_connected">Not connected to a model</string>
     <string name="chat_couldnt_connect">Couldn\'t connect.</string>
     <string name="chat_open_api_connections">API connections</string>
+    <string name="chat_open_failed">Couldn\'t open this chat.</string>
+    <string name="chat_open_full">Open full SillyTavern</string>
     <string name="chat_connect">Connect</string>
     <string name="chat_connecting">Connecting…</string>
     <string name="chat_reply_not_started">Couldn\'t reach SillyTavern to start the reply. Try again.</string>

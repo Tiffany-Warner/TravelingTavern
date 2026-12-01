@@ -17,6 +17,7 @@ class FakeChatSessionRepository : ChatSessionRepository {
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
     override val impersonations = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val chatChanges = MutableSharedFlow<OpenChat>(extraBufferCapacity = 8)
+    override val pageChat = MutableStateFlow<OpenChat?>(null)
 
     /** Every [runAction]: message index, `send_date`, action. */
     val actions = mutableListOf<Triple<Int, String, MessageAction>>()

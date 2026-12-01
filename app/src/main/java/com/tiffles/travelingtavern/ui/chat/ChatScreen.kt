@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,6 +29,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,12 +50,14 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -103,7 +107,9 @@ data class ChatActions(
     val onInputBarHeightChange: (Dp) -> Unit = {},
     val onPersonaClick: () -> Unit = {},
     val onConnectModel: () -> Unit = {},
-    val onOpenApiConnections: () -> Unit = {}
+    val onOpenApiConnections: () -> Unit = {},
+    val onRetryOpen: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {}
 )
 
 /**
@@ -117,12 +123,17 @@ fun ChatScreen(
     onOpenPersonas: () -> Unit,
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
+    LifecycleStartEffect(viewModel) {
+        viewModel.onScreenVisible(true)
+        onStopOrDispose { viewModel.onScreenVisible(false) }
+    }
     // System Back leaves the same way as the top bar's arrow (to the Chats tab when the chat was
     // opened by link). Registered first so the page's own Back, while it has history, wins.
     BackHandler(onBack = onBack)
@@ -147,7 +158,9 @@ fun ChatScreen(
             onInputBarHeightChange = onInputBarHeightChange,
             onPersonaClick = onOpenPersonas,
             onConnectModel = viewModel::onConnectModel,
-            onOpenApiConnections = onOpenApiConnections
+            onOpenApiConnections = onOpenApiConnections,
+            onRetryOpen = viewModel::onRetryOpen,
+            onOpenFullSillyTavern = onOpenFullSillyTavern
         ),
         snackbarHostState = snackbarHostState,
         modifier = modifier
@@ -238,6 +251,7 @@ fun ChatContent(
         is ChatUiState.Loading -> uiState.character
         is ChatUiState.Ready -> uiState.character
         is ChatUiState.Error -> null
+        is ChatUiState.OpenFailed -> uiState.character
     }
     // The page's bottom edge is the input bar's top (the shell keeps the WebView above the bar).
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
@@ -255,6 +269,13 @@ fun ChatContent(
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
                 if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
+                if (uiState is ChatUiState.OpenFailed) {
+                    ChatOpenFailed(
+                        onRetry = actions.onRetryOpen,
+                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 // Over the top of the page (the WebView sits right below the top bar).
                 ready?.modelBanner?.let { banner ->
                     ModelConnectionBanner(
@@ -265,7 +286,7 @@ fun ChatContent(
                     )
                 }
             }
-            if (uiState !is ChatUiState.Error) {
+            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
             }
         }
@@ -360,6 +381,26 @@ private fun ChatLoadingCover(modifier: Modifier = Modifier) {
 }
 
 private const val SPINNER_DELAY_MS = 800L
+
+/** Covers the page when the chat couldn't be opened: what happened, Retry, and the way into full SillyTavern. */
+@Composable
+private fun ChatOpenFailed(onRetry: () -> Unit, onOpenFullSillyTavern: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_open_failed),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
+            TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -472,6 +513,19 @@ private fun ChatNotConnectedPreview() {
                 character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
                 modelBanner = ModelBanner()
             ),
+            input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · couldn't open · light", showBackground = true)
+@Preview(name = "Chat · couldn't open · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatOpenFailedPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.OpenFailed(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
             input = "",
             actions = ChatActions()
         )

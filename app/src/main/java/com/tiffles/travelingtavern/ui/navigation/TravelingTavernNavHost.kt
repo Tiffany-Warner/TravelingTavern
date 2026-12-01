@@ -316,7 +316,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onInputBarHeightChange = onInputBarHeightChange,
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
-            onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) }
+            onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.ADVANCED) }
         )
     }
     // Not covering either: below its top bar, Advanced shows the full page (clean mode off).

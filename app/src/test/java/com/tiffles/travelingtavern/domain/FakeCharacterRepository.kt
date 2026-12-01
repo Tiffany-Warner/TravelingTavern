@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
+import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
@@ -100,11 +101,15 @@ class FakeCharacterRepository : CharacterRepository {
         retryCalls++
     }
 
-    override suspend fun openChat(characterId: String, chatFile: String?): String? {
+    /** When false, [openChat] fails as if the page never got ready. */
+    var pageGetsReady = true
+
+    override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
         openedChats += characterId
         requestedChatFiles += chatFile
         openGate?.await()
-        return chatFile ?: currentChatFile
+        if (!pageGetsReady) return Result.failure(PageNotReadyException())
+        return Result.success(chatFile ?: currentChatFile)
     }
 
     override fun setChatVisible(visible: Boolean) {

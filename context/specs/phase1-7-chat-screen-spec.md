@@ -158,6 +158,8 @@ When the app comes back to the foreground:
 - `BridgeInstaller` already re-sends clean mode after every page load. It also re-sends the current app state and the theme colors (from `PageThemeStore`)
 - Anything sent before the bridge exists (before the first load finishes) is lost, so state is pushed by the installer after each load instead of relying on earlier calls
 - Kotlin treats a page start as "no generation running" until the page says otherwise
+- **Chat guards its character** (fix `0.1.33`): while Chat is on screen, a page reload or the page moving to another character or none (a delete from Chats, a lease takeover) covers the page and opens Chat's chat again, once per change; also when Chat comes back on screen (Back from Edit character). A change while an open is running is checked when that open ends, since a reload can drop the open's request
+- **Bounded open:** `openChat` waits at most 15 s for the bridge's `ready`; past that Chat shows "Couldn't open this chat." with Retry (reloads the page, then opens again) and Open full SillyTavern. See Notes
 
 ### Opening a specific chat
 
@@ -212,15 +214,18 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
         - Icon under the latest message → that action with its `messageId` and `sendDate`; not connected → snackbar, nothing sent; stale → "This message has changed" and a re-read; no second run while one is in flight or before its generation starts
         - Start new chat and Restart chat call SillyTavern with the right `deleteCurrentChat` only after confirming, and are disabled while generating
         - Input bar: Send disabled while the field is empty, sends the field's text and clears it; Write for me's text fills the field; Stop replaces Send and Write for me is disabled while generating
+        - Never stuck (`0.1.33`): a page that never gets ready → OpenFailed, Retry reloads and opens again; on screen, the page moving to another character or none reopens once; a reload reopens the followed chat; the page staying on this character doesn't; off screen nothing reopens and coming back checks the page; a page change during an open is checked when it ends; a failed open waits while the page loads, then reopens when the page reports any chat
+    - `ChatSessionRepositoryImpl.pageChat`: null while the page loads, the open chat once ready, null again on a page start
     - `BridgeMessageParser`: `messageTapped`, `latestActionTapped` (valid, unknown action, missing fields), `generationState`, `chatOpened` and `chatChanged` with and without `chatFile` (valid, missing, malformed); `micPressed` is now an unknown type (logged and ignored)
     - `BridgeScript`: `messageAction`, `sendMessage`, `impersonate`, `stopGeneration`, `setAppState`, `reloadChat`, the theme variables, `selectCharacter` with a chat file (argument encoding: quotes, newlines, emoji, a `/command`)
-    - `CharacterRepositoryImpl.openChat()`: matches on character and chat file; another chat of the same character doesn't count
+    - `CharacterRepositoryImpl.openChat()`: matches on character and chat file; another chat of the same character doesn't count; fails with `PageNotReadyException` when the page isn't ready within 15 s (virtual time)
     - Return handling: reload when Chat is showing, wait for a running generation, stale mark when it isn't, Chats list refreshed; no reload for a configuration change
     - Navigation: the route and deep link parse `characterId` and an optional `chatFile` (including names with spaces)
 - Compose UI tests:
     - `ChatInputBar`: Send disabled when empty and enabled with text; Stop replaces Send and Write for me is disabled while generating; Write for me has its content description; no mic button
     - Actions sheet: no Regenerate or Continue on any message; all but Copy disabled while generating; Delete asks for confirmation before calling back. The icons under the latest message are page elements, so no Compose test for them
     - ⋮ menu: Start new chat and Restart chat each ask first, Restart asks in the delete-chat dialog, both disabled while generating
+    - "Couldn't open this chat." state: Retry and Open full SillyTavern call back
 - Version bump per `CLAUDE.md`
 
 ## Verify on Device
@@ -363,6 +368,16 @@ Findings (live page on the test install, SillyTavern 1.19.1):
 #### Verified on the emulator (API 37) against the test install (2026-11-29)
 
 The icon items in Verify on Device, with the mock model: both icons under a character reply and only Regenerate under your own message, each on its side; Regenerate adds a swipe (also from an earlier swipe) and the older ones stay reachable; Continue extends the reply; hidden while generating, during Write for me and in the editor, back afterwards; hidden from AI: no icons; untouched greeting: only Continue; not connected: snackbar, chat unchanged, no sheet; the sheet has no Regenerate / Continue; light and dark; clean off: no row. TalkBack: the buttons' accessible names ("Regenerate", "Continue") were read from the WebView's accessibility tree over DevTools, not heard with TalkBack running. Not checked: the desktop (it doesn't load `bridge.js`), Pixel 8
+
+### Stuck chat after a delete or reload (fix `0.1.33`, SillyTavern 1.19.1, test install, 2026-11-30 – 12-01)
+
+Pixel 8 (user, 2026-11-30): SillyTavern's welcome screen (Recent Chats, Temporary Chat, the Assistant's tip) showed inside Chat, then opening a chat from Characters spun forever.
+
+- **Cause of the welcome screen:** a page reload while Chat is on screen. The lease's Use here and takeover reload the page (`location.reload()`); SillyTavern loads with no character and `welcome-screen.js` draws its welcome screen on `APP_READY` / `CHAT_CHANGED` with no chat open. Chat never reopened its character. Deleting the open chat from Chats (`closeCurrentChat`, 1.6c Notes) leaves the page on the same screen. Delete and Restart themselves don't reload the page (no page start in logcat)
+- **Restart with no character open:** `doNewChat()` returns early and does nothing; the bridge still answered `chatResult ok`. `newChat` now refuses with `noChat` (Chat's usual failure snackbar)
+- **Endless spinner:** `openChat` waited for `ready` with no bound; with `script.js` blocked (DevTools `Fetch.failRequest`) the page loads but never reports `ready`
+- **(live, emulator, leaseTest build)** Reload with Chat open (`location.reload()` over DevTools): Chat's spinner about 3 s, then the same chat. Page moved to no character (`closeCurrentChat`) while Edit character was over Chat: Edit unaffected; Back to Chat reopened the chat. Delete the only chat from Chats, then open the character: a fresh chat with its greeting. `script.js` blocked for 30 s: spinner to 14 s, "Couldn't open this chat." by 17 s and it stays; Retry reopened the same chat in about 7 s. Real takeover (a desktop Chrome tab took the lease; the app parked on its next save; Use here in the app): "Taking over…", Chat's spinner, then the chat. Screenshots every 0.6 s in all of these: the welcome screen never showed in Chat (a shorter flash can't be ruled out). After the review's fix (a page change during an open is checked when it ends), the reload and the Edit character → Back checks were repeated on the final build with the same result. Not checked here: Pixel 8 (user)
+- A parked page learns it lost the lease only on its next lease check (a save), not by polling; the app stayed on Chat until then
 
 ### From 1.6
 

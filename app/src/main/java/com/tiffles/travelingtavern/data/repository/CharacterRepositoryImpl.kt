@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
+import com.tiffles.travelingtavern.data.webview.LoadWatchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.CharacterCard
@@ -26,6 +27,7 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
+import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -242,12 +244,16 @@ class CharacterRepositoryImpl @Inject constructor(
         this is BridgeMessage.CharacterResult && this.requestId == requestId
 
     /**
-     * The wait for `chatOpened` is capped at [OPEN_CHAT_TIMEOUT_MS] from the moment the chat
-     * is requested (waiting for the page to load doesn't count): past that, Chat reveals the
-     * page anyway rather than keep the user looking at a cover.
+     * Waits at most [PAGE_READY_TIMEOUT_MS] for the page to be ready (a page that loaded but
+     * whose bridge never reports ready would otherwise keep Chat on its cover for good). The wait
+     * for `chatOpened` is then capped at [OPEN_CHAT_TIMEOUT_MS]: past that, Chat reveals the page
+     * anyway rather than keep the user looking at a cover.
      */
-    override suspend fun openChat(characterId: String, chatFile: String?): String? {
-        bridge.isReady.first { it }
+    override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
+        if (withTimeoutOrNull(PAGE_READY_TIMEOUT_MS) { bridge.isReady.first { it } } == null) {
+            Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT_MS ms; chat not opened")
+            return Result.failure(PageNotReadyException())
+        }
         val requestId = UUID.randomUUID().toString()
         val reload = chatStale
         chatStale = false
@@ -262,7 +268,7 @@ class CharacterRepositoryImpl @Inject constructor(
             chatFile != null && opened != null && opened.chatFile != chatFile ->
                 Log.w(TAG, "Requested chat file not found; opened the character's current chat")
         }
-        return opened?.chatFile
+        return Result.success(opened?.chatFile)
     }
 
     override fun setChatVisible(visible: Boolean) {
@@ -296,6 +302,9 @@ class CharacterRepositoryImpl @Inject constructor(
         private const val TAG = "CharacterRepository"
         private const val REFRESH_TIMEOUT_MS = 5_000L
         const val OPEN_CHAT_TIMEOUT_MS = 3_000L
+
+        /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */
+        const val PAGE_READY_TIMEOUT_MS = LoadWatchdog.DEFAULT_TIMEOUT_MS
 
         /** `error` sources from `bridge.js` for opening a chat and for the recent-chats list. */
         private const val SOURCE_SELECT_CHARACTER = "selectCharacter"

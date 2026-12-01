@@ -51,7 +51,9 @@ class ChatContentTest {
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
         onConnectModel = { calls += "connect" },
-        onOpenApiConnections = { calls += "apiConnections" }
+        onOpenApiConnections = { calls += "apiConnections" },
+        onRetryOpen = { calls += "retryOpen" },
+        onOpenFullSillyTavern = { calls += "openFull" }
     )
 
     private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
@@ -79,6 +81,20 @@ class ChatContentTest {
     private fun sheet(message: TappedMessage, enabled: (MessageAction) -> Boolean = { true }): MessageSheet {
         val list = GetMessageActionsUseCase()(message)
         return MessageSheet(message, list, list.filter(enabled).toSet())
+    }
+
+    // -- Couldn't open
+
+    @Test
+    fun openFailedSaysSoWithRetryAndOpenFullAndNoInputBar() {
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = ChatUiState.OpenFailed(bob), input = "", actions = actions) } }
+
+        composeRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_open_failed)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
+        assertEquals(listOf("retryOpen", "openFull"), calls)
     }
 
     // -- Input bar
