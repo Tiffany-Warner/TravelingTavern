@@ -24,7 +24,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - **EC7** **Load failed or timed out (10 s, `LOAD_CHARACTER_TIMEOUT_MS`, including the wait for the page, so a parked or never-ready page ends here, not on a spinner):** an inline message "Couldn't load this character." with **Retry**; Back always works. No other state blocks Back (no-lockout)
 - **EC8** **Picture:** shows the current portrait. Tap (or **Change picture**) opens the system photo picker; the new one is cropped to 2:3 and 512 × 768 JPEG like Create (`PictureEncoder`, `PictureShape.Card`). **Remove picture** only undoes a newly picked picture; there is no "back to SillyTavern's default avatar" (`/char-update` has none)
 - **EC9** *Dropped (user, 2026-11-30): no renaming; see EC21*
-- **EC10** **First message:** a supporting line under it: "Used when a new chat starts." Existing chats keep their greeting (user, 2026-11-30)
+- **EC10** **First message:** a supporting line under it: "Used when a new chat starts, and in chats you haven't written in yet." (0.1.32; was "Used when a new chat starts."). Chats with a user message keep their greeting (user, 2026-11-30); untouched chats get the new one (EC22)
 - **EC11** **Save** is enabled when something changed, the values have loaded, nothing is saving and no reply is generating. While saving: progress on Save, fields read-only (as 1.10)
 - **EC12** **Not while a reply generates:** Save disabled, no extra text (same rule as 1.10 decision 12)
 - **EC13** **Back:** with changes → "Discard changes?" (Discard / Keep editing); without changes, or while loading or saving, Back just leaves (1.10 decision 9). Errors above Save: "Couldn't save the changes. Try again." with inputs kept
@@ -45,6 +45,17 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 ### Name
 
 - **EC21** **No renaming in 1.10b** (user, 2026-11-30: too complex for now; later). In edit mode the name field shows the current name **disabled** (`enabled = false`: Material's disabled colors, not focusable, no cursor or selection), with the supporting text "Names can't be changed yet." (0.1.31, user, 2026-11-30: read-only alone looked like a normal field and read as a bug); `characterCard` still carries it. The bridge never sends `name` to `/char-update`. Renaming stays in SillyTavern itself (Settings → Open full SillyTavern, or the desktop)
+
+### Greeting of an untouched chat
+
+- **EC22** **An untouched chat gets the card's current greeting** (user, 2026-11-30, 0.1.32). Found on the test install: edit the First message from Characters, Save, open the chat: the old greeting showed, because tapping a character reopens its current chat file, and SillyTavern adds a greeting only to an empty chat. Since 0.1.30 untouched chats aren't listed, so it looked like the edit hadn't saved. The bridge's `refreshUntouchedGreeting` does what SillyTavern's desktop editor does after a save (`createOrEditCharacter`):
+  - **When:** every time the app opens a chat (after it's loaded, before `chatOpened`), and after `updateCharacter` succeeds when the edited character's chat is the one open in the page
+  - **Only if untouched**, SillyTavern's rule: no group, `chat_metadata.tainted` not set, and 0 messages or 1 that isn't the user's or a system message. Skipped (not waited for) while a reply generates
+  - **Only if out of date:** the greeting is built the way `getFirstMessage()` does (first message through the AI-output regex scripts, alternate greetings as swipes, `swipe_id` 0) and compared with message 0's texts (its swipes, or its text when it has none). Equal: nothing happens (no save; a greeting the user swiped to stays). An empty built greeting: nothing happens
+  - **Rebuild:** SillyTavern's own steps in the desktop's order: replace the chat with the greeting, `MESSAGE_RECEIVED` (`first_message`), `clearChat`, `printMessages`, `CHARACTER_MESSAGE_RENDERED` (`first_message`), then its normal chat save (the session lease wraps it as usual). Same chat file; no new file, no delete, no LLM call
+  - A chat with any user message keeps its greeting (EC10)
+  - `chatOpened` waits for the redraw, not for the save (the app waits at most 3 s for `chatOpened`)
+  - **Known limits:** (1) On open, SillyTavern's own `first_message` events follow `CHAT_CHANGED`; the refresh runs after the chat has settled (`whenChatSettled`), so a very slow `CHAT_CHANGED` listener could let them land after the rebuild and an extension (TTS, translate) could handle the greeting twice. (2) With overwrite protection off, a page holding an old copy of the card could rebuild a greeting-only chat back to the old greeting (with protection on, a desktop edit parks the page and Use here reloads it). (3) An AI-output regex script whose replacement uses a changing macro (`{{random}}`, `{{time}}`) builds different text each time, so such a character's untouched chat is rebuilt and saved on every open
 
 ### Out of scope
 
@@ -79,6 +90,7 @@ On the **test install** only (throwaway characters):
 - The upload watch's 25 s cap (decision 1) disarms when `/char-update` never returns
 - Edit from a cold-started chat (deep link, Characters list not loaded yet): the current picture shows once the list arrives
 - Back tapped twice quickly on Edit opened from Chat's ⋮: back in the chat, not further
+- Greeting of an untouched chat (EC22): open a character and go back without writing; Edit its First message from Characters → Save → open it: the new greeting, same chat file on the server with the new text, no second file. The same from Chat's ⋮ with the chat open: the greeting updates on screen after Save, no reload. A chat with a user message keeps the old greeting. An untouched chat whose greeting is current: no `/api/chats/save` on open. Alternate greetings: a swipe to greeting 2 survives reopening; after a First message edit the chat is back on greeting 1 with the new text and the alternates still swipe. Nothing generated at any point
 - Edit the character whose chat is open: `/char-update` refreshes SillyTavern's own character panel (`select_selected_character`), so check nothing opens or flashes in clean mode and the open chat isn't reloaded
 
 ## Decisions while building
@@ -92,6 +104,7 @@ On the **test install** only (throwaway characters):
 7. **Leaving mid-save just leaves** (user, 2026-11-30, slice 3): no "are you sure"; the save goes on in the page (a merge, harmless), and the screen's own wait ends with it
 8. **The edit route pops only while it is resumed** (`dropUnlessResumed`, slice 3 reviewer): Back tapped twice, or a save finishing after Back, sends a second Close during the exit animation, and a second pop would also close the Chat underneath
 9. **The name is shown disabled, not only read-only** (user, 2026-11-30, 0.1.31): a read-only field could still be focused and selected and looked editable. `enabled = false` in edit mode, with the supporting text "Names can't be changed yet."; Create's name field is unchanged, and while saving the other fields stay read-only as before
+10. **Untouched chats get the new greeting, as SillyTavern's desktop editor does** (user, 2026-11-30); chats with a user message keep theirs. On every chat open and after a save of the open character, only when the greeting is out of date (EC22)
 
 ## Notes
 
@@ -101,7 +114,14 @@ On the **test install** only (throwaway characters):
 - `POST /api/characters/merge-attributes` (`src/endpoints/characters.js`), single mode: merges the body into the card read from disk, validates, writes; `400` on validation failure
 - `getOneCharacter(avatarUrl)` (`public/script.js`, exported): `POST /api/characters/get`, replaces the page's entry in `characters`
 - `renameCharacter` (`public/script.js`): the desktop's Rename. `/api/characters/rename` gives a **new avatar key**, then moves tags, lorebook and Author's Note links, group membership, optionally rewrites past chats, and on any error **reloads the page**. Not used here
-- SillyTavern's own desktop editor updates the chat's greeting when a chat has only the greeting and the first message is edited; `/char-update` doesn't
+- SillyTavern's own desktop editor updates the chat's greeting when a chat has only the greeting and the first message is edited; `/char-update` doesn't. The bridge does it itself since 0.1.32 (EC22; source check of 2026-11-30 below)
+
+### Greeting refresh (2026-11-30, SillyTavern 1.19.1 `release` source)
+
+- `getChatResult` (`public/script.js`) adds a greeting only when the loaded chat is empty (`getFirstMessage()`, then `saveChatConditional`), so a reopened greeting-only chat keeps its old text
+- `createOrEditCharacter`, after an edit: `shouldRegenerateMessage = !isNewChat && message.mes && !selected_group && !chat_metadata.tainted && (chat.length === 0 || (chat.length === 1 && !chat[0].is_user && !chat[0].is_system))`, then `chat.splice(0, chat.length, message)`, `MESSAGE_RECEIVED` (`'first_message'`), `clearChat()`, `printMessages()`, `CHARACTER_MESSAGE_RENDERED` (`'first_message'`), `saveChatConditional()`. It only touches the chat open in the page
+- `getFirstMessage()` isn't exported. **The bridge's `buildGreeting` mirrors getFirstMessage in 1.19.1; re-check on a SillyTavern update.** It builds `{ name: name2, is_user: false, is_system: false, send_date: getMessageTimeStamp(), mes: getRegexedString(first_mes, regex_placement.AI_OUTPUT), extra: {} }`; with alternate greetings, `swipes` = [mes, …alternates through the same regex] (the first dropped when `mes` is empty, and `mes` becomes the next one), `swipe_id` 0, `swipe_info` one `{ send_date, gen_started, gen_finished, extra }` per swipe
+- On `getContext()`: `name2`, `groupId` (`selected_group`), `chatMetadata`, `clearChat`, `printMessages`, `saveChat` (= `saveChatConditional`). Imported by absolute URL: `getRegexedString`, `regex_placement` (`/scripts/extensions/regex/engine.js`), `getMessageTimeStamp` (`/scripts/RossAscends-mods.js`, an ISO string). `chat` is never reassigned (`export let chat`, changed in place), so `getContext().chat` is the live array
 
 ### Clearing a field (2026-11-30, slice 2: 1.19.1 source)
 

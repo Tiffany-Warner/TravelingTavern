@@ -939,6 +939,8 @@
             .then(function (uploaded) {
                 if (!uploaded) throw new Error('Picture not uploaded');
                 post('characterResult', { requestId: requestId, ok: true, avatar: id });
+                // An untouched open chat of this character gets the new greeting, as on the desktop.
+                refreshUntouchedGreeting(id, false);
             })
             .catch(function (e) {
                 if (watch) watch.stop();
@@ -1665,6 +1667,138 @@
         if (reload && !loaded) {
             await waitUntilNotGenerating();
             await context()[S.context.reloadCurrentChat]();
+        }
+    }
+
+    // ---- Untouched greeting ----------------------------------------------------------
+
+    const G = S.greeting;
+    let greetingModules = null;
+
+    /** SillyTavern's regex engine and RossAscends-mods modules, by absolute URL. */
+    function loadGreetingModules() {
+        if (!greetingModules) {
+            greetingModules = Promise.all([
+                import(new URL(G.regexModulePath, location.href).href),
+                import(new URL(G.timeModulePath, location.href).href),
+            ]).catch(function (e) {
+                greetingModules = null;
+                throw e;
+            });
+        }
+        return greetingModules;
+    }
+
+    /**
+     * [character]'s greeting message, built the way SillyTavern's getFirstMessage() builds it.
+     * That function isn't exported, so this is a copy of its logic: mirrors getFirstMessage in
+     * 1.19.1; re-check on a SillyTavern update.
+     */
+    function buildGreeting(ctx, character, regex, time) {
+        const M = S.message;
+        const placement = regex[G.regexPlacement][G.aiOutput];
+        const applyRegex = function (text) { return regex[G.getRegexedString](text, placement); };
+        const alternates = (character[S.character.data] || {})[S.character.alternateGreetings];
+        const message = {};
+        message[M.name] = ctx[S.context.name2];
+        message[M.isUser] = false;
+        message[M.isSystem] = false;
+        message[M.sendDate] = time[G.getMessageTimeStamp]();
+        message[M.text] = applyRegex(character[S.character.firstMessage] || '');
+        message[M.extra] = {};
+        if (Array.isArray(alternates) && alternates.length > 0) {
+            const swipes = [message[M.text]].concat(alternates.map(applyRegex));
+            if (!message[M.text]) {
+                swipes.shift();
+                message[M.text] = swipes[0];
+            }
+            message[M.swipeId] = 0;
+            message[M.swipes] = swipes;
+            message[M.swipeInfo] = swipes.map(function () {
+                const info = {};
+                info[M.sendDate] = message[M.sendDate];
+                info[M.genStarted] = undefined;
+                info[M.genFinished] = undefined;
+                info[M.extra] = {};
+                return info;
+            });
+        }
+        return message;
+    }
+
+    /** SillyTavern's own rule for a chat nobody has written in: no group, not tainted, at most the greeting. */
+    function isUntouchedChat(ctx, chat) {
+        const M = S.message;
+        const metadata = ctx[S.context.chatMetadata] || {};
+        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted]) return false;
+        return chat.length === 0 || (chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem]);
+    }
+
+    /** A greeting's texts: its swipes, or just its text when it has none. */
+    function greetingTexts(message) {
+        const swipes = message[S.message.swipes];
+        return Array.isArray(swipes) && swipes.length > 0 ? swipes : [message[S.message.text]];
+    }
+
+    function sameGreeting(a, b) {
+        const x = greetingTexts(a);
+        const y = greetingTexts(b);
+        return x.length === y.length && x.every(function (text, i) { return text === y[i]; });
+    }
+
+    /**
+     * The greeting the open chat of character [id] should get, or null when it should be left
+     * alone: another character or a group is open, a reply generates, the chat isn't untouched,
+     * the card has no greeting, or the chat already has these texts (a greeting the user swiped
+     * to stays where it is).
+     */
+    function outdatedGreeting(id, modules) {
+        const ctx = context();
+        if (generating || !ctx || currentCharacterId(ctx) !== id) return null;
+        const chat = ctx[S.context.chat];
+        if (!Array.isArray(chat) || !isUntouchedChat(ctx, chat)) return null;
+        const character = characterList(ctx)[ctx[S.context.characterId]];
+        if (!character || character[S.character.shallow]) return null;
+        const greeting = buildGreeting(ctx, character, modules[0], modules[1]);
+        if (!greeting[S.message.text]) return null;
+        if (chat.length === 1 && sameGreeting(chat[0], greeting)) return null;
+        return greeting;
+    }
+
+    function whenChatSettledAsync() {
+        return new Promise(function (resolve) { whenChatSettled(resolve); });
+    }
+
+    /**
+     * Gives the open chat of character [id] the card's current greeting when the chat is
+     * untouched and its greeting is out of date, with the same steps, in the same order, as
+     * SillyTavern's desktop character editor after a save: same chat file, saved through
+     * SillyTavern's normal chat save. Text from the card only; nothing is generated. With
+     * [settleFirst] it lets a just-opened chat finish drawing before redrawing it. Resolves once
+     * the greeting is drawn; the save goes on without holding it up. Never rejects; a failure is
+     * reported as an error.
+     */
+    async function refreshUntouchedGreeting(id, settleFirst) {
+        try {
+            const modules = await loadGreetingModules();
+            if (!outdatedGreeting(id, modules)) return;
+            if (settleFirst) await whenChatSettledAsync();
+            const greeting = outdatedGreeting(id, modules);
+            if (!greeting) return;
+            const ctx = context();
+            const chat = ctx[S.context.chat];
+            const events = ctx[S.context.eventSource];
+            chat.splice(0, chat.length, greeting);
+            const messageId = chat.length - 1;
+            await events.emit(eventName(ctx, S.events.messageReceived), messageId, G.eventType);
+            await ctx[S.context.clearChat]();
+            await ctx[S.context.printMessages]();
+            await events.emit(eventName(ctx, S.events.characterMessageRendered), messageId, G.eventType);
+            Promise.resolve(ctx[S.context.saveChat]()).catch(function (e) {
+                postError('Greeting save failed: ' + e);
+            });
+        } catch (e) {
+            postError('Greeting refresh failed: ' + e);
         }
     }
 
@@ -2570,7 +2704,9 @@
             if (!context()) return;
             const file = typeof chatFile === 'string' && chatFile ? chatFile : null;
             openChat(id, file, reload === true).then(function () {
-                postChatOpened(requestId, id);
+                return refreshUntouchedGreeting(id, true).then(function () {
+                    postChatOpened(requestId, id);
+                });
             }, function (e) {
                 postError('selectCharacter failed: ' + e, 'selectCharacter');
             });

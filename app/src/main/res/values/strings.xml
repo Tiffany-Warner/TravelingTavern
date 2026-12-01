@@ -112,7 +112,7 @@
     <string name="edit_character_load_failed">Couldn\'t load this character.</string>
     <string name="edit_character_retry">Retry</string>
     <string name="edit_character_name_locked">Names can\'t be changed yet.</string>
-    <string name="edit_character_first_message_hint">Used when a new chat starts.</string>
+    <string name="edit_character_first_message_hint">Used when a new chat starts, and in chats you haven\'t written in yet.</string>
     <string name="edit_character_failed">Couldn\'t save the changes. Try again.</string>
     <string name="edit_character_discard_title">Discard changes?</string>
     <string name="edit_character_menu">Edit character</string>
