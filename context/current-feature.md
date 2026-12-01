@@ -4,7 +4,7 @@ Fix: stuck chat after deleting or restarting a chat — `0.1.33` (branch `fix/st
 
 ## Status
 
-**In progress.** Fix done and checked on the emulator against the test install (1.7 spec Notes); waiting for commit OK and the Pixel 8 check (user). Delete character (next) moves to `0.1.34`.
+**Completed.** Checked on the emulator against the test install and on the Pixel 8 (user, 2026-12-01: takeover, delete from Chats, Restart chat, Edit character → Back); merged into `dev`, branch `fix/stuck-chat-after-delete` deleted. Delete character (next) moves to `0.1.34`.
 
 ## Goal
 
@@ -25,3 +25,7 @@ Fix:
 - Out of scope: hiding the welcome screen in clean mode unless it still shows after the guard; group chats
 
 ## History
+
+- **Fix: stuck chat after a delete or reload (`0.1.33`, `versionCode` 61):** a page reload (lease Use here / takeover) left SillyTavern's welcome screen in Chat, and `openChat` waited for `ready` with no bound. Now `openChat` gives up after 15 s ("Couldn't open this chat." with Retry), Chat reopens its character while on screen whenever the page reloads or shows another character or none (also on return, and after an open that saw a page change), and `newChat` refuses with `noChat` when no character is open
+- Gotcha: a phone that lost the lease only notices on its next save, so it stays on Chat until then
+- Checked on the emulator (test install) and the Pixel 8 (user). Not verified: a welcome-screen flash shorter than 0.6 s; the never-ready page on the Pixel
