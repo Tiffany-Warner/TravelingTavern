@@ -27,7 +27,7 @@ Lorebooks (SillyTavern calls them **World Info**) are a core SillyTavern feature
     - Chips and search combine (e.g. Global + "magic")
     - Filter, selected character and search text are preserved when switching tabs (ui-guidelines)
 - 2-column grid (`LazyVerticalGrid`) of lorebook cards, `surface` card with 16dp corners, no border:
-    - **Cover** (4:3): the same quiet neutral tile with a book icon for every lorebook. No character art on covers and no per-lorebook colors — "characters are the color" is carried by the status line instead
+    - **Cover** (4:3): the same quiet neutral tile with a book icon for every lorebook. No character art on covers (Update 2026-12-01, 1.6d: optional pictures) and no per-lorebook colors — "characters are the color" is carried by the status line instead
     - **Name** (`titleSmall`, max 2 lines, ellipsized)
     - **Entry count** ("32 entries", `bodySmall`, secondary)
     - **Status line** (`bodySmall`):

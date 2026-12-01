@@ -55,6 +55,9 @@ import com.tiffles.travelingtavern.domain.model.LorebookEntry
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
+import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
+import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -67,13 +70,29 @@ fun LorebookDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val failedMessage = stringResource(R.string.lorebook_action_failed)
+    val pictureFailedMessage = stringResource(R.string.lorebook_picture_failed)
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
+    var removePictureOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
     LaunchedEffect(viewModel) {
         viewModel.actionFailed.collect {
             deleteSheetOpen = false
             snackbar.showSnackbar(failedMessage)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.pictureSaved.collect {
+            pictureSheet = null
+            removePictureOpen = false
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.pictureFailed.collect {
+            pictureSheet = null
+            removePictureOpen = false
+            snackbar.showSnackbar(pictureFailedMessage)
         }
     }
 
@@ -85,6 +104,7 @@ fun LorebookDetailScreen(
         onGlobalChange = viewModel::setGlobal,
         onEntryClick = { onOpenEntry(viewModel.name, it) },
         onAddEntry = { onOpenEntry(viewModel.name, null) },
+        onPictureClick = { pictureSheet = PictureSheetPage.Options },
         onDeleteClick = { deleteSheetOpen = true },
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings
@@ -99,6 +119,30 @@ fun LorebookDetailScreen(
             isWorking = success.isWorking,
             onConfirm = viewModel::delete,
             onDismiss = { deleteSheetOpen = false }
+        )
+    }
+    val sheetPage = pictureSheet
+    if (sheetPage != null && success != null) {
+        LorebookPictureSheet(
+            page = sheetPage,
+            hasPicture = success.picture != null,
+            characters = success.pictureCharacters,
+            isWorking = success.isWorking,
+            onUseCharacter = { pictureSheet = PictureSheetPage.Characters },
+            onPickCharacter = viewModel::useCharacterPicture,
+            onRemove = {
+                pictureSheet = null
+                removePictureOpen = true
+            },
+            onDismiss = { if (!success.isWorking) pictureSheet = null }
+        )
+    }
+    if (removePictureOpen && success != null) {
+        RemovePictureDialog(
+            lorebookName = success.name,
+            isWorking = success.isWorking,
+            onConfirm = viewModel::removePicture,
+            onDismiss = { removePictureOpen = false }
         )
     }
 }
@@ -125,6 +169,7 @@ fun LorebookDetailContent(
     onGlobalChange: (Boolean) -> Unit,
     onEntryClick: (uid: Int?) -> Unit,
     onAddEntry: () -> Unit,
+    onPictureClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
@@ -141,7 +186,7 @@ fun LorebookDetailContent(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
                     }
                 },
-                actions = { if (uiState is LorebookDetailUiState.Success) OverflowMenu(onDeleteClick) }
+                actions = { if (uiState is LorebookDetailUiState.Success) OverflowMenu(onPictureClick, onDeleteClick) }
             )
         },
         floatingActionButton = {
@@ -160,13 +205,20 @@ fun LorebookDetailContent(
 }
 
 @Composable
-private fun OverflowMenu(onDeleteClick: () -> Unit) {
+private fun OverflowMenu(onPictureClick: () -> Unit, onDeleteClick: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.lorebook_more_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.lorebook_picture)) },
+                onClick = {
+                    open = false
+                    onPictureClick()
+                }
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.lorebook_delete)) },
                 onClick = {
@@ -343,7 +395,7 @@ private fun LorebookDetailContentPreview() {
                 personaNames = emptyList(),
                 isWorking = false
             ),
-            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onDeleteClick = {},
+            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
             onRetry = {}, onOpenServerSettings = {}
         )
     }
@@ -356,7 +408,7 @@ private fun LorebookDetailEmptyPreview() {
         LorebookDetailContent(
             name = "New lorebook",
             uiState = LorebookDetailUiState.Success("New lorebook", emptyList(), false, emptyList(), emptyList(), false),
-            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onDeleteClick = {},
+            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
             onRetry = {}, onOpenServerSettings = {}
         )
     }

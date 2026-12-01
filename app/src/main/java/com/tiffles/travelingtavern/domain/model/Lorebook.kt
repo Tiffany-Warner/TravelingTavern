@@ -7,14 +7,16 @@ import java.util.Locale
  * A SillyTavern lorebook (World Info). [name] is its ID. [entryCount] is null if it couldn't
  * be read. [characterIds] are the characters it's attached to (main or extra lorebook);
  * [personaNames] the personas it's attached to (an empty name = the current persona).
- * Links from single chats are not included (they live inside each chat file).
+ * Links from single chats are not included (they live inside each chat file). [picture] is
+ * its cover, saved in the lorebook file; null for none (or one the app can't read).
  */
 data class Lorebook(
     val name: String,
     val entryCount: Int?,
     val isGlobal: Boolean,
     val characterIds: List<String>,
-    val personaNames: List<String>
+    val personaNames: List<String>,
+    val picture: LorebookPicture? = null
 ) {
     /** Not global and not attached to any character or persona. A chat may still use it. */
     val isUnused: Boolean get() = !isGlobal && characterIds.isEmpty() && personaNames.isEmpty()
@@ -44,11 +46,21 @@ sealed interface LorebookStatus {
     data object NotActive : LorebookStatus
 }
 
+/** A lorebook's cover picture. */
+sealed interface LorebookPicture {
+    /** A character's own picture, by [characterId] (the avatar file name). Nothing is uploaded. */
+    data class Character(val characterId: String) : LorebookPicture
+}
+
 /** A lorebook with its attached characters resolved, ready for the list. */
 data class LorebookCard(
     val lorebook: Lorebook,
     /** Attached characters that exist in the library, sorted by name. */
-    val characters: List<CharacterSummary>
+    val characters: List<CharacterSummary>,
+    /** The cover picture's address; null shows the book tile (no picture, or its character is gone). */
+    val coverUrl: String? = null,
+    /** The cover is a character portrait: cropped from the top, so the face stays in. */
+    val coverIsPortrait: Boolean = false
 ) {
     val status: LorebookStatus
         get() = when {

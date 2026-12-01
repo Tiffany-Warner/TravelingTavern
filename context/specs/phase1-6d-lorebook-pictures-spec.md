@@ -1,0 +1,117 @@
+# Phase 1.6d — Lorebook Pictures
+
+> In `1.0.0` (user, 2026-12-01: the Lorebooks screen is too plain): after Delete character (`0.1.35`), before the 1.0.0 end-to-end test. Version `0.1.36`, built in two slices (see First cut). Decisions at the bottom.
+
+## Overview
+
+Give each lorebook an optional picture, shown as its cover on the Lorebooks grid, so books are easy to tell apart. A picture is either **a character's picture** (nothing uploaded) or **a photo from the phone**. A lorebook with no picture keeps today's neutral book tile.
+
+App only: SillyTavern 1.19.1 has no lorebook picture. It does have a free per-file `extensions` object in each lorebook file (see Notes), which this feature uses so the picture follows the lorebook to every device.
+
+This reverses one 1.6b decision ("no character art on covers", spec 1.6b and `ui-guidelines.md` → Item grids). Both get a line when this is built.
+
+## Requirements
+
+Numbers are append-only: a dropped requirement keeps its number and is marked *Dropped*.
+
+### Where it's stored
+
+- **LP1** The choice is saved in the lorebook file, under `extensions.travelingtavern.picture`, through SillyTavern's own load and save (`loadWorldInfo` / `saveWorldInfo`) via the bridge. The app never writes the lorebook file itself
+- **LP2** Two kinds:
+
+| Kind | Saved as | Shown from |
+|---|---|---|
+| Character | `{ "type": "character", "avatar": "Bob.png" }` | That character's picture (same versioned address as the Characters grid) |
+| Photo | `{ "type": "image", "path": "user/images/tt-lorebooks/<file>" }` | The uploaded file |
+
+- **LP3** Photos are uploaded with SillyTavern's own `POST /api/images/upload` into one folder, `tt-lorebooks` (not a character's name, so it doesn't show up in a character's Gallery)
+- **LP4** Every write (upload, save, delete a file) goes through `BridgeClient.run()`, so the session lease's pre-check applies
+- **LP18** One key only: the app reads and writes only `extensions.travelingtavern`. Every save is read, change, write on the freshly loaded lorebook, keeping every other top-level field and every other key in `extensions` exactly as it was. Nothing is installed on the desktop; desktop SillyTavern and other extensions ignore the key. If something else wipes it, the lorebook just falls back to the book tile (LP11)
+
+### Choosing a picture
+
+- **LP5** Lorebook detail → ⋮ → **Picture** opens a sheet: **Choose photo**, **Use a character's picture**, and **Remove picture** (only when it has one)
+- **LP6** Choose photo: Android's photo picker (no permission needed). The app shrinks it (longest side 1024 px, JPEG) before uploading
+- **LP7** Use a character's picture: a sheet of characters, the ones this lorebook is attached to listed first
+- **LP8** **Remove picture** always asks first with a confirmation dialog (user rule: every delete or remove action). Removing a photo also deletes its file (`POST /api/images/delete`); a character picture has nothing to delete
+- **LP9** Replacing a photo deletes the old file after the new one is saved
+
+### Showing it
+
+- **LP10** Grid cover (4:3): the picture, cropped to fill: a character's picture from the top (top-center, so the face stays in), a photo center-cropped (Q6). Same card, name, entry count and status line as today
+- **LP11** No picture, a missing character, or a file that won't load → the neutral book tile (never an error on the card)
+- **LP12** *Not built (Q3):* the detail screen shows the same picture as a banner at the top
+
+### Lifecycle
+
+- **LP13** Deleting a lorebook also deletes its uploaded photo; the existing delete sheet says so ("Its picture is deleted too")
+- **LP14** A character picture follows the character: a new avatar shows after a pull to refresh; a deleted character falls back to the book tile (LP11)
+- **LP15** Renaming in full SillyTavern keeps the picture (SillyTavern copies the whole file). A lorebook exported and imported elsewhere keeps the field; a photo path that doesn't exist there falls back (LP11)
+
+### Tests
+
+- **LP16** Unit tests: picture parsing (each kind, missing, malformed, unknown `type` → none), the ViewModel's choose / remove / replace. Compose UI tests: grid card with and without a picture, the Picture sheet, the remove dialog
+- **LP17** Manual, on the test install only: set each kind, then edit the lorebook in full SillyTavern and confirm the picture survives; rename and delete from the desktop; desktop and phone both see it
+
+## First cut
+
+One version, `0.1.36`, built in two slices with a stop-point between (Q5):
+
+| Slice | Contains | Why |
+|---|---|---|
+| 1 | Character pictures: LP1, LP2 (character kind), LP4, LP5 without Choose photo, LP7, LP8, LP10, LP11, LP14–LP18 | Nothing uploaded or deleted on the server; one small field in the lorebook file |
+| 2 | Photos: LP3, LP6, LP9, LP13 and Choose photo | Adds the upload, file deletes and the photo picker |
+
+## Options for where the picture lives
+
+| Option | Good | Bad |
+|---|---|---|
+| A. Phone only (DataStore) | Simplest; touches nothing in SillyTavern | Lost on reinstall (settings aren't backed up, by design since 0.1.14); not on a second phone |
+| **B. In the lorebook file (recommended)** | Every device sees it; uses a slot SillyTavern 1.19.1 already returns; character pictures need no upload | One small field in the user's lorebook files; photos are files in SillyTavern's `user/images` |
+| C. App-side file on the server (one JSON for all books) | Lorebook files untouched | A second file to keep in step with renames and deletes from the desktop; two pages could overwrite it |
+
+## Notes (SillyTavern 1.19.1 source, checked 2026-12-01)
+
+- No lorebook image or picture field anywhere in SillyTavern
+- `POST /api/worldinfo/list` returns, per file, `{ file_id, name, extensions }`, with `extensions` read from the file's top level (`src/endpoints/worldinfo.js`). Nothing in SillyTavern's own UI uses it; it's a slot for add-ons, like a character card's `data.extensions`
+- `/api/worldinfo/edit` writes the whole object it's given; SillyTavern's editor saves the whole loaded object back (`saveWorldInfo` → `_save`), and rename saves the same data under the new name, so a top-level field survives desktop edits. **(verify on the test install)** that the app bridge's own entry save also keeps it
+- `/api/worldinfo/import` writes the uploaded JSON as is (the field survives an import)
+- `/api/images/upload` takes `{ image (base64), format, filename?, ch_name? }` and saves to `user/images/<ch_name>/<filename>`, answering `{ path }`. `/api/images/delete` takes `{ path }` and only deletes under `user/images`
+- Request body limit is 500 MB; LP6's shrinking keeps uploads small anyway
+
+### Slice 1 check (2026-12-01, SillyTavern 1.19.1 source and the test install)
+
+- **(verify) done:** the app bridge's entry save keeps the top-level `extensions` field. `saveLorebookEntry` changes the loaded object and saves all of it; on the test install, an entry edit in the app left `extensions` (the app's key and a foreign add-on key) and a foreign top-level field exactly as they were
+- `loadWorldInfo` returns the server's file as is (`/api/worldinfo/get` parses the whole file) and caches it; `saveWorldInfo(name, data, true)` posts the whole object to `/api/worldinfo/edit`, which writes it as is. `_save` **doesn't check the response**, so the bridge re-reads the lorebook from the server after saving and answers `ok` only when the stored picture matches
+- `/api/worldinfo/get` answers `{ entries: {} }` for a **missing file**, and a save would then recreate it. The bridge re-reads the list (`updateWorldInfoList`) and checks the name before loading, so a lorebook deleted elsewhere answers `notFound` and isn't recreated (checked on the test install)
+- Desktop: an entry edit in SillyTavern's own editor saves the whole loaded object; Rename (`renameWorldInfo`) saves the same object under the new name, then deletes the old file; Export downloads `JSON.stringify` of the loaded object; Import writes the uploaded JSON as is. All four kept the picture on the test install
+- Showing: a character picture uses the character's `portraitUrl` (the Characters grid's versioned full-size address, `tt_v`)
+- Write shape: the bridge writes only `{ type: "character", avatar }` (other fields dropped); an empty `travelingtavern` object is removed. If `extensions` holds something that isn't an object (`null` included), the bridge refuses (`failed`) and leaves it alone. A `travelingtavern` value that isn't an object is the app's own key: a set replaces it with `{ picture }`, a remove deletes it
+- Bound: 15 s for the whole write (four round trips). No answer in time shows the failure snackbar, but the save may still land; the grid then corrects itself on the next `lorebooks` post
+
+## Decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Where does the picture live (A, B or C)? | B, in the lorebook file (user, 2026-12-01) |
+| 2 | A book attached to one character: show that character's picture automatically, or only when chosen? | Only when chosen: keeps the grid calm, and the status line already shows the avatar |
+| 3 | Banner on the detail screen too (LP12)? | No for this version (LP12 not built); the grid is where it helps |
+| 4 | When? | In `1.0.0`, `0.1.36`, before the end-to-end test (user, 2026-12-01) |
+| 5 | One version or two (First cut)? | One version `0.1.36`, built in two slices (character pictures, then photos) with a stop-point between |
+| 6 | How is a character picture cropped to 4:3? | From the top (top-center): a center crop of a 2:3 portrait cut through the face on the test install. Photos stay center-cropped (user, 2026-12-01) |
+
+## Device pass
+
+### Slice 1: character pictures (2026-12-01, emulator, debug build, test install, throwaway "Zz Picture Test" lorebooks)
+
+- Picture sheet: Use a character's picture only, with no picture set; Remove picture added once one is set. The character list shows every character, sorted by name (none attached to the throwaway lorebook)
+- Set a character picture: saved under `extensions.travelingtavern.picture`; a foreign `extensions` key and a foreign top-level field unchanged; the grid shows the cover (first center-cropped, which cut through the face; now top-center, Q6)
+- Kept after an entry edit in the app, an entry edit in full SillyTavern on the desktop, a desktop rename and an export / import (a new name, both covers shown on the phone after a refresh)
+- Remove picture: the dialog's Cancel changes nothing; Remove takes out only the app's key; the grid goes back to the book tile
+- A missing character and a malformed stored value (a string): the book tile, the list loads normally
+- An unknown lorebook name: `notFound`, no file created. A photo-kind value from the app is refused in slice 1 (`failed`)
+- The phone losing the lease with the Remove dialog open: Remove parks the app (scrim), nothing written
+- Top-center crop (Q6): the character's face is in the cover (another throwaway lorebook)
+- Cleanup: the throwaway lorebooks deleted; the test install's own lorebook was never given a picture
+- Not checked live: the failure snackbar on its own (unit-tested). A lease refusal parks the app; a snackbar is also posted, under the scrim, as for the other lorebook actions. Dark mode
+

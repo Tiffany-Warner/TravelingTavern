@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -205,6 +206,10 @@ class BridgeClient @Inject constructor(
 
     suspend fun deleteLorebookEntry(requestId: String, name: String, uid: Int) =
         run(BridgeScript.call("deleteLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(uid)))
+
+    /** Sets lorebook [name]'s stored picture ([picture] as [LorebookPictureMapper.toStored] makes it; JSON null removes it). */
+    suspend fun setLorebookPicture(requestId: String, name: String, picture: JsonElement) =
+        run(BridgeScript.call("setLorebookPicture", JsonPrimitive(requestId), JsonPrimitive(name), picture))
 
     /**
      * Asks for a fresh `personas` message; [refreshPictures] makes every picture load again.

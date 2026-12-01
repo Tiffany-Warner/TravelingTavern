@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
@@ -33,6 +34,7 @@ class FakeLorebookRepository : LorebookRepository {
     val globalChanges = mutableListOf<Pair<String, Boolean>>()
     val savedEntries = mutableListOf<Pair<String, LorebookEntry>>()
     val deletedEntries = mutableListOf<Pair<String, Int>>()
+    val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
     val countedTexts = mutableListOf<String>()
     var tokenCount: Int? = 7
 
@@ -62,6 +64,9 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> = act { deletedEntries += lorebook to uid }
 
+    override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
+        act { pictureChanges += lorebook to picture }
+
     override suspend fun countTokens(text: String): Int? {
         countedTexts += text
         return tokenCount
@@ -85,8 +90,9 @@ fun lorebook(
     global: Boolean = false,
     characterIds: List<String> = emptyList(),
     personaNames: List<String> = emptyList(),
-    entryCount: Int? = 3
-) = Lorebook(name, entryCount, global, characterIds, personaNames)
+    entryCount: Int? = 3,
+    picture: LorebookPicture? = null
+) = Lorebook(name, entryCount, global, characterIds, personaNames, picture)
 
 fun entry(uid: Int?, title: String = "Entry $uid", keywords: List<String> = listOf("k"), content: String = "c", enabled: Boolean = true) =
     LorebookEntry(uid, title, keywords, content, enabled)

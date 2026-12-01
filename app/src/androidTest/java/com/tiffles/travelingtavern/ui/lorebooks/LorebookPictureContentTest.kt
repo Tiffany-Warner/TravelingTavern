@@ -1,0 +1,151 @@
+package com.tiffles.travelingtavern.ui.lorebooks
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.Lorebook
+import com.tiffles.travelingtavern.domain.model.LorebookCard
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCoverTags
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookGridCard
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureOptions
+import com.tiffles.travelingtavern.ui.lorebooks.components.PictureCharacterList
+import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LorebookPictureContentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun string(id: Int, vararg args: Any) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
+
+    // No image URLs: the initial shows instead, and nothing touches the network.
+    private fun character(name: String) = CharacterSummary("$name.png", name, "", "", null)
+
+    private fun card(coverUrl: String?) =
+        LorebookCard(Lorebook("Eldoria", 4, false, emptyList(), emptyList()), emptyList(), coverUrl)
+
+    private fun showCard(coverUrl: String?) {
+        composeRule.setContent { TravelingTavernTheme { LorebookGridCard(card(coverUrl), onClick = {}) } }
+    }
+
+    @Test
+    fun aCardWithoutAPictureShowsTheBookTile() {
+        showCard(coverUrl = null)
+
+        composeRule.onNodeWithTag(LorebookCoverTags.BOOK_TILE, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(LorebookCoverTags.PICTURE, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Eldoria").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCardWithAPictureThatWontLoadKeepsTheBookTile() {
+        // A local file that doesn't exist: fails at once, without the network.
+        showCard(coverUrl = "file:///nonexistent/cover.jpg")
+
+        composeRule.onNodeWithTag(LorebookCoverTags.PICTURE, useUnmergedTree = true).assertExists()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(LorebookCoverTags.BOOK_TILE, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun removeShowsOnlyWhenThereIsAPicture() {
+        composeRule.setContent {
+            TravelingTavernTheme { LorebookPictureOptions(hasPicture = false, isWorking = false, onUseCharacter = {}, onRemove = {}) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_use_character)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove)).assertDoesNotExist()
+    }
+
+    @Test
+    fun optionsReportTheirTaps() {
+        val taps = mutableListOf<String>()
+        composeRule.setContent {
+            TravelingTavernTheme {
+                LorebookPictureOptions(
+                    hasPicture = true,
+                    isWorking = false,
+                    onUseCharacter = { taps += "character" },
+                    onRemove = { taps += "remove" }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_use_character)).performClick()
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove)).performClick()
+
+        assertEquals(listOf("character", "remove"), taps)
+    }
+
+    @Test
+    fun optionsAreDisabledWhileWorking() {
+        composeRule.setContent {
+            TravelingTavernTheme { LorebookPictureOptions(hasPicture = true, isWorking = true, onUseCharacter = {}, onRemove = {}) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_use_character)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun characterListReportsThePickedCharacter() {
+        val picked = mutableListOf<CharacterSummary>()
+        val bob = character("Bob")
+        composeRule.setContent {
+            TravelingTavernTheme {
+                PictureCharacterList(characters = listOf(character("Seraphina"), bob), isWorking = false, onPick = { picked += it })
+            }
+        }
+
+        composeRule.onNodeWithText("Bob").performClick()
+
+        assertEquals(listOf(bob), picked)
+    }
+
+    @Test
+    fun anEmptyCharacterListSaysSo() {
+        composeRule.setContent {
+            TravelingTavernTheme { PictureCharacterList(characters = emptyList(), isWorking = false, onPick = {}) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_no_characters)).assertIsDisplayed()
+    }
+
+    @Test
+    fun removeDialogConfirmsAndHoldsWhileWorking() {
+        var confirmed = 0
+        composeRule.setContent {
+            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isWorking = false, onConfirm = { confirmed++ }, onDismiss = {}) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_warning, "Eldoria")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_action)).assertIsEnabled().performClick()
+
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun removeDialogButtonsAreDisabledWhileWorking() {
+        composeRule.setContent {
+            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isWorking = true, onConfirm = {}, onDismiss = {}) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_action)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.lorebook_cancel)).assertIsNotEnabled()
+    }
+}

@@ -138,7 +138,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         entryCount = entryCount,
         isGlobal = global,
         characterIds = characterIds,
-        personaNames = personaNames
+        personaNames = personaNames,
+        picture = LorebookPictureMapper.fromStored(picture)
     )
 
     private fun CharacterDto.toDomain() = CharacterSummary(

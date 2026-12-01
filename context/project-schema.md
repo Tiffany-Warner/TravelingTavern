@@ -63,6 +63,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.6 Chats & Characters tabs — recent-chats list and portrait grid
 - [x] 1.6b Lorebooks tab — browse, create and delete lorebooks; view, add, edit and delete entries
 - [x] 1.6c Chats tab hide and delete — long press a chat to hide it (app only) or delete it in SillyTavern; ⋮ → Show hidden chats
+- [ ] 1.6d Lorebook pictures (`0.1.36`) — an optional cover per lorebook: a character's picture or a photo, stored in the lorebook file's `extensions.travelingtavern` (`context/specs/phase1-6d-lorebook-pictures-spec.md`)
 - [x] 1.7b Voice input — on-device speech-to-text mic in the main chat. **Replaced (2026-11-19):** voice typing comes from the keyboard's own mic; 1.7 removes the in-app mic
 - [x] 1.7 Chat screen — story chat: message cards, tap for SillyTavern's message actions, native input bar; reload on resume, lifecycle events, deep link to a chat
 - [x] 1.8 Settings tab & Advanced — personas row (with 1.9), API connections row (with 1.11), server, full SillyTavern UI behind Advanced, open-source licenses. No Notify me row (returns with Phase 8) and no Appearance (Later).
@@ -84,6 +85,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Server change with an error page (0.1.34): switch servers so the new server fails right after Connect's test (stop it in between); after it recovers, Back in Chat never reaches the old server and Open full SillyTavern shows the new one
         - Delete character (0.1.35): delete a character while a desktop tab has its chat open: the desktop gets Use here as usual, and no chat file is recreated
         - Delete character during a real reply (0.1.35): the sheet's Delete character and the dialog's Delete grey out; nothing is deleted
+        - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both
         - On the Pixel 8
 
 ---

@@ -19,15 +19,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.Lorebook
@@ -37,8 +44,8 @@ import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * One lorebook in the grid: a neutral 4:3 cover, the name, the entry count and a status
- * line. The whole card is one tap target.
+ * One lorebook in the grid: a 4:3 cover (its picture, or a neutral book tile), the name, the
+ * entry count and a status line. The whole card is one tap target.
  */
 @Composable
 fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -48,7 +55,7 @@ fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        LorebookCover()
+        LorebookCover(coverUrl = card.coverUrl, fromTop = card.coverIsPortrait)
         Column(
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -71,8 +78,14 @@ fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier
     }
 }
 
+/**
+ * [coverUrl] cropped to fill: from the top for a character portrait ([fromTop], so the face stays
+ * in), else centered. The book icon shows in its place until it has loaded (or for good, if it
+ * fails or there is none). Decorative: the card shows the name as text.
+ */
 @Composable
-private fun LorebookCover() {
+private fun LorebookCover(coverUrl: String?, fromTop: Boolean) {
+    var loaded by remember(coverUrl) { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -80,13 +93,31 @@ private fun LorebookCover() {
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_book_outline),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(32.dp)
-        )
+        if (!loaded) {
+            Icon(
+                painter = painterResource(R.drawable.ic_book_outline),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp).testTag(LorebookCoverTags.BOOK_TILE)
+            )
+        }
+        if (coverUrl != null) {
+            AsyncImage(
+                model = coverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = if (fromTop) Alignment.TopCenter else Alignment.Center,
+                onSuccess = { loaded = true },
+                modifier = Modifier.matchParentSize().testTag(LorebookCoverTags.PICTURE)
+            )
+        }
     }
+}
+
+/** Test tags for the cover: both parts are decorative, so they have no text or description to find. */
+object LorebookCoverTags {
+    const val BOOK_TILE = "tt-lorebook-book-tile"
+    const val PICTURE = "tt-lorebook-picture"
 }
 
 @Composable

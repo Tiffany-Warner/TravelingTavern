@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.domain.usecase
 
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.LorebookCard
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import kotlinx.coroutines.flow.Flow
@@ -10,7 +11,9 @@ import javax.inject.Inject
 
 /**
  * Every lorebook with its attached characters resolved (unknown IDs dropped, sorted by
- * name), sorted by lorebook name. Null until SillyTavern has reported both lists.
+ * name) and its cover's address, sorted by lorebook name. A character picture uses the same
+ * address as the Characters grid; a missing character has none. Null until SillyTavern has
+ * reported both lists.
  */
 class GetLorebooksUseCase @Inject constructor(
     private val lorebooks: LorebookRepository,
@@ -24,7 +27,12 @@ class GetLorebooksUseCase @Inject constructor(
                 .map { book ->
                     LorebookCard(
                         lorebook = book,
-                        characters = book.characterIds.mapNotNull(byId::get).distinct().sortedWith(characterByName)
+                        characters = book.characterIds.mapNotNull(byId::get).distinct().sortedWith(characterByName),
+                        coverUrl = when (val picture = book.picture) {
+                            null -> null
+                            is LorebookPicture.Character -> byId[picture.characterId]?.portraitUrl?.takeIf { it.isNotBlank() }
+                        },
+                        coverIsPortrait = book.picture is LorebookPicture.Character
                     )
                 }
                 .sortedWith(cardByName)

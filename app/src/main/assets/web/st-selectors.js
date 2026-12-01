@@ -304,6 +304,15 @@
             /** Global on/off: SillyTavern's own multi-select (option value = index into names). */
             globalSelect: '#world_info',
             entries: 'entries',
+            /**
+             * A lorebook file's top-level slot for add-ons (`/api/worldinfo/list` returns it per file;
+             * nothing in SillyTavern's UI reads it). SillyTavern's load, save, rename, export and import
+             * keep the whole object, so a key in it survives desktop edits. Verified in 1.19.1's source.
+             */
+            extensions: 'extensions',
+            /** The app's own key in `extensions` (the only one it reads or writes) and its picture field. */
+            appExtension: 'travelingtavern',
+            picture: 'picture',
             entry: Object.freeze({
                 uid: 'uid',
                 title: 'comment',

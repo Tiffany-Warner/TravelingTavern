@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** A message posted by `bridge.js`. Data-layer only — never handed to the UI. */
 sealed interface BridgeMessage {
@@ -308,7 +309,9 @@ data class RecentChatDto(
 
 /**
  * A lorebook as `bridge.js` reports it. [entryCount] is null if it couldn't be read;
- * [personaNames] may hold an empty name for the current persona.
+ * [personaNames] may hold an empty name for the current persona. [picture] is the stored
+ * `extensions.travelingtavern.picture` object as found in the file, checked by
+ * [LorebookPictureMapper] (any shape here, so one bad file can't break the list).
  */
 @Serializable
 data class LorebookDto(
@@ -316,7 +319,8 @@ data class LorebookDto(
     val entryCount: Int? = null,
     val global: Boolean = false,
     val characterIds: List<String> = emptyList(),
-    val personaNames: List<String> = emptyList()
+    val personaNames: List<String> = emptyList(),
+    val picture: JsonElement? = null
 )
 
 /** One lorebook entry: only the fields the app shows or edits. */

@@ -1,27 +1,28 @@
 # Current Feature
 
-1.10c Delete a character — `0.1.35` (branch `feature/delete-character`)
+1.6d Lorebook pictures — `0.1.36` (branch `feature/lorebook-pictures`)
 
 ## Status
 
-**Completed.** Checked on the emulator against the test install (spec Notes → Device pass) and on the Pixel 8 with a throwaway character (user, 2026-12-01); merged into `dev`. Not checked: a real reply generating and a desktop tab holding the deleted character's chat (both on the 1.0.0 end-to-end list).
+**In progress: slice 1 (character pictures) built and checked on the emulator against the test install; slice 2 (photos) next.** Nothing committed yet.
 
 ## Goal
 
-Delete a character from the app (card, picture and all of its chats) with SillyTavern's own `deleteCharacter`, from the Characters long-press sheet, always after a confirmation dialog that says what will be removed. Today the only way is full SillyTavern. Must ship before 1.0.0. `versionCode` 63.
+An optional picture per lorebook, shown as its cover on the Lorebooks grid: a character's picture or a photo from the phone. No picture keeps today's neutral book tile. App only; nothing is installed on the desktop. In 1.0.0 (user decision, 2026-12-01: the Lorebooks screen is too plain). `versionCode` 64.
 
-Spec: `context/specs/phase1-10c-delete-character-spec.md` (DC1–DC17; Decisions Q1: long-press on Characters only, Q2: always delete the chats).
+Spec: `context/specs/phase1-6d-lorebook-pictures-spec.md` (LP1–LP18; Decisions Q1: in the lorebook file, Q2: a picture only when chosen, Q3: no detail banner, Q4: 1.0.0 / `0.1.36`, Q5: one version, two slices).
 
-- **Entry:** Delete character under Edit character in `CharacterOptionsSheet` (error color, delete icon); not in Chat's ⋮
-- **Confirmation:** `ConfirmDeleteDialog`: "Delete {name}?", bold red "This deletes {name} and all of their chats on your SillyTavern.", "Their lorebooks stay. This can't be undone.", red Delete / Cancel. Held with its buttons disabled while deleting, at most 15 s
-- **Bridge:** `deleteCharacter(requestId, characterId)`: `notFound` if not in the page's list, `busy` while generating, `closeCurrentChat()` first (false → `busy`), then `deleteCharacter(avatar, { deleteChats: true })`; `ok` only if it returned true and the re-read list no longer has it. Answered with `characterResult`
-- **Why close first:** after one delete the page is in SillyTavern's temporary-chat state, and the next `deleteCharacter` waits on a confirm popup in the hidden page (reproduced on the test install, spec Notes)
-- **After:** success: no snackbar, the lists update from the bridge's `CHARACTER_DELETED` handling, the character's hidden-chats entries are removed. Failure: "Couldn't delete {name}." (busy: "Wait for the reply to finish.") and a re-read from the server
-- **Disabled while a reply generates:** the sheet row and the dialog's Delete
-- 0.1.33's guard: deleting the character whose chat was open in Chat leaves the app on Characters, and the next chat opens normally (spec Notes)
+- **Storage:** `extensions.travelingtavern.picture` in the lorebook file: `{ type: "character", avatar }` or `{ type: "image", path }`. One key only: read, change, write on the freshly loaded lorebook through SillyTavern's own `loadWorldInfo` / `saveWorldInfo`; every other field stays as it was
+- **Reading:** the bridge's `lorebooks` message carries each lorebook's stored `picture`; the app checks it (`LorebookPictureMapper`). Missing, malformed or unknown → no picture
+- **Showing:** grid cover 4:3: a character picture cropped from the top (top-center), a photo center-cropped; a character picture uses the Characters grid's versioned address; a missing character or a file that won't load → the book tile
+- **Choosing:** lorebook detail ⋮ → Picture → sheet: Choose photo (slice 2) / Use a character's picture (attached characters first) / Remove picture (only when set, always after `ConfirmDeleteDialog`)
+- **Writes:** bridge `setLorebookPicture` through `BridgeClient.run()` (lease pre-check); `ok` only once a re-read shows the new value; a lorebook deleted elsewhere answers `notFound` and isn't recreated. Failures: a snackbar, the old picture stays
+- **Slice 2 (photos):** Android photo picker, shrink to 1024 px JPEG, `POST /api/images/upload` into `tt-lorebooks`, replace deletes the old file after the new one is saved, deleting a lorebook deletes its photo ("Its picture is deleted too")
+
+## Known bugs
+
+- Lorebook detail Retry after Use here asks for entries before the page is ready, so it never recovers; Back and reopen works. Not from 1.6d: a separate fix after 1.6d (user, 2026-12-01)
 
 ## History
 
-- **1.10c Delete a character (`0.1.35`, `versionCode` 63):** Delete character in the Characters long-press sheet, always after `ConfirmDeleteDialog`; bridge `deleteCharacter` closes the page's chat first (after one delete SillyTavern sits in its temporary-chat state, and a second `deleteCharacter` waits on a hidden confirm popup, reproduced), then SillyTavern's own `deleteCharacter` with the chats; hidden-chats entries forgotten. Sheet and dialog state moved into `CharactersViewModel`
-- Review fix: the 15 s bound covers the whole call (the re-read after a sent failure runs in the background, DC18); a lease refusal shows only the scrim
-- Checked on the emulator (test install, throwaway characters; generating simulated via `#mes_stop`) and the Pixel 8 (user). Not verified: a real reply generating (bridge backstop), a desktop tab with the deleted chat open (1.0.0 list)
+- **Slice 1 (character pictures):** storage, reading, grid cover, Picture sheet without Choose photo, Remove with its dialog, tests. Checked on the emulator against the test install (spec → Device pass). Kept across an app entry edit, a desktop entry edit, a desktop rename and an export / import

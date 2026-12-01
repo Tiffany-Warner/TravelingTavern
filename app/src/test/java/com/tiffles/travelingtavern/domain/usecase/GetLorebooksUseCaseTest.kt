@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.lorebook
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.LorebookStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -65,5 +66,21 @@ class GetLorebooksUseCaseTest {
             listOf(LorebookStatus.Global, LorebookStatus.Characters(bob, 0), LorebookStatus.Persona, LorebookStatus.NotActive),
             statuses
         )
+    }
+
+    @Test
+    fun `a character picture uses that character's portrait address, a missing one or none has no cover`() = runTest {
+        val bob = character("Bob")
+        characters.characters.value = listOf(bob)
+        lorebooks.lorebooks.value = listOf(
+            lorebook("A", picture = LorebookPicture.Character(bob.id)),
+            lorebook("B", picture = LorebookPicture.Character("gone.png")),
+            lorebook("C")
+        )
+
+        val cards = getLorebooks().first()!!
+
+        assertEquals(listOf(bob.portraitUrl, null, null), cards.map { it.coverUrl })
+        assertEquals(listOf(true, true, false), cards.map { it.coverIsPortrait })
     }
 }

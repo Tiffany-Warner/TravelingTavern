@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -68,6 +69,12 @@ interface LorebookRepository {
     suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?>
 
     suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit>
+
+    /**
+     * Saves [picture] as [lorebook]'s cover (null removes it), in the lorebook file through
+     * SillyTavern's own load and save. Nothing else in the file changes.
+     */
+    suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit>
 
     /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
     suspend fun countTokens(text: String): Int?

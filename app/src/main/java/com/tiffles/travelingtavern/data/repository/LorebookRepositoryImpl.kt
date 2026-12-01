@@ -8,9 +8,11 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryDto
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryInput
+import com.tiffles.travelingtavern.data.bridge.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
@@ -86,6 +88,10 @@ class LorebookRepositoryImpl @Inject constructor(
         return result
     }
 
+    /** Four server round trips (list, load, save, re-read), so it gets the longer bound. */
+    override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
+        ask(PICTURE_TIMEOUT_MS) { client.setLorebookPicture(it, lorebook, LorebookPictureMapper.toStored(picture)) }.toResult { }
+
     override suspend fun countTokens(text: String): Int? =
         (ask(TOKEN_TIMEOUT_MS) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
 
@@ -151,5 +157,6 @@ class LorebookRepositoryImpl @Inject constructor(
         const val ACTION_TIMEOUT_MS = 10_000L
         const val REFRESH_TIMEOUT_MS = 15_000L
         const val TOKEN_TIMEOUT_MS = 5_000L
+        const val PICTURE_TIMEOUT_MS = 15_000L
     }
 }

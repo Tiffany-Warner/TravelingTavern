@@ -6,9 +6,11 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.entry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -90,6 +93,28 @@ class LorebookRepositoryImplTest {
         }
 
         assertEquals("KingdomsNorth", repository.create("Kingdoms/North").getOrThrow())
+    }
+
+    @Test
+    fun `a picture is sent as stored, and removing sends null`() = runTest {
+        coEvery { client.setLorebookPicture(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertTrue(repository.setPicture("Eldoria", LorebookPicture.Character("Bob.png")).isSuccess)
+        assertTrue(repository.setPicture("Eldoria", null).isSuccess)
+
+        coVerify { client.setLorebookPicture(any(), "Eldoria", match { it.toString() == """{"type":"character","avatar":"Bob.png"}""" }) }
+        coVerify { client.setLorebookPicture(any(), "Eldoria", JsonNull) }
+    }
+
+    @Test
+    fun `a picture SillyTavern didn't keep is a failure`() = runTest {
+        coEvery { client.setLorebookPicture(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.setPicture("Eldoria", null)))
     }
 
     @Test

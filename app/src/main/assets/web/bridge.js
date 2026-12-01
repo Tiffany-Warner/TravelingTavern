@@ -271,6 +271,49 @@
         return data && data[W.entries] ? Object.keys(data[W.entries]).length : null;
     }
 
+    function isPlainObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    /** The app's own `extensions` key of a loaded lorebook, if it is an object. */
+    function appExtension(data) {
+        const ext = data && data[W.extensions];
+        const own = isPlainObject(ext) ? ext[W.appExtension] : undefined;
+        return isPlainObject(own) ? own : null;
+    }
+
+    /** The stored picture of a loaded lorebook, as saved (the app checks its kind); null if none. */
+    function pictureOf(data) {
+        const own = appExtension(data);
+        const picture = own ? own[W.picture] : undefined;
+        return isPlainObject(picture) ? picture : null;
+    }
+
+    /** Only the fields of a picture kind the app writes; null for anything else. */
+    function storedPicture(picture) {
+        if (!isPlainObject(picture)) return null;
+        if (picture.type === 'character' && typeof picture.avatar === 'string' && picture.avatar) {
+            return { type: 'character', avatar: picture.avatar };
+        }
+        return null;
+    }
+
+    /**
+     * Sets [picture] (null removes it) in [data], changing only the app's own key in `extensions`:
+     * every other top-level field and every other `extensions` key stay as loaded. False when
+     * `extensions` holds something that isn't an object, which the app leaves alone.
+     */
+    function writePicture(data, picture) {
+        if (data[W.extensions] === undefined && picture === null) return true;
+        if (data[W.extensions] === undefined) data[W.extensions] = {};
+        const ext = data[W.extensions];
+        if (!isPlainObject(ext)) return false;
+        const own = appExtension(data) || {};
+        if (picture === null) delete own[W.picture]; else own[W.picture] = picture;
+        if (Object.keys(own).length > 0) ext[W.appExtension] = own; else delete ext[W.appExtension];
+        return true;
+    }
+
     /** Drops cached copies so the next load reads the server (picks up desktop edits). */
     function evict(wi, names) {
         const cache = wi[W.module.cache];
@@ -278,8 +321,8 @@
     }
 
     /**
-     * Posts `lorebooks`: every lorebook with its entry count, global flag and links. With
-     * [fromServer], first re-reads the list and the lorebooks themselves from the server.
+     * Posts `lorebooks`: every lorebook with its entry count, global flag, links and stored
+     * picture. With [fromServer], first re-reads the list and the lorebooks themselves from the server.
      */
     async function sendLorebooks(fromServer) {
         const ctx = context();
@@ -291,17 +334,18 @@
             if (fromServer) evict(wi, names);
             const global = wi[W.module.globalSelected] || [];
             const links = lorebookLinks(ctx, wi);
-            const counts = await Promise.all(names.map(function (name) {
-                return wi[W.module.load](name).then(entryCount, function () { return null; });
+            const loaded = await Promise.all(names.map(function (name) {
+                return wi[W.module.load](name).then(null, function () { return null; });
             }));
             const items = names.map(function (name, i) {
                 const link = links[name] || { characterIds: [], personaNames: [] };
                 return {
                     name: name,
-                    entryCount: counts[i],
+                    entryCount: entryCount(loaded[i]),
                     global: global.indexOf(name) >= 0,
                     characterIds: link.characterIds,
                     personaNames: link.personaNames,
+                    picture: pictureOf(loaded[i]),
                 };
             });
             post('lorebooks', { items: items });
@@ -472,6 +516,40 @@
                 const deleted = data ? await wi[W.module.removeEntry](data, uid, { silent: true }) : false;
                 if (deleted === true) await wi[W.module.save](name, data, true);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'notFound' });
+            });
+        },
+
+        /**
+         * Sets the lorebook's picture ([picture] null removes it): read, change, write on the
+         * lorebook freshly loaded from the server, with SillyTavern's own load and save. `ok` only
+         * once a fresh re-read shows the new value (SillyTavern's save doesn't report failures).
+         */
+        setLorebookPicture: function (requestId, name, picture) {
+            answer(requestId, async function () {
+                const wanted = picture === null ? null : storedPicture(picture);
+                if (picture !== null && !wanted) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const wi = await worldInfo();
+                // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
+                await wi[W.module.updateList]();
+                evict(wi, [name]);
+                const data = await loadForEdit(wi, name);
+                if (!data) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                if (!writePicture(data, wanted)) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                await wi[W.module.save](name, data, true);
+                evict(wi, [name]);
+                const saved = await wi[W.module.load](name);
+                const ok = JSON.stringify(storedPicture(pictureOf(saved))) === JSON.stringify(wanted);
+                postResult(requestId, ok, ok ? {} : { error: 'failed' });
+                sendLorebooks(false);
             });
         },
 

@@ -6,11 +6,14 @@ import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.lorebook
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookUseCase
+import com.tiffles.travelingtavern.domain.usecase.GetCharacterLibraryUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookActiveUseCase
+import com.tiffles.travelingtavern.domain.usecase.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +57,8 @@ class LorebookDetailViewModelTest {
         GetLorebookEntriesUseCase(lorebooks),
         SetLorebookActiveUseCase(lorebooks),
         DeleteLorebookUseCase(lorebooks),
+        SetLorebookPictureUseCase(lorebooks),
+        GetCharacterLibraryUseCase(characters),
         lorebooks
     )
 
@@ -134,5 +139,78 @@ class LorebookDetailViewModelTest {
 
         lorebooks.entriesChanged.emit("Eldoria")
         assertEquals(1, vm.success.entries.size)
+    }
+
+    @Test
+    fun `picture characters list the attached ones first, then the rest by name`() = runTest {
+        val bob = character("Bob")
+        val zed = character("Zed")
+        characters.characters.value = listOf(zed, seraphina, bob)
+
+        val vm = collected(viewModel())
+
+        assertEquals(listOf(seraphina, bob, zed), vm.success.pictureCharacters)
+    }
+
+    @Test
+    fun `the stored picture reaches the screen`() = runTest {
+        val picture = LorebookPicture.Character(seraphina.id)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = picture))
+
+        assertEquals(picture, collected(viewModel()).success.picture)
+    }
+
+    @Test
+    fun `using a character's picture saves it and reports it once done`() = runTest {
+        val vm = collected(viewModel())
+        val saved = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.useCharacterPicture(seraphina)
+        assertTrue(vm.success.isWorking)
+        assertTrue(saved.isEmpty())
+
+        lorebooks.actionGate!!.complete(Unit)
+        assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id)), lorebooks.pictureChanges)
+        assertEquals(1, saved.size)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `removing saves no picture`() = runTest {
+        val vm = collected(viewModel())
+
+        vm.removePicture()
+
+        assertEquals(listOf("Eldoria" to null), lorebooks.pictureChanges)
+    }
+
+    @Test
+    fun `a failed picture change reports it and doesn't report a save`() = runTest {
+        val vm = collected(viewModel())
+        val saved = mutableListOf<Unit>()
+        val failed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureFailed.collect { failed += it } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.useCharacterPicture(seraphina)
+
+        assertTrue(saved.isEmpty())
+        assertEquals(1, failed.size)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `a second picture change while one runs is ignored`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.useCharacterPicture(seraphina)
+        vm.removePicture()
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id)), lorebooks.pictureChanges)
     }
 }

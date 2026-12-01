@@ -4,16 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.LorebookCard
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookUseCase
+import com.tiffles.travelingtavern.domain.usecase.GetCharacterLibraryUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookActiveUseCase
+import com.tiffles.travelingtavern.domain.usecase.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -45,7 +50,8 @@ sealed interface LorebookDetailUiState {
 
     /**
      * [characters] and [personaNames] are where it's attached (an empty persona name = the
-     * current persona). [isGlobal] already includes a switch the user just flipped.
+     * current persona). [isGlobal] already includes a switch the user just flipped. [picture] is
+     * its cover; [pictureCharacters] the characters a picture can come from, attached ones first.
      */
     data class Success(
         val name: String,
@@ -53,7 +59,9 @@ sealed interface LorebookDetailUiState {
         val isGlobal: Boolean,
         val characters: List<CharacterSummary>,
         val personaNames: List<String>,
-        val isWorking: Boolean
+        val isWorking: Boolean,
+        val picture: LorebookPicture? = null,
+        val pictureCharacters: List<CharacterSummary> = emptyList()
     ) : LorebookDetailUiState
 }
 
@@ -64,6 +72,8 @@ class LorebookDetailViewModel @Inject constructor(
     private val getEntries: GetLorebookEntriesUseCase,
     private val setActive: SetLorebookActiveUseCase,
     private val deleteLorebook: DeleteLorebookUseCase,
+    private val setPicture: SetLorebookPictureUseCase,
+    getCharacterLibrary: GetCharacterLibraryUseCase,
     private val repository: LorebookRepository
 ) : ViewModel() {
 
@@ -85,6 +95,16 @@ class LorebookDetailViewModel @Inject constructor(
     /** One-shot: a toggle or delete didn't work. */
     val actionFailed: SharedFlow<Unit> = _actionFailed.asSharedFlow()
 
+    private val _pictureSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** One-shot: the picture was set or removed; close the sheet or dialog. */
+    val pictureSaved: SharedFlow<Unit> = _pictureSaved.asSharedFlow()
+
+    private val _pictureFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** One-shot: setting or removing the picture didn't work; the old one stays. */
+    val pictureFailed: SharedFlow<Unit> = _pictureFailed.asSharedFlow()
+
     private val card = combine(getLorebooks(), pendingGlobal) { cards, pending ->
         val found = cards?.firstOrNull { it.lorebook.name == name }
         // SillyTavern confirmed the flip: the list now says the same.
@@ -92,8 +112,13 @@ class LorebookDetailViewModel @Inject constructor(
         found
     }
 
+    /** The lorebook's card, with the characters its picture can come from. */
+    private val cardWithLibrary = combine(card, getCharacterLibrary(flowOf(""))) { found, library ->
+        found to pictureCharacters(found, library.orEmpty())
+    }
+
     val uiState: StateFlow<LorebookDetailUiState> =
-        combine(repository.pageState, load, card, pendingGlobal, working) { page, entries, found, pending, busy ->
+        combine(repository.pageState, load, cardWithLibrary, pendingGlobal, working) { page, entries, (found, pickable), pending, busy ->
             when {
                 page is PageState.Error -> LorebookDetailUiState.Error(page.error)
                 entries is EntriesLoad.Loading -> LorebookDetailUiState.Loading
@@ -106,7 +131,9 @@ class LorebookDetailViewModel @Inject constructor(
                     isGlobal = pending ?: found?.lorebook?.isGlobal ?: false,
                     characters = found?.characters.orEmpty(),
                     personaNames = found?.lorebook?.personaNames.orEmpty(),
-                    isWorking = busy
+                    isWorking = busy,
+                    picture = found?.lorebook?.picture,
+                    pictureCharacters = pickable
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LorebookDetailUiState.Loading)
@@ -155,6 +182,30 @@ class LorebookDetailViewModel @Inject constructor(
                 .onFailure { _actionFailed.emit(Unit) }
             working.value = false
         }
+    }
+
+    /** Uses [character]'s own picture as the cover. */
+    fun useCharacterPicture(character: CharacterSummary) = savePicture(LorebookPicture.Character(character.id))
+
+    /** Removes the cover; the screen asks first. */
+    fun removePicture() = savePicture(null)
+
+    private fun savePicture(picture: LorebookPicture?) {
+        if (working.value) return
+        working.value = true
+        viewModelScope.launch {
+            setPicture(name, picture)
+                .onSuccess { _pictureSaved.emit(Unit) }
+                .onFailure { _pictureFailed.emit(Unit) }
+            working.value = false
+        }
+    }
+
+    /** The whole library (sorted by name), with the characters [card] is attached to first. */
+    private fun pictureCharacters(card: LorebookCard?, library: List<CharacterSummary>): List<CharacterSummary> {
+        val attached = card?.characters.orEmpty()
+        val attachedIds = attached.mapTo(HashSet()) { it.id }
+        return attached + library.filterNot { it.id in attachedIds }
     }
 
     private companion object {
