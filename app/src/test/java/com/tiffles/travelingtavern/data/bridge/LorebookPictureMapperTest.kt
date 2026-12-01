@@ -27,6 +27,26 @@ class LorebookPictureMapperTest {
     }
 
     @Test
+    fun `a photo with its address`() {
+        assertEquals(
+            LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", "http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"),
+            stored("""{"type":"image","path":"user/images/tt-lorebooks/a.jpg","url":"http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"}""")
+        )
+    }
+
+    @Test
+    fun `a photo without an address is none (the bridge gives none outside the app's folder)`() {
+        listOf(
+            """{"type":"image","path":"user/images/other/a.jpg"}""",
+            """{"type":"image","path":"user/images/tt-lorebooks/a.jpg","url":""}""",
+            """{"type":"image","path":"user/images/tt-lorebooks/a.jpg","url":7}""",
+            """{"type":"image","url":"http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"}""",
+            """{"type":"image","path":"","url":"http://192.0.2.1:8000/x.jpg"}""",
+            """{"type":"image","path":"user/images/tt-lorebooks/a.jpg","url":"http://192.0.2.99/other.jpg"}"""
+        ).forEach { assertNull(it, stored(it)) }
+    }
+
+    @Test
     fun `missing is none`() {
         assertNull(LorebookPictureMapper.fromStored(null))
         assertNull(LorebookPictureMapper.fromStored(JsonNull))
@@ -61,5 +81,12 @@ class LorebookPictureMapperTest {
         assertEquals("""{"type":"character","avatar":"Bob.png"}""", written.toString())
         assertEquals(LorebookPicture.Character("Bob.png"), LorebookPictureMapper.fromStored(written))
         assertEquals(JsonNull, LorebookPictureMapper.toStored(null))
+    }
+
+    @Test
+    fun `a photo is written without its address`() {
+        val written = LorebookPictureMapper.toStored(LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", "http://192.0.2.1:8000/x"))
+
+        assertEquals("""{"type":"image","path":"user/images/tt-lorebooks/a.jpg"}""", written.toString())
     }
 }

@@ -259,6 +259,17 @@
             extensionUpdate: '/api/extensions/update',
             extensionDelete: '/api/extensions/delete',
             extensionUpToDate: 'isUpToDate',
+            /**
+             * User images (`src/endpoints/images.js`, verified in 1.19.1). POST with getRequestHeaders().
+             * Upload body `{ image (base64, no data: prefix), format, filename, ch_name }`: saved as
+             * `user/images/<ch_name>/<filename without extension>.<format>` (both names sanitized),
+             * answering `{ path }` with a leading `/`. Delete body `{ path }`: refuses anything outside
+             * `user/images` (`400`), `404` when missing. Images are served at `/user/images/*`.
+             */
+            imageUpload: '/api/images/upload',
+            imageDelete: '/api/images/delete',
+            imageUploadPath: 'path',
+            imageFormat: 'jpg',
         }),
         /** Fields of one /api/chats/recent row. */
         recentChat: Object.freeze({
@@ -313,6 +324,8 @@
             /** The app's own key in `extensions` (the only one it reads or writes) and its picture field. */
             appExtension: 'travelingtavern',
             picture: 'picture',
+            /** The `user/images` subfolder the app uploads lorebook photos into (not a character's name, so no Gallery shows them). */
+            photoFolder: 'tt-lorebooks',
             entry: Object.freeze({
                 uid: 'uid',
                 title: 'comment',

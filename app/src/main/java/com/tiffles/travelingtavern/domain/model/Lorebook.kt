@@ -50,6 +50,9 @@ sealed interface LorebookStatus {
 sealed interface LorebookPicture {
     /** A character's own picture, by [characterId] (the avatar file name). Nothing is uploaded. */
     data class Character(val characterId: String) : LorebookPicture
+
+    /** A photo uploaded from the phone: [path] in SillyTavern's user images, shown from [url]. */
+    data class Photo(val path: String, val url: String) : LorebookPicture
 }
 
 /** A lorebook with its attached characters resolved, ready for the list. */

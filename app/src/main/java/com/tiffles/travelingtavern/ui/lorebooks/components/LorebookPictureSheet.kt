@@ -38,7 +38,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Which part of the Picture sheet shows. */
 enum class PictureSheetPage {
-    /** Use a character's picture, and Remove picture when there is one. */
+    /** Choose photo, Use a character's picture, and Remove picture when there is one. */
     Options,
 
     /** The characters to take a picture from. */
@@ -56,6 +56,7 @@ fun LorebookPictureSheet(
     hasPicture: Boolean,
     characters: List<CharacterSummary>,
     isWorking: Boolean,
+    onChoosePhoto: () -> Unit,
     onUseCharacter: () -> Unit,
     onPickCharacter: (CharacterSummary) -> Unit,
     onRemove: () -> Unit,
@@ -65,22 +66,30 @@ fun LorebookPictureSheet(
     val sheetState = rememberModalBottomSheetState(confirmValueChange = { it != SheetValue.Hidden || !working })
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         when (page) {
-            PictureSheetPage.Options -> LorebookPictureOptions(hasPicture, isWorking, onUseCharacter, onRemove)
+            PictureSheetPage.Options -> LorebookPictureOptions(hasPicture, isWorking, onChoosePhoto, onUseCharacter, onRemove)
             PictureSheetPage.Characters -> PictureCharacterList(characters, isWorking, onPickCharacter)
         }
     }
 }
 
-/** The sheet's options: Use a character's picture, then Remove picture (only when it has one). */
+/** The sheet's options: Choose photo, Use a character's picture, then Remove picture (only when it has one). */
 @Composable
 fun LorebookPictureOptions(
     hasPicture: Boolean,
     isWorking: Boolean,
+    onChoosePhoto: () -> Unit,
     onUseCharacter: () -> Unit,
     onRemove: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         SheetTitle(stringResource(R.string.lorebook_picture))
+        SheetOptionRow(
+            iconRes = R.drawable.ic_photo_library,
+            label = stringResource(R.string.lorebook_picture_choose_photo),
+            color = MaterialTheme.colorScheme.onSurface,
+            enabled = !isWorking,
+            onClick = onChoosePhoto
+        )
         SheetOptionRow(
             iconRes = R.drawable.ic_people_outline,
             label = stringResource(R.string.lorebook_picture_use_character),
@@ -157,12 +166,13 @@ private fun SheetTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Asks before removing [lorebookName]'s picture (every remove asks first). While [isWorking] it
- * stays open with its buttons disabled.
+ * Asks before removing [lorebookName]'s picture (every remove asks first); for a photo
+ * ([isPhoto]) it says the file is deleted. While [isWorking] it stays open with its buttons disabled.
  */
 @Composable
 fun RemovePictureDialog(
     lorebookName: String,
+    isPhoto: Boolean,
     isWorking: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
@@ -170,7 +180,9 @@ fun RemovePictureDialog(
     ConfirmDeleteDialog(
         title = stringResource(R.string.lorebook_picture_remove_title),
         warning = stringResource(R.string.lorebook_picture_remove_warning, lorebookName),
-        message = stringResource(R.string.lorebook_picture_remove_character_message),
+        message = stringResource(
+            if (isPhoto) R.string.lorebook_picture_remove_photo_message else R.string.lorebook_picture_remove_character_message
+        ),
         confirmLabel = stringResource(R.string.lorebook_picture_remove_action),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
@@ -185,15 +197,16 @@ private const val DISABLED_ALPHA = 0.38f
 @Composable
 private fun LorebookPictureOptionsPreview() {
     TravelingTavernTheme {
-        LorebookPictureOptions(hasPicture = true, isWorking = false, onUseCharacter = {}, onRemove = {})
+        LorebookPictureOptions(hasPicture = true, isWorking = false, onChoosePhoto = {}, onUseCharacter = {}, onRemove = {})
     }
 }
 
 @Preview(name = "Remove picture", showBackground = true)
+@Preview(name = "Remove picture · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RemovePictureDialogPreview() {
     TravelingTavernTheme {
-        RemovePictureDialog(lorebookName = "Eldoria", isWorking = false, onConfirm = {}, onDismiss = {})
+        RemovePictureDialog(lorebookName = "Eldoria", isPhoto = true, isWorking = false, onConfirm = {}, onDismiss = {})
     }
 }
 

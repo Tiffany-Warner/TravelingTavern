@@ -9,6 +9,8 @@ import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryDto
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryInput
 import com.tiffles.travelingtavern.data.bridge.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
@@ -36,7 +38,8 @@ import javax.inject.Singleton
 class LorebookRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
-    private val holder: WebViewHolder
+    private val holder: WebViewHolder,
+    private val pictures: PictureEncoder
 ) : LorebookRepository {
 
     private val nextRequestId = AtomicLong()
@@ -91,6 +94,13 @@ class LorebookRepositoryImpl @Inject constructor(
     /** Four server round trips (list, load, save, re-read), so it gets the longer bound. */
     override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
         ask(PICTURE_TIMEOUT_MS) { client.setLorebookPicture(it, lorebook, LorebookPictureMapper.toStored(picture)) }.toResult { }
+
+    /** An upload plus the four round trips of [setPicture], so it gets a longer bound still. */
+    override suspend fun setPhoto(lorebook: String, uri: String): Result<Unit> {
+        val dataUrl = pictures.encode(uri, PictureShape.Original)
+            ?: return Result.failure(LorebookException(LorebookFailure.Failed))
+        return ask(PHOTO_TIMEOUT_MS) { client.setLorebookPhoto(it, lorebook, dataUrl) }.toResult { }
+    }
 
     override suspend fun countTokens(text: String): Int? =
         (ask(TOKEN_TIMEOUT_MS) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
@@ -158,5 +168,6 @@ class LorebookRepositoryImpl @Inject constructor(
         const val REFRESH_TIMEOUT_MS = 15_000L
         const val TOKEN_TIMEOUT_MS = 5_000L
         const val PICTURE_TIMEOUT_MS = 15_000L
+        const val PHOTO_TIMEOUT_MS = 30_000L
     }
 }

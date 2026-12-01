@@ -4,6 +4,8 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
@@ -33,7 +35,10 @@ class LorebookRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
-    private val repository = LorebookRepositoryImpl(bridge, client, mockk<WebViewHolder>(relaxed = true))
+    private val encoded = mutableListOf<Pair<String, PictureShape>>()
+    private var encodedPhoto: String? = "data:image/jpeg;base64,AAAA"
+    private val pictures = PictureEncoder { uri, shape -> encoded += uri to shape; encodedPhoto }
+    private val repository = LorebookRepositoryImpl(bridge, client, mockk<WebViewHolder>(relaxed = true), pictures)
 
     @Before
     fun setUp() {
@@ -115,6 +120,47 @@ class LorebookRepositoryImplTest {
         }
 
         assertEquals(LorebookFailure.Failed, failureOf(repository.setPicture("Eldoria", null)))
+    }
+
+    @Test
+    fun `a photo is shrunk, then uploaded and saved by the bridge`() = runTest {
+        coEvery { client.setLorebookPhoto(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertTrue(repository.setPhoto("Eldoria", "content://picked/1").isSuccess)
+
+        assertEquals(listOf("content://picked/1" to PictureShape.Original), encoded)
+        coVerify { client.setLorebookPhoto(any(), "Eldoria", "data:image/jpeg;base64,AAAA") }
+    }
+
+    @Test
+    fun `a photo that can't be read is a failure and nothing is sent`() = runTest {
+        encodedPhoto = null
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.setPhoto("Eldoria", "content://picked/1")))
+        coVerify(exactly = 0) { client.setLorebookPhoto(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a photo for a lorebook deleted elsewhere is NotFound`() = runTest {
+        coEvery { client.setLorebookPhoto(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+        }
+
+        assertEquals(LorebookFailure.NotFound, failureOf(repository.setPhoto("Eldoria", "content://picked/1")))
+    }
+
+    @Test
+    fun `a photo with no answer in time is Failed, after the longer bound`() = runTest {
+        coEvery { client.setLorebookPhoto(any(), any(), any()) } returns true
+        val result = async { repository.setPhoto("Eldoria", "content://picked/1") }
+
+        advanceTimeBy(LorebookRepositoryImpl.PICTURE_TIMEOUT_MS + 1)
+        assertTrue(result.isActive)
+        advanceTimeBy(LorebookRepositoryImpl.PHOTO_TIMEOUT_MS)
+
+        assertEquals(LorebookFailure.Failed, failureOf(result.await()))
     }
 
     @Test

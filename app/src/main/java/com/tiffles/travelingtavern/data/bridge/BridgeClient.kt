@@ -211,6 +211,10 @@ class BridgeClient @Inject constructor(
     suspend fun setLorebookPicture(requestId: String, name: String, picture: JsonElement) =
         run(BridgeScript.call("setLorebookPicture", JsonPrimitive(requestId), JsonPrimitive(name), picture))
 
+    /** Uploads [dataUrl] (a shrunk JPEG `data:` URL) and sets it as lorebook [name]'s picture. */
+    suspend fun setLorebookPhoto(requestId: String, name: String, dataUrl: String) =
+        run(BridgeScript.call("setLorebookPhoto", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(dataUrl)))
+
     /**
      * Asks for a fresh `personas` message; [refreshPictures] makes every picture load again.
      * App-started (Personas' automatic refresh on opening).

@@ -191,6 +191,7 @@
     <string name="lorebook_delete_message">This can\'t be undone.</string>
     <string name="lorebook_delete_linked">%1$s will keep a link to this name. Clear it in full SillyTavern if you plan to reuse the name.</string>
     <string name="lorebook_delete_action">Delete</string>
+    <string name="lorebook_delete_photo">Its picture is deleted too.</string>
     <string name="lorebook_cancel">Cancel</string>
     <string name="lorebook_no_entries">No entries yet.</string>
     <string name="lorebook_add_entry">Add entry</string>
@@ -202,12 +203,14 @@
     <string name="lorebook_retry">Retry</string>
     <string name="lorebook_current_persona">your current persona</string>
     <string name="lorebook_picture">Picture</string>
+    <string name="lorebook_picture_choose_photo">Choose photo</string>
     <string name="lorebook_picture_use_character">Use a character\'s picture</string>
     <string name="lorebook_picture_no_characters">No characters yet.</string>
     <string name="lorebook_picture_remove">Remove picture</string>
     <string name="lorebook_picture_remove_title">Remove the picture?</string>
     <string name="lorebook_picture_remove_warning">This removes the picture from %1$s on your SillyTavern.</string>
     <string name="lorebook_picture_remove_character_message">The character\'s own picture stays. The lorebook goes back to the book cover.</string>
+    <string name="lorebook_picture_remove_photo_message">The photo is deleted from your SillyTavern. The lorebook goes back to the book cover.</string>
     <string name="lorebook_picture_remove_action">Remove</string>
     <string name="lorebook_picture_failed">Couldn\'t change the picture. Try again.</string>
 

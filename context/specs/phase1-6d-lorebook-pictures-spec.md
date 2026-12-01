@@ -44,7 +44,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ### Lifecycle
 
-- **LP13** Deleting a lorebook also deletes its uploaded photo; the existing delete sheet says so ("Its picture is deleted too")
+- **LP13** Deleting a lorebook also deletes its uploaded photo (unless another lorebook still shows it, see Notes); the existing delete sheet says so ("Its picture is deleted too")
 - **LP14** A character picture follows the character: a new avatar shows after a pull to refresh; a deleted character falls back to the book tile (LP11)
 - **LP15** Renaming in full SillyTavern keeps the picture (SillyTavern copies the whole file). A lorebook exported and imported elsewhere keeps the field; a photo path that doesn't exist there falls back (LP11)
 
@@ -76,7 +76,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5):
 - `POST /api/worldinfo/list` returns, per file, `{ file_id, name, extensions }`, with `extensions` read from the file's top level (`src/endpoints/worldinfo.js`). Nothing in SillyTavern's own UI uses it; it's a slot for add-ons, like a character card's `data.extensions`
 - `/api/worldinfo/edit` writes the whole object it's given; SillyTavern's editor saves the whole loaded object back (`saveWorldInfo` → `_save`), and rename saves the same data under the new name, so a top-level field survives desktop edits. **(verify on the test install)** that the app bridge's own entry save also keeps it
 - `/api/worldinfo/import` writes the uploaded JSON as is (the field survives an import)
-- `/api/images/upload` takes `{ image (base64), format, filename?, ch_name? }` and saves to `user/images/<ch_name>/<filename>`, answering `{ path }`. `/api/images/delete` takes `{ path }` and only deletes under `user/images`
+- `/api/images/upload` takes `{ image (base64), format, filename?, ch_name? }` and saves to `user/images/<ch_name>/<filename>`, answering `{ path }` (exact naming and the answered path's shape: see Slice 2 check). `/api/images/delete` takes `{ path }` and only deletes under `user/images`
 - Request body limit is 500 MB; LP6's shrinking keeps uploads small anyway
 
 ### Slice 1 check (2026-12-01, SillyTavern 1.19.1 source and the test install)
@@ -88,6 +88,15 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5):
 - Showing: a character picture uses the character's `portraitUrl` (the Characters grid's versioned full-size address, `tt_v`)
 - Write shape: the bridge writes only `{ type: "character", avatar }` (other fields dropped); an empty `travelingtavern` object is removed. If `extensions` holds something that isn't an object (`null` included), the bridge refuses (`failed`) and leaves it alone. A `travelingtavern` value that isn't an object is the app's own key: a set replaces it with `{ picture }`, a remove deletes it
 - Bound: 15 s for the whole write (four round trips). No answer in time shows the failure snackbar, but the save may still land; the grid then corrects itself on the next `lorebooks` post
+
+### Slice 2 check (2026-12-01, SillyTavern 1.19.1 source and the test install)
+
+- `/api/images/upload` answers `path` with a leading `/` (`clientRelativePath`); the bridge stores it without it (`user/images/tt-lorebooks/<file>`). Formats are checked against `MEDIA_EXTENSIONS` (`jpg` is one); `filename` loses its extension and gets `.<format>`; `ch_name` and the file name go through `sanitize`. The app names files `tt-<time>-<random>`, so a replace never reuses a name and the cover needs no version in its address
+- Shrinking: the photo goes through the persona picture's encoder (`PictureShape.Original`: longest side 1024 px, JPEG 90). On the test install, 2000 × 1500 became 1024 × 768 and 1200 × 2000 became 614 × 1024
+- **Only the app's own photos are shown or deleted.** The bridge accepts a stored photo only when its path is `user/images/tt-lorebooks/` plus one plain file name (letters, digits, `.`, `_`, `-`, not starting with `.`). Only then does it add the photo's address (`url`, resolved against the page, so always the server's own origin). Anything else is treated as no picture, and a `url` stored in the file is never passed on (the bridge sends only the fields it writes, and the app takes a photo only when its address ends with its own path). Why: a lorebook file from elsewhere could hold `../` or an outside address, and the app's image loader sends the server login. Checked: a `../` path to another file in `user/images` and an `http://` address both showed the book tile, and deleting those lorebooks left the other file alone. A file with an app-folder-looking `url` stored next to a foreign path also showed the book tile
+- **A photo another lorebook still shows is kept.** Before deleting a photo (on replace, remove, switching to a character, or deleting the lorebook), the bridge re-reads every other lorebook and keeps the file if any of them stores the same path (an export / import on the same server copies the field). A lorebook it can't read counts as using it. Checked: with a same-server copy, deleting the original kept the file and the copy still showed it; deleting the copy then deleted it. The delete sheet still says "Its picture is deleted too." in that case (it can't know without reading every lorebook)
+- Order: the bridge checks the lorebook exists before uploading (nothing is uploaded for one deleted elsewhere: `notFound`), uploads, then saves as in slice 1. It answers first and deletes files after: the old photo only once the re-read shows the new value; the new file only when the re-read shows it wasn't saved (a failed re-read keeps it, since it may have landed). A delete failure is only logged (a stray file, never a lost picture)
+- Bound: 30 s for a photo (an upload plus the four round trips). Deleting a lorebook reads its picture first, deletes it with SillyTavern's own code as before, then its photo
 
 ## Decisions
 
@@ -113,5 +122,17 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5):
 - The phone losing the lease with the Remove dialog open: Remove parks the app (scrim), nothing written
 - Top-center crop (Q6): the character's face is in the cover (another throwaway lorebook)
 - Cleanup: the throwaway lorebooks deleted; the test install's own lorebook was never given a picture
-- Not checked live: the failure snackbar on its own (unit-tested). A lease refusal parks the app; a snackbar is also posted, under the scrim, as for the other lorebook actions. Dark mode
+- Not checked live: the failure snackbar on its own (unit-tested). A lease refusal parks the app; a snackbar is also posted, under the scrim, as for the other lorebook actions. Dark mode (checked in slice 2)
+
+### Slice 2: photos (2026-12-01, emulator, debug build, test install, throwaway "Zz …" lorebooks, two generated test images)
+
+- Picture sheet: Choose photo, Use a character's picture, and Remove picture once one is set. Choose photo opens Android's photo picker (no permission prompt); the sheet greys out while it saves, then closes
+- Choose photo: the shrunk JPEG lands in `user/images/tt-lorebooks/`; the lorebook stores `{ type: "image", path }`; a foreign `extensions` key and a foreign top-level field unchanged; the grid shows the photo center-cropped
+- Replace (LP9): photo → another photo deletes the old file once the new one is saved; photo → a character's picture deletes the photo
+- Remove (LP8): the dialog says the photo is deleted; Cancel changes nothing; Remove deletes the file and only the app's key
+- Delete lorebook (LP13): the sheet adds "Its picture is deleted too."; the lorebook and its photo are deleted. The shared-copy and foreign-path cases above (Slice 2 check)
+- Deleted elsewhere: a photo chosen for a lorebook deleted on the PC while its detail was open shows the failure snackbar; nothing uploaded, no lorebook file created
+- Dark mode: the grid with photo covers, the Picture sheet, the Remove dialog and the delete sheet
+- Cleanup: every throwaway lorebook deleted; `user/images/tt-lorebooks` empty; the test images removed from the emulator; the test install's own lorebook never given a picture
+- Not re-run for photos: desktop edit, rename and export / import (slice 1 showed they keep the whole `extensions` field, whatever the picture's kind). Not checked live: a 30 s timeout; a lease refusal during an upload (`BridgeClient.run()`'s pre-check, as for every lorebook write); the delete sheet's photo line has no Compose test (checked on the device only); Choose photo on the Pixel 8 (with the Pixel 8 check before the merge)
 

@@ -295,7 +295,105 @@
         if (picture.type === 'character' && typeof picture.avatar === 'string' && picture.avatar) {
             return { type: 'character', avatar: picture.avatar };
         }
+        if (picture.type === 'image' && isOwnPhotoPath(picture.path)) {
+            return { type: 'image', path: picture.path };
+        }
         return null;
+    }
+
+    /**
+     * Whether [path] is a photo the app uploaded: one plain file name in its own folder. Only such
+     * paths are shown or deleted, so a lorebook file can't point the app at another address or file.
+     */
+    function isOwnPhotoPath(path) {
+        const prefix = 'user/images/' + W.photoFolder + '/';
+        return typeof path === 'string' && path.indexOf(prefix) === 0 &&
+            /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(path.slice(prefix.length));
+    }
+
+    /** The app's own photo path stored in a loaded lorebook, or null (none, a character, or not the app's). */
+    function photoPathOf(data) {
+        const picture = storedPicture(pictureOf(data));
+        return picture && picture.type === 'image' ? picture.path : null;
+    }
+
+    /**
+     * The stored picture with only the fields the app writes (anything else in the file, a `url`
+     * included, is dropped) and, for one of the app's own photos, its address on this server.
+     */
+    function pictureForApp(data) {
+        const picture = storedPicture(pictureOf(data));
+        return picture && picture.type === 'image'
+            ? Object.assign({}, picture, { url: new URL(picture.path, location.href).href })
+            : picture;
+    }
+
+    function imageRequest(ctx, path, body) {
+        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
+    }
+
+    /**
+     * Uploads the JPEG [dataUrl] into the app's photo folder; answers its stored path
+     * (`user/images/tt-lorebooks/<file>`), or throws.
+     */
+    async function uploadPhoto(ctx, dataUrl) {
+        const comma = typeof dataUrl === 'string' ? dataUrl.indexOf(',') : -1;
+        if (comma < 0) throw new Error('Not a data URL');
+        const response = await imageRequest(ctx, S.api.imageUpload, {
+            image: dataUrl.slice(comma + 1),
+            format: S.api.imageFormat,
+            filename: 'tt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+            ch_name: W.photoFolder,
+        });
+        if (!response.ok) throw new Error('Upload HTTP ' + response.status);
+        const answered = (await response.json())[S.api.imageUploadPath];
+        const path = typeof answered === 'string' ? answered.replace(/^\/+/, '') : null;
+        if (!isOwnPhotoPath(path)) throw new Error('Unexpected upload path');
+        return path;
+    }
+
+    /**
+     * Deletes the app's photo at [path] unless a lorebook other than [except] still shows it (an
+     * imported copy keeps the same path). Any lorebook that can't be read counts as using it.
+     * Never throws: a photo left behind is only a stray file.
+     */
+    async function deletePhotoIfUnused(wi, path, except) {
+        try {
+            const ctx = context();
+            if (!ctx || !isOwnPhotoPath(path)) return;
+            await wi[W.module.updateList]();
+            const others = lorebookNames(wi).filter(function (n) { return n !== except; });
+            evict(wi, others);
+            const paths = await Promise.all(others.map(function (n) {
+                return wi[W.module.load](n).then(photoPathOf, function () { return path; });
+            }));
+            if (paths.indexOf(path) >= 0) return;
+            const response = await imageRequest(ctx, S.api.imageDelete, { path: path });
+            if (!response.ok && response.status !== 404) postError('Photo delete HTTP ' + response.status);
+        } catch (e) {
+            postError('Photo delete failed: ' + e);
+        }
+    }
+
+    /**
+     * Read, change, write: sets [wanted] (null removes it) on [name] freshly loaded from the server,
+     * then re-reads it. Answers `{ result: 'ok' | 'notFound' | 'failed' | 'notSaved', oldPhoto }`:
+     * `notSaved` only when the re-read shows the save didn't land; [oldPhoto] the app's photo path
+     * before the change. Throws if the server can't be read.
+     */
+    async function savePicture(wi, name, wanted) {
+        // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
+        await wi[W.module.updateList]();
+        evict(wi, [name]);
+        const data = await loadForEdit(wi, name);
+        if (!data) return { result: 'notFound', oldPhoto: null };
+        const oldPhoto = photoPathOf(data);
+        if (!writePicture(data, wanted)) return { result: 'failed', oldPhoto: oldPhoto };
+        await wi[W.module.save](name, data, true);
+        evict(wi, [name]);
+        const saved = await wi[W.module.load](name);
+        const ok = JSON.stringify(storedPicture(pictureOf(saved))) === JSON.stringify(wanted);
+        return { result: ok ? 'ok' : 'notSaved', oldPhoto: oldPhoto };
     }
 
     /**
@@ -345,7 +443,7 @@
                     global: global.indexOf(name) >= 0,
                     characterIds: link.characterIds,
                     personaNames: link.personaNames,
-                    picture: pictureOf(loaded[i]),
+                    picture: pictureForApp(loaded[i]),
                 };
             });
             post('lorebooks', { items: items });
@@ -455,15 +553,19 @@
             });
         },
 
+        /** Deletes the lorebook, then its photo (if the app uploaded one and no other lorebook shows it). */
         deleteLorebook: function (requestId, name) {
             answer(requestId, async function () {
                 const ctx = context();
                 const wi = await worldInfo();
+                evict(wi, [name]);
+                const photo = photoPathOf(await loadForEdit(wi, name).then(null, function () { return null; }));
                 const deleted = await wi[W.module.remove](name);
                 // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
                 if (deleted === true) removeFromCharLore(ctx, wi, name);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'failed' });
                 sendLorebooks(false);
+                if (deleted === true && photo) await deletePhotoIfUnused(wi, photo, name);
             });
         },
 
@@ -527,29 +629,45 @@
         setLorebookPicture: function (requestId, name, picture) {
             answer(requestId, async function () {
                 const wanted = picture === null ? null : storedPicture(picture);
-                if (picture !== null && !wanted) {
+                // Photos come only through setLorebookPhoto, which uploads them first.
+                if (picture !== null && (!wanted || wanted.type !== 'character')) {
                     postResult(requestId, false, { error: 'failed' });
                     return;
                 }
                 const wi = await worldInfo();
-                // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
-                await wi[W.module.updateList]();
-                evict(wi, [name]);
-                const data = await loadForEdit(wi, name);
-                if (!data) {
-                    postResult(requestId, false, { error: 'notFound' });
-                    return;
-                }
-                if (!writePicture(data, wanted)) {
-                    postResult(requestId, false, { error: 'failed' });
-                    return;
-                }
-                await wi[W.module.save](name, data, true);
-                evict(wi, [name]);
-                const saved = await wi[W.module.load](name);
-                const ok = JSON.stringify(storedPicture(pictureOf(saved))) === JSON.stringify(wanted);
-                postResult(requestId, ok, ok ? {} : { error: 'failed' });
+                const saved = await savePicture(wi, name, wanted);
+                const ok = saved.result === 'ok';
+                postResult(requestId, ok, ok ? {} : { error: saved.result === 'notFound' ? 'notFound' : 'failed' });
                 sendLorebooks(false);
+                // The replaced or removed photo goes only once the change is saved.
+                if (ok && saved.oldPhoto) await deletePhotoIfUnused(wi, saved.oldPhoto, name);
+            });
+        },
+
+        /**
+         * Sets a photo ([dataUrl], a JPEG `data:` URL the app has already shrunk) as the lorebook's
+         * picture: uploads it into the app's photo folder, then saves it as setLorebookPicture does.
+         * The new file is deleted again if the re-read shows it wasn't saved; the old photo only
+         * once it was.
+         */
+        setLorebookPhoto: function (requestId, name, dataUrl) {
+            answer(requestId, async function () {
+                const ctx = context();
+                const wi = await worldInfo();
+                // Nothing is uploaded for a lorebook that is gone.
+                await wi[W.module.updateList]();
+                if (!ctx || lorebookNames(wi).indexOf(name) < 0) {
+                    postResult(requestId, false, { error: ctx ? 'notFound' : 'failed' });
+                    return;
+                }
+                const path = await uploadPhoto(ctx, dataUrl);
+                const saved = await savePicture(wi, name, { type: 'image', path: path });
+                const ok = saved.result === 'ok';
+                postResult(requestId, ok, ok ? {} : { error: saved.result === 'notFound' ? 'notFound' : 'failed' });
+                sendLorebooks(false);
+                // Only a save that surely didn't land drops the new file; a failed re-read keeps it.
+                if (!ok) await deletePhotoIfUnused(wi, path, name);
+                else if (saved.oldPhoto && saved.oldPhoto !== path) await deletePhotoIfUnused(wi, saved.oldPhoto, name);
             });
         },
 

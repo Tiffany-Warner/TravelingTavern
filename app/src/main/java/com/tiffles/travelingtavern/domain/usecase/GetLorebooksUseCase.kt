@@ -31,6 +31,7 @@ class GetLorebooksUseCase @Inject constructor(
                         coverUrl = when (val picture = book.picture) {
                             null -> null
                             is LorebookPicture.Character -> byId[picture.characterId]?.portraitUrl?.takeIf { it.isNotBlank() }
+                            is LorebookPicture.Photo -> picture.url
                         },
                         coverIsPortrait = book.picture is LorebookPicture.Character
                     )

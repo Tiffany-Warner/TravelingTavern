@@ -65,9 +65,10 @@ class LorebookPictureContentTest {
     @Test
     fun removeShowsOnlyWhenThereIsAPicture() {
         composeRule.setContent {
-            TravelingTavernTheme { LorebookPictureOptions(hasPicture = false, isWorking = false, onUseCharacter = {}, onRemove = {}) }
+            TravelingTavernTheme { LorebookPictureOptions(hasPicture = false, isWorking = false, onChoosePhoto = {}, onUseCharacter = {}, onRemove = {}) }
         }
 
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_choose_photo)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_use_character)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_remove)).assertDoesNotExist()
     }
@@ -80,24 +81,27 @@ class LorebookPictureContentTest {
                 LorebookPictureOptions(
                     hasPicture = true,
                     isWorking = false,
+                    onChoosePhoto = { taps += "photo" },
                     onUseCharacter = { taps += "character" },
                     onRemove = { taps += "remove" }
                 )
             }
         }
 
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_choose_photo)).performClick()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_use_character)).performClick()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_remove)).performClick()
 
-        assertEquals(listOf("character", "remove"), taps)
+        assertEquals(listOf("photo", "character", "remove"), taps)
     }
 
     @Test
     fun optionsAreDisabledWhileWorking() {
         composeRule.setContent {
-            TravelingTavernTheme { LorebookPictureOptions(hasPicture = true, isWorking = true, onUseCharacter = {}, onRemove = {}) }
+            TravelingTavernTheme { LorebookPictureOptions(hasPicture = true, isWorking = true, onChoosePhoto = {}, onUseCharacter = {}, onRemove = {}) }
         }
 
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_choose_photo)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_use_character)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_remove)).assertIsNotEnabled()
     }
@@ -130,10 +134,11 @@ class LorebookPictureContentTest {
     fun removeDialogConfirmsAndHoldsWhileWorking() {
         var confirmed = 0
         composeRule.setContent {
-            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isWorking = false, onConfirm = { confirmed++ }, onDismiss = {}) }
+            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isPhoto = false, isWorking = false, onConfirm = { confirmed++ }, onDismiss = {}) }
         }
 
         composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_warning, "Eldoria")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_character_message)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_action)).assertIsEnabled().performClick()
 
         assertEquals(1, confirmed)
@@ -142,10 +147,20 @@ class LorebookPictureContentTest {
     @Test
     fun removeDialogButtonsAreDisabledWhileWorking() {
         composeRule.setContent {
-            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isWorking = true, onConfirm = {}, onDismiss = {}) }
+            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isPhoto = true, isWorking = true, onConfirm = {}, onDismiss = {}) }
         }
 
         composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_action)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.lorebook_cancel)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun removeDialogForAPhotoSaysTheFileIsDeleted() {
+        composeRule.setContent {
+            TravelingTavernTheme { RemovePictureDialog(lorebookName = "Eldoria", isPhoto = true, isWorking = false, onConfirm = {}, onDismiss = {}) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_photo_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lorebook_picture_remove_character_message)).assertDoesNotExist()
     }
 }

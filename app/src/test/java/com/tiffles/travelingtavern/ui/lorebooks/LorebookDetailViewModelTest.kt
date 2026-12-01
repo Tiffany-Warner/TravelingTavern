@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.usecase.GetCharacterLibraryUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookActiveUseCase
+import com.tiffles.travelingtavern.domain.usecase.SetLorebookPhotoUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
@@ -58,6 +59,7 @@ class LorebookDetailViewModelTest {
         SetLorebookActiveUseCase(lorebooks),
         DeleteLorebookUseCase(lorebooks),
         SetLorebookPictureUseCase(lorebooks),
+        SetLorebookPhotoUseCase(lorebooks),
         GetCharacterLibraryUseCase(characters),
         lorebooks
     )
@@ -175,6 +177,62 @@ class LorebookDetailViewModelTest {
         assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id)), lorebooks.pictureChanges)
         assertEquals(1, saved.size)
         assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `choosing a photo saves it and reports it once done`() = runTest {
+        val vm = collected(viewModel())
+        val saved = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.usePhoto("content://picked/1")
+        assertTrue(vm.success.isWorking)
+        assertTrue(saved.isEmpty())
+
+        lorebooks.actionGate!!.complete(Unit)
+        assertEquals(listOf("Eldoria" to "content://picked/1"), lorebooks.photoChanges)
+        assertEquals(1, saved.size)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `replacing a photo with another sends only the new one (the bridge deletes the old file)`() = runTest {
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", "http://192.0.2.1:8000/a")))
+        val vm = collected(viewModel())
+
+        vm.usePhoto("content://picked/2")
+
+        assertEquals(listOf("Eldoria" to "content://picked/2"), lorebooks.photoChanges)
+        assertTrue(lorebooks.pictureChanges.isEmpty())
+    }
+
+    @Test
+    fun `a failed photo reports it and keeps the old picture`() = runTest {
+        val old = LorebookPicture.Character(seraphina.id)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = old))
+        val vm = collected(viewModel())
+        val failed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureFailed.collect { failed += it } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.usePhoto("content://picked/1")
+
+        assertEquals(1, failed.size)
+        assertEquals(old, vm.success.picture)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `a photo while another change runs is ignored`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.useCharacterPicture(seraphina)
+        vm.usePhoto("content://picked/1")
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertTrue(lorebooks.photoChanges.isEmpty())
     }
 
     @Test

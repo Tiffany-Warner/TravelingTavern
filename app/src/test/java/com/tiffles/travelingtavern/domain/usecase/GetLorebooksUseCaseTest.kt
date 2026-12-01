@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.LorebookStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -82,5 +83,17 @@ class GetLorebooksUseCaseTest {
 
         assertEquals(listOf(bob.portraitUrl, null, null), cards.map { it.coverUrl })
         assertEquals(listOf(true, true, false), cards.map { it.coverIsPortrait })
+    }
+
+    @Test
+    fun `a photo uses its own address and is center-cropped`() = runTest {
+        val url = "http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"
+        characters.characters.value = emptyList()
+        lorebooks.lorebooks.value = listOf(lorebook("A", picture = LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", url)))
+
+        val card = getLorebooks().first()!!.single()
+
+        assertEquals(url, card.coverUrl)
+        assertFalse(card.coverIsPortrait)
     }
 }

@@ -76,6 +76,13 @@ interface LorebookRepository {
      */
     suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit>
 
+    /**
+     * Shrinks the photo at [uri] (a content URI from the photo picker), uploads it into
+     * SillyTavern's user images and saves it as [lorebook]'s cover. A photo it replaces is
+     * deleted once the new one is saved.
+     */
+    suspend fun setPhoto(lorebook: String, uri: String): Result<Unit>
+
     /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
     suspend fun countTokens(text: String): Int?
 }

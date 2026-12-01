@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.domain.usecase.GetCharacterLibraryUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookActiveUseCase
+import com.tiffles.travelingtavern.domain.usecase.SetLorebookPhotoUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,6 +74,7 @@ class LorebookDetailViewModel @Inject constructor(
     private val setActive: SetLorebookActiveUseCase,
     private val deleteLorebook: DeleteLorebookUseCase,
     private val setPicture: SetLorebookPictureUseCase,
+    private val setPhoto: SetLorebookPhotoUseCase,
     getCharacterLibrary: GetCharacterLibraryUseCase,
     private val repository: LorebookRepository
 ) : ViewModel() {
@@ -187,14 +189,19 @@ class LorebookDetailViewModel @Inject constructor(
     /** Uses [character]'s own picture as the cover. */
     fun useCharacterPicture(character: CharacterSummary) = savePicture(LorebookPicture.Character(character.id))
 
+    /** Uses the photo at [uri] (from the photo picker) as the cover, replacing any photo it had. */
+    fun usePhoto(uri: String) = saveCover { setPhoto(name, uri) }
+
     /** Removes the cover; the screen asks first. */
     fun removePicture() = savePicture(null)
 
-    private fun savePicture(picture: LorebookPicture?) {
+    private fun savePicture(picture: LorebookPicture?) = saveCover { setPicture(name, picture) }
+
+    private fun saveCover(save: suspend () -> Result<Unit>) {
         if (working.value) return
         working.value = true
         viewModelScope.launch {
-            setPicture(name, picture)
+            save()
                 .onSuccess { _pictureSaved.emit(Unit) }
                 .onFailure { _pictureFailed.emit(Unit) }
             working.value = false

@@ -1,6 +1,9 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
@@ -74,6 +78,10 @@ fun LorebookDetailScreen(
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
     var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
     var removePictureOpen by rememberSaveable { mutableStateOf(false) }
+    // The sheet stays open (greyed out while it saves) and closes once the photo is saved.
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.usePhoto(uri.toString())
+    }
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
     LaunchedEffect(viewModel) {
@@ -128,6 +136,7 @@ fun LorebookDetailScreen(
             hasPicture = success.picture != null,
             characters = success.pictureCharacters,
             isWorking = success.isWorking,
+            onChoosePhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onUseCharacter = { pictureSheet = PictureSheetPage.Characters },
             onPickCharacter = viewModel::useCharacterPicture,
             onRemove = {
@@ -140,6 +149,7 @@ fun LorebookDetailScreen(
     if (removePictureOpen && success != null) {
         RemovePictureDialog(
             lorebookName = success.name,
+            isPhoto = success.picture is LorebookPicture.Photo,
             isWorking = success.isWorking,
             onConfirm = viewModel::removePicture,
             onDismiss = { removePictureOpen = false }
@@ -147,11 +157,17 @@ fun LorebookDetailScreen(
     }
 }
 
-/** "Seraphina, Bob will keep a link to this name…" when it's attached to anyone. */
+/**
+ * "Seraphina, Bob will keep a link to this name…" when it's attached to anyone, and "Its picture
+ * is deleted too." when it has a photo (a character's picture stays with the character).
+ */
 @Composable
 private fun deleteDetails(state: LorebookDetailUiState.Success): List<String> {
     val names = linkedNames(state.characters, state.personaNames)
-    return if (names.isEmpty()) emptyList() else listOf(stringResource(R.string.lorebook_delete_linked, names))
+    return listOfNotNull(
+        names.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.lorebook_delete_linked, it) },
+        stringResource(R.string.lorebook_delete_photo).takeIf { state.picture is LorebookPicture.Photo }
+    )
 }
 
 @Composable
