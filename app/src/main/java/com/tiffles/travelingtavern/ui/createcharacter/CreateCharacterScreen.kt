@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -79,7 +80,8 @@ fun CreateCharacterScreen(
         onRemovePicture = viewModel::removePicture,
         onSave = viewModel::save,
         onDiscard = viewModel::discard,
-        onKeepEditing = viewModel::keepEditing
+        onKeepEditing = viewModel::keepEditing,
+        onRetryLoad = viewModel::retryLoad
     )
 }
 
@@ -94,13 +96,15 @@ fun CreateCharacterContent(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetryLoad: () -> Unit = {}
 ) {
+    val title = if (uiState.isEditing) R.string.edit_character_title else R.string.create_character_title
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.create_character_title)) },
+                title = { Text(stringResource(title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
@@ -108,18 +112,51 @@ fun CreateCharacterContent(
                 }
             )
         },
-        bottomBar = { SaveBar(uiState = uiState, onSave = onSave) }
+        bottomBar = { if (uiState.load == CardLoad.Loaded) SaveBar(uiState = uiState, onSave = onSave) }
     ) { innerPadding ->
-        CharacterFields(
-            uiState = uiState,
-            onFormChange = onFormChange,
-            onPickPicture = onPickPicture,
-            onRemovePicture = onRemovePicture,
-            modifier = Modifier.padding(innerPadding)
-        )
+        val bodyModifier = Modifier.padding(innerPadding)
+        when (uiState.load) {
+            CardLoad.Loading -> CardLoading(bodyModifier)
+            CardLoad.Failed -> CardLoadFailed(onRetry = onRetryLoad, modifier = bodyModifier)
+            CardLoad.Loaded -> CharacterFields(
+                uiState = uiState,
+                onFormChange = onFormChange,
+                onPickPicture = onPickPicture,
+                onRemovePicture = onRemovePicture,
+                modifier = bodyModifier
+            )
+        }
     }
 
-    if (uiState.showDiscard) DiscardDialog(onDiscard = onDiscard, onKeepEditing = onKeepEditing)
+    if (uiState.showDiscard) {
+        DiscardDialog(isEditing = uiState.isEditing, onDiscard = onDiscard, onKeepEditing = onKeepEditing)
+    }
+}
+
+/** Edit mode, while the card is read: no fields yet, so nothing typed can be overwritten. */
+@Composable
+private fun CardLoading(modifier: Modifier = Modifier) {
+    val loading = stringResource(R.string.edit_character_loading)
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = loading })
+    }
+}
+
+/** Edit mode, the card couldn't be read (or not within 10 s): Retry; Back still works. */
+@Composable
+private fun CardLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+    ) {
+        Text(
+            text = stringResource(R.string.edit_character_load_failed),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
+        Button(onClick = onRetry) { Text(stringResource(R.string.edit_character_retry)) }
+    }
 }
 
 @Composable
@@ -132,12 +169,15 @@ private fun CharacterFields(
 ) {
     val form = uiState.form
     val editable = !uiState.isSaving
+    val firstMessageHint =
+        if (uiState.isEditing) R.string.edit_character_first_message_hint else R.string.create_character_first_message_hint
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         CharacterPictureField(
             pictureUri = uiState.pictureUri,
+            currentPictureUrl = uiState.currentPictureUrl,
             enabled = editable,
             onPick = onPickPicture,
             onRemove = onRemovePicture,
@@ -148,7 +188,8 @@ private fun CharacterFields(
             onValueChange = { onFormChange(form.copy(name = it)) },
             label = { Text(stringResource(R.string.create_character_name)) },
             supportingText = uiState.savedAs?.let { saved -> { Text(stringResource(R.string.create_character_saved_as, saved)) } },
-            readOnly = !editable,
+            // Renaming isn't offered in edit mode: shown, never changed.
+            readOnly = !editable || uiState.isEditing,
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth()
@@ -166,7 +207,7 @@ private fun CharacterFields(
             value = form.firstMessage,
             onValueChange = { onFormChange(form.copy(firstMessage = it)) },
             label = { Text(stringResource(R.string.create_character_first_message)) },
-            supportingText = { Text(stringResource(R.string.create_character_first_message_hint)) },
+            supportingText = { Text(stringResource(firstMessageHint)) },
             readOnly = !editable,
             minLines = MULTI_LINE_MIN_LINES,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -183,7 +224,8 @@ private fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit) {
             Text(
                 text = stringResource(
                     when (error) {
-                        CreateCharacterError.Failed -> R.string.create_character_failed
+                        CreateCharacterError.Failed ->
+                            if (uiState.isEditing) R.string.edit_character_failed else R.string.create_character_failed
                         CreateCharacterError.MaybeSaved -> R.string.create_character_maybe_saved
                     }
                 ),
@@ -206,10 +248,11 @@ private fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit) {
 }
 
 @Composable
-private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+private fun DiscardDialog(isEditing: Boolean, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    val title = if (isEditing) R.string.edit_character_discard_title else R.string.create_character_discard_title
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text(stringResource(R.string.create_character_discard_title)) },
+        title = { Text(stringResource(title)) },
         confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.create_character_discard)) } },
         dismissButton = { TextButton(onClick = onKeepEditing) { Text(stringResource(R.string.create_character_keep_editing)) } }
     )
@@ -261,6 +304,65 @@ private fun CreateCharacterDiscardPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(form = CharacterForm("Ash"), showDiscard = true),
+            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+}
+
+private val editedForm = CharacterForm("Seraphina", "A guardian of the forest glade.", "Welcome back, traveler.")
+
+@Preview(name = "Edit · light", showBackground = true)
+@Preview(name = "Edit · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EditCharacterPreview() {
+    TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = CreateCharacterUiState(
+                form = editedForm.copy(firstMessage = "Welcome back, traveler. Sit by the fire."),
+                editingId = "Seraphina.png",
+                original = editedForm
+            ),
+            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+}
+
+@Preview(name = "Edit · loading · light", showBackground = true)
+@Preview(name = "Edit · loading · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EditCharacterLoadingPreview() {
+    TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = CreateCharacterUiState(editingId = "Seraphina.png", load = CardLoad.Loading),
+            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+}
+
+@Preview(name = "Edit · load failed · light", showBackground = true)
+@Preview(name = "Edit · load failed · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EditCharacterLoadFailedPreview() {
+    TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = CreateCharacterUiState(editingId = "Seraphina.png", load = CardLoad.Failed),
+            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+}
+
+@Preview(name = "Edit · save failed · light", showBackground = true)
+@Preview(name = "Edit · save failed · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EditCharacterSaveFailedPreview() {
+    TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = CreateCharacterUiState(
+                form = editedForm.copy(description = ""),
+                editingId = "Seraphina.png",
+                original = editedForm,
+                error = CreateCharacterError.Failed
+            ),
             onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }

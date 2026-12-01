@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.bridge.CommandOrigin
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
@@ -13,6 +14,8 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.CharacterCard
+import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.CharacterName
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
@@ -22,6 +25,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -163,6 +167,77 @@ class CharacterRepositoryImpl @Inject constructor(
         return Result.failure(CreateCharacterException(failure))
     }
 
+    /**
+     * Capped at [LOAD_CHARACTER_TIMEOUT_MS] including the wait for the page, so a hung or
+     * never-ready page ends in the screen's error with Retry, never an endless spinner.
+     */
+    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(LOAD_CHARACTER_TIMEOUT_MS) {
+            bridge.isReady.first { it }
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ client.requestCharacterCard(requestId, characterId) }) {
+                    it is BridgeMessage.CharacterCard && it.requestId == requestId
+                }
+            )
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterCard
+        return when {
+            reply == BridgeReply.TimedOut -> editFailure("Load character", "no answer in time")
+            answer == null -> editFailure("Load character", "refused by the session lease")
+            !answer.ok -> editFailure("Load character", "SillyTavern said ${answer.error ?: "failed"}")
+            else -> Result.success(
+                CharacterCard(
+                    name = answer.name.orEmpty(),
+                    description = answer.description.orEmpty(),
+                    firstMessage = answer.firstMessage.orEmpty()
+                )
+            )
+        }
+    }
+
+    /**
+     * Capped at [UPDATE_CHARACTER_TIMEOUT_MS] including the wait for the page. A timeout is a
+     * plain failure (no "maybe saved"): `/char-update` merges, so saving again is harmless.
+     * `/char-update` already re-read the card into SillyTavern's list, so the refresh after a
+     * success doesn't go to the server.
+     */
+    override suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit> {
+        val picture = changes.pictureUri?.let { uri ->
+            pictures.encode(uri, PictureShape.Card) ?: return editFailure("Update character", "picture unreadable")
+        }
+        val input = CharacterChangesInput(
+            description = changes.description,
+            firstMessage = changes.firstMessage,
+            picture = picture
+        )
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(UPDATE_CHARACTER_TIMEOUT_MS) {
+            bridge.isReady.first { it }
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ client.updateCharacter(requestId, characterId, input) }) {
+                    it.isCharacterResult(requestId)
+                }
+            )
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
+        return when {
+            reply == BridgeReply.TimedOut -> editFailure("Update character", "no answer in time")
+            answer == null -> editFailure("Update character", "refused by the session lease")
+            !answer.ok -> editFailure("Update character", "SillyTavern said ${answer.error ?: "failed"}")
+            answer.avatar != characterId -> editFailure("Update character", "wrong or empty avatar key")
+            else -> {
+                client.requestCharacters(fromServer = false)
+                Result.success(Unit)
+            }
+        }
+    }
+
+    private fun <T> editFailure(action: String, reason: String): Result<T> {
+        Log.w(TAG, "$action failed: $reason")
+        return Result.failure(EditCharacterException(reason))
+    }
+
     private fun BridgeMessage.isCharacterResult(requestId: String) =
         this is BridgeMessage.CharacterResult && this.requestId == requestId
 
@@ -232,5 +307,11 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /** After a create timed out: how long the re-read of the list from the server may take. */
         const val CREATE_RECHECK_TIMEOUT_MS = 5_000L
+
+        /** Edit character's fresh read of the card, including the wait for the page. */
+        const val LOAD_CHARACTER_TIMEOUT_MS = 10_000L
+
+        /** Like create: `/char-update` uploads a new picture as a second request. */
+        const val UPDATE_CHARACTER_TIMEOUT_MS = 20_000L
     }
 }

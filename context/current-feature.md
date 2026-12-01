@@ -1,37 +1,25 @@
 # Current Feature
 
-Fix: Settings groups and status icons — `0.1.28` (branch `fix/settings-groups-status-icons`)
+1.10b Edit a character (simple) — `0.1.29` (branch `feature/edit-character`)
 
 ## Status
 
-**Completed.** Merged into `dev`, branch `fix/settings-groups-status-icons` deleted. Spec: `context/specs/phase1-8b-settings-redesign-spec.md` (S1 updated, S15 added, decision 9). Requested by the user, 2026-11-30.
+**Completed.** All four slices done and reviewed; merged into `dev`, branch `feature/edit-character` deleted. Spec: `context/specs/phase1-10b-edit-character-spec.md`.
 
 ## Goal
 
-1. **Groups:** the Settings rows sit under three section headers, most-used first and the escape hatch last (like Android's own settings):
-    - **You:** Personas
-    - **Connection:** API connections, Server
-    - **SillyTavern:** Overwrite protection, Open full SillyTavern
-    - Headers: `labelLarge`, `onSurfaceVariant`, 16dp start padding, 16dp above (none above the first), 8dp below, marked as headings for TalkBack. No dividers, no cards. Never "Advanced". Footer unchanged
-2. **Status icons:** an optional trailing 20dp icon on `SettingsRow`, a different shape per kind so color is never the only signal:
-    - Ok: `check_circle`, new theme color `statusOk` (green, light and dark)
-    - Off: `do_not_disturb_on`, `onSurfaceVariant`
-    - Problem: `error`, `colorScheme.error`
-    - Overwrite protection: Installed / UpdateAvailable → Ok; Off on this phone → Off; NotInstalled / AppUpdateNeeded → Problem
-    - API connections: Connected → Ok; NotChecked / NotConnected → Off
-    - No icon while Checking / not reported; no icon on the other rows. Icon has no content description (the status line says it)
-    - Mapping in pure functions, unit tested
-3. **Docs:** spec S1 + new S15 + decision; `ui-guidelines.md` Common Patterns line
-4. **Tests:** unit tests for the mappings; `SettingsContentTest` headers in order, rows still open the right page; previews with Ok, Off and Problem, light and dark
-5. **Version:** `0.1.28` / `versionCode` 56
+Edit a character's picture, description and first message from Chat's ⋮ and a long-press on a Characters card. The name is shown, read-only. The 1.10 Create a character screen and ViewModel get an edit mode (names kept, user 2026-11-30). The card is read fresh with SillyTavern's `getOneCharacter`; Save sends only the changed fields through SillyTavern's own `/char-update`, so every other field stays as it is. `versionCode` 57.
 
-## Verify
+## Slices
 
-`./gradlew build`; emulator against the test install: headers and order; protection on → green check, turned off → grey; API connected → green, disconnected in full SillyTavern → grey, back → green; TalkBack headings and one item per row.
+1. **Verify and bridge:** settle the spec's (verify) items on the test install; `requestCharacterCard` and `updateCharacter` in `bridge.js` (names in `st-selectors.js`), the `characterCard` message, `BridgeClient` calls; parser and `BridgeScriptTest` tests. Version bump
+2. **Data and domain:** `CharacterRepository` load (10 s) and update (20 s), only changed fields, one failure type, Characters refresh after success; repository tests
+3. **Screen and entry points:** edit mode in `CreateCharacterViewModel` / `CreateCharacterScreen` (loading, load error with Retry, read-only name, first-message line, Save and Back rules), route `character/edit/{characterId}`, Chat ⋮ and the Characters long-press menu; ViewModel and Compose tests, previews
+4. **Device pass and docs:** the spec's Verify on Device list on the emulator against the test install; the server-off check only with the user's OK, otherwise unverified and on the 1.0.0 end-to-end list; the upload watch's 25 s cap; editing the character whose chat is open (nothing opens or flashes in clean mode, the chat isn't reloaded); ui-guidelines, project-schema, history
 
 ## History
 
-- **Fix: Settings groups and status icons (`0.1.28`):** the Settings rows sit under three headers (You; Connection; SillyTavern), most-used first and Open full SillyTavern last; headers are TalkBack headings, no dividers. Overwrite protection and API connections get a trailing 20dp status icon, a different shape per kind: Ok (green check, new theme extended color `statusOk`), Off (grey bar), Problem (red exclamation)
-- Decisions: grey for off on purpose and not connected, red only for something to fix; an update available still counts as Ok; no icon until the status is known; the mapping is pure functions (`protectionIcon`, `apiIcon`); header word "SillyTavern", never "Advanced"
-- Gotcha: Turn off protection is only offered on a parked page in an error state; on the test install, emptying the lease file (backed up first) reaches the "damaged" park
-- Not verified on a device: the Problem icon (unit tests and previews cover it), TalkBack's spoken output; `SettingsContentTest` runs before release
+- **1.10b Edit a character (`0.1.29`, `versionCode` 57):** the Create a character screen gets an edit mode (route `character/edit/{characterId}`), opened from Chat's ⋮ (enabled while a reply generates) and a long-press sheet on Characters cards ("Character options"). The card is read fresh with SillyTavern's `getOneCharacter` (10 s, Retry; fields hidden until it arrives); Save sends only fields that differ exactly as typed through `/char-update`, which merges on the server; the name is read-only
+- Decisions: a failed picture upload only toasts while `/char-update` returns the key, so the bridge watches that call's `edit-avatar` answer passively (2 xx within 2 s, self-disarms at 25 s) and fails the save otherwise; the same gap in Create is a later item. An emptied Description or First message is saved as empty (source), so no UI block. The edit route pops only while resumed. New coding standard: comments say what code does, no spec IDs or phase tags
+- Known look: SillyTavern's success toast shows over the chat after saving from Chat's ⋮ (left as is; app-wide toast handling later)
+- Not verified: the server-off load (on the 1.0.0 end-to-end list), the new picture in the Chats list, TalkBack's speech, the Pixel 8

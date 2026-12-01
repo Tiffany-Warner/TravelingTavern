@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -273,6 +274,41 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"characterResult","ok":true,"avatar":"Ash.png"}"""))
         assertNull(parse("""{"v":1,"type":"characterResult","requestId":"ch4"}"""))
         assertNull(parse("""{"v":1,"type":"characterResult","requestId":"ch5","ok":"yes"}"""))
+    }
+
+    @Test
+    fun `character cards, ok and failed`() {
+        assertEquals(
+            BridgeMessage.CharacterCard(
+                requestId = "cc1", ok = true, name = "Ash", description = "Says \"hi\"\n{{char}}", firstMessage = ""
+            ),
+            parse(
+                """{"v":1,"type":"characterCard","requestId":"cc1","ok":true,"name":"Ash",""" +
+                    """"description":"Says \"hi\"\n{{char}}","firstMessage":""}"""
+            )
+        )
+        assertEquals(
+            BridgeMessage.CharacterCard(requestId = "cc2", ok = false, error = "notFound"),
+            parse("""{"v":1,"type":"characterCard","requestId":"cc2","ok":false,"error":"notFound"}""")
+        )
+    }
+
+    @Test
+    fun `character cards ignore unknown fields, allow missing text and drop missing required ones`() {
+        assertEquals(
+            BridgeMessage.CharacterCard(requestId = "cc3", ok = true, name = "Ash"),
+            parse("""{"v":1,"type":"characterCard","requestId":"cc3","ok":true,"name":"Ash","personality":"x"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"characterCard","ok":true,"name":"Ash"}"""))
+        assertNull(parse("""{"v":1,"type":"characterCard","requestId":"cc4"}"""))
+        assertNull(parse("""{"v":1,"type":"characterCard","requestId":"cc5","ok":true,"name":42}"""))
+    }
+
+    @Test
+    fun `a character card's toString never shows its text`() {
+        val text = BridgeMessage.CharacterCard("cc6", true, "Ash", "secret words", "more words").toString()
+
+        assertFalse(text, "Ash" in text || "secret" in text || "more" in text)
     }
 
     @Test

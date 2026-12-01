@@ -4,12 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -40,7 +43,8 @@ class CharactersContentTest {
         onCharacterClick: (String) -> Unit = {},
         onCreateCharacter: () -> Unit = {},
         onOpenAdvanced: () -> Unit = {},
-        onRetry: () -> Unit = {}
+        onRetry: () -> Unit = {},
+        onEditCharacter: (String) -> Unit = {}
     ) {
         composeRule.setContent {
             var query by remember { mutableStateOf(initialQuery) }
@@ -56,7 +60,8 @@ class CharactersContentTest {
                     onCreateCharacter = onCreateCharacter,
                     onOpenAdvanced = onOpenAdvanced,
                     onRetry = onRetry,
-                    onOpenServerSettings = {}
+                    onOpenServerSettings = {},
+                    onEditCharacter = onEditCharacter
                 )
             }
         }
@@ -119,5 +124,50 @@ class CharactersContentTest {
 
         composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
         assertEquals(true, retried)
+    }
+
+    // Long-press options: Edit character
+
+    @Test
+    fun longPressOpensOptions_andEditCallsBackWithThatCharacter() {
+        var opened: String? = null
+        var edited: String? = null
+        show(
+            CharactersUiState.Success(listOf(character("Bob"), character("Seraphina")), ""),
+            onCharacterClick = { opened = it },
+            onEditCharacter = { edited = it }
+        )
+
+        composeRule.onNodeWithText("Seraphina").performTouchInput { longClick() }
+        composeRule.onNodeWithText(string(R.string.edit_character_menu)).performClick()
+
+        assertEquals("Seraphina.png", edited)
+        assertEquals(null, opened)
+        composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tapStillOpensTheChat_withoutTheOptions() {
+        var opened: String? = null
+        var edited: String? = null
+        show(
+            CharactersUiState.Success(listOf(character("Bob")), ""),
+            onCharacterClick = { opened = it },
+            onEditCharacter = { edited = it }
+        )
+
+        composeRule.onNodeWithText("Bob").performClick()
+
+        assertEquals("Bob.png", opened)
+        assertEquals(null, edited)
+        composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertDoesNotExist()
+    }
+
+    @Test
+    fun cardAnnouncesItsLongPressAsCharacterOptions() {
+        show(CharactersUiState.Success(listOf(character("Bob")), ""))
+
+        val action = composeRule.onNodeWithText("Bob").fetchSemanticsNode().config[SemanticsActions.OnLongClick]
+        assertEquals(string(R.string.characters_options_label), action.label)
     }
 }

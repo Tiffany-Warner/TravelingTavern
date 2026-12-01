@@ -31,6 +31,7 @@ import androidx.core.util.Consumer
 import androidx.activity.ComponentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -260,6 +261,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             CharactersScreen(
                 onOpenChat = { characterId -> openChat(characterId, null) },
                 onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
+                onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
                 onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
                 onOpenServerSettings = onOpenServerSettings
             )
@@ -313,7 +315,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
-            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) }
+            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+            onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) }
         )
     }
     // Not covering either: below its top bar, Advanced shows the full page (clean mode off).
@@ -335,6 +338,15 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onClose = { navController.popBackStack() },
             onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) }
         )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.EditCharacter.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) {
+        // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
+        // Pops only while this entry is resumed: a second Close (Back tapped twice, or a save
+        // finishing after Back) must not also close the Chat underneath.
+        CreateCharacterScreen(onClose = dropUnlessResumed { navController.popBackStack() }, onCreated = {})
     }
     lorebookDestinations(navController)
     personaDestinations(navController)

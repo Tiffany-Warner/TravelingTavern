@@ -38,6 +38,18 @@ object Routes {
         const val CREATE_CHARACTER = "character/new"
 
         /**
+         * Edit a character, from Chat's ⋮ and a Characters card's long-press: the same
+         * screen as [CREATE_CHARACTER], in edit mode. Only the ID travels; the screen reads the card.
+         * Avatar file names contain spaces, so it is URL-encoded.
+         */
+        object EditCharacter {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "character/edit/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "character/edit/${Uri.encode(characterId)}"
+        }
+
+        /**
          * One character's chat; [ARG_CHAT_FILE] (SillyTavern's chat file name without `.jsonl`)
          * is optional — without it SillyTavern's current chat for the character opens.
          */

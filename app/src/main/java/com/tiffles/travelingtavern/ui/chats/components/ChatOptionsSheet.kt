@@ -1,29 +1,19 @@
 package com.tiffles.travelingtavern.ui.chats.components
 
 import android.content.res.Configuration
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,6 +21,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.RecentChat
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.SheetOptionRow
 import com.tiffles.travelingtavern.ui.components.label
 import com.tiffles.travelingtavern.ui.components.relativeTime
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -65,14 +56,14 @@ fun ChatOptionsContent(
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         ChatHeader(chat = chat, now = now, zone = zone)
-        OptionRow(
+        SheetOptionRow(
             iconRes = R.drawable.ic_visibility_off,
             label = stringResource(R.string.chats_option_hide),
             color = MaterialTheme.colorScheme.onSurface,
             enabled = true,
             onClick = onHide
         )
-        OptionRow(
+        SheetOptionRow(
             iconRes = R.drawable.ic_delete,
             label = stringResource(R.string.chats_option_delete),
             color = MaterialTheme.colorScheme.error,
@@ -107,26 +98,6 @@ private fun ChatHeader(chat: RecentChat, now: Instant, zone: ZoneId) {
         }
     }
 }
-
-@Composable
-private fun OptionRow(@DrawableRes iconRes: Int, label: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 8.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(painter = painterResource(iconRes), contentDescription = null, tint = color)
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, color = color)
-    }
-}
-
-private const val DISABLED_ALPHA = 0.38f
 
 private val previewNow: Instant = Instant.parse("2026-11-19T18:00:00Z")
 

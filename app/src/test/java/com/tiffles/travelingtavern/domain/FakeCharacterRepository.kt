@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.CharacterCard
+import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
@@ -8,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
@@ -65,6 +68,32 @@ class FakeCharacterRepository : CharacterRepository {
         createdCharacters += character
         createGate?.await()
         return createdAvatar?.let { Result.success(it) } ?: Result.failure(CreateCharacterException(createFailure))
+    }
+
+    val loadedCards = mutableListOf<String>()
+
+    /** The card [loadCharacterCard] answers with, or null to fail. */
+    var card: CharacterCard? = CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
+
+    /** When set, [loadCharacterCard] suspends until it completes. */
+    var loadGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+        loadedCards += characterId
+        loadGate?.await()
+        return card?.let { Result.success(it) } ?: Result.failure(EditCharacterException("failed"))
+    }
+
+    val updates = mutableListOf<Pair<String, CharacterChanges>>()
+    var updateSucceeds = true
+
+    /** When set, [updateCharacter] suspends until it completes. */
+    var updateGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit> {
+        updates += characterId to changes
+        updateGate?.await()
+        return if (updateSucceeds) Result.success(Unit) else Result.failure(EditCharacterException("failed"))
     }
 
     override fun retry() {

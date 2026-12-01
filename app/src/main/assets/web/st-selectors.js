@@ -56,6 +56,12 @@
             /** Re-reads the character list from the server (/api/characters/all). */
             getCharacters: 'getCharacters',
             getRequestHeaders: 'getRequestHeaders',
+            /**
+             * (avatar) re-reads one card from the server and replaces its entry in `characters`.
+             * Returns nothing and fails silently (verified live on 1.19.1): the entry not
+             * being replaced is the only sign of a failed read.
+             */
+            getOneCharacter: 'getOneCharacter',
             getTokenCountAsync: 'getTokenCountAsync',
             saveSettingsDebounced: 'saveSettingsDebounced',
             /** The open chat's file name, without `.jsonl` (`characters[this_chid].chat`). */
@@ -78,6 +84,8 @@
             lastChatAt: 'date_last_chat',
             /** The card file's ctimeMs: changes whenever the card or its picture is written. */
             changedAt: 'date_added',
+            description: 'description',
+            firstMessage: 'first_mes',
         }),
         message: Object.freeze({
             isUser: 'is_user',
@@ -319,6 +327,34 @@
                 /** 'false': the new character isn't selected. */
                 select: 'select',
             }),
+        }),
+
+        /**
+         * Edit a character: SillyTavern's own `/char-update` callback, called directly like
+         * `/char-create`. It merges only the given fields into the card on the server
+         * (`/api/characters/merge-attributes`), then uploads the picture, re-reads the card and
+         * emits CHARACTER_EDITED. Returns the avatar key, or '' on failure. `char` finds the open
+         * character by name or key first, then any character by key. Verified on 1.19.1 (source and
+         * the live test install); see `phase1-10b-edit-character-spec.md` → Notes.
+         */
+        characterUpdate: Object.freeze({
+            parser: 'SlashCommandParser',
+            command: 'char-update',
+            args: Object.freeze({
+                char: 'char',
+                description: 'description',
+                firstMessage: 'firstMessage',
+                /** A `data:image/…` URL (resolveAvatarData). */
+                avatar: 'avatar',
+                /** 'false': no crop popup in the hidden page. */
+                avatarPromptResize: 'avatarPromptResize',
+            }),
+            /**
+             * The picture upload `/char-update` makes after the merge. A failed upload only
+             * toasts and the command still returns the key, so the bridge watches this request's
+             * resource entry (`responseStatus`) instead.
+             */
+            avatarUploadPath: '/api/characters/edit-avatar',
         }),
 
         /**

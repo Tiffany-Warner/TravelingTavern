@@ -98,6 +98,7 @@
 - No unused imports/vars; no unexplained commented-out code
 - Functions ≲40 lines; extract well-named helpers freely
 - Self-documenting; KDoc for public APIs and non-obvious logic
+- KDoc and comments say what the code does. No spec decision numbers, requirement IDs (EC…) or phase tags (1.10b); name a document only when it's critical to understanding what the code does or uses (e.g. a SillyTavern behavior verified in a spec's Notes)
 
 ## License
 - This repo is AGPL-3.0-only (matches SillyTavern and the extension). No per-file license headers

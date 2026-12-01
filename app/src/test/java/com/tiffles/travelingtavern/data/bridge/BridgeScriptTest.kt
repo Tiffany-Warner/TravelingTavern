@@ -187,6 +187,55 @@ class BridgeScriptTest {
     }
 
     @Test
+    fun `updateCharacter carries quotes, backslashes, newlines, macros and emoji unchanged`() {
+        val description = "She said \"hi\" | {{char}} \\ back\nline two sep 🐉"
+        val firstMessage = "Hi {{user}} | \"q\"\r\n😀"
+        val script = BridgeScript.call(
+            "updateCharacter",
+            JsonPrimitive("u1"),
+            JsonPrimitive("Ash \"1\".png"),
+            CharacterChangesInput(description = description, firstMessage = firstMessage).toJson()
+        )
+        val arguments = Json.parseToJsonElement(
+            "[" + script.removePrefix("window.__ttBridge && window.__ttBridge.updateCharacter(").removeSuffix(");") + "]"
+        ).jsonArray
+
+        assertFalse("line break left in: $script", listOf('\n', '\r', ' ', ' ').any { it in script })
+        assertEquals("u1", arguments[0].jsonPrimitive.content)
+        assertEquals("Ash \"1\".png", arguments[1].jsonPrimitive.content)
+        val fields = arguments[2].jsonObject
+        assertEquals(setOf("description", "firstMessage"), fields.keys)
+        assertEquals(description, fields.getValue("description").jsonPrimitive.content)
+        assertEquals(firstMessage, fields.getValue("firstMessage").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `character changes send only the changed fields and never a name`() {
+        assertEquals(setOf("picture"), CharacterChangesInput(picture = "data:image/jpeg;base64,AA==").toJson().keys)
+        assertEquals(setOf("firstMessage"), CharacterChangesInput(firstMessage = "").toJson().keys)
+        assertEquals(
+            setOf("description", "firstMessage", "picture"),
+            CharacterChangesInput("d", "f", "data:image/jpeg;base64,AA==").toJson().keys
+        )
+        assertEquals(emptySet<String>(), CharacterChangesInput().toJson().keys)
+    }
+
+    @Test
+    fun `CharacterChangesInput never shows the text or the picture in toString`() {
+        val text = CharacterChangesInput("secret words", "more words", "data:image/jpeg;base64,AA==").toString()
+
+        assertFalse(text, "secret" in text || "more" in text || "base64" in text)
+    }
+
+    @Test
+    fun `requestCharacterCard passes the request and character ids`() {
+        assertEquals(
+            "window.__ttBridge && window.__ttBridge.requestCharacterCard(\"c1\",\"Ash.png\");",
+            BridgeScript.call("requestCharacterCard", JsonPrimitive("c1"), JsonPrimitive("Ash.png"))
+        )
+    }
+
+    @Test
     fun `select persona passes its id and the lock flag`() {
         assertEquals(
             "window.__ttBridge && window.__ttBridge.selectPersona(\"pe1\",\"1-Mira.png\",true);",

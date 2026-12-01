@@ -97,6 +97,7 @@ data class ChatActions(
     val onSheetDismissed: () -> Unit = {},
     val onStartNewChat: () -> Unit = {},
     val onRestartChat: () -> Unit = {},
+    val onEditCharacter: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onConfirmationDismissed: () -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
@@ -115,6 +116,7 @@ fun ChatScreen(
     onInputBarHeightChange: (Dp) -> Unit,
     onOpenPersonas: () -> Unit,
     onOpenApiConnections: () -> Unit,
+    onEditCharacter: (characterId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
@@ -139,6 +141,7 @@ fun ChatScreen(
             onSheetDismissed = viewModel::onSheetDismissed,
             onStartNewChat = viewModel::onStartNewChat,
             onRestartChat = viewModel::onRestartChat,
+            onEditCharacter = { onEditCharacter(viewModel.characterId) },
             onConfirm = viewModel::onConfirm,
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
             onInputBarHeightChange = onInputBarHeightChange,
@@ -245,7 +248,8 @@ fun ChatContent(
                 menuEnabled = ready?.menuEnabled == true,
                 onBack = actions.onBack,
                 onStartNewChat = actions.onStartNewChat,
-                onRestartChat = actions.onRestartChat
+                onRestartChat = actions.onRestartChat,
+                onEditCharacter = actions.onEditCharacter
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
@@ -364,7 +368,8 @@ private fun ChatTopBar(
     menuEnabled: Boolean,
     onBack: () -> Unit,
     onStartNewChat: () -> Unit,
-    onRestartChat: () -> Unit
+    onRestartChat: () -> Unit,
+    onEditCharacter: () -> Unit
 ) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
@@ -374,7 +379,15 @@ private fun ChatTopBar(
             }
         },
         title = { if (character != null) ChatTitle(character) },
-        actions = { ChatMenu(enabled = menuEnabled, onStartNewChat = onStartNewChat, onRestartChat = onRestartChat) }
+        actions = {
+            ChatMenu(
+                enabled = menuEnabled,
+                editEnabled = character != null,
+                onStartNewChat = onStartNewChat,
+                onRestartChat = onRestartChat,
+                onEditCharacter = onEditCharacter
+            )
+        }
     )
 }
 
@@ -391,9 +404,18 @@ private fun ChatTitle(character: CharacterSummary) {
     }
 }
 
-/** ⋮ with SillyTavern's Start new chat and Restart chat; both wait while a reply generates. */
+/**
+ * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, and
+ * Edit character, which doesn't: only its Save waits.
+ */
 @Composable
-private fun ChatMenu(enabled: Boolean, onStartNewChat: () -> Unit, onRestartChat: () -> Unit) {
+private fun ChatMenu(
+    enabled: Boolean,
+    editEnabled: Boolean,
+    onStartNewChat: () -> Unit,
+    onRestartChat: () -> Unit,
+    onEditCharacter: () -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -414,6 +436,14 @@ private fun ChatMenu(enabled: Boolean, onStartNewChat: () -> Unit, onRestartChat
                 onClick = {
                     expanded = false
                     onRestartChat()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.edit_character_menu)) },
+                enabled = editEnabled,
+                onClick = {
+                    expanded = false
+                    onEditCharacter()
                 }
             )
         }
