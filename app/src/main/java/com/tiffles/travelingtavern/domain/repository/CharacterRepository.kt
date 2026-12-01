@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.CharacterCard
+import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.ChatActivity
 import com.tiffles.travelingtavern.domain.model.ChatRef
@@ -41,6 +43,21 @@ interface CharacterRepository {
      */
     suspend fun createCharacter(character: NewCharacter): Result<String>
 
+    /**
+     * Reads [characterId]'s card fresh from the server with SillyTavern's own code (so a change
+     * made on the desktop shows). Fails with an [EditCharacterException] when it isn't known, the
+     * read failed, the session lease refused it or no answer came in time.
+     */
+    suspend fun loadCharacterCard(characterId: String): Result<CharacterCard>
+
+    /**
+     * Saves [changes] to [characterId] with SillyTavern's own update code, which merges them into
+     * the card on the server (every other field stays as it is), then refreshes the list from the
+     * page. Any failure (unreadable picture, SillyTavern error, refused, no answer in time) is
+     * one [EditCharacterException]: saving the same changes again is harmless.
+     */
+    suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit>
+
     /** Reloads the SillyTavern page after an error. */
     fun retry()
 
@@ -78,3 +95,6 @@ enum class CreateCharacterFailure {
 }
 
 class CreateCharacterException(val failure: CreateCharacterFailure) : Exception(failure.name)
+
+/** Loading or saving a character's card for Edit character failed; [message] is for the log only. */
+class EditCharacterException(message: String) : Exception(message)
