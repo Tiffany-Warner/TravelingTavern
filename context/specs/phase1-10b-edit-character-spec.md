@@ -44,7 +44,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ### Name
 
-- **EC21** **No renaming in 1.10b** (user, 2026-11-30: too complex for now; later). In edit mode the name field is shown, read-only, with the current name; `characterCard` still carries it. The bridge never sends `name` to `/char-update`. Renaming stays in SillyTavern itself (Settings → Open full SillyTavern, or the desktop)
+- **EC21** **No renaming in 1.10b** (user, 2026-11-30: too complex for now; later). In edit mode the name field shows the current name **disabled** (`enabled = false`: Material's disabled colors, not focusable, no cursor or selection), with the supporting text "Names can't be changed yet." (0.1.31, user, 2026-11-30: read-only alone looked like a normal field and read as a bug); `characterCard` still carries it. The bridge never sends `name` to `/char-update`. Renaming stays in SillyTavern itself (Settings → Open full SillyTavern, or the desktop)
 
 ### Out of scope
 
@@ -63,7 +63,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - `characterCard` parsing (ok, failed, missing fields, unknown fields)
 - `BridgeScriptTest`: `updateCharacter` arguments with quotes, backslashes, newlines, `{{char}}`, emoji
 
-**Compose UI** (`CreateCharacterContent` in edit mode): loading, load error with Retry, filled fields, name read-only, Save disabled until a change, "Discard changes?" dialog, Edit character title.
+**Compose UI** (`CreateCharacterContent` in edit mode): loading, load error with Retry, filled fields, name disabled with "Names can't be changed yet." (Create's stays enabled), Save disabled until a change, "Discard changes?" dialog, Edit character title.
 
 ## Verify on Device
 
@@ -72,7 +72,7 @@ On the **test install** only (throwaway characters):
 - Edit each field alone and all three together; the desktop shows the same after a reload, and fields the app doesn't edit (personality, scenario, tags, a lorebook link) are unchanged
 - Change a field on the desktop, then open Edit in the app: the new value shows (fresh read)
 - New picture: shows in Characters, Chats and Chat's top bar without a pull to refresh; 2:3 shape
-- Name field is read-only in edit mode and shows the current name
+- Name field is disabled in edit mode (greyed in light and dark, can't be tapped into, text still readable), shows the current name and "Names can't be changed yet."
 - Edit the open character from Chat's ⋮; back in the chat, the top bar shows the change and the chat didn't reload
 - Save disabled while a reply generates; parked → refused with the scrim; Back under the scrim works
 - Load with the server off (Tailscale off): the error with Retry within 10 s, Back works (only with the user's OK to stop the server; otherwise unverified and on the 1.0.0 end-to-end list)
@@ -91,6 +91,7 @@ On the **test install** only (throwaway characters):
 6. **Edit mode is the route's character ID** (`SavedStateHandle`); no ID is create mode. While the card loads or after a failed load, the Save bar isn't shown (only the spinner or the error with Retry). The current picture comes from the Characters list (`portraitUrl`, `tt_v`), shown until a new one is picked
 7. **Leaving mid-save just leaves** (user, 2026-11-30, slice 3): no "are you sure"; the save goes on in the page (a merge, harmless), and the screen's own wait ends with it
 8. **The edit route pops only while it is resumed** (`dropUnlessResumed`, slice 3 reviewer): Back tapped twice, or a save finishing after Back, sends a second Close during the exit animation, and a second pop would also close the Chat underneath
+9. **The name is shown disabled, not only read-only** (user, 2026-11-30, 0.1.31): a read-only field could still be focused and selected and looked editable. `enabled = false` in edit mode, with the supporting text "Names can't be changed yet."; Create's name field is unchanged, and while saving the other fields stay read-only as before
 
 ## Notes
 

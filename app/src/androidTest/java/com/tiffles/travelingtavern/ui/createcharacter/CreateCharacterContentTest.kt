@@ -67,6 +67,14 @@ class CreateCharacterContentTest {
     }
 
     @Test
+    fun createName_isEnabled_withoutTheEditHint() {
+        show(CreateCharacterUiState())
+
+        composeRule.onNodeWithText(string(R.string.create_character_name)).assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.edit_character_name_locked)).assertDoesNotExist()
+    }
+
+    @Test
     fun typingANameReportsTheForm() {
         show(CreateCharacterUiState())
 
@@ -194,13 +202,11 @@ class CreateCharacterContentTest {
     }
 
     @Test
-    fun editName_isReadOnly() {
+    fun editName_isDisabled_andSaysWhy() {
         show(editing())
 
-        composeRule.onNodeWithText("Seraphina").assertIsDisplayed()
-        // A read-only field may not offer text input at all; either way nothing is reported.
-        runCatching { composeRule.onNodeWithText("Seraphina").performTextInput("X") }
-        assertEquals(null, lastForm)
+        composeRule.onNodeWithText("Seraphina").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.edit_character_name_locked)).assertIsDisplayed()
     }
 
     @Test
