@@ -222,6 +222,7 @@ Not in 1.0.0 and not tied to a phase yet:
 - **Import a character** (card file or URL) from the Characters +
 - **Texting style** (deferred 2026-11-29, very low priority): a character can already be set up for dialogue only, so it may not be needed (`context/specs/phase2-texting-style-spec.md`)
 - **Clean up unused lorebook photos:** deleting a lorebook outside the app's Lorebooks screen (desktop or full SillyTavern) leaves its photo in `user/images/tt-lorebooks` (1.6d known limit). Remove photos no lorebook stores any more, from the app
+- **Re-read on fresh ready for persona editor, Edit character, API models:** like the lorebook entry editor (1.6d), read again when a fresh page reports ready, only while the screen shows its load error (never while editing). A load that failed while the page was parked then recovers after Use here without Retry (1.6b spec Notes → Detail Retry after Use here)
 - **Release on server switch:** switching servers in the app doesn't write a lease release on the old server, so the new server's page parks with Use here (not stuck). Release the old server's lease on a switch (0.1.34 known limit)
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 

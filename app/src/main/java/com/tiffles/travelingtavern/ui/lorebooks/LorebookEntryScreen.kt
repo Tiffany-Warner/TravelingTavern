@@ -145,7 +145,7 @@ fun LorebookEntryContent(
                     modifier = Modifier.padding(16.dp)
                 )
                 LorebookEntryUiState.LoadFailed -> EmptyState(
-                    message = stringResource(R.string.lorebook_load_failed),
+                    message = stringResource(R.string.entry_load_failed),
                     actionLabel = stringResource(R.string.lorebook_retry),
                     onAction = onRetry
                 )

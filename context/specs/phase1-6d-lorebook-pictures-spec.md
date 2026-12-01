@@ -55,13 +55,14 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ## First cut
 
-One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7):
+One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7) and a fourth for the same gap in the entry editor (Q8):
 
 | Slice | Contains | Why |
 |---|---|---|
 | 1 | Character pictures: LP1, LP2 (character kind), LP4, LP5 without Choose photo, LP7, LP8, LP10, LP11, LP14–LP18 | Nothing uploaded or deleted on the server; one small field in the lorebook file |
 | 2 | Photos: LP3, LP6, LP9, LP13 and Choose photo | Adds the upload, file deletes and the photo picker |
 | 3 | Lorebook detail Retry fix: read again on each fresh page ready; Retry waits for the new page (15 s bound). Findings in the 1.6b spec's Notes ("Detail Retry after Use here") | The detail screen stayed on "Couldn't load this lorebook." after Use here; it touches the same screen, so it ships before the merge |
+| 4 | Lorebook entry editor: read again on a fresh page ready, only while it shows its load error (never while editing). Findings in the 1.6b spec's Notes | Same gap as slice 3 on the next screen down; a load that failed while parked now recovers after Use here |
 
 ## Options for where the picture lives
 
@@ -100,6 +101,11 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 - **Known limit:** deleting a lorebook outside the app's Lorebooks screen (desktop or full SillyTavern) leaves its photo in `user/images/tt-lorebooks`. Cleaning up unused lorebook photos is a later item (`project-schema.md` → Later)
 - Bound: 30 s for a photo (an upload plus the four round trips). Deleting a lorebook reads its picture first, deletes it with SillyTavern's own code as before, then its photo
 
+### Slice 4 (entry editor re-read)
+
+- The load error now says "Couldn't load this entry." (it said "lorebook")
+- **Known limit:** if the page becomes ready while an entry read is still running and that read fails, the editor waits for Retry
+
 ## Decisions
 
 | # | Question | Decision |
@@ -111,6 +117,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 5 | One version or two (First cut)? | One version `0.1.36`, built in two slices (character pictures, then photos) with a stop-point between |
 | 6 | How is a character picture cropped to 4:3? | From the top (top-center): a center crop of a 2:3 portrait cut through the face on the test install. Photos stay center-cropped (user, 2026-12-01) |
 | 7 | The lorebook detail Retry bug (Retry never recovered after Use here): separate branch or here? | Here, as slice 3 of this branch and version `0.1.36`, before the merge (user, 2026-12-01) |
+| 8 | The other screens with the same gap (slice 3's survey)? | The entry editor here, as slice 4, same `0.1.36`; the persona editor, Edit character and API models go to `project-schema.md` → Later (user, 2026-12-01) |
 
 ## Device pass
 

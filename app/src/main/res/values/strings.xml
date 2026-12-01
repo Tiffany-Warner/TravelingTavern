@@ -229,6 +229,7 @@
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_not_found">This entry no longer exists.</string>
+    <string name="entry_load_failed">Couldn\'t load this entry.</string>
     <string name="entry_more_settings">Position, order, depth and other settings stay as they are. Change them in full SillyTavern.</string>
 
     <string name="personas_title">Personas</string>
