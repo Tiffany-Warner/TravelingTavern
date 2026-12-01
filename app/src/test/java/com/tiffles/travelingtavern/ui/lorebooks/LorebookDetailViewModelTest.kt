@@ -89,6 +89,121 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
+    fun `Retry reads only once the reloaded page is ready, showing Loading meanwhile`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
+        lorebooks.failure = null
+        val readsBefore = lorebooks.entriesCalls
+        lorebooks.reloadGate = CompletableDeferred()
+
+        vm.retry()
+        assertEquals(1, lorebooks.reloadPageCalls)
+        assertEquals(LorebookDetailUiState.Loading, vm.uiState.value)
+        assertEquals("nothing sent to the page being replaced", readsBefore, lorebooks.entriesCalls)
+
+        lorebooks.reloadGate!!.complete(true)
+        assertEquals(readsBefore + 1, lorebooks.entriesCalls)
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
+    fun `Retry with no ready page within the bound fails again, and can be tapped again`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        lorebooks.failure = null
+        val readsBefore = lorebooks.entriesCalls
+        lorebooks.reloadGate = CompletableDeferred(false)
+
+        vm.retry()
+
+        assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
+        assertEquals(readsBefore, lorebooks.entriesCalls)
+
+        lorebooks.reloadGate = null
+        vm.retry()
+        assertEquals(2, lorebooks.reloadPageCalls)
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
+    fun `a second Retry while one waits is ignored`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        lorebooks.reloadGate = CompletableDeferred()
+
+        vm.retry()
+        vm.retry()
+
+        assertEquals(1, lorebooks.reloadPageCalls)
+    }
+
+    @Test
+    fun `a fresh page re-reads, keeping the loaded entries until the answer`() = runTest {
+        val vm = collected(viewModel())
+        assertEquals(2, vm.success.entries.size)
+        lorebooks.entriesByName["Eldoria"] = listOf(entry(0), entry(1), entry(2))
+        lorebooks.entriesGate = CompletableDeferred()
+
+        lorebooks.pageReady.emit(Unit)
+        assertEquals("old entries stay on screen", 2, vm.success.entries.size)
+
+        lorebooks.entriesGate!!.complete(Unit)
+        assertEquals(3, vm.success.entries.size)
+    }
+
+    @Test
+    fun `a fresh page after a failure recovers by itself`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
+        lorebooks.failure = null
+
+        lorebooks.pageReady.emit(Unit)
+
+        assertEquals(2, vm.success.entries.size)
+        assertEquals(0, lorebooks.reloadPageCalls)
+    }
+
+    @Test
+    fun `a fresh page whose re-read fails keeps the loaded entries`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.failure = LorebookFailure.Failed
+
+        lorebooks.pageReady.emit(Unit)
+
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
+    fun `a fresh page that no longer has the lorebook shows NotFound`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.entriesByName.clear()
+
+        lorebooks.pageReady.emit(Unit)
+
+        assertEquals(LorebookDetailUiState.NotFound, vm.uiState.value)
+    }
+
+    @Test
+    fun `a newer read replaces one still running`() = runTest {
+        val vm = collected(viewModel())
+        val first = CompletableDeferred<Unit>()
+        lorebooks.entriesGate = first
+        lorebooks.pageReady.emit(Unit)
+        val second = CompletableDeferred<Unit>()
+        lorebooks.entriesGate = second
+        lorebooks.pageReady.emit(Unit)
+        lorebooks.entriesByName["Eldoria"] = listOf(entry(0), entry(1), entry(2))
+
+        first.complete(Unit)
+        assertEquals("the replaced read shows nothing", 2, vm.success.entries.size)
+
+        second.complete(Unit)
+        assertEquals(3, vm.success.entries.size)
+    }
+
+    @Test
     fun `the switch shows the new value at once and keeps it until SillyTavern confirms`() = runTest {
         val vm = collected(viewModel())
         lorebooks.actionGate = CompletableDeferred()

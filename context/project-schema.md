@@ -221,6 +221,7 @@ Not in 1.0.0 and not tied to a phase yet:
 - **Appearance** (Settings): theme choice and the "Use wallpaper colors" (dynamic color) toggle. Until then the app follows the system's light / dark setting with dynamic color off
 - **Import a character** (card file or URL) from the Characters +
 - **Texting style** (deferred 2026-11-29, very low priority): a character can already be set up for dialogue only, so it may not be needed (`context/specs/phase2-texting-style-spec.md`)
+- **Clean up unused lorebook photos:** deleting a lorebook outside the app's Lorebooks screen (desktop or full SillyTavern) leaves its photo in `user/images/tt-lorebooks` (1.6d known limit). Remove photos no lorebook stores any more, from the app
 - **Release on server switch:** switching servers in the app doesn't write a lease release on the old server, so the new server's page parks with Use here (not stuck). Release the old server's lease on a switch (0.1.34 known limit)
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 

@@ -49,6 +49,19 @@ interface LorebookRepository {
     /** Reloads the SillyTavern page after an error. */
     fun retry()
 
+    /**
+     * Emits each time a freshly loaded SillyTavern page reports it is ready (after a reload, Use
+     * here or a takeover). An event, never the current state: a page that is about to be replaced
+     * doesn't count.
+     */
+    val pageReady: Flow<Unit>
+
+    /**
+     * Reloads the SillyTavern page and waits for the new page to be ready, at most the page-ready
+     * bound. False if it wasn't ready in time (server unreachable, page parked or stuck).
+     */
+    suspend fun reloadPage(): Boolean
+
     /** The entries of [name], read fresh from the server, in SillyTavern's display order. */
     suspend fun entries(name: String): Result<List<LorebookEntry>>
 

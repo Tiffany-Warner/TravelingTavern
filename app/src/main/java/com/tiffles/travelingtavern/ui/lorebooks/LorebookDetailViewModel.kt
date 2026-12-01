@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.usecase.SetLorebookPhotoUseCase
 import com.tiffles.travelingtavern.domain.usecase.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -140,26 +141,56 @@ class LorebookDetailViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LorebookDetailUiState.Loading)
 
+    private var loadJob: Job? = null
+    private var retryJob: Job? = null
+
     init {
         reload()
         viewModelScope.launch {
             repository.entriesChanged.filter { it == name }.collect { reload() }
         }
+        // A fresh page (Use here, a takeover, Refresh, Retry) may hold newer entries, or be the
+        // first page that can answer at all. Loaded entries stay if only this re-read fails.
+        viewModelScope.launch {
+            repository.pageReady.collect { reload(keepLoadedOnFailure = true) }
+        }
     }
 
-    fun reload() {
-        viewModelScope.launch {
-            if (load.value !is EntriesLoad.Loaded) load.value = EntriesLoad.Loading
+    /**
+     * Reads the entries again. Loaded entries stay on screen until the answer comes; with
+     * [keepLoadedOnFailure] they also stay if the read fails (a lorebook that is gone still shows
+     * NotFound). A newer read replaces one still running.
+     */
+    fun reload(keepLoadedOnFailure: Boolean = false) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val shown = load.value
+            if (shown !is EntriesLoad.Loaded) load.value = EntriesLoad.Loading
             load.value = getEntries(name).fold(
                 onSuccess = { EntriesLoad.Loaded(it) },
-                onFailure = { EntriesLoad.Failed((it as? LorebookException)?.failure ?: LorebookFailure.Failed) }
+                onFailure = {
+                    val failure = (it as? LorebookException)?.failure ?: LorebookFailure.Failed
+                    if (keepLoadedOnFailure && shown is EntriesLoad.Loaded && failure != LorebookFailure.NotFound) shown
+                    else EntriesLoad.Failed(failure)
+                }
             )
         }
     }
 
+    /**
+     * Reloads the page and shows Loading; the entries are read when the new page reports ready
+     * (see init), never from the page being replaced. No ready page within the bound shows the
+     * failure again.
+     */
     fun retry() {
-        repository.retry()
-        reload()
+        if (retryJob?.isActive == true) return
+        loadJob?.cancel()
+        load.value = EntriesLoad.Loading
+        retryJob = viewModelScope.launch {
+            if (!repository.reloadPage() && load.value is EntriesLoad.Loading) {
+                load.value = EntriesLoad.Failed(LorebookFailure.Failed)
+            }
+        }
     }
 
     fun setGlobal(enabled: Boolean) {

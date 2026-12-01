@@ -16,6 +16,14 @@ class FakeLorebookRepository : LorebookRepository {
     override val lorebooks = MutableStateFlow<List<Lorebook>?>(null)
     override val pageState = MutableStateFlow<PageState>(PageState.Ready)
     override val entriesChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val pageReady = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** When set, entry reads suspend until it completes. */
+    var entriesGate: CompletableDeferred<Unit>? = null
+
+    /** When set, [reloadPage] suspends until it completes with whether the new page got ready. */
+    var reloadGate: CompletableDeferred<Boolean>? = null
+    var reloadPageCalls = 0
 
     /** Entries per lorebook; a missing name answers NotFound. */
     val entriesByName = mutableMapOf<String, List<LorebookEntry>>()
@@ -47,8 +55,17 @@ class FakeLorebookRepository : LorebookRepository {
         retryCalls++
     }
 
+    /** Like the real one: a page that got ready also emits [pageReady]. */
+    override suspend fun reloadPage(): Boolean {
+        reloadPageCalls++
+        val ready = reloadGate?.await() ?: true
+        if (ready) pageReady.emit(Unit)
+        return ready
+    }
+
     override suspend fun entries(name: String): Result<List<LorebookEntry>> {
         entriesCalls++
+        entriesGate?.await()
         failure?.let { return fail(it) }
         return entriesByName[name]?.let { Result.success(it) } ?: fail(LorebookFailure.NotFound)
     }

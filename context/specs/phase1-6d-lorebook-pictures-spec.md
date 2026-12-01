@@ -55,12 +55,13 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ## First cut
 
-One version, `0.1.36`, built in two slices with a stop-point between (Q5):
+One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7):
 
 | Slice | Contains | Why |
 |---|---|---|
 | 1 | Character pictures: LP1, LP2 (character kind), LP4, LP5 without Choose photo, LP7, LP8, LP10, LP11, LP14–LP18 | Nothing uploaded or deleted on the server; one small field in the lorebook file |
 | 2 | Photos: LP3, LP6, LP9, LP13 and Choose photo | Adds the upload, file deletes and the photo picker |
+| 3 | Lorebook detail Retry fix: read again on each fresh page ready; Retry waits for the new page (15 s bound). Findings in the 1.6b spec's Notes ("Detail Retry after Use here") | The detail screen stayed on "Couldn't load this lorebook." after Use here; it touches the same screen, so it ships before the merge |
 
 ## Options for where the picture lives
 
@@ -96,6 +97,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5):
 - **Only the app's own photos are shown or deleted.** The bridge accepts a stored photo only when its path is `user/images/tt-lorebooks/` plus one plain file name (letters, digits, `.`, `_`, `-`, not starting with `.`). Only then does it add the photo's address (`url`, resolved against the page, so always the server's own origin). Anything else is treated as no picture, and a `url` stored in the file is never passed on (the bridge sends only the fields it writes, and the app takes a photo only when its address ends with its own path). Why: a lorebook file from elsewhere could hold `../` or an outside address, and the app's image loader sends the server login. Checked: a `../` path to another file in `user/images` and an `http://` address both showed the book tile, and deleting those lorebooks left the other file alone. A file with an app-folder-looking `url` stored next to a foreign path also showed the book tile
 - **A photo another lorebook still shows is kept.** Before deleting a photo (on replace, remove, switching to a character, or deleting the lorebook), the bridge re-reads every other lorebook and keeps the file if any of them stores the same path (an export / import on the same server copies the field). A lorebook it can't read counts as using it. Checked: with a same-server copy, deleting the original kept the file and the copy still showed it; deleting the copy then deleted it. The delete sheet still says "Its picture is deleted too." in that case (it can't know without reading every lorebook)
 - Order: the bridge checks the lorebook exists before uploading (nothing is uploaded for one deleted elsewhere: `notFound`), uploads, then saves as in slice 1. It answers first and deletes files after: the old photo only once the re-read shows the new value; the new file only when the re-read shows it wasn't saved (a failed re-read keeps it, since it may have landed). A delete failure is only logged (a stray file, never a lost picture)
+- **Known limit:** deleting a lorebook outside the app's Lorebooks screen (desktop or full SillyTavern) leaves its photo in `user/images/tt-lorebooks`. Cleaning up unused lorebook photos is a later item (`project-schema.md` → Later)
 - Bound: 30 s for a photo (an upload plus the four round trips). Deleting a lorebook reads its picture first, deletes it with SillyTavern's own code as before, then its photo
 
 ## Decisions
@@ -108,6 +110,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5):
 | 4 | When? | In `1.0.0`, `0.1.36`, before the end-to-end test (user, 2026-12-01) |
 | 5 | One version or two (First cut)? | One version `0.1.36`, built in two slices (character pictures, then photos) with a stop-point between |
 | 6 | How is a character picture cropped to 4:3? | From the top (top-center): a center crop of a 2:3 portrait cut through the face on the test install. Photos stay center-cropped (user, 2026-12-01) |
+| 7 | The lorebook detail Retry bug (Retry never recovered after Use here): separate branch or here? | Here, as slice 3 of this branch and version `0.1.36`, before the merge (user, 2026-12-01) |
 
 ## Device pass
 

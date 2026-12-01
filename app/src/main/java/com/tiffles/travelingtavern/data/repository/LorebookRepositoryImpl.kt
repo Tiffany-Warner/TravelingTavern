@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.bridge.LorebookEntryInput
 import com.tiffles.travelingtavern.data.bridge.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
+import com.tiffles.travelingtavern.data.webview.LoadWatchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
@@ -23,7 +24,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -59,6 +63,20 @@ class LorebookRepositoryImpl @Inject constructor(
     }
 
     override fun retry() = holder.retry()
+
+    override val pageReady: Flow<Unit> = bridge.messages.filter { it is BridgeMessage.Ready }.map { }
+
+    /**
+     * Listens for the new page's ready before reloading, so a ready from the page being replaced
+     * (the bridge's ready flag stays true until the reload starts) is never taken for it.
+     */
+    override suspend fun reloadPage(): Boolean {
+        val ready = withTimeoutOrNull(PAGE_READY_TIMEOUT_MS) {
+            bridge.messages.onSubscription { holder.retry() }.first { it is BridgeMessage.Ready }
+        }
+        if (ready == null) Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT_MS ms after a reload")
+        return ready != null
+    }
 
     override suspend fun entries(name: String): Result<List<LorebookEntry>> =
         when (val answer = ask { client.requestLorebook(it, name) }) {
@@ -169,5 +187,6 @@ class LorebookRepositoryImpl @Inject constructor(
         const val TOKEN_TIMEOUT_MS = 5_000L
         const val PICTURE_TIMEOUT_MS = 15_000L
         const val PHOTO_TIMEOUT_MS = 30_000L
+        const val PAGE_READY_TIMEOUT_MS = LoadWatchdog.DEFAULT_TIMEOUT_MS
     }
 }
