@@ -17,6 +17,8 @@
             ready: 'APP_READY',
             chatChanged: 'CHAT_CHANGED',
             messageReceived: 'MESSAGE_RECEIVED',
+            /** (messageId, type) after a character message is drawn. */
+            characterMessageRendered: 'CHARACTER_MESSAGE_RENDERED',
             /** (type, options, dryRun); also fires for quiet generations and dry runs. */
             generationStarted: 'GENERATION_STARTED',
             /** (text) once impersonate has written its result into #send_textarea. */
@@ -77,6 +79,16 @@
             swipe: 'swipe',
             chatMetadata: 'chatMetadata',
             extensionSettings: 'extensionSettings',
+            /** The open character's name, as SillyTavern puts it on its messages. */
+            name2: 'name2',
+            /** The open group's id; falsy outside a group chat. */
+            groupId: 'groupId',
+            /** () empties the chat's DOM (not the `chat` array). */
+            clearChat: 'clearChat',
+            /** () draws the `chat` array. */
+            printMessages: 'printMessages',
+            /** () saves the open chat (`saveChatConditional`); the session lease wraps its request. */
+            saveChat: 'saveChat',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -106,9 +118,30 @@
             sendDate: 'send_date',
             swipes: 'swipes',
             swipeId: 'swipe_id',
+            swipeInfo: 'swipe_info',
+            extra: 'extra',
+            genStarted: 'gen_started',
+            genFinished: 'gen_finished',
         }),
         /** chat_metadata.tainted: false until the chat gets past its greeting. */
         chatMetadataTainted: 'tainted',
+        /**
+         * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
+         * (not exported) and redraw it the way the desktop character editor does after a save
+         * (`createOrEditCharacter`). Verified in the 1.19.1 source.
+         */
+        greeting: Object.freeze({
+            /** Type argument of MESSAGE_RECEIVED / CHARACTER_MESSAGE_RENDERED for a greeting. */
+            eventType: 'first_message',
+            regexModulePath: '/scripts/extensions/regex/engine.js',
+            /** (text, placement) runs the regex scripts for [placement] over [text]. */
+            getRegexedString: 'getRegexedString',
+            regexPlacement: 'regex_placement',
+            aiOutput: 'AI_OUTPUT',
+            timeModulePath: '/scripts/RossAscends-mods.js',
+            /** () → the current time as SillyTavern stores it in `send_date`. */
+            getMessageTimeStamp: 'getMessageTimeStamp',
+        }),
         /** Swipe direction value for context.swipe.to. */
         swipeRight: 'right',
 

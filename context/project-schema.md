@@ -79,6 +79,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Edit character (1.10b): opening Edit with the server off (Tailscale off) shows "Couldn't load this character." with Retry within 10 s, and Back works
         - Untouched chats (0.1.30): delete the chat open in the app while a desktop tab is open; the desktop gets Use here as usual and no chat file is recreated
         - Edit character name field (0.1.31): TalkBack reads the disabled Name field (the name and "disabled")
+        - Greeting of an untouched chat (0.1.32): edit the First message while a desktop tab has that character's untouched chat open; open it in the app: the new greeting shows, the desktop gets Use here as usual, and no second chat file appears
         - On the Pixel 8
 
 ---
