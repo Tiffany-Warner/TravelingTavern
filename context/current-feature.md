@@ -4,7 +4,7 @@ Fix: refresh the greeting of an untouched chat — `0.1.32` (branch `fix/refresh
 
 ## Status
 
-**In progress.**
+**Completed.** Checked on the emulator against the test install and on the Pixel 8 (user, 2026-11-30); merged into `dev`, branch `fix/refresh-untouched-greeting` deleted. Not checked: a desktop tab open at the same time (on the 1.0.0 end-to-end list).
 
 ## Goal
 
@@ -17,3 +17,7 @@ Found on the test install (user, 2026-11-30): Edit character → change the Firs
 - Out of scope: chats that aren't opened (they refresh when next opened), group chats
 
 ## History
+
+- **Fix: refresh the greeting of an untouched chat (`0.1.32`, `versionCode` 60):** bridge `refreshUntouchedGreeting` gives an untouched chat (no group, not tainted, at most a non-user greeting) the card's current greeting, built like SillyTavern's `getFirstMessage()` (mirrored from 1.19.1) and redrawn with the desktop editor's steps; on every chat open and after a save of the open character, only when the texts differ, never while generating. `chatOpened` waits for the redraw, not the save
+- Known limits (EC22): a slow `CHAT_CHANGED` listener may see the greeting twice; with protection off a stale page can restore an old greeting; a changing-macro regex rebuilds on every open
+- Checked on the emulator (test install) and the Pixel 8 (user). Not verified: a desktop tab open at the same time (on the 1.0.0 end-to-end list)
