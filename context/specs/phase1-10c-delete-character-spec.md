@@ -112,7 +112,8 @@ On the **test install** only, with throwaway characters (create them in the app;
 - **`/api/characters/delete` held** (DevTools `Fetch`, 25 s): the dialog stayed until the 15 s bound, then "Couldn't delete Zz Delete Eta."; once released the delete went through and Characters dropped the card
 - Light and dark: the sheet's red row and the dialog
 - **After the review's fix (DC18, no snackbar on a refusal), on the final build:** the held request again closed the dialog at the 15 s bound with the snackbar, and the card dropped once the request went through; a delete while parked showed only the scrim (no snackbar after Use here), nothing deleted
-- Not checked: the server stopped mid-delete (the held request covers the same app path); a real reply (the bridge's `busy` backstop, when `closeCurrentChat()` refuses because SillyTavern's `is_send_press` is set, wasn't reached: the bridge's own `generating` check answers first; on the 1.0.0 list); the Pixel 8 (user)
+- Not checked: the server stopped mid-delete (the held request covers the same app path); a real reply (the bridge's `busy` backstop, when `closeCurrentChat()` refuses because SillyTavern's `is_send_press` is set, wasn't reached: the bridge's own `generating` check answers first; on the 1.0.0 list)
+- **Pixel 8 (user, 2026-12-01):** deleting a throwaway character works
 - Seen, not changed: with Characters' search open, the keyboard comes back when the dialog closes (the search field regains focus)
 
 ### Known limits
