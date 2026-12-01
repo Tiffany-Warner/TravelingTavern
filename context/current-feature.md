@@ -4,7 +4,7 @@ Fix: the old server after a server change — `0.1.34` (branch `fix/old-server-a
 
 ## Status
 
-**In progress.** Fix done and checked on the emulator against the test install at two origins (1.3 spec Notes); waiting for commit OK and the Pixel 8 check (user). Delete character (next) moves to `0.1.35`.
+**Completed.** Checked on the emulator against the test install at two origins and on the Pixel 8 (user, 2026-12-01: switching servers works); merged into `dev`, branch `fix/old-server-after-switch` deleted. Not checked: an error page right after a switch (on the 1.0.0 end-to-end list). Delete character (next) moves to `0.1.35`.
 
 ## Goal
 
@@ -24,3 +24,7 @@ Fix:
 - Not checked here: an error page right after a switch (Connect tests a server before saving it); on the 1.0.0 end-to-end list
 
 ## History
+
+- **Fix: the old server after a server change (`0.1.34`, `versionCode` 62):** `loadUrl()` on a server change left the old server's page one Back away; Back in Chat loaded it (no app listener, no document-start lease) and Open full SillyTavern showed it. Now every app-started load clears the history once its page finishes on that server (`HistoryReset`, judged by `onPageFinished`'s URL), and Back only goes to a previous entry on the saved server (`canGoBackWithin`), recomputed on a server change and on a refused Back
+- Known limit: a switch writes no lease release on the old server; the new page parks with Use here (Later: release on server switch)
+- Checked on the emulator (test install at two origins: Tailscale address and a local proxy; MagicDNS didn't resolve in the emulator) and the Pixel 8 (user). Not verified: an error page right after a switch (1.0.0 list)
