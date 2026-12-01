@@ -29,6 +29,12 @@ interface ChatSessionRepository {
     val chatChanges: Flow<OpenChat>
 
     /**
+     * The chat the page has open now: null while the page is loading or reloading, then its open
+     * chat once it is ready ([OpenChat.characterId] null for none or a group chat).
+     */
+    val pageChat: Flow<OpenChat?>
+
+    /**
      * Runs [action] on message [messageId], unless it no longer has [sendDate] (it changed
      * meanwhile: [ChatActionResult.Stale]).
      */

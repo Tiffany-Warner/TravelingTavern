@@ -62,12 +62,13 @@ interface CharacterRepository {
     fun retry()
 
     /**
-     * Opens [characterId]'s chat in SillyTavern (waiting for the page to be ready first):
-     * [chatFile] (without `.jsonl`) if it exists, else the character's current chat. Returns
-     * once SillyTavern has drawn it and it has stopped scrolling, with the chat file that
-     * opened — or null if it failed or timed out. A chat marked stale is re-read first.
+     * Opens [characterId]'s chat in SillyTavern (waiting a bounded time for the page to be ready
+     * first): [chatFile] (without `.jsonl`) if it exists, else the character's current chat.
+     * Succeeds once SillyTavern has drawn it and it has stopped scrolling, with the chat file that
+     * opened, or null if the open itself failed or timed out. Fails with [PageNotReadyException]
+     * when the page never got ready. A chat marked stale is re-read first.
      */
-    suspend fun openChat(characterId: String, chatFile: String? = null): String?
+    suspend fun openChat(characterId: String, chatFile: String? = null): Result<String?>
 
     /**
      * A Chat screen started showing ([visible] true) or closed (false); each Chat screen calls it
@@ -98,3 +99,6 @@ class CreateCharacterException(val failure: CreateCharacterFailure) : Exception(
 
 /** Loading or saving a character's card for Edit character failed; [message] is for the log only. */
 class EditCharacterException(message: String) : Exception(message)
+
+/** The SillyTavern page didn't report that it was ready in time, so nothing could be opened in it. */
+class PageNotReadyException : Exception("Page not ready")

@@ -93,6 +93,132 @@ class ChatViewModelTest {
         assertTrue(repository.visibleNow)
     }
 
+    // -- Never stuck: a page that never gets ready, and the page leaving this character
+
+    private val ownChat = OpenChat("Tide Pods.png", "current")
+
+    @Test
+    fun `a page that never gets ready shows couldn't open, and Retry reloads the page and opens again`() = runTest {
+        repository.pageGetsReady = false
+        repository.characters.value = listOf(character("Tide Pods"))
+        createViewModel()
+        collectState()
+        assertEquals(ChatUiState.OpenFailed(character("Tide Pods")), viewModel.uiState.value)
+
+        repository.pageGetsReady = true
+        viewModel.onRetryOpen()
+
+        assertEquals(1, repository.retryCalls)
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `while on screen, the page moving to another character or none covers it and reopens once`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+        assertEquals(1, repository.openedChats.size)
+
+        val gate = CompletableDeferred<Unit>()
+        repository.openGate = gate
+        chat.pageChat.value = OpenChat(null, null)
+        assertTrue(viewModel.uiState.value is ChatUiState.Loading)
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1") // a second change while reopening: still one open
+        assertEquals(2, repository.openedChats.size)
+
+        chat.pageChat.value = ownChat // the reopen lands on this character
+        gate.complete(Unit)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals(listOf<String?>(null, "current"), repository.requestedChatFiles)
+    }
+
+    @Test
+    fun `a page reload during an open is checked again when the open ends`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+
+        val gate = CompletableDeferred<Unit>()
+        repository.openGate = gate
+        chat.pageChat.value = OpenChat(null, null)
+        chat.pageChat.value = null // reloads while the open waits, so its request is lost
+        chat.pageChat.value = OpenChat(null, null)
+        assertEquals(2, repository.openedChats.size)
+
+        repository.openGate = null
+        gate.complete(Unit)
+
+        assertEquals(3, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `a failed open reopens when the page later reports this character`() = runTest {
+        repository.pageGetsReady = false
+        repository.characters.value = listOf(character("Tide Pods"))
+        createViewModel()
+        collectState()
+        viewModel.onScreenVisible(true)
+
+        repository.pageGetsReady = true
+        chat.pageChat.value = ownChat
+
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `a page reload while on screen reopens the followed chat`() = runTest {
+        openReadyChat(chatFile = "Tide Pods - 1")
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - 1")
+        viewModel.onScreenVisible(true)
+
+        chat.pageChat.value = null
+
+        assertEquals(listOf<String?>("Tide Pods - 1", "Tide Pods - 1"), repository.requestedChatFiles)
+    }
+
+    @Test
+    fun `the page staying on this character doesn't reopen`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - new")
+
+        assertEquals(1, repository.openedChats.size)
+    }
+
+    @Test
+    fun `off screen nothing reopens, and coming back on screen checks the page`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+        viewModel.onScreenVisible(false)
+
+        chat.pageChat.value = OpenChat(null, null)
+        assertEquals(1, repository.openedChats.size)
+
+        viewModel.onScreenVisible(true)
+        assertEquals(2, repository.openedChats.size)
+    }
+
+    @Test
+    fun `a failed open waits while the page loads, then reopens once it reports another chat`() = runTest {
+        repository.pageGetsReady = false
+        repository.characters.value = listOf(character("Tide Pods"))
+        createViewModel()
+        collectState()
+        viewModel.onScreenVisible(true)
+        assertEquals(1, repository.openedChats.size)
+
+        repository.pageGetsReady = true
+        chat.pageChat.value = OpenChat(null, null)
+
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
     @Test
     fun `the chip follows the active persona`() = runTest {
         openReadyChat()

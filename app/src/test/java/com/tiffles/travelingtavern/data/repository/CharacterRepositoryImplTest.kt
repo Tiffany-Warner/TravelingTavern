@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.domain.model.NewCharacter
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
+import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -120,7 +121,7 @@ class CharacterRepositoryImplTest {
             chatOpened(firstArg(), "Bob.png", "Bob - 1")
         }
 
-        val opened = repository.openChat("Bob.png", "Bob - 1")
+        val opened = repository.openChat("Bob.png", "Bob - 1").getOrThrow()
 
         assertEquals("Bob - 1", opened)
         assertEquals(0L, currentTime)
@@ -133,7 +134,7 @@ class CharacterRepositoryImplTest {
         pageReady()
         answerOpensWith("Bob - current")
 
-        val opened = repository.openChat("Bob.png", "Bob - deleted")
+        val opened = repository.openChat("Bob.png", "Bob - deleted").getOrThrow()
 
         assertEquals("Bob - current", opened)
         verify(exactly = 1) { Log.w(any<String>(), any<String>()) }
@@ -145,7 +146,7 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.selectCharacter(any(), any(), any(), any()) } returns false
 
-        val opened = repository.openChat("Bob.png")
+        val opened = repository.openChat("Bob.png").getOrThrow()
 
         assertNull(opened)
         assertEquals(0L, currentTime)
@@ -158,7 +159,7 @@ class CharacterRepositoryImplTest {
         var done = false
         var opened: String? = "unset"
         launch {
-            opened = repository.openChat("Bob.png")
+            opened = repository.openChat("Bob.png").getOrThrow()
             done = true
         }
 
@@ -191,6 +192,22 @@ class CharacterRepositoryImplTest {
         runCurrent()
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false) }
         assertTrue(done)
+    }
+
+    @Test
+    fun `a page that never gets ready fails the open after the page-ready bound, without selecting`() = runTest {
+        val repository = repository()
+        var result: Result<String?>? = null
+        launch { result = repository.openChat("Bob.png") }
+
+        advanceTimeBy(CharacterRepositoryImpl.PAGE_READY_TIMEOUT_MS - 1)
+        runCurrent()
+        assertNull(result)
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertTrue(result?.exceptionOrNull() is PageNotReadyException)
+        coVerify(exactly = 0) { client.selectCharacter(any(), any(), any(), any()) }
     }
 
     @Test
@@ -239,7 +256,7 @@ class CharacterRepositoryImplTest {
             bridgeError("selectCharacter failed: x", source = "selectCharacter")
         }
 
-        assertNull(repository.openChat("Bob.png"))
+        assertNull(repository.openChat("Bob.png").getOrThrow())
         assertEquals(0L, currentTime)
     }
 

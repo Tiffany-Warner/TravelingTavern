@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
+import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.tappedMessage
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -52,6 +53,19 @@ class ChatSessionRepositoryImplTest {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}",$fields}""")
             true
         }
+    }
+
+    @Test
+    fun `the page's chat is null while it loads, then follows the open chat once ready`() = runTest {
+        val seen = mutableListOf<OpenChat?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.pageChat.toList(seen) }
+
+        bridge.onPageStarted()
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Bob.png","chatFile":"Bob - 1"}""")
+        bridge.onPageStarted()
+
+        assertEquals(listOf(null, OpenChat(null, null), OpenChat("Bob.png", "Bob - 1"), null), seen)
     }
 
     @Test

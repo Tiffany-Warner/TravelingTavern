@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.MessageAction
 import com.tiffles.travelingtavern.domain.model.ModelBanner
+import com.tiffles.travelingtavern.domain.model.OpenChat
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.Persona
@@ -22,6 +23,8 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.usecase.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -60,6 +63,9 @@ sealed interface ChatUiState {
     }
 
     data class Error(val error: PageError) : ChatUiState
+
+    /** The page never got ready, so the chat couldn't be opened; offers Retry. [character] once known. */
+    data class OpenFailed(val character: CharacterSummary? = null) : ChatUiState
 }
 
 /** The message actions sheet for [message]; [enabled] is false for actions that can't run now. */
@@ -107,6 +113,9 @@ private sealed interface ReplyStart {
     data object Regenerate : ReplyStart
 }
 
+/** Where opening this screen's chat in the page stands. */
+private enum class OpenStatus { Opening, Open, Failed }
+
 /** Things the screen holds that don't come from SillyTavern. */
 private data class LocalState(
     val tapped: TappedMessage? = null,
@@ -116,7 +125,8 @@ private data class LocalState(
 /**
  * One character's chat. Opens it in SillyTavern on entry (the page is the shared WebView),
  * then follows the chat the page has open, so Branch / Start new chat / Restart chat and a
- * restore after process death all land on the right chat.
+ * restore after process death all land on the right chat. While on screen it opens its chat
+ * again when the page reloads or moves to another character or none (a delete, a takeover).
  */
 @HiltViewModel
 class ChatViewModel @Inject constructor(
@@ -146,7 +156,18 @@ class ChatViewModel @Inject constructor(
     var input by mutableStateOf("")
         private set
 
-    private val chatOpen = MutableStateFlow(false)
+    private val openStatus = MutableStateFlow(OpenStatus.Opening)
+    /** Main thread only. The running open, if any. */
+    private var openJob: Job? = null
+
+    /** Main thread only. The page changed while [openJob] ran, so the page is checked again when it ends. */
+    private var pageChangedWhileOpening = false
+
+    /** Main thread only. The page's open chat, as last reported (null while it loads). */
+    private var pageChat: OpenChat? = null
+
+    /** Main thread only. The screen is started (visible), so the page shows this chat. */
+    private var onScreen = false
     private val generating = MutableStateFlow(false)
     private val local = MutableStateFlow(LocalState())
     private val _events = MutableSharedFlow<ChatEvent>(extraBufferCapacity = 4)
@@ -189,11 +210,12 @@ class ChatViewModel @Inject constructor(
         .distinctUntilChanged()
 
     private val chatState =
-        combine(characters.pageState, characters.characters, chatOpen, generating, local) { page, all, open, busy, state ->
+        combine(characters.pageState, characters.characters, openStatus, generating, local) { page, all, open, busy, state ->
             val character = all?.firstOrNull { it.id == characterId }
             when {
                 page is PageState.Error -> ChatUiState.Error(page.error)
-                character == null || !open -> ChatUiState.Loading(character)
+                open == OpenStatus.Failed -> ChatUiState.OpenFailed(character)
+                character == null || open != OpenStatus.Open -> ChatUiState.Loading(character)
                 else -> ChatUiState.Ready(
                     character = character,
                     generating = busy,
@@ -210,7 +232,13 @@ class ChatViewModel @Inject constructor(
 
     init {
         characters.setChatVisible(true)
-        viewModelScope.launch { openFollowedChat() }
+        reopen()
+        viewModelScope.launch {
+            chat.pageChat.collect { page ->
+                pageChat = page
+                guardCharacter()
+            }
+        }
         viewModelScope.launch {
             chat.generating.collect { busy ->
                 if (!generating.value && busy) noticeThisGeneration = false
@@ -223,7 +251,7 @@ class ChatViewModel @Inject constructor(
         }
         viewModelScope.launch {
             chat.chatChanges.collect { open ->
-                if (chatOpen.value && open.characterId == characterId && open.chatFile != null) {
+                if (isOpen && open.characterId == characterId && open.chatFile != null) {
                     if (open.chatFile != followedChatFile) replyStart = null
                     followedChatFile = open.chatFile
                 }
@@ -231,7 +259,7 @@ class ChatViewModel @Inject constructor(
         }
         viewModelScope.launch {
             chat.messageTaps.collect { message ->
-                if (chatOpen.value) local.update { it.copy(tapped = message) }
+                if (isOpen) local.update { it.copy(tapped = message) }
             }
         }
         viewModelScope.launch {
@@ -250,10 +278,65 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch { lease.connectModel() }
     }
 
+    private val isOpen: Boolean get() = openStatus.value == OpenStatus.Open
+
+    /** The screen became visible ([visible]) or stopped being visible. */
+    fun onScreenVisible(visible: Boolean) {
+        onScreen = visible
+        if (visible) guardCharacter()
+    }
+
+    /** Retry on "Couldn't open this chat.": loads the page again, then opens the chat once it's ready. */
+    fun onRetryOpen() {
+        if (openStatus.value != OpenStatus.Failed) return
+        characters.retry()
+        reopen()
+    }
+
+    /**
+     * While on screen, covers the page and opens this screen's chat again when the page reloaded
+     * or shows another character or none. Once per change: a change while an open is running is
+     * checked when that open ends (a reload can drop the open's request). A failed open waits for
+     * Retry or for the page to report a chat, this character's included.
+     */
+    private fun guardCharacter() {
+        if (!onScreen) return
+        if (openJob?.isActive == true) {
+            pageChangedWhileOpening = true
+            return
+        }
+        val page = pageChat
+        if (openStatus.value == OpenStatus.Failed) {
+            if (page == null) return
+        } else if (page?.characterId == characterId) {
+            return
+        }
+        reopen()
+    }
+
+    private fun reopen() {
+        pageChangedWhileOpening = false
+        // Stored before it starts: on Main.immediate the body can finish (and reopen) synchronously.
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            openFollowedChat()
+            openJob = null
+            if (pageChangedWhileOpening) {
+                pageChangedWhileOpening = false
+                guardCharacter()
+            }
+        }
+        openJob = job
+        job.start()
+    }
+
     private suspend fun openFollowedChat() {
-        val opened = characters.openChat(characterId, followedChatFile)
-        if (opened != null) followedChatFile = opened
-        chatOpen.value = true
+        openStatus.value = OpenStatus.Opening
+        characters.openChat(characterId, followedChatFile)
+            .onSuccess { opened ->
+                if (opened != null) followedChatFile = opened
+                openStatus.value = OpenStatus.Open
+            }
+            .onFailure { openStatus.value = OpenStatus.Failed }
     }
 
     private fun sheetFor(message: TappedMessage, busy: Boolean): MessageSheet {
@@ -398,7 +481,7 @@ class ChatViewModel @Inject constructor(
      * [GENERATION_START_WAIT_MS]. Nothing runs again by itself.
      */
     private fun onLatestAction(tap: LatestActionTap) {
-        if (!chatOpen.value || generating.value || latestActionRunning) return
+        if (!isOpen || generating.value || latestActionRunning) return
         latestActionRunning = true
         replyStart = null
         viewModelScope.launch {
