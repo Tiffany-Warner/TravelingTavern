@@ -77,6 +77,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - The reply notification (session lease)
         - API connections (1.11): the server stopped in the middle of a Connect (an error within the bound and a usable screen); OpenRouter with a real key (key saved, model list, a model pick, a wrong key); Connect with only a saved key (empty key field); one local Text Completion type with a loaded model; the desktop tab after Use here showing the same source, address, model and Connection Manager profiles
         - Edit character (1.10b): opening Edit with the server off (Tailscale off) shows "Couldn't load this character." with Retry within 10 s, and Back works
+        - Untouched chats (0.1.30): delete the chat open in the app while a desktop tab is open; the desktop gets Use here as usual and no chat file is recreated
         - On the Pixel 8
 
 ---

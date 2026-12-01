@@ -108,4 +108,68 @@ class GetRecentChatsUseCaseTest {
         assertEquals(1, list.visible.size)
         assertEquals(0, list.hiddenCount)
     }
+
+    @Test
+    fun `untouched chats are left out, including the one open in the page`() = runTest {
+        repository.characters.value = listOf(character("Bob", hasGreeting = true), character("Amy", hasGreeting = true))
+        repository.chatActivity.value = listOf(
+            // Amy was just opened and left without writing: still only her greeting.
+            activity("Amy.png", "Hello, traveler", "2026-11-18T10:00:00Z", chatFile = "Amy - 1", messageCount = 1),
+            activity("Bob.png", null, "2026-11-17T12:00:00Z", chatFile = "Bob - empty", messageCount = 0),
+            activity("Bob.png", "See you", "2026-11-17T10:00:00Z", chatFile = "Bob - 1", messageCount = 2)
+        )
+
+        assertEquals(listOf("Bob - 1"), useCase().first()!!.visible.map { it.chatFile })
+    }
+
+    @Test
+    fun `a one-message chat is kept when the character has no greeting or it's unknown`() = runTest {
+        repository.characters.value = listOf(character("Bob", hasGreeting = false), character("Amy", hasGreeting = null))
+        repository.chatActivity.value = listOf(
+            activity("Bob.png", "My first line", "2026-11-17T10:00:00Z", chatFile = "Bob - 1", messageCount = 1),
+            activity("Amy.png", "Hi", "2026-11-17T09:00:00Z", chatFile = "Amy - 1", messageCount = 1)
+        )
+
+        assertEquals(listOf("Bob - 1", "Amy - 1"), useCase().first()!!.visible.map { it.chatFile })
+    }
+
+    @Test
+    fun `chats without a message count are kept`() = runTest {
+        repository.characters.value = listOf(character("Bob", hasGreeting = true))
+        repository.chatActivity.value = listOf(activity("Bob.png", "Hi", "2026-11-17T10:00:00Z", chatFile = "Bob - 1"))
+
+        assertEquals(1, useCase().first()!!.visible.size)
+    }
+
+    @Test
+    fun `untouched chats don't count as hidden`() = runTest {
+        repository.characters.value = listOf(character("Bob", hasGreeting = true))
+        repository.chatActivity.value = listOf(
+            activity("Bob.png", "Hello", "2026-11-17T12:00:00Z", chatFile = "Bob - greeting", messageCount = 1),
+            activity("Bob.png", "Bye", "2026-11-17T10:00:00Z", chatFile = "Bob - 1", messageCount = 4)
+        )
+        hidden.hiddenChats.value = setOf(ChatRef("Bob.png", "Bob - greeting"))
+
+        val list = useCase().first()!!
+
+        assertEquals(listOf("Bob - 1"), list.visible.map { it.chatFile })
+        assertEquals(0, list.hiddenCount)
+    }
+
+    @Test
+    fun `untouched chats among the newest files don't push real chats out of the limit`() = runTest {
+        val characters = (1..30).map { character("C$it", hasGreeting = true) }
+        repository.characters.value = characters
+        // Server order (newest file first): 30 greeting-only chats mixed into 110 real ones.
+        val real = (1..110).map { n ->
+            activity("C${n % 30 + 1}.png", "real $n", "2026-11-17T10:00:00Z", chatFile = "real $n", messageCount = 5)
+        }
+        val untouched = characters.map { activity(it.id, "Hello", "2026-11-18T10:00:00Z", chatFile = "${it.name} - greeting", messageCount = 1) }
+        repository.chatActivity.value = untouched.take(15) + real.take(50) + untouched.drop(15) + real.drop(50)
+
+        val shown = useCase().first()!!.visible.map { it.chatFile }.toSet()
+
+        assertEquals(RECENT_CHATS_LIMIT, shown.size)
+        assertEquals((1..RECENT_CHATS_LIMIT).map { "real $it" }.toSet(), shown)
+    }
 }

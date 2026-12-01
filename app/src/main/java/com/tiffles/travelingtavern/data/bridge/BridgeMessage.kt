@@ -279,7 +279,8 @@ sealed interface BridgeMessage {
 
 /**
  * A character as `bridge.js` reports it. [avatarUrl] is the small thumbnail,
- * [fullAvatarUrl] the original image. [lastChatAt] is epoch milliseconds.
+ * [fullAvatarUrl] the original image. [lastChatAt] is epoch milliseconds. [hasGreeting]:
+ * whether SillyTavern starts its new chats with a greeting; null when unknown (lazy-loaded).
  */
 @Serializable
 data class CharacterDto(
@@ -287,13 +288,14 @@ data class CharacterDto(
     val name: String,
     val avatarUrl: String,
     val fullAvatarUrl: String? = null,
-    val lastChatAt: Long? = null
+    val lastChatAt: Long? = null,
+    val hasGreeting: Boolean? = null
 )
 
 /**
  * One chat file from SillyTavern's recent chats. [chatFile] is its name without `.jsonl`.
  * [lastMessage] is trimmed to 200 characters and null for a chat with no messages;
- * [lastMessageAt] is epoch milliseconds.
+ * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported.
  */
 @Serializable
 data class RecentChatDto(
@@ -301,7 +303,7 @@ data class RecentChatDto(
     val chatFile: String? = null,
     val lastMessage: String? = null,
     val lastMessageAt: Long? = null,
-    val messageCount: Int = 0
+    val messageCount: Int? = null
 )
 
 /**

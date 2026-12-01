@@ -86,6 +86,14 @@
             changedAt: 'date_added',
             description: 'description',
             firstMessage: 'first_mes',
+            /** The card's V2 data; holds `alternate_greetings`. */
+            data: 'data',
+            alternateGreetings: 'alternate_greetings',
+            /**
+             * True on a lazy-loaded character (config `performance.lazyLoadCharacters`): it has
+             * only name, avatar, chat, dates and a few `data` fields, no greetings.
+             */
+            shallow: 'shallow',
         }),
         message: Object.freeze({
             isUser: 'is_user',
@@ -113,8 +121,12 @@
          * returns nothing either way (success = CHAT_DELETED). See the 1.6c spec's Notes.
          */
         deleteCharacterChatByName: 'deleteCharacterChatByName',
-        /** Clears the page and opens the character's newest chat left, or a new one (CHAT_CHANGED). */
-        replaceCurrentChat: 'replaceCurrentChat',
+        /**
+         * () → true once the page has no chat open: waits for a running save, clears the chat
+         * and its metadata, unselects the character and emits CHAT_CHANGED with no chat. Returns
+         * false (and toasts) while a reply generates. Writes nothing. See the 1.6c spec's Notes.
+         */
+        closeCurrentChat: 'closeCurrentChat',
 
         /** POST { avatar_url, simple: true } → [{ file_name, file_id }] for one character. */
         characterChatsApi: '/api/characters/chats',
@@ -167,10 +179,16 @@
 
         /**
          * POST endpoint behind SillyTavern's welcome-screen "Recent Chats": one row per chat
-         * file, newest first. Body `{ max }`. Needs getRequestHeaders() (CSRF token).
+         * file, newest file first. Body `{ max }`: the server keeps the `max` newest files by
+         * modified time, then reads only those. Needs getRequestHeaders() (CSRF token).
          */
         api: Object.freeze({
             recentChats: '/api/chats/recent',
+            /**
+             * Chats the Chats tab shows at most (GetRecentChatsUseCase keeps the same number).
+             * The bridge asks for this plus one per character, since the app drops untouched
+             * chats (usually at most one per character) only after the server's cut.
+             */
             recentChatsMax: 100,
             /**
              * POST, body `{}`: the saved settings. `settings` is settings.json as a string;
@@ -207,6 +225,7 @@
             chatFile: 'file_id',
             lastMessage: 'mes',
             lastMessageAt: 'last_mes',
+            /** Messages in the file, header line excluded: 1 for a greeting-only chat, 0 for an empty one. */
             messageCount: 'chat_items',
         }),
 

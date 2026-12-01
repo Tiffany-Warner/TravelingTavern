@@ -33,6 +33,22 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `characters carry whether they have a greeting, null when unknown`() {
+        val raw = """
+            {"v":1,"type":"characters","items":[
+              {"id":"Bob.png","name":"Bob","avatarUrl":"http://192.0.2.1:8000/a","hasGreeting":true},
+              {"id":"Amy.png","name":"Amy","avatarUrl":"http://192.0.2.1:8000/b","hasGreeting":false},
+              {"id":"Lazy.png","name":"Lazy","avatarUrl":"http://192.0.2.1:8000/c","hasGreeting":null},
+              {"id":"Old.png","name":"Old","avatarUrl":"http://192.0.2.1:8000/d"}
+            ]}
+        """.trimIndent()
+
+        val message = parse(raw) as BridgeMessage.Characters
+
+        assertEquals(listOf(true, false, null, null), message.items.map { it.hasGreeting })
+    }
+
+    @Test
     fun `characters carry the full-size avatar when the bridge sends it`() {
         val raw = """
             {"v":1,"type":"characters","items":[
@@ -67,6 +83,8 @@ class BridgeMessageParserTest {
             ),
             message.items
         )
+        // A row without a count stays unknown (null), not 0, so the Chats tab doesn't hide it.
+        assertNull(message.items[2].messageCount)
     }
 
     @Test
