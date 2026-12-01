@@ -5,13 +5,15 @@ import java.time.Instant
 /**
  * The latest activity in one SillyTavern chat file. A character can have several chats.
  * [chatFile] is SillyTavern's chat file name without `.jsonl` (null if not reported);
- * [lastMessage] is null when the chat has no messages yet.
+ * [lastMessage] is null when the chat has no messages yet. [messageCount] counts the greeting
+ * too; null if SillyTavern didn't report it.
  */
 data class ChatActivity(
     val characterId: String,
     val lastMessage: String?,
     val lastMessageAt: Instant?,
-    val chatFile: String? = null
+    val chatFile: String? = null,
+    val messageCount: Int? = null
 )
 
 /** A row in the Chats tab: one of a character's chats ([chatFile]) and its latest message. */

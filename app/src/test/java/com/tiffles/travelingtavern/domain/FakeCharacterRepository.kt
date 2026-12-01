@@ -112,17 +112,25 @@ class FakeCharacterRepository : CharacterRepository {
     }
 }
 
-fun character(name: String, id: String = "$name.png") = CharacterSummary(
+fun character(name: String, id: String = "$name.png", hasGreeting: Boolean? = null) = CharacterSummary(
     id = id,
     name = name,
     avatarUrl = "http://192.0.2.1:8000/thumbnail?type=avatar&file=$id",
     portraitUrl = "http://192.0.2.1:8000/characters/$id",
-    lastChatAt = null
+    lastChatAt = null,
+    hasGreeting = hasGreeting
 )
 
-fun activity(characterId: String, lastMessage: String?, at: String?, chatFile: String? = null) = ChatActivity(
+fun activity(
+    characterId: String,
+    lastMessage: String?,
+    at: String?,
+    chatFile: String? = null,
+    messageCount: Int? = null
+) = ChatActivity(
     characterId = characterId,
     lastMessage = lastMessage,
     lastMessageAt = at?.let(Instant::parse),
-    chatFile = chatFile
+    chatFile = chatFile,
+    messageCount = messageCount
 )

@@ -1,25 +1,22 @@
 # Current Feature
 
-1.10b Edit a character (simple) — `0.1.29` (branch `feature/edit-character`)
+Fix: hide untouched chats in the Chats tab — `0.1.30` (branch `fix/hide-untouched-chats`)
 
 ## Status
 
-**Completed.** All four slices done and reviewed; merged into `dev`, branch `feature/edit-character` deleted. Spec: `context/specs/phase1-10b-edit-character-spec.md`.
+**Completed.** Checked on the emulator against the test install and on the Pixel 8; merged into `dev`, branch `fix/hide-untouched-chats` deleted. Not checked: a desktop tab open during the delete (on the 1.0.0 end-to-end list).
 
 ## Goal
 
-Edit a character's picture, description and first message from Chat's ⋮ and a long-press on a Characters card. The name is shown, read-only. The 1.10 Create a character screen and ViewModel get an edit mode (names kept, user 2026-11-30). The card is read fresh with SillyTavern's `getOneCharacter`; Save sends only the changed fields through SillyTavern's own `/char-update`, so every other field stays as it is. `versionCode` 57.
+The Chats tab lists a chat for nearly every character ever opened, each holding only the greeting: SillyTavern itself saves a greeting-only file whenever it opens a character with no chat (`getChatResult` → `saveChatConditional`), and the app listed every file `/api/chats/recent` returned. Deleting a character's only chat while it's open in the page made a new one at once (`replaceCurrentChat`). This reverses the 1.6c decision of 2026-11-19 (see the 1.6c spec's Notes, 2026-11-30). `versionCode` 58.
 
-## Slices
-
-1. **Verify and bridge:** settle the spec's (verify) items on the test install; `requestCharacterCard` and `updateCharacter` in `bridge.js` (names in `st-selectors.js`), the `characterCard` message, `BridgeClient` calls; parser and `BridgeScriptTest` tests. Version bump
-2. **Data and domain:** `CharacterRepository` load (10 s) and update (20 s), only changed fields, one failure type, Characters refresh after success; repository tests
-3. **Screen and entry points:** edit mode in `CreateCharacterViewModel` / `CreateCharacterScreen` (loading, load error with Retry, read-only name, first-message line, Save and Back rules), route `character/edit/{characterId}`, Chat ⋮ and the Characters long-press menu; ViewModel and Compose tests, previews
-4. **Device pass and docs:** the spec's Verify on Device list on the emulator against the test install; the server-off check only with the user's OK, otherwise unverified and on the 1.0.0 end-to-end list; the upload watch's 25 s cap; editing the character whose chat is open (nothing opens or flashes in clean mode, the chat isn't reloaded); ui-guidelines, project-schema, history
+- **Hide untouched chats:** a chat the user never wrote in (empty, or only the greeting) isn't a row and doesn't count toward Show hidden chats. It stays on the server; opening the character reuses it. No exception for the chat just opened (user decision 2026-11-30)
+- **Don't crowd out real chats:** the server caps by file time before counting messages, so the bridge asks for 100 + the number of characters; the use case drops untouched chats and keeps the newest 100 in the server's order
+- **Delete doesn't recreate:** when the deleted chat is the one open in the page, the bridge closes the page's chat first (SillyTavern's `closeCurrentChat`), then deletes; no `replaceCurrentChat`
+- Out of scope: bulk-deleting existing greeting-only files, how SillyTavern opens a character, the desktop extension
 
 ## History
 
-- **1.10b Edit a character (`0.1.29`, `versionCode` 57):** the Create a character screen gets an edit mode (route `character/edit/{characterId}`), opened from Chat's ⋮ (enabled while a reply generates) and a long-press sheet on Characters cards ("Character options"). The card is read fresh with SillyTavern's `getOneCharacter` (10 s, Retry; fields hidden until it arrives); Save sends only fields that differ exactly as typed through `/char-update`, which merges on the server; the name is read-only
-- Decisions: a failed picture upload only toasts while `/char-update` returns the key, so the bridge watches that call's `edit-avatar` answer passively (2 xx within 2 s, self-disarms at 25 s) and fails the save otherwise; the same gap in Create is a later item. An emptied Description or First message is saved as empty (source), so no UI block. The edit route pops only while resumed. New coding standard: comments say what code does, no spec IDs or phase tags
-- Known look: SillyTavern's success toast shows over the chat after saving from Chat's ⋮ (left as is; app-wide toast handling later)
-- Not verified: the server-off load (on the 1.0.0 end-to-end list), the new picture in the Chats list, TalkBack's speech, the Pixel 8
+- **Fix: hide untouched chats (`0.1.30`, `versionCode` 58):** the Chats tab drops chats with 0 messages, or 1 when the character has a greeting (`chat_items` from `/api/chats/recent`, `hasGreeting` from `first_mes` / `data.alternate_greetings`); unknown counts or lazy-loaded characters show. The bridge asks for 100 + one per character and `GetRecentChatsUseCase` keeps the first 100 real chats in the server's order. Deleting the chat open in the page now closes it first (`closeCurrentChat`) instead of `replaceCurrentChat()` afterwards, so no new greeting-only file appears and the remaining chat isn't re-saved
+- Reverses the 1.6c decision of 2026-11-19; findings in the 1.6c spec's Notes. Known misses: a user's single message after deleting the greeting hides; a desktop Use here after such a delete has no chat to reopen
+- Checked on the Pixel 8 (user, 2026-11-30). Not verified: a desktop tab open during the delete (on the 1.0.0 end-to-end list)

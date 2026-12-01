@@ -15,8 +15,9 @@ import javax.inject.Inject
 
 /**
  * The Chats tab's rows: one per chat (a character with two chats has two rows), sorted by
- * last message (newest first), without the chats hidden in the app. Null until SillyTavern
- * has reported both lists.
+ * last message (newest first), without untouched chats ([isUntouched]) and without the chats
+ * hidden in the app. At most [RECENT_CHATS_LIMIT] rows. Null until SillyTavern has reported
+ * both lists.
  */
 class GetRecentChatsUseCase @Inject constructor(
     private val repository: CharacterRepository,
@@ -37,6 +38,25 @@ private fun splitHidden(chats: List<RecentChat>, hidden: Set<ChatRef>): ChatList
     return ChatList(visible = visible, hiddenCount = hiddenRows.size)
 }
 
+/**
+ * Rows the Chats tab shows at most. `bridge.js` asks SillyTavern for this many plus one per
+ * character (`recentChatsMax`), so untouched chats dropped here (usually at most one per
+ * character) don't push real ones out.
+ */
+internal const val RECENT_CHATS_LIMIT = 100
+
+/**
+ * Whether the user never wrote in [chat]: it's empty, or holds only the greeting SillyTavern
+ * saves when it opens a character with no chat (always the first message). When the count or
+ * the greeting is unknown the chat counts as touched, so a chat the user wrote in still shows.
+ */
+private fun isUntouched(chat: ChatActivity, character: CharacterSummary): Boolean = when (chat.messageCount) {
+    0 -> true
+    1 -> character.hasGreeting == true
+    else -> false
+}
+
+/** [activity] comes newest file first, as SillyTavern sends it; the cut keeps that order. */
 private fun recentChats(
     characters: List<CharacterSummary>?,
     activity: List<ChatActivity>?
@@ -47,8 +67,10 @@ private fun recentChats(
         .mapNotNull { chat ->
             // Chats for a character that's no longer in the library are skipped.
             val character = charactersById[chat.characterId] ?: return@mapNotNull null
+            if (isUntouched(chat, character)) return@mapNotNull null
             RecentChat(character, chat.lastMessage, chat.lastMessageAt, chat.chatFile)
         }
+        .take(RECENT_CHATS_LIMIT)
         .sortedWith(
             compareByDescending<RecentChat, Instant?>(nullsFirst()) { it.lastMessageAt }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.character.name }

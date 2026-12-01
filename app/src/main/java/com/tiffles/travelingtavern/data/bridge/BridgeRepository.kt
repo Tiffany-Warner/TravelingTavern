@@ -146,14 +146,16 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         name = name,
         avatarUrl = avatarUrl,
         portraitUrl = fullAvatarUrl ?: avatarUrl,
-        lastChatAt = lastChatAt?.let(Instant::ofEpochMilli)
+        lastChatAt = lastChatAt?.let(Instant::ofEpochMilli),
+        hasGreeting = hasGreeting
     )
 
     private fun RecentChatDto.toDomain() = ChatActivity(
         characterId = characterId,
         chatFile = chatFile,
         lastMessage = lastMessage,
-        lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli)
+        lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli),
+        messageCount = messageCount
     )
 
     private companion object {

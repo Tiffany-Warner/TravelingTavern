@@ -112,7 +112,22 @@
             avatarUrl: versionedUrl(thumbnail, changedAt),
             fullAvatarUrl: versionedUrl(S.fullAvatarPath + encodeURIComponent(id), changedAt),
             lastChatAt: lastChat > 0 ? Math.floor(lastChat) : null,
+            hasGreeting: hasGreeting(character),
         };
+    }
+
+    /**
+     * Whether SillyTavern starts a new chat of [character] with a greeting: `first_mes`, else the
+     * first alternate greeting, as its getFirstMessage picks it. Null for a lazy-loaded
+     * character, which doesn't have those fields.
+     */
+    function hasGreeting(character) {
+        if (character[S.character.shallow] === true) return null;
+        const first = character[S.character.firstMessage];
+        if (typeof first === 'string' && first) return true;
+        const data = character[S.character.data];
+        const alternates = data ? data[S.character.alternateGreetings] : null;
+        return Array.isArray(alternates) && typeof alternates[0] === 'string' && alternates[0] !== '';
     }
 
     /**
@@ -136,17 +151,21 @@
         post('characters', { items: items });
     }
 
-    /** One /api/chats/recent row → { characterId, chatFile, lastMessage, lastMessageAt, messageCount }. */
+    /**
+     * One /api/chats/recent row → { characterId, chatFile, lastMessage, lastMessageAt, messageCount }.
+     * messageCount is null when the row has no usable count, so the app shows the chat.
+     */
     function toRecentChat(row) {
         const F = S.recentChat;
-        const count = Number(row[F.messageCount]) || 0;
+        const reported = row[F.messageCount];
+        const count = typeof reported === 'number' && Number.isFinite(reported) ? reported : null;
         const text = typeof row[F.lastMessage] === 'string' ? row[F.lastMessage] : '';
         const at = Date.parse(row[F.lastMessageAt]);
         return {
             characterId: row[F.characterId],
             chatFile: typeof row[F.chatFile] === 'string' ? row[F.chatFile] : null,
             // An empty chat reports a placeholder text, not a message.
-            lastMessage: count > 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
+            lastMessage: count !== 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
             lastMessageAt: isNaN(at) ? null : at,
             messageCount: count,
         };
@@ -159,7 +178,8 @@
         fetch(S.api.recentChats, {
             method: 'POST',
             headers: ctx[S.context.getRequestHeaders](),
-            body: JSON.stringify({ max: S.api.recentChatsMax }),
+            // One extra per character: the app drops untouched chats after the server's cut.
+            body: JSON.stringify({ max: S.api.recentChatsMax + characterList(ctx).length }),
         })
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -1926,8 +1946,9 @@
 
         /**
          * Deletes character [id]'s chat [chatFile] (no `.jsonl`) through SillyTavern's own code.
-         * If it's the chat open in the page, the page then moves to the newest chat left (or a
-         * new one), as deleting in SillyTavern's chat list does. Answered with `chatResult`.
+         * If it's the chat open in the page, the page's chat is closed first, so its messages
+         * can't be saved under the character's next chat and no new greeting-only chat is made.
+         * Answered with `chatResult`: `busy` if SillyTavern wouldn't close the chat.
          */
         deleteChat: function (requestId, id, chatFile) {
             const ctx = context();
@@ -1941,16 +1962,18 @@
                 postChatResult(requestId, false, 'busy');
                 return;
             }
-            deleteChatFile(ctx, index, chatFile)
-                .then(function (deleted) {
-                    if (!deleted) {
-                        postChatResult(requestId, false, 'failed');
+            const close = isOpen
+                ? scriptModule().then(function (script) { return script[S.closeCurrentChat](); })
+                : Promise.resolve(true);
+            close
+                .then(function (closed) {
+                    if (closed !== true) {
+                        postChatResult(requestId, false, 'busy');
                         return;
                     }
-                    const moveOn = isOpen
-                        ? scriptModule().then(function (script) { return script[S.replaceCurrentChat](); })
-                        : Promise.resolve();
-                    return moveOn.then(function () { postChatResult(requestId, true); });
+                    return deleteChatFile(ctx, index, chatFile).then(function (deleted) {
+                        postChatResult(requestId, deleted, deleted ? null : 'failed');
+                    });
                 })
                 .catch(function (e) {
                     postError('Delete chat failed: ' + e);
