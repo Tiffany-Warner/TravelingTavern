@@ -26,7 +26,10 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
+import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +50,7 @@ class CharacterRepositoryImpl @Inject constructor(
     private val holder: WebViewHolder,
     foreground: AppForegroundTracker,
     private val pictures: PictureEncoder,
+    private val hiddenChats: HiddenChatsRepository,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -235,6 +239,46 @@ class CharacterRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Capped at [DELETE_CHARACTER_TIMEOUT_MS] including the wait for the page. SillyTavern's
+     * delete re-reads its own list (posted as `characters`), so a success needs no refresh. After
+     * a failure of a command that was sent, the list is re-read from the server in the background
+     * (it goes through the lease check, which may wait), so a delete that landed after the timeout
+     * shows without keeping the caller past the bound.
+     */
+    override suspend fun deleteCharacter(characterId: String): Result<Unit> {
+        var sent = false
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(DELETE_CHARACTER_TIMEOUT_MS) {
+            bridge.isReady.first { it }
+            val send = suspend { client.deleteCharacter(requestId, characterId).also { sent = it } }
+            BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
+        val failure = when {
+            reply == BridgeReply.TimedOut -> DeleteCharacterFailure.Failed to "no answer in time"
+            answer == null -> DeleteCharacterFailure.Refused to "refused by the session lease"
+            !answer.ok -> answer.error.toDeleteFailure() to "SillyTavern said ${answer.error ?: ERROR_FAILED}"
+            else -> null
+        }
+        if (failure == null) {
+            forgetHiddenChats(characterId)
+            return Result.success(Unit)
+        }
+        Log.w(TAG, "Delete character failed: ${failure.second}")
+        if (sent) scope.launch { client.requestCharacters(fromServer = true) }
+        return Result.failure(DeleteCharacterException(failure.first, failure.second))
+    }
+
+    private fun String?.toDeleteFailure() =
+        if (this == ERROR_BUSY) DeleteCharacterFailure.Busy else DeleteCharacterFailure.Failed
+
+    /** The character is gone either way; a failed settings write only leaves harmless stale keys. */
+    private suspend fun forgetHiddenChats(characterId: String) {
+        runCatching { hiddenChats.unhideCharacter(characterId) }
+            .onFailure { Log.w(TAG, "Couldn't forget the deleted character's hidden chats", it) }
+    }
+
     private fun <T> editFailure(action: String, reason: String): Result<T> {
         Log.w(TAG, "$action failed: $reason")
         return Result.failure(EditCharacterException(reason))
@@ -322,5 +366,12 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /** Like create: `/char-update` uploads a new picture as a second request. */
         const val UPDATE_CHARACTER_TIMEOUT_MS = 20_000L
+
+        /** Deleting a character, including the wait for the page. */
+        const val DELETE_CHARACTER_TIMEOUT_MS = 15_000L
+
+        /** `characterResult` errors: a reply is generating; anything else. */
+        private const val ERROR_BUSY = "busy"
+        private const val ERROR_FAILED = "failed"
     }
 }

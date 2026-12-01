@@ -28,6 +28,9 @@ class HiddenChatsStore @Inject constructor(
 
     override suspend fun unhide(chat: ChatRef) = update { it - encode(chat) }
 
+    override suspend fun unhideCharacter(characterId: String) =
+        update { keys -> keys.filterNot { decode(it)?.characterId == characterId }.toSet() }
+
     override suspend fun showAll() {
         dataStore.edit { it.remove(SettingsKeys.HIDDEN_CHATS) }
     }

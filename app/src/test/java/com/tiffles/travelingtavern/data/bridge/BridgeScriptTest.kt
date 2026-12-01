@@ -187,6 +187,19 @@ class BridgeScriptTest {
     }
 
     @Test
+    fun `deleteCharacter carries an avatar key with quotes, spaces and emoji unchanged`() {
+        val avatar = "Zz \"Test\" 🐉 one.png"
+        val script = BridgeScript.call("deleteCharacter", JsonPrimitive("d1"), JsonPrimitive(avatar))
+        val arguments = Json.parseToJsonElement(
+            "[" + script.removePrefix("window.__ttBridge && window.__ttBridge.deleteCharacter(").removeSuffix(");") + "]"
+        ).jsonArray
+
+        assertEquals(2, arguments.size)
+        assertEquals("d1", arguments[0].jsonPrimitive.content)
+        assertEquals(avatar, arguments[1].jsonPrimitive.content)
+    }
+
+    @Test
     fun `updateCharacter carries quotes, backslashes, newlines, macros and emoji unchanged`() {
         val description = "She said \"hi\" | {{char}} \\ back\nline two sep 🐉"
         val firstMessage = "Hi {{user}} | \"q\"\r\n😀"

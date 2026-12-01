@@ -26,12 +26,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +57,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.ui.characters.components.CharacterOptionsSheet
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.CharacterImage
+import com.tiffles.travelingtavern.ui.components.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.navigation.OnTabReselected
@@ -72,7 +78,11 @@ fun CharactersScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val options by viewModel.optionsState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    CharactersEventSnackbars(viewModel = viewModel, snackbarHostState = snackbarHostState)
 
     OnTabReselected(TopLevelTab.CHARACTERS) { gridState.animateScrollToItem(0) }
 
@@ -89,8 +99,34 @@ fun CharactersScreen(
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
         gridState = gridState,
-        onEditCharacter = onEditCharacter
+        onEditCharacter = onEditCharacter,
+        options = options,
+        onCharacterLongPress = viewModel::onCharacterLongPress,
+        onDismissOptions = viewModel::onDismissOptions,
+        onDeleteCharacter = viewModel::onDelete,
+        onConfirmDelete = viewModel::onConfirmDelete,
+        onDismissDelete = viewModel::onDismissDelete,
+        snackbarHostState = snackbarHostState
     )
+}
+
+/** Shows the ViewModel's one-shot events as snackbars. */
+@Composable
+private fun CharactersEventSnackbars(viewModel: CharactersViewModel, snackbarHostState: SnackbarHostState) {
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is CharactersEvent.DeleteFailed -> snackbarHostState.showSnackbar(
+                    if (event.busy) {
+                        resources.getString(R.string.delete_character_busy)
+                    } else {
+                        resources.getString(R.string.delete_character_failed, event.name)
+                    }
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,12 +144,17 @@ fun CharactersContent(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     gridState: LazyGridState = rememberLazyGridState(),
-    onEditCharacter: (characterId: String) -> Unit = {}
+    onEditCharacter: (characterId: String) -> Unit = {},
+    options: CharacterOptionsState = CharacterOptionsState(),
+    onCharacterLongPress: (CharacterSummary) -> Unit = {},
+    onDismissOptions: () -> Unit = {},
+    onDeleteCharacter: () -> Unit = {},
+    onConfirmDelete: () -> Unit = {},
+    onDismissDelete: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     // Saveable so the open search survives tab switches and rotation, like the query does.
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
-    // The card whose long-press options sheet is open, by ID.
-    var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -129,6 +170,7 @@ fun CharactersContent(
                 }
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = onCreateCharacter) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.characters_add))
@@ -139,7 +181,9 @@ fun CharactersContent(
             CharactersBody(
                 uiState = uiState,
                 onCharacterClick = onCharacterClick,
-                onCharacterLongClick = { optionsFor = it },
+                onCharacterLongClick = { id ->
+                    (uiState as? CharactersUiState.Success)?.characters?.firstOrNull { it.id == id }?.let(onCharacterLongPress)
+                },
                 onOpenAdvanced = onOpenAdvanced,
                 onRetry = onRetry,
                 onOpenServerSettings = onOpenServerSettings,
@@ -150,15 +194,48 @@ fun CharactersContent(
         }
     }
 
-    val optionsCharacter = (uiState as? CharactersUiState.Success)?.characters?.firstOrNull { it.id == optionsFor }
-    if (optionsCharacter != null) {
+    CharacterDialogs(
+        options = options,
+        onEditCharacter = onEditCharacter,
+        onDismissOptions = onDismissOptions,
+        onDeleteCharacter = onDeleteCharacter,
+        onConfirmDelete = onConfirmDelete,
+        onDismissDelete = onDismissDelete
+    )
+}
+
+/** The long-press options sheet and the delete confirmation, from [options]. */
+@Composable
+private fun CharacterDialogs(
+    options: CharacterOptionsState,
+    onEditCharacter: (characterId: String) -> Unit,
+    onDismissOptions: () -> Unit,
+    onDeleteCharacter: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onDismissDelete: () -> Unit
+) {
+    options.optionsFor?.let { character ->
         CharacterOptionsSheet(
-            character = optionsCharacter,
+            character = character,
+            canDelete = options.canDelete,
             onEdit = {
-                optionsFor = null
-                onEditCharacter(optionsCharacter.id)
+                onDismissOptions()
+                onEditCharacter(character.id)
             },
-            onDismiss = { optionsFor = null }
+            onDelete = onDeleteCharacter,
+            onDismiss = onDismissOptions
+        )
+    }
+    options.confirmDeleteFor?.let { character ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.delete_character_title, character.name),
+            warning = stringResource(R.string.delete_character_warning, character.name),
+            message = stringResource(R.string.delete_character_message),
+            confirmLabel = stringResource(R.string.delete_character_confirm),
+            onConfirm = onConfirmDelete,
+            onDismiss = onDismissDelete,
+            isWorking = options.isDeleting,
+            canConfirm = options.canDelete
         )
     }
 }

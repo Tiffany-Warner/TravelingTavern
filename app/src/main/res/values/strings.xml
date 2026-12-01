@@ -116,6 +116,13 @@
     <string name="edit_character_failed">Couldn\'t save the changes. Try again.</string>
     <string name="edit_character_discard_title">Discard changes?</string>
     <string name="edit_character_menu">Edit character</string>
+    <string name="delete_character_menu">Delete character</string>
+    <string name="delete_character_title">Delete %1$s?</string>
+    <string name="delete_character_warning">This deletes %1$s and all of their chats on your SillyTavern.</string>
+    <string name="delete_character_message">Their lorebooks stay. This can\'t be undone.</string>
+    <string name="delete_character_confirm">Delete</string>
+    <string name="delete_character_failed">Couldn\'t delete %1$s.</string>
+    <string name="delete_character_busy">Wait for the reply to finish.</string>
     <string name="characters_options_label">Character options</string>
 
     <string name="chat_back">Back</string>

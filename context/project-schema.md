@@ -72,6 +72,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.8b Settings redesign (`0.1.26`) — the Settings tab becomes a short list of large rows (icon, name, one status line): Personas, Server (opens Connect), Overwrite protection (renamed from Desktop protection; its own page with Install, Update and Uninstall), Open full SillyTavern; a quiet footer with licenses, source code and version. 1.11 adds the API connections row (`context/specs/phase1-8b-settings-redesign-spec.md`)
 - [x] 1.11 API connections (`0.1.27`) — a native screen to choose and connect a model, saved through SillyTavern's own code so the desktop uses the same connection (Settings live in SillyTavern). The extension's automatic Connect press after a takeover (E10) stays through 1.0.0; revisit later (`context/specs/phase1-11-api-connections-spec.md`)
 - [x] 1.10b Edit a character (simple) (`0.1.29`) — Chat's ⋮ and a long-press on a Characters card open the 1.10 screen filled in: picture, description, first message (the name is shown but can't be changed; renaming comes later). Saves only what changed, with SillyTavern's own `/char-update`, so every other card field stays as it is (`context/specs/phase1-10b-edit-character-spec.md`)
+- [ ] 1.10c Delete a character (`0.1.35`) — long-press a Characters card → Delete character → a confirmation dialog naming what goes (the character and all of their chats); SillyTavern's own `deleteCharacter` through the bridge. Lorebooks stay (`context/specs/phase1-10c-delete-character-spec.md`)
 - [ ] **1.0.0 release** — Phase 1 complete and usable day-to-day (`CLAUDE.md` → Versioning): a signed release APK attached to a GitHub Release
     - Final end-to-end test before it, on a real model:
         - The reply notification (session lease)
@@ -81,6 +82,8 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Edit character name field (0.1.31): TalkBack reads the disabled Name field (the name and "disabled")
         - Greeting of an untouched chat (0.1.32): edit the First message while a desktop tab has that character's untouched chat open; open it in the app: the new greeting shows, the desktop gets Use here as usual, and no second chat file appears
         - Server change with an error page (0.1.34): switch servers so the new server fails right after Connect's test (stop it in between); after it recovers, Back in Chat never reaches the old server and Open full SillyTavern shows the new one
+        - Delete character (0.1.35): delete a character while a desktop tab has its chat open: the desktop gets Use here as usual, and no chat file is recreated
+        - Delete character during a real reply (0.1.35): the sheet's Delete character and the dialog's Delete grey out; nothing is deleted
         - On the Pixel 8
 
 ---

@@ -61,6 +61,13 @@ class BridgeClient @Inject constructor(
     suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterChangesInput) =
         run(BridgeScript.call("updateCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId), changes.toJson()))
 
+    /**
+     * Deletes character [characterId] (avatar file name) with all of its chats through SillyTavern's
+     * own deleteCharacter; answered by `characterResult` tagged [requestId].
+     */
+    suspend fun deleteCharacter(requestId: String, characterId: String) =
+        run(BridgeScript.call("deleteCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
     /** Asks the page to send a fresh `recentChats` message. */
     suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)
 

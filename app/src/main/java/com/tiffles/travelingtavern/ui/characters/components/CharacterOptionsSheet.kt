@@ -23,18 +23,32 @@ import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.SheetOptionRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** Long press options for a Characters card: Edit character, like the Chats list's sheet. */
+/**
+ * Long press options for a Characters card: Edit character and Delete character, like the Chats
+ * list's sheet. [canDelete] is false while a reply generates.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CharacterOptionsSheet(character: CharacterSummary, onEdit: () -> Unit, onDismiss: () -> Unit) {
+fun CharacterOptionsSheet(
+    character: CharacterSummary,
+    canDelete: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        CharacterOptionsContent(character = character, onEdit = onEdit)
+        CharacterOptionsContent(character = character, canDelete = canDelete, onEdit = onEdit, onDelete = onDelete)
     }
 }
 
-/** The sheet's content: the character's avatar and name, then Edit character. */
+/** The sheet's content: the character's avatar and name, then Edit character and Delete character. */
 @Composable
-fun CharacterOptionsContent(character: CharacterSummary, onEdit: () -> Unit) {
+fun CharacterOptionsContent(
+    character: CharacterSummary,
+    canDelete: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -57,6 +71,13 @@ fun CharacterOptionsContent(character: CharacterSummary, onEdit: () -> Unit) {
             enabled = true,
             onClick = onEdit
         )
+        SheetOptionRow(
+            iconRes = R.drawable.ic_delete,
+            label = stringResource(R.string.delete_character_menu),
+            color = MaterialTheme.colorScheme.error,
+            enabled = canDelete,
+            onClick = onDelete
+        )
     }
 }
 
@@ -67,7 +88,9 @@ private fun CharacterOptionsPreview() {
     TravelingTavernTheme {
         CharacterOptionsContent(
             character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
-            onEdit = {}
+            canDelete = true,
+            onEdit = {},
+            onDelete = {}
         )
     }
 }

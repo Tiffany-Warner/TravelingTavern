@@ -160,6 +160,15 @@
          * false (and toasts) while a reply generates. Writes nothing. See the 1.6c spec's Notes.
          */
         closeCurrentChat: 'closeCurrentChat',
+        /**
+         * (avatar, { deleteChats }) → true once the server deleted the card (and with deleteChats its
+         * whole chat folder): closes the page's chat, emits CHAT_DELETED per chat and
+         * CHARACTER_DELETED, then re-reads the character list. In the "temporary chat" state it
+         * shows a confirm popup first, so close the chat before calling it. See the 1.10c spec's Notes.
+         */
+        deleteCharacter: 'deleteCharacter',
+        /** deleteCharacter's options object. */
+        deleteCharacterOptions: Object.freeze({ deleteChats: 'deleteChats' }),
 
         /** POST { avatar_url, simple: true } → [{ file_name, file_id }] for one character. */
         characterChatsApi: '/api/characters/chats',

@@ -284,6 +284,18 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `character results carry Delete character's errors`() {
+        assertEquals(
+            BridgeMessage.CharacterResult(requestId = "d1", ok = false, error = "notFound"),
+            parse("""{"v":1,"type":"characterResult","requestId":"d1","ok":false,"error":"notFound"}""")
+        )
+        assertEquals(
+            BridgeMessage.CharacterResult(requestId = "d2", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"characterResult","requestId":"d2","ok":false,"error":"busy"}""")
+        )
+    }
+
+    @Test
     fun `character results ignore unknown fields and drop missing required ones`() {
         assertEquals(
             BridgeMessage.CharacterResult(requestId = "ch3", ok = true),

@@ -2,8 +2,11 @@ package com.tiffles.travelingtavern.ui.characters
 
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.ChatRef
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.usecase.GetCharacterLibraryUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -96,5 +100,105 @@ class CharactersViewModelTest {
     fun `retry reloads the page`() {
         viewModel.retry()
         assertEquals(1, repository.retryCalls)
+    }
+
+    // -- Delete character
+
+    private val ash = character("Ash")
+
+    private fun TestScope.collectOptions(): List<CharactersEvent> {
+        val events = mutableListOf<CharactersEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.optionsState.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+        return events
+    }
+
+    private fun options() = viewModel.optionsState.value
+
+    @Test
+    fun `long press opens the sheet, and Delete character swaps it for the confirmation`() = runTest {
+        collectOptions()
+        viewModel.onCharacterLongPress(ash)
+        assertEquals(CharacterOptionsState(optionsFor = ash), options())
+
+        viewModel.onDelete()
+
+        assertEquals(CharacterOptionsState(confirmDeleteFor = ash), options())
+        assertTrue(repository.deletedCharacters.isEmpty())
+    }
+
+    @Test
+    fun `Cancel deletes nothing`() = runTest {
+        collectOptions()
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+
+        viewModel.onDismissDelete()
+
+        assertEquals(CharacterOptionsState(), options())
+        assertTrue(repository.deletedCharacters.isEmpty())
+    }
+
+    @Test
+    fun `Delete works with the dialog held, then closes it without a snackbar`() = runTest {
+        val events = collectOptions()
+        val gate = CompletableDeferred<Unit>()
+        repository.deleteCharacterGate = gate
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+
+        viewModel.onConfirmDelete()
+        assertEquals(CharacterOptionsState(confirmDeleteFor = ash, isDeleting = true), options())
+        viewModel.onDismissDelete() // ignored while deleting
+        viewModel.onConfirmDelete() // no second delete
+        assertEquals(listOf("Ash.png"), repository.deletedCharacters)
+
+        gate.complete(Unit)
+        assertEquals(CharacterOptionsState(), options())
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `while a reply generates, Delete is disabled in the sheet and the dialog`() = runTest {
+        collectOptions()
+        repository.generatingChat.value = ChatRef("Bob.png", "Bob - 1")
+        viewModel.onCharacterLongPress(ash)
+        assertFalse(options().canDelete)
+        viewModel.onDelete()
+        assertEquals(ash, options().optionsFor)
+        assertNull(options().confirmDeleteFor)
+
+        repository.generatingChat.value = null
+        viewModel.onDelete()
+        repository.generatingChat.value = ChatRef("Bob.png", "Bob - 1")
+        viewModel.onConfirmDelete()
+
+        assertFalse(options().canDelete)
+        assertTrue(repository.deletedCharacters.isEmpty())
+    }
+
+    @Test
+    fun `a failure says so with the name, busy asks to wait, and a lease refusal adds nothing to its scrim`() = runTest {
+        val events = collectOptions()
+        repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.Failed, "failed")
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+
+        repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.Busy, "busy")
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+
+        repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.Refused, "refused") // the scrim says why
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+
+        assertEquals(
+            listOf(CharactersEvent.DeleteFailed("Ash", busy = false), CharactersEvent.DeleteFailed("Ash", busy = true)),
+            events
+        )
+        assertEquals(CharacterOptionsState(), options())
     }
 }

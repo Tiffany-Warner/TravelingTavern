@@ -63,7 +63,8 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - Renaming (EC21), and a "save as a copy with a new name" workaround: SillyTavern's duplicate copies only the card file (as `<file name>_1.png`), not its chats, so it isn't a rename; the old character would still need deleting, which the app can't do yet
 - Resetting to SillyTavern's default avatar, crop UI
 - **Later:** Create (1.10) has the same picture gap as decision 1: `/char-create` with a picture whose upload fails only toasts and still returns the new key, so the app reports success with the default avatar. Not fixed here (user, 2026-11-30)
-- Deleting a character, duplicating, favorites, groups
+- Deleting a character: 1.10c
+- Duplicating, favorites, groups
 
 ## Tests
 

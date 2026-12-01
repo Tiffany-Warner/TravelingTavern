@@ -58,6 +58,15 @@ interface CharacterRepository {
      */
     suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit>
 
+    /**
+     * Deletes [characterId], its picture and all of its chats with SillyTavern's own delete code,
+     * then forgets the app's hidden-chats entries for it. Fails within the bound with a
+     * [DeleteCharacterException] (refused, busy, not found, an error, no answer in time); when the
+     * command was sent, the list is then re-read from the server in the background, so a delete
+     * that went through late still shows as gone.
+     */
+    suspend fun deleteCharacter(characterId: String): Result<Unit>
+
     /** Reloads the SillyTavern page after an error. */
     fun retry()
 
@@ -96,6 +105,21 @@ enum class CreateCharacterFailure {
 }
 
 class CreateCharacterException(val failure: CreateCharacterFailure) : Exception(failure.name)
+
+/** Why deleting a character failed. */
+enum class DeleteCharacterFailure {
+    /** SillyTavern refused because a reply is generating. */
+    Busy,
+
+    /** The session lease refused it before anything was sent; its scrim already says why. */
+    Refused,
+
+    /** Not found, a SillyTavern error, or no answer in time. */
+    Failed
+}
+
+/** Deleting a character failed for [failure]; [message] is for the log only. */
+class DeleteCharacterException(val failure: DeleteCharacterFailure, message: String) : Exception(message)
 
 /** Loading or saving a character's card for Edit character failed; [message] is for the log only. */
 class EditCharacterException(message: String) : Exception(message)
