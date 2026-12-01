@@ -33,6 +33,7 @@ class PersonaEditorContentTest {
                     onBack = { calls += "back" },
                     onFormChange = { calls += "change" },
                     onPickPicture = { calls += "pick" },
+                    onBrowseFiles = { calls += "files" },
                     onSave = { calls += "save" },
                     onRetry = { calls += "retry" }
                 )
@@ -80,6 +81,15 @@ class PersonaEditorContentTest {
         composeRule.onNodeWithText(context.getString(R.string.persona_picture)).performClick()
 
         assertEquals(listOf("pick"), calls)
+    }
+
+    @Test
+    fun browseFilesCallsBack() {
+        show(PersonaEditorUiState.Editing(mira, mira, isNew = false))
+
+        composeRule.onNodeWithText(context.getString(R.string.picture_browse_files)).performClick()
+
+        assertEquals(listOf("files"), calls)
     }
 
     @Test

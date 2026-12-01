@@ -38,7 +38,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Which part of the Picture sheet shows. */
 enum class PictureSheetPage {
-    /** Choose photo, Use a character's picture, and Remove picture when there is one. */
+    /** Choose photo, Browse files, Use a character's picture, and Remove picture when there is one. */
     Options,
 
     /** The characters to take a picture from. */
@@ -57,6 +57,7 @@ fun LorebookPictureSheet(
     characters: List<CharacterSummary>,
     isWorking: Boolean,
     onChoosePhoto: () -> Unit,
+    onBrowseFiles: () -> Unit,
     onUseCharacter: () -> Unit,
     onPickCharacter: (CharacterSummary) -> Unit,
     onRemove: () -> Unit,
@@ -66,18 +67,22 @@ fun LorebookPictureSheet(
     val sheetState = rememberModalBottomSheetState(confirmValueChange = { it != SheetValue.Hidden || !working })
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         when (page) {
-            PictureSheetPage.Options -> LorebookPictureOptions(hasPicture, isWorking, onChoosePhoto, onUseCharacter, onRemove)
+            PictureSheetPage.Options -> LorebookPictureOptions(hasPicture, isWorking, onChoosePhoto, onBrowseFiles, onUseCharacter, onRemove)
             PictureSheetPage.Characters -> PictureCharacterList(characters, isWorking, onPickCharacter)
         }
     }
 }
 
-/** The sheet's options: Choose photo, Use a character's picture, then Remove picture (only when it has one). */
+/**
+ * The sheet's options: Choose photo (the photo picker), Browse files (the file browser, for
+ * pictures outside the photo library), Use a character's picture, then Remove picture (only when it has one).
+ */
 @Composable
 fun LorebookPictureOptions(
     hasPicture: Boolean,
     isWorking: Boolean,
     onChoosePhoto: () -> Unit,
+    onBrowseFiles: () -> Unit,
     onUseCharacter: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -89,6 +94,13 @@ fun LorebookPictureOptions(
             color = MaterialTheme.colorScheme.onSurface,
             enabled = !isWorking,
             onClick = onChoosePhoto
+        )
+        SheetOptionRow(
+            iconRes = R.drawable.ic_folder_open,
+            label = stringResource(R.string.picture_browse_files),
+            color = MaterialTheme.colorScheme.onSurface,
+            enabled = !isWorking,
+            onClick = onBrowseFiles
         )
         SheetOptionRow(
             iconRes = R.drawable.ic_people_outline,
@@ -197,7 +209,7 @@ private const val DISABLED_ALPHA = 0.38f
 @Composable
 private fun LorebookPictureOptionsPreview() {
     TravelingTavernTheme {
-        LorebookPictureOptions(hasPicture = true, isWorking = false, onChoosePhoto = {}, onUseCharacter = {}, onRemove = {})
+        LorebookPictureOptions(hasPicture = true, isWorking = false, onChoosePhoto = {}, onBrowseFiles = {}, onUseCharacter = {}, onRemove = {})
     }
 }
 

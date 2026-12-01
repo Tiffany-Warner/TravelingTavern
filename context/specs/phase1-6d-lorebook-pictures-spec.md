@@ -30,11 +30,12 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ### Choosing a picture
 
-- **LP5** Lorebook detail → ⋮ → **Picture** opens a sheet: **Choose photo**, **Use a character's picture**, and **Remove picture** (only when it has one)
+- **LP5** Lorebook detail → ⋮ → **Picture** opens a sheet: **Choose photo**, **Browse files** (LP19), **Use a character's picture**, and **Remove picture** (only when it has one)
 - **LP6** Choose photo: Android's photo picker (no permission needed). The app shrinks it (longest side 1024 px, JPEG) before uploading
 - **LP7** Use a character's picture: a sheet of characters, the ones this lorebook is attached to listed first
 - **LP8** **Remove picture** always asks first with a confirmation dialog (user rule: every delete or remove action). Removing a photo also deletes its file (`POST /api/images/delete`); a character picture has nothing to delete
 - **LP9** Replacing a photo deletes the old file after the new one is saved
+- **LP19** **Browse files**, next to Choose photo: the system file browser (`ACTION_OPEN_DOCUMENT`, images only, no new permission), for pictures in Downloads, Documents or any other folder (the photo picker shows only photos and screenshots). Same shrink and upload as LP6. The persona editor gets the same option, a Browse files button next to Change picture, through the same shared helper (Q9)
 
 ### Showing it
 
@@ -55,7 +56,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ## First cut
 
-One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7) and a fourth for the same gap in the entry editor (Q8):
+One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8) and a fifth for pictures outside the photo library (Q9):
 
 | Slice | Contains | Why |
 |---|---|---|
@@ -63,6 +64,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 2 | Photos: LP3, LP6, LP9, LP13 and Choose photo | Adds the upload, file deletes and the photo picker |
 | 3 | Lorebook detail Retry fix: read again on each fresh page ready; Retry waits for the new page (15 s bound). Findings in the 1.6b spec's Notes ("Detail Retry after Use here") | The detail screen stayed on "Couldn't load this lorebook." after Use here; it touches the same screen, so it ships before the merge |
 | 4 | Lorebook entry editor: read again on a fresh page ready, only while it shows its load error (never while editing). Findings in the 1.6b spec's Notes | Same gap as slice 3 on the next screen down; a load that failed while parked now recovers after Use here |
+| 5 | Browse files: LP19, in the Picture sheet and the persona editor | The photo picker can't reach images in Downloads, Documents or other folders |
 
 ## Options for where the picture lives
 
@@ -118,6 +120,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 6 | How is a character picture cropped to 4:3? | From the top (top-center): a center crop of a 2:3 portrait cut through the face on the test install. Photos stay center-cropped (user, 2026-12-01) |
 | 7 | The lorebook detail Retry bug (Retry never recovered after Use here): separate branch or here? | Here, as slice 3 of this branch and version `0.1.36`, before the merge (user, 2026-12-01) |
 | 8 | The other screens with the same gap (slice 3's survey)? | The entry editor here, as slice 4, same `0.1.36`; the persona editor, Edit character and API models go to `project-schema.md` → Later (user, 2026-12-01) |
+| 9 | Pictures outside the photo library (the photo picker shows only photos and screenshots)? | Browse files (LP19) next to Choose photo, as slice 5, same `0.1.36`; the persona editor gets it too through a shared helper (user, 2026-12-01). In the persona editor it's a second text button beside Change picture, not a sheet, so picking a photo stays one tap. Create / Edit character keep the photo picker only for now (`project-schema.md` → Later) |
 
 ## Device pass
 
@@ -146,3 +149,10 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 - Cleanup: every throwaway lorebook deleted; `user/images/tt-lorebooks` empty; the test images removed from the emulator; the test install's own lorebook never given a picture
 - Not re-run for photos: desktop edit, rename and export / import (slice 1 showed they keep the whole `extensions` field, whatever the picture's kind). Not checked live: a 30 s timeout; a lease refusal during an upload (`BridgeClient.run()`'s pre-check, as for every lorebook write); the delete sheet's photo line has no Compose test (checked on the device only); Choose photo on the Pixel 8 (with the Pixel 8 check before the merge)
 
+### Slice 5: Browse files (2026-12-01, emulator, debug build, test install, a throwaway "Zz Browse Test" lorebook, one generated 800×600 PNG in Download)
+
+- Picture sheet: Choose photo, Browse files, Use a character's picture. Browse files opens the system file browser with no permission prompt; in Downloads only images are listed (the PDFs, CSVs and text files there are hidden)
+- Picking the PNG from Downloads (not Recent): the sheet greys out, then closes; the lorebook stores `{ type: "image", path }` under `tt-lorebooks`; the file is a JPEG, 800×600 (smaller than 1024 px, so not resized); the grid shows it as the cover
+- Persona editor: Browse files sits next to Change picture; picking the same PNG shows it in the picture box. Backed out without saving (the save uses the same encoder as the lorebook photo above)
+- Cleanup: the lorebook deleted in the app ("Its picture is deleted too."); `tt-lorebooks` empty; the test image removed from the emulator
+- Not checked live: Browse files in dark mode; a non-decodable image type (for example SVG) picked through Browse files (it goes through the same encoder, which returns no picture, so the save fails with the failure snackbar); on the Pixel 8 (with the Pixel 8 check before the merge)

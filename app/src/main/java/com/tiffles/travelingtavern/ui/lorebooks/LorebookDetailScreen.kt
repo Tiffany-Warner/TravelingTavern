@@ -1,9 +1,6 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import android.content.res.Configuration
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +56,7 @@ import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
@@ -79,9 +77,7 @@ fun LorebookDetailScreen(
     var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
     var removePictureOpen by rememberSaveable { mutableStateOf(false) }
     // The sheet stays open (greyed out while it saves) and closes once the photo is saved.
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) viewModel.usePhoto(uri.toString())
-    }
+    val pickers = rememberImagePickers(onPicked = viewModel::usePhoto)
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
     LaunchedEffect(viewModel) {
@@ -136,7 +132,8 @@ fun LorebookDetailScreen(
             hasPicture = success.picture != null,
             characters = success.pictureCharacters,
             isWorking = success.isWorking,
-            onChoosePhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onChoosePhoto = pickers::choosePhoto,
+            onBrowseFiles = pickers::browseFiles,
             onUseCharacter = { pictureSheet = PictureSheetPage.Characters },
             onPickCharacter = viewModel::useCharacterPicture,
             onRemove = {
