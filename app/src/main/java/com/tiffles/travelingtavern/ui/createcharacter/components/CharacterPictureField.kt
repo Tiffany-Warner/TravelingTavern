@@ -29,7 +29,9 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The optional picture: a round 96 dp avatar (a placeholder icon until one is picked). Tapping it
- * or the button picks one with the system photo picker; a picked one can be removed.
+ * or the button picks one with the system photo picker; a picked one can be removed. In edit mode
+ * [currentPictureUrl] is the card's own picture, shown until a new one is picked; Remove only
+ * drops the new pick (1.10b EC8).
  */
 @Composable
 fun CharacterPictureField(
@@ -37,10 +39,12 @@ fun CharacterPictureField(
     enabled: Boolean,
     onPick: () -> Unit,
     onRemove: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentPictureUrl: String? = null
 ) {
+    val shown = pictureUri ?: currentPictureUrl
     val pickLabel = stringResource(
-        if (pictureUri == null) R.string.create_character_picture else R.string.create_character_change_picture
+        if (shown == null) R.string.create_character_picture else R.string.create_character_change_picture
     )
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -51,7 +55,7 @@ fun CharacterPictureField(
                 .clickable(enabled = enabled, role = Role.Image, onClickLabel = pickLabel, onClick = onPick),
             contentAlignment = Alignment.Center
         ) {
-            if (pictureUri == null) {
+            if (shown == null) {
                 Icon(
                     imageVector = Icons.Filled.Person,
                     contentDescription = null,
@@ -60,7 +64,7 @@ fun CharacterPictureField(
                 )
             } else {
                 AsyncImage(
-                    model = pictureUri,
+                    model = shown,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(AVATAR_SIZE)

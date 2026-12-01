@@ -107,6 +107,15 @@
     <string name="create_character_discard_title">Discard this character?</string>
     <string name="create_character_discard">Discard</string>
     <string name="create_character_keep_editing">Keep editing</string>
+    <string name="edit_character_title">Edit character</string>
+    <string name="edit_character_loading">Loading the character</string>
+    <string name="edit_character_load_failed">Couldn\'t load this character.</string>
+    <string name="edit_character_retry">Retry</string>
+    <string name="edit_character_first_message_hint">Used when a new chat starts.</string>
+    <string name="edit_character_failed">Couldn\'t save the changes. Try again.</string>
+    <string name="edit_character_discard_title">Discard changes?</string>
+    <string name="edit_character_menu">Edit character</string>
+    <string name="characters_options_label">Character options</string>
 
     <string name="chat_back">Back</string>
     <string name="chat_more">More options</string>

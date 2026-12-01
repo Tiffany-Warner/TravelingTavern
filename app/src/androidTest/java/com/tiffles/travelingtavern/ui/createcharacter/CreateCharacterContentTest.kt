@@ -33,6 +33,7 @@ class CreateCharacterContentTest {
     private var picks = 0
     private var removed = 0
     private var lastForm: CharacterForm? = null
+    private var retries = 0
 
     private fun show(state: CreateCharacterUiState) {
         composeRule.setContent {
@@ -45,7 +46,8 @@ class CreateCharacterContentTest {
                     onRemovePicture = { removed++ },
                     onSave = { saved++ },
                     onDiscard = { discarded++ },
-                    onKeepEditing = { keptEditing++ }
+                    onKeepEditing = { keptEditing++ },
+                    onRetryLoad = { retries++ }
                 )
             }
         }
@@ -152,5 +154,84 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText(string(R.string.create_character_remove_picture)).assertDoesNotExist()
 
         assertEquals(1, picks)
+    }
+
+    // Edit mode (1.10b)
+
+    private val card = CharacterForm(name = "Seraphina", description = "Guards the glade.", firstMessage = "Welcome back.")
+
+    private fun editing(form: CharacterForm = card, load: CardLoad = CardLoad.Loaded) =
+        CreateCharacterUiState(form = form, editingId = "Seraphina.png", load = load, original = card)
+
+    @Test
+    fun editLoading_showsNoFields() {
+        show(CreateCharacterUiState(editingId = "Seraphina.png", load = CardLoad.Loading))
+
+        composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.edit_character_loading)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_character_name)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.create_character_description)).assertDoesNotExist()
+        saveButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun editLoadFailed_saysSo_andRetryCallsBack() {
+        show(CreateCharacterUiState(editingId = "Seraphina.png", load = CardLoad.Failed))
+
+        composeRule.onNodeWithText(string(R.string.edit_character_load_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.edit_character_retry)).performClick()
+        assertEquals(1, retries)
+        composeRule.onNodeWithText(string(R.string.create_character_name)).assertDoesNotExist()
+    }
+
+    @Test
+    fun editLoaded_showsTitleCurrentNameAndFirstMessageHint() {
+        show(editing())
+
+        composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
+        composeRule.onNodeWithText("Seraphina").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.edit_character_first_message_hint)).assertIsDisplayed()
+    }
+
+    @Test
+    fun editName_isReadOnly() {
+        show(editing())
+
+        composeRule.onNodeWithText("Seraphina").assertIsDisplayed()
+        // A read-only field may not offer text input at all; either way nothing is reported.
+        runCatching { composeRule.onNodeWithText("Seraphina").performTextInput("X") }
+        assertEquals(null, lastForm)
+    }
+
+    @Test
+    fun editSave_isDisabledWithoutChanges() {
+        show(editing())
+        saveButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun editSave_isEnabledAfterAnEdit() {
+        show(editing(form = card.copy(firstMessage = "Welcome back, traveler.")))
+
+        saveButton().assertIsEnabled()
+        saveButton().performClick()
+        assertEquals(1, saved)
+    }
+
+    @Test
+    fun editTypingReportsTheForm() {
+        show(editing())
+
+        composeRule.onNodeWithText("Guards the glade.").performTextInput("Old ")
+        assertEquals("Old Guards the glade.", lastForm?.description)
+    }
+
+    @Test
+    fun editDiscardDialog_saysDiscardChanges() {
+        show(editing(form = card.copy(description = "Changed.")).copy(showDiscard = true))
+
+        composeRule.onNodeWithText(string(R.string.edit_character_discard_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_character_discard)).performClick()
+        assertEquals(1, discarded)
     }
 }

@@ -77,6 +77,8 @@ On the **test install** only (throwaway characters):
 - Save disabled while a reply generates; parked → refused with the scrim; Back under the scrim works
 - Load with the server off (Tailscale off): the error with Retry within 10 s, Back works (only with the user's OK to stop the server; otherwise unverified and on the 1.0.0 end-to-end list)
 - The upload watch's 25 s cap (decision 1) disarms when `/char-update` never returns
+- Edit from a cold-started chat (deep link, Characters list not loaded yet): the current picture shows once the list arrives
+- Back tapped twice quickly on Edit opened from Chat's ⋮: back in the chat, not further
 - Edit the character whose chat is open: `/char-update` refreshes SillyTavern's own character panel (`select_selected_character`), so check nothing opens or flashes in clean mode and the open chat isn't reloaded
 
 ## Decisions while building
@@ -84,6 +86,11 @@ On the **test install** only (throwaway characters):
 1. **A failed picture upload is a failed save** (user, 2026-11-30, slice 1). `/char-update` merges the text, then uploads the picture; a failed upload only toasts and the command still returns the avatar key. The bridge watches only that one call's `/api/characters/edit-avatar` request, passively (a `PerformanceObserver` on resource entries and their `responseStatus`, like the interrupt's save watch, so the lease's fetch wrapper stays the only one), and waits at most 2 s after the command returns for its entry (`AVATAR_UPLOAD_WAIT_MS`). Only a same-origin entry with a 2xx status counts; another status, a network error (status 0) or no entry is a failure. It fails closed: a WebView before Chrome 109 has no `responseStatus`, so a picture save there always reports a failure (the emulator's is 124). The watch disarms itself after 25 s if the command never returns. The text merged by the same call is already saved then; retrying is harmless (a merge)
 2. **EC14 changes** (slice 1): `getOneCharacter` is taken from `getContext()` (no module import needed), and since it returns nothing and fails silently, the bridge reads the refreshed entry from `characters` and treats an entry that wasn't replaced (same object) as a failed read; a character that isn't in the page's list answers `notFound`
 3. `requestCharacterCard` answers `characterCard` with `error` `notFound` (not in the page's list) or `failed`; `updateCharacter` answers `characterResult` with `error` always `failed`, an unknown character included; `characterCard` sends `name`, `description` and `firstMessage` (`first_mes`) as strings, empty when missing. `avatarPromptResize=false` is always sent (harmless without a picture)
+4. **Changes are compared exactly as typed** (user, 2026-11-30, slice 3): a field is a change when its text differs from the loaded card's in any way, spaces and an emptied field included; nothing is trimmed. Only changed fields go into `CharacterChanges`; Save is disabled while it is empty
+5. **The long-press opens a bottom sheet**, the Chats list's pattern (EC2 "like the Chats list's long-press menu"; ui-guidelines "Sheets over dialogs for choices"): the character's avatar and name, then Edit character. The card's long-press label is "Character options" (user, 2026-11-30, slice 3). The sheet's option row moved to a shared `ui/components/SheetOptionRow` used by both sheets
+6. **Edit mode is the route's character ID** (`SavedStateHandle`); no ID is create mode. While the card loads or after a failed load, the Save bar isn't shown (only the spinner or the error with Retry). The current picture comes from the Characters list (`portraitUrl`, `tt_v`), shown until a new one is picked
+7. **Leaving mid-save just leaves** (user, 2026-11-30, slice 3): no "are you sure"; the save goes on in the page (a merge, harmless), and the screen's own wait ends with it
+8. **The edit route pops only while it is resumed** (`dropUnlessResumed`, slice 3 reviewer): Back tapped twice, or a save finishing after Back, sends a second Close during the exit animation, and a second pop would also close the Chat underneath
 
 ## Notes
 

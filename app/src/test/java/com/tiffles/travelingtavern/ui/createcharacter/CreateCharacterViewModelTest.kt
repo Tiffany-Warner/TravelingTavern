@@ -1,9 +1,14 @@
 package com.tiffles.travelingtavern.ui.createcharacter
 
+import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.CharacterCard
+import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.ChatRef
 import com.tiffles.travelingtavern.domain.model.NewCharacter
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +45,13 @@ class CreateCharacterViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel() = CreateCharacterViewModel(repository).also { runCurrent() }
+    private fun TestScope.viewModel() = CreateCharacterViewModel(repository, SavedStateHandle()).also { runCurrent() }
+
+    /** Edit mode (1.10b): the route carries [characterId]. */
+    private fun TestScope.editViewModel(characterId: String = "Ash.png") = CreateCharacterViewModel(
+        repository,
+        SavedStateHandle(mapOf(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID to characterId))
+    ).also { runCurrent() }
 
     private fun TestScope.events(vm: CreateCharacterViewModel): MutableList<CreateCharacterEvent> {
         val events = mutableListOf<CreateCharacterEvent>()
@@ -226,5 +237,181 @@ class CreateCharacterViewModelTest {
         vm.setPicture("content://picked/1")
         vm.removePicture()
         assertNull(vm.uiState.value.pictureUri)
+    }
+
+    // Edit mode (1.10b)
+
+    @Test
+    fun `create mode has no character ID and is loaded at once`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        assertFalse(vm.uiState.value.isEditing)
+        assertEquals(CardLoad.Loaded, vm.uiState.value.load)
+        assertTrue(repository.loadedCards.isEmpty())
+    }
+
+    @Test
+    fun `edit mode loads the card before showing the fields`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        repository.loadGate = gate
+        val vm = editViewModel()
+
+        assertEquals(CardLoad.Loading, vm.uiState.value.load)
+        assertFalse(vm.uiState.value.canSave)
+        assertEquals(listOf("Ash.png"), repository.loadedCards)
+
+        gate.complete(Unit)
+        runCurrent()
+        val state = vm.uiState.value
+        assertEquals(CardLoad.Loaded, state.load)
+        assertEquals(CharacterForm("Ash", "A ranger.", "Hello there."), state.form)
+        assertTrue(state.changes.isEmpty)
+        assertFalse(state.canSave)
+    }
+
+    @Test
+    fun `a failed load shows the error and Retry reads the card again`() = runTest(dispatcher) {
+        repository.card = null
+        val vm = editViewModel()
+        assertEquals(CardLoad.Failed, vm.uiState.value.load)
+
+        repository.card = CharacterCard("Ash", "A ranger.", "Hello there.")
+        vm.retryLoad()
+        runCurrent()
+
+        assertEquals(CardLoad.Loaded, vm.uiState.value.load)
+        assertEquals(listOf("Ash.png", "Ash.png"), repository.loadedCards)
+    }
+
+    @Test
+    fun `edit mode shows the card's current picture from the list`() = runTest(dispatcher) {
+        repository.characters.value = listOf(character("Ash"), character("Bob"))
+        val vm = editViewModel()
+
+        assertEquals(character("Ash").portraitUrl, vm.uiState.value.currentPictureUrl)
+    }
+
+    @Test
+    fun `the name can't change in edit mode`() = runTest(dispatcher) {
+        val vm = editViewModel()
+
+        vm.type(name = "Renamed", description = "A ranger.", firstMessage = "Hello there.")
+
+        assertEquals("Ash", vm.uiState.value.form.name)
+        assertTrue(vm.uiState.value.changes.isEmpty)
+        assertNull(vm.uiState.value.savedAs)
+    }
+
+    @Test
+    fun `only fields that differ exactly as typed are changes`() = runTest(dispatcher) {
+        val vm = editViewModel()
+
+        vm.type(name = "Ash", description = "A ranger. ", firstMessage = "Hello there.")
+        assertEquals(CharacterChanges(description = "A ranger. "), vm.uiState.value.changes)
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.type(name = "Ash", description = "A ranger.", firstMessage = "")
+        assertEquals(CharacterChanges(firstMessage = ""), vm.uiState.value.changes)
+
+        vm.type(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
+        assertTrue(vm.uiState.value.changes.isEmpty)
+        assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `a new picture is a change and Remove picture only undoes it`() = runTest(dispatcher) {
+        val vm = editViewModel()
+
+        vm.setPicture("content://picked/1")
+        assertEquals(CharacterChanges(pictureUri = "content://picked/1"), vm.uiState.value.changes)
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.removePicture()
+        assertTrue(vm.uiState.value.changes.isEmpty)
+        assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `save waits while a reply generates in edit mode`() = runTest(dispatcher) {
+        val vm = editViewModel()
+        vm.type(name = "Ash", description = "Changed.", firstMessage = "Hello there.")
+
+        repository.generatingChat.value = ChatRef("Bob.png", "Bob - 1")
+        runCurrent()
+        assertFalse(vm.uiState.value.canSave)
+        vm.save()
+        runCurrent()
+        assertTrue(repository.updates.isEmpty())
+
+        repository.generatingChat.value = null
+        runCurrent()
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `save sends only the changes and closes on success`() = runTest(dispatcher) {
+        val vm = editViewModel()
+        val events = events(vm)
+        vm.type(name = "Ash", description = "A ranger.", firstMessage = "Well met.")
+
+        vm.save()
+        runCurrent()
+
+        assertEquals(listOf("Ash.png" to CharacterChanges(firstMessage = "Well met.")), repository.updates)
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), events)
+    }
+
+    @Test
+    fun `a failed save keeps the inputs and shows the error`() = runTest(dispatcher) {
+        repository.updateSucceeds = false
+        val vm = editViewModel()
+        val events = events(vm)
+        vm.type(name = "Ash", description = "Changed.", firstMessage = "Hello there.")
+
+        vm.save()
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(CreateCharacterError.Failed, state.error)
+        assertFalse(state.isSaving)
+        assertEquals("Changed.", state.form.description)
+        assertTrue(state.canSave)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `Back asks first only when something changed`() = runTest(dispatcher) {
+        val vm = editViewModel()
+        val events = events(vm)
+
+        vm.back()
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), events)
+        assertFalse(vm.uiState.value.showDiscard)
+
+        vm.type(name = "Ash", description = "Changed.", firstMessage = "Hello there.")
+        vm.back()
+        assertTrue(vm.uiState.value.showDiscard)
+        assertEquals(1, events.size)
+    }
+
+    @Test
+    fun `Back while loading or saving just leaves`() = runTest(dispatcher) {
+        repository.loadGate = CompletableDeferred()
+        val loading = editViewModel()
+        val loadingEvents = events(loading)
+        loading.back()
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), loadingEvents)
+
+        repository.loadGate = null
+        repository.updateGate = CompletableDeferred()
+        val saving = editViewModel()
+        val savingEvents = events(saving)
+        saving.type(name = "Ash", description = "Changed.", firstMessage = "Hello there.")
+        saving.save()
+        runCurrent()
+        assertTrue(saving.uiState.value.isSaving)
+        saving.back()
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), savingEvents)
+        assertFalse(saving.uiState.value.showDiscard)
     }
 }

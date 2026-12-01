@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.ui.characters
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.ui.characters.components.CharacterOptionsSheet
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
@@ -60,6 +63,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 fun CharactersScreen(
     onOpenChat: (characterId: String) -> Unit,
     onCreateCharacter: () -> Unit,
+    onEditCharacter: (characterId: String) -> Unit,
     onOpenAdvanced: () -> Unit,
     onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -84,7 +88,8 @@ fun CharactersScreen(
         modifier = modifier,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
-        gridState = gridState
+        gridState = gridState,
+        onEditCharacter = onEditCharacter
     )
 }
 
@@ -102,10 +107,13 @@ fun CharactersContent(
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
-    gridState: LazyGridState = rememberLazyGridState()
+    gridState: LazyGridState = rememberLazyGridState(),
+    onEditCharacter: (characterId: String) -> Unit = {}
 ) {
     // Saveable so the open search survives tab switches and rotation, like the query does.
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+    // The card whose long-press options sheet is open (1.10b EC2), by ID.
+    var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -131,6 +139,7 @@ fun CharactersContent(
             CharactersBody(
                 uiState = uiState,
                 onCharacterClick = onCharacterClick,
+                onCharacterLongClick = { optionsFor = it },
                 onOpenAdvanced = onOpenAdvanced,
                 onRetry = onRetry,
                 onOpenServerSettings = onOpenServerSettings,
@@ -139,6 +148,18 @@ fun CharactersContent(
                 gridState = gridState
             )
         }
+    }
+
+    val optionsCharacter = (uiState as? CharactersUiState.Success)?.characters?.firstOrNull { it.id == optionsFor }
+    if (optionsCharacter != null) {
+        CharacterOptionsSheet(
+            character = optionsCharacter,
+            onEdit = {
+                optionsFor = null
+                onEditCharacter(optionsCharacter.id)
+            },
+            onDismiss = { optionsFor = null }
+        )
     }
 }
 
@@ -182,6 +203,7 @@ private fun CharactersTopBar(
 private fun CharactersBody(
     uiState: CharactersUiState,
     onCharacterClick: (characterId: String) -> Unit,
+    onCharacterLongClick: (characterId: String) -> Unit,
     onOpenAdvanced: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
@@ -214,7 +236,12 @@ private fun CharactersBody(
             )
         } else {
             PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-                CharacterGrid(characters = uiState.characters, onCharacterClick = onCharacterClick, gridState = gridState)
+                CharacterGrid(
+                    characters = uiState.characters,
+                    onCharacterClick = onCharacterClick,
+                    onCharacterLongClick = onCharacterLongClick,
+                    gridState = gridState
+                )
             }
         }
     }
@@ -224,6 +251,7 @@ private fun CharactersBody(
 private fun CharacterGrid(
     characters: List<CharacterSummary>,
     onCharacterClick: (characterId: String) -> Unit,
+    onCharacterLongClick: (characterId: String) -> Unit,
     gridState: LazyGridState
 ) {
     LazyVerticalGrid(
@@ -236,24 +264,37 @@ private fun CharacterGrid(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(characters, key = { it.id }) { character ->
-            CharacterCard(character = character, onClick = { onCharacterClick(character.id) })
+            CharacterCard(
+                character = character,
+                onClick = { onCharacterClick(character.id) },
+                onLongClick = { onCharacterLongClick(character.id) }
+            )
         }
     }
 }
 
 /**
  * A 3:4 portrait card. The fixed aspect ratio keeps the grid from jumping while images
- * load; the initial shows until then (or for good, if the image fails).
+ * load; the initial shows until then (or for good, if the image fails). Tap opens the chat;
+ * long-press opens the card's options (TalkBack: "Character options").
  */
 @Composable
-private fun CharacterCard(character: CharacterSummary, onClick: () -> Unit) {
+private fun CharacterCard(character: CharacterSummary, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(3f / 4f)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = stringResource(R.string.characters_options_label),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         CharacterImage(
