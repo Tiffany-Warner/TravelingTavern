@@ -1,10 +1,10 @@
 # Current Feature
 
-Chore: folder reorganization and the full SillyTavern rename — `0.1.37` (branch `chore/folder-reorg`) — **In progress**
+Chore: folder reorganization and the full SillyTavern rename — `0.1.37` (branch `chore/folder-reorg`, merged) — **Completed**
 
 ## Status
 
-**In progress (2026-12-01):** moves, rename, docs and the Characters empty state are built and pass `./gradlew build`; waiting for the emulator smoke test, review and the owner's OK to commit.
+**Completed (2026-12-01):** five commits merged into `dev`. Checked on the emulator against the test install; the Personas change in light and dark.
 
 ## Goal
 
@@ -22,3 +22,8 @@ Reorganize the app's folders so each feature has one home, and rename the "Advan
 ## Known limits
 
 - Nothing new. This is a refactor
+- `BridgeClient` and `BridgeRepository` still depend on `data/session` (`project-schema.md` → Later)
+
+## History
+
+- **Chore: folder reorganization (`0.1.37`, completed 2026-12-01):** feature and per-screen folders in `ui/`, `data/` and `domain/`; session lease code in `session/` folders; Settings-only screens under `ui/settings/`. Advanced renamed to FullSillyTavern (route, DataStore key and string keys too, so the banner showed once more). The Characters empty state now says "No characters yet." with a Create a character button; Personas lost its two lines of explanatory text. Moves were scripted (package lines, FQNs, imports); a missed extension-function import showed up only in the build. Not verified: sending a chat message (real API) and the Characters empty state on a device (its Compose test compiles, not run). `versionCode` 65
