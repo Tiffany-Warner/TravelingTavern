@@ -40,7 +40,8 @@ sealed interface PersonaEditorUiState {
     /**
      * [original] is the form as loaded (empty for a new persona). [pictureUrl] is the current
      * picture, [newPictureUri] one picked on the phone and not saved yet. [tokenCount] is for the
-     * description; null until SillyTavern has counted.
+     * description; null until SillyTavern has counted. [showDiscard]: Back asked whether to throw
+     * away the changes.
      */
     data class Editing(
         val form: PersonaForm,
@@ -49,11 +50,16 @@ sealed interface PersonaEditorUiState {
         val pictureUrl: String? = null,
         val newPictureUri: String? = null,
         val isWorking: Boolean = false,
-        val tokenCount: Int? = null
+        val tokenCount: Int? = null,
+        val showDiscard: Boolean = false
     ) : PersonaEditorUiState {
+        /** Something was typed or picked that isn't saved. */
+        val hasChanges: Boolean
+            get() = form != original || newPictureUri != null
+
         /** Save needs a name and something changed. */
         val canSave: Boolean
-            get() = form.name.isNotBlank() && !isWorking && (form != original || newPictureUri != null)
+            get() = form.name.isNotBlank() && !isWorking && hasChanges
     }
 }
 
@@ -75,7 +81,7 @@ class PersonaEditorViewModel @Inject constructor(
 
     private val _done = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** One-shot: saved; leave the screen. */
+    /** One-shot: saved, or Back with nothing to lose; leave the screen. */
     val done: SharedFlow<Unit> = _done.asSharedFlow()
 
     private val _failed = MutableSharedFlow<PersonaFailure>(extraBufferCapacity = 1)
@@ -109,6 +115,26 @@ class PersonaEditorViewModel @Inject constructor(
                     _failed.emit((error as? PersonaException)?.failure ?: PersonaFailure.Failed)
                 }
         }
+    }
+
+    /**
+     * Back: asks first when changes would be thrown away. While saving there is nothing to discard
+     * (it is on its way to SillyTavern), so it just leaves. Back never waits.
+     */
+    fun back() {
+        val state = _uiState.value
+        if (state is PersonaEditorUiState.Editing && state.hasChanges && !state.isWorking) {
+            updateEditing { it.copy(showDiscard = true) }
+        } else {
+            _done.tryEmit(Unit)
+        }
+    }
+
+    fun keepEditing() = updateEditing { it.copy(showDiscard = false) }
+
+    fun discard() {
+        updateEditing { it.copy(showDiscard = false) }
+        _done.tryEmit(Unit)
     }
 
     private fun PersonaEditorUiState.Editing.newPersona() = PersonaChanges(

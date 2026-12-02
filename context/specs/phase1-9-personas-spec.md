@@ -76,6 +76,7 @@ Only SillyTavern's own options, kept short:
     - Title (optional short tagline, SillyTavern's `title`)
     - Description (multi-line, with a token count like the lorebook entry editor in 1.6b)
 - **Save** at the bottom above the keyboard, enabled when the name isn't empty and something changed
+- Back (top bar or system) with unsaved changes asks first: "Discard changes?" ("Discard this persona?" for a new one) with Discard / Keep editing, like Create character. Nothing changed, or a save already on its way: Back just leaves *(Update 2026-12-02, 0.1.39)*
 - Fields the app doesn't edit (description position, depth, role, persona lorebook, connections) are kept exactly as they are, as the 1.6b lorebook editor does for entries
 - Saving runs SillyTavern's own create / rename / description / title functions, so the desktop shows the same persona after a reload
 

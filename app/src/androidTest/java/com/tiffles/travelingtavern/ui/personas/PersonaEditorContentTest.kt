@@ -34,13 +34,33 @@ class PersonaEditorContentTest {
                     onFormChange = { calls += "change" },
                     onChangePicture = { calls += "picture" },
                     onSave = { calls += "save" },
-                    onRetry = { calls += "retry" }
+                    onRetry = { calls += "retry" },
+                    onDiscard = { calls += "discard" },
+                    onKeepEditing = { calls += "keep" }
                 )
             }
         }
     }
 
     private fun saveButton() = composeRule.onNodeWithText(context.getString(R.string.persona_save))
+
+    @Test
+    fun discardDialogShowsAndCallsBack() {
+        show(PersonaEditorUiState.Editing(mira.copy(title = "Singer"), mira, isNew = false, showDiscard = true))
+
+        composeRule.onNodeWithText(context.getString(R.string.discard_changes_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.discard_changes_keep_editing)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.discard_changes_discard)).performClick()
+
+        assertEquals(listOf("keep", "discard"), calls)
+    }
+
+    @Test
+    fun aNewPersonaAsksToDiscardThePersona() {
+        show(PersonaEditorUiState.Editing(PersonaForm(name = "Ash"), PersonaForm(), isNew = true, showDiscard = true))
+
+        composeRule.onNodeWithText(context.getString(R.string.persona_discard_new_title)).assertIsDisplayed()
+    }
 
     @Test
     fun saveIsDisabledWithoutAName() {

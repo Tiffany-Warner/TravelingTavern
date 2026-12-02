@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -63,6 +65,7 @@ fun LorebookEntryScreen(onBack: () -> Unit, viewModel: LorebookEntryViewModel = 
     val maybeSavedMessage = stringResource(R.string.create_maybe_saved)
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
 
+    BackHandler(onBack = viewModel::back)
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
     LaunchedEffect(viewModel) {
         viewModel.actionFailed.collect { failure ->
@@ -74,11 +77,13 @@ fun LorebookEntryScreen(onBack: () -> Unit, viewModel: LorebookEntryViewModel = 
     LorebookEntryContent(
         uiState = uiState,
         snackbar = snackbar,
-        onBack = onBack,
+        onBack = viewModel::back,
         onFormChange = viewModel::update,
         onSave = viewModel::save,
         onDeleteClick = { deleteSheetOpen = true },
-        onRetry = viewModel::retry
+        onRetry = viewModel::retry,
+        onDiscard = viewModel::discard,
+        onKeepEditing = viewModel::keepEditing
     )
 
     val editing = uiState as? LorebookEntryUiState.Editing
@@ -102,6 +107,8 @@ fun LorebookEntryContent(
     onSave: () -> Unit,
     onDeleteClick: () -> Unit,
     onRetry: () -> Unit,
+    onDiscard: () -> Unit,
+    onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -152,6 +159,14 @@ fun LorebookEntryContent(
                 is LorebookEntryUiState.Editing -> EntryFields(uiState, onFormChange)
             }
         }
+    }
+
+    if (editing?.showDiscard == true) {
+        DiscardChangesDialog(
+            title = stringResource(if (editing.isNew) R.string.entry_discard_new_title else R.string.discard_changes_title),
+            onDiscard = onDiscard,
+            onKeepEditing = onKeepEditing
+        )
     }
 }
 
@@ -235,7 +250,7 @@ private fun LorebookEntryContentPreview() {
                 isNew = false,
                 tokenCount = 9
             ),
-            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -246,7 +261,7 @@ private fun LorebookEntryNotFoundPreview() {
     TravelingTavernTheme {
         LorebookEntryContent(
             uiState = LorebookEntryUiState.NotFound,
-            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }

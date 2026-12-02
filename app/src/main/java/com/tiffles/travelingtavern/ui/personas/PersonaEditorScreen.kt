@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.personas
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -67,6 +69,7 @@ fun PersonaEditorScreen(onBack: () -> Unit, viewModel: PersonaEditorViewModel = 
     val pickers = rememberImagePickers(onPicked = viewModel::setPicture)
     var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
 
+    BackHandler(onBack = viewModel::back)
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
     LaunchedEffect(viewModel) {
         viewModel.failed.collect { failure ->
@@ -82,11 +85,13 @@ fun PersonaEditorScreen(onBack: () -> Unit, viewModel: PersonaEditorViewModel = 
     PersonaEditorContent(
         uiState = uiState,
         snackbar = snackbar,
-        onBack = onBack,
+        onBack = viewModel::back,
         onFormChange = viewModel::update,
         onChangePicture = { pictureSheetOpen = true },
         onSave = viewModel::save,
-        onRetry = viewModel::retry
+        onRetry = viewModel::retry,
+        onDiscard = viewModel::discard,
+        onKeepEditing = viewModel::keepEditing
     )
 
     if (pictureSheetOpen) {
@@ -116,6 +121,8 @@ fun PersonaEditorContent(
     onChangePicture: () -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit,
+    onDiscard: () -> Unit,
+    onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -167,6 +174,14 @@ fun PersonaEditorContent(
                 is PersonaEditorUiState.Editing -> PersonaFields(uiState, onFormChange, onChangePicture)
             }
         }
+    }
+
+    if (editing?.showDiscard == true) {
+        DiscardChangesDialog(
+            title = stringResource(if (editing.isNew) R.string.persona_discard_new_title else R.string.discard_changes_title),
+            onDiscard = onDiscard,
+            onKeepEditing = onKeepEditing
+        )
     }
 }
 
@@ -262,7 +277,7 @@ private fun PersonaEditorPreview() {
         val form = PersonaForm("Mira", "Traveling bard", "A cheerful bard who collects stories.")
         PersonaEditorContent(
             uiState = PersonaEditorUiState.Editing(form = form, original = form, isNew = false, tokenCount = 8),
-            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -273,7 +288,7 @@ private fun PersonaEditorNewPreview() {
     TravelingTavernTheme {
         PersonaEditorContent(
             uiState = PersonaEditorUiState.Editing(PersonaForm(), PersonaForm(), isNew = true),
-            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }

@@ -232,6 +232,7 @@
     </plurals>
     <string name="entry_enabled">Enabled</string>
     <string name="entry_save">Save</string>
+    <string name="entry_discard_new_title">Discard this entry?</string>
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_not_found">This entry no longer exists.</string>
@@ -263,6 +264,7 @@
     <string name="persona_title_hint">Optional short tagline</string>
     <string name="persona_description">Description</string>
     <string name="persona_save">Save</string>
+    <string name="persona_discard_new_title">Discard this persona?</string>
     <string name="persona_not_found">This persona no longer exists.</string>
     <string name="persona_load_failed">Couldn\'t load this persona.</string>
     <string name="persona_retry">Retry</string>
@@ -453,4 +455,7 @@
     <string name="api_discard_title">Discard changes?</string>
     <string name="api_discard">Discard</string>
     <string name="api_keep_editing">Keep editing</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_discard">Discard</string>
+    <string name="discard_changes_keep_editing">Keep editing</string>
 </resources>

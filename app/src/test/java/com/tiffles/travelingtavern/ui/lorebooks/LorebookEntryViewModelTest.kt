@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -213,6 +214,89 @@ class LorebookEntryViewModelTest {
         vm.delete()
         advanceUntilIdle()
         assertEquals(listOf("Eldoria" to 4), repository.deletedEntries)
+        assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `Back with nothing changed leaves at once`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+        advanceUntilIdle()
+
+        vm.back()
+
+        assertEquals(1, done.size)
+        assertFalse(vm.editing.showDiscard)
+    }
+
+    @Test
+    fun `Back with changes asks first, Keep editing stays and Discard leaves`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+        advanceUntilIdle()
+        vm.update(vm.editing.form.copy(content = "Tall trees"))
+
+        vm.back()
+        assertTrue(vm.editing.showDiscard)
+        assertTrue(done.isEmpty())
+
+        vm.keepEditing()
+        assertFalse(vm.editing.showDiscard)
+        assertEquals("Tall trees", vm.editing.form.content)
+
+        vm.back()
+        vm.discard()
+        assertEquals(1, done.size)
+        assertTrue(repository.savedEntries.isEmpty())
+    }
+
+    @Test
+    fun `typing back to the loaded text counts as unchanged`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+        advanceUntilIdle()
+        vm.update(vm.editing.form.copy(content = "Tree"))
+        vm.update(vm.editing.form.copy(content = "Trees"))
+
+        vm.back()
+
+        assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `Back on a new entry asks only once something is typed`() = runTest(dispatcher) {
+        val vm = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+        val (done, _) = events(vm)
+
+        vm.back()
+        assertEquals(1, done.size)
+
+        vm.update(EntryForm(title = "Glade"))
+        vm.back()
+        assertTrue(vm.editing.showDiscard)
+    }
+
+    @Test
+    fun `Back while saving leaves without asking`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+        advanceUntilIdle()
+        vm.update(vm.editing.form.copy(title = "Woods"))
+        vm.save()
+
+        vm.back()
+
+        assertFalse(vm.editing.showDiscard)
+        assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `Back while loading leaves`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+
+        vm.back()
+
         assertEquals(1, done.size)
     }
 
