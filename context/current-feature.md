@@ -1,29 +1,21 @@
 # Current Feature
 
-Chore: folder reorganization and the full SillyTavern rename — `0.1.37` (branch `chore/folder-reorg`, merged) — **Completed**
+Fix: audit findings — `0.1.38` (branch `fix/audit-findings`) — **In progress**
 
 ## Status
 
-**Completed (2026-12-01):** five commits merged into `dev`. Checked on the emulator against the test install; the Personas change in light and dark.
+**In progress (2026-12-01):** slice 1 done (wrong chat after opening one during another chat's reply). Slice 2 next. Audit reports stay local (`context/audits/`, gitignored).
 
 ## Goal
 
-Reorganize the app's folders so each feature has one home, and rename the "Advanced" screen to full SillyTavern in code. A pure refactor with no behavior change, except the Characters empty state (its own commit). `versionCode` 65.
+Fix what the 2026-12-01 app audit found, one slice at a time; each fix is described here once it's made. `versionCode` 66.
 
-- **ui/:** Characters splits into `ui/characters/list/` and `ui/characters/create/` (shared by Create and Edit). `ui/apimodels/` folds into `ui/apiconnections/models/`. Licenses moves to `ui/settings/licenses/` (Settings is its only entry point). Lease and Protection move to `ui/session/lease/` and `ui/session/protection/`. The shared WebView host moves to `ui/webview/`, and the delete dialogs and sheet to `ui/components/dialogs/`
-- **Settings rule (owner, 2026-12-01):** a screen lives under `ui/settings/` only if Settings is its only entry point. Full SillyTavern (also opened from Chat's error state and API connections) and API connections (also opened from Chat's model banner) stay top-level. Protection goes to `ui/session/protection/` with its one-time prompt (owner, 2026-12-01)
-- **Rename:** Advanced → FullSillyTavern for the screen, ViewModel, banner store and flag, route (`full-sillytavern`), DataStore key (`full_sillytavern_banner_seen`), callbacks (`onOpenFullSillyTavern`) and string keys (`full_sillytavern_*`). No other users before 1.0.0, so the owner's dismissed banner shows once more
-- **data/:** `data/bridge/` keeps the page channel only. Lease code and `PersonaSyncSwitch` move to `data/session/`. Mappers move to `data/bridge/mappers/`, and `ReplyServiceController` moves to `data/service/` next to its implementation
-- **domain/:** `usecase/` and `model/` get feature sub-folders. `PageState` and `PhotoCrop` stay at the top
-- **Characters empty state (separate commit):** the text becomes "No characters yet." and its button "Create a character", which opens Create a character, instead of Open full SillyTavern. The now-unused callback is removed
-- **Personas (separate commit):** the two lines of explanatory text above the list ("Who you are in your chats…" and the "Set a default…" hint) are removed, with their strings, the hint flag (`suggestDefault`) and its Compose tests (owner, 2026-12-01). The list gets 8dp of top padding so the first card doesn't touch the bar
-- Doc paths in specs and context files follow the moves. History entries keep the old paths
+- **Slice 1, wrong chat after opening one during another chat's reply:** SillyTavern ignores a character switch while a reply generates or a chat saves, and Chat showed the page anyway, so its name could sit over another character's chat where Send or Restart chat would act. Chat now reveals the page only when it shows this character; while another chat's reply generates it shows a cover ("Another chat is still writing a reply. This chat opens when it's done.", Stop that reply, Open full SillyTavern) and opens when the reply ends. The bridge switches only once SillyTavern would accept it, and every chat write names the screen's character, refused (`stale`) when the page shows another. Details in the 1.7 spec's Notes
 
 ## Known limits
 
-- Nothing new. This is a refactor
-- `BridgeClient` and `BridgeRepository` still depend on `data/session` (`project-schema.md` → Later)
+- Not checked on the Pixel 8
 
 ## History
 
-- **Chore: folder reorganization (`0.1.37`, completed 2026-12-01):** feature and per-screen folders in `ui/`, `data/` and `domain/`; session lease code in `session/` folders; Settings-only screens under `ui/settings/`. Advanced renamed to FullSillyTavern (route, DataStore key and string keys too, so the banner showed once more). The Characters empty state now says "No characters yet." with a Create a character button; Personas lost its two lines of explanatory text. Moves were scripted (package lines, FQNs, imports); a missed extension-function import showed up only in the build. Not verified: sending a chat message (real API) and the Characters empty state on a device (its Compose test compiles, not run). `versionCode` 65
+- **Slice 1, wrong chat during another chat's reply (`0.1.38`):** Chat reveals the page only once it shows the screen's character; a cover with Stop while another chat's reply generates; the bridge waits until SillyTavern would switch and refuses chat writes for another character (`stale`). Cause: SillyTavern ignores a switch while `is_send_press` or `isChatSaving` is set, also right at a reply's end. Not verified: Pixel 8

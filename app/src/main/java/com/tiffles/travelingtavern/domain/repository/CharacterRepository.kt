@@ -74,8 +74,10 @@ interface CharacterRepository {
      * Opens [characterId]'s chat in SillyTavern (waiting a bounded time for the page to be ready
      * first): [chatFile] (without `.jsonl`) if it exists, else the character's current chat.
      * Succeeds once SillyTavern has drawn it and it has stopped scrolling, with the chat file that
-     * opened, or null if the open itself failed or timed out. Fails with [PageNotReadyException]
-     * when the page never got ready. A chat marked stale is re-read first.
+     * opened. Fails with [PageNotReadyException] when the page never got ready, and with
+     * [ChatNotOpenedException] when the open was refused, failed or got no answer in time (the page
+     * may still show another character, for example while that one's reply generates). A chat
+     * marked stale is re-read first.
      */
     suspend fun openChat(characterId: String, chatFile: String? = null): Result<String?>
 
@@ -126,3 +128,10 @@ class EditCharacterException(message: String) : Exception(message)
 
 /** The SillyTavern page didn't report that it was ready in time, so nothing could be opened in it. */
 class PageNotReadyException : Exception("Page not ready")
+
+/**
+ * The page didn't confirm opening the chat: refused by the session lease, an error, or no answer in
+ * time. SillyTavern ignores a character switch while a reply generates, so the page may still show
+ * the character it had.
+ */
+class ChatNotOpenedException(message: String) : Exception(message)

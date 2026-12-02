@@ -48,7 +48,7 @@ class ChatSessionRepositoryImplTest {
 
     /** Answers every messageAction with [json] fields for its own request ID. */
     private fun answerActions(fields: String) {
-        coEvery { client.messageAction(any(), any(), any(), any()) } coAnswers {
+        coEvery { client.messageAction(any(), any(), any(), any(), any()) } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":false,"error":"failed"}""")
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}",$fields}""")
             true
@@ -72,45 +72,45 @@ class ChatSessionRepositoryImplTest {
     fun `an action sends the message's index, date and wire name, and matches its own answer`() = runTest {
         answerActions(""""ok":true,"text":"Hello"""")
 
-        val result = repository.runAction(4, tappedMessage(id = 4).sendDate, MessageAction.Copy)
+        val result = repository.runAction(4, tappedMessage(id = 4).sendDate, MessageAction.Copy, "Bob.png")
 
         assertEquals(ChatActionResult.Done("Hello"), result)
-        coVerify { client.messageAction(any(), 4, tappedMessage(id = 4).sendDate, "copy") }
+        coVerify { client.messageAction(any(), 4, tappedMessage(id = 4).sendDate, "copy", "Bob.png") }
     }
 
     @Test
     fun `stale and busy answers are told apart from failures`() = runTest {
         answerActions(""""ok":false,"error":"stale"""")
-        assertEquals(ChatActionResult.Stale, repository.runAction(3, tappedMessage().sendDate, MessageAction.Delete))
+        assertEquals(ChatActionResult.Stale, repository.runAction(3, tappedMessage().sendDate, MessageAction.Delete, "Bob.png"))
 
         answerActions(""""ok":false,"error":"busy"""")
-        assertEquals(ChatActionResult.Busy, repository.runAction(3, tappedMessage().sendDate, MessageAction.Edit))
+        assertEquals(ChatActionResult.Busy, repository.runAction(3, tappedMessage().sendDate, MessageAction.Edit, "Bob.png"))
 
         answerActions(""""ok":false,"error":"failed"""")
-        assertEquals(ChatActionResult.Failed, repository.runAction(3, tappedMessage().sendDate, MessageAction.Branch))
+        assertEquals(ChatActionResult.Failed, repository.runAction(3, tappedMessage().sendDate, MessageAction.Branch, "Bob.png"))
     }
 
     @Test
     fun `a send matches its own answer and tells not connected apart`() = runTest {
-        coEvery { client.sendMessage(any(), "Hi") } coAnswers {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":true}""")
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
             true
         }
 
-        assertEquals(ChatActionResult.NotConnected, repository.send("Hi"))
+        assertEquals(ChatActionResult.NotConnected, repository.send("Hi", "Bob.png"))
     }
 
     @Test
     fun `a send that reached the page is done, a refused one fails at once`() = runTest {
-        coEvery { client.sendMessage(any(), "Hi") } coAnswers {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
             true
         }
-        assertEquals(ChatActionResult.Done(), repository.send("Hi"))
+        assertEquals(ChatActionResult.Done(), repository.send("Hi", "Bob.png"))
 
-        coEvery { client.sendMessage(any(), "Hi") } returns false
-        assertEquals(ChatActionResult.Failed, repository.send("Hi"))
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } returns false
+        assertEquals(ChatActionResult.Failed, repository.send("Hi", "Bob.png"))
     }
 
     @Test
@@ -125,39 +125,39 @@ class ChatSessionRepositoryImplTest {
 
     @Test
     fun `no answer in time is a timeout, not a refusal`() = runTest {
-        coEvery { client.sendMessage(any(), "Hi") } returns true
-        coEvery { client.messageAction(any(), any(), any(), any()) } returns true
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } returns true
+        coEvery { client.messageAction(any(), any(), any(), any(), any()) } returns true
 
-        assertEquals(ChatActionResult.TimedOut, repository.send("Hi"))
-        assertEquals(ChatActionResult.TimedOut, repository.runAction(3, tappedMessage().sendDate, MessageAction.Hide))
+        assertEquals(ChatActionResult.TimedOut, repository.send("Hi", "Bob.png"))
+        assertEquals(ChatActionResult.TimedOut, repository.runAction(3, tappedMessage().sendDate, MessageAction.Hide, "Bob.png"))
     }
 
     @Test
     fun `restart asks SillyTavern to delete the current chat`() = runTest {
-        coEvery { client.newChat(any(), true) } coAnswers {
+        coEvery { client.newChat(any(), true, "Bob.png") } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
             true
         }
 
-        assertEquals(ChatActionResult.Done(), repository.startNewChat(deleteCurrent = true))
+        assertEquals(ChatActionResult.Done(), repository.startNewChat(deleteCurrent = true, characterId = "Bob.png"))
     }
 
     @Test
     fun `regenerate reply matches its own answer, stale when the last message isn't the user's`() = runTest {
-        coEvery { client.regenerateReply(any()) } coAnswers {
+        coEvery { client.regenerateReply(any(), "Bob.png") } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":true}""")
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"stale"}""")
             true
         }
 
-        assertEquals(ChatActionResult.Stale, repository.regenerateReply())
+        assertEquals(ChatActionResult.Stale, repository.regenerateReply("Bob.png"))
     }
 
     @Test
     fun `regenerate reply refused by the pre-check fails at once`() = runTest {
-        coEvery { client.regenerateReply(any()) } returns false
+        coEvery { client.regenerateReply(any(), "Bob.png") } returns false
 
-        assertEquals(ChatActionResult.Failed, repository.regenerateReply())
+        assertEquals(ChatActionResult.Failed, repository.regenerateReply("Bob.png"))
     }
 
     @Test

@@ -18,6 +18,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
@@ -150,25 +151,25 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a refused open returns at once instead of waiting for chatOpened`() = runTest {
+    fun `a refused open fails at once instead of waiting for chatOpened`() = runTest {
         val repository = repository()
         pageReady()
         coEvery { client.selectCharacter(any(), any(), any(), any()) } returns false
 
-        val opened = repository.openChat("Bob.png").getOrThrow()
+        val result = repository.openChat("Bob.png")
 
-        assertNull(opened)
+        assertTrue(result.exceptionOrNull() is ChatNotOpenedException)
         assertEquals(0L, currentTime)
     }
 
     @Test
-    fun `gives up after 3 s and logs it`() = runTest {
+    fun `gives up after 3 s with a failure, so Chat checks the page before showing it`() = runTest {
         val repository = repository()
         pageReady()
         var done = false
-        var opened: String? = "unset"
+        var result: Result<String?>? = null
         launch {
-            opened = repository.openChat("Bob.png").getOrThrow()
+            result = repository.openChat("Bob.png")
             done = true
         }
 
@@ -179,7 +180,7 @@ class CharacterRepositoryImplTest {
         advanceTimeBy(2)
         runCurrent()
         assertTrue(done)
-        assertNull(opened)
+        assertTrue(result?.exceptionOrNull() is ChatNotOpenedException)
         verify(exactly = 1) { Log.w(any<String>(), any<String>()) }
     }
 
@@ -258,14 +259,14 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `the open's own error ends the wait at once`() = runTest {
+    fun `the open's own error ends the wait at once, as a failure`() = runTest {
         val repository = repository()
         pageReady()
         coEvery { client.selectCharacter(any(), any(), any(), any()) } coAnswers {
             bridgeError("selectCharacter failed: x", source = "selectCharacter")
         }
 
-        assertNull(repository.openChat("Bob.png").getOrThrow())
+        assertTrue(repository.openChat("Bob.png").exceptionOrNull() is ChatNotOpenedException)
         assertEquals(0L, currentTime)
     }
 

@@ -24,6 +24,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
@@ -290,8 +291,9 @@ class CharacterRepositoryImpl @Inject constructor(
     /**
      * Waits at most [PAGE_READY_TIMEOUT_MS] for the page to be ready (a page that loaded but
      * whose bridge never reports ready would otherwise keep Chat on its cover for good). The wait
-     * for `chatOpened` is then capped at [OPEN_CHAT_TIMEOUT_MS]: past that, Chat reveals the page
-     * anyway rather than keep the user looking at a cover.
+     * for `chatOpened` is then capped at [OPEN_CHAT_TIMEOUT_MS]. Anything but this request's own
+     * `chatOpened` is a [ChatNotOpenedException]: Chat then checks which character the page shows
+     * before revealing it.
      */
     override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
         if (withTimeoutOrNull(PAGE_READY_TIMEOUT_MS) { bridge.isReady.first { it } } == null) {
@@ -301,18 +303,28 @@ class CharacterRepositoryImpl @Inject constructor(
         val requestId = UUID.randomUUID().toString()
         val reload = chatStale
         chatStale = false
-        val answer = withTimeoutOrNull(OPEN_CHAT_TIMEOUT_MS) {
-            bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload) }) {
-                it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER)
-            }
-        }
+        val reply = withTimeoutOrNull(OPEN_CHAT_TIMEOUT_MS) {
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload) }) {
+                    it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER)
+                }
+            )
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message
         val opened = answer as? BridgeMessage.ChatOpened
-        when {
-            answer == null -> Log.w(TAG, "No chatOpened within $OPEN_CHAT_TIMEOUT_MS ms; showing the chat anyway")
-            chatFile != null && opened != null && opened.chatFile != chatFile ->
-                Log.w(TAG, "Requested chat file not found; opened the character's current chat")
+        if (opened == null) {
+            val reason = when {
+                reply == BridgeReply.TimedOut -> "no chatOpened within $OPEN_CHAT_TIMEOUT_MS ms"
+                answer == null -> "refused by the session lease"
+                else -> "SillyTavern didn't switch"
+            }
+            Log.w(TAG, "Chat not opened: $reason")
+            return Result.failure(ChatNotOpenedException(reason))
         }
-        return Result.success(opened?.chatFile)
+        if (chatFile != null && opened.chatFile != chatFile) {
+            Log.w(TAG, "Requested chat file not found; opened the character's current chat")
+        }
+        return Result.success(opened.chatFile)
     }
 
     override fun setChatVisible(visible: Boolean) {

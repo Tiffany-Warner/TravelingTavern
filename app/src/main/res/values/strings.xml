@@ -321,6 +321,8 @@
     <string name="chat_couldnt_connect">Couldn\'t connect.</string>
     <string name="chat_open_api_connections">API connections</string>
     <string name="chat_open_failed">Couldn\'t open this chat.</string>
+    <string name="chat_waiting_for_reply">Another chat is still writing a reply. This chat opens when it\'s done.</string>
+    <string name="chat_waiting_stop">Stop that reply</string>
     <string name="chat_open_full">Open full SillyTavern</string>
     <string name="chat_connect">Connect</string>
     <string name="chat_connecting">Connecting…</string>

@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
@@ -120,11 +121,15 @@ class FakeCharacterRepository : CharacterRepository {
     /** When false, [openChat] fails as if the page never got ready. */
     var pageGetsReady = true
 
+    /** When true, [openChat] fails as if SillyTavern never confirmed the switch (a reply generating elsewhere). */
+    var openUnconfirmed = false
+
     override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
         openedChats += characterId
         requestedChatFiles += chatFile
         openGate?.await()
         if (!pageGetsReady) return Result.failure(PageNotReadyException())
+        if (openUnconfirmed) return Result.failure(ChatNotOpenedException("no chatOpened"))
         return Result.success(chatFile ?: currentChatFile)
     }
 

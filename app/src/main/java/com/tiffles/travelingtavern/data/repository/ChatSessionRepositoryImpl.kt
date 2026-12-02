@@ -48,16 +48,21 @@ class ChatSessionRepositoryImpl @Inject constructor(
             if (ready) OpenChat(open?.characterId, open?.chatFile) else null
         }.distinctUntilChanged()
 
-    override suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult =
+    override suspend fun runAction(
+        messageId: Int,
+        sendDate: String,
+        action: MessageAction,
+        characterId: String
+    ): ChatActionResult =
         request(ACTION_TIMEOUT_MS) { requestId ->
-            client.messageAction(requestId, messageId, sendDate, action.wireName())
+            client.messageAction(requestId, messageId, sendDate, action.wireName(), characterId)
         }
 
-    override suspend fun send(text: String): ChatActionResult =
-        request(ACTION_TIMEOUT_MS) { requestId -> client.sendMessage(requestId, text) }
+    override suspend fun send(text: String, characterId: String): ChatActionResult =
+        request(ACTION_TIMEOUT_MS) { requestId -> client.sendMessage(requestId, text, characterId) }
 
-    override suspend fun regenerateReply(): ChatActionResult =
-        request(ACTION_TIMEOUT_MS) { requestId -> client.regenerateReply(requestId) }
+    override suspend fun regenerateReply(characterId: String): ChatActionResult =
+        request(ACTION_TIMEOUT_MS) { requestId -> client.regenerateReply(requestId, characterId) }
 
     override suspend fun impersonate(): ChatActionResult =
         request(ACTION_TIMEOUT_MS) { requestId -> client.impersonate(requestId) }
@@ -66,8 +71,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
         client.stopGeneration()
     }
 
-    override suspend fun startNewChat(deleteCurrent: Boolean): ChatActionResult =
-        request(NEW_CHAT_TIMEOUT_MS) { requestId -> client.newChat(requestId, deleteCurrent) }
+    override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult =
+        request(NEW_CHAT_TIMEOUT_MS) { requestId -> client.newChat(requestId, deleteCurrent, characterId) }
 
     override suspend fun reloadChat() {
         client.reloadChat()

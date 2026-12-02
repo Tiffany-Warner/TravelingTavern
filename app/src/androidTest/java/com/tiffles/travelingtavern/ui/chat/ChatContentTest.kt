@@ -97,6 +97,22 @@ class ChatContentTest {
         assertEquals(listOf("retryOpen", "openFull"), calls)
     }
 
+    // -- Waiting for another chat's reply
+
+    @Test
+    fun waitingForAnotherReplySaysSoWithStopAndOpenFull() {
+        composeRule.setContent {
+            TravelingTavernTheme { ChatContent(uiState = ChatUiState.WaitingForReply(bob), input = "", actions = actions) }
+        }
+
+        composeRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_waiting_for_reply)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.chat_waiting_stop)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
+        assertEquals(listOf("stop", "openFull"), calls)
+    }
+
     // -- Input bar
 
     @Test
