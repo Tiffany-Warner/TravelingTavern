@@ -279,6 +279,26 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
+    fun `the cover shown at the top matches the grid's`() = runTest {
+        val crop = PhotoCrop(0f, 0f, 1f, 0.5f)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = LorebookPicture.Character(seraphina.id, crop)))
+
+        val state = collected(viewModel()).success
+
+        assertEquals(seraphina.portraitUrl, state.coverUrl)
+        assertEquals(crop, state.coverCrop)
+        assertTrue(state.coverIsPortrait)
+    }
+
+    @Test
+    fun `no picture shows no cover`() = runTest {
+        val state = collected(viewModel()).success
+
+        assertEquals(null, state.coverUrl)
+        assertEquals(null, state.coverCrop)
+    }
+
+    @Test
     fun `using a character's picture saves it with its framing and reports it once done`() = runTest {
         val vm = collected(viewModel())
         val saved = mutableListOf<Unit>()

@@ -55,6 +55,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Errors:** inline banner at the top of the content ("Can't reach your server — Retry"), not dialogs. Connection status is not shown at all when things are working
 - **Sheets over dialogs** for choices (e.g. a chat's Hide / Delete)
     - Exception: deleting a whole chat (Delete in Chats, Restart chat) confirms in an alert dialog (`ConfirmDeleteChatDialog`: red delete icon, a bold red first line "This also deletes the chat on your SillyTavern.", red button) so it can't be mistaken for the Start new chat sheet (1.6c, user decision 2026-11-19). Deleting a persona uses the same dialog (`ConfirmDeleteDialog`, 1.9, user decision 2026-11-20), and so does Delete character (1.10c, user rule 2026-12-01: every delete asks first)
+- **Pictures:** a screen with a picture (a lorebook's cover, a persona's picture) shows it, and a tap on it (or its one "Change picture" button) opens the shared Picture sheet (`PictureSheet`): Choose from photos, Browse files, Use a character's picture (lorebooks only), and Remove picture in red only when one is set, always after its confirmation dialog. No separate buttons per source. The lorebook detail screen shows its cover small (120dp wide, 4:3) at the top, the book tile when none (1.6d, user decision 2026-12-01)
 - **Overflow menus:** a ⋮ (or a persona card's horizontal ⋯) opens a dropdown anchored under it, not a sheet
 - **Motion:** Material defaults only; no custom animations until a later polish pass
 

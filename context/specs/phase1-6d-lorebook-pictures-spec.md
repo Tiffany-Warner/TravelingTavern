@@ -30,20 +30,21 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ### Choosing a picture
 
-- **LP5** Lorebook detail → ⋮ → **Picture** opens a sheet: **Choose photo**, **Browse files** (LP19), **Use a character's picture**, and **Remove picture** (only when it has one)
-- **LP6** Choose photo: Android's photo picker (no permission needed). The app shrinks it (longest side 1024 px, JPEG) before uploading
+- **LP5** Lorebook detail: a tap on the picture at the top (LP12), or ⋮ → **Picture**, opens the shared Picture sheet (LP22): **Choose from photos**, **Browse files** (LP19), **Use a character's picture**, and **Remove picture** in red (only when it has one)
+- **LP6** Choose from photos: Android's photo picker (no permission needed). The app shrinks it (longest side 1024 px, JPEG) before uploading
 - **LP7** Use a character's picture: a sheet of characters, the ones this lorebook is attached to listed first
 - **LP8** **Remove picture** always asks first with a confirmation dialog (user rule: every delete or remove action). Removing a photo also deletes its file (`POST /api/images/delete`); a character picture has nothing to delete
 - **LP9** Replacing a photo deletes the old file after the new one is saved
-- **LP19** **Browse files**, next to Choose photo: the system file browser (`ACTION_OPEN_DOCUMENT`, images only, no new permission), for pictures in Downloads, Documents or any other folder (the photo picker shows only photos and screenshots). Same shrink and upload as LP6. The persona editor gets the same option, a Browse files button next to Change picture, through the same shared helper (Q9)
-- **LP20** **Crop step** for photos (Choose photo and Browse files): after picking, a full-screen crop screen shows the photo under a fixed 4:3 frame (the cover's shape); drag to move, pinch to zoom (1× to 5×). **Use** saves only the framed part, so the uploaded JPEG is already 4:3 (long edge at most 1024 px, never enlarged); **Cancel** or Back returns to the Picture sheet and uploads nothing. Light and dark, and the position survives a rotation. Character pictures are framed the same way, without a copy (LP21). The screen takes any frame shape, so Create / Edit character can use it later (Q10)
+- **LP19** **Browse files**, next to Choose from photos: the system file browser (`ACTION_OPEN_DOCUMENT`, images only, no new permission), for pictures in Downloads, Documents or any other folder (the photo picker shows only photos and screenshots). Same shrink and upload as LP6. The persona editor gets the same option through the same shared helper (Q9); since slice 8 it's a row in the shared Picture sheet, not a second button (LP22, Q12)
+- **LP20** **Crop step** for photos (Choose from photos and Browse files): after picking, a full-screen crop screen shows the photo under a fixed 4:3 frame (the cover's shape); drag to move, pinch to zoom (1× to 5×). **Use** saves only the framed part, so the uploaded JPEG is already 4:3 (long edge at most 1024 px, never enlarged); **Cancel** or Back returns to the Picture sheet and uploads nothing. Light and dark, and the position survives a rotation. Character pictures are framed the same way, without a copy (LP21). The screen takes any frame shape, so Create / Edit character can use it later (Q10)
+- **LP22** **One picture pattern** (slice 8, Q12): a screen with a picture shows it, and a tap on it (or its one Change picture button) opens the same shared Picture sheet (`ui/components/PictureSheet.kt`): **Choose from photos**, **Browse files**, **Use a character's picture** (lorebooks only), **Remove picture** in red (only when one is set, always after its confirmation dialog). The persona editor's Change picture and Browse files buttons become one **Change picture** that opens this sheet, without the character and remove rows (a persona always has a picture in SillyTavern); a picked picture still only fills the form until Save
 - **LP21** **Framing a character's picture:** after a tap on a character (LP7), the same crop screen (LP20) opens on the character's picture, starting at the top (where the automatic crop is). **Use** saves only the framing, as fractions of the picture, next to the character reference: `{ type: "character", avatar, crop: { left, top, right, bottom } }`. Nothing is uploaded, so the cover still follows the character's picture (LP14). No framing stored, or malformed values (not four numbers from 0 to 1 with left < right and top < bottom), means the automatic top crop, so existing lorebooks look the same. If the character's picture changes shape, the framing keeps its center and is zoomed and moved just enough to stay inside the picture. **Cancel** and Back save nothing (Q11)
 
 ### Showing it
 
 - **LP10** Grid cover (4:3): the picture, cropped to fill: a character's picture as framed (LP21), else from the top (top-center, so the face stays in), a photo center-cropped (Q6). Same card, name, entry count and status line as today
 - **LP11** No picture, a missing character, or a file that won't load → the neutral book tile (never an error on the card)
-- **LP12** *Not built (Q3):* the detail screen shows the same picture as a banner at the top
+- **LP12** The detail screen shows the same cover small at the top (120 dp wide, 4:3, centered, as on the grid: framed, top or center crop, the book tile when none); a tap opens the Picture sheet (slice 8, Q12; was not built under Q3)
 
 ### Lifecycle
 
@@ -53,12 +54,12 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ### Tests
 
-- **LP16** Unit tests: picture parsing (each kind, missing, malformed, unknown `type` → none), the ViewModel's choose / remove / replace. Compose UI tests: grid card with and without a picture, the Picture sheet, the remove dialog
+- **LP16** Unit tests: picture parsing (each kind, missing, malformed, unknown `type` → none), the ViewModel's choose / remove / replace. Compose UI tests: grid card with and without a picture, the Picture sheet, the remove dialog. Slice 8: the detail screen's cover state (ViewModel), its header (book tile, a tap calls back), the shared Picture options without the character and Remove rows, and the persona editor without a Browse files button
 - **LP17** Manual, on the test install only: set each kind, then edit the lorebook in full SillyTavern and confirm the picture survives; rename and delete from the desktop; desktop and phone both see it
 
 ## First cut
 
-One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8), a fifth for pictures outside the photo library (Q9), a sixth for cropping photos (Q10) and a seventh for framing a character's picture (Q11):
+One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8), a fifth for pictures outside the photo library (Q9), a sixth for cropping photos (Q10), a seventh for framing a character's picture (Q11) and an eighth for one picture pattern (Q12):
 
 | Slice | Contains | Why |
 |---|---|---|
@@ -69,6 +70,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 5 | Browse files: LP19, in the Picture sheet and the persona editor | The photo picker can't reach images in Downloads, Documents or other folders |
 | 6 | Crop step: LP20, for lorebook photos only | A photo was center-cropped on the grid with no say in which part shows |
 | 7 | Framing a character's picture: LP21 | A character's picture was always cropped from the top; now it can be framed like a photo, without a copy |
+| 8 | One picture pattern: LP22, LP12 (small picture on the detail screen), the persona editor's sheet | The lorebook picture hid behind ⋮ and the persona editor used two buttons; one pattern for every picture |
 
 ## Options for where the picture lives
 
@@ -118,15 +120,16 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 |---|---|---|
 | 1 | Where does the picture live (A, B or C)? | B, in the lorebook file (user, 2026-12-01) |
 | 2 | A book attached to one character: show that character's picture automatically, or only when chosen? | Only when chosen: keeps the grid calm, and the status line already shows the avatar |
-| 3 | Banner on the detail screen too (LP12)? | No for this version (LP12 not built); the grid is where it helps |
+| 3 | Banner on the detail screen too (LP12)? | No for this version (LP12 not built); the grid is where it helps. **Replaced by Q12:** a small picture at the top, not a banner |
 | 4 | When? | In `1.0.0`, `0.1.36`, before the end-to-end test (user, 2026-12-01) |
 | 5 | One version or two (First cut)? | One version `0.1.36`, built in two slices (character pictures, then photos) with a stop-point between |
 | 6 | How is a character picture cropped to 4:3? | From the top (top-center): a center crop of a 2:3 portrait cut through the face on the test install. Photos stay center-cropped (user, 2026-12-01) |
 | 7 | The lorebook detail Retry bug (Retry never recovered after Use here): separate branch or here? | Here, as slice 3 of this branch and version `0.1.36`, before the merge (user, 2026-12-01) |
 | 8 | The other screens with the same gap (slice 3's survey)? | The entry editor here, as slice 4, same `0.1.36`; the persona editor, Edit character and API models go to `project-schema.md` → Later (user, 2026-12-01) |
-| 9 | Pictures outside the photo library (the photo picker shows only photos and screenshots)? | Browse files (LP19) next to Choose photo, as slice 5, same `0.1.36`; the persona editor gets it too through a shared helper (user, 2026-12-01). In the persona editor it's a second text button beside Change picture, not a sheet, so picking a photo stays one tap. Create / Edit character keep the photo picker only for now (`project-schema.md` → Later) |
+| 9 | Pictures outside the photo library (the photo picker shows only photos and screenshots)? | Browse files (LP19) next to Choose photo, as slice 5, same `0.1.36`; the persona editor gets it too through a shared helper (user, 2026-12-01). In the persona editor it's a second text button beside Change picture, not a sheet, so picking a photo stays one tap. Create / Edit character keep the photo picker only for now (`project-schema.md` → Later). **The two-button choice is replaced by Q12** |
 | 10 | Crop for lorebook photos? | Slice 6, same `0.1.36`: a native Compose crop screen (no library), fixed 4:3 frame, drag and pinch, Use / Cancel, Back = Cancel; lorebook photos only (user, 2026-12-01). It opens as a full-screen dialog over the lorebook screen, takes the frame shape as a parameter and returns the framed part as fractions of the photo, so Create / Edit character can reuse it later (`project-schema.md` → Later). Character pictures keep the automatic top crop |
 | 11 | Framing a character's picture: save a cropped copy, or the framing? | Save the framing, not a copy (user, 2026-12-01): only `crop` (fractions) next to `avatar`, nothing uploaded, so the cover follows the character's picture. The bridge keeps `crop` only when it's four numbers from 0 to 1 with left < right and top < bottom, rounded to 4 decimals so a save and its re-read compare equal; the app reads anything else as no framing. The crop screen starts at the top, like the automatic crop |
+| 12 | One way to change a picture everywhere? | Slice 8, same `0.1.36` (user, 2026-12-01): every picture opens one shared Picture sheet (LP22), replacing Q9's two persona buttons. The lorebook detail screen shows its picture small at the top (book tile when none) and a tap opens the sheet; ⋮ → Picture still works. Rows: Choose from photos, Browse files, Use a character's picture (lorebooks only), Remove picture in red only when one is set (keeps its dialog). The persona editor has one Change picture button (and the picture itself) opening the sheet with the two photo rows; picking closes the sheet at once, since nothing is saved until Save. Create / Edit character adopt it with their Later items (`project-schema.md` → Later) |
 
 ## Device pass
 
@@ -186,3 +189,10 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 - Dark mode: the crop screen on her picture and the grid's framed cover
 - Cleanup: the lorebook deleted in the app; no files left by the check
 - Not checked live: a real change of a character's picture (the clamp is unit-tested, CropFrameTest, and checked above with a stored framing that doesn't fit); on the Pixel 8
+
+### Slice 8: one picture pattern (2026-12-01, emulator, debug build, test install, Eldoria, Castle Vaelthorne, a throwaway "Zz Slice 8" lorebook, the Aria Solenne persona)
+
+- Lorebook detail, light: Eldoria and Castle Vaelthorne show their photo covers small and centered at the top. A tap on it opens the Picture sheet: Choose from photos, Browse files, Use a character's picture, Remove picture in red. Remove → the confirmation dialog (Cancel only, nothing changed). ⋮ → Picture opens the same sheet
+- "Zz Slice 8", dark: the book tile at the top; the sheet has no Remove row; Browse files opens the file browser (Back: nothing changed); Use a character's picture → Seraphina → crop screen → Use: the header shows the framed picture; Remove → its dialog → Remove: the Remove row is gone again. Then deleted in the app
+- Persona editor (Aria Solenne), dark and light: one Change picture button; it and the picture open the sheet with only Choose from photos and Browse files; Choose from photos opens the photo picker and the sheet closes; Back: nothing changed, left without saving
+- Not checked live: TalkBack on the detail picture ("Picture", "double tap to change picture"); on the Pixel 8

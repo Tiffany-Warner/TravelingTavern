@@ -202,17 +202,17 @@
     <string name="lorebook_action_failed">That didn\'t work. Try again.</string>
     <string name="lorebook_retry">Retry</string>
     <string name="lorebook_current_persona">your current persona</string>
-    <string name="lorebook_picture">Picture</string>
-    <string name="lorebook_picture_choose_photo">Choose photo</string>
+    <string name="picture_title">Picture</string>
+    <string name="picture_choose_photos">Choose from photos</string>
     <string name="picture_browse_files">Browse files</string>
     <string name="crop_title">Crop picture</string>
     <string name="crop_use">Use</string>
     <string name="crop_cancel">Cancel</string>
     <string name="crop_load_failed">Couldn\'t open that picture.</string>
     <string name="crop_area_description">Picture to crop. Drag to move it, pinch to zoom.</string>
-    <string name="lorebook_picture_use_character">Use a character\'s picture</string>
+    <string name="picture_use_character">Use a character\'s picture</string>
     <string name="lorebook_picture_no_characters">No characters yet.</string>
-    <string name="lorebook_picture_remove">Remove picture</string>
+    <string name="picture_remove">Remove picture</string>
     <string name="lorebook_picture_remove_title">Remove the picture?</string>
     <string name="lorebook_picture_remove_warning">This removes the picture from %1$s on your SillyTavern.</string>
     <string name="lorebook_picture_remove_character_message">The character\'s own picture stays. The lorebook goes back to the book cover.</string>
@@ -259,7 +259,7 @@
 
     <string name="persona_new_title">New persona</string>
     <string name="persona_edit_title">Edit persona</string>
-    <string name="persona_picture">Change picture</string>
+    <string name="picture_change">Change picture</string>
     <string name="persona_name">Name</string>
     <string name="persona_title_field">Title</string>
     <string name="persona_title_hint">Optional short tagline</string>

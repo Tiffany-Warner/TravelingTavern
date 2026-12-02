@@ -57,7 +57,12 @@ fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        LorebookCover(coverUrl = card.coverUrl, fromTop = card.coverIsPortrait, crop = card.coverCrop)
+        LorebookCover(
+            coverUrl = card.coverUrl,
+            fromTop = card.coverIsPortrait,
+            crop = card.coverCrop,
+            modifier = Modifier.fillMaxWidth()
+        )
         Column(
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -87,14 +92,13 @@ const val LOREBOOK_COVER_RATIO = 4f / 3f
  * [coverUrl] cropped to fill: the [crop] part when the user framed it, else from the top for a
  * character portrait ([fromTop], so the face stays in), else centered. The book icon shows in
  * its place until it has loaded (or for good, if it fails or there is none). Decorative: the
- * card shows the name as text.
+ * grid card and the detail screen show the name as text. [modifier] sets its width; the height follows at 4:3.
  */
 @Composable
-private fun LorebookCover(coverUrl: String?, fromTop: Boolean, crop: PhotoCrop?) {
+fun LorebookCover(coverUrl: String?, fromTop: Boolean, crop: PhotoCrop?, modifier: Modifier = Modifier) {
     var loaded by remember(coverUrl) { mutableStateOf(false) }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .aspectRatio(LOREBOOK_COVER_RATIO)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center

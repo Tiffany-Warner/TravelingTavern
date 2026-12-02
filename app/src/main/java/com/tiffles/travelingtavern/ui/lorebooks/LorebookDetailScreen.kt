@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -42,8 +43,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -60,6 +65,7 @@ import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.lorebooks.components.LOREBOOK_COVER_RATIO
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCover
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
@@ -249,7 +255,7 @@ fun LorebookDetailContent(
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onRetry, onOpenServerSettings)
+            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick, onRetry, onOpenServerSettings)
         }
     }
 }
@@ -263,7 +269,7 @@ private fun OverflowMenu(onPictureClick: () -> Unit, onDeleteClick: () -> Unit) 
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.lorebook_picture)) },
+                text = { Text(stringResource(R.string.picture_title)) },
                 onClick = {
                     open = false
                     onPictureClick()
@@ -286,6 +292,7 @@ private fun DetailBody(
     onGlobalChange: (Boolean) -> Unit,
     onEntryClick: (Int?) -> Unit,
     onAddEntry: () -> Unit,
+    onPictureClick: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit
 ) {
@@ -305,7 +312,7 @@ private fun DetailBody(
             actionLabel = stringResource(R.string.lorebook_retry),
             onAction = onRetry
         )
-        is LorebookDetailUiState.Success -> EntryList(uiState, onGlobalChange, onEntryClick, onAddEntry)
+        is LorebookDetailUiState.Success -> EntryList(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick)
     }
 }
 
@@ -324,13 +331,15 @@ private fun EntryList(
     state: LorebookDetailUiState.Success,
     onGlobalChange: (Boolean) -> Unit,
     onEntryClick: (Int?) -> Unit,
-    onAddEntry: () -> Unit
+    onAddEntry: () -> Unit,
+    onPictureClick: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         // Bottom padding keeps the last entry clear of the FAB.
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
+        item(key = "picture") { PictureHeader(state, onPictureClick) }
         item(key = "global") { GlobalRow(state, onGlobalChange) }
         if (state.entries.isEmpty()) {
             item(key = "empty") {
@@ -347,6 +356,26 @@ private fun EntryList(
         }
     }
 }
+
+/** The lorebook's cover, small and centered, as on the Lorebooks grid (the book tile when none); a tap opens the Picture sheet. */
+@Composable
+private fun PictureHeader(state: LorebookDetailUiState.Success, onClick: () -> Unit) {
+    val description = stringResource(R.string.picture_title)
+    Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+        LorebookCover(
+            coverUrl = state.coverUrl,
+            fromTop = state.coverIsPortrait,
+            crop = state.coverCrop,
+            modifier = Modifier
+                .width(HEADER_PICTURE_WIDTH)
+                .clip(MaterialTheme.shapes.large)
+                .clickable(role = Role.Image, onClickLabel = stringResource(R.string.picture_change), onClick = onClick)
+                .semantics { contentDescription = description }
+        )
+    }
+}
+
+private val HEADER_PICTURE_WIDTH = 120.dp
 
 @Composable
 private fun GlobalRow(state: LorebookDetailUiState.Success, onGlobalChange: (Boolean) -> Unit) {

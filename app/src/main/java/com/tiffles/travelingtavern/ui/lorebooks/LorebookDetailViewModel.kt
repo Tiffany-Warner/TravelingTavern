@@ -55,6 +55,7 @@ sealed interface LorebookDetailUiState {
      * [characters] and [personaNames] are where it's attached (an empty persona name = the
      * current persona). [isGlobal] already includes a switch the user just flipped. [picture] is
      * its cover; [pictureCharacters] the characters a picture can come from, attached ones first.
+     * [coverUrl], [coverCrop] and [coverIsPortrait] are what the cover shows, as on the Lorebooks grid (null: the book tile).
      */
     data class Success(
         val name: String,
@@ -64,7 +65,10 @@ sealed interface LorebookDetailUiState {
         val personaNames: List<String>,
         val isWorking: Boolean,
         val picture: LorebookPicture? = null,
-        val pictureCharacters: List<CharacterSummary> = emptyList()
+        val pictureCharacters: List<CharacterSummary> = emptyList(),
+        val coverUrl: String? = null,
+        val coverCrop: PhotoCrop? = null,
+        val coverIsPortrait: Boolean = false
     ) : LorebookDetailUiState
 }
 
@@ -137,7 +141,10 @@ class LorebookDetailViewModel @Inject constructor(
                     personaNames = found?.lorebook?.personaNames.orEmpty(),
                     isWorking = busy,
                     picture = found?.lorebook?.picture,
-                    pictureCharacters = pickable
+                    pictureCharacters = pickable,
+                    coverUrl = found?.coverUrl,
+                    coverCrop = found?.coverCrop,
+                    coverIsPortrait = found?.coverIsPortrait ?: false
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LorebookDetailUiState.Loading)

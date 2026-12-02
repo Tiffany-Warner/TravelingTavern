@@ -10,22 +10,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,12 +25,14 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteDialog
-import com.tiffles.travelingtavern.ui.components.SheetOptionRow
+import com.tiffles.travelingtavern.ui.components.PictureOptions
+import com.tiffles.travelingtavern.ui.components.PictureSheet
+import com.tiffles.travelingtavern.ui.components.PictureSheetTitle
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Which part of the Picture sheet shows. */
 enum class PictureSheetPage {
-    /** Choose photo, Browse files, Use a character's picture, and Remove picture when there is one. */
+    /** Choose from photos, Browse files, Use a character's picture, and Remove picture when there is one. */
     Options,
 
     /** The characters to take a picture from. */
@@ -46,10 +40,10 @@ enum class PictureSheetPage {
 }
 
 /**
- * A lorebook's Picture sheet (detail ⋮ → Picture). [page] picks between its options and the
- * character list. While [isWorking] nothing in it can be tapped, and it can't be swiped away.
+ * A lorebook's Picture sheet (tap the picture at the top of the detail screen, or ⋮ → Picture):
+ * the shared [PictureOptions] with Use a character's picture, or the character list ([page]).
+ * While [isWorking] nothing in it can be tapped, and it can't be swiped away.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LorebookPictureSheet(
     page: PictureSheetPage,
@@ -63,60 +57,16 @@ fun LorebookPictureSheet(
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val working by rememberUpdatedState(isWorking)
-    val sheetState = rememberModalBottomSheetState(confirmValueChange = { it != SheetValue.Hidden || !working })
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    PictureSheet(isWorking = isWorking, onDismiss = onDismiss) {
         when (page) {
-            PictureSheetPage.Options -> LorebookPictureOptions(hasPicture, isWorking, onChoosePhoto, onBrowseFiles, onUseCharacter, onRemove)
-            PictureSheetPage.Characters -> PictureCharacterList(characters, isWorking, onPickCharacter)
-        }
-    }
-}
-
-/**
- * The sheet's options: Choose photo (the photo picker), Browse files (the file browser, for
- * pictures outside the photo library), Use a character's picture, then Remove picture (only when it has one).
- */
-@Composable
-fun LorebookPictureOptions(
-    hasPicture: Boolean,
-    isWorking: Boolean,
-    onChoosePhoto: () -> Unit,
-    onBrowseFiles: () -> Unit,
-    onUseCharacter: () -> Unit,
-    onRemove: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        SheetTitle(stringResource(R.string.lorebook_picture))
-        SheetOptionRow(
-            iconRes = R.drawable.ic_photo_library,
-            label = stringResource(R.string.lorebook_picture_choose_photo),
-            color = MaterialTheme.colorScheme.onSurface,
-            enabled = !isWorking,
-            onClick = onChoosePhoto
-        )
-        SheetOptionRow(
-            iconRes = R.drawable.ic_folder_open,
-            label = stringResource(R.string.picture_browse_files),
-            color = MaterialTheme.colorScheme.onSurface,
-            enabled = !isWorking,
-            onClick = onBrowseFiles
-        )
-        SheetOptionRow(
-            iconRes = R.drawable.ic_people_outline,
-            label = stringResource(R.string.lorebook_picture_use_character),
-            color = MaterialTheme.colorScheme.onSurface,
-            enabled = !isWorking,
-            onClick = onUseCharacter
-        )
-        if (hasPicture) {
-            SheetOptionRow(
-                iconRes = R.drawable.ic_delete,
-                label = stringResource(R.string.lorebook_picture_remove),
-                color = MaterialTheme.colorScheme.error,
-                enabled = !isWorking,
-                onClick = onRemove
+            PictureSheetPage.Options -> PictureOptions(
+                isWorking = isWorking,
+                onChoosePhoto = onChoosePhoto,
+                onBrowseFiles = onBrowseFiles,
+                onUseCharacter = onUseCharacter,
+                onRemove = onRemove.takeIf { hasPicture }
             )
+            PictureSheetPage.Characters -> PictureCharacterList(characters, isWorking, onPickCharacter)
         }
     }
 }
@@ -129,7 +79,7 @@ fun PictureCharacterList(
     onPick: (CharacterSummary) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        SheetTitle(stringResource(R.string.lorebook_picture_use_character), Modifier.padding(horizontal = 16.dp))
+        PictureSheetTitle(stringResource(R.string.picture_use_character), Modifier.padding(horizontal = 16.dp))
         if (characters.isEmpty()) {
             Text(
                 text = stringResource(R.string.lorebook_picture_no_characters),
@@ -168,15 +118,6 @@ private fun PictureCharacterRow(character: CharacterSummary, enabled: Boolean, o
     }
 }
 
-@Composable
-private fun SheetTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = modifier.padding(vertical = 8.dp).semantics { heading() }
-    )
-}
-
 /**
  * Asks before removing [lorebookName]'s picture (every remove asks first); for a photo
  * ([isPhoto]) it says the file is deleted. While [isWorking] it stays open with its buttons disabled.
@@ -203,15 +144,6 @@ fun RemovePictureDialog(
 }
 
 private const val DISABLED_ALPHA = 0.38f
-
-@Preview(name = "Picture options · light", showBackground = true)
-@Preview(name = "Picture options · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun LorebookPictureOptionsPreview() {
-    TravelingTavernTheme {
-        LorebookPictureOptions(hasPicture = true, isWorking = false, onChoosePhoto = {}, onBrowseFiles = {}, onUseCharacter = {}, onRemove = {})
-    }
-}
 
 @Preview(name = "Remove picture", showBackground = true)
 @Preview(name = "Remove picture · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
