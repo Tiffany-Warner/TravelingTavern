@@ -4,10 +4,13 @@ import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.lorebook
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.LorebookStatus
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -65,5 +68,49 @@ class GetLorebooksUseCaseTest {
             listOf(LorebookStatus.Global, LorebookStatus.Characters(bob, 0), LorebookStatus.Persona, LorebookStatus.NotActive),
             statuses
         )
+    }
+
+    @Test
+    fun `a character picture uses that character's portrait address, a missing one or none has no cover`() = runTest {
+        val bob = character("Bob")
+        characters.characters.value = listOf(bob)
+        lorebooks.lorebooks.value = listOf(
+            lorebook("A", picture = LorebookPicture.Character(bob.id)),
+            lorebook("B", picture = LorebookPicture.Character("gone.png")),
+            lorebook("C")
+        )
+
+        val cards = getLorebooks().first()!!
+
+        assertEquals(listOf(bob.portraitUrl, null, null), cards.map { it.coverUrl })
+        assertEquals(listOf(true, true, false), cards.map { it.coverIsPortrait })
+    }
+
+    @Test
+    fun `a framed character picture carries its framing, an unframed one keeps the automatic crop`() = runTest {
+        val bob = character("Bob")
+        val crop = PhotoCrop(0f, 0.2f, 1f, 0.7625f)
+        characters.characters.value = listOf(bob)
+        lorebooks.lorebooks.value = listOf(
+            lorebook("A", picture = LorebookPicture.Character(bob.id, crop)),
+            lorebook("B", picture = LorebookPicture.Character(bob.id))
+        )
+
+        val cards = getLorebooks().first()!!
+
+        assertEquals(listOf(crop, null), cards.map { it.coverCrop })
+        assertEquals(listOf(bob.portraitUrl, bob.portraitUrl), cards.map { it.coverUrl })
+    }
+
+    @Test
+    fun `a photo uses its own address and is center-cropped`() = runTest {
+        val url = "http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"
+        characters.characters.value = emptyList()
+        lorebooks.lorebooks.value = listOf(lorebook("A", picture = LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", url)))
+
+        val card = getLorebooks().first()!!.single()
+
+        assertEquals(url, card.coverUrl)
+        assertFalse(card.coverIsPortrait)
     }
 }

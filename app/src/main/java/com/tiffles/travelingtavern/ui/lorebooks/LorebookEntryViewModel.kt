@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.usecase.SaveLorebookEntryUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -81,8 +82,18 @@ class LorebookEntryViewModel @Inject constructor(
     /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time (B2). */
     val actionFailed: SharedFlow<LorebookFailure> = _actionFailed.asSharedFlow()
 
+    private var loadJob: Job? = null
+
     init {
-        if (uid != null) load(uid)
+        if (uid != null) {
+            load(uid)
+            // A load that failed (e.g. while the page was parked) tries again once a fresh page is
+            // ready, such as after Use here. Only from the error: never while editing, so typing
+            // is never replaced.
+            viewModelScope.launch {
+                repository.pageReady.collect { if (_uiState.value is LorebookEntryUiState.LoadFailed) load(uid) }
+            }
+        }
         countTokensWhileEditing()
     }
 
@@ -121,9 +132,11 @@ class LorebookEntryViewModel @Inject constructor(
         _actionFailed.emit((error as? LorebookException)?.failure ?: LorebookFailure.Failed)
     }
 
+    /** Reads the entry; a newer read replaces one still running. */
     private fun load(uid: Int) {
+        loadJob?.cancel()
         _uiState.value = LorebookEntryUiState.Loading
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _uiState.value = getEntries(lorebook).fold(
                 onSuccess = { entries -> entries.firstOrNull { it.uid == uid }?.let(::editing) ?: LorebookEntryUiState.NotFound },
                 onFailure = {

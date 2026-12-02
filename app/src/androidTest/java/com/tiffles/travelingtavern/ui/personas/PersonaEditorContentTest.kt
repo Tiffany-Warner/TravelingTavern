@@ -32,7 +32,7 @@ class PersonaEditorContentTest {
                     uiState = state,
                     onBack = { calls += "back" },
                     onFormChange = { calls += "change" },
-                    onPickPicture = { calls += "pick" },
+                    onChangePicture = { calls += "picture" },
                     onSave = { calls += "save" },
                     onRetry = { calls += "retry" }
                 )
@@ -77,9 +77,16 @@ class PersonaEditorContentTest {
     fun changePictureCallsBack() {
         show(PersonaEditorUiState.Editing(mira, mira, isNew = false))
 
-        composeRule.onNodeWithText(context.getString(R.string.persona_picture)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.picture_change)).performClick()
 
-        assertEquals(listOf("pick"), calls)
+        assertEquals(listOf("picture"), calls)
+    }
+
+    @Test
+    fun browseFilesIsInTheSheetNotTheEditor() {
+        show(PersonaEditorUiState.Editing(mira, mira, isNew = false))
+
+        composeRule.onNodeWithText(context.getString(R.string.picture_browse_files)).assertDoesNotExist()
     }
 
     @Test

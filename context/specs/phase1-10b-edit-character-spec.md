@@ -22,7 +22,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - **EC5** Title **Edit character**; Save button text **Save** (unchanged)
 - **EC6** **Loading:** opening the screen reads the card fresh from the server (EC14), with a loading indicator in place of the fields. Fields aren't shown until the values arrive, so nothing typed can be overwritten by a late answer
 - **EC7** **Load failed or timed out (10 s, `LOAD_CHARACTER_TIMEOUT_MS`, including the wait for the page, so a parked or never-ready page ends here, not on a spinner):** an inline message "Couldn't load this character." with **Retry**; Back always works. No other state blocks Back (no-lockout)
-- **EC8** **Picture:** shows the current portrait. Tap (or **Change picture**) opens the system photo picker; the new one is cropped to 2:3 and 512 × 768 JPEG like Create (`PictureEncoder`, `PictureShape.Card`). **Remove picture** only undoes a newly picked picture; there is no "back to SillyTavern's default avatar" (`/char-update` has none)
+- **EC8** **Picture:** shows the current portrait. Tap (or **Change picture**) opens the shared Picture sheet (Choose from photos, Browse files), then the crop screen with a 2:3 frame; the framed part is saved as a 512 × 768 JPEG like Create (`PictureEncoder`, `PictureShape.Card(crop)`). **Cancel** keeps the current picture. No Remove picture: a character always has a picture, and there is no "back to SillyTavern's default avatar" (`/char-update` has none) (*updated by 1.6d slice 9*; until then the system photo picker, a center crop and a Remove picture that only undid a new pick)
 - **EC9** *Dropped (user, 2026-11-30): no renaming; see EC21*
 - **EC10** **First message:** a supporting line under it: "Used when a new chat starts, and in chats you haven't written in yet." (0.1.32; was "Used when a new chat starts."). Chats with a user message keep their greeting (user, 2026-11-30); untouched chats get the new one (EC22)
 - **EC11** **Save** is enabled when something changed, the values have loaded, nothing is saving and no reply is generating. While saving: progress on Save, fields read-only (as 1.10)
@@ -61,7 +61,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 - Every other card field (personality, scenario, example messages, tags, creator notes, alternate greetings, lorebook, depth prompt): Phase 3. Until then: Settings → Open full SillyTavern
 - Renaming (EC21), and a "save as a copy with a new name" workaround: SillyTavern's duplicate copies only the card file (as `<file name>_1.png`), not its chats, so it isn't a rename; the old character would still need deleting, which the app can't do yet
-- Resetting to SillyTavern's default avatar, crop UI
+- Resetting to SillyTavern's default avatar (crop UI came with 1.6d slice 9)
 - **Later:** Create (1.10) has the same picture gap as decision 1: `/char-create` with a picture whose upload fails only toasts and still returns the new key, so the app reports success with the default avatar. Not fixed here (user, 2026-11-30)
 - Deleting a character: 1.10c
 - Duplicating, favorites, groups
@@ -71,7 +71,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 **Unit**
 
 - Repository: load success; load failure and 10 s timeout; save sends only the changed fields; success → `requestCharacters(fromServer = false)`; SillyTavern error, empty or different avatar key, refused by the session lease, 20 s timeout → one failure
-- ViewModel: edit mode loads before showing fields; the name can't change in edit mode; Save enabled only with a change, not while loading, saving or generating; Discard dialog only with changes; Back while loading or saving leaves; Remove picture only undoes a new pick; success closes
+- ViewModel: edit mode loads before showing fields; the name can't change in edit mode; Save enabled only with a change, not while loading, saving or generating; Discard dialog only with changes; Back while loading or saving leaves; a new picture with its framing is a change (Remove picture until 1.6d slice 9); success closes
 - `characterCard` parsing (ok, failed, missing fields, unknown fields)
 - `BridgeScriptTest`: `updateCharacter` arguments with quotes, backslashes, newlines, `{{char}}`, emoji
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -42,8 +43,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -52,9 +57,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
+import com.tiffles.travelingtavern.ui.components.CropFrame
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
+import com.tiffles.travelingtavern.ui.components.rememberImagePickers
+import com.tiffles.travelingtavern.ui.lorebooks.components.LOREBOOK_COVER_RATIO
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCover
+import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
+import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
+import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -67,13 +81,35 @@ fun LorebookDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val failedMessage = stringResource(R.string.lorebook_action_failed)
+    val pictureFailedMessage = stringResource(R.string.lorebook_picture_failed)
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
+    var removePictureOpen by rememberSaveable { mutableStateOf(false) }
+    // A picked photo goes through the crop step first. The sheet stays open (greyed out while
+    // it saves) and closes once the photo is saved; Cancel in the crop step returns to it.
+    var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
+    // A character's picture is framed the same way; only the framing is saved.
+    var cropCharacterId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickers = rememberImagePickers(onPicked = { cropUri = it })
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
     LaunchedEffect(viewModel) {
         viewModel.actionFailed.collect {
             deleteSheetOpen = false
             snackbar.showSnackbar(failedMessage)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.pictureSaved.collect {
+            pictureSheet = null
+            removePictureOpen = false
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.pictureFailed.collect {
+            pictureSheet = null
+            removePictureOpen = false
+            snackbar.showSnackbar(pictureFailedMessage)
         }
     }
 
@@ -85,6 +121,7 @@ fun LorebookDetailScreen(
         onGlobalChange = viewModel::setGlobal,
         onEntryClick = { onOpenEntry(viewModel.name, it) },
         onAddEntry = { onOpenEntry(viewModel.name, null) },
+        onPictureClick = { pictureSheet = PictureSheetPage.Options },
         onDeleteClick = { deleteSheetOpen = true },
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings
@@ -101,13 +138,76 @@ fun LorebookDetailScreen(
             onDismiss = { deleteSheetOpen = false }
         )
     }
+    val sheetPage = pictureSheet
+    if (sheetPage != null && success != null) {
+        LorebookPictureSheet(
+            page = sheetPage,
+            hasPicture = success.picture != null,
+            characters = success.pictureCharacters,
+            isWorking = success.isWorking,
+            onChoosePhoto = pickers::choosePhoto,
+            onBrowseFiles = pickers::browseFiles,
+            onUseCharacter = { pictureSheet = PictureSheetPage.Characters },
+            onPickCharacter = { character ->
+                // A character without a picture has nothing to frame: keep the automatic crop.
+                if (character.portraitUrl.isBlank()) viewModel.useCharacterPicture(character, crop = null)
+                else cropCharacterId = character.id
+            },
+            onRemove = {
+                pictureSheet = null
+                removePictureOpen = true
+            },
+            onDismiss = { if (!success.isWorking) pictureSheet = null }
+        )
+    }
+    val pickedUri = cropUri
+    if (pickedUri != null) {
+        PhotoCropDialog(
+            imageUri = pickedUri,
+            frameAspect = LOREBOOK_COVER_RATIO,
+            onUse = { crop ->
+                cropUri = null
+                viewModel.usePhoto(pickedUri, crop)
+            },
+            onCancel = { cropUri = null }
+        )
+    }
+    val framedCharacter = success?.pictureCharacters?.find { it.id == cropCharacterId }
+    if (framedCharacter != null) {
+        PhotoCropDialog(
+            imageUri = framedCharacter.portraitUrl,
+            frameAspect = LOREBOOK_COVER_RATIO,
+            onUse = { crop ->
+                cropCharacterId = null
+                viewModel.useCharacterPicture(framedCharacter, crop)
+            },
+            onCancel = { cropCharacterId = null },
+            // Starts where the automatic crop is: the top of the picture, where the face usually is.
+            initialFrame = CropFrame(centerY = 0f)
+        )
+    }
+    if (removePictureOpen && success != null) {
+        RemovePictureDialog(
+            lorebookName = success.name,
+            isPhoto = success.picture is LorebookPicture.Photo,
+            isWorking = success.isWorking,
+            onConfirm = viewModel::removePicture,
+            onDismiss = { removePictureOpen = false }
+        )
+    }
 }
 
-/** "Seraphina, Bob will keep a link to this name…" when it's attached to anyone. */
+/**
+ * "Seraphina, Bob will keep a link to this name…" when it's attached to anyone, and "Its picture
+ * is deleted too." when it has a photo (a character's picture stays with the character).
+ */
 @Composable
 private fun deleteDetails(state: LorebookDetailUiState.Success): List<String> {
     val names = linkedNames(state.characters, state.personaNames)
-    return if (names.isEmpty()) emptyList() else listOf(stringResource(R.string.lorebook_delete_linked, names))
+    return listOfNotNull(
+        names.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.lorebook_delete_linked, it) },
+        stringResource(R.string.lorebook_delete_photo).takeIf { state.picture is LorebookPicture.Photo }
+    )
 }
 
 @Composable
@@ -125,6 +225,7 @@ fun LorebookDetailContent(
     onGlobalChange: (Boolean) -> Unit,
     onEntryClick: (uid: Int?) -> Unit,
     onAddEntry: () -> Unit,
+    onPictureClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
@@ -154,7 +255,7 @@ fun LorebookDetailContent(
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onRetry, onOpenServerSettings)
+            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick, onRetry, onOpenServerSettings)
         }
     }
 }
@@ -184,6 +285,7 @@ private fun DetailBody(
     onGlobalChange: (Boolean) -> Unit,
     onEntryClick: (Int?) -> Unit,
     onAddEntry: () -> Unit,
+    onPictureClick: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit
 ) {
@@ -203,7 +305,7 @@ private fun DetailBody(
             actionLabel = stringResource(R.string.lorebook_retry),
             onAction = onRetry
         )
-        is LorebookDetailUiState.Success -> EntryList(uiState, onGlobalChange, onEntryClick, onAddEntry)
+        is LorebookDetailUiState.Success -> EntryList(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick)
     }
 }
 
@@ -222,13 +324,15 @@ private fun EntryList(
     state: LorebookDetailUiState.Success,
     onGlobalChange: (Boolean) -> Unit,
     onEntryClick: (Int?) -> Unit,
-    onAddEntry: () -> Unit
+    onAddEntry: () -> Unit,
+    onPictureClick: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         // Bottom padding keeps the last entry clear of the FAB.
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
+        item(key = "picture") { PictureHeader(state, onPictureClick) }
         item(key = "global") { GlobalRow(state, onGlobalChange) }
         if (state.entries.isEmpty()) {
             item(key = "empty") {
@@ -245,6 +349,29 @@ private fun EntryList(
         }
     }
 }
+
+/**
+ * The lorebook's cover, small and centered, as on the Lorebooks grid (the book tile when none). It
+ * is the only way to the Picture sheet, so TalkBack reads it as a "Change picture" button.
+ */
+@Composable
+private fun PictureHeader(state: LorebookDetailUiState.Success, onClick: () -> Unit) {
+    val label = stringResource(R.string.picture_change)
+    Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+        LorebookCover(
+            coverUrl = state.coverUrl,
+            fromTop = state.coverIsPortrait,
+            crop = state.coverCrop,
+            modifier = Modifier
+                .width(HEADER_PICTURE_WIDTH)
+                .clip(MaterialTheme.shapes.large)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label }
+        )
+    }
+}
+
+private val HEADER_PICTURE_WIDTH = 120.dp
 
 @Composable
 private fun GlobalRow(state: LorebookDetailUiState.Success, onGlobalChange: (Boolean) -> Unit) {
@@ -343,7 +470,7 @@ private fun LorebookDetailContentPreview() {
                 personaNames = emptyList(),
                 isWorking = false
             ),
-            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onDeleteClick = {},
+            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
             onRetry = {}, onOpenServerSettings = {}
         )
     }
@@ -356,7 +483,7 @@ private fun LorebookDetailEmptyPreview() {
         LorebookDetailContent(
             name = "New lorebook",
             uiState = LorebookDetailUiState.Success("New lorebook", emptyList(), false, emptyList(), emptyList(), false),
-            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onDeleteClick = {},
+            onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
             onRetry = {}, onOpenServerSettings = {}
         )
     }

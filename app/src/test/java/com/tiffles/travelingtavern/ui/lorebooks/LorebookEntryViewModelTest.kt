@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookEntryUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.SaveLorebookEntryUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -105,6 +106,73 @@ class LorebookEntryViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("wood", "forest"), repository.savedEntries.single().second.keywords)
+    }
+
+    @Test
+    fun `a failed load reads again once a fresh page is ready`() = runTest(dispatcher) {
+        repository.failure = LorebookFailure.Failed
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        assertEquals(LorebookEntryUiState.LoadFailed, vm.uiState.value)
+        repository.failure = null
+
+        repository.pageReady.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals("Wood", vm.editing.form.title)
+    }
+
+    @Test
+    fun `a fresh page while editing reads nothing and keeps the typing`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        vm.update(vm.editing.form.copy(content = "Typed on the phone"))
+        val reads = repository.entriesCalls
+
+        repository.pageReady.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals(reads, repository.entriesCalls)
+        assertEquals("Typed on the phone", vm.editing.form.content)
+    }
+
+    @Test
+    fun `a fresh page doesn't read again for NotFound or a new entry`() = runTest(dispatcher) {
+        val missing = viewModel(42)
+        val new = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+        advanceUntilIdle()
+        val reads = repository.entriesCalls
+
+        repository.pageReady.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals(reads, repository.entriesCalls)
+        assertEquals(LorebookEntryUiState.NotFound, missing.uiState.value)
+        assertTrue(new.editing.isNew)
+    }
+
+    @Test
+    fun `a newer read replaces one still running`() = runTest(dispatcher) {
+        repository.failure = LorebookFailure.Failed
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        repository.failure = null
+        val first = CompletableDeferred<Unit>()
+        repository.entriesGate = first
+        vm.retry()
+        advanceUntilIdle()
+        val second = CompletableDeferred<Unit>()
+        repository.entriesGate = second
+        vm.retry()
+        advanceUntilIdle()
+
+        second.complete(Unit)
+        advanceUntilIdle()
+        repository.failure = LorebookFailure.Failed
+        first.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("the replaced read can't overwrite the newer one", "Wood", vm.editing.form.title)
     }
 
     @Test

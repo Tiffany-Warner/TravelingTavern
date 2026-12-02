@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.graphics.ImageDecoder
 import android.util.Log
 import androidx.core.net.toUri
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +20,8 @@ import kotlin.math.max
  * [PictureEncoder] for content URIs. [PictureShape.Original] scales the picture down to
  * [MAX_EDGE_PX] on its long edge (SillyTavern crops and resizes a persona picture itself, and a
  * full-size photo would make the script handed to the WebView several megabytes long);
- * [PictureShape.Card] crops and scales it to a character card ([CardCrop]).
+ * [PictureShape.Card] keeps the framed part, scaled to a character card ([CardCrop]); [PictureShape.Region]
+ * keeps only the part the user chose, scaled down the same way ([RegionCrop]).
  */
 class ContentPictureEncoder @Inject constructor(
     @ApplicationContext private val context: Context
@@ -51,7 +53,8 @@ class ContentPictureEncoder @Inject constructor(
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             when (shape) {
                 PictureShape.Original -> scaleDown(decoder, info.size.width, info.size.height)
-                PictureShape.Card -> cropToCard(decoder, info.size.width, info.size.height)
+                is PictureShape.Card -> cropToCard(decoder, info.size.width, info.size.height, shape.crop)
+                is PictureShape.Region -> cropToRegion(decoder, info.size.width, info.size.height, shape.crop)
             }
             // Hardware bitmaps can't be compressed.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -66,11 +69,18 @@ class ContentPictureEncoder @Inject constructor(
         }
     }
 
-    /** Scales to cover the card, then crops it centered (the crop is in scaled pixels). */
-    private fun cropToCard(decoder: ImageDecoder, width: Int, height: Int) {
-        val crop = CardCrop.of(width, height)
+    /** Scales so the framed part covers the card, then keeps the card's size of it (in scaled pixels). */
+    private fun cropToCard(decoder: ImageDecoder, width: Int, height: Int, framed: PhotoCrop) {
+        val crop = CardCrop.of(width, height, framed)
         decoder.setTargetSize(crop.scaledWidth, crop.scaledHeight)
         decoder.crop = Rect(crop.left, crop.top, crop.left + CardCrop.WIDTH, crop.top + CardCrop.HEIGHT)
+    }
+
+    /** Scales so the chosen part fits [MAX_EDGE_PX], then keeps only that part (in scaled pixels). */
+    private fun cropToRegion(decoder: ImageDecoder, width: Int, height: Int, crop: PhotoCrop) {
+        val region = RegionCrop.of(width, height, crop, MAX_EDGE_PX)
+        decoder.setTargetSize(region.scaledWidth, region.scaledHeight)
+        decoder.crop = Rect(region.left, region.top, region.right, region.bottom)
     }
 
     private companion object {

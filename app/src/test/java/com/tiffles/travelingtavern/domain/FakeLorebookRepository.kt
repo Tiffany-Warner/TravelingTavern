@@ -2,7 +2,9 @@ package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
@@ -15,6 +17,14 @@ class FakeLorebookRepository : LorebookRepository {
     override val lorebooks = MutableStateFlow<List<Lorebook>?>(null)
     override val pageState = MutableStateFlow<PageState>(PageState.Ready)
     override val entriesChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val pageReady = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** When set, entry reads suspend until it completes. */
+    var entriesGate: CompletableDeferred<Unit>? = null
+
+    /** When set, [reloadPage] suspends until it completes with whether the new page got ready. */
+    var reloadGate: CompletableDeferred<Boolean>? = null
+    var reloadPageCalls = 0
 
     /** Entries per lorebook; a missing name answers NotFound. */
     val entriesByName = mutableMapOf<String, List<LorebookEntry>>()
@@ -33,6 +43,9 @@ class FakeLorebookRepository : LorebookRepository {
     val globalChanges = mutableListOf<Pair<String, Boolean>>()
     val savedEntries = mutableListOf<Pair<String, LorebookEntry>>()
     val deletedEntries = mutableListOf<Pair<String, Int>>()
+    val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
+    val photoChanges = mutableListOf<Pair<String, String>>()
+    val photoCrops = mutableListOf<PhotoCrop>()
     val countedTexts = mutableListOf<String>()
     var tokenCount: Int? = 7
 
@@ -44,8 +57,17 @@ class FakeLorebookRepository : LorebookRepository {
         retryCalls++
     }
 
+    /** Like the real one: a page that got ready also emits [pageReady]. */
+    override suspend fun reloadPage(): Boolean {
+        reloadPageCalls++
+        val ready = reloadGate?.await() ?: true
+        if (ready) pageReady.emit(Unit)
+        return ready
+    }
+
     override suspend fun entries(name: String): Result<List<LorebookEntry>> {
         entriesCalls++
+        entriesGate?.await()
         failure?.let { return fail(it) }
         return entriesByName[name]?.let { Result.success(it) } ?: fail(LorebookFailure.NotFound)
     }
@@ -61,6 +83,14 @@ class FakeLorebookRepository : LorebookRepository {
         act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }
 
     override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> = act { deletedEntries += lorebook to uid }
+
+    override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
+        act { pictureChanges += lorebook to picture }
+
+    override suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit> = act {
+        photoChanges += lorebook to uri
+        photoCrops += crop
+    }
 
     override suspend fun countTokens(text: String): Int? {
         countedTexts += text
@@ -85,8 +115,9 @@ fun lorebook(
     global: Boolean = false,
     characterIds: List<String> = emptyList(),
     personaNames: List<String> = emptyList(),
-    entryCount: Int? = 3
-) = Lorebook(name, entryCount, global, characterIds, personaNames)
+    entryCount: Int? = 3,
+    picture: LorebookPicture? = null
+) = Lorebook(name, entryCount, global, characterIds, personaNames, picture)
 
 fun entry(uid: Int?, title: String = "Entry $uid", keywords: List<String> = listOf("k"), content: String = "c", enabled: Boolean = true) =
     LorebookEntry(uid, title, keywords, content, enabled)

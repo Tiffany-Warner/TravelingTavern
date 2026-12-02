@@ -1,9 +1,6 @@
 package com.tiffles.travelingtavern.ui.personas
 
 import android.content.res.Configuration
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +34,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +54,9 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.PictureOptions
+import com.tiffles.travelingtavern.ui.components.PictureSheet
+import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -61,9 +64,8 @@ fun PersonaEditorScreen(onBack: () -> Unit, viewModel: PersonaEditorViewModel = 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) viewModel.setPicture(uri.toString())
-    }
+    val pickers = rememberImagePickers(onPicked = viewModel::setPicture)
+    var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
     LaunchedEffect(viewModel) {
@@ -82,12 +84,27 @@ fun PersonaEditorScreen(onBack: () -> Unit, viewModel: PersonaEditorViewModel = 
         snackbar = snackbar,
         onBack = onBack,
         onFormChange = viewModel::update,
-        onPickPicture = {
-            pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        },
+        onChangePicture = { pictureSheetOpen = true },
         onSave = viewModel::save,
         onRetry = viewModel::retry
     )
+
+    if (pictureSheetOpen) {
+        // The picked picture only goes into the form (saved with Save), so the sheet closes at once.
+        PictureSheet(isWorking = false, onDismiss = { pictureSheetOpen = false }) {
+            PictureOptions(
+                isWorking = false,
+                onChoosePhoto = {
+                    pictureSheetOpen = false
+                    pickers.choosePhoto()
+                },
+                onBrowseFiles = {
+                    pictureSheetOpen = false
+                    pickers.browseFiles()
+                }
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,7 +113,7 @@ fun PersonaEditorContent(
     uiState: PersonaEditorUiState,
     onBack: () -> Unit,
     onFormChange: (PersonaForm) -> Unit,
-    onPickPicture: () -> Unit,
+    onChangePicture: () -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -147,7 +164,7 @@ fun PersonaEditorContent(
                     actionLabel = stringResource(R.string.persona_retry),
                     onAction = onRetry
                 )
-                is PersonaEditorUiState.Editing -> PersonaFields(uiState, onFormChange, onPickPicture)
+                is PersonaEditorUiState.Editing -> PersonaFields(uiState, onFormChange, onChangePicture)
             }
         }
     }
@@ -157,7 +174,7 @@ fun PersonaEditorContent(
 private fun PersonaFields(
     state: PersonaEditorUiState.Editing,
     onFormChange: (PersonaForm) -> Unit,
-    onPickPicture: () -> Unit
+    onChangePicture: () -> Unit
 ) {
     val form = state.form
     Column(
@@ -167,7 +184,7 @@ private fun PersonaFields(
         PictureField(
             imageUrl = state.newPictureUri ?: state.pictureUrl,
             name = form.name,
-            onClick = onPickPicture,
+            onClick = onChangePicture,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
         OutlinedTextField(
@@ -204,9 +221,14 @@ private fun PersonaFields(
     }
 }
 
-/** The persona's 3:4 picture with a "Change picture" button; tapping either picks a new one. */
+/** The persona's 3:4 picture with a "Change picture" button; both open the Picture sheet. */
 @Composable
-private fun PictureField(imageUrl: String?, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PictureField(
+    imageUrl: String?,
+    name: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
@@ -214,7 +236,7 @@ private fun PictureField(imageUrl: String?, name: String, onClick: () -> Unit, m
                 .aspectRatio(PICTURE_RATIO)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(role = Role.Image, onClickLabel = stringResource(R.string.persona_picture), onClick = onClick),
+                .clickable(role = Role.Image, onClickLabel = stringResource(R.string.picture_change), onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             CharacterImage(
@@ -224,7 +246,7 @@ private fun PictureField(imageUrl: String?, name: String, onClick: () -> Unit, m
                 modifier = Modifier.fillMaxSize()
             )
         }
-        TextButton(onClick = onClick) { Text(stringResource(R.string.persona_picture)) }
+        TextButton(onClick = onClick) { Text(stringResource(R.string.picture_change)) }
     }
 }
 
@@ -240,7 +262,7 @@ private fun PersonaEditorPreview() {
         val form = PersonaForm("Mira", "Traveling bard", "A cheerful bard who collects stories.")
         PersonaEditorContent(
             uiState = PersonaEditorUiState.Editing(form = form, original = form, isNew = false, tokenCount = 8),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onSave = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onRetry = {}
         )
     }
 }
@@ -251,7 +273,7 @@ private fun PersonaEditorNewPreview() {
     TravelingTavernTheme {
         PersonaEditorContent(
             uiState = PersonaEditorUiState.Editing(PersonaForm(), PersonaForm(), isNew = true),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onSave = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onRetry = {}
         )
     }
 }

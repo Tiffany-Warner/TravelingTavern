@@ -207,6 +207,22 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `lorebooks with any picture value still parse`() {
+        val raw = """
+            {"v":1,"type":"lorebooks","items":[
+              {"name":"A","picture":{"type":"character","avatar":"Bob.png"}},
+              {"name":"B","picture":"not an object"},
+              {"name":"C","picture":null},
+              {"name":"D","picture":[1,2]}
+            ]}
+        """.trimIndent()
+
+        val items = (parse(raw) as BridgeMessage.Lorebooks).items
+
+        assertEquals(listOf("A", "B", "C", "D"), items.map { it.name })
+    }
+
+    @Test
     fun `lorebook entries`() {
         val raw = """
             {"v":1,"type":"lorebookEntries","requestId":"lb1","name":"Eldoria","entries":[

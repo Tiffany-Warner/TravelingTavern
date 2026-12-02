@@ -111,7 +111,7 @@ class CharacterRepositoryImpl @Inject constructor(
      */
     override suspend fun createCharacter(character: NewCharacter): Result<String> {
         val picture = character.pictureUri?.let { uri ->
-            pictures.encode(uri, PictureShape.Card)
+            pictures.encode(uri, PictureShape.Card(character.pictureCrop))
                 ?: return createFailure(CreateCharacterFailure.PictureUnreadable, "picture unreadable")
         }
         val input = CharacterInput(
@@ -210,7 +210,7 @@ class CharacterRepositoryImpl @Inject constructor(
      */
     override suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit> {
         val picture = changes.pictureUri?.let { uri ->
-            pictures.encode(uri, PictureShape.Card) ?: return editFailure("Update character", "picture unreadable")
+            pictures.encode(uri, PictureShape.Card(changes.pictureCrop)) ?: return editFailure("Update character", "picture unreadable")
         }
         val input = CharacterChangesInput(
             description = changes.description,

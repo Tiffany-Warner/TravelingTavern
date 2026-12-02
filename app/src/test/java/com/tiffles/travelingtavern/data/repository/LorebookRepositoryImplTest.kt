@@ -4,21 +4,28 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.entry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,7 +37,11 @@ class LorebookRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
-    private val repository = LorebookRepositoryImpl(bridge, client, mockk<WebViewHolder>(relaxed = true))
+    private val encoded = mutableListOf<Pair<String, PictureShape>>()
+    private var encodedPhoto: String? = "data:image/jpeg;base64,AAAA"
+    private val pictures = PictureEncoder { uri, shape -> encoded += uri to shape; encodedPhoto }
+    private val holder: WebViewHolder = mockk(relaxed = true)
+    private val repository = LorebookRepositoryImpl(bridge, client, holder, pictures)
 
     @Before
     fun setUp() {
@@ -51,7 +62,11 @@ class LorebookRepositoryImplTest {
         return true
     }
 
+    private val readyMessage = """{"v":1,"type":"ready"}"""
+
     private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as LorebookException).failure
+
+    private val crop = PhotoCrop(left = 0.1f, top = 0f, right = 0.9f, bottom = 0.8f)
 
     @Test
     fun `entries come from the answer with the same request ID`() = runTest {
@@ -90,6 +105,108 @@ class LorebookRepositoryImplTest {
         }
 
         assertEquals("KingdomsNorth", repository.create("Kingdoms/North").getOrThrow())
+    }
+
+    @Test
+    fun `a picture is sent as stored, and removing sends null`() = runTest {
+        coEvery { client.setLorebookPicture(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertTrue(repository.setPicture("Eldoria", LorebookPicture.Character("Bob.png")).isSuccess)
+        assertTrue(repository.setPicture("Eldoria", null).isSuccess)
+
+        coVerify { client.setLorebookPicture(any(), "Eldoria", match { it.toString() == """{"type":"character","avatar":"Bob.png"}""" }) }
+        coVerify { client.setLorebookPicture(any(), "Eldoria", JsonNull) }
+    }
+
+    @Test
+    fun `a picture SillyTavern didn't keep is a failure`() = runTest {
+        coEvery { client.setLorebookPicture(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.setPicture("Eldoria", null)))
+    }
+
+    @Test
+    fun `a photo is cropped and shrunk, then uploaded and saved by the bridge`() = runTest {
+        coEvery { client.setLorebookPhoto(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertTrue(repository.setPhoto("Eldoria", "content://picked/1", crop).isSuccess)
+
+        assertEquals(listOf("content://picked/1" to PictureShape.Region(crop)), encoded)
+        coVerify { client.setLorebookPhoto(any(), "Eldoria", "data:image/jpeg;base64,AAAA") }
+    }
+
+    @Test
+    fun `a photo that can't be read is a failure and nothing is sent`() = runTest {
+        encodedPhoto = null
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.setPhoto("Eldoria", "content://picked/1", crop)))
+        coVerify(exactly = 0) { client.setLorebookPhoto(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a photo for a lorebook deleted elsewhere is NotFound`() = runTest {
+        coEvery { client.setLorebookPhoto(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+        }
+
+        assertEquals(LorebookFailure.NotFound, failureOf(repository.setPhoto("Eldoria", "content://picked/1", crop)))
+    }
+
+    @Test
+    fun `a photo with no answer in time is Failed, after the longer bound`() = runTest {
+        coEvery { client.setLorebookPhoto(any(), any(), any()) } returns true
+        val result = async { repository.setPhoto("Eldoria", "content://picked/1", crop) }
+
+        advanceTimeBy(LorebookRepositoryImpl.PICTURE_TIMEOUT_MS + 1)
+        assertTrue(result.isActive)
+        advanceTimeBy(LorebookRepositoryImpl.PHOTO_TIMEOUT_MS)
+
+        assertEquals(LorebookFailure.Failed, failureOf(result.await()))
+    }
+
+    @Test
+    fun `reloadPage waits for the new page's ready, not the old page's`() = runTest {
+        answer(readyMessage)
+        assertTrue("the old page is still ready", bridge.isReady.value)
+
+        val reloaded = async { repository.reloadPage() }
+        runCurrent()
+
+        verify(exactly = 1) { holder.retry() }
+        assertTrue(reloaded.isActive)
+
+        answer(readyMessage)
+        assertTrue(reloaded.await())
+    }
+
+    @Test
+    fun `reloadPage with no ready page within the bound is false`() = runTest {
+        val reloaded = async { repository.reloadPage() }
+
+        advanceTimeBy(LorebookRepositoryImpl.PAGE_READY_TIMEOUT_MS + 1)
+
+        assertEquals(false, reloaded.await())
+    }
+
+    @Test
+    fun `pageReady emits on every ready, nothing for other messages`() = runTest {
+        val seen = mutableListOf<Unit>()
+        val job = launch { repository.pageReady.collect { seen += it } }
+        runCurrent()
+
+        answer(readyMessage)
+        answer("""{"v":1,"type":"lorebooks","items":[]}""")
+        answer(readyMessage)
+        runCurrent()
+
+        assertEquals(2, seen.size)
+        job.cancel()
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.CharacterCard
 import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.ChatRef
 import com.tiffles.travelingtavern.domain.model.NewCharacter
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
@@ -31,6 +32,9 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateCharacterViewModelTest {
+
+    // A 2:3 part, as the crop screen would frame it.
+    private val framing = PhotoCrop(0.1f, 0f, 0.9f, 0.8f)
 
     private val repository = FakeCharacterRepository()
     private val dispatcher = StandardTestDispatcher()
@@ -108,7 +112,7 @@ class CreateCharacterViewModelTest {
         repository.createGate = CompletableDeferred()
         repository.createdAvatar = "Ash.png"
         vm.type(name = " Ash ", description = "A ranger.", firstMessage = "Hello {{user}}.")
-        vm.setPicture("content://picked/1")
+        vm.setPicture("content://picked/1", framing)
 
         vm.save()
         runCurrent()
@@ -123,7 +127,7 @@ class CreateCharacterViewModelTest {
         repository.createGate!!.complete(Unit)
         advanceUntilIdle()
         assertEquals(
-            NewCharacter(name = "Ash", description = "A ranger.", firstMessage = "Hello {{user}}.", pictureUri = "content://picked/1"),
+            NewCharacter(name = "Ash", description = "A ranger.", firstMessage = "Hello {{user}}.", pictureUri = "content://picked/1", pictureCrop = framing),
             repository.createdCharacters.single()
         )
         assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("Ash.png")), events)
@@ -208,7 +212,7 @@ class CreateCharacterViewModelTest {
         assertFalse(vm.uiState.value.showDiscard)
 
         vm.type()
-        vm.setPicture("content://picked/1")
+        vm.setPicture("content://picked/1", framing)
         vm.back()
         assertTrue(vm.uiState.value.showDiscard)
         vm.discard()
@@ -232,11 +236,22 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `a picture can be removed`() = runTest(dispatcher) {
+    fun `use default picture drops the pick and its framing`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.setPicture("content://picked/1")
-        vm.removePicture()
+        vm.setPicture("content://picked/1", framing)
+        vm.clearPicture()
         assertNull(vm.uiState.value.pictureUri)
+        assertEquals(PhotoCrop.Full, vm.uiState.value.pictureCrop)
+        assertFalse(vm.uiState.value.hasInput)
+    }
+
+    @Test
+    fun `a picked picture keeps its framing and a new pick replaces both`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.setPicture("content://picked/1", framing)
+        vm.setPicture("content://picked/2", PhotoCrop.Full)
+        assertEquals("content://picked/2", vm.uiState.value.pictureUri)
+        assertEquals(PhotoCrop.Full, vm.uiState.value.pictureCrop)
     }
 
     // Edit mode
@@ -319,16 +334,12 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `a new picture is a change and Remove picture only undoes it`() = runTest(dispatcher) {
+    fun `a new picture with its framing is a change`() = runTest(dispatcher) {
         val vm = editViewModel()
 
-        vm.setPicture("content://picked/1")
-        assertEquals(CharacterChanges(pictureUri = "content://picked/1"), vm.uiState.value.changes)
+        vm.setPicture("content://picked/1", framing)
+        assertEquals(CharacterChanges(pictureUri = "content://picked/1", pictureCrop = framing), vm.uiState.value.changes)
         assertTrue(vm.uiState.value.canSave)
-
-        vm.removePicture()
-        assertTrue(vm.uiState.value.changes.isEmpty)
-        assertFalse(vm.uiState.value.canSave)
     }
 
     @Test

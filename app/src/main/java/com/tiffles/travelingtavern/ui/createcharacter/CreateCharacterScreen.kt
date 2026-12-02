@@ -2,9 +2,6 @@ package com.tiffles.travelingtavern.ui.createcharacter
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +30,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,6 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
+import com.tiffles.travelingtavern.ui.components.PictureOptions
+import com.tiffles.travelingtavern.ui.components.PictureSheet
+import com.tiffles.travelingtavern.ui.components.rememberImagePickers
+import com.tiffles.travelingtavern.ui.createcharacter.components.CHARACTER_PICTURE_RATIO
 import com.tiffles.travelingtavern.ui.createcharacter.components.CharacterPictureField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -55,9 +60,10 @@ fun CreateCharacterScreen(
     viewModel: CreateCharacterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) viewModel.setPicture(uri.toString())
-    }
+    var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
+    // A picked picture goes through the 2:3 crop step first; Cancel keeps the current picture.
+    var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickers = rememberImagePickers(onPicked = { cropUri = it })
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -74,15 +80,48 @@ fun CreateCharacterScreen(
         uiState = uiState,
         onBack = viewModel::back,
         onFormChange = viewModel::update,
-        onPickPicture = {
-            pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        },
-        onRemovePicture = viewModel::removePicture,
+        onChangePicture = { pictureSheetOpen = true },
         onSave = viewModel::save,
         onDiscard = viewModel::discard,
         onKeepEditing = viewModel::keepEditing,
         onRetryLoad = viewModel::retryLoad
     )
+
+    if (pictureSheetOpen) {
+        // The picture is only saved with Save, so the sheet closes as soon as a source is chosen.
+        PictureSheet(isWorking = false, onDismiss = { pictureSheetOpen = false }) {
+            PictureOptions(
+                isWorking = false,
+                onChoosePhoto = {
+                    pictureSheetOpen = false
+                    pickers.choosePhoto()
+                },
+                onBrowseFiles = {
+                    pictureSheetOpen = false
+                    pickers.browseFiles()
+                },
+                // Create only, after a pick: a character in Edit always keeps a picture.
+                onUseDefault = if (!uiState.isEditing && uiState.pictureUri != null) {
+                    {
+                        pictureSheetOpen = false
+                        viewModel.clearPicture()
+                    }
+                } else null
+            )
+        }
+    }
+    val pickedUri = cropUri
+    if (pickedUri != null) {
+        PhotoCropDialog(
+            imageUri = pickedUri,
+            frameAspect = CHARACTER_PICTURE_RATIO,
+            onUse = { crop ->
+                cropUri = null
+                viewModel.setPicture(pickedUri, crop)
+            },
+            onCancel = { cropUri = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,8 +130,7 @@ fun CreateCharacterContent(
     uiState: CreateCharacterUiState,
     onBack: () -> Unit,
     onFormChange: (CharacterForm) -> Unit,
-    onPickPicture: () -> Unit,
-    onRemovePicture: () -> Unit,
+    onChangePicture: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
@@ -121,8 +159,7 @@ fun CreateCharacterContent(
             CardLoad.Loaded -> CharacterFields(
                 uiState = uiState,
                 onFormChange = onFormChange,
-                onPickPicture = onPickPicture,
-                onRemovePicture = onRemovePicture,
+                onChangePicture = onChangePicture,
                 modifier = bodyModifier
             )
         }
@@ -163,8 +200,7 @@ private fun CardLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 private fun CharacterFields(
     uiState: CreateCharacterUiState,
     onFormChange: (CharacterForm) -> Unit,
-    onPickPicture: () -> Unit,
-    onRemovePicture: () -> Unit,
+    onChangePicture: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val form = uiState.form
@@ -177,10 +213,10 @@ private fun CharacterFields(
     ) {
         CharacterPictureField(
             pictureUri = uiState.pictureUri,
+            pictureCrop = uiState.pictureCrop,
             currentPictureUrl = uiState.currentPictureUrl,
             enabled = editable,
-            onPick = onPickPicture,
-            onRemove = onRemovePicture,
+            onChangePicture = onChangePicture,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
         OutlinedTextField(
@@ -275,7 +311,7 @@ private fun CreateCharacterEmptyPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -289,7 +325,7 @@ private fun CreateCharacterErrorPreview() {
                 form = CharacterForm("Dr: Who?", "A traveler in time.", "Hello! Run!"),
                 error = CreateCharacterError.MaybeSaved
             ),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -300,7 +336,7 @@ private fun CreateCharacterSavingPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(form = CharacterForm("Ash", "A ranger."), isSaving = true),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -311,7 +347,7 @@ private fun CreateCharacterDiscardPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(form = CharacterForm("Ash"), showDiscard = true),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -329,7 +365,7 @@ private fun EditCharacterPreview() {
                 editingId = "Seraphina.png",
                 original = editedForm
             ),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -341,7 +377,7 @@ private fun EditCharacterLoadingPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(editingId = "Seraphina.png", load = CardLoad.Loading),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -353,7 +389,7 @@ private fun EditCharacterLoadFailedPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(editingId = "Seraphina.png", load = CardLoad.Failed),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -370,7 +406,7 @@ private fun EditCharacterSaveFailedPreview() {
                 original = editedForm,
                 error = CreateCharacterError.Failed
             ),
-            onBack = {}, onFormChange = {}, onPickPicture = {}, onRemovePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }

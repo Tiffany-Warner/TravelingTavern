@@ -2,7 +2,9 @@ package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -48,6 +50,19 @@ interface LorebookRepository {
     /** Reloads the SillyTavern page after an error. */
     fun retry()
 
+    /**
+     * Emits each time a freshly loaded SillyTavern page reports it is ready (after a reload, Use
+     * here or a takeover). An event, never the current state: a page that is about to be replaced
+     * doesn't count.
+     */
+    val pageReady: Flow<Unit>
+
+    /**
+     * Reloads the SillyTavern page and waits for the new page to be ready, at most the page-ready
+     * bound. False if it wasn't ready in time (server unreachable, page parked or stuck).
+     */
+    suspend fun reloadPage(): Boolean
+
     /** The entries of [name], read fresh from the server, in SillyTavern's display order. */
     suspend fun entries(name: String): Result<List<LorebookEntry>>
 
@@ -68,6 +83,20 @@ interface LorebookRepository {
     suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?>
 
     suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit>
+
+    /**
+     * Saves [picture] as [lorebook]'s cover (null removes it), in the lorebook file through
+     * SillyTavern's own load and save. Nothing else in the file changes.
+     */
+    suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit>
+
+    /**
+     * Keeps the [crop] part of the photo at [uri] (a content URI from the photo picker or the
+     * file browser), shrinks it, uploads it into
+     * SillyTavern's user images and saves it as [lorebook]'s cover. A photo it replaces is
+     * deleted once the new one is saved.
+     */
+    suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit>
 
     /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
     suspend fun countTokens(text: String): Int?
