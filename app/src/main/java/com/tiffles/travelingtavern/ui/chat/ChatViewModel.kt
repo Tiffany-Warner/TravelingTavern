@@ -69,6 +69,12 @@ sealed interface ChatUiState {
     data class OpenFailed(val character: CharacterSummary? = null) : ChatUiState
 
     /**
+     * The chat couldn't be opened and the character isn't in SillyTavern's library (deleted, or a
+     * link with an unknown id); offers Back.
+     */
+    data object NotFound : ChatUiState
+
+    /**
      * Another chat's reply is generating, so SillyTavern won't switch to this chat yet: the page
      * stays covered (it still shows the other chat) until the reply ends; offers Stop.
      */
@@ -224,6 +230,9 @@ class ChatViewModel @Inject constructor(
             val character = all?.firstOrNull { it.id == characterId }
             when {
                 page is PageState.Error -> ChatUiState.Error(page.error)
+                // Only after a failed open: a character created a moment ago may not be listed yet, and an
+                // open that succeeds never shows it.
+                open == OpenStatus.Failed && all != null && character == null -> ChatUiState.NotFound
                 open == OpenStatus.Failed -> ChatUiState.OpenFailed(character)
                 open == OpenStatus.Waiting -> ChatUiState.WaitingForReply(character)
                 character == null || open != OpenStatus.Open -> ChatUiState.Loading(character)

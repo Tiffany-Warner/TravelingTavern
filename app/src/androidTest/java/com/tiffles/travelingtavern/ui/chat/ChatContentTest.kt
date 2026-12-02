@@ -53,7 +53,8 @@ class ChatContentTest {
         onConnectModel = { calls += "connect" },
         onOpenApiConnections = { calls += "apiConnections" },
         onRetryOpen = { calls += "retryOpen" },
-        onOpenFullSillyTavern = { calls += "openFull" }
+        onOpenFullSillyTavern = { calls += "openFull" },
+        onBack = { calls += "back" }
     )
 
     private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
@@ -95,6 +96,17 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
         assertEquals(listOf("retryOpen", "openFull"), calls)
+    }
+
+    @Test
+    fun notFoundSaysSoWithBackAndNoInputBar() {
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = ChatUiState.NotFound, input = "", actions = actions) } }
+
+        composeRule.onNodeWithText(string(R.string.chat_character_not_found)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_back)).performClick()
+        assertEquals(listOf("back"), calls)
     }
 
     // -- Waiting for another chat's reply

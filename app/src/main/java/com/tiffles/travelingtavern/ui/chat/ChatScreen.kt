@@ -250,7 +250,7 @@ fun ChatContent(
     val character = when (uiState) {
         is ChatUiState.Loading -> uiState.character
         is ChatUiState.Ready -> uiState.character
-        is ChatUiState.Error -> null
+        is ChatUiState.Error, ChatUiState.NotFound -> null
         is ChatUiState.OpenFailed -> uiState.character
         is ChatUiState.WaitingForReply -> uiState.character
     }
@@ -284,6 +284,7 @@ fun ChatContent(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
                 ready?.modelBanner?.let { banner ->
                     ModelConnectionBanner(
@@ -294,7 +295,7 @@ fun ChatContent(
                     )
                 }
             }
-            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed) {
+            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
             }
         }
@@ -406,6 +407,25 @@ private fun ChatOpenFailed(onRetry: () -> Unit, onOpenFullSillyTavern: () -> Uni
             )
             Button(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
             TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+        }
+    }
+}
+
+/** Covers the page when the character isn't in SillyTavern any more: what happened and Back. */
+@Composable
+private fun ChatNotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_character_not_found),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onBack) { Text(stringResource(R.string.chat_back)) }
         }
     }
 }
@@ -560,6 +580,15 @@ private fun ChatOpenFailedPreview() {
             input = "",
             actions = ChatActions()
         )
+    }
+}
+
+@Preview(name = "Chat · character not found · light", showBackground = true)
+@Preview(name = "Chat · character not found · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatNotFoundPreview() {
+    TravelingTavernTheme {
+        ChatContent(uiState = ChatUiState.NotFound, input = "", actions = ChatActions())
     }
 }
 

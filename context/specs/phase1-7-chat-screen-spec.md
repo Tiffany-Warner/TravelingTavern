@@ -186,6 +186,8 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
 - `MainActivity` becomes `launchMode="singleTop"` and handles `onNewIntent` (passed to the NavController), so a link opened while the app is running reuses the one Activity and the one WebView instead of starting a second Activity
 - **No server saved:** go to Connect and drop the link
 - **Back** from a chat opened by link goes to the Chats tab, whatever the start destination was
+- **Not browsable** *(Update 2026-12-02, 0.1.40)*: the intent filter has no `BROWSABLE` category, so a link on a web page can't open the app into a chat. A notification's `PendingIntent` doesn't need it
+- **Unknown character** *(Update 2026-12-02, 0.1.40)*: when the open fails and SillyTavern's library (once loaded) doesn't have the id, Chat says "This character no longer exists." with Back, instead of "Couldn't open this chat." with a Retry that can't help. Only after a failed open, so a character created a moment ago and not listed yet doesn't show it when its open works (and shows it at most until it's listed when its open fails too)
 
 ### ViewModel (`ui/chat/ChatViewModel.kt`)
 

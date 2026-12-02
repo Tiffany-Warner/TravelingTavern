@@ -237,6 +237,50 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a failed open for a character SillyTavern doesn't have says it no longer exists`() = runTest {
+        repository.characters.value = listOf(character("Bob"))
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+
+        assertEquals(ChatUiState.NotFound, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a failed open before the library is known isn't called not found`() = runTest {
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+        assertEquals(ChatUiState.OpenFailed(null), viewModel.uiState.value)
+
+        repository.characters.value = listOf(character("Tide Pods"))
+        assertEquals(ChatUiState.OpenFailed(character("Tide Pods")), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a character deleted while its chat is open says it no longer exists once the page moves`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+
+        repository.characters.value = listOf(character("Bob"))
+        repository.openUnconfirmed = true
+        chat.pageChat.value = OpenChat(null, null)
+
+        assertEquals(ChatUiState.NotFound, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an opened chat whose character isn't listed yet keeps loading, never not found`() = runTest {
+        repository.characters.value = listOf(character("Bob"))
+        createViewModel()
+        collectState()
+
+        assertTrue(viewModel.uiState.value is ChatUiState.Loading)
+    }
+
+    @Test
     fun `sends, regenerates, message actions and new chats name this screen's character`() = runTest {
         openReadyChat()
 
