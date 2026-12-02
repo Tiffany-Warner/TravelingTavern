@@ -97,6 +97,20 @@ class PersonasViewModelTest {
     }
 
     @Test
+    fun `a close sent while the screen isn't collecting (a rotation) still arrives`() = runTest(dispatcher) {
+        repository.personas.value = listOf(mira, rowan)
+        val vm = viewModel(inChat = true)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+
+        vm.pick(rowan)
+        advanceUntilIdle()
+        val events = mutableListOf<PersonasEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.events.collect { events += it } }
+
+        assertEquals(listOf<PersonasEvent>(PersonasEvent.Close), events)
+    }
+
+    @Test
     fun `without a chat, a tap selects only and stays`() = runTest(dispatcher) {
         repository.personas.value = listOf(mira, rowan)
         val vm = viewModel(inChat = false)

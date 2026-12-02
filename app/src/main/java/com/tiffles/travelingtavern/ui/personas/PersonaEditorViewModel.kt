@@ -11,16 +11,16 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -79,13 +79,13 @@ class PersonaEditorViewModel @Inject constructor(
     )
     val uiState: StateFlow<PersonaEditorUiState> = _uiState.asStateFlow()
 
-    private val _done = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _done = Channel<Unit>(Channel.BUFFERED)
 
     /** One-shot: saved, or Back with nothing to lose; leave the screen. */
-    val done: SharedFlow<Unit> = _done.asSharedFlow()
+    val done: Flow<Unit> = _done.receiveAsFlow()
 
-    private val _failed = MutableSharedFlow<PersonaFailure>(extraBufferCapacity = 1)
-    val failed: SharedFlow<PersonaFailure> = _failed.asSharedFlow()
+    private val _failed = Channel<PersonaFailure>(Channel.BUFFERED)
+    val failed: Flow<PersonaFailure> = _failed.receiveAsFlow()
 
     init {
         avatarId?.let(::load)
@@ -109,10 +109,10 @@ class PersonaEditorViewModel @Inject constructor(
             val result = if (avatarId == null) repository.create(state.newPersona()).map { }
             else repository.save(avatarId, state.changes())
             result
-                .onSuccess { _done.emit(Unit) }
+                .onSuccess { _done.send(Unit) }
                 .onFailure { error ->
                     updateEditing { it.copy(isWorking = false) }
-                    _failed.emit((error as? PersonaException)?.failure ?: PersonaFailure.Failed)
+                    _failed.send((error as? PersonaException)?.failure ?: PersonaFailure.Failed)
                 }
         }
     }
@@ -126,7 +126,7 @@ class PersonaEditorViewModel @Inject constructor(
         if (state is PersonaEditorUiState.Editing && state.hasChanges && !state.isWorking) {
             updateEditing { it.copy(showDiscard = true) }
         } else {
-            _done.tryEmit(Unit)
+            _done.trySend(Unit)
         }
     }
 
@@ -134,7 +134,7 @@ class PersonaEditorViewModel @Inject constructor(
 
     fun discard() {
         updateEditing { it.copy(showDiscard = false) }
-        _done.tryEmit(Unit)
+        _done.trySend(Unit)
     }
 
     private fun PersonaEditorUiState.Editing.newPersona() = PersonaChanges(

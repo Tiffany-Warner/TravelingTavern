@@ -218,6 +218,19 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
+    fun `a save that ends while the screen isn't collecting (a rotation) still closes it`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        vm.update(vm.editing.form.copy(title = "Woods"))
+        vm.save()
+        advanceUntilIdle()
+
+        val (done, _) = events(vm)
+
+        assertEquals(1, done.size)
+    }
+
+    @Test
     fun `Back with nothing changed leaves at once`() = runTest(dispatcher) {
         val vm = viewModel(4)
         val (done, _) = events(vm)

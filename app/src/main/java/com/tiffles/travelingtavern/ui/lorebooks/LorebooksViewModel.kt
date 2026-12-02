@@ -15,14 +15,14 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.FilterLorebooksUseCa
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.LorebookNameCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -93,10 +93,10 @@ class LorebooksViewModel @Inject constructor(
     private val _createState = MutableStateFlow(CreateLorebookState())
     val createState: StateFlow<CreateLorebookState> = _createState.asStateFlow()
 
-    private val _openLorebook = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _openLorebook = Channel<String>(Channel.BUFFERED)
 
     /** One-shot: a lorebook was created; open it by name. */
-    val openLorebook: SharedFlow<String> = _openLorebook.asSharedFlow()
+    val openLorebook: Flow<String> = _openLorebook.receiveAsFlow()
 
     fun setFilter(value: LorebookFilter) {
         filter.value = value
@@ -145,7 +145,7 @@ class LorebooksViewModel @Inject constructor(
             createLorebook(state.name)
                 .onSuccess { name ->
                     _createState.value = CreateLorebookState()
-                    _openLorebook.emit(name)
+                    _openLorebook.send(name)
                 }
                 .onFailure { error ->
                     val failure = (error as? LorebookException)?.failure

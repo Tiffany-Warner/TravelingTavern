@@ -69,7 +69,7 @@
 ## Coroutines
 - `viewModelScope`; never `GlobalScope`
 - `IO` for disk/network, `Default` for CPU; WebView calls (`evaluateJavascript`, attach/detach) on `Main`
-- `SharedFlow` for one-shot events; collect with `collectAsStateWithLifecycle()`
+- One-shot events (close, saved, failed) through a buffered `Channel` (`receiveAsFlow()`): an event sent during a rotation waits for the screen instead of being dropped. `SharedFlow` only for events meant to drop while nobody listens (Chat's reply notices) or with several listeners (tab reselect). State: collect with `collectAsStateWithLifecycle()`
 
 ## Naming
 - `PascalCase`: classes, interfaces, composables. `camelCase`: functions, vars. `SCREAMING_SNAKE_CASE`: constants. `snake_case`: resource IDs

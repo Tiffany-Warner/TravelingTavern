@@ -236,6 +236,17 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
+    fun `a delete that ends while the screen isn't collecting (a rotation) still closes it`() = runTest {
+        val vm = collected(viewModel())
+
+        vm.delete()
+        val closed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.closed.collect { closed += it } }
+
+        assertEquals(1, closed.size)
+    }
+
+    @Test
     fun `deleting closes the screen`() = runTest {
         val vm = collected(viewModel())
         val closed = mutableListOf<Unit>()

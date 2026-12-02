@@ -26,6 +26,8 @@ import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -186,7 +189,7 @@ class ChatViewModel @Inject constructor(
     private var onScreen = false
     private val generating = MutableStateFlow(false)
     private val local = MutableStateFlow(LocalState())
-    private val _events = MutableSharedFlow<ChatEvent>(extraBufferCapacity = 4)
+    private val _events = Channel<ChatEvent>(Channel.BUFFERED)
 
     /**
      * Main thread only. Cleared when another kind of generation starts, the chat changes, or a
@@ -206,7 +209,11 @@ class ChatViewModel @Inject constructor(
     /** Main thread only. A Regenerate or Continue from under the latest message awaits its answer. */
     private var latestActionRunning = false
 
-    val events: SharedFlow<ChatEvent> = _events.asSharedFlow()
+    /**
+     * Results of the user's own taps (Copy, a failed action). A channel, unlike [replyNotStarted]:
+     * one sent during a rotation waits for the screen instead of being dropped.
+     */
+    val events: Flow<ChatEvent> = _events.receiveAsFlow()
 
     /**
      * A reply was interrupted when the app went to the background (A6). A flag rather than an
@@ -405,8 +412,8 @@ class ChatViewModel @Inject constructor(
             replyStart = null
             if (input.isEmpty()) input = text
             when (result) {
-                ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
-                ChatActionResult.Stale -> _events.tryEmit(ChatEvent.ActionFailed)
+                ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
+                ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
                 else -> Unit
             }
         }
@@ -465,12 +472,12 @@ class ChatViewModel @Inject constructor(
                 }
                 ChatActionResult.Stale -> {
                     replyStart = null
-                    _events.tryEmit(ChatEvent.MessageChanged)
+                    _events.trySend(ChatEvent.MessageChanged)
                     chat.reloadChat()
                 }
-                ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
+                ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
-                    _events.tryEmit(ChatEvent.ActionFailed)
+                    _events.trySend(ChatEvent.ActionFailed)
             }
         }
     }
@@ -479,7 +486,7 @@ class ChatViewModel @Inject constructor(
         if (generating.value) return
         replyStart = null
         viewModelScope.launch {
-            if (chat.impersonate() == ChatActionResult.NotConnected) _events.tryEmit(ChatEvent.NotConnected)
+            if (chat.impersonate() == ChatActionResult.NotConnected) _events.trySend(ChatEvent.NotConnected)
         }
     }
 
@@ -541,14 +548,14 @@ class ChatViewModel @Inject constructor(
 
     private suspend fun onActionResult(result: ChatActionResult) {
         when (result) {
-            is ChatActionResult.Done -> result.text?.let { _events.tryEmit(ChatEvent.CopyText(it)) }
+            is ChatActionResult.Done -> result.text?.let { _events.trySend(ChatEvent.CopyText(it)) }
             ChatActionResult.Stale -> {
-                _events.tryEmit(ChatEvent.MessageChanged)
+                _events.trySend(ChatEvent.MessageChanged)
                 chat.reloadChat()
             }
-            ChatActionResult.NotConnected -> _events.tryEmit(ChatEvent.NotConnected)
+            ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
             ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
-                _events.tryEmit(ChatEvent.ActionFailed)
+                _events.trySend(ChatEvent.ActionFailed)
         }
     }
 
@@ -577,7 +584,7 @@ class ChatViewModel @Inject constructor(
 
     private fun startNewChat(deleteCurrent: Boolean) {
         viewModelScope.launch {
-            if (chat.startNewChat(deleteCurrent, characterId) !is ChatActionResult.Done) _events.tryEmit(ChatEvent.ActionFailed)
+            if (chat.startNewChat(deleteCurrent, characterId) !is ChatActionResult.Done) _events.trySend(ChatEvent.ActionFailed)
         }
     }
 

@@ -23,15 +23,15 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPictureUs
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -93,25 +93,25 @@ class LorebookDetailViewModel @Inject constructor(
     private val pendingGlobal = MutableStateFlow<Boolean?>(null)
     private val working = MutableStateFlow(false)
 
-    private val _closed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _closed = Channel<Unit>(Channel.BUFFERED)
 
     /** One-shot: the lorebook was deleted; leave the screen. */
-    val closed: SharedFlow<Unit> = _closed.asSharedFlow()
+    val closed: Flow<Unit> = _closed.receiveAsFlow()
 
-    private val _actionFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _actionFailed = Channel<Unit>(Channel.BUFFERED)
 
     /** One-shot: a toggle or delete didn't work. */
-    val actionFailed: SharedFlow<Unit> = _actionFailed.asSharedFlow()
+    val actionFailed: Flow<Unit> = _actionFailed.receiveAsFlow()
 
-    private val _pictureSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _pictureSaved = Channel<Unit>(Channel.BUFFERED)
 
     /** One-shot: the picture was set or removed; close the sheet or dialog. */
-    val pictureSaved: SharedFlow<Unit> = _pictureSaved.asSharedFlow()
+    val pictureSaved: Flow<Unit> = _pictureSaved.receiveAsFlow()
 
-    private val _pictureFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _pictureFailed = Channel<Unit>(Channel.BUFFERED)
 
     /** One-shot: setting or removing the picture didn't work; the old one stays. */
-    val pictureFailed: SharedFlow<Unit> = _pictureFailed.asSharedFlow()
+    val pictureFailed: Flow<Unit> = _pictureFailed.receiveAsFlow()
 
     private val card = combine(getLorebooks(), pendingGlobal) { cards, pending ->
         val found = cards?.firstOrNull { it.lorebook.name == name }
@@ -208,7 +208,7 @@ class LorebookDetailViewModel @Inject constructor(
         viewModelScope.launch {
             setActive(name, enabled).onFailure {
                 pendingGlobal.value = null
-                _actionFailed.emit(Unit)
+                _actionFailed.send(Unit)
             }
             working.value = false
         }
@@ -219,8 +219,8 @@ class LorebookDetailViewModel @Inject constructor(
         working.value = true
         viewModelScope.launch {
             deleteLorebook(name)
-                .onSuccess { _closed.emit(Unit) }
-                .onFailure { _actionFailed.emit(Unit) }
+                .onSuccess { _closed.send(Unit) }
+                .onFailure { _actionFailed.send(Unit) }
             working.value = false
         }
     }
@@ -245,8 +245,8 @@ class LorebookDetailViewModel @Inject constructor(
         working.value = true
         viewModelScope.launch {
             save()
-                .onSuccess { _pictureSaved.emit(Unit) }
-                .onFailure { _pictureFailed.emit(Unit) }
+                .onSuccess { _pictureSaved.send(Unit) }
+                .onFailure { _pictureFailed.send(Unit) }
             working.value = false
         }
     }

@@ -10,14 +10,14 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.usecase.characters.GetCharacterLibraryUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -104,8 +104,8 @@ class CharactersViewModel @Inject constructor(
             state.copy(canDelete = generating == null)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CharacterOptionsState())
 
-    private val _events = MutableSharedFlow<CharactersEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<CharactersEvent> = _events.asSharedFlow()
+    private val _events = Channel<CharactersEvent>(Channel.BUFFERED)
+    val events: Flow<CharactersEvent> = _events.receiveAsFlow()
 
     /** Long press on a card: opens its options sheet. */
     fun onCharacterLongPress(character: CharacterSummary) = dialogs.update { it.copy(optionsFor = character) }
@@ -140,8 +140,8 @@ class CharactersViewModel @Inject constructor(
                 when ((error as? DeleteCharacterException)?.failure) {
                     // The session lease's scrim already shows why.
                     DeleteCharacterFailure.Refused -> Unit
-                    DeleteCharacterFailure.Busy -> _events.emit(CharactersEvent.DeleteFailed(character.name, busy = true))
-                    else -> _events.emit(CharactersEvent.DeleteFailed(character.name, busy = false))
+                    DeleteCharacterFailure.Busy -> _events.send(CharactersEvent.DeleteFailed(character.name, busy = true))
+                    else -> _events.send(CharactersEvent.DeleteFailed(character.name, busy = false))
                 }
             }
             dialogs.update { it.copy(confirmDeleteFor = null, isDeleting = false) }

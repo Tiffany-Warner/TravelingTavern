@@ -9,13 +9,13 @@ import com.tiffles.travelingtavern.domain.model.connection.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.usecase.connection.TestConnectionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -78,8 +78,8 @@ class ConnectViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ConnectUiState())
     val uiState: StateFlow<ConnectUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<ConnectEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<ConnectEvent> = _events.asSharedFlow()
+    private val _events = Channel<ConnectEvent>(Channel.BUFFERED)
+    val events: Flow<ConnectEvent> = _events.receiveAsFlow()
 
     init {
         viewModelScope.launch { repository.observe().first()?.let(::showSaved) }
@@ -127,7 +127,7 @@ class ConnectViewModel @Inject constructor(
             else -> PasswordUpdate.Clear
         }
         repository.save(baseUrl = baseUrl, username = username, password = password)
-        _events.emit(ConnectEvent.Saved)
+        _events.send(ConnectEvent.Saved)
     }
 
     /**

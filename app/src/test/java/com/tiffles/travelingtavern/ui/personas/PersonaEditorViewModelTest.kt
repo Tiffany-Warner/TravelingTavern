@@ -152,6 +152,18 @@ class PersonaEditorViewModelTest {
     }
 
     @Test
+    fun `a save that ends while the screen isn't collecting (a rotation) still closes it`() = runTest(dispatcher) {
+        val vm = viewModel(null)
+        vm.update(PersonaForm(name = "Ash"))
+        vm.save()
+        advanceUntilIdle()
+
+        val (done, _) = events(vm)
+
+        assertEquals(1, done.size)
+    }
+
+    @Test
     fun `Back with nothing changed leaves at once`() = runTest(dispatcher) {
         val vm = viewModel("1-Mira.png")
         val (done, _) = events(vm)
