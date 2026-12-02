@@ -7,13 +7,13 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.PersonaInput
-import com.tiffles.travelingtavern.data.bridge.toDomain
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.Persona
-import com.tiffles.travelingtavern.domain.model.PersonaChanges
+import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository

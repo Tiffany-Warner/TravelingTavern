@@ -55,10 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.LorebookEntry
-import com.tiffles.travelingtavern.domain.model.LorebookPicture
-import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.CropFrame
 import com.tiffles.travelingtavern.ui.components.EmptyState

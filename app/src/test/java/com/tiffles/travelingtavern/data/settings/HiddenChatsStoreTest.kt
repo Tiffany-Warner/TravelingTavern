@@ -3,7 +3,7 @@ package com.tiffles.travelingtavern.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
-import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

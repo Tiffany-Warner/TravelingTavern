@@ -2,12 +2,12 @@ package com.tiffles.travelingtavern.ui.connect
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.ConnectionResult
-import com.tiffles.travelingtavern.domain.model.PasswordUpdate
-import com.tiffles.travelingtavern.domain.model.ServerConfig
-import com.tiffles.travelingtavern.domain.model.normalizeServerUrl
+import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
+import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
+import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
+import com.tiffles.travelingtavern.domain.model.connection.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
-import com.tiffles.travelingtavern.domain.usecase.TestConnectionUseCase
+import com.tiffles.travelingtavern.domain.usecase.connection.TestConnectionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow

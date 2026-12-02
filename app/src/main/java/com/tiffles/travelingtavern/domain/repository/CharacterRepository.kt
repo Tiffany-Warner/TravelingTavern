@@ -1,11 +1,11 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.CharacterCard
-import com.tiffles.travelingtavern.domain.model.CharacterChanges
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.ChatActivity
-import com.tiffles.travelingtavern.domain.model.ChatRef
-import com.tiffles.travelingtavern.domain.model.NewCharacter
+import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
 

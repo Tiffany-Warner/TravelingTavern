@@ -1,7 +1,7 @@
 package com.tiffles.travelingtavern.data.remote
 
 import android.util.Log
-import com.tiffles.travelingtavern.domain.model.ConnectionResult
+import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -3,11 +3,11 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
-import com.tiffles.travelingtavern.data.bridge.LeaseGate
-import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
+import com.tiffles.travelingtavern.data.session.LeaseGate
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
-import com.tiffles.travelingtavern.domain.model.LeaseStatus
-import com.tiffles.travelingtavern.domain.model.ParkReason
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

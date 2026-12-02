@@ -4,9 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
-import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookEntryUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
-import com.tiffles.travelingtavern.domain.usecase.SaveLorebookEntryUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

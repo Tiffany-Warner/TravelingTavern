@@ -5,11 +5,11 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
-import com.tiffles.travelingtavern.domain.model.ChatActionResult
-import com.tiffles.travelingtavern.domain.model.LatestActionTap
-import com.tiffles.travelingtavern.domain.model.MessageAction
-import com.tiffles.travelingtavern.domain.model.OpenChat
-import com.tiffles.travelingtavern.domain.model.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

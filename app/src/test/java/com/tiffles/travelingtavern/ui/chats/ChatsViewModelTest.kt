@@ -4,10 +4,10 @@ import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.activity
 import com.tiffles.travelingtavern.domain.character
-import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.usecase.GetRecentChatsUseCase
+import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

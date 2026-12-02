@@ -1,12 +1,12 @@
 package com.tiffles.travelingtavern.ui.apiconnections
 
-import com.tiffles.travelingtavern.domain.model.ApiChoice
-import com.tiffles.travelingtavern.domain.model.ApiConnection
-import com.tiffles.travelingtavern.domain.model.ApiForm
-import com.tiffles.travelingtavern.domain.model.ApiSetup
-import com.tiffles.travelingtavern.domain.model.ApiStatus
-import com.tiffles.travelingtavern.domain.model.KeyRule
-import com.tiffles.travelingtavern.domain.model.ModelKind
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiChoice
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiForm
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiSetup
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiStatus
+import com.tiffles.travelingtavern.domain.model.apiconnections.KeyRule
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelKind
 import com.tiffles.travelingtavern.domain.model.PageError
 
 /** The inline banner at the top of API connections (1.11 spec, Errors). */

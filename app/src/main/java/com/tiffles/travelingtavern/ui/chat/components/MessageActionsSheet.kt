@@ -38,8 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.MessageAction
-import com.tiffles.travelingtavern.domain.model.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.ui.chat.MessageSheet
 import com.tiffles.travelingtavern.ui.chat.formatSendDate
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme

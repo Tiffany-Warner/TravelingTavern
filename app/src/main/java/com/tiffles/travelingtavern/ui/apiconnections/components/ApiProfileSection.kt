@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.ConnectionProfile
+import com.tiffles.travelingtavern.domain.model.apiconnections.ConnectionProfile
 import com.tiffles.travelingtavern.ui.apiconnections.ProfileNameDialog
 import com.tiffles.travelingtavern.ui.apiconnections.ProfileNameError
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme

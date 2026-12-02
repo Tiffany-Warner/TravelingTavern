@@ -18,7 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.Persona
+import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**

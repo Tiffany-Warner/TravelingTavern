@@ -2,14 +2,14 @@ package com.tiffles.travelingtavern.ui.chats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.RecentChat
-import com.tiffles.travelingtavern.domain.model.ref
+import com.tiffles.travelingtavern.domain.model.chats.RecentChat
+import com.tiffles.travelingtavern.domain.model.chats.ref
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
-import com.tiffles.travelingtavern.domain.usecase.GetRecentChatsUseCase
+import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow

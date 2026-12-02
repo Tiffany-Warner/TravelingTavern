@@ -45,27 +45,27 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import com.tiffles.travelingtavern.ui.advanced.AdvancedScreen
+import com.tiffles.travelingtavern.ui.fullsillytavern.AdvancedScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
-import com.tiffles.travelingtavern.ui.apimodels.ApiModelsScreen
-import com.tiffles.travelingtavern.ui.characters.CharactersScreen
-import com.tiffles.travelingtavern.ui.createcharacter.CreateCharacterScreen
+import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
+import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
+import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.DefaultChatInputBarHeight
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
-import com.tiffles.travelingtavern.ui.components.SillyTavernWebView
+import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
-import com.tiffles.travelingtavern.ui.lease.LeaseGuard
-import com.tiffles.travelingtavern.ui.licenses.LicensesScreen
+import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
+import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
-import com.tiffles.travelingtavern.ui.protection.ProtectionScreen
+import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
-import com.tiffles.travelingtavern.ui.protection.ExtensionPromptHost
+import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen

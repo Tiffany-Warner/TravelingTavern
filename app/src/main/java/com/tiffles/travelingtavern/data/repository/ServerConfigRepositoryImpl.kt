@@ -7,8 +7,8 @@ import androidx.datastore.preferences.core.edit
 import com.tiffles.travelingtavern.data.settings.CredentialCipher
 import com.tiffles.travelingtavern.data.settings.ServerCredentials
 import com.tiffles.travelingtavern.data.settings.SettingsKeys
-import com.tiffles.travelingtavern.domain.model.PasswordUpdate
-import com.tiffles.travelingtavern.domain.model.ServerConfig
+import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
+import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow

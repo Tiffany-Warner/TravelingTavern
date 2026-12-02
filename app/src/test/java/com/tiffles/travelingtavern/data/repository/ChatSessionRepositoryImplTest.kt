@@ -3,11 +3,11 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
-import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
-import com.tiffles.travelingtavern.domain.model.ChatActionResult
-import com.tiffles.travelingtavern.domain.model.LatestActionTap
-import com.tiffles.travelingtavern.domain.model.MessageAction
-import com.tiffles.travelingtavern.domain.model.OpenChat
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.tappedMessage
 import io.mockk.coEvery
 import io.mockk.coVerify

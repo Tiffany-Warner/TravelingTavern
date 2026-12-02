@@ -1,7 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.PasswordUpdate
-import com.tiffles.travelingtavern.domain.model.ServerConfig
+import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
+import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import kotlinx.coroutines.flow.Flow
 
 interface ServerConfigRepository {

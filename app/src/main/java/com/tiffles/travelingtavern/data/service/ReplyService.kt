@@ -11,7 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.data.bridge.LeaseLifecycle
+import com.tiffles.travelingtavern.data.session.LeaseLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

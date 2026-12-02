@@ -3,9 +3,9 @@ package com.tiffles.travelingtavern.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import com.tiffles.travelingtavern.data.bridge.LeaseFileReader
-import com.tiffles.travelingtavern.data.bridge.ReleaseUploader
-import com.tiffles.travelingtavern.data.bridge.ReplyServiceController
+import com.tiffles.travelingtavern.data.session.LeaseFileReader
+import com.tiffles.travelingtavern.data.session.ReleaseUploader
+import com.tiffles.travelingtavern.data.service.ReplyServiceController
 import com.tiffles.travelingtavern.data.media.ContentPictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor

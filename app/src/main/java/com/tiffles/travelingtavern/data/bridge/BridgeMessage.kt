@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.session.toLeaseStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 

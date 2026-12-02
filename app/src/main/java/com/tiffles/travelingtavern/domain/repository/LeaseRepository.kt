@@ -1,9 +1,9 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.Protection
-import com.tiffles.travelingtavern.domain.model.LeaseStatus
-import com.tiffles.travelingtavern.domain.model.ModelBanner
-import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 

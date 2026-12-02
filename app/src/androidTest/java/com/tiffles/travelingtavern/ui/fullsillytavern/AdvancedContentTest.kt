@@ -1,0 +1,65 @@
+package com.tiffles.travelingtavern.ui.fullsillytavern
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Advanced's own chrome (1.8): the title, Back and the first-visit banner. The page itself is the shared WebView. */
+@RunWith(AndroidJUnit4::class)
+class AdvancedContentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun string(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private var backs = 0
+    private var dismisses = 0
+
+    private fun show(showBanner: Boolean) {
+        composeRule.setContent {
+            TravelingTavernTheme {
+                AdvancedContent(
+                    uiState = AdvancedUiState(showBanner = showBanner),
+                    onBack = { backs++ },
+                    onDismissBanner = { dismisses++ }
+                )
+            }
+        }
+    }
+
+    @Test
+    fun showsTheTitleAndBackLeaves() {
+        show(showBanner = false)
+
+        composeRule.onNodeWithText(string(R.string.advanced_title)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.advanced_back)).performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun firstVisitShowsTheBannerAndItCanBeDismissed() {
+        show(showBanner = true)
+
+        composeRule.onNodeWithText(string(R.string.advanced_banner)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.advanced_banner_dismiss)).performClick()
+        assertEquals(1, dismisses)
+    }
+
+    @Test
+    fun laterVisitsShowNoBanner() {
+        show(showBanner = false)
+
+        composeRule.onNodeWithText(string(R.string.advanced_banner)).assertDoesNotExist()
+    }
+}

@@ -2,9 +2,9 @@ package com.tiffles.travelingtavern.data.remote
 
 import android.util.Log
 import android.webkit.CookieManager
-import com.tiffles.travelingtavern.data.bridge.LeaseFileParser
-import com.tiffles.travelingtavern.data.bridge.LeaseFileRead
-import com.tiffles.travelingtavern.data.bridge.LeaseFileReader
+import com.tiffles.travelingtavern.data.session.LeaseFileParser
+import com.tiffles.travelingtavern.data.session.LeaseFileRead
+import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.isSameServer
 import kotlinx.coroutines.Dispatchers

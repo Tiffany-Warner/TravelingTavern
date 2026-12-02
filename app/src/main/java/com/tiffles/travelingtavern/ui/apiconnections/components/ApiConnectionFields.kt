@@ -47,7 +47,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.ApiStatus
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiStatus
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsError
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 

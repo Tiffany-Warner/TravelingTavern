@@ -3,10 +3,10 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
-import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.PageReloader
-import com.tiffles.travelingtavern.domain.model.ExtensionOutcome
+import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk

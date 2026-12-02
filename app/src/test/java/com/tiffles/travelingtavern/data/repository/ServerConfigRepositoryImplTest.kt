@@ -3,7 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.tiffles.travelingtavern.data.settings.CredentialCipher
 import com.tiffles.travelingtavern.data.settings.ServerCredentials
-import com.tiffles.travelingtavern.domain.model.PasswordUpdate
+import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
