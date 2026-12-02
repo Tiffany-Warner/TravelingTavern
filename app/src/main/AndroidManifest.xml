@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- The reply service (A6): a shortService, which needs no type-specific permission. -->
+    <!-- The reply service: a shortService, which needs no type-specific permission. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <uses-feature
@@ -49,7 +49,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Keeps a reply running in the background, Android 14+ only (A6). -->
+        <!-- Keeps a reply running in the background, Android 14+ only. -->
         <service
             android:name=".data.service.ReplyService"
             android:exported="false"

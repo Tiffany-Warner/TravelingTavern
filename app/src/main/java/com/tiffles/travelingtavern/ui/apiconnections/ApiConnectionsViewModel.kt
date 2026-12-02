@@ -60,7 +60,7 @@ sealed interface ApiConnectionsEvent {
 }
 
 /**
- * API connections (1.11): SillyTavern's connection, set up through its own code. The typed key
+ * API connections: SillyTavern's connection, set up through its own code. The typed key
  * lives only in [keyField] (not in the UI state, not saved anywhere) and is cleared after every
  * Connect, whatever the outcome.
  */

@@ -31,7 +31,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** The banner's Connect (A7): each answer the page can give, and the ones it can't. */
+/** The banner's Connect: each answer the page can give, and the ones it can't. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseRepositoryImplTest {
 

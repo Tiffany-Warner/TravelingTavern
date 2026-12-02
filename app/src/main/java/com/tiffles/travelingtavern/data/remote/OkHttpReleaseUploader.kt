@@ -23,11 +23,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Writes the release marker from Kotlin (A5), so it works with the page's JavaScript paused or
+ * Writes the release marker from Kotlin, so it works with the page's JavaScript paused or
  * frozen: `POST /api/files/upload` through the app's [OkHttpClient] (basic auth for the saved
  * server), with the WebView's cookies (SillyTavern's session) and SillyTavern's CSRF header.
  *
- * **CSRF token** (R42, E11): fetched from `GET /csrf-token` with the same cookies (SillyTavern
+ * **CSRF token**: fetched from `GET /csrf-token` with the same cookies (SillyTavern
  * returns the session's existing token, so the page's keeps working), kept in memory only,
  * reused, fetched again once after a `403`. Never logged or stored.
  *

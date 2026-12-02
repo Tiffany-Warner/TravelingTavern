@@ -76,7 +76,7 @@ private val LightColorScheme = lightColorScheme(
  * App-wide Material 3 theme: neutral surfaces with one amber accent.
  *
  * Dynamic color (Material You) is off by default. [useDynamicColor] is hard-coded
- * `false` by the caller until 1.8 adds the "Use wallpaper colors" toggle in Me → Appearance.
+ * `false` by the caller until Settings gets a "Use wallpaper colors" toggle.
  */
 @Composable
 fun TravelingTavernTheme(

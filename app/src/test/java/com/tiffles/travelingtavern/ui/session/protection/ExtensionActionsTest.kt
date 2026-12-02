@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** A8 and 1.8b S9: confirmation → call → result, shared by the protection page and the one-time dialog. */
+/** Confirmation → call → result, shared by the protection page and the one-time dialog. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExtensionActionsTest {
 

@@ -28,7 +28,7 @@ import com.tiffles.travelingtavern.ui.session.protection.ExtensionWork
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The extension install / update dialogs (A8) and the uninstall results (1.8b S9), one per [dialog] state. Stateless: [onConfirm]
+ * The extension install / update dialogs and the uninstall results, one per [dialog] state. Stateless: [onConfirm]
  * runs what a confirmation asked about, [onUpdateInstead] is "Already installed"'s Update,
  * [onDismiss] closes (ignored while working).
  */
@@ -72,7 +72,7 @@ private fun ConfirmDialog(title: String, text: String, confirmLabel: String, onC
 }
 
 /**
- * Uninstall asks every time (1.8b S9). Its button is an error-colored text button, so it can't be
+ * Uninstall asks every time. Its button is an error-colored text button, so it can't be
  * mistaken for the safe Install / Update confirmations.
  */
 @Composable
@@ -161,7 +161,7 @@ private fun MessageDialog(@StringRes title: Int?, @StringRes text: Int, onDismis
     )
 }
 
-/** The repo address as selectable text, for SillyTavern's Install extension on the computer (A8). */
+/** The repo address as selectable text, for SillyTavern's Install extension on the computer. */
 @Composable
 private fun InstallFailedDialog(onDismiss: () -> Unit) {
     AlertDialog(

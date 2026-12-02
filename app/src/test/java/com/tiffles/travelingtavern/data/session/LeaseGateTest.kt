@@ -295,7 +295,7 @@ class LeaseGateTest {
         assertEquals(0, reader.reads)
     }
 
-    // -- App-started commands (D25)
+    // -- App-started commands
 
     @Test
     fun `an app-started command waits for the first report without the loading bar`() = runTest {

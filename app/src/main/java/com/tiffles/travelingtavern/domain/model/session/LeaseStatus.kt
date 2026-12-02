@@ -14,12 +14,12 @@ sealed interface LeaseStatus {
 
     /**
      * Another page holds the lease, this page is taking over, or something went wrong. Requests are
-     * held. [actions]: the ways out to show, primary first (A3: never stuck).
+     * held. [actions]: the ways out to show, primary first, so the user is never stuck.
      */
     data class Parked(val reason: ParkReason, val actions: List<LeaseAction> = emptyList()) : LeaseStatus
 
     /**
-     * Protection is off in this page (the user's Turn off protection, E4): the lease stands down,
+     * Protection is off in this page (the user's Turn off protection): the lease stands down,
      * nothing is checked or released. Lasts until Turn protection back on, or the app is closed.
      */
     data object Off : LeaseStatus
@@ -33,7 +33,7 @@ sealed interface LeaseStatus {
     /**
      * App only: no document start, the user chose Continue without protection, and no lease
      * reports from the page. SillyTavern runs without the lease for this app process; the next
-     * launch asks again (A2). An extension's own lease reporting replaces this state.
+     * launch asks again. An extension's own lease reporting replaces this state.
      */
     data object Unprotected : LeaseStatus
 }
@@ -47,10 +47,10 @@ sealed interface ParkReason {
     data object LostRace : ParkReason
     data object Unreadable : ParkReason
 
-    /** A lease file answered but isn't valid (E2). */
+    /** A lease file answered but isn't valid. */
     data object Damaged : ParkReason
 
-    /** Lease writes kept failing while reads worked, or a lease-code error (E3). */
+    /** Lease writes kept failing while reads worked, or a lease-code error. */
     data object Error : ParkReason
     data object UnknownFormat : ParkReason
     data object ReloadPending : ParkReason
@@ -60,9 +60,9 @@ sealed interface ParkReason {
 }
 
 /**
- * A way out of a parked state (`leaseState.actions`, E11), plus the app's own
+ * A way out of a parked state (`leaseState.actions`), plus the app's own
  * [ContinueWithoutProtection]. [TakeOverAnyway], [TurnOffProtection] and [ContinueWithoutProtection]
- * go ahead at the user's own risk: each is a tap after a warning (A3).
+ * go ahead at the user's own risk: each is a tap after a warning.
  */
 enum class LeaseAction(val needsWarning: Boolean = false) {
     UseHere,
@@ -71,6 +71,6 @@ enum class LeaseAction(val needsWarning: Boolean = false) {
     TurnOffProtection(needsWarning = true),
     TurnProtectionOn,
 
-    /** App only: reload without the app's lease for this launch (A2, D19). */
+    /** App only: reload without the app's lease for this launch. */
     ContinueWithoutProtection(needsWarning = true)
 }

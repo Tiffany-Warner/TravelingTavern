@@ -10,13 +10,13 @@ import kotlinx.coroutines.launch
 /** Which extension call is running. */
 enum class ExtensionWork { Install, Update, Uninstall }
 
-/** The extension install / update (A8) or uninstall (1.8b S9) dialog on view. */
+/** The extension install / update or uninstall dialog on view. */
 sealed interface ExtensionDialog {
     data object ConfirmInstall : ExtensionDialog
 
     data object ConfirmUpdate : ExtensionDialog
 
-    /** Asked every time, no "don't ask again" (S9). */
+    /** Asked every time, no "don't ask again". */
     data object ConfirmUninstall : ExtensionDialog
 
     /** The call is running; the dialog can't be dismissed. */
@@ -28,7 +28,7 @@ sealed interface ExtensionDialog {
 
 /**
  * The install / update / uninstall flow shared by the Overwrite protection page and the one-time
- * dialog (A8, 1.8b S9): confirmation → call → result. Each call runs only from a tap, never
+ * dialog: confirmation → call → result. Each call runs only from a tap, never
  * retried. [uninstall] null: this caller offers no Uninstall (the one-time dialog). Main thread.
  */
 class ExtensionActions(

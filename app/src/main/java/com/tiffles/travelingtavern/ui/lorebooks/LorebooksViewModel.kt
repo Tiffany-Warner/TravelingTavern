@@ -54,7 +54,7 @@ data class CreateLorebookState(
     val check: LorebookNameCheck = LorebookNameCheck.Empty,
     val isCreating: Boolean = false,
     val failed: Boolean = false,
-    /** No answer in time: SillyTavern may still have created it (B2). */
+    /** No answer in time: SillyTavern may still have created it. */
     val maybeSaved: Boolean = false
 ) {
     val canCreate: Boolean get() = check == LorebookNameCheck.Ok && !isCreating

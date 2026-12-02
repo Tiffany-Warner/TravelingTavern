@@ -22,7 +22,7 @@ import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * A persona card's ⋯ (horizontal, user decision 2026-11-20) and the dropdown it opens, anchored
+ * A persona card's ⋯ (horizontal) and the dropdown it opens, anchored
  * under it like the chat's ⋮ menu:
  * Edit, Set as default / Remove default, Delete. [expanded] is hoisted so the screen's
  * ViewModel decides which card's menu is open.

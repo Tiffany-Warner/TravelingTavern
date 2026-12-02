@@ -23,9 +23,9 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * Confirmation for deleting something on SillyTavern itself (a whole chat, a persona). An alert
  * dialog with a red delete icon, [warning] as a bold red first line, then [message], and a red
- * button (user decision, 2026-11-19). While [isWorking] the buttons are disabled and the dialog
- * can't be dismissed. [canConfirm] false disables only the delete button (not allowed right now):
- * Cancel, Back and tapping outside still close it.
+ * button. While [isWorking] the buttons are disabled and the dialog can't be dismissed.
+ * [canConfirm] false disables only the delete button (not allowed right now): Cancel, Back and
+ * tapping outside still close it.
  */
 @Composable
 fun ConfirmDeleteDialog(

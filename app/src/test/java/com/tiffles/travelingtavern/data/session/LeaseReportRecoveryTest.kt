@@ -14,7 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
-/** A lease report lost before the bridge was ready is asked for again (D48). */
+/** A lease report lost before the bridge was ready is asked for again. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseReportRecoveryTest {
 

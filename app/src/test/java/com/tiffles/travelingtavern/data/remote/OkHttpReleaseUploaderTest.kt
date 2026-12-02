@@ -20,7 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 
-/** A5 / R42: the release upload, its CSRF token and what reaches the logs. */
+/** The release upload, its CSRF token and what reaches the logs. */
 class OkHttpReleaseUploaderTest {
 
     private val logs = mutableListOf<String>()

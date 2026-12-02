@@ -184,7 +184,7 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
             }
         }
     }
-    // Only while this screen is on view (STARTED): a notice arriving anywhere else is dropped (A7).
+    // Only while this screen is on view (STARTED): a notice arriving anywhere else is dropped.
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.replyNotStarted.collect { notice ->
@@ -204,7 +204,7 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_message_changed))
                 ChatEvent.ActionFailed ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_action_failed))
-                // Its action only opens API connections, never a send (N3, user 2026-11-28).
+                // Its action only opens API connections, never a send.
                 ChatEvent.NotConnected ->
                     if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
             }
@@ -213,7 +213,7 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
 }
 
 /**
- * "Not connected to a model" with the action API connections (N3, 1.11). Shown long: with an
+ * "Not connected to a model" with the action API connections. Shown long: with an
  * action and no duration it would stay until tapped and hold back the screen's other events.
  */
 internal suspend fun SnackbarHostState.showNotConnected(resources: Resources): SnackbarResult = showSnackbar(
@@ -223,7 +223,7 @@ internal suspend fun SnackbarHostState.showNotConnected(resources: Resources): S
 )
 
 /**
- * The "couldn't start the reply" snackbar (A7). After a send it says the message was saved and
+ * The "couldn't start the reply" snackbar. After a send it says the message was saved and
  * offers Regenerate, shown long enough to tap.
  */
 internal suspend fun SnackbarHostState.showReplyNotStarted(

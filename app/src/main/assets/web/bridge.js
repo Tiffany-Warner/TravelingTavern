@@ -52,7 +52,7 @@
     }
 
     /**
-     * The interrupt's save watch (A6): posts `chatSaved` once, when the page's own chat save
+     * The interrupt's save watch: posts `chatSaved` once, when the page's own chat save
      * request that started after arming has completed (any status), or never. Passive: a
      * PerformanceObserver on resource entries, so the lease's fetch wrapper stays the only one.
      */
@@ -511,7 +511,8 @@
 
     /**
      * Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does.
-     * Called only after the delete succeeded (SillyTavern unlinks first; review B3, 1.6b spec Notes).
+     * Called only after the delete succeeded, so a failed delete keeps its character links
+     * (SillyTavern 1.19.1 unlinks first).
      */
     function removeFromCharLore(ctx, wi, name) {
         const settings = wi[W.module.settings] || {};
@@ -697,7 +698,7 @@
         },
     };
 
-    // ---- Personas (1.9) -----------------------------------------------------------------
+    // ---- Personas -----------------------------------------------------------------------
 
     const P = S.personas;
     const PERSONA_PREVIEW_MAX_CHARS = 300;
@@ -1317,7 +1318,7 @@
         setTimeout(function () { waitForSillyTavern(startedAt); }, READY_POLL_MS);
     }
 
-    // ---- Story chat (1.7): app state, generation state, message taps and actions, the input
+    // ---- Story chat: app state, generation state, message taps and actions, the input
     // bar's commands, swipes that never generate, the "…" card and the scroll button.
 
     const C = S.chatScreen;
@@ -1341,7 +1342,7 @@
     /** Generation types the "…" card waits for (a reply that hasn't appeared yet). */
     const REPLY_TYPES = ['normal', 'regenerate'];
 
-    /** What the app knows about this page; Phase 8 sends it to the Bridge as the heartbeat. */
+    /** What the app knows about this page; kept for the desktop Bridge's future heartbeat. */
     const appState = { foreground: true, characterId: null, chatFile: null };
     let generating = false;
     let generationType = null;
@@ -1785,7 +1786,7 @@
     }
 
     const M = S.model;
-    /** How long Connect waits for SillyTavern's attempt, as the lease does (E10). */
+    /** How long Connect waits for SillyTavern's attempt, as the lease does after a takeover. */
     const CONNECT_WAIT_MS = 10000;
 
     function isModelConnected(ctx) {
@@ -1795,7 +1796,7 @@
 
     /**
      * Resolves true once SillyTavern reports a connection, or after CONNECT_WAIT_MS with its status
-     * then. It fires no event when an attempt fails, so the wait is the only end it has (E10).
+     * then. It fires no event when an attempt fails, so the wait is the only end it has.
      */
     function waitForModel(ctx) {
         return new Promise(function (resolve) {
@@ -1841,7 +1842,8 @@
 
     /**
      * `chatResult` error for a command that would generate while no model is connected: SillyTavern's
-     * `Generate` returns early then, silently, leaving the text in its own textarea (1.7 spec Notes).
+     * `Generate` returns early then, silently, leaving the text in its own textarea (verified in
+     * SillyTavern 1.19.1's script.js).
      */
     const NOT_CONNECTED = 'notConnected';
     /** Message actions that start a generation. */
@@ -1853,9 +1855,9 @@
         post('chatResult', Object.assign(payload, extra || {}));
     }
 
-    // -- Opening a chat (1.6 + 1.7: a specific chat file, reload when stale).
+    // -- Opening a chat: a specific chat file, reloaded when stale.
 
-    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up (review B5). */
+    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up. */
     const SELECT_WAIT_MS = 5000;
     /** How often [selectById] checks whether SillyTavern would switch characters yet. */
     const SWITCH_POLL_MS = 100;
@@ -2148,7 +2150,7 @@
         refreshChatDecorations();
     }
 
-    // ---- Desktop extension (A8) -------------------------------------------------------
+    // ---- Desktop extension ------------------------------------------------------------
 
     /** `extensionResult`: [status] is the HTTP status (0 when nothing came back); [upToDate] only for an update. */
     function postExtensionResult(requestId, ok, status, upToDate) {
@@ -2193,7 +2195,7 @@
     }
 
     const chatActions = {
-        /** The page's view of the app (foreground, open chat). Read by Phase 8; nothing reads it yet. */
+        /** The page's view of the app (foreground, open chat). Nothing reads it yet; kept for the desktop Bridge. */
         appState: appState,
 
         setAppState: function (foreground) {
@@ -2215,7 +2217,7 @@
         },
 
         /**
-         * Regenerate on the "couldn't start the reply" snackbar (A7): SillyTavern's own regenerate,
+         * Regenerate on the "couldn't start the reply" snackbar: SillyTavern's own regenerate,
          * only while the chat's last message is the user's (else `stale`). With a user message last,
          * SillyTavern's regenerate neither deletes it nor adds it again; with a character's message
          * last it would delete that message, hence the check. Answers `chatResult` tagged [requestId];
@@ -2338,8 +2340,8 @@
         },
 
         /**
-         * The banner's Connect (A7): presses SillyTavern's connect button for the selected API, as
-         * the lease does after a takeover (E10), and answers `connectResult` tagged [requestId].
+         * The banner's Connect: presses SillyTavern's connect button for the selected API, as
+         * the lease does after a takeover, and answers `connectResult` tagged [requestId].
          */
         connectModel: function (requestId) {
             connectModel().then(function (result) {
@@ -2351,7 +2353,7 @@
         },
 
         /**
-         * The app's interrupt (A6): arms the save watch, then stops the reply. `chatSaved` follows
+         * The app's interrupt: arms the save watch, then stops the reply. `chatSaved` follows
          * once SillyTavern's save of the partial reply has completed.
          */
         interruptReply: function () {
@@ -2361,20 +2363,20 @@
         },
 
         /**
-         * Installs the desktop extension in SillyTavern (A8): POSTs [body] (built by the app) to
+         * Installs the desktop extension in SillyTavern: POSTs [body] (built by the app) to
          * SillyTavern's install endpoint with its own request headers. Answers `extensionResult`.
          */
         installExtension: function (requestId, body) {
             extensionRequest(requestId, S.api.extensionInstall, body, false);
         },
 
-        /** Updates the desktop extension (A8), like [installExtension]; the answer carries `upToDate`. */
+        /** Updates the desktop extension, like [installExtension]; the answer carries `upToDate`. */
         updateExtension: function (requestId, body) {
             extensionRequest(requestId, S.api.extensionUpdate, body, true);
         },
 
         /**
-         * Uninstalls the desktop extension (1.8b S9) with SillyTavern's delete endpoint, like
+         * Uninstalls the desktop extension with SillyTavern's delete endpoint, like
          * [installExtension]. Not SillyTavern's `deleteExtension()`: it ignores the answer and reloads.
          */
         uninstallExtension: function (requestId, body) {
@@ -2465,7 +2467,7 @@
         },
     };
 
-    // ---- API connections (1.11): the connection state for the native screen. Reads only:
+    // ---- API connections: the connection state for the native screen. Reads only:
     // never a key's value, only whether one is saved and its label.
 
     const A = S.apiConnection;
@@ -2618,7 +2620,7 @@
         apiConnectionTimer = setTimeout(sendApiConnection, LIST_DEBOUNCE_MS);
     }
 
-    /** How long Connect waits for SillyTavern's own check to finish (1.11 spec, connectApi step 5). */
+    /** How long Connect waits for SillyTavern's own check to finish, the last step of [connectApi]. */
     const CONNECT_ATTEMPT_MAX_MS = 15000;
     /** A check that hasn't started by then (its Connect button never got `disabled`) didn't run. */
     const CONNECT_START_MS = 2000;
@@ -2713,7 +2715,7 @@
     }
 
     /**
-     * Connect (1.11): key, address and model first, stopping at the first failure, then SillyTavern's
+     * Connect: key, address and model first, stopping at the first failure, then SillyTavern's
      * own `/api` when the API, source or type changes (it presses Connect), else its Connect button;
      * then waits for that check to finish. The request is never logged or sent back.
      * Outcome: `connected`, `notConnected`, `keyFailed`, `failed`, `unsupported` or `noContext`.
@@ -2773,12 +2775,12 @@
         return result === value;
     }
 
-    /** The prompt and length of Test Message (1.11): a short message, as SillyTavern's own test sends "Hi". */
+    /** The prompt and length of Test Message: a short message, as SillyTavern's own test sends "Hi". */
     const TEST_MESSAGE_PROMPT = 'Hi';
     const TEST_MESSAGE_LENGTH = 16;
 
     /**
-     * Test Message (1.11): one short generation through SillyTavern's `generateRaw`, only ever on
+     * Test Message: one short generation through SillyTavern's `generateRaw`, only ever on
      * the user's tap. True when the model answered with any text. The answer itself is never
      * posted or logged.
      */
@@ -2789,7 +2791,7 @@
         return typeof answer === 'string' && answer.trim().length > 0;
     }
 
-    // ---- Connection profiles (1.11): SillyTavern's Connection Manager. Select, create and save use its
+    // ---- Connection profiles: SillyTavern's Connection Manager. Select, create and save use its
     // commands; rename and delete have none, so the bridge repeats what its own buttons do once their
     // popups are confirmed (connection-manager/index.js, 1.19.1). Never a popup in the hidden page.
 
@@ -2982,7 +2984,7 @@
                 post('apiResult', { requestId: requestId, ok: false });
             });
         },
-        /** Profiles (1.11): each answers `apiResult` tagged [requestId]. */
+        /** Profiles: each answers `apiResult` tagged [requestId]. */
         selectProfile: function (requestId, id) {
             answerProfileAction(requestId, 'selectProfile', function () { return selectProfile(id); });
         },
@@ -3023,7 +3025,7 @@
             sendCharacters(fromServer === true);
         },
         requestRecentChats: sendRecentChats,
-        /** Posts `apiConnection` now (1.11). */
+        /** Posts `apiConnection` now. */
         requestApiConnection: sendApiConnection,
         createCharacter: createCharacter,
         /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server. */

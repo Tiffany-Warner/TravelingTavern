@@ -88,7 +88,7 @@ class LorebookEntryViewModel @Inject constructor(
 
     private val _actionFailed = Channel<LorebookFailure>(Channel.BUFFERED)
 
-    /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time (B2). */
+    /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time. */
     val actionFailed: Flow<LorebookFailure> = _actionFailed.receiveAsFlow()
 
     private var loadJob: Job? = null

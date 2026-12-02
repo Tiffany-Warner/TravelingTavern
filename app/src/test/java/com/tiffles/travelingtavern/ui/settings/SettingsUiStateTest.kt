@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Settings list's state (1.8b S1): the default persona, the saved server (host and port) and
+ * The Settings list's state: the default persona, the saved server (host and port) and
  * its login, the Overwrite protection status and the app version.
  */
 class SettingsUiStateTest {

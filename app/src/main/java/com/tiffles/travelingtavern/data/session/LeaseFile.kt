@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/** What one read of the lease file (`tt-session-lease.json`, extension spec E2) found. */
+/** What one read of the lease file (`tt-session-lease.json`) found. */
 sealed interface LeaseFileRead {
 
     /** A readable lease in a known format, held by [holder] at [epoch]. */
@@ -18,7 +18,7 @@ sealed interface LeaseFileRead {
     /** `404`: there is no lease file. */
     data object Missing : LeaseFileRead
 
-    /** A lease in a format this app doesn't know: its bundled lease is outdated (E2 `format`). */
+    /** A lease in a format this app doesn't know: its bundled lease is outdated (an unknown `format`). */
     data object UnknownFormat : LeaseFileRead
 
     /** Any other status, a network error, or a body that isn't a valid lease. Never "missing" or "free". */
@@ -26,7 +26,7 @@ sealed interface LeaseFileRead {
 }
 
 /**
- * Parses the lease file the way `session-lease.js` does (`parseLease`, E2): a JSON object with
+ * Parses the lease file the way `session-lease.js` does (`parseLease`): a JSON object with
  * a known `format`, a non-empty `holder`, an integer `epoch` ≥ 1, a string `claimedAt`, a
  * boolean `busy` and an `active` that is null or names a chat (`parseActive`: a non-empty
  * `chatFile` plus a non-empty `groupId` or `avatar`). Unknown fields are ignored.

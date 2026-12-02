@@ -10,7 +10,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * Confirmation for anything that deletes a whole chat (Delete in Chats, Delete and restart).
  * An alert dialog, not a sheet, so it can't be mistaken for the Start new chat sheet; its bold
- * red line says the chat is deleted on SillyTavern too (user decision, 2026-11-19).
+ * red line says the chat is deleted on SillyTavern too.
  */
 @Composable
 fun ConfirmDeleteChatDialog(

@@ -13,7 +13,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-/** A2: after an extension install or update, only the HTTP cache is cleared before the reload. */
+/** After an extension install or update, only the HTTP cache is cleared before the reload. */
 class PageReloaderTest {
 
     private val webView: WebView = mockk(relaxed = true)

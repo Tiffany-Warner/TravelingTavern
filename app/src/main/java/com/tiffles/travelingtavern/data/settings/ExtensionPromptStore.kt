@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Whether the one-time "Keep your devices from overwriting each other" dialog (A8) has been shown. */
+/** Whether the one-time "Keep your devices from overwriting each other" dialog has been shown. */
 interface ExtensionPromptFlag {
     val shown: Flow<Boolean>
 

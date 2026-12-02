@@ -33,7 +33,7 @@ import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * Full SillyTavern (1.8): SillyTavern's full UI, unstyled. Only the top bar (and on the first visit, a
+ * Full SillyTavern: SillyTavern's full UI, unstyled. Only the top bar (and on the first visit, a
  * banner) is drawn here; below it the app shell reveals the shared WebView with clean mode off.
  * Back (the arrow or the system gesture) always leaves, also while the parked scrim covers the
  * app, which hands Back to the app (no lockout).

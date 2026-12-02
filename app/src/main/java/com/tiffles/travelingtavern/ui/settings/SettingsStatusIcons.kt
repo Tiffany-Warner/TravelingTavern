@@ -6,7 +6,7 @@ import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.settings.components.RowStatusIcon
 
 /**
- * The Overwrite protection row's status icon (1.8b S15). An update available still protects, so
+ * The Overwrite protection row's status icon. An update available still protects, so
  * it is Ok (the status line says an update is available); turned off on purpose is Off (grey);
  * only states the user has to fix are a Problem. No icon until the status is known.
  */
@@ -20,7 +20,7 @@ fun protectionIcon(status: ProtectionStatus): RowStatusIcon? = when (status) {
 }
 
 /**
- * The API connections row's status icon (1.8b S15). Not connected is grey, not a failure: the
+ * The API connections row's status icon. Not connected is grey, not a failure: the
  * status line already says it. No icon until SillyTavern reports the connection.
  */
 fun apiIcon(row: ApiRowStatus): RowStatusIcon? = when (row.connection?.status) {

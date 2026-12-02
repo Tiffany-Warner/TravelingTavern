@@ -146,7 +146,7 @@ class LorebookRepositoryImpl @Inject constructor(
 
     private fun BridgeReply.answer(): BridgeMessage? = (this as? BridgeReply.Answered)?.message
 
-    /** A create's result: no answer in time is [LorebookFailure.MaybeSaved], not a plain failure (B2). */
+    /** A create's result: no answer in time is [LorebookFailure.MaybeSaved], not a plain failure. */
     private inline fun <T> BridgeReply.toCreateResult(value: (BridgeMessage.LorebookResult) -> T): Result<T> =
         if (this == BridgeReply.TimedOut) Result.failure(LorebookException(LorebookFailure.MaybeSaved))
         else answer().toResult(value)

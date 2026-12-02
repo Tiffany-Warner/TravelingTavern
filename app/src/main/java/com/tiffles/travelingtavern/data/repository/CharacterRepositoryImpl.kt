@@ -142,7 +142,7 @@ class CharacterRepositoryImpl @Inject constructor(
     /**
      * Sent but unanswered: SillyTavern may still have created it. The list is re-read from the
      * server (waiting up to [CREATE_RECHECK_TIMEOUT_MS]); a card that wasn't in [knownIds] and
-     * carries [savedName] is the new one, so that counts as a success (decision 8). Otherwise
+     * carries [savedName] is the new one, so that counts as a success. Otherwise
      * [CreateCharacterFailure.MaybeSaved].
      */
     private suspend fun onCreateTimedOut(sent: Boolean, knownIds: Set<String>?, savedName: String): Result<String> {
@@ -348,7 +348,7 @@ class CharacterRepositoryImpl @Inject constructor(
         this is BridgeMessage.ChatOpened && this.requestId == requestId
 
     /**
-     * Only the waited-for command's own error ends a wait (B4), told apart by the error's [source].
+     * Only the waited-for command's own error ends a wait, told apart by the error's [source].
      * Any other error (a persona sync, a lorebook list) is left to the timeout.
      */
     private fun BridgeMessage.isErrorFrom(source: String) =

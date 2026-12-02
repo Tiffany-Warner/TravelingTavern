@@ -154,7 +154,7 @@ class LeaseRepositoryImpl internal constructor(
         const val TURN_PROTECTION_ON = "turnProtectionOn"
         const val USE_HERE_ANSWER_MS = 5_000L
 
-        /** The page answers within its own 10 s wait (E10); the rest is slack for a busy page. */
+        /** The page answers within its own 10 s wait; the rest is slack for a busy page. */
         const val CONNECT_ANSWER_MS = 12_000L
     }
 }

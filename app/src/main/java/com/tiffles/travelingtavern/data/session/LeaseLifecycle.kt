@@ -22,11 +22,11 @@ import javax.inject.Singleton
 import kotlin.random.Random
 
 /**
- * Foreground and background for the session lease (A5), and the page's `setAppState`.
+ * Foreground and background for the session lease, and the page's `setAppState`.
  *
  * **Background** (`isForeground` → `false`): only a holder that isn't generating releases. The
  * marker names the last `leaseState`'s pair and is uploaded from Kotlin ([ReleaseUploader]) at
- * once, on the app scope (Android may freeze the process soon after Home), with E3's bounded
+ * once, on the app scope (Android may freeze the process soon after Home), with a bounded
  * retry: a random 100–200 ms between attempts, at most [MAX_ATTEMPTS] in total. Then
  * `setAppState(false)`.
  *
@@ -36,19 +36,18 @@ import kotlin.random.Random
  * pair before the marker lands, and a marker landing afterwards would make a foreground holder
  * look released, so another device could claim without a click. Then `setAppState(true)`.
  *
- * **Reply in the background** (A6): when a holder's reply starts (`busy` turns `true`) with the
+ * **Reply in the background**: when a holder's reply starts (`busy` turns `true`) with the
  * app in the foreground, the reply service starts (Android 14+, [ReplyServiceController]); it
  * stops once the reply and the release that follows it are done. Going to the background during
  * a reply with the service running defers the release until the reply ends (`busy: false`, which
- * the page reports only once SillyTavern's save of the reply has completed or after its 3 s bound,
- * E8), for at most [backgroundReplyDeadlineMs]; then the reply is interrupted, before Chromium
- * freezes the hidden page (D30, D44). Without the service (Android
- * 12–13, or it couldn't start) the reply is interrupted at once. The interrupt: Stop, then one
- * bounded wait ([interruptWaitMs]) for `busy: false` and the page's report that SillyTavern's save
- * of the partial reply completed (`chatSaved`), so the save lands first, then the release. At
- * the service's time limit in the background (a safety net: the deadline normally comes first),
- * the same interrupt runs before the service stops, bounded by [timeoutStopMs] so it fits the
- * time Android allows.
+ * the page reports only once SillyTavern's save of the reply has completed or after its 3 s bound),
+ * for at most [backgroundReplyDeadlineMs]; then the reply is interrupted, before Chromium
+ * freezes the hidden page. Without the service (Android 12–13, or it couldn't start) the reply
+ * is interrupted at once. The interrupt: Stop, then one bounded wait ([interruptWaitMs]) for
+ * `busy: false` and the page's report that SillyTavern's save of the partial reply completed
+ * (`chatSaved`), so the save lands first, then the release. At the service's time limit in the
+ * background (a safety net: the deadline normally comes first), the same interrupt runs before
+ * the service stops, bounded by [timeoutStopMs] so it fits the time Android allows.
  *
  * Call [start] once, from `Application.onCreate`. Runs on the main thread (the app scope).
  */
@@ -187,7 +186,7 @@ class LeaseLifecycle internal constructor(
         }
     }
 
-    /** A holder's reply started: the reply service starts, but only from the foreground (A6). */
+    /** A holder's reply started: the reply service starts, but only from the foreground. */
     private fun onReplyStarted() {
         when {
             !isForeground.value -> Log.i(TAG, "Reply started in the background: no reply service")
@@ -202,7 +201,7 @@ class LeaseLifecycle internal constructor(
     /**
      * The reply ended (or the page stopped being holder). A deferred release goes out at once: the
      * page reports `busy: false` only after SillyTavern's save of the reply has completed, or after
-     * its 3 s bound (E8, D44). The service stops once an interrupt or that release has finished, so
+     * its 3 s bound. The service stops once an interrupt or that release has finished, so
      * the process keeps its importance for the upload.
      */
     private fun onReplyEnded() {
@@ -235,7 +234,7 @@ class LeaseLifecycle internal constructor(
 
     /**
      * Stop, then one bounded wait for `busy: false` and the next `chatSaved` (SillyTavern's save of
-     * the partial reply lands first; `busy: false` alone comes before ST even sends it, D30), then
+     * the partial reply lands first; `busy: false` alone comes before ST even sends it), then
      * the release, which goes out even when the wait runs out (nothing generated, so no save; or
      * the save failed to report). Not after a return.
      */
@@ -260,7 +259,7 @@ class LeaseLifecycle internal constructor(
 
     /**
      * Starts the release upload if this page is holder (busy or not: an interrupt that ran out
-     * of time still releases; a released claim's `busy` is ignored, E5). Null when not holder.
+     * of time still releases; a released claim's `busy` is ignored). Null when not holder.
      */
     private fun releaseIfHolder(): Job? {
         val state = store.lastState.value
@@ -298,7 +297,7 @@ class LeaseLifecycle internal constructor(
         cancelReplyDeadline()
         // The interrupt's wait ends here: it would release nothing after a return anyway, and a later
         // background must start fresh (a new reply gets its own interrupt). An upload already in
-        // flight runs on as [release], which is waited for below (D28).
+        // flight runs on as [release], which is waited for below.
         interrupt?.cancel()
         interrupt = null
         val pending = release
@@ -335,17 +334,15 @@ class LeaseLifecycle internal constructor(
 
         /**
          * The interrupt's one bound, shared by the wait for `busy: false` and the wait for the
-         * page's `chatSaved` after Stop (D30). In the measured runs both had come within 1.2 s
-         * after Stop (Notes, slice 7).
+         * page's `chatSaved` after Stop. Measured on device, both came within 1.2 s after Stop.
          */
         const val INTERRUPT_WAIT_MS = 3_000L
 
         /**
          * How long a reply may keep running under the reply service after the app goes to the
-         * background before it is interrupted (D30). Chromium freezes a hidden page 60 s after it
-         * is hidden (measured on WebView 157, no spread between runs: Notes, slice 7), and a
-         * frozen page doesn't send SillyTavern's save of the partial reply until it is visible
-         * again. The whole interrupt must therefore finish before 60 s: at most
+         * background before it is interrupted. Chromium freezes a hidden page 60 s after it is
+         * hidden (measured on device with WebView 157, no spread between runs), and a frozen page
+         * doesn't send SillyTavern's save of the partial reply until it is visible again. The whole interrupt must therefore finish before 60 s: at most
          * [INTERRUPT_WAIT_MS] for `busy: false` and the save (one shared bound) plus one release
          * attempt ([RELEASE_ATTEMPT_BUDGET_MS]) ends 53 s after the deadline starts. The deadline
          * starts at `ProcessLifecycleOwner`'s stop, about 0.7 s after the page turns hidden, so
@@ -356,7 +353,7 @@ class LeaseLifecycle internal constructor(
         /**
          * At the time limit, the interrupt gets this long before the service stops: the wait plus
          * one release attempt ([RELEASE_ATTEMPT_BUDGET_MS]), inside the 10 s Android allows
-         * after `onTimeout` before it treats the app as not responding (Notes, slice 7).
+         * after `onTimeout` before it treats the app as not responding (measured on device).
          */
         const val TIMEOUT_STOP_MS = INTERRUPT_WAIT_MS + RELEASE_ATTEMPT_BUDGET_MS + 500L
     }
@@ -365,5 +362,5 @@ class LeaseLifecycle internal constructor(
 /** A holder generating a reply (`busy`). */
 private fun LeaseStatus.isReplying(): Boolean = this is LeaseStatus.Holder && busy
 
-/** E3's wait before another release attempt: a random 100–200 ms. */
+/** The wait before another release attempt: a random 100–200 ms. */
 internal fun releaseBackoffMs(random: Random = Random): Long = random.nextLong(100L, 201L)

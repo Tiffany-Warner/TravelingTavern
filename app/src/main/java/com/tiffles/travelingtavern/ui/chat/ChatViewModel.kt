@@ -56,7 +56,7 @@ sealed interface ChatUiState {
         val confirmation: ChatConfirmation? = null,
         /** The persona the user is chatting as, for the input bar's chip; null until known. */
         val persona: Persona? = null,
-        /** "Not connected to a model" after a takeover (A7); null when not shown. */
+        /** "Not connected to a model" after a takeover; null when not shown. */
         val modelBanner: ModelBanner? = null
     ) : ChatUiState {
         /** Send needs text in the message field and no reply generating. */
@@ -108,7 +108,7 @@ sealed interface ChatEvent {
     data object NotConnected : ChatEvent
 }
 
-/** What the Chat screen says when SillyTavern couldn't start a reply (A7, D34). */
+/** What the Chat screen says when SillyTavern couldn't start a reply. */
 sealed interface ReplyNotStartedNotice {
     /**
      * After a send (or the snackbar's Regenerate): the user's message is saved; offers Regenerate.
@@ -120,7 +120,7 @@ sealed interface ReplyNotStartedNotice {
     data object TryAgain : ReplyNotStartedNotice
 }
 
-/** The last reply start that saved the user's message first (A7). */
+/** The last reply start that saved the user's message first. */
 private sealed interface ReplyStart {
     /** A send of [text]; the text goes back in the field once if the reply can't start. */
     data class Send(val text: String) : ReplyStart
@@ -216,13 +216,13 @@ class ChatViewModel @Inject constructor(
     val events: Flow<ChatEvent> = _events.receiveAsFlow()
 
     /**
-     * A reply was interrupted when the app went to the background (A6). A flag rather than an
+     * A reply was interrupted when the app went to the background. A flag rather than an
      * event, so the screen shows it once it is visible again.
      */
     val replyInterrupted: StateFlow<Boolean> = lease.replyInterrupted
 
     /**
-     * SillyTavern couldn't start a reply (A7), told apart by what started it. Not replayed: the
+     * SillyTavern couldn't start a reply, told apart by what started it. Not replayed: the
      * screen collects it only while it is on view, so a notice that arrives while the user is
      * elsewhere is dropped, not shown later.
      */
@@ -422,7 +422,7 @@ class ChatViewModel @Inject constructor(
     /**
      * Relies on the notice arriving before the generation's end: the extension's `beginGeneration()`
      * posts `leaseNotice` before it aborts the request, and `bridge.js` reports `generationState`
-     * false only after SillyTavern has handled that abort (D34).
+     * false only after SillyTavern has handled that abort.
      */
     private fun onGenerationEnded() {
         if (!noticeThisGeneration) replyStart = null

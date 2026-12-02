@@ -64,7 +64,7 @@ class PersonaRepositoryImpl @Inject constructor(
     override suspend fun create(changes: PersonaChanges): Result<String> {
         val input = changes.toInput().getOrElse { return Result.failure(it) }
         val reply = request { client.createPersona(it, input) }
-        // No answer in time: SillyTavern may still have created it, so a retry could make a second (B2).
+        // No answer in time: SillyTavern may still have created it, so a retry could make a second.
         if (reply == BridgeReply.TimedOut) return Result.failure(PersonaException(PersonaFailure.MaybeSaved))
         val answer = (reply as BridgeReply.Answered).message
         val avatarId = (answer as? BridgeMessage.PersonaResult)?.takeIf { it.ok }?.avatarId

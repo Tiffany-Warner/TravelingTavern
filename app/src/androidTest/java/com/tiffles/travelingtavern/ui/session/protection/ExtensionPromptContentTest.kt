@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A8: the one-time "Keep your devices from overwriting each other" dialog's buttons. */
+/** The one-time "Keep your devices from overwriting each other" dialog's buttons. */
 @RunWith(AndroidJUnit4::class)
 class ExtensionPromptContentTest {
 

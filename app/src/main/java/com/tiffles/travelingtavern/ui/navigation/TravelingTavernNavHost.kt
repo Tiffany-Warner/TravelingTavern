@@ -107,7 +107,7 @@ fun TravelingTavernNavHost(
     val reselectEvents = remember { TabReselectEvents() }
     var inputBarHeight by remember { mutableStateOf(DefaultChatInputBarHeight) }
 
-    // Over the whole Scaffold, tab bar included (A3).
+    // Over the whole Scaffold, tab bar included, so the parked scrim covers it all.
     LeaseGuard(modifier = modifier) { leaseSnackbarHost ->
         CompositionLocalProvider(LocalTabReselectEvents provides reselectEvents) {
             Scaffold(
@@ -153,7 +153,7 @@ fun TravelingTavernNavHost(
                     }
                 }
             }
-            // The one-time extension dialog (A8): drawn only while no scrim covers the app.
+            // The one-time extension dialog: drawn only while no scrim covers the app.
             ExtensionPromptHost()
         }
     }
@@ -189,7 +189,7 @@ private fun NavDestination.topLevelTab(): TopLevelTab? =
  *
  * Pops to the Chats tab's own screen, not to its graph: popping to the graph pops that screen
  * too, which leaves the graph empty and Navigation removes it as well, so every later popUpTo
- * finds nothing and the tabs pile up (Back from Me landing on Lorebooks, or closing the app).
+ * finds nothing and the tabs pile up (Back from Settings landing on Lorebooks, or closing the app).
  * Not the root start destination either: after a first launch that is Connect.
  */
 @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
@@ -277,10 +277,10 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
     navigation(startDestination = Routes.Tab.SETTINGS_ROOT, route = Routes.Tab.SETTINGS) {
         coveringComposable(Routes.Tab.SETTINGS_ROOT) {
             SettingsScreen(
-                // From Settings no chat is showing, so picking a persona locks no chat (1.8).
+                // From Settings no chat is showing, so picking a persona locks no chat.
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
                 onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
-                // 1.8b S3: Server opens Connect directly.
+                // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
                 onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },

@@ -53,7 +53,7 @@ private data class ModelsLocal(
 )
 
 /**
- * The model list (1.11): SillyTavern's own options for its selected setup, searchable. A tap
+ * The model list: SillyTavern's own options for its selected setup, searchable. A tap
  * picks the model through SillyTavern and closes the list.
  */
 @HiltViewModel
@@ -99,7 +99,7 @@ class ApiModelsViewModel @Inject constructor(
             when (repository.setModel(id)) {
                 ApiActionOutcome.Done -> _events.send(ApiModelsEvent.Close)
                 ApiActionOutcome.Failed -> local.update { it.copy(saving = false, pickFailed = true) }
-                // The parked scrim already says why (decision 13).
+                // The parked scrim already says why.
                 ApiActionOutcome.Refused -> local.update { it.copy(saving = false) }
             }
         }

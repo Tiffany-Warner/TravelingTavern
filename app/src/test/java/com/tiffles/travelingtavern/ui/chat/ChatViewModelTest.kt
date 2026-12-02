@@ -851,7 +851,7 @@ class ChatViewModelTest {
         assertEquals(1, lease.connectCalls)
     }
 
-    // -- A reply that couldn't start (A7, D34)
+    // -- A reply that couldn't start
 
     /** A notice arrives while the screen is collecting; returns what it showed (and tells the ViewModel, as the screen does). */
     private fun TestScope.noticeShown(): ReplyNotStartedNotice {

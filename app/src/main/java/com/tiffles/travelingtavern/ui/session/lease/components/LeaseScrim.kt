@@ -34,7 +34,7 @@ import com.tiffles.travelingtavern.ui.session.lease.ScrimState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The parked state (A3): an opaque surface over the whole app that swallows every touch below it,
+ * The parked state: an opaque surface over the whole app that swallows every touch below it,
  * with one title, one line and the state's ways out ([actions], primary first). With [warning] set,
  * the warning step for that action replaces the content: its title, line, confirm and Cancel.
  */
@@ -155,7 +155,7 @@ private fun LeaseAction.labelRes(): Int = when (this) {
     LeaseAction.ContinueWithoutProtection -> R.string.lease_continue_unprotected
 }
 
-/** The warning step's title and line (E9's texts, worded for the phone). */
+/** The warning step's title and line (the desktop overlay's texts, worded for the phone). */
 private fun LeaseAction.warningRes(): Pair<Int, Int> = when (this) {
     LeaseAction.TakeOverAnyway -> R.string.lease_warn_take_over_title to R.string.lease_warn_take_over_line
     LeaseAction.ContinueWithoutProtection -> R.string.lease_warn_continue_title to R.string.lease_warn_turn_off_line

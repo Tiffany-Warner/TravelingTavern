@@ -7,8 +7,8 @@ import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 
 /**
- * The Overwrite protection row from the current load's `leaseInfo` (A8), or null while it isn't
- * known. Known only once the bridge is ready (SillyTavern's `APP_READY`, D37): the extension
+ * The Overwrite protection row from the current load's `leaseInfo`, or null while it isn't
+ * known. Known only once the bridge is ready (SillyTavern's `APP_READY`): the extension
  * announces itself while SillyTavern loads its extensions, which finishes before `APP_READY`, so
  * an earlier `leaseInfo` with no extension may just mean "not loaded yet".
  */
@@ -34,7 +34,7 @@ internal fun toProtection(
 }
 
 /**
- * The Overwrite protection status (1.8b S7). Off on this phone wins over everything, even over
+ * The Overwrite protection status. Off on this phone wins over everything, even over
  * not known yet: Continue without protection loads SillyTavern without the lease, so no
  * `leaseInfo` ever comes.
  */
@@ -48,7 +48,7 @@ internal fun toProtectionStatus(protection: Protection?, status: LeaseStatus, un
     }
 
 /**
- * The one-time extension dialog is due (A8): never shown before, no extension reported on a page
+ * The one-time extension dialog is due: never shown before, no extension reported on a page
  * that holds the lease, and not running without protection. Never over the parked scrim, the
  * "Restart TravelingTavern" state or Continue without protection, and never before connecting
  * (those all lack a holder page).

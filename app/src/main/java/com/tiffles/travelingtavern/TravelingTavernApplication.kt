@@ -25,7 +25,7 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var foregroundTracker: AppForegroundTracker
 
-    /** Foreground and background for the session lease (A5) and the page's `setAppState`. */
+    /** Foreground and background for the session lease and the page's `setAppState`. */
     @Inject
     lateinit var leaseLifecycle: LeaseLifecycle
 

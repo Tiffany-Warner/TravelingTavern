@@ -17,7 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reads `tt-session-lease.json` (E2) through the app's [OkHttpClient] (basic auth for the saved
+ * Reads `tt-session-lease.json` through the app's [OkHttpClient] (basic auth for the saved
  * server), with the WebView's cookies (SillyTavern's session) and `Cache-Control: no-cache`.
  * Only the saved server's origin is read. Logs never carry the URL, cookies or the file.
  */

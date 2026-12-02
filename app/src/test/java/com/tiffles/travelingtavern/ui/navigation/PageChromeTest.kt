@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** How the shared WebView is shown on each destination (1.8 full SillyTavern). */
+/** How the shared WebView is shown on each destination. */
 class PageChromeTest {
 
     @Test

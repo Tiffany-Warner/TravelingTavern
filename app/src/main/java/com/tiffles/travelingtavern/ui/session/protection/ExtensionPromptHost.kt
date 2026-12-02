@@ -9,7 +9,7 @@ import com.tiffles.travelingtavern.ui.session.protection.components.ExtensionDia
 import com.tiffles.travelingtavern.ui.session.protection.components.ExtensionPromptDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** Draws the one-time extension dialog and its install flow over the app shell (A8). Nothing else. */
+/** Draws the one-time extension dialog and its install flow over the app shell. Nothing else. */
 @Composable
 fun ExtensionPromptHost(viewModel: ExtensionPromptViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

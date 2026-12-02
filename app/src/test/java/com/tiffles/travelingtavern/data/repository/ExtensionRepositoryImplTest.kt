@@ -28,7 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** A8 and 1.8b S9: install, update and uninstall through the page, their outcomes, and the cache-clearing reload. */
+/** Install, update and uninstall through the page, their outcomes, and the cache-clearing reload. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExtensionRepositoryImplTest {
 

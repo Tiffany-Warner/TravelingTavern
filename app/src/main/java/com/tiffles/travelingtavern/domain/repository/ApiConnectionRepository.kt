@@ -10,7 +10,7 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.TestMessageOutcom
 import kotlinx.coroutines.flow.Flow
 
 /**
- * SillyTavern's model connection (1.11). Every read and write runs SillyTavern's own code through
+ * SillyTavern's model connection. Every read and write runs SillyTavern's own code through
  * the JS bridge; the app stores no keys and no connection settings of its own.
  */
 interface ApiConnectionRepository {

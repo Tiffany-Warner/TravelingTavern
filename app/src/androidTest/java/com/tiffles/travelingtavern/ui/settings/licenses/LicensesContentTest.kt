@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Open-source licenses (1.8): the app's own AGPL notice first, then the third-party notices. */
+/** Open-source licenses: the app's own AGPL notice first, then the third-party notices. */
 @RunWith(AndroidJUnit4::class)
 class LicensesContentTest {
 

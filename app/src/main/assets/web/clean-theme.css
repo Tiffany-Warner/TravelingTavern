@@ -1,5 +1,5 @@
 /* TravelingTavern clean theme — hides SillyTavern's settings clutter inside the app only and
-   lays the chat out for a phone (1.7 story chat). Every rule is scoped under body.tt-clean, so
+   lays the chat out for a phone. Every rule is scoped under body.tt-clean, so
    this stylesheet does nothing until the app sets that class (window.__ttBridge.setClean).
    The desktop browser never loads it, and full SillyTavern (clean mode off) shows SillyTavern as is.
 
@@ -202,7 +202,7 @@ body.tt-clean #chat .mes[is_user="true"] .mes_text i {
 
 /* Reasoning: only the "Thought for …" bar shows, in the app's message-field colors (SillyTavern's
    theme gray was unreadable under dark text in the light theme). Its arrow, actions and the reasoning
-   text are hidden and the bar can't be opened (user decision, 2026-11-19): a tap on it goes to the
+   text are hidden and the bar can't be opened: a tap on it goes to the
    card. The reasoning stays in SillyTavern; full SillyTavern shows it. */
 body.tt-clean #chat .mes_reasoning_header {
     background: var(--tt-surface-container-highest);

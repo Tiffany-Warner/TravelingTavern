@@ -180,7 +180,7 @@ private fun PersonaList(state: PersonasUiState.Success, actions: PersonasActions
     }
 }
 
-/** Delete asks first, in the same alert dialog as deleting a chat (user decision, 2026-11-20). */
+/** Delete asks first, in the same alert dialog as deleting a chat. */
 @Composable
 private fun DeleteConfirmation(state: PersonasUiState.Success, actions: PersonasActions) {
     state.confirmDelete?.let { persona ->

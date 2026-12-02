@@ -30,7 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The scrim's and the off banner's actions reach the right `__ttLease` member (A3). */
+/** The scrim's and the off banner's actions reach the right `__ttLease` member. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseRepositoryActionsTest {
 

@@ -14,7 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Full SillyTavern's own chrome (1.8): the title, Back and the first-visit banner. The page itself is the shared WebView. */
+/** Full SillyTavern's own chrome: the title, Back and the first-visit banner. The page itself is the shared WebView. */
 @RunWith(AndroidJUnit4::class)
 class FullSillyTavernContentTest {
 

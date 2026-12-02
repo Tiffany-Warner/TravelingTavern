@@ -17,13 +17,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Reads the lease file (E2) from the page's origin. */
+/** Reads the lease file from the page's origin. */
 fun interface LeaseFileReader {
     suspend fun read(origin: String): LeaseFileRead
 }
 
 /**
- * Who started a bridge command (D25). [User]: a tap; its wait shows the loading bar and a
+ * Who started a bridge command. [User]: a tap; its wait shows the loading bar and a
  * refusal for lack of a first report shows "still loading". [App]: the app on its own (return,
  * leaving Chat, a screen's automatic refresh, token counts while typing); the same check, but
  * waiting and refusals are only logged, and nothing retries it.
@@ -39,15 +39,15 @@ sealed interface LeaseCheck {
     /** Don't run it. The scrim (or the "still loading" message) already says why. */
     data object Refused : LeaseCheck
 
-    /** Don't run it, and call `__ttLease.onForeground()` so the page parks too (A4). */
+    /** Don't run it, and call `__ttLease.onForeground()` so the page parks too. */
     data object RefusedPageMustCheck : LeaseCheck
 }
 
 /**
- * The Kotlin lease pre-check (A4), run before every bridge command that isn't exempt. Call on the
+ * The Kotlin lease pre-check, run before every bridge command that isn't exempt. Call on the
  * main thread ([LeaseStateStore] is written there).
  *
- * - Unprotected (no lease reports in the page) or Off (protection turned off, E4): allowed with no check
+ * - Unprotected (no lease reports in the page) or Off (protection turned off): allowed with no check
  * - Not reported yet: waits up to [firstReportTimeoutMs] for the page's first `leaseState`
  *   ([waiting] is true meanwhile for a [CommandOrigin.User] command), then checks; none →
  *   refused ([stillLoading] fires for a user command; an app command is refused quietly)
@@ -95,7 +95,7 @@ class LeaseGate internal constructor(
             return LeaseCheck.Refused
         }
         return when (status) {
-            // Nothing to check: no lease runs in the page (Off: the user turned it off, E4).
+            // Nothing to check: no lease runs in the page (Off: the user turned it off).
             LeaseStatus.Unprotected, LeaseStatus.Off -> LeaseCheck.Allowed
             is LeaseStatus.Holder -> checkPair()
             else -> {

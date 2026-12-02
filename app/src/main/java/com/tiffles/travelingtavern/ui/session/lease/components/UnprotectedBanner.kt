@@ -18,7 +18,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The persistent warning while SillyTavern runs without the lease (Continue without
- * protection, A2). Drawn edge to edge at the top: it pads itself by [insets] (the top system
+ * protection). Drawn edge to edge at the top: it pads itself by [insets] (the top system
  * bars), which the content below must then consume.
  */
 @Composable

@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A8 and 1.8b S7: the Overwrite protection status and the one-time dialog, from `leaseInfo`. */
+/** The Overwrite protection status and the one-time dialog, from `leaseInfo`. */
 class ProtectionRulesTest {
 
     private fun info(extensionLeaseVersion: Int?, untested: Boolean = false, stVersion: String? = "1.19.1") =
@@ -47,7 +47,7 @@ class ProtectionRulesTest {
     @Test
     fun `not known before leaseInfo or before the bridge is ready`() {
         assertNull(toProtection(null, bridgeReady = true, appLeaseVersion = 2))
-        // Before APP_READY, "no extension" may only mean it hasn't announced itself yet (D37).
+        // Before APP_READY, "no extension" may only mean it hasn't announced itself yet.
         assertNull(toProtection(info(null), bridgeReady = false, appLeaseVersion = 2))
     }
 
@@ -115,7 +115,7 @@ class ProtectionRulesTest {
     fun `continue without protection is off until the app restarts, even with no leaseInfo`() {
         val off = ProtectionStatus.Off(untilRestart = true)
         assertEquals(off, toProtectionStatus(installed, LeaseStatus.Unprotected, unprotected = true))
-        // Loaded without the lease: no leaseInfo ever comes (spec decision 7: "Off on this phone" wins).
+        // Loaded without the lease: no leaseInfo ever comes, so "Off on this phone" wins.
         assertEquals(off, toProtectionStatus(null, LeaseStatus.Unprotected, unprotected = true))
     }
 }

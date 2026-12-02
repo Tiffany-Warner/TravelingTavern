@@ -27,8 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Settings tab in stateless content (1.8b): the group headers (S1), each row's name, status line
- * and callback, and the footer's links and version.
+ * The Settings tab in stateless content: the group headers, each row's name, status line and
+ * callback, and the footer's links and version.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsContentTest {

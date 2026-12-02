@@ -21,7 +21,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * [ExtensionRepository] through the page (A8, slice 9 Notes; uninstall 1.8b S9): a `bridge.js` command posts to
+ * [ExtensionRepository] through the page: a `bridge.js` command posts to
  * SillyTavern's own extension endpoints with SillyTavern's request headers, gated by the Kotlin
  * pre-check (user-started) and the page's lease. After an install, or an update that pulled
  * something, the WebView's HTTP cache is cleared and the page reloaded ([PageReloader]), so the
@@ -105,19 +105,19 @@ class ExtensionRepositoryImpl internal constructor(
     }
 
     internal companion object {
-        /** Per user (no `global`, which needs admin) and **no `branch`**: SillyTavern clones the default branch (A8). */
+        /** Per user (no `global`, which needs admin) and **no `branch`**: SillyTavern clones the default branch. */
         fun installBody(): JsonObject = buildJsonObject { put("url", JsonPrimitive(ProjectLinks.EXTENSION_REPO_URL)) }
 
         /** Per user; SillyTavern pulls the branch it has checked out. */
         fun updateBody(): JsonObject = buildJsonObject { put("extensionName", JsonPrimitive(ProjectLinks.EXTENSION_FOLDER)) }
 
-        /** Per user (no `global`, which needs admin): deletes only this user's copy (1.8b S9). */
+        /** Per user (no `global`, which needs admin): deletes only this user's copy. */
         fun uninstallBody(): JsonObject = buildJsonObject { put("extensionName", JsonPrimitive(ProjectLinks.EXTENSION_FOLDER)) }
 
         private val RELOADING_OUTCOMES =
             setOf(ExtensionOutcome.Installed, ExtensionOutcome.Updated, ExtensionOutcome.Uninstalled)
 
-        /** An uninstall is a local folder removal: 30 s is plenty (1.8b S9). */
+        /** An uninstall is a local folder removal: 30 s is plenty. */
         private const val UNINSTALL_TIMEOUT_MS = 30_000L
         private const val HTTP_NOT_FOUND = 404
         private const val TAG = "ExtensionRepository"

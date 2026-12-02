@@ -15,7 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Back between tabs (review N1): Back from any tab lands on Chats, and Back on Chats leaves the
+ * Back between tabs: Back from any tab lands on Chats, and Back on Chats leaves the
  * app. Drives the app's own [navigateToTab] and [leaveConnectAfterSave] on a graph with the same
  * shape as `TravelingTavernNavHost` (a nested graph per tab, Connect beside them), for a normal
  * launch straight to Chats and a first launch through Connect.

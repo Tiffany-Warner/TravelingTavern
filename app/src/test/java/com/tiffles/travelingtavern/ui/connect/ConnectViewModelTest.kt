@@ -43,7 +43,7 @@ class ConnectViewModelTest {
         viewModel = ConnectViewModel(testConnection, repository)
     }
 
-    /** Change server (1.8): a server is already saved when Connect opens. */
+    /** Change server: a server is already saved when Connect opens. */
     private fun openWithSaved(config: ServerConfig) {
         saved.value = config
         viewModel = ConnectViewModel(testConnection, repository)

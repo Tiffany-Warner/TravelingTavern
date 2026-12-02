@@ -54,8 +54,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * Wraps the whole app shell (the `Scaffold`, tab bar included) with the session lease's
- * parked scrim (A3), the "Not protected" banner (A2) and the "Protection is off" banner (A3). [content] gets the lease's snackbar
- * host for its `Scaffold` (the pre-check's "still loading" message, A4).
+ * parked scrim, the "Not protected" banner and the "Protection is off" banner. [content] gets the
+ * lease's snackbar host for its `Scaffold` (the pre-check's "still loading" message).
  */
 @Composable
 fun LeaseGuard(
@@ -87,8 +87,8 @@ fun LeaseGuard(
 
 /**
  * Stateless: [content] below, a banner above it while unprotected or with protection off, a loading bar over its top
- * while a user-started command waits (A4, D25), the scrim over all of it while parked, in a
- * window of its own so it also covers open sheets and dialogs (D42). When the scrim appears it
+ * while a user-started command waits, the scrim over all of it while parked, in a
+ * window of its own so it also covers open sheets and dialogs. When the scrim appears it
  * hides the keyboard and clears text focus, and [content] leaves the accessibility tree, so
  * nothing behind it can be typed into or reached.
  */
@@ -151,11 +151,11 @@ fun LeaseGuardContent(
 }
 
 /**
- * The scrim in a full-screen window of its own (D42). Sheets, dialogs and menus are windows above
+ * The scrim in a full-screen window of its own. Sheets, dialogs and menus are windows above
  * the app's, so a scrim drawn in the app's window stayed under one that was open when the page
  * parked (found on the device: the New lorebook sheet stayed usable, keyboard up). A window added
  * now stacks above them and takes the focus, so the keyboard goes too. Back still navigates under
- * the scrim (D16): it is handed to the app's own back handling.
+ * the scrim: it is handed to the app's own back handling.
  */
 @Composable
 private fun ScrimWindow(content: @Composable () -> Unit) {

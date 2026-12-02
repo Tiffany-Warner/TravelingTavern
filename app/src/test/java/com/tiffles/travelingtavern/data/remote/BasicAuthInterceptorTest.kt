@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** R7: basic auth only for the configured server, and credentials decrypted only for it. */
+/** Basic auth only for the configured server, and credentials decrypted only for it. */
 class BasicAuthInterceptorTest {
 
     private val repository: ServerConfigRepositoryImpl = mockk {

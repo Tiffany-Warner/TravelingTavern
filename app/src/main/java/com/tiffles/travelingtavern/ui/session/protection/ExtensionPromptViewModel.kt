@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * [prompt]: the one-time "Keep your devices from overwriting each other" dialog shows (A8).
+ * [prompt]: the one-time "Keep your devices from overwriting each other" dialog shows.
  * [dialog]: the install flow it started. Both null / false while the parked scrim (or another
  * covering state) is up, so nothing is drawn over it.
  */
@@ -26,7 +26,7 @@ data class ExtensionPromptUiState(
     val dialog: ExtensionDialog? = null
 )
 
-/** The one-time extension dialog over the whole app shell, and the install it can start (A8). */
+/** The one-time extension dialog over the whole app shell, and the install it can start. */
 @HiltViewModel
 class ExtensionPromptViewModel @Inject constructor(
     private val repository: LeaseRepository,

@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** One row of the parked state table (A3): its title and line. The buttons come with [LeaseGuardUiState.actions]. */
+/** One parked state the scrim can show: its title and line. The buttons come with [LeaseGuardUiState.actions]. */
 enum class ScrimState {
     InUse,
     Claiming,
@@ -37,7 +37,7 @@ enum class ScrimState {
  * [ScrimState.UpdateWebView], which has its own). [warning]: the warning step for a tapped action
  * that goes ahead at the user's own risk, shown in place of the scrim's content. [unprotected]: the
  * "Not protected" banner shows, scrim or not. [protectionOff]: the "Protection is off" banner with
- * Turn protection back on. [waiting]: a command waits for SillyTavern's first lease report (A4).
+ * Turn protection back on. [waiting]: a command waits for SillyTavern's first lease report.
  */
 data class LeaseGuardUiState(
     val scrim: ScrimState? = null,
@@ -48,7 +48,7 @@ data class LeaseGuardUiState(
     val waiting: Boolean = false
 )
 
-/** A warning step opened while [status] showed; a new status closes it (as the desktop overlay does, E9). */
+/** A warning step opened while [status] showed; a new status closes it (as the desktop overlay does). */
 private data class OpenWarning(val action: LeaseAction, val status: LeaseStatus)
 
 /** Drives the parked scrim, its warning step and the two banners over the whole app shell. */
@@ -60,7 +60,7 @@ class LeaseGuardViewModel @Inject constructor(
     private val openWarning = MutableStateFlow<OpenWarning?>(null)
 
     init {
-        // A new status closes the warning for good (A3), so A → B → A doesn't bring it back.
+        // A new status closes the warning for good, so A → B → A doesn't bring it back.
         viewModelScope.launch {
             repository.status.collect { status ->
                 if (openWarning.value?.status != status) openWarning.value = null
@@ -106,7 +106,7 @@ class LeaseGuardViewModel @Inject constructor(
         openWarning.value = null
     }
 
-    /** No document start: Continue without protection, as decided for A2 (no warning step). */
+    /** No document start: Continue without protection runs at once, with no warning step. */
     fun continueWithoutProtection() {
         viewModelScope.launch { repository.continueWithoutProtection() }
     }
@@ -140,7 +140,7 @@ internal fun leaseGuardUiState(status: LeaseStatus, unprotected: Boolean, waitin
         waiting = waiting
     )
 
-/** Holder, not yet reported, unprotected and protection off: no scrim (A3). */
+/** Holder, not yet reported, unprotected and protection off: no scrim. */
 internal fun LeaseStatus.toScrimState(): ScrimState? = when (this) {
     LeaseStatus.NotReported, is LeaseStatus.Holder, LeaseStatus.Unprotected, LeaseStatus.Off -> null
     is LeaseStatus.VersionMismatch -> ScrimState.RestartNeeded

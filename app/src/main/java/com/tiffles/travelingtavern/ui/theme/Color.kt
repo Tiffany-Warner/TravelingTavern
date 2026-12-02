@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Quiet, neutral palette with a single warm amber accent (see ui-guidelines.md).
+// Quiet, neutral palette with a single warm amber accent.
 // The characters' avatars supply the color; everything else stays neutral.
 
 // Accent — amber

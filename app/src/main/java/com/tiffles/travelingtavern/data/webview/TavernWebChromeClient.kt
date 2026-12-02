@@ -35,7 +35,7 @@ import android.webkit.WebView
  * Unlike the Aegis original, mic/camera is only granted to the saved server's own origin
  * and only for what the user approved.
  *
- * [isTakeoverReload]: a session-lease takeover is reloading the page (A2), so SillyTavern's
+ * [isTakeoverReload]: a session-lease takeover is reloading the page, so SillyTavern's
  * "Leave site?" is answered with leave; the edit it would keep is stale.
  */
 class TavernWebChromeClient(

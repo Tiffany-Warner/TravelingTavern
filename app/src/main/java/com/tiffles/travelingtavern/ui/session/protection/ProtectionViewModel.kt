@@ -17,14 +17,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** The protection page's filled button (1.8b S8), at most one. */
+/** The protection page's filled button, at most one. */
 enum class PrimaryAction { Install, Update, GetAppUpdate }
 
-/** The protection page's buttons (S8): [primary] filled, [uninstall] a text button. */
+/** The protection page's buttons: [primary] filled, [uninstall] a text button. */
 data class ProtectionActions(val primary: PrimaryAction?, val uninstall: Boolean)
 
 /**
- * The Overwrite protection page (1.8b S5). [dialog]: the install / update / uninstall flow, null
+ * The Overwrite protection page. [dialog]: the install / update / uninstall flow, null
  * while none runs or while the parked scrim covers the app.
  */
 data class ProtectionUiState(
@@ -33,7 +33,7 @@ data class ProtectionUiState(
     val dialog: ExtensionDialog? = null
 )
 
-/** The Overwrite protection page: status, explanation, and Install, Update or Uninstall (1.8b). */
+/** The Overwrite protection page: status, explanation, and Install, Update or Uninstall. */
 @HiltViewModel
 class ProtectionViewModel @Inject constructor(
     lease: LeaseRepository,
@@ -73,7 +73,7 @@ internal fun protectionUiState(status: ProtectionStatus, dialog: ExtensionDialog
         dialog = if (leaseStatus.toScrimState() != null) null else dialog
     )
 
-/** S8: Install when missing, Update or Get the update when versions differ; Uninstall whenever it's installed. */
+/** Install when missing, Update or Get the update when versions differ; Uninstall whenever it's installed. */
 internal fun protectionActions(status: ProtectionStatus): ProtectionActions {
     val extension = (status as? ProtectionStatus.Known)?.protection?.extension
     val primary = when (extension) {

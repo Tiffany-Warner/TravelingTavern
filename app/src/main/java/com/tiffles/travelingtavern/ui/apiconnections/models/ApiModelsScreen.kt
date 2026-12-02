@@ -44,7 +44,7 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.ApiModel
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The model list (1.11), opened from API connections' Model row. Full-screen: no bottom bar. */
+/** The model list, opened from API connections' Model row. Full-screen: no bottom bar. */
 @Composable
 fun ApiModelsScreen(onClose: () -> Unit, viewModel: ApiModelsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

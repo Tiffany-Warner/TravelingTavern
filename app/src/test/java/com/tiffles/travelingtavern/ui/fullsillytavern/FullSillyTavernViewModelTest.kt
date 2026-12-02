@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The first-visit banner on full SillyTavern (1.8). */
+/** The first-visit banner on full SillyTavern. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FullSillyTavernViewModelTest {
 

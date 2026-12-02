@@ -29,7 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * API connections in stateless content (1.11): each status, the keyed and address forms, the
+ * API connections in stateless content: each status, the keyed and address forms, the
  * saved-key line, "Set up in full SillyTavern" with its button, Connect enabled and disabled, each inline error and the
  * discard dialog.
  */

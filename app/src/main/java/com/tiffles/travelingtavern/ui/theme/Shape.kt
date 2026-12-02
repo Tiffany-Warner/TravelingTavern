@@ -4,7 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
-// 12dp buttons and inputs, 16dp cards and sheets (see ui-guidelines.md).
+// 12dp buttons and inputs, 16dp cards and sheets.
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),

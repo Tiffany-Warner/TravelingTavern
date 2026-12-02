@@ -61,7 +61,7 @@ class WebViewHolder @Inject constructor(
     private var loadedBaseUrl: String? = null
     private var pendingLoad: View.OnLayoutChangeListener? = null
 
-    /** Continue without protection (A2): loads skip the lease for the rest of this process. */
+    /** Continue without protection: loads skip the lease for the rest of this process. */
     private var withoutLease = false
 
     private val chromeClient = TavernWebChromeClient(
@@ -115,13 +115,13 @@ class WebViewHolder @Inject constructor(
         serverBaseUrl?.let { load(webView, it) }
     }
 
-    /** Reloads the page, e.g. to finish a takeover (`reloadPending`, A3). */
+    /** Reloads the page, e.g. to finish a takeover (`reloadPending`). */
     fun reload() {
         webView.reload()
     }
 
     /**
-     * After an extension install or update (A2, A8): drops the HTTP cache so the page loads the new
+     * After an extension install or update: drops the HTTP cache so the page loads the new
      * extension files, then reloads. Only the cache: never cookies (the SillyTavern session) or web
      * storage (`sessionStorage` holds the lease's tab id, `localStorage` SillyTavern's own data).
      */
@@ -250,7 +250,7 @@ class WebViewHolder @Inject constructor(
 
     /**
      * The lease can't run before SillyTavern's first request, so the page isn't loaded. The
-     * scrim (A3) offers updating the WebView or continuing without protection.
+     * scrim offers updating the WebView or continuing without protection.
      */
     private fun onNoDocumentStart() {
         lease.onDocumentStartUnsupported()

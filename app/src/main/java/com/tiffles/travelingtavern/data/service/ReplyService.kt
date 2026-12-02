@@ -23,13 +23,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The reply foreground service (A6): a `shortService` that keeps the app's process out of the
+ * The reply foreground service: a `shortService` that keeps the app's process out of the
  * cached state, so Android doesn't freeze the WebView's renderer while a reply finishes in the
  * background. Started and stopped through [AndroidReplyServiceController]; it always calls
  * `startForeground` first, then stops itself once the controller no longer wants it.
  *
  * At the time limit (`onTimeout`, about 3 minutes) [LeaseLifecycle] decides what happens before
- * the service stops; Android allows only a few seconds after it (Notes, slice 7).
+ * the service stops; Android allows only a few seconds after it (measured on device).
  */
 @AndroidEntryPoint
 class ReplyService : Service() {

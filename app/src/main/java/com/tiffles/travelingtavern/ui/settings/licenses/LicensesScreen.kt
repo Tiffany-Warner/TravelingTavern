@@ -44,7 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Open-source licenses (1.8): the app's own AGPL-3.0-only notice first (copyright, no warranty, a
+ * Open-source licenses: the app's own AGPL-3.0-only notice first (copyright, no warranty, a
  * link to the source; AGPL section 5(d)), then each third-party notice. Static content, so no ViewModel.
  */
 @Composable

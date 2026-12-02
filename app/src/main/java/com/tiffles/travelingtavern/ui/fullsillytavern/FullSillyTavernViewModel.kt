@@ -16,7 +16,7 @@ import javax.inject.Inject
 data class FullSillyTavernUiState(val showBanner: Boolean = false)
 
 /**
- * Full SillyTavern (1.8). Clean mode isn't switched here: the app shell turns it off while full SillyTavern is
+ * Full SillyTavern. Clean mode isn't switched here: the app shell turns it off while full SillyTavern is
  * the current destination ([com.tiffles.travelingtavern.ui.navigation.pageChromeFor]), so it
  * comes back on however full SillyTavern is left, and is never off after a fresh start.
  */

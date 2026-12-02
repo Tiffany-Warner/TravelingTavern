@@ -22,8 +22,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Overwrite protection page in stateless content (1.8b S5, S8, S9): each state's status and
- * buttons, the install / update dialogs (A8) and the uninstall confirmation and results.
+ * The Overwrite protection page in stateless content: each state's status and buttons, the
+ * install / update dialogs and the uninstall confirmation and results.
  */
 @RunWith(AndroidJUnit4::class)
 class ProtectionContentTest {

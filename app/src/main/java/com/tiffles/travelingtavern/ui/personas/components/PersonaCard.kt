@@ -36,7 +36,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * One persona in the list: its 3:4 picture, name, a two-line description and the badges that
  * apply. The active persona's card uses the accent container. Tapping the card uses the persona;
  * [menu] (the ⋯ and its dropdown) sits next to the name. No "Locked to this chat" badge: picking
- * in a chat always locks, so it would only repeat Active (user decision 2026-11-20).
+ * in a chat always locks, so it would only repeat Active.
  */
 @Composable
 fun PersonaCard(

@@ -17,12 +17,12 @@ object SettingsKeys {
     val SERVER_USERNAME_ENCRYPTED = stringPreferencesKey("server_username_enc")
     val SERVER_PASSWORD_ENCRYPTED = stringPreferencesKey("server_password_enc")
 
-    /** Chats hidden from the Chats tab (1.6c), as `avatar/chatFile` keys. */
+    /** Chats hidden from the Chats tab, as `avatar/chatFile` keys. */
     val HIDDEN_CHATS = stringSetPreferencesKey("hidden_chats")
 
-    /** The one-time desktop extension dialog (A8) was shown. */
+    /** The one-time desktop extension dialog was shown. */
     val EXTENSION_PROMPT_SHOWN = booleanPreferencesKey("extension_prompt_shown")
 
-    /** Full SillyTavern's first-visit banner (1.8) was shown. */
+    /** Full SillyTavern's first-visit banner was shown. */
     val FULL_SILLYTAVERN_BANNER_SEEN = booleanPreferencesKey("full_sillytavern_banner_seen")
 }

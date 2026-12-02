@@ -4,7 +4,7 @@ import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
 import javax.inject.Inject
 
-/** Updates the desktop extension (A8). Runs only from a tap; never retried. */
+/** Updates the desktop extension. Runs only from a tap; never retried. */
 class UpdateExtensionUseCase @Inject constructor(private val repository: ExtensionRepository) {
     suspend operator fun invoke(): ExtensionOutcome = repository.update()
 }

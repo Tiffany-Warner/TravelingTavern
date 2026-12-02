@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** 1.8 Change server: what a save does with the stored password (spec decision 3). */
+/** Change server: what a save does with the stored password. */
 class ServerConfigRepositoryImplTest {
 
     @get:Rule

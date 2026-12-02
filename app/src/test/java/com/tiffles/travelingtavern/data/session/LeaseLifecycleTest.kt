@@ -30,7 +30,7 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** A5: the background release, its retry, and the order of things on return. A6: reply in the background. */
+/** The background release, its retry, the order of things on return, and a reply in the background. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseLifecycleTest {
 
@@ -243,7 +243,7 @@ class LeaseLifecycleTest {
         assertEquals("2026-11-21T10:00:00.123Z", marker["releasedAt"]!!.jsonPrimitive.content)
     }
 
-    // -- Bounded retry (E3)
+    // -- Bounded retry
 
     @Test
     fun `a failed upload is retried after the backoff, at most 3 attempts in total`() = runTest {
@@ -395,7 +395,7 @@ class LeaseLifecycleTest {
         assertEquals(2, uploader.calls.size)
     }
 
-    // -- Reply service (A6, Android 14+)
+    // -- Reply service (Android 14+)
 
     @Test
     fun `the service starts when a reply starts in the foreground`() = runTest {
@@ -425,8 +425,8 @@ class LeaseLifecycleTest {
     @Test
     fun `a reply that ends in the background releases at busy false, without a save wait`() = runTest {
         // The page reports busy: false only once SillyTavern's save of the reply has completed
-        // (or after its 3 s bound, E8), so nothing else is waited for (D44). Also the path when the
-        // app goes to the background between the reply's end and that save (slice 10).
+        // (or after its 3 s bound), so nothing else is waited for. Also the path when the app goes
+        // to the background between the reply's end and that save.
         replyInForeground()
         toBackground()
         assertTrue(uploader.calls.isEmpty())
@@ -730,7 +730,7 @@ class LeaseLifecycleTest {
         assertEquals(listOf("stop"), events)
     }
 
-    // -- Deadline in the background (D30)
+    // -- Deadline in the background
 
     @Test
     fun `the deadline interrupts a reply still running in the background`() = runTest {

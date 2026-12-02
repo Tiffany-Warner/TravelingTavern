@@ -7,7 +7,7 @@ import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
-/** The session lease as the parked scrim sees it, and the scrim's actions (A3). */
+/** The session lease as the parked scrim sees it, and the scrim's actions. */
 interface LeaseRepository {
 
     /** Whether this phone's page may write, or why not. */
@@ -16,23 +16,23 @@ interface LeaseRepository {
     /** Running without the app's lease (Continue without protection): the warning banner shows. */
     val unprotected: StateFlow<Boolean>
 
-    /** A command is waiting for the page's first lease report (A4): show a loading state. */
+    /** A command is waiting for the page's first lease report: show a loading state. */
     val commandWaiting: StateFlow<Boolean>
 
-    /** A command was refused because SillyTavern never reported its lease state in time (A4). */
+    /** A command was refused because SillyTavern never reported its lease state in time. */
     val stillLoading: Flow<Unit>
 
-    /** A reply was interrupted when the app went to the background (A6), not yet shown in Chat. */
+    /** A reply was interrupted when the app went to the background, not yet shown in Chat. */
     val replyInterrupted: StateFlow<Boolean>
 
     /** The Chat screen showed the interrupted-reply notice. Main thread. */
     fun onReplyInterruptedShown()
 
-    /** The Chat screen's "Not connected to a model" banner (A7), or null when it isn't shown. */
+    /** The Chat screen's "Not connected to a model" banner, or null when it isn't shown. */
     val modelBanner: StateFlow<ModelBanner?>
 
     /**
-     * SillyTavern couldn't start a reply (A7). Not replayed: collect it only while the Chat screen
+     * SillyTavern couldn't start a reply. Not replayed: collect it only while the Chat screen
      * is on view, so a notice that arrives anywhere else is dropped.
      */
     val replyNotStarted: Flow<Unit>
@@ -64,13 +64,13 @@ interface LeaseRepository {
     /** Loads SillyTavern without the lease, for this app launch only (no document-start support). */
     suspend fun continueWithoutProtection()
 
-    /** The Overwrite protection row (A8), from the current load's `leaseInfo`; null while not known yet. */
+    /** The Overwrite protection row, from the current load's `leaseInfo`; null while not known yet. */
     val protection: Flow<Protection?>
 
-    /** The Overwrite protection status (1.8b S7): off on this phone, checking, or [protection] once known. */
+    /** The Overwrite protection status: off on this phone, checking, or [protection] once known. */
     val protectionStatus: Flow<ProtectionStatus>
 
-    /** The one-time "Keep your devices from overwriting each other" dialog should show now (A8). */
+    /** The one-time "Keep your devices from overwriting each other" dialog should show now. */
     val extensionPromptDue: Flow<Boolean>
 
     /** The one-time dialog was shown: it never shows again. */

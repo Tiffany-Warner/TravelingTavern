@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 1.8b S5 and S8: the protection page's actions per status, and its dialog under the scrim. */
+/** The protection page's actions per status, and its dialog under the scrim. */
 class ProtectionUiStateTest {
 
     private val holder = LeaseStatus.Holder(busy = false, connected = true)

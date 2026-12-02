@@ -28,7 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** API connections' profiles (1.11 slice 4) and Test Message's unsaved-changes rule. */
+/** API connections' profiles and Test Message's unsaved-changes rule. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApiConnectionsProfilesTest {
 
@@ -295,7 +295,7 @@ class ApiConnectionsProfilesTest {
         assertTrue(vm.content().confirmDeleteProfile)
     }
 
-    // ---- Test Message and unsaved changes (user, 2026-11-29)
+    // ---- Test Message and unsaved changes
 
     @Test
     fun `Test Message waits for unsaved changes to be connected`() = runTest(dispatcher) {

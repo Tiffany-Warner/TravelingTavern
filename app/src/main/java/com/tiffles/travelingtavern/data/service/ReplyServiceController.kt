@@ -1,7 +1,7 @@
 package com.tiffles.travelingtavern.data.service
 
 /**
- * Starts and stops the reply foreground service (A6), which keeps the app's process, and so the
+ * Starts and stops the reply foreground service, which keeps the app's process, and so the
  * WebView's renderer, out of the cached (frozen) state while a reply finishes in the background.
  */
 interface ReplyServiceController {

@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Whether full SillyTavern's first-visit banner ("Changes here save to your SillyTavern…", 1.8) was shown. */
+/** Whether full SillyTavern's first-visit banner ("Changes here save to your SillyTavern…") was shown. */
 interface FullSillyTavernBannerFlag {
     val seen: Flow<Boolean>
 
