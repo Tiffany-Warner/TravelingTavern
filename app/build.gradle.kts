@@ -97,6 +97,15 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        // Annotations on constructor properties (Hilt's @ApplicationContext) go to both the
+        // parameter and the property, the default in a future Kotlin; this stops the "applied to
+        // the value parameter only" warning.
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
+    }
+}
+
 /** Copies the submodule's session-lease.js into generated assets, served as `web/session-lease.js`. */
 abstract class CopySessionLeaseTask : DefaultTask() {
     @get:InputFile
