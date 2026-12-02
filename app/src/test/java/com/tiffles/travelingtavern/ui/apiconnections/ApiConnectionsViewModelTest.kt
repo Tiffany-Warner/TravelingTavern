@@ -124,7 +124,7 @@ class ApiConnectionsViewModelTest {
     }
 
     @Test
-    fun `the form per API and source - key, address, model kind, Set up in Advanced`() = runTest(dispatcher) {
+    fun `the form per API and source - key, address, model kind, Set up in full SillyTavern`() = runTest(dispatcher) {
         val vm = viewModel()
 
         vm.selectChoice("openrouter")

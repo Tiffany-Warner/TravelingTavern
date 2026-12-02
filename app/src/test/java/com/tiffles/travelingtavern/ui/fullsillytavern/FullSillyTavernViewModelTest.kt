@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.ui.fullsillytavern
 
-import com.tiffles.travelingtavern.data.settings.AdvancedBannerFlag
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -14,11 +14,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The first-visit banner on Advanced (1.8). */
+/** The first-visit banner on full SillyTavern (1.8). */
 @OptIn(ExperimentalCoroutinesApi::class)
-class AdvancedViewModelTest {
+class FullSillyTavernViewModelTest {
 
-    private class FakeBannerFlag(seen: Boolean) : AdvancedBannerFlag {
+    private class FakeBannerFlag(seen: Boolean) : FullSillyTavernBannerFlag {
         val state = MutableStateFlow(seen)
         override val seen: Flow<Boolean> = state
 
@@ -41,7 +41,7 @@ class AdvancedViewModelTest {
     fun `the first visit shows the banner and remembers it was seen`() {
         val flag = FakeBannerFlag(seen = false)
 
-        val viewModel = AdvancedViewModel(flag)
+        val viewModel = FullSillyTavernViewModel(flag)
 
         assertTrue(viewModel.uiState.value.showBanner)
         assertTrue(flag.state.value)
@@ -50,7 +50,7 @@ class AdvancedViewModelTest {
     @Test
     fun `the banner stays for the whole first visit even though it's marked seen`() {
         val flag = FakeBannerFlag(seen = false)
-        val viewModel = AdvancedViewModel(flag)
+        val viewModel = FullSillyTavernViewModel(flag)
 
         flag.state.value = true
 
@@ -59,14 +59,14 @@ class AdvancedViewModelTest {
 
     @Test
     fun `later visits show no banner`() {
-        val viewModel = AdvancedViewModel(FakeBannerFlag(seen = true))
+        val viewModel = FullSillyTavernViewModel(FakeBannerFlag(seen = true))
 
         assertFalse(viewModel.uiState.value.showBanner)
     }
 
     @Test
     fun `dismissing hides the banner`() {
-        val viewModel = AdvancedViewModel(FakeBannerFlag(seen = false))
+        val viewModel = FullSillyTavernViewModel(FakeBannerFlag(seen = false))
 
         viewModel.dismissBanner()
 

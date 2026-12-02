@@ -42,8 +42,8 @@ import com.tiffles.travelingtavern.ui.components.PageStateOverlay
  * attached for as long as the Activity lives, so the JS bridge keeps running while the
  * native tabs cover it. It is never destroyed or reloaded here.
  *
- * [cleanMode]: the clean theme, off only on Advanced (1.8). Only while [revealed] (Chat and
- * Advanced) does it show loading/error overlays, follow the
+ * [cleanMode]: the clean theme, off only on full SillyTavern (1.8). Only while [revealed] (Chat and
+ * full SillyTavern) does it show loading/error overlays, follow the
  * keyboard, take focus and appear to accessibility services. Screens drawn over it must be
  * opaque and consume touches.
  */

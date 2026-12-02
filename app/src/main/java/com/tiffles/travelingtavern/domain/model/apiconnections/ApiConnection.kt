@@ -43,7 +43,7 @@ enum class ApiStatus { Connected, NotChecked, NotConnected }
 
 /**
  * One of SillyTavern's APIs. [form]: which of the app's forms it gets, null for "Set up {name}
- * in Advanced".
+ * in full SillyTavern".
  */
 data class ApiChoice(val id: String, val name: String, val form: ApiForm?) {
     val setUp: Boolean get() = form != null

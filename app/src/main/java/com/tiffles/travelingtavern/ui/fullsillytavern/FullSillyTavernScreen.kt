@@ -33,19 +33,19 @@ import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * Advanced (1.8): SillyTavern's full UI, unstyled. Only the top bar (and on the first visit, a
+ * Full SillyTavern (1.8): SillyTavern's full UI, unstyled. Only the top bar (and on the first visit, a
  * banner) is drawn here; below it the app shell reveals the shared WebView with clean mode off.
  * Back (the arrow or the system gesture) always leaves, also while the parked scrim covers the
  * app, which hands Back to the app (no lockout).
  */
 @Composable
-fun AdvancedScreen(
+fun FullSillyTavernScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: AdvancedViewModel = hiltViewModel()
+    viewModel: FullSillyTavernViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    AdvancedContent(
+    FullSillyTavernContent(
         uiState = uiState,
         onBack = onBack,
         onDismissBanner = viewModel::dismissBanner,
@@ -55,16 +55,16 @@ fun AdvancedScreen(
 
 /** Stateless: an opaque top bar and the optional banner; everything below them is see-through. */
 @Composable
-fun AdvancedContent(
-    uiState: AdvancedUiState,
+fun FullSillyTavernContent(
+    uiState: FullSillyTavernUiState,
     onBack: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        AdvancedTopBar(onBack = onBack)
+        FullSillyTavernTopBar(onBack = onBack)
         if (uiState.showBanner) {
-            AdvancedBanner(onDismiss = onDismissBanner, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            FullSillyTavernBanner(onDismiss = onDismissBanner, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }
@@ -72,21 +72,21 @@ fun AdvancedContent(
 /** The same height as Chat's top bar, so the page below it keeps its top edge. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdvancedTopBar(onBack: () -> Unit) {
+private fun FullSillyTavernTopBar(onBack: () -> Unit) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.advanced_back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.full_sillytavern_back))
             }
         },
-        title = { Text(stringResource(R.string.advanced_title)) }
+        title = { Text(stringResource(R.string.full_sillytavern_title)) }
     )
 }
 
-/** Shown on the first visit only; it covers the top of the page until dismissed or Advanced is left. */
+/** Shown on the first visit only; it covers the top of the page until dismissed or full SillyTavern is left. */
 @Composable
-private fun AdvancedBanner(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun FullSillyTavernBanner(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
@@ -99,12 +99,12 @@ private fun AdvancedBanner(onDismiss: () -> Unit, modifier: Modifier = Modifier)
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.advanced_banner),
+                text = stringResource(R.string.full_sillytavern_banner),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp)
             )
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.advanced_banner_dismiss))
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.full_sillytavern_banner_dismiss))
             }
         }
     }
@@ -113,16 +113,16 @@ private fun AdvancedBanner(onDismiss: () -> Unit, modifier: Modifier = Modifier)
 @Preview(name = "First visit", showBackground = true)
 @Preview(name = "First visit · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun AdvancedFirstVisitPreview() {
+private fun FullSillyTavernFirstVisitPreview() {
     TravelingTavernTheme {
-        AdvancedContent(uiState = AdvancedUiState(showBanner = true), onBack = {}, onDismissBanner = {})
+        FullSillyTavernContent(uiState = FullSillyTavernUiState(showBanner = true), onBack = {}, onDismissBanner = {})
     }
 }
 
 @Preview(name = "Later visits", showBackground = true)
 @Composable
-private fun AdvancedPreview() {
+private fun FullSillyTavernPreview() {
     TravelingTavernTheme {
-        AdvancedContent(uiState = AdvancedUiState(), onBack = {}, onDismissBanner = {})
+        FullSillyTavernContent(uiState = FullSillyTavernUiState(), onBack = {}, onDismissBanner = {})
     }
 }

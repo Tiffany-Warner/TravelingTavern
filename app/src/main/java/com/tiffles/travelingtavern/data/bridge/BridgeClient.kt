@@ -305,7 +305,7 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)), CommandOrigin.App)
 
     /**
-     * Turns the clean theme on or off (Advanced, 1.8). Remembered, so it is re-applied after
+     * Turns the clean theme on or off (full SillyTavern, 1.8). Remembered, so it is re-applied after
      * every page reload.
      */
     suspend fun setCleanMode(enabled: Boolean) = withContext(Dispatchers.Main) {

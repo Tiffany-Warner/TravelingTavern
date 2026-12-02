@@ -29,10 +29,10 @@
     <string name="webview_error_outdated">Your Android System WebView is too old. Update it in the Play Store.</string>
     <string name="webview_retry">Retry</string>
     <string name="webview_server_settings">Server settings</string>
-    <string name="advanced_title">Full SillyTavern</string>
-    <string name="advanced_back">Back</string>
-    <string name="advanced_banner">Changes here save to your SillyTavern, same as on desktop</string>
-    <string name="advanced_banner_dismiss">Dismiss</string>
+    <string name="full_sillytavern_title">Full SillyTavern</string>
+    <string name="full_sillytavern_back">Back</string>
+    <string name="full_sillytavern_banner">Changes here save to your SillyTavern, same as on desktop</string>
+    <string name="full_sillytavern_banner_dismiss">Dismiss</string>
 
     <string name="settings_group_you">You</string>
     <string name="settings_group_connection">Connection</string>

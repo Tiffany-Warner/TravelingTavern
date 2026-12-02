@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.ui.fullsillytavern
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.data.settings.AdvancedBannerFlag
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,20 +13,20 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** [showBanner]: the first-visit banner ("Changes here save to your SillyTavern…"). */
-data class AdvancedUiState(val showBanner: Boolean = false)
+data class FullSillyTavernUiState(val showBanner: Boolean = false)
 
 /**
- * Advanced (1.8). Clean mode isn't switched here: the app shell turns it off while Advanced is
+ * Full SillyTavern (1.8). Clean mode isn't switched here: the app shell turns it off while full SillyTavern is
  * the current destination ([com.tiffles.travelingtavern.ui.navigation.pageChromeFor]), so it
- * comes back on however Advanced is left, and is never off after a fresh start.
+ * comes back on however full SillyTavern is left, and is never off after a fresh start.
  */
 @HiltViewModel
-class AdvancedViewModel @Inject constructor(
-    private val bannerFlag: AdvancedBannerFlag
+class FullSillyTavernViewModel @Inject constructor(
+    private val bannerFlag: FullSillyTavernBannerFlag
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AdvancedUiState())
-    val uiState: StateFlow<AdvancedUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(FullSillyTavernUiState())
+    val uiState: StateFlow<FullSillyTavernUiState> = _uiState.asStateFlow()
 
     init {
         // Read once: marking it seen right away must not hide it during this first visit.

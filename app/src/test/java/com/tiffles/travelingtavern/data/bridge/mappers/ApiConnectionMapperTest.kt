@@ -99,7 +99,7 @@ class ApiConnectionMapperTest {
     }
 
     @Test
-    fun `an unknown key rule or model kind makes the option Set up in Advanced`() {
+    fun `an unknown key rule or model kind makes the option Set up in full SillyTavern`() {
         val sources = listOf(
             ApiSetupDto("a", "A", setUp = true, key = "sometimes", modelKind = "list"),
             ApiSetupDto("b", "B", setUp = true, key = "required", modelKind = "voice")

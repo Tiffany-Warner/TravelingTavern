@@ -14,9 +14,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Advanced's own chrome (1.8): the title, Back and the first-visit banner. The page itself is the shared WebView. */
+/** Full SillyTavern's own chrome (1.8): the title, Back and the first-visit banner. The page itself is the shared WebView. */
 @RunWith(AndroidJUnit4::class)
-class AdvancedContentTest {
+class FullSillyTavernContentTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -29,8 +29,8 @@ class AdvancedContentTest {
     private fun show(showBanner: Boolean) {
         composeRule.setContent {
             TravelingTavernTheme {
-                AdvancedContent(
-                    uiState = AdvancedUiState(showBanner = showBanner),
+                FullSillyTavernContent(
+                    uiState = FullSillyTavernUiState(showBanner = showBanner),
                     onBack = { backs++ },
                     onDismissBanner = { dismisses++ }
                 )
@@ -42,8 +42,8 @@ class AdvancedContentTest {
     fun showsTheTitleAndBackLeaves() {
         show(showBanner = false)
 
-        composeRule.onNodeWithText(string(R.string.advanced_title)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(string(R.string.advanced_back)).performClick()
+        composeRule.onNodeWithText(string(R.string.full_sillytavern_title)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.full_sillytavern_back)).performClick()
         assertEquals(1, backs)
     }
 
@@ -51,8 +51,8 @@ class AdvancedContentTest {
     fun firstVisitShowsTheBannerAndItCanBeDismissed() {
         show(showBanner = true)
 
-        composeRule.onNodeWithText(string(R.string.advanced_banner)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(string(R.string.advanced_banner_dismiss)).performClick()
+        composeRule.onNodeWithText(string(R.string.full_sillytavern_banner)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.full_sillytavern_banner_dismiss)).performClick()
         assertEquals(1, dismisses)
     }
 
@@ -60,6 +60,6 @@ class AdvancedContentTest {
     fun laterVisitsShowNoBanner() {
         show(showBanner = false)
 
-        composeRule.onNodeWithText(string(R.string.advanced_banner)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.full_sillytavern_banner)).assertDoesNotExist()
     }
 }

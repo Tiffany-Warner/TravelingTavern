@@ -43,7 +43,7 @@ class SettingsContentTest {
     private var apiConnections = 0
     private var server = 0
     private var protection = 0
-    private var advanced = 0
+    private var fullSillyTavern = 0
     private var licenses = 0
     private var source = 0
 
@@ -56,7 +56,7 @@ class SettingsContentTest {
                     onOpenApiConnections = { apiConnections++ },
                     onOpenServer = { server++ },
                     onOpenProtection = { protection++ },
-                    onOpenAdvanced = { advanced++ },
+                    onOpenFullSillyTavern = { fullSillyTavern++ },
                     onOpenLicenses = { licenses++ },
                     onOpenSource = { source++ }
                 )
@@ -185,7 +185,7 @@ class SettingsContentTest {
                     onOpenApiConnections = {},
                     onOpenServer = {},
                     onOpenProtection = {},
-                    onOpenAdvanced = {},
+                    onOpenFullSillyTavern = {},
                     onOpenLicenses = {},
                     onOpenSource = {}
                 )
@@ -198,12 +198,12 @@ class SettingsContentTest {
     }
 
     @Test
-    fun openFullSillyTavernOpensAdvanced() {
+    fun openFullSillyTavernOpensTheScreen() {
         show()
 
         composeRule.onNodeWithText(string(R.string.settings_open_full_detail)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_open_full)).performScrollTo().performClick()
-        assertEquals(1, advanced)
+        assertEquals(1, fullSillyTavern)
     }
 
     @Test
@@ -244,7 +244,7 @@ class SettingsContentTest {
                     onOpenApiConnections = { apiConnections++ },
                     onOpenServer = {},
                     onOpenProtection = {},
-                    onOpenAdvanced = {},
+                    onOpenFullSillyTavern = {},
                     onOpenLicenses = {},
                     onOpenSource = {}
                 )
