@@ -1,24 +1,30 @@
 # Current Feature
 
-Chore: final code sweep before 1.0.0 — `0.1.45` (branch `chore/final-code-sweep`) — **Completed**
+Chore: app icon refresh before 1.0.0 — `0.1.46` (branch `chore/app-icon`) — **Completed**
 
 ## Status
 
-**Completed (2026-12-02):** all four cleanups done, one commit each; checked on the emulator against the test install.
+**Completed (2026-12-02):** icon layers, brand SVG and the `AppLogo` border; checked on the emulator except the reply notification (on the 1.0.0 test list).
 
 ## Goal
 
-Four cleanups before 1.0.0, one commit each, with no behavior change. `versionCode` 73.
+A new launcher icon: the same tavern shape with the colors inverted (off-white `#FBF8F4` background, wine `#7A2435` tavern), rounded corners and about 6% bigger. `versionCode` 74.
 
-- **Comments without doc references:** every KDoc and code comment in `app/src` (Kotlin, `bridge.js`, `st-selectors.js`, `clean-theme.css`, XML) and `app/build.gradle.kts` says what the code does and why. Spec and phase numbers, requirement and decision ids, review and slice names, doc file names and decision dates go; SillyTavern versions, function names and source files the code mirrors stay (`coding-standards.md` → Quality)
-- **Timeouts as `Duration`:** every Long-millisecond timeout or delay constant and its `withTimeout` / `withTimeoutOrNull` / `delay` becomes a `kotlin.time.Duration` with the same value, without the `_MS` suffix. APIs that take only a Long get `.inWholeMilliseconds` at the call. Added to `coding-standards.md`
-- **Annotation target warning (KT-73255):** `-Xannotation-default-target=param-property` once in the app's Kotlin compiler options, so Hilt qualifiers such as `@ApplicationContext` on constructor properties stop warning
-- **WebView feature-check lint warnings:** each `WebViewCompat` feature call sits behind a `WebViewFeature.isFeatureSupported(...)` check lint can see, in the same function
+- New source design in `docs/brand/travelingtavern_logo_wine.svg` (1024 × 1024, `rx="224"` rounded square): the tavern is one outline path with the door as part of the outline (no even-odd), plus the knob circle at (580, 664), r 24
+- `ic_launcher_background.xml`: `#FBF8F4`
+- `ic_launcher_foreground.xml`: the two paths in `#7A2435`; `ic_launcher_monochrome.xml`: the same in `#FFFFFF` (also the reply notification's small icon). Same frame as before: 72dp of the 108dp canvas, 18dp inset; the farthest corner (~412 of 469 units) fits the 66dp safe zone
+- `AppLogo` (Connect screen) draws the launcher layers: in the light theme an off-white logo on the near-white background gets a 1dp `outlineVariant` border on its clip shape if it loses its edge
+- Mipmap XMLs unchanged
+
+## Checks
+
+On the emulator: home screen icon (circle mask) on a dark and a light wallpaper, themed icons on, the Connect screen logo in light and dark, the reply notification's small icon. Pixel 8: user.
 
 ## Known limits
 
+- Reply notification's small icon not seen on the emulator (needs a real reply); it uses the same drawable as the themed icon, which showed correctly
 - Not checked on the Pixel 8
 
 ## History
 
-- **Final code sweep (`0.1.45`):** comments in `app/src`, `clean-theme.css`, XML and `build.gradle.kts` say what the code does, without spec numbers, ids, review names or decision dates (SillyTavern, extension and library versions kept); every Long-millisecond timeout and delay is a `Duration` (same values; rule added to `coding-standards.md`); `-Xannotation-default-target=param-property` cleared the 20 annotation-target warnings; `BridgeInstaller.registerListener` checks `WEB_MESSAGE_LISTENER` inline, so lint's `RequiresFeature` is gone in debug and release. Checked on the emulator (test install, mock model): connect, open a chat, send one message (reply saved in that chat only), Delete and restart. Not verified: Pixel 8
+- **App icon refresh (`0.1.46`):** off-white `#FBF8F4` background and a wine `#7A2435` tavern (one outline path with rounded corners, about 6% bigger, same 72dp frame); themed icon and notification small icon use the same paths; `AppLogo` got a 1dp `outlineVariant` border so its edge shows in the light theme. Checked on the emulator: home screen (dark wallpaper), app drawer (light), themed icons, Connect logo light and dark. Not verified: the reply notification's small icon (1.0.0 list), Pixel 8

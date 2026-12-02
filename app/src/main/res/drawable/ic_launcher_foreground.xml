@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon foreground: the tavern with its door cut out and the knob. Source: docs/brand/travelingtavern_logo_wine.svg (1024 x 1024), drawn at 72dp of the
+<!-- Launcher icon foreground: the wine tavern outline (the door is part of the outline) and the door knob. Source: docs/brand/travelingtavern_logo_wine.svg (1024 x 1024), drawn at 72dp of the
      108dp adaptive-icon canvas (18dp inset), as in the source; fits the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -12,11 +12,10 @@
         android:translateX="18"
         android:translateY="18">
         <path
-            android:fillColor="#F6E7D2"
-            android:fillType="evenOdd"
-            android:pathData="M232,246 H792 V350 H712 V778 H312 V350 H232 Z M408,778 V506 A104,104 0 0,1 616,506 V778 Z" />
+            android:fillColor="#7A2435"
+            android:pathData="M244,226 H780 A28,28 0 0 1 808,254 V310 A28,28 0 0 1 780,338 H724 V770 A28,28 0 0 1 696,798 H648 A28,28 0 0 1 620,770 V520 A108,108 0 0 0 404,520 V770 A28,28 0 0 1 376,798 H328 A28,28 0 0 1 300,770 V338 H244 A28,28 0 0 1 216,310 V254 A28,28 0 0 1 244,226 Z" />
         <path
-            android:fillColor="#F6E7D2"
-            android:pathData="M574,630 A22,22 0 1,1 574,674 A22,22 0 1,1 574,630 Z" />
+            android:fillColor="#7A2435"
+            android:pathData="M580,640 A24,24 0 1,1 580,688 A24,24 0 1,1 580,640 Z" />
     </group>
 </vector>
