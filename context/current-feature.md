@@ -1,10 +1,10 @@
 # Current Feature
 
-Chore: final code sweep before 1.0.0 — `0.1.45` (branch `chore/final-code-sweep`) — **In progress**
+Chore: final code sweep before 1.0.0 — `0.1.45` (branch `chore/final-code-sweep`) — **Completed**
 
 ## Status
 
-**In progress (2026-12-02):** comments done; timeouts as `Duration` done; annotation target done; WebView feature checks done. Emulator smoke test next.
+**Completed (2026-12-02):** all four cleanups done, one commit each; checked on the emulator against the test install.
 
 ## Goal
 
@@ -17,4 +17,8 @@ Four cleanups before 1.0.0, one commit each, with no behavior change. `versionCo
 
 ## Known limits
 
+- Not checked on the Pixel 8
+
 ## History
+
+- **Final code sweep (`0.1.45`):** comments in `app/src`, `clean-theme.css`, XML and `build.gradle.kts` say what the code does, without spec numbers, ids, review names or decision dates (SillyTavern, extension and library versions kept); every Long-millisecond timeout and delay is a `Duration` (same values; rule added to `coding-standards.md`); `-Xannotation-default-target=param-property` cleared the 20 annotation-target warnings; `BridgeInstaller.registerListener` checks `WEB_MESSAGE_LISTENER` inline, so lint's `RequiresFeature` is gone in debug and release. Checked on the emulator (test install, mock model): connect, open a chat, send one message (reply saved in that chat only), Delete and restart. Not verified: Pixel 8
