@@ -107,6 +107,29 @@ class LeaseStateStoreTest {
     }
 
     @Test
+    fun `only writer needs the lease held, protection on and the desktop extension`() {
+        val withExtension = info(1).copy(extensionVersion = "0.2.0", extensionLeaseVersion = 1)
+        assertFalse(store.isOnlyWriter())
+
+        store.onLeaseState(state("holder"))
+        assertFalse(store.isOnlyWriter()) // no extension reported yet
+
+        store.onLeaseInfo(withExtension)
+        assertTrue(store.isOnlyWriter())
+
+        store.onContinueWithoutProtection()
+        assertFalse(store.isOnlyWriter())
+    }
+
+    @Test
+    fun `a parked page is never the only writer`() {
+        store.onLeaseInfo(info(1).copy(extensionVersion = "0.2.0", extensionLeaseVersion = 1))
+        store.onLeaseState(state("parked", reason = "lost"))
+
+        assertFalse(store.isOnlyWriter())
+    }
+
+    @Test
     fun `keeps the last leaseState and leaseInfo`() {
         val holder = state("holder")
         store.onLeaseState(holder)

@@ -148,8 +148,8 @@ A native Compose bar at the bottom of the Chat screen. SillyTavern's own input a
 
 When the app comes back to the foreground:
 
-- **Chat is showing:** re-read the open chat (`reloadChat()`), staying at the newest message. If a generation is running, wait until it ends, then re-read. No cover: the chat updates in place. If the reload fails, keep the chat as it is and log a warning (no message data)
-- **Chat isn't showing:** mark the page's open chat **stale**. The next time Chat opens that same chat, it is re-read before the cover lifts, instead of being shown as it is
+- **Chat is showing:** re-read the open chat (`reloadChat()`), staying at the newest message. If a generation is running, wait until it ends, then re-read. No cover: the chat updates in place. If the reload fails, keep the chat as it is and log a warning (no message data). *(Update `0.1.47`: skipped while SillyTavern's message editor is open and no other page can have written the chat (the page holds the lease, protection is on, the desktop extension reported), so the edit and its typed text stay; not re-run when the edit ends. Otherwise the re-read runs as before and closes the editor. The same applies to every `reloadChat`, including the one after a `stale` answer.)*
+- **Chat isn't showing:** mark the page's open chat **stale**. The next time Chat opens that same chat, it is re-read before the cover lifts, instead of being shown as it is (this re-read still closes an open editor)
 - **Always:** refresh the Chats list (`requestRecentChats`)
 - Rotation, and switching screens or tabs inside the app, are not a return
 

@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -104,8 +105,26 @@ class BridgeClientTest {
     }
 
     @Test
+    fun `reloadChat tells the page whether it may keep an open edit`() = runTest {
+        coEvery { gate.check(any()) } returns LeaseCheck.Allowed
+        every { gate.isOnlyWriter() } returnsMany listOf(true, false)
+
+        client.reloadChat()
+        client.reloadChat()
+
+        assertEquals(
+            listOf(
+                "window.__ttBridge && window.__ttBridge.reloadChat(true);",
+                "window.__ttBridge && window.__ttBridge.reloadChat(false);"
+            ),
+            scriptsRun()
+        )
+    }
+
+    @Test
     fun `commands the app sends by itself are checked as app-started`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Allowed
+        every { gate.isOnlyWriter() } returns false
 
         client.setAppState(true)
         client.reloadChat()

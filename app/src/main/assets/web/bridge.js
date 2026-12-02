@@ -1958,6 +1958,14 @@
         return new Promise(function (resolve) { whenNotGenerating(resolve); });
     }
 
+    /**
+     * Whether SillyTavern's message editor is open. A re-read clears the drawn chat and the
+     * editor with it, losing the typed text.
+     */
+    function isEditingMessage() {
+        return document.querySelector(C.editTextarea) !== null;
+    }
+
     /** Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it. */
     async function openChat(id, chatFile, reload) {
         let loaded = false;
@@ -2205,11 +2213,15 @@
             if (returning) syncAndSendPersonas(false);
         },
 
-        /** Re-reads the open chat from the server, after a running generation ends. */
-        reloadChat: function () {
+        /**
+         * Re-reads the open chat from the server, after a running generation ends. With
+         * [keepEdit] (the app knows no other page can have written the chat), skipped while a
+         * message is being edited, so the edit and its typed text stay.
+         */
+        reloadChat: function (keepEdit) {
             whenNotGenerating(function () {
                 const ctx = context();
-                if (!ctx) return;
+                if (!ctx || (keepEdit === true && isEditingMessage())) return;
                 Promise.resolve(ctx[S.context.reloadCurrentChat]()).catch(function (e) {
                     postError('reloadChat failed: ' + e);
                 });
