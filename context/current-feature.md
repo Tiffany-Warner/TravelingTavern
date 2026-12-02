@@ -1,10 +1,10 @@
 # Current Feature
 
-1.6d Lorebook pictures — `0.1.36` (branch `feature/lorebook-pictures`)
+1.6d Lorebook pictures — `0.1.36` (branch `feature/lorebook-pictures`, merged) — **Completed**
 
 ## Status
 
-**In progress: slices 1–8 committed (character pictures, photos, the lorebook detail Retry fix, the entry editor's re-read, Browse files, the crop step, framing a character's picture, one picture pattern), each checked on the emulator against the test install; slices 7 and 8 also passed on the Pixel 8 (user, 2026-12-01). Slice 9 (character pictures, below) built and checked on the emulator against the test install, not committed yet.** Then the user checks slice 9 on the Pixel 8 before the merge.
+**Completed (2026-12-01): slices 1–9 committed and merged into `dev`.** Each slice was checked on the emulator against the test install; slices 7, 8 and 9 also passed on the Pixel 8 (user, 2026-12-01).
 
 ## Goal
 
@@ -33,6 +33,7 @@ Spec: `context/specs/phase1-6d-lorebook-pictures-spec.md` (LP1–LP23; Decisions
 
 ## History
 
+- **1.6d Lorebook pictures (`0.1.36`, completed 2026-12-01):** an optional lorebook cover (a character's picture, framed, or a cropped photo) stored in the lorebook file's `extensions.travelingtavern`, shown on the grid and small on the detail screen; one shared Picture sheet and crop screen for lorebooks, personas and characters (2:3 at 512 × 768 for characters). Also fixed the lorebook detail and entry editor staying stuck after Use here. Gotchas: framed covers needed clipping; the crop dialog needed its own status bar icons. Known limit: deleting a lorebook outside the app leaves its photo (Later); EXIF-rotated photos and a reshaped character picture wait for the 1.0.0 end-to-end test
 - **Slice 9 (character pictures):** Create / Edit character go through the shared Picture sheet and a 2:3 crop screen; the framing travels with the picked picture (`pictureCrop`) to `CardCrop`, which cuts it out at 512 × 768 (the whole picture = the old center crop). Remove picture is gone; Create gets Use default picture after a pick (Q14). ⋮ → Picture removed from the lorebook detail; its picture is a "Change picture" button. Checked on the emulator, light and dark, card files checked pixel by pixel (spec → Device pass); TalkBack not heard live
 - **Slice 8 (one picture pattern):** one shared Picture sheet for lorebooks and personas; the lorebook detail screen shows its cover small at the top (tap → sheet), replacing Q3 (no banner); the persona editor has one Change picture button opening the sheet instead of two buttons (Q9). Strings renamed to shared `picture_*`. Checked on the emulator, light and dark (spec → Device pass); TalkBack on the detail picture not checked live
 - **Slice 7 (framing a character's picture):** Use a character's picture goes through the crop screen; only the framing is saved (`crop`, fractions, next to `avatar`), so the cover still follows the character. No or malformed framing keeps the automatic top crop; a reshaped picture clamps the framing. Gotcha: the framed cover needed clipping to its box. Checked on the emulator, light and dark (spec → Device pass); a real picture change is only unit-tested

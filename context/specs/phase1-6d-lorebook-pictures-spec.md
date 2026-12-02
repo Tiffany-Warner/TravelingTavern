@@ -213,3 +213,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 - Lorebook detail, dark: ⋮ shows only Delete lorebook. The picture's clickable node carries "Change picture" and the Button role (UI dump: merged from its children; the Compose test checks the merged node)
 - Use default picture (Q14), Create, light: not in the sheet before a pick; after a pick it's the third row; a tap closes the sheet, the placeholder and "Choose picture" return, and Back then leaves without the Discard dialog (nothing left to lose). Hidden in Edit by the screen's condition, not opened live
 - Not checked live: TalkBack's spoken output on the detail picture; Choose from photos for a character (same picker and crop step as Browse files); on the Pixel 8
+
+### Slice 9 on the Pixel 8 (2026-12-01, the user, debug build `de25342`)
+
+- Passed: TalkBack reads the lorebook detail picture as "Change picture, button"; Choose from photos works for a character; Use default picture doesn't show in Edit

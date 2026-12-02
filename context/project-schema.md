@@ -63,7 +63,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.6 Chats & Characters tabs — recent-chats list and portrait grid
 - [x] 1.6b Lorebooks tab — browse, create and delete lorebooks; view, add, edit and delete entries
 - [x] 1.6c Chats tab hide and delete — long press a chat to hide it (app only) or delete it in SillyTavern; ⋮ → Show hidden chats
-- [ ] 1.6d Lorebook pictures (`0.1.36`) — an optional cover per lorebook (also shown small on its detail screen): a character's picture or a photo; one shared Picture sheet and crop screen for lorebooks, personas and characters (2:3 for Create / Edit character), stored in the lorebook file's `extensions.travelingtavern` (`context/specs/phase1-6d-lorebook-pictures-spec.md`)
+- [x] 1.6d Lorebook pictures (`0.1.36`) — an optional cover per lorebook (also shown small on its detail screen): a character's picture or a photo; one shared Picture sheet and crop screen for lorebooks, personas and characters (2:3 for Create / Edit character), stored in the lorebook file's `extensions.travelingtavern` (`context/specs/phase1-6d-lorebook-pictures-spec.md`)
 - [x] 1.7b Voice input — on-device speech-to-text mic in the main chat. **Replaced (2026-11-19):** voice typing comes from the keyboard's own mic; 1.7 removes the in-app mic
 - [x] 1.7 Chat screen — story chat: message cards, tap for SillyTavern's message actions, native input bar; reload on resume, lifecycle events, deep link to a chat
 - [x] 1.8 Settings tab & Advanced — personas row (with 1.9), API connections row (with 1.11), server, full SillyTavern UI behind Advanced, open-source licenses. No Notify me row (returns with Phase 8) and no Appearance (Later).
