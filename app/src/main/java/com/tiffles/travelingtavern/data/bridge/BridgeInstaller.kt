@@ -38,7 +38,7 @@ class BridgeInstaller @Inject constructor(
     val isSupported: Boolean
         get() = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
 
-    /** Without document-start scripts the lease can't run before SillyTavern's first request (A2). */
+    /** Without document-start scripts the lease can't run before SillyTavern's first request. */
     val isDocumentStartSupported: Boolean
         get() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
 
@@ -47,7 +47,9 @@ class BridgeInstaller @Inject constructor(
      * effect on the next page load, so call it before loading the server.
      */
     fun registerListener(view: WebView, origin: String) {
-        if (!isSupported || origin == registeredOrigin) return
+        // Checked inline, not through isSupported, so lint's RequiresFeature sees it.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        if (origin == registeredOrigin) return
         if (registeredOrigin != null) WebViewCompat.removeWebMessageListener(view, LISTENER_NAME)
         try {
             WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(origin)) { _, message, _, isMainFrame, _ ->
@@ -66,7 +68,7 @@ class BridgeInstaller @Inject constructor(
      * Injects the bundled `session-lease.js` (APK assets, never the HTTP cache) at document
      * start of every page from [origin], replacing the rule for an earlier origin. Like the
      * listener, it applies from the next navigation, so call it before loading the server.
-     * The script itself skips frames and SillyTavern's login page (E11).
+     * The script itself skips frames and SillyTavern's login page.
      *
      * @return false when the lease couldn't be added: the page must not load as if it were protected.
      */

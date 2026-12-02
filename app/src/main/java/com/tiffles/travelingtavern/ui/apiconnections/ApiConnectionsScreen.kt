@@ -69,7 +69,7 @@ import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** API connections (1.11), opened from its Settings row. Full-screen: no bottom bar. */
+/** API connections, opened from its Settings row. Full-screen: no bottom bar. */
 @Composable
 fun ApiConnectionsScreen(
     onClose: () -> Unit,
@@ -241,7 +241,7 @@ private fun ContentDialogs(content: ApiConnectionsUiState.Content, actions: ApiC
     }
     val selected = content.connection.selectedProfile
     if (content.confirmDeleteProfile && selected != null) {
-        // Always asks first (spec): the same dialog as deleting a chat or a persona.
+        // Always asks first: the same dialog as deleting a chat or a persona.
         ConfirmDeleteDialog(
             title = stringResource(R.string.api_profile_delete_title, selected.name),
             warning = stringResource(R.string.api_profile_delete_warning),
@@ -420,10 +420,10 @@ private fun ConnectBar(content: ApiConnectionsUiState.Content, actions: ApiConne
                 Text(stringResource(R.string.api_connect))
             }
         }
-        // Test Message and the profile menu's New / Save wait for unsaved changes (decisions 14, 18).
+        // Test Message and the profile menu's New / Save wait until unsaved changes are connected.
         if (content.hasUnsavedChanges && (content.connection.connected || content.connection.profilesAvailable)) {
             Text(
-                // Connected: about Test Message; not connected: about the profile menu's New / Save (user, 2026-11-29).
+                // Connected: about Test Message; not connected: about the profile menu's New / Save.
                 text = stringResource(if (content.connection.connected) R.string.api_test_connect_first else R.string.api_use_connect_first),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

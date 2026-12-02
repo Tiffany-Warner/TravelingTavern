@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
 
-/** Installs, updates (A8) and uninstalls (1.8b S9) the desktop extension in SillyTavern through the page. */
+/** Installs, updates and uninstalls the desktop extension in SillyTavern through the page. */
 interface ExtensionRepository {
 
     /** Installs it for this SillyTavern user from its default branch; reloads the page on success. */

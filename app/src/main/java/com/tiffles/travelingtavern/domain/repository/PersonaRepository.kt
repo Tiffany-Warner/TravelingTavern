@@ -16,7 +16,7 @@ enum class PersonaFailure {
     /** SillyTavern reported an error, or didn't answer in time. */
     Failed,
 
-    /** A create got no answer in time: SillyTavern may still have saved it, so a retry could make a second one (review B2). */
+    /** A create got no answer in time: SillyTavern may still have saved it, so a retry could make a second one. */
     MaybeSaved
 }
 

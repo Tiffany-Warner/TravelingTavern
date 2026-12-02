@@ -10,7 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The one-time "Keep your devices from overwriting each other" dialog (A8). Dismissing it counts as Not now. */
+/** The one-time "Keep your devices from overwriting each other" dialog. Dismissing it counts as Not now. */
 @Composable
 fun ExtensionPromptDialog(onInstall: () -> Unit, onNotNow: () -> Unit) {
     AlertDialog(

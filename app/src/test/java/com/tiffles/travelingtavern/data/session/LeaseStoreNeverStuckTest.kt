@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The store's off state and the app's own ways out (A3: never stuck; D45, D47). */
+/** The store's off state and the app's own ways out (never stuck). */
 class LeaseStoreNeverStuckTest {
 
     private val store = LeaseStateStore(appLeaseVersion = 1)

@@ -15,8 +15,7 @@ data class OpenSourceNotice(
 )
 
 /**
- * The hand-maintained list of third-party notices (1.8 spec: "a simple hand-maintained list").
- * Update it when a runtime dependency or bundled file is added. Every runtime library is Apache
+ * The hand-maintained list of third-party notices. Update it when a runtime dependency or bundled file is added. Every runtime library is Apache
  * 2.0 by its POM (checked 2026-11-29), so they share one entry, except what libraries copy into
  * their own jars: protobuf-lite inside DataStore and Tink (BSD-3-Clause) and the Public Suffix
  * List inside OkHttp (MPL 2.0). Check the jars too, not only the POMs. Library and license names

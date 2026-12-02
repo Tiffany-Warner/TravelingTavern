@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Which commands go through the lease pre-check (A4) and what a refusal does. */
+/** Which commands go through the lease pre-check and what a refusal does. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BridgeClientTest {
 

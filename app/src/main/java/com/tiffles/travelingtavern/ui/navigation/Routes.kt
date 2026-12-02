@@ -25,16 +25,16 @@ object Routes {
         const val FULL_SILLYTAVERN = "full-sillytavern"
         const val LICENSES = "licenses"
 
-        /** API connections (1.11), from its Settings row. */
+        /** API connections, from its Settings row. */
         const val API_CONNECTIONS = "api-connections"
 
-        /** API connections' model list (1.11), from its Model row. */
+        /** API connections' model list, from its Model row. */
         const val API_MODELS = "api-connections/models"
 
-        /** The Overwrite protection page (1.8b), from its Settings row. */
+        /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
-        /** Create a character (1.10), from the + on Characters. */
+        /** Create a character, from the + on Characters. */
         const val CREATE_CHARACTER = "character/new"
 
         /**
@@ -58,7 +58,7 @@ object Routes {
             const val ARG_CHAT_FILE = "chatFile"
             const val ROUTE = "chat/{$ARG_CHARACTER_ID}?$ARG_CHAT_FILE={$ARG_CHAT_FILE}"
 
-            /** For Phase 8's notification tap: `travelingtavern://chat/<id>?chatFile=<file>`. */
+            /** For a future notification tap: `travelingtavern://chat/<id>?chatFile=<file>`. */
             const val DEEP_LINK = "travelingtavern://chat/{$ARG_CHARACTER_ID}?$ARG_CHAT_FILE={$ARG_CHAT_FILE}"
 
             /**

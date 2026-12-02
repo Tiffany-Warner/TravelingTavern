@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -24,15 +25,15 @@ import kotlin.coroutines.resume
  * The only way Kotlin calls into the SillyTavern page. Calls made before the bridge is
  * loaded do nothing; watch [BridgeRepository.isReady] when timing matters.
  *
- * Every command goes through the lease pre-check ([LeaseGate], A4) and returns whether it was
+ * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor is [interruptReply] (A6), nor [setExtensionReported] (a page flag).
+ * nor is [interruptReply] (the background reply's Stop), nor [setExtensionReported] (a page flag).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
- * (D25). An app-started command is checked the same way, but never shows the loading bar or the
+ * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message.
  */
 @Singleton
@@ -139,17 +140,17 @@ class BridgeClient @Inject constructor(
     suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
 
     /**
-     * Connect on the "Not connected to a model" banner (A7, D2): the page presses SillyTavern's
-     * connect button for the selected API (as the lease does after a takeover, E10) and answers with
+     * Connect on the "Not connected to a model" banner: the page presses SillyTavern's
+     * connect button for the selected API (as the lease does after a takeover) and answers with
      * `connectResult` tagged [requestId] once connected, or after its 10 s wait.
      */
     suspend fun connectModel(requestId: String) = run(BridgeScript.call("connectModel", JsonPrimitive(requestId)))
 
     /**
-     * The interrupt's Stop (A6), with the app in the background: arms the page's save watch, then
-     * stops the reply; `chatSaved` follows once SillyTavern's save has completed. Not gated (D30):
+     * The interrupt's Stop, with the app in the background: arms the page's save watch, then
+     * stops the reply; `chatSaved` follows once SillyTavern's save has completed. Not gated:
      * the interrupt must fit its time budget, and the chat save SillyTavern sends after the stop is
-     * still checked by the page's own lease (E6).
+     * still checked by the page's own lease.
      */
     suspend fun interruptReply() = runUnchecked(BridgeScript.call("interruptReply"))
 
@@ -188,17 +189,17 @@ class BridgeClient @Inject constructor(
     }
 
     /**
-     * Installs the desktop extension (A8): the page POSTs [body] to SillyTavern's install endpoint
+     * Installs the desktop extension: the page POSTs [body] to SillyTavern's install endpoint
      * with its own request headers; answered by `extensionResult` tagged [requestId].
      */
     suspend fun installExtension(requestId: String, body: JsonObject) =
         run(BridgeScript.call("installExtension", JsonPrimitive(requestId), body))
 
-    /** Updates the desktop extension (A8), like [installExtension]. */
+    /** Updates the desktop extension, like [installExtension]. */
     suspend fun updateExtension(requestId: String, body: JsonObject) =
         run(BridgeScript.call("updateExtension", JsonPrimitive(requestId), body))
 
-    /** Uninstalls the desktop extension (1.8b S9) with SillyTavern's delete endpoint, like [installExtension]. */
+    /** Uninstalls the desktop extension with SillyTavern's delete endpoint, like [installExtension]. */
     suspend fun uninstallExtension(requestId: String, body: JsonObject) =
         run(BridgeScript.call("uninstallExtension", JsonPrimitive(requestId), body))
 
@@ -241,55 +242,55 @@ class BridgeClient @Inject constructor(
     suspend fun requestPersonas(refreshPictures: Boolean) =
         run(BridgeScript.call("requestPersonas", JsonPrimitive(refreshPictures)), CommandOrigin.App)
 
-    /** Asks for a fresh `apiConnection` message (1.11). App-started (API connections' refresh on opening). */
+    /** Asks for a fresh `apiConnection` message. App-started (API connections' refresh on opening). */
     suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)
 
     /**
-     * Connect on API connections (1.11): the page writes the key, address and model, then runs
+     * Connect on API connections: the page writes the key, address and model, then runs
      * SillyTavern's connect, answering `apiConnectResult` tagged [requestId]. The key travels only
      * inside this script (JSON-encoded); it is never logged.
      */
     suspend fun connectApi(requestId: String, input: ApiConnectInput) =
         run(BridgeScript.call("connectApi", JsonPrimitive(requestId), input.toJson()))
 
-    /** The selected setup's model list (1.11); answers `apiModels` tagged [requestId]. A read: app-started. */
+    /** The selected setup's model list; answers `apiModels` tagged [requestId]. A read: app-started. */
     suspend fun requestApiModels(requestId: String) =
         run(BridgeScript.call("requestApiModels", JsonPrimitive(requestId)), CommandOrigin.App)
 
-    /** Picks model [value], exactly one of the listed ones (1.11); answers `apiResult` tagged [requestId]. */
+    /** Picks model [value], exactly one of the listed ones; answers `apiResult` tagged [requestId]. */
     suspend fun setModel(requestId: String, value: String) =
         run(BridgeScript.call("setModel", JsonPrimitive(requestId), JsonPrimitive(value)))
 
     /**
-     * Test Message (1.11): one short generation, only ever from the user's tap; answers `apiResult`
+     * Test Message: one short generation, only ever from the user's tap; answers `apiResult`
      * tagged [requestId] (ok when the model answered). The answer's text never leaves the page.
      */
     suspend fun testMessage(requestId: String) = run(BridgeScript.call("testMessage", JsonPrimitive(requestId)))
 
-    /** Selects profile [id], or none when null (1.11); answers `apiResult` tagged [requestId]. */
+    /** Selects profile [id], or none when null; answers `apiResult` tagged [requestId]. */
     suspend fun selectProfile(requestId: String, id: String?) =
         run(BridgeScript.call("selectProfile", JsonPrimitive(requestId), id?.let(::JsonPrimitive) ?: JsonNull))
 
-    /** Creates profile [name] from the current settings (1.11); answers `apiResult`. */
+    /** Creates profile [name] from the current settings; answers `apiResult`. */
     suspend fun createProfile(requestId: String, name: String) =
         run(BridgeScript.call("createProfile", JsonPrimitive(requestId), JsonPrimitive(name)))
 
-    /** Overwrites the selected profile with the current settings (1.11); answers `apiResult`. */
+    /** Overwrites the selected profile with the current settings; answers `apiResult`. */
     suspend fun updateProfile(requestId: String) = run(BridgeScript.call("updateProfile", JsonPrimitive(requestId)))
 
-    /** Renames profile [id] to [name] (1.11); answers `apiResult`. */
+    /** Renames profile [id] to [name]; answers `apiResult`. */
     suspend fun renameProfile(requestId: String, id: String, name: String) =
         run(BridgeScript.call("renameProfile", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(name)))
 
-    /** Deletes profile [id], the selected one, after the app's confirm (1.11); answers `apiResult`. */
+    /** Deletes profile [id], the selected one, after the app's confirm; answers `apiResult`. */
     suspend fun deleteProfile(requestId: String, id: String) =
         run(BridgeScript.call("deleteProfile", JsonPrimitive(requestId), JsonPrimitive(id)))
 
-    /** SillyTavern's suggested name for a new profile (1.11), in `apiResult.name`. A read: app-started. */
+    /** SillyTavern's suggested name for a new profile, in `apiResult.name`. A read: app-started. */
     suspend fun requestProfileName(requestId: String) =
         run(BridgeScript.call("requestProfileName", JsonPrimitive(requestId)), CommandOrigin.App)
 
-    /** SillyTavern's Auto-connect setting (1.11); answers `apiResult` tagged [requestId]. */
+    /** SillyTavern's Auto-connect setting; answers `apiResult` tagged [requestId]. */
     suspend fun setAutoConnect(requestId: String, enabled: Boolean) =
         run(BridgeScript.call("setAutoConnect", JsonPrimitive(requestId), JsonPrimitive(enabled)))
 
@@ -319,7 +320,7 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)), CommandOrigin.App)
 
     /**
-     * Turns the clean theme on or off (full SillyTavern, 1.8). Remembered, so it is re-applied after
+     * Turns the clean theme on or off (off for full SillyTavern). Remembered, so it is re-applied after
      * every page reload.
      */
     suspend fun setCleanMode(enabled: Boolean) = withContext(Dispatchers.Main) {
@@ -328,7 +329,7 @@ class BridgeClient @Inject constructor(
     }
 
     /**
-     * Use here (A3): the page claims the lease and reloads. Never gated by the lease check:
+     * Use here: the page claims the lease and reloads. Never gated by the lease check:
      * it is how a parked page stops being parked.
      */
     suspend fun useHere() = withContext(Dispatchers.Main) {
@@ -337,22 +338,22 @@ class BridgeClient @Inject constructor(
 
     /**
      * The app is back in the foreground, or the pre-check found the lease changed: the page
-     * confirms its pair and parks if it lost the lease (E11). Never gated.
+     * confirms its pair and parks if it lost the lease. Never gated.
      */
     suspend fun onForeground() = withContext(Dispatchers.Main) {
         holder.webView.evaluateJavascript(BridgeScript.leaseCall("onForeground"), null)
     }
 
     /**
-     * The page's ways out of a parked state (E11, A3): `takeOverAnyway`, `turnOffProtection`,
+     * The page's ways out of a parked state: `takeOverAnyway`, `turnOffProtection`,
      * `turnProtectionOn` or `refresh`. Never gated (like [useHere]); the caller has shown the
      * warning where one is needed. Returns the page's answer: true only when the script's value
      * is `true` (the page reloads), false when it answered anything else, null when it didn't
-     * answer within [LEASE_ANSWER_MS] (e.g. a hung page).
+     * answer within [LEASE_ANSWER] (e.g. a hung page).
      */
     suspend fun leaseAction(function: String): Boolean? = withContext(Dispatchers.Main) {
         val script = BridgeScript.leaseCall(function)
-        withTimeoutOrNull(LEASE_ANSWER_MS) {
+        withTimeoutOrNull(LEASE_ANSWER) {
             suspendCancellableCoroutine { cont ->
                 holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value == "true") }
             }
@@ -375,15 +376,15 @@ class BridgeClient @Inject constructor(
             }
         }
 
-    /** DOM/CSS-only commands (A4 exempt): no lease check. Always true. */
+    /** DOM/CSS-only commands, exempt from the lease check. Always true. */
     private suspend fun runUnchecked(script: String): Boolean = withContext(Dispatchers.Main) {
         holder.webView.evaluateJavascript(script, null)
         true
     }
 
     private companion object {
-        /** How long a lease action waits for the page's answer before the caller falls back (A3). */
-        const val LEASE_ANSWER_MS = 2_000L
+        /** How long a lease action waits for the page's answer before the caller falls back. */
+        val LEASE_ANSWER = 2.seconds
     }
 }
 
@@ -464,7 +465,7 @@ data class CharacterChangesInput(
 }
 
 /**
- * What Connect sends (1.11). Blank [key], [url] and [model] are left out, so SillyTavern keeps
+ * What Connect on API connections sends. Blank [key], [url] and [model] are left out, so SillyTavern keeps
  * what it has (a blank key would delete the saved one). [toString] never shows the key.
  */
 class ApiConnectInput(

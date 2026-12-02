@@ -280,7 +280,7 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.chat_connecting)).assertIsNotEnabled()
     }
 
-    // -- A reply that couldn't start (A7)
+    // -- A reply that couldn't start
 
     private val snackbars = SnackbarHostState()
     private var snackbarResult: SnackbarResult? = null
@@ -315,7 +315,7 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertDoesNotExist()
     }
 
-    // -- Not connected to a model (N3)
+    // -- Not connected to a model
 
     @Test
     fun notConnectedSnackbarOffersApiConnections() {

@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Colors Material 3's color scheme has no role for. [statusOk]: a status that is fine (a Settings
- * row's green check); only for status, never decoration (ui-guidelines.md → Color).
+ * row's green check); only for status, never decoration.
  */
 @Immutable
 data class ExtendedColors(val statusOk: Color)

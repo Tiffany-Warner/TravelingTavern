@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.onSubscription
 /**
  * Subscribes to the page's messages, then calls [send] (so a fast answer can't slip past), and
  * returns the first message matching [match]. Returns null at once when [send] reports the
- * command was refused by the lease pre-check (A4), instead of waiting for an answer that can't
+ * command was refused by the lease pre-check, instead of waiting for an answer that can't
  * come. Callers bound the wait themselves (`withTimeoutOrNull`).
  */
 internal suspend fun SharedFlow<BridgeMessage>.sendAndAwait(

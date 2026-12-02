@@ -1,6 +1,6 @@
 // Every SillyTavern / EchoText DOM selector and global name lives here, and
 // nowhere else, so a SillyTavern update is a one-file fix.
-// Verified against SillyTavern 1.19.0 (see context/current-feature.md, Phase 1.4 notes).
+// Verified against SillyTavern 1.19.0.
 (function () {
     'use strict';
     if (window.__ttSelectors) return;
@@ -158,20 +158,20 @@
         /**
          * (characterId = index in characters, as a string; fileName without `.jsonl`). Deletes
          * the file and repoints the character's current chat, but leaves the open page alone;
-         * returns nothing either way (success = CHAT_DELETED). See the 1.6c spec's Notes.
+         * returns nothing either way (success = CHAT_DELETED). Verified in 1.19.0's script.js.
          */
         deleteCharacterChatByName: 'deleteCharacterChatByName',
         /**
          * () → true once the page has no chat open: waits for a running save, clears the chat
          * and its metadata, unselects the character and emits CHAT_CHANGED with no chat. Returns
-         * false (and toasts) while a reply generates. Writes nothing. See the 1.6c spec's Notes.
+         * false (and toasts) while a reply generates. Writes nothing. Verified in 1.19.1's script.js.
          */
         closeCurrentChat: 'closeCurrentChat',
         /**
          * (avatar, { deleteChats }) → true once the server deleted the card (and with deleteChats its
          * whole chat folder): closes the page's chat, emits CHAT_DELETED per chat and
          * CHARACTER_DELETED, then re-reads the character list. In the "temporary chat" state it
-         * shows a confirm popup first, so close the chat before calling it. See the 1.10c spec's Notes.
+         * shows a confirm popup first, so close the chat before calling it. Verified in 1.19.1.
          */
         deleteCharacter: 'deleteCharacter',
         /** deleteCharacter's options object. */
@@ -192,7 +192,7 @@
         /** jQuery global: SillyTavern's handlers are jQuery ones, reached with trigger('click'). */
         jQuery: 'jQuery',
 
-        /** The story chat (1.7). Verified against 1.19.0 (see the 1.7 spec's Notes). */
+        /** The story chat. Verified against 1.19.0. */
         chatScreen: Object.freeze({
             message: '.mes',
             messageIdAttr: 'mesid',
@@ -259,8 +259,7 @@
              * branch; no `global`: needs admin), `409` when the folder exists. Update body
              * `{ extensionName }`, answer field `isUpToDate` (the state before its pull), `404`
              * when not in the user's folder. Delete body `{ extensionName }` (no `global`: needs
-             * admin, else `403`), `404` when not in the user's folder, `200` with a text body
-             * (1.8b S9).
+             * admin, else `403`), `404` when not in the user's folder, `200` with a text body.
              */
             extensionInstall: '/api/extensions/install',
             extensionUpdate: '/api/extensions/update',
@@ -291,8 +290,7 @@
 
         /**
          * World Info (lorebooks). Most of it isn't on getContext(), so the bridge imports
-         * SillyTavern's own module — the same instance its UI uses. Verified against 1.19.0
-         * (see the 1.6b spec's Notes).
+         * SillyTavern's own module — the same instance its UI uses. Verified against 1.19.0.
          */
         worldInfo: Object.freeze({
             modulePath: '/scripts/world-info.js',
@@ -355,9 +353,9 @@
         }),
 
         /**
-         * Personas (1.9). Verified against 1.19.0 source (see the 1.9 spec's Notes). Data is
-         * in powerUser.context; `user_avatar` isn't on getContext(), so the bridge imports
-         * SillyTavern's own personas module (a live binding: read it each time).
+         * Personas. Verified against 1.19.0 source. Data is in powerUser.context; `user_avatar`
+         * isn't on getContext(), so the bridge imports SillyTavern's own personas module (a live
+         * binding: read it each time).
          */
         personas: Object.freeze({
             modulePath: '/scripts/personas.js',
@@ -372,7 +370,10 @@
             /** powerUserSettings fields. */
             descriptions: 'persona_descriptions',
             defaultPersona: 'default_persona',
-            /** true: SillyTavern locks every picked persona to the open chat (see Notes). */
+            /**
+             * true: SillyTavern locks every picked persona to the open chat (`setUserAvatar` checks
+             * it before its first await).
+             */
             autoLock: 'persona_auto_lock',
             descriptor: Object.freeze({ description: 'description', title: 'title' }),
             /**
@@ -398,10 +399,10 @@
         }),
 
         /**
-         * Create a character (1.10): SillyTavern's own `/char-create` callback, called directly
+         * Create a character: SillyTavern's own `/char-create` callback, called directly
          * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes
          * stay as typed. Verified against 1.19.1 source (`createCharacterCallback` in
-         * `slash-commands.js`); see the 1.10 spec's Notes. Returns the new avatar key, or '' on failure.
+         * `slash-commands.js`). Returns the new avatar key, or '' on failure.
          */
         characterCreate: Object.freeze({
             parser: 'SlashCommandParser',
@@ -425,7 +426,7 @@
          * (`/api/characters/merge-attributes`), then uploads the picture, re-reads the card and
          * emits CHARACTER_EDITED. Returns the avatar key, or '' on failure. `char` finds the open
          * character by name or key first, then any character by key. Verified on 1.19.1 (source and
-         * the live test install); see `phase1-10b-edit-character-spec.md` → Notes.
+         * a live page).
          */
         characterUpdate: Object.freeze({
             parser: 'SlashCommandParser',
@@ -448,11 +449,11 @@
         }),
 
         /**
-         * The model connection (A7 Connect). The same buttons SillyTavern's auto-connect presses
+         * The model connection (the banner's Connect). The same buttons SillyTavern's auto-connect presses
          * (`RossAscends-mods.js` `RA_autoconnect`), by `main_api`; other APIs (e.g. `koboldhorde`)
          * have none. Each carries the `disabled` class while an attempt runs (`startStatusLoading()`
-         * to `stopStatusLoading()`). Verified in 1.19.1's source (extension spec E15) and in the live
-         * page (session lease app spec, Notes slice 8).
+         * to `stopStatusLoading()`). Verified in 1.19.1's source and in a live
+         * page.
          */
         model: Object.freeze({
             /** getContext() members. */
@@ -472,8 +473,7 @@
         }),
 
         /**
-         * API connections (1.11). Verified against 1.19.1's source and the live test install (see the
-         * 1.11 spec's Notes, "Live page"). SillyTavern's own maps: `onConnectButtonClick`'s key per
+         * API connections. Verified against 1.19.1's source and a live page. SillyTavern's own maps: `onConnectButtonClick`'s key per
          * source (`openai.js`), the Text Completion connect button's key list and `SERVER_INPUTS`
          * (`textgen-settings.js`), `getModelOptions`' model control per source or type
          * (`slash-commands.js`). Keys are SECRET_KEYS member names (`secrets.js`), resolved at runtime.
@@ -580,12 +580,12 @@
              * `api-url` (args `api` = a Text Completion type or `custom`, `connect: 'false'`, `quiet`;
              * returns '' when it refused), `model` (args `quiet`; value = an option value; returns the
              * selected value; falls back to a text, then a fuzzy match, so the bridge checks for an exact
-             * value first). Verified in 1.19.1 (`slash-commands.js`), `model` also live (1.11 Notes).
+             * value first). Verified in 1.19.1 (`slash-commands.js`), `model` also in a live page.
              */
             commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url', model: 'model' }),
             /**
              * getContext(): SillyTavern's raw generation ({ prompt, responseLength }) for both Chat and
-             * Text Completion; resolves to the reply text or throws. Test Message uses it (1.11).
+             * Text Completion; resolves to the reply text or throws. Test Message uses it.
              */
             generateRaw: 'generateRaw',
             /** getContext(): name → { selected (main_api), source?, type?, button? } (`setupConnectAPIMap`). */

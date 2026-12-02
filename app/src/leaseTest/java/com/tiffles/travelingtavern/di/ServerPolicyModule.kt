@@ -8,7 +8,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
-/** The `leaseTest` build connects only to the test install set in `local.properties` (A9). */
+/** The `leaseTest` build connects only to the test install set in `local.properties`. */
 @Module
 @InstallIn(SingletonComponent::class)
 object ServerPolicyModule {

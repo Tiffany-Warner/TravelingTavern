@@ -24,6 +24,7 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,7 +58,7 @@ sealed interface ChatUiState {
         val confirmation: ChatConfirmation? = null,
         /** The persona the user is chatting as, for the input bar's chip; null until known. */
         val persona: Persona? = null,
-        /** "Not connected to a model" after a takeover (A7); null when not shown. */
+        /** "Not connected to a model" after a takeover; null when not shown. */
         val modelBanner: ModelBanner? = null
     ) : ChatUiState {
         /** Send needs text in the message field and no reply generating. */
@@ -108,7 +110,7 @@ sealed interface ChatEvent {
     data object NotConnected : ChatEvent
 }
 
-/** What the Chat screen says when SillyTavern couldn't start a reply (A7, D34). */
+/** What the Chat screen says when SillyTavern couldn't start a reply. */
 sealed interface ReplyNotStartedNotice {
     /**
      * After a send (or the snackbar's Regenerate): the user's message is saved; offers Regenerate.
@@ -120,7 +122,7 @@ sealed interface ReplyNotStartedNotice {
     data object TryAgain : ReplyNotStartedNotice
 }
 
-/** The last reply start that saved the user's message first (A7). */
+/** The last reply start that saved the user's message first. */
 private sealed interface ReplyStart {
     /** A send of [text]; the text goes back in the field once if the reply can't start. */
     data class Send(val text: String) : ReplyStart
@@ -216,13 +218,13 @@ class ChatViewModel @Inject constructor(
     val events: Flow<ChatEvent> = _events.receiveAsFlow()
 
     /**
-     * A reply was interrupted when the app went to the background (A6). A flag rather than an
+     * A reply was interrupted when the app went to the background. A flag rather than an
      * event, so the screen shows it once it is visible again.
      */
     val replyInterrupted: StateFlow<Boolean> = lease.replyInterrupted
 
     /**
-     * SillyTavern couldn't start a reply (A7), told apart by what started it. Not replayed: the
+     * SillyTavern couldn't start a reply, told apart by what started it. Not replayed: the
      * screen collects it only while it is on view, so a notice that arrives while the user is
      * elsewhere is dropped, not shown later.
      */
@@ -255,7 +257,7 @@ class ChatViewModel @Inject constructor(
     val uiState: StateFlow<ChatUiState> =
         combine(chatState, activePersona, lease.modelBanner) { state, persona, banner ->
             if (state is ChatUiState.Ready) state.copy(persona = persona, modelBanner = banner) else state
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState.Loading())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ChatUiState.Loading())
 
     init {
         characters.setChatVisible(true)
@@ -422,7 +424,7 @@ class ChatViewModel @Inject constructor(
     /**
      * Relies on the notice arriving before the generation's end: the extension's `beginGeneration()`
      * posts `leaseNotice` before it aborts the request, and `bridge.js` reports `generationState`
-     * false only after SillyTavern has handled that abort (D34).
+     * false only after SillyTavern has handled that abort.
      */
     private fun onGenerationEnded() {
         if (!noticeThisGeneration) replyStart = null
@@ -527,7 +529,7 @@ class ChatViewModel @Inject constructor(
      * Regenerate or Continue under the latest message: one tap, one generation. Taps are ignored
      * while a reply is generating and until this one is answered; after an ok answer, also until
      * the generation starts (SillyTavern reports it up to about a second later), at most
-     * [GENERATION_START_WAIT_MS]. Nothing runs again by itself.
+     * [GENERATION_START_WAIT]. Nothing runs again by itself.
      */
     private fun onLatestAction(tap: LatestActionTap) {
         if (!isOpen || generating.value || latestActionRunning) return
@@ -538,7 +540,7 @@ class ChatViewModel @Inject constructor(
                 val result = chat.runAction(tap.messageId, tap.sendDate, tap.action, characterId)
                 onActionResult(result)
                 if (result is ChatActionResult.Done) {
-                    withTimeoutOrNull(GENERATION_START_WAIT_MS) { generating.first { it } }
+                    withTimeoutOrNull(GENERATION_START_WAIT) { generating.first { it } }
                 }
             } finally {
                 latestActionRunning = false
@@ -593,8 +595,8 @@ class ChatViewModel @Inject constructor(
     }
 
     internal companion object {
-        private const val STOP_TIMEOUT_MS = 5_000L
-        const val GENERATION_START_WAIT_MS = 3_000L
+        private val STOP_TIMEOUT = 5.seconds
+        val GENERATION_START_WAIT = 3.seconds
         const val KEY_FOLLOWED_CHAT_FILE = "followedChatFile"
     }
 }

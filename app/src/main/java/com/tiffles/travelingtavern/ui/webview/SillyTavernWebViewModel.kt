@@ -11,8 +11,10 @@ import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.data.webview.WebViewHost
 import com.tiffles.travelingtavern.domain.model.PageState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,7 +38,7 @@ class SillyTavernWebViewModel @Inject constructor(
     val uiState: StateFlow<SillyTavernWebUiState> =
         combine(holder.pageState, holder.canGoBack, ::SillyTavernWebUiState).stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT),
             initialValue = SillyTavernWebUiState(holder.pageState.value, holder.canGoBack.value)
         )
 
@@ -54,7 +56,7 @@ class SillyTavernWebViewModel @Inject constructor(
         viewModelScope.launch { client.setPageTheme(theme) }
     }
 
-    /** Clean theme on or off (full SillyTavern, 1.8); remembered, so re-applied after reloads. */
+    /** Clean theme on or off (off on full SillyTavern); remembered, so re-applied after reloads. */
     fun setCleanMode(enabled: Boolean) {
         viewModelScope.launch { client.setCleanMode(enabled) }
     }
@@ -68,6 +70,6 @@ class SillyTavernWebViewModel @Inject constructor(
     fun onPermissionsResult(granted: Map<String, Boolean>) = holder.onPermissionsResult(granted)
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }

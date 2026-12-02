@@ -21,7 +21,7 @@ enum class LorebookFailure {
 
     /**
      * A create (lorebook or new entry) got no answer in time: SillyTavern may still have saved it,
-     * so a retry could make a second one (review B2).
+     * so a retry could make a second one.
      */
     MaybeSaved
 }

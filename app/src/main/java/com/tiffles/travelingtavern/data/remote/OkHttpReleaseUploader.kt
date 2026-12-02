@@ -2,10 +2,11 @@ package com.tiffles.travelingtavern.data.remote
 
 import android.util.Log
 import android.webkit.CookieManager
-import com.tiffles.travelingtavern.data.session.RELEASE_ATTEMPT_BUDGET_MS
+import com.tiffles.travelingtavern.data.session.RELEASE_ATTEMPT_BUDGET
 import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.isSameServer
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -23,15 +24,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Writes the release marker from Kotlin (A5), so it works with the page's JavaScript paused or
+ * Writes the release marker from Kotlin, so it works with the page's JavaScript paused or
  * frozen: `POST /api/files/upload` through the app's [OkHttpClient] (basic auth for the saved
  * server), with the WebView's cookies (SillyTavern's session) and SillyTavern's CSRF header.
  *
- * **CSRF token** (R42, E11): fetched from `GET /csrf-token` with the same cookies (SillyTavern
+ * **CSRF token**: fetched from `GET /csrf-token` with the same cookies (SillyTavern
  * returns the session's existing token, so the page's keeps working), kept in memory only,
  * reused, fetched again once after a `403`. Never logged or stored.
  *
- * One upload attempt, CSRF fetches included, finishes within [attemptBudgetMs]: the return path
+ * One upload attempt, CSRF fetches included, finishes within [attemptBudget]: the return path
  * waits for an attempt in flight (LeaseLifecycle), so it must be bounded. Logs carry outcomes
  * only, never the token, cookies, the URL or the marker.
  */
@@ -40,7 +41,7 @@ class OkHttpReleaseUploader internal constructor(
     private val client: OkHttpClient,
     private val baseUrl: suspend () -> String?,
     private val cookies: suspend (String) -> String?,
-    private val attemptBudgetMs: Long = RELEASE_ATTEMPT_BUDGET_MS
+    private val attemptBudget: Duration = RELEASE_ATTEMPT_BUDGET
 ) : ReleaseUploader {
 
     @Inject
@@ -61,7 +62,7 @@ class OkHttpReleaseUploader internal constructor(
         }
         val base = origin.trimEnd('/')
         val cookie = cookies(base + UPLOAD_PATH)
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(attemptBudgetMs)
+        val deadline = System.nanoTime() + attemptBudget.inWholeNanoseconds
         return withContext(Dispatchers.IO) {
             try {
                 send(base, cookie, body, deadline)

@@ -12,15 +12,17 @@ import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** The Personas row's status line (1.8b S1). */
+/** The Personas row's status line. */
 sealed interface DefaultPersona {
-    /** SillyTavern hasn't reported the persona list yet (decision 6). */
+    /** SillyTavern hasn't reported the persona list yet. */
     data object Checking : DefaultPersona
 
     data object None : DefaultPersona
@@ -28,11 +30,11 @@ sealed interface DefaultPersona {
     data class Named(val name: String) : DefaultPersona
 }
 
-/** The API connections row's status line (1.11): null `connection` while SillyTavern hasn't reported. */
+/** The API connections row's status line: null `connection` while SillyTavern hasn't reported. */
 data class ApiRowStatus(val connection: ApiConnection? = null)
 
 /**
- * The Settings list (1.8b S1). [serverAddress]: the saved server's host and port, null when none
+ * The Settings list. [serverAddress]: the saved server's host and port, null when none
  * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
  */
 data class SettingsUiState(
@@ -44,7 +46,7 @@ data class SettingsUiState(
     val appVersion: String = ""
 )
 
-/** The Settings tab (1.8b): one list of rows, each opening its own page, and a footer. */
+/** The Settings tab: one list of rows, each opening its own page, and a footer. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     serverConfig: ServerConfigRepository,
@@ -63,12 +65,12 @@ class SettingsViewModel @Inject constructor(
             settingsUiState(config, list, protection, BuildConfig.VERSION_NAME, connection)
         }.stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT),
             SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
         )
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }
 

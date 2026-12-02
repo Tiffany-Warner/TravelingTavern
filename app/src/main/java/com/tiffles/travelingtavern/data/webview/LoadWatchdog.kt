@@ -1,18 +1,20 @@
 package com.tiffles.travelingtavern.data.webview
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Gives up on a page load when the server hasn't answered within [timeoutMs]. A connection
+ * Gives up on a page load when the server hasn't answered within [timeout]. A connection
  * that is silently dropped (e.g. Tailscale off) otherwise waits for the WebView's own
  * timeout, about two minutes.
  */
 class LoadWatchdog(
     private val scope: CoroutineScope,
-    private val timeoutMs: Long = DEFAULT_TIMEOUT_MS
+    private val timeout: Duration = DEFAULT_TIMEOUT
 ) {
     private var job: Job? = null
 
@@ -20,7 +22,7 @@ class LoadWatchdog(
     fun onLoadStarted(onTimeout: () -> Unit) {
         job?.cancel()
         job = scope.launch {
-            delay(timeoutMs)
+            delay(timeout)
             job = null
             onTimeout()
         }
@@ -36,6 +38,6 @@ class LoadWatchdog(
 
     companion object {
         /** A little longer than the Connect screen's 10 s test, since a page load is more than one request. */
-        const val DEFAULT_TIMEOUT_MS = 15_000L
+        val DEFAULT_TIMEOUT = 15.seconds
     }
 }

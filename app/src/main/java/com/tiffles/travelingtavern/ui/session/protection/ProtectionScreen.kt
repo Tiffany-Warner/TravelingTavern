@@ -40,7 +40,7 @@ import com.tiffles.travelingtavern.ui.session.protection.components.ExtensionDia
 import com.tiffles.travelingtavern.ui.session.protection.components.ProtectionStatusSection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The Overwrite protection page (1.8b S5), from its Settings row. The title is `protection_title`. */
+/** The Overwrite protection page, from its Settings row. The title is `protection_title`. */
 @Composable
 fun ProtectionScreen(
     onBack: () -> Unit,
@@ -63,7 +63,7 @@ fun ProtectionScreen(
     )
 }
 
-/** Stateless: status and explanation on top, the actions (S8) at the bottom, and the running dialog. */
+/** Stateless: status and explanation on top, the actions at the bottom, and the running dialog. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProtectionContent(

@@ -450,7 +450,7 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"impersonateReady"}"""))
     }
 
-    // Session lease (extension spec E11, as posted by session-lease.js v0.2.0-rc.1)
+    // Session lease (as posted by session-lease.js v0.2.0-rc.1)
 
     private val parkedState =
         """{"v":1,"type":"leaseState","state":"parked","reason":"held","pageId":"t1.l1","epoch":null,""" +

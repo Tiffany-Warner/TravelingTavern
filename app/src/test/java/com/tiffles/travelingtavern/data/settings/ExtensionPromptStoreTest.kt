@@ -11,7 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A8: the one-time extension dialog's flag. */
+/** The one-time extension dialog's flag. */
 class ExtensionPromptStoreTest {
 
     /** File-backed DataStore can't overwrite its file on a Windows JVM, so the test keeps it in memory. */

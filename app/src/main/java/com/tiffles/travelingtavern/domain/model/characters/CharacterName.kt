@@ -3,8 +3,7 @@ package com.tiffles.travelingtavern.domain.model.characters
 /**
  * The name SillyTavern saves for a new character. `/char-create` trims it, then the server runs
  * it through `sanitize-filename` 1.6.3 with an empty replacement (`POST /api/characters/create`),
- * which removes characters from the name itself, not only from the file name. See the 1.10
- * spec's Notes.
+ * which removes characters from the name itself, not only from the file name.
  */
 object CharacterName {
 

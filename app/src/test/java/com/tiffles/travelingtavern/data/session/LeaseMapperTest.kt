@@ -11,7 +11,7 @@ import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** `leaseState` → [LeaseStatus] with its ways out (A3: never stuck; D45, D46). */
+/** `leaseState` → [LeaseStatus] with its ways out (never stuck). */
 class LeaseMapperTest {
 
     private fun state(state: String, reason: String? = null, actions: List<String>? = emptyList()) =

@@ -24,7 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** A8: the one-time dialog, shown once ever, and the install it starts. */
+/** The one-time dialog, shown once ever, and the install it starts. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExtensionPromptViewModelTest {
 

@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** `leaseNotice` handling (A7) in [LeaseStateStore], fed through [BridgeRepository] as in the app. */
+/** `leaseNotice` handling in [LeaseStateStore], fed through [BridgeRepository] as in the app. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseNoticeTest {
 

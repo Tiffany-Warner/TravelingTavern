@@ -20,8 +20,8 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * "Not connected to a model" with Connect (A7). After a Connect that didn't help it says
- * "Couldn't connect." and adds API connections (1.11), which opens that screen; Connect stays,
+ * "Not connected to a model" with Connect. After a Connect that didn't help it says
+ * "Couldn't connect." and adds API connections, which opens that screen; Connect stays,
  * for a fix made on the computer.
  */
 @Composable

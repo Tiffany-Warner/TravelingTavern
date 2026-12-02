@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.domain.model.session
 
-/** The desktop extension as the lease's `leaseInfo` reports it (A8), compared with the app's own lease version. */
+/** The desktop extension as the lease's `leaseInfo` reports it, compared with the app's own lease version. */
 enum class ExtensionState {
     /** No extension reported (`extensionLeaseVersion` null). */
     NotInstalled,
@@ -16,7 +16,7 @@ enum class ExtensionState {
 }
 
 /**
- * Overwrite protection as the current load's `leaseInfo` reports it (A8). [extensionVersion]: the
+ * Overwrite protection as the current load's `leaseInfo` reports it. [extensionVersion]: the
  * extension's own version ("0.2.0"), null when none is installed or it wasn't reported.
  * [untestedServer]: SillyTavern [stVersion] (null if it couldn't be read) isn't in the lease's
  * tested list.
@@ -28,7 +28,7 @@ data class Protection(
     val stVersion: String?
 )
 
-/** The Overwrite protection status on the Settings row and its page (1.8b S7), first match wins. */
+/** The Overwrite protection status on the Settings row and its page, first match wins. */
 sealed interface ProtectionStatus {
     /**
      * This phone runs without the lease. [untilRestart]: Continue without protection (this
@@ -43,7 +43,7 @@ sealed interface ProtectionStatus {
     data class Known(val protection: Protection) : ProtectionStatus
 }
 
-/** How an extension install, update (A8) or uninstall (1.8b S9) from the app ended. */
+/** How an extension install, update or uninstall from the app ended. */
 enum class ExtensionOutcome {
     /** Installed; the page was reloaded with a cleared cache. */
     Installed,
@@ -72,24 +72,24 @@ enum class ExtensionOutcome {
     /** `403`, any other failure or no answer: it may be partly removed; no reload. */
     UninstallFailed,
 
-    /** Refused by the lease pre-check (A4); its own handling (scrim, loading message) applies. */
+    /** Refused by the lease pre-check; its own handling (scrim, loading message) applies. */
     Refused
 }
 
-/** Public addresses and names for the desktop extension and the app (A8). */
+/** Public addresses and names for the desktop extension and the app. */
 object ProjectLinks {
     /** What SillyTavern's Install extension takes; installs into [EXTENSION_FOLDER]. */
     const val EXTENSION_REPO_URL = "https://github.com/Tiffany-Warner/TravelingTavern-Extension"
 
-    /** The extension's folder in SillyTavern (E11 Names), the name the update call takes. */
+    /** The extension's folder in SillyTavern, the name the update call takes. */
     const val EXTENSION_FOLDER = "TravelingTavern-Extension"
 
-    /** The app's source code (AGPL-3.0-only), linked from the licenses screen (1.8). */
+    /** The app's source code (AGPL-3.0-only), linked from the licenses screen. */
     const val APP_SOURCE_URL = "https://github.com/Tiffany-Warner/TravelingTavern"
 
-    /** Where app releases are published (none before 1.0.0). */
+    /** Where app releases are published. */
     const val APP_RELEASES_URL = "https://github.com/Tiffany-Warner/TravelingTavern/releases"
 
-    /** Where to report a problem, e.g. protection that keeps having to be turned off (A3). */
+    /** Where to report a problem, e.g. protection that keeps having to be turned off. */
     const val APP_ISSUES_URL = "https://github.com/Tiffany-Warner/TravelingTavern/issues"
 }

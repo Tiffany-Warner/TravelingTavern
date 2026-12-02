@@ -33,7 +33,7 @@ import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Settings tab (1.8b): large rows in three groups (You, Connection, SillyTavern; S1), each
+ * The Settings tab: large rows in three groups (You, Connection, SillyTavern), each
  * opening its own page, and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
  */
 @Composable
@@ -62,7 +62,7 @@ fun SettingsScreen(
     )
 }
 
-/** Stateless: the grouped Settings rows (S1, S15) and the footer (S4). */
+/** Stateless: the grouped Settings rows and the footer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
@@ -100,7 +100,7 @@ fun SettingsContent(
     }
 }
 
-/** You (S1): Personas. The first group, so no space above its header. */
+/** You: Personas. The first group, so no space above its header. */
 @Composable
 private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_you), first = true)
@@ -112,7 +112,7 @@ private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
     )
 }
 
-/** Connection (S1): API connections (with its status icon, S15) and Server. */
+/** Connection: API connections (with its status icon) and Server. */
 @Composable
 private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -> Unit, onOpenServer: () -> Unit) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_connection))
@@ -131,7 +131,7 @@ private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -
     )
 }
 
-/** SillyTavern (S1): Overwrite protection (with its status icon, S15) and the escape hatch last. */
+/** SillyTavern: Overwrite protection (with its status icon) and the escape hatch last. */
 @Composable
 private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> Unit, onOpenFullSillyTavern: () -> Unit) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_sillytavern))
@@ -172,7 +172,7 @@ private fun serverStatus(address: String?, hasLogin: Boolean): String = when {
     else -> address
 }
 
-/** The row's status line (S7); the version part is left out when the extension didn't report one. */
+/** The row's status line; the version part is left out when the extension didn't report one. */
 @Composable
 private fun protectionRowStatus(status: ProtectionStatus): String = when (status) {
     is ProtectionStatus.Off -> stringResource(R.string.protection_row_off)

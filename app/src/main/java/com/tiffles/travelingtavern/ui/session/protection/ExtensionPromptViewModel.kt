@@ -8,16 +8,18 @@ import com.tiffles.travelingtavern.domain.usecase.extension.InstallExtensionUseC
 import com.tiffles.travelingtavern.domain.usecase.extension.UpdateExtensionUseCase
 import com.tiffles.travelingtavern.ui.session.lease.toScrimState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * [prompt]: the one-time "Keep your devices from overwriting each other" dialog shows (A8).
+ * [prompt]: the one-time "Keep your devices from overwriting each other" dialog shows.
  * [dialog]: the install flow it started. Both null / false while the parked scrim (or another
  * covering state) is up, so nothing is drawn over it.
  */
@@ -26,7 +28,7 @@ data class ExtensionPromptUiState(
     val dialog: ExtensionDialog? = null
 )
 
-/** The one-time extension dialog over the whole app shell, and the install it can start (A8). */
+/** The one-time extension dialog over the whole app shell, and the install it can start. */
 @HiltViewModel
 class ExtensionPromptViewModel @Inject constructor(
     private val repository: LeaseRepository,
@@ -51,7 +53,7 @@ class ExtensionPromptViewModel @Inject constructor(
 
     val uiState: StateFlow<ExtensionPromptUiState> =
         combine(promptOpen, actions.dialog, repository.status, repository.unprotected, ::extensionPromptUiState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ExtensionPromptUiState())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ExtensionPromptUiState())
 
     fun install() {
         promptOpen.value = false
@@ -69,7 +71,7 @@ class ExtensionPromptViewModel @Inject constructor(
     fun dismissDialog() = actions.dismiss()
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }
 

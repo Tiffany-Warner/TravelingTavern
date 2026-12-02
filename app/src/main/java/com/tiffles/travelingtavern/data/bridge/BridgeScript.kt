@@ -21,7 +21,7 @@ object BridgeScript {
     }
 
     /**
-     * `window.__ttLease && window.__ttLease.fn();` — the session lease's page API (E11). The page
+     * `window.__ttLease && window.__ttLease.fn();` — the session lease's page API. The page
      * ignores a member it doesn't offer right now; the script's value is the member's result
      * (`true` / `false` for the reloading ones, `{}` for a promise).
      */

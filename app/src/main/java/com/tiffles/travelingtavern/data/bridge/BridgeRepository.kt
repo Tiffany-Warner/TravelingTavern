@@ -49,7 +49,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** Every persona, unsorted. Null until the page first reports them. */
     val personas: StateFlow<List<Persona>?> = _personas.asStateFlow()
 
-    /** SillyTavern's model connection (1.11). Null until the page first reports it; kept across reloads until replaced. */
+    /** SillyTavern's model connection. Null until the page first reports it; kept across reloads until replaced. */
     val apiConnection: StateFlow<ApiConnection?> = _apiConnection.asStateFlow()
 
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */

@@ -9,7 +9,7 @@ plugins {
 }
 
 // The session lease is bundled from the TravelingTavern-Extension submodule (pinned tag), never
-// committed here. See context/specs/session-lease-app-spec.md → A2.
+// committed here.
 val sessionLeaseScript: File = rootProject.file("extension/session-lease.js")
 if (!sessionLeaseScript.isFile) {
     throw GradleException("session-lease.js not found. Run: git submodule update --init")
@@ -19,7 +19,7 @@ val leaseVersion: String =
         ?: throw GradleException("LEASE_VERSION not found in extension/session-lease.js")
 
 // The leaseTest build talks to exactly one server, the test install, read from the gitignored
-// local.properties so its address never appears in committed files (A9).
+// local.properties so its address never appears in committed files.
 val leaseTestServerUrl: String? = rootProject.file("local.properties").takeIf { it.isFile }
     ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
     ?.getProperty("leaseTest.serverUrl")?.trim()?.takeIf { it.isNotEmpty() }
@@ -46,12 +46,12 @@ android {
         minSdk = 31
         targetSdk = 37
         // See "Versioning" in CLAUDE.md
-        versionCode = 72
-        versionName = "0.1.44"
+        versionCode = 73
+        versionName = "0.1.45"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // The app checks that its page runs this lease code (A2)
+        // The app checks that its page runs this lease code
         buildConfigField("int", "LEASE_VERSION", leaseVersion)
     }
 
@@ -77,7 +77,7 @@ android {
                 "proguard-rules.pro"
             )
         }
-        // Installs beside the real app for the lease checklists on the test install (A9)
+        // Installs beside the real app for the lease checklists on the test install
         create("leaseTest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".leasetest"
@@ -94,6 +94,15 @@ android {
         compose = true
         // BuildConfig.DEBUG gates WebView debugging
         buildConfig = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        // Annotations on constructor properties (Hilt's @ApplicationContext) go to both the
+        // parameter and the property, the default in a future Kotlin; this stops the "applied to
+        // the value parameter only" warning.
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
 }
 

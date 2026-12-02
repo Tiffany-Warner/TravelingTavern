@@ -19,7 +19,7 @@ import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The protection page's status (1.8b S5, S7): one state in `titleLarge`, then the extension's
+ * The protection page's status: one state in `titleLarge`, then the extension's
  * version when it reported one, why an update is needed, and the untested-SillyTavern line.
  */
 @Composable

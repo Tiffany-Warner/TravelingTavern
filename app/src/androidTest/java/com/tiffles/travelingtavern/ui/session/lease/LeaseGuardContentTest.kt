@@ -104,7 +104,7 @@ class LeaseGuardContentTest {
     fun scrimCoversTheShellAndSwallowsTaps() {
         show(LeaseGuardUiState(scrim = ScrimState.InUse, actions = listOf(LeaseAction.UseHere)))
 
-        // The scrim is a window of its own (D42), above any sheet or dialog the app has open.
+        // The scrim is a window of its own, above any sheet or dialog the app has open.
         composeRule.onNode(isDialog()).assertExists()
         // The tab button is out of the accessibility tree; tap everywhere it could be in the app's
         // own window (the first root; the dialog's semantics sit below its own root, so isDialog()
@@ -129,7 +129,7 @@ class LeaseGuardContentTest {
         Espresso.onView(ViewMatchers.isRoot()).inRoot(RootMatchers.isDialog()).perform(ViewActions.pressBack())
         composeRule.waitForIdle()
 
-        // D16: Back navigates under the scrim (the scrim's window hands it to the app, D42).
+        // Back navigates under the scrim (the scrim's window hands it to the app).
         assertEquals(1, backPresses)
         composeRule.onNodeWithText(string(R.string.lease_use_here)).assertIsDisplayed()
     }
@@ -178,7 +178,7 @@ class LeaseGuardContentTest {
         text(R.string.lease_waiting_line).assertIsDisplayed()
         text(R.string.lease_take_over_anyway).assertDoesNotExist()
 
-        // After 10 s the page offers Take over anyway (E4), below the spinner.
+        // After 10 s the page offers Take over anyway, below the spinner.
         setState(LeaseGuardUiState(scrim = ScrimState.WaitingForReply, actions = listOf(LeaseAction.TakeOverAnyway)))
         text(R.string.lease_waiting_line_stuck).assertIsDisplayed()
         text(R.string.lease_take_over_anyway).performClick()
@@ -297,7 +297,7 @@ class LeaseGuardContentTest {
         assertEquals(1, tabTaps)
     }
 
-    // -- A4 / D25: only a user-started command's wait sets `waiting`
+    // -- Only a user-started command's wait sets `waiting`
 
     @Test
     fun userStartedWaitShowsTheLoadingBarOverAUsableApp() {

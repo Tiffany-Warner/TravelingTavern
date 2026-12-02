@@ -32,13 +32,13 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import com.tiffles.travelingtavern.ui.theme.extendedColors
 
 /**
- * A row's trailing status icon (1.8b S15). Each kind has its own shape, so color is never the
+ * A row's trailing status icon. Each kind has its own shape, so color is never the
  * only signal: Ok a check, Off a bar, Problem an exclamation mark. Red only for [Problem].
  */
 enum class RowStatusIcon { Ok, Off, Problem }
 
 /**
- * A group's header above its rows (1.8b S1): `labelLarge` in the secondary color, marked as a
+ * A group's header above its rows: `labelLarge` in the secondary color, marked as a
  * heading so TalkBack can jump between groups. [first] leaves out the space above.
  */
 @Composable
@@ -55,9 +55,9 @@ fun SettingsGroupHeader(text: String, modifier: Modifier = Modifier, first: Bool
 }
 
 /**
- * One Settings row (1.8b S1): a 24dp icon, the name and one status line. The whole row (at least
+ * One Settings row: a 24dp icon, the name and one status line. The whole row (at least
  * 64dp tall) is the tap target, and TalkBack reads it as one item, so the icon has no description.
- * [statusIcon]: an optional trailing status icon (S15), also without a description: the status
+ * [statusIcon]: an optional trailing status icon, also without a description: the status
  * line already says the state.
  */
 @Composable
@@ -114,7 +114,7 @@ private fun StatusIcon(kind: RowStatusIcon) {
 }
 
 /**
- * The quiet footer under the list (1.8b S4): Open-source licenses, Source code and the app
+ * The quiet footer under the list: Open-source licenses, Source code and the app
  * version, small, centered and in the secondary color (no accent: quiet text is the point).
  */
 @Composable

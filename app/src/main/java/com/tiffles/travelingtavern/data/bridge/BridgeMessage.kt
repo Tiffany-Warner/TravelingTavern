@@ -169,13 +169,12 @@ sealed interface BridgeMessage {
     data class Error(val message: String, val source: String? = null) : BridgeMessage
 
     /**
-     * The session lease's state for this page load (extension spec E11), sent by
-     * `session-lease.js` once the start decision is made and on every change. Every field is
-     * required except [actions]. [state] (`holder` / `parked` / `off`) and [reason] are kept as
+     * The session lease's state for this page load, sent by `session-lease.js` once the start
+     * decision is made and on every change. Every field is required except [actions]. [state] (`holder` / `parked` / `off`) and [reason] are kept as
      * sent, so unknown values survive parsing; [toLeaseStatus] types them. [epoch] is null if this
      * load never held the lease; [pageId] is null when protection is off. [actions] (extension
      * rc.5+): the ways out offered now, primary first, unknown strings kept here and dropped when
-     * typed; null from an older page, which then gets the rc.4-style fallback (D46).
+     * typed; null from an older page, which then gets rc.4's buttons plus Refresh.
      */
     @Serializable
     data class LeaseState(
@@ -190,7 +189,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * Lease versions for this page load (E11): the running copy's [leaseVersion] and the
+     * Lease versions for this page load: the running copy's [leaseVersion] and the
      * installed desktop extension's, null when none is installed. [stVersion] is null if
      * SillyTavern's version couldn't be read.
      */
@@ -203,12 +202,12 @@ sealed interface BridgeMessage {
         val untestedServer: Boolean
     ) : BridgeMessage
 
-    /** A one-off lease event (E11): [kind] `replyNotStarted` or `notConnected`, kept as sent. */
+    /** A one-off lease event: [kind] `replyNotStarted` or `notConnected`, kept as sent. */
     @Serializable
     data class LeaseNotice(val kind: String) : BridgeMessage
 
     /**
-     * The answer to `connectModel` (A7, D2): [outcome] `pressed` (SillyTavern's connect button for
+     * The answer to `connectModel`: [outcome] `pressed` (SillyTavern's connect button for
      * the selected API was pressed), `alreadyConnecting` (an attempt was running: nothing pressed),
      * `noButton` (the selected API has none), `alreadyConnected` or `noContext`, kept as sent.
      * [connected]: SillyTavern's status at the end of the wait.
@@ -217,7 +216,7 @@ sealed interface BridgeMessage {
     data class ConnectResult(val requestId: String, val outcome: String, val connected: Boolean) : BridgeMessage
 
     /**
-     * The answer to an extension install or update (A8), tagged [requestId]. [status] is
+     * The answer to an extension install or update, tagged [requestId]. [status] is
      * SillyTavern's HTTP status (0 when no answer came back, e.g. a network error); [upToDate] is
      * set for a successful update only (`isUpToDate`: true means there was nothing to pull).
      */
@@ -230,7 +229,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * SillyTavern's model connection (1.11), sent after `ready` and (debounced) after its
+     * SillyTavern's model connection, sent after `ready` and (debounced) after its
      * connection, key, profile and settings events. [api] is `main_api`; [chatSource] / [textType]
      * the selected source and type. Keys appear only as a saved key's label, never a value.
      * [selectedProfile] is a profile id. See [ApiSetupDto] for each source or type.
@@ -255,7 +254,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to `connectApi` (1.11), tagged [requestId]. [outcome] `connected`, `notConnected`,
+     * The answer to `connectApi`, tagged [requestId]. [outcome] `connected`, `notConnected`,
      * `keyFailed`, `failed`, `unsupported` or `noContext`, kept as sent; [connected] is SillyTavern's
      * status once its check finished. Never carries the key.
      */
@@ -263,14 +262,14 @@ sealed interface BridgeMessage {
     data class ApiConnectResult(val requestId: String, val outcome: String, val connected: Boolean) : BridgeMessage
 
     /**
-     * The answer to `requestApiModels` (1.11), tagged [requestId]: the model list SillyTavern loaded
+     * The answer to `requestApiModels`, tagged [requestId]: the model list SillyTavern loaded
      * for the selected setup. [ok] false when that setup has no list (or none is loaded).
      */
     @Serializable
     data class ApiModels(val requestId: String, val ok: Boolean, val models: List<ApiModelDto> = emptyList()) : BridgeMessage
 
     /**
-     * The answer to an API connections command without its own result type (1.11), tagged
+     * The answer to an API connections command without its own result type, tagged
      * [requestId]. [name]: only from `requestProfileName`, SillyTavern's suggestion for a new profile.
      */
     @Serializable

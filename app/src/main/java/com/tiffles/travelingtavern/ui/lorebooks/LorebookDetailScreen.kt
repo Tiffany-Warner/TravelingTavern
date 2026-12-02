@@ -389,7 +389,7 @@ private fun GlobalRow(state: LorebookDetailUiState.Success, onGlobalChange: (Boo
     }
 }
 
-/** The three-line padding of the ListItem this row used before Material 3 1.5 (N2: no visible change). */
+/** The three-line padding of the ListItem this row used before Material 3 1.5, so the row looks the same. */
 private val EntryRowPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 
 @Composable

@@ -12,6 +12,9 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +33,7 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** A5: the background release, its retry, and the order of things on return. A6: reply in the background. */
+/** The background release, its retry, the order of things on return, and a reply in the background. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseLifecycleTest {
 
@@ -38,7 +41,7 @@ class LeaseLifecycleTest {
     private val store = LeaseStateStore(appLeaseVersion = 1)
     private val uploader = FakeUploader()
     private val client: BridgeClient = mockk(relaxed = true)
-    private val backoffs = mutableListOf<Long>()
+    private val backoffs = mutableListOf<Duration>()
     private val replyService = FakeReplyService()
 
     /** What happened, in order: `stop` (the interrupt's Stop), `upload`, `serviceStopped`. */
@@ -70,11 +73,11 @@ class LeaseLifecycleTest {
         replyService = replyService,
         scope = backgroundScope,
         now = { Instant.parse("2026-11-21T10:00:00.123456Z") },
-        backoffMs = { (100L + backoffs.size * 50).also { backoffs += it } },
-        returnWaitMs = 5_500,
-        interruptWaitMs = 3_000,
-        timeoutStopMs = 8_500,
-        backgroundReplyDeadlineMs = 45_000
+        backoff = { (100 + backoffs.size * 50).milliseconds.also { backoffs += it } },
+        returnWait = 5_500.milliseconds,
+        interruptWait = 3.seconds,
+        timeoutStop = 8_500.milliseconds,
+        backgroundReplyDeadline = 45.seconds
     ).also { it.start(); runCurrent() }
 
     private fun report(state: String = "holder", reason: String? = null, epoch: Long? = 4L, busy: Boolean = false) =
@@ -243,7 +246,7 @@ class LeaseLifecycleTest {
         assertEquals("2026-11-21T10:00:00.123Z", marker["releasedAt"]!!.jsonPrimitive.content)
     }
 
-    // -- Bounded retry (E3)
+    // -- Bounded retry
 
     @Test
     fun `a failed upload is retried after the backoff, at most 3 attempts in total`() = runTest {
@@ -263,13 +266,13 @@ class LeaseLifecycleTest {
         advanceTimeBy(10_000)
         runCurrent()
         assertEquals(3, uploader.calls.size)
-        assertEquals(listOf(100L, 150L), backoffs)
+        assertEquals(listOf(100.milliseconds, 150.milliseconds), backoffs)
     }
 
     @Test
     fun `the backoff is random between 100 and 200 ms`() {
         val random = kotlin.random.Random(42)
-        val values = List(500) { releaseBackoffMs(random) }
+        val values = List(500) { releaseBackoff(random).inWholeMilliseconds }
         assertTrue(values.all { it in 100L..200L })
         assertTrue(values.min() < 110 && values.max() > 190)
     }
@@ -395,7 +398,7 @@ class LeaseLifecycleTest {
         assertEquals(2, uploader.calls.size)
     }
 
-    // -- Reply service (A6, Android 14+)
+    // -- Reply service (Android 14+)
 
     @Test
     fun `the service starts when a reply starts in the foreground`() = runTest {
@@ -425,8 +428,8 @@ class LeaseLifecycleTest {
     @Test
     fun `a reply that ends in the background releases at busy false, without a save wait`() = runTest {
         // The page reports busy: false only once SillyTavern's save of the reply has completed
-        // (or after its 3 s bound, E8), so nothing else is waited for (D44). Also the path when the
-        // app goes to the background between the reply's end and that save (slice 10).
+        // (or after its 3 s bound), so nothing else is waited for. Also the path when the app goes
+        // to the background between the reply's end and that save.
         replyInForeground()
         toBackground()
         assertTrue(uploader.calls.isEmpty())
@@ -730,7 +733,7 @@ class LeaseLifecycleTest {
         assertEquals(listOf("stop"), events)
     }
 
-    // -- Deadline in the background (D30)
+    // -- Deadline in the background
 
     @Test
     fun `the deadline interrupts a reply still running in the background`() = runTest {

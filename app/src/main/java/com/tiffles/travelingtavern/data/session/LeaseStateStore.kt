@@ -26,9 +26,9 @@ import javax.inject.Singleton
  *
  * [status] precedence: no document start (unless continued without protection), then protection
  * off (the page runs no lease code, so a version mismatch doesn't matter), then a lease version
- * mismatch (not while unprotected, D45), then a Use here or Take over anyway waiting for the page's
- * answer, then a failed pre-check (A4), then the page's state, then [LeaseStatus.Unprotected].
- * Every parked state carries its ways out (A3: never stuck). Unprotected, an extension installed in SillyTavern can still run
+ * mismatch (not while unprotected), then a Use here or Take over anyway waiting for the page's
+ * answer, then a failed pre-check, then the page's state, then [LeaseStatus.Unprotected].
+ * Every parked state carries its ways out (never stuck). Unprotected, an extension installed in SillyTavern can still run
  * its own lease (late, after SillyTavern's first requests): its state then wins, so a parked
  * page gets the scrim instead of hanging with its requests held.
  */
@@ -69,24 +69,24 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     /** Continue without protection was chosen (this process only): the warning banner shows. */
     val unprotected: StateFlow<Boolean> = _unprotected.asStateFlow()
 
-    /** How many `chatSaved` reports the page has sent (the interrupt waits for the next one, A6). */
+    /** How many `chatSaved` reports the page has sent (the interrupt waits for the next one). */
     val chatSaves: StateFlow<Int> = _chatSaves.asStateFlow()
 
-    /** A reply was stopped because the app went to the background (A6), not yet shown in Chat. */
+    /** A reply was stopped because the app went to the background, not yet shown in Chat. */
     val replyInterrupted: StateFlow<Boolean> = _replyInterrupted.asStateFlow()
 
-    /** The Chat screen's "Not connected to a model" banner (A7), or null when it isn't shown. */
+    /** The Chat screen's "Not connected to a model" banner, or null when it isn't shown. */
     val modelBanner: StateFlow<ModelBanner?> = _modelBanner.asStateFlow()
 
     /**
-     * The page couldn't start a reply (`leaseNotice` `replyNotStarted`, A7). Not replayed: only a
+     * The page couldn't start a reply (`leaseNotice` `replyNotStarted`). Not replayed: only a
      * collector present when it happens (the Chat screen on view) gets it.
      */
     val replyNotStarted: SharedFlow<Unit> = _replyNotStarted.asSharedFlow()
 
     /**
      * A takeover is reloading the page: the last `leaseState` reason is `claiming` or
-     * `reloadPending` (A2), whatever [status] shows. Reset with the page, like [lastState].
+     * `reloadPending`, whatever [status] shows. Reset with the page, like [lastState].
      */
     val isTakeoverReload: Boolean
         get() = appReloadRequested || _lastState.value?.reason in TAKEOVER_REASONS
@@ -101,7 +101,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
 
     fun onLeaseState(message: BridgeMessage.LeaseState) {
         _lastState.value = message
-        // The banner lasts until SillyTavern connects or this page stops holding the lease (A7).
+        // The banner lasts until SillyTavern connects or this page stops holding the lease.
         if (message.connected || message.state != HOLDER) _modelBanner.value = null
         useHerePending = false
         preCheckPark = null
@@ -129,7 +129,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         publish()
     }
 
-    /** A `leaseNotice` (E11, A7). Unknown kinds are ignored. */
+    /** A `leaseNotice`. Unknown kinds are ignored. */
     fun onLeaseNotice(message: BridgeMessage.LeaseNotice) {
         when (message.kind) {
             NOTICE_NOT_CONNECTED -> onNotConnected()
@@ -172,7 +172,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     }
 
     /**
-     * Use here or Take over anyway was tapped: a parked page shows claiming at once (A3), until its next
+     * Use here or Take over anyway was tapped: a parked page shows claiming at once, until its next
      * `leaseState` or page load. Returns a token for [onUseHereUnanswered].
      */
     fun onUseHere(): Int {
@@ -195,7 +195,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     }
 
     /**
-     * The Kotlin pre-check (A4) found the lease's pair changed or the file unreadable: show
+     * The Kotlin pre-check found the lease's pair changed or the file unreadable: show
      * parked with [reason] at once, until the page's next `leaseState` (or a page load).
      */
     fun onPreCheckFailed(reason: ParkReason) {
@@ -208,7 +208,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         _chatSaves.value++
     }
 
-    /** The interrupt (A6) stopped a reply: the Chat screen tells the user on return. */
+    /** The background interrupt stopped a reply: the Chat screen tells the user on return. */
     fun onReplyInterrupted() {
         _replyInterrupted.value = true
     }
@@ -218,13 +218,13 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         _replyInterrupted.value = false
     }
 
-    /** Continue without protection (A2): SillyTavern loads without the lease for this process. */
+    /** Continue without protection: SillyTavern loads without the lease for this process. */
     fun onContinueWithoutProtection() {
         _unprotected.value = true
         publish()
     }
 
-    /** `WebViewFeature.DOCUMENT_START_SCRIPT` is missing: SillyTavern won't be loaded (A2). */
+    /** `WebViewFeature.DOCUMENT_START_SCRIPT` is missing: SillyTavern won't be loaded. */
     fun onDocumentStartUnsupported() {
         documentStartSupported = false
         publish()
@@ -252,7 +252,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     /**
      * Only the page can turn its protection off: where it doesn't offer that (an unknown state,
      * Restart needed), the app's own Continue without protection comes last, so a reload that ends
-     * in the same state can't trap the user (D45).
+     * in the same state can't trap the user.
      */
     private fun withContinue(actions: List<LeaseAction>): List<LeaseAction> =
         if (LeaseAction.TurnOffProtection in actions) actions else actions + LeaseAction.ContinueWithoutProtection

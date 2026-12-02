@@ -13,10 +13,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Turns off the page's persona re-read (1.9's `syncPersonaSettings`) once `leaseInfo` reports the
- * desktop extension (`extensionLeaseVersion` not null; app spec, Changes to Existing Features).
- * With the extension, every page that writes loaded while holding the lease, so the page's copy
- * of persona settings can't be stale.
+ * Turns off the page's persona re-read (`syncPersonaSettings`) once `leaseInfo` reports the
+ * desktop extension (`extensionLeaseVersion` not null). With the extension, every page that
+ * writes loaded while holding the lease, so the page's copy of persona settings can't be stale.
  *
  * `leaseInfo` is the one source. `bridge.js` starts every page load with the re-read on, so
  * "not reported yet" (before the first `leaseInfo`, or before the bridge is loaded) and

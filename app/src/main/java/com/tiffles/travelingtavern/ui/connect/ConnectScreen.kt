@@ -227,7 +227,7 @@ private fun LoginFields(
     )
 }
 
-/** Change server (1.8): whether an empty password field keeps the saved password. */
+/** Changing the server: whether an empty password field keeps the saved password. */
 @Composable
 private fun passwordHint(uiState: ConnectUiState): String? = when {
     uiState.keepsSavedPassword -> stringResource(R.string.connect_password_keep)

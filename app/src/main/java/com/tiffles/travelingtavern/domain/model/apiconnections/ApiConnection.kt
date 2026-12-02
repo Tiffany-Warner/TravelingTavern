@@ -1,7 +1,7 @@
 package com.tiffles.travelingtavern.domain.model.apiconnections
 
 /**
- * SillyTavern's model connection as its page reports it (1.11). Nothing here is a key: only
+ * SillyTavern's model connection as its page reports it. Nothing here is a key: only
  * whether one is saved, and its label.
  *
  * [api] is SillyTavern's `main_api` value; [chatSource] and [textType] are the selected Chat
@@ -38,7 +38,7 @@ data class ApiConnection(
         }
 }
 
-/** The connection's status line (1.11 spec, Status line). */
+/** What the connection's status line says. */
 enum class ApiStatus { Connected, NotChecked, NotConnected }
 
 /**
@@ -83,7 +83,7 @@ enum class ModelKind { List, Text, Server }
 data class ConnectionProfile(val id: String, val name: String)
 
 /**
- * What Connect asks SillyTavern to do (1.11). [source] is set for Chat Completion, [type] for
+ * What Connect asks SillyTavern to do. [source] is set for Chat Completion, [type] for
  * Text Completion. Blank [key] / [url] / [model] mean "keep SillyTavern's". [toString] never
  * shows the key, so it can't end up in a log or a test report.
  */

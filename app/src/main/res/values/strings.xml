@@ -268,7 +268,7 @@
     <string name="persona_picture_unreadable">Couldn\'t read that picture. Try another one.</string>
     <string name="persona_more_settings">Description position, depth, persona lorebook and connections stay as they are. Change them in full SillyTavern.</string>
 
-    <!-- Session lease: parked state (A3) and the unprotected banner (A2) -->
+    <!-- Session lease: parked state and the unprotected banner -->
     <string name="lease_in_use_title">In use on another device</string>
     <string name="lease_in_use_line">Use SillyTavern on this phone instead?</string>
     <string name="lease_claiming_title">Taking over…</string>
@@ -310,12 +310,12 @@
     <string name="lease_still_loading">SillyTavern is still loading, try again in a moment.</string>
     <string name="lease_unprotected_banner">Not protected: data from another device can be overwritten</string>
 
-    <!-- Session lease: reply in the background (A6) -->
+    <!-- Session lease: reply in the background -->
     <string name="reply_channel_name">Replies in progress</string>
     <string name="reply_notification_text">Finishing your reply…</string>
     <string name="chat_reply_interrupted">Your reply was interrupted when TravelingTavern went to the background.</string>
 
-    <!-- Session lease: notices (A7) -->
+    <!-- Session lease: notices -->
     <string name="chat_not_connected">Not connected to a model</string>
     <string name="chat_couldnt_connect">Couldn\'t connect.</string>
     <string name="chat_open_api_connections">API connections</string>
@@ -329,7 +329,7 @@
     <string name="chat_reply_not_started">Couldn\'t reach SillyTavern to start the reply. Try again.</string>
     <string name="chat_reply_not_started_saved">Couldn\'t reach SillyTavern to start the reply. Your message was saved.</string>
 
-    <!-- Overwrite protection: the TravelingTavern extension (session lease A8) -->
+    <!-- Overwrite protection: the TravelingTavern extension -->
     <string name="protection_title">Overwrite protection</string>
     <string name="protection_back">Back</string>
     <string name="protection_cancel">Cancel</string>
@@ -383,7 +383,7 @@
     <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in Manage extensions in full SillyTavern.</string>
     <string name="protection_uninstall_failed_title">Couldn\'t uninstall</string>
     <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in Manage extensions in full SillyTavern: delete TravelingTavern.</string>
-    <!-- API connections (1.11) -->
+    <!-- API connections -->
     <string name="api_title">API connections</string>
     <string name="api_status_connected">Connected</string>
     <string name="api_status_connected_model">Connected · %1$s</string>

@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * [savedPasswordServer] and [savedPasswordUsername]: Change server (1.8) — the saved server's
+ * [savedPasswordServer] and [savedPasswordUsername]: for changing the server, the saved server's
  * address and username while a login with a password is saved, null otherwise. The password
  * itself never reaches this state.
  */
@@ -45,7 +45,7 @@ data class ConnectUiState(
 
     /**
      * The password field is empty and the address and username are still the saved ones: the
-     * saved password is kept (decisions 3 and 9).
+     * saved password is kept.
      */
     val keepsSavedPassword: Boolean
         get() = passwordLeftEmpty &&
@@ -131,7 +131,7 @@ class ConnectViewModel @Inject constructor(
     }
 
     /**
-     * Change server (1.8): the saved address and username, the login switch on when a login is
+     * For changing the server: the saved address and username, the login switch on when a login is
      * saved. The password field stays empty. Skipped if the user already started typing.
      */
     private fun showSaved(config: ServerConfig) = _uiState.update {

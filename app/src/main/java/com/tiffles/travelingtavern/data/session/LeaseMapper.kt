@@ -9,11 +9,11 @@ import com.tiffles.travelingtavern.domain.model.session.ParkReason
  * Types the page's `leaseState`. Fails closed: any `state` other than `holder` or `off` counts as
  * parked, with an unknown state kept as [ParkReason.Unknown]. A holder's reason is ignored.
  *
- * Never stuck (A3): the page's `actions` are shown as sent (unknown strings dropped), but a parked
+ * Never stuck: the page's `actions` are shown as sent (unknown strings dropped), but a parked
  * page always gets at least one way out:
- * - no `actions` at all (a page older than extension rc.5): rc.4's buttons, plus Refresh (D46)
- * - nothing known in `actions` while not claiming: Refresh, as the desktop overlay does (E9)
- * - an unknown reason or state: Refresh first, then the page's known actions (D45; the store adds
+ * - no `actions` at all (a page older than extension rc.5): rc.4's buttons, plus Refresh
+ * - nothing known in `actions` while not claiming: Refresh, as the desktop overlay does
+ * - an unknown reason or state: Refresh first, then the page's known actions (the store adds
  *   the app's Continue without protection when the page doesn't offer Turn off protection)
  */
 internal fun BridgeMessage.LeaseState.toLeaseStatus(): LeaseStatus = when (state) {
@@ -38,7 +38,7 @@ private fun parkedActions(reason: ParkReason, raw: List<String>?): List<LeaseAct
     return if (known.isEmpty() && !reason.isClaiming()) listOf(LeaseAction.Refresh) else known
 }
 
-/** What a page without `actions` (extension rc.4 and older) offered, plus Refresh (D46). */
+/** What a page without `actions` (extension rc.4 and older) offered, plus Refresh. */
 private fun legacyActions(reason: ParkReason): List<LeaseAction> = when (reason) {
     ParkReason.Held, ParkReason.Lost, ParkReason.LostRace, ParkReason.Unreadable ->
         listOf(LeaseAction.UseHere, LeaseAction.Refresh)
@@ -46,7 +46,7 @@ private fun legacyActions(reason: ParkReason): List<LeaseAction> = when (reason)
     else -> listOf(LeaseAction.Refresh)
 }
 
-/** The buttons for the app's own pre-check result (A4) while the page hasn't answered yet (D47). */
+/** The buttons for the app's own pre-check result while the page hasn't answered yet. */
 internal fun preCheckActions(reason: ParkReason): List<LeaseAction> =
     if (reason == ParkReason.Lost) listOf(LeaseAction.UseHere, LeaseAction.Refresh) else listOf(LeaseAction.Refresh)
 

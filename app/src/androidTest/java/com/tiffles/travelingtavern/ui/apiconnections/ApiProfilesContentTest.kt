@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * API connections' profiles (1.11 slice 4) in stateless content: the section only with the
+ * API connections' profiles in stateless content: the section only with the
  * Connection Manager, the ⋮ menu, the sheet, the name dialog, the delete confirm, and Test
  * Message waiting for unsaved changes.
  */

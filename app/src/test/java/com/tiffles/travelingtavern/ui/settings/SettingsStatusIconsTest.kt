@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The Settings rows' status icons (1.8b S15): grey for off on purpose, red only for problems. */
+/** The Settings rows' status icons: grey for off on purpose, red only for problems. */
 class SettingsStatusIconsTest {
 
     private fun known(extension: ExtensionState) = ProtectionStatus.Known(

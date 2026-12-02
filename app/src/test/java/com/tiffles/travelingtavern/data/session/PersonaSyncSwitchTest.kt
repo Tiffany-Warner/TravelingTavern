@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
-/** Changes to Existing Features / A10: the persona re-read runs while no extension is reported, and stops once one is. */
+/** The persona re-read runs while no extension is reported, and stops once one is. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PersonaSyncSwitchTest {
 

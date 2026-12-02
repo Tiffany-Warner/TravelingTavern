@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUs
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -88,7 +89,7 @@ class LorebookEntryViewModel @Inject constructor(
 
     private val _actionFailed = Channel<LorebookFailure>(Channel.BUFFERED)
 
-    /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time (B2). */
+    /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time. */
     val actionFailed: Flow<LorebookFailure> = _actionFailed.receiveAsFlow()
 
     private var loadJob: Job? = null
@@ -205,7 +206,7 @@ class LorebookEntryViewModel @Inject constructor(
             _uiState.filterIsInstance<LorebookEntryUiState.Editing>()
                 .map { it.form.content }
                 .distinctUntilChanged()
-                .debounce(TOKEN_DEBOUNCE_MS)
+                .debounce(TOKEN_DEBOUNCE)
                 .collect { content ->
                     val count = if (content.isEmpty()) 0 else repository.countTokens(content)
                     _uiState.update { if (it is LorebookEntryUiState.Editing) it.copy(tokenCount = count) else it }
@@ -215,6 +216,6 @@ class LorebookEntryViewModel @Inject constructor(
 
     private companion object {
         const val KEYWORD_SEPARATOR = ", "
-        const val TOKEN_DEBOUNCE_MS = 500L
+        val TOKEN_DEBOUNCE = 500.milliseconds
     }
 }

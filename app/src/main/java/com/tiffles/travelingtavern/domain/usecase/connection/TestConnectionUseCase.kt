@@ -17,7 +17,7 @@ class TestConnectionUseCase @Inject constructor(
     private val serverConfig: ServerConfigRepository
 ) {
     /**
-     * [useSavedPassword]: Change server (1.8) with the password left empty tests with the stored
+     * [useSavedPassword]: Changing the server with the password left empty tests with the stored
      * password instead, and only for the saved server and username (the repository checks).
      */
     suspend operator fun invoke(

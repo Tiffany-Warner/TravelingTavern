@@ -10,11 +10,13 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.usecase.characters.GetCharacterLibraryUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -71,7 +73,7 @@ class CharactersViewModel @Inject constructor(
                 characters.isEmpty() && text.isBlank() -> CharactersUiState.Empty
                 else -> CharactersUiState.Success(characters, text)
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CharactersUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), CharactersUiState.Loading)
 
     private val _isRefreshing = MutableStateFlow(false)
 
@@ -102,7 +104,7 @@ class CharactersViewModel @Inject constructor(
     val optionsState: StateFlow<CharacterOptionsState> =
         combine(dialogs, repository.generatingChat) { state, generating ->
             state.copy(canDelete = generating == null)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CharacterOptionsState())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), CharacterOptionsState())
 
     private val _events = Channel<CharactersEvent>(Channel.BUFFERED)
     val events: Flow<CharactersEvent> = _events.receiveAsFlow()
@@ -149,6 +151,6 @@ class CharactersViewModel @Inject constructor(
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }

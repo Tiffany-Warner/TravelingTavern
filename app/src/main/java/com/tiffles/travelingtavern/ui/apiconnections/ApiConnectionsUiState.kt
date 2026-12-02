@@ -9,7 +9,7 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.KeyRule
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelKind
 import com.tiffles.travelingtavern.domain.model.PageError
 
-/** The inline banner at the top of API connections (1.11 spec, Errors). */
+/** The inline banner at the top of API connections. */
 sealed interface ApiConnectionsError {
     /** "Couldn't connect. Check the key and try again." (setups without an address). */
     data object CheckKey : ApiConnectionsError
@@ -102,17 +102,17 @@ sealed interface ApiConnectionsUiState {
 
         /**
          * Test Message needs a connection (or a skipped check), nothing else running and no unsaved
-         * change (user, 2026-11-29: "Connect first to test your changes.").
+         * change, so it never tests settings SillyTavern doesn't have yet.
          */
         val canTestMessage: Boolean
             get() = connection.connected && !hasUnsavedChanges && !generating && !connecting && !testing && !profileBusy
 
-        /** The profile row, its sheet and its menu: not while anything else runs (spec, Not while a reply generates). */
+        /** The profile row, its sheet and its menu: not while anything else runs, a reply included. */
         val canUseProfiles: Boolean get() = !generating && !connecting && !testing && !profileBusy
 
         /**
          * New profile and Save current settings save SillyTavern's current connection, so they wait
-         * for unsaved changes to be connected (user, 2026-11-29, decision 18).
+         * for unsaved changes to be connected.
          */
         val canSaveToProfile: Boolean get() = canUseProfiles && !hasUnsavedChanges
 

@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
 import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -21,7 +23,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * [ExtensionRepository] through the page (A8, slice 9 Notes; uninstall 1.8b S9): a `bridge.js` command posts to
+ * [ExtensionRepository] through the page: a `bridge.js` command posts to
  * SillyTavern's own extension endpoints with SillyTavern's request headers, gated by the Kotlin
  * pre-check (user-started) and the page's lease. After an install, or an update that pulled
  * something, the WebView's HTTP cache is cleared and the page reloaded ([PageReloader]), so the
@@ -35,13 +37,13 @@ class ExtensionRepositoryImpl internal constructor(
     private val bridge: BridgeRepository,
     private val page: PageReloader,
     private val promptFlag: ExtensionPromptFlag,
-    private val answerTimeoutMs: Long,
-    private val uninstallTimeoutMs: Long
+    private val answerTimeout: Duration,
+    private val uninstallTimeout: Duration
 ) : ExtensionRepository {
 
     @Inject
     constructor(client: BridgeClient, bridge: BridgeRepository, page: PageReloader, promptFlag: ExtensionPromptFlag) :
-        this(client, bridge, page, promptFlag, ANSWER_TIMEOUT_MS, UNINSTALL_TIMEOUT_MS)
+        this(client, bridge, page, promptFlag, ANSWER_TIMEOUT, UNINSTALL_TIMEOUT)
 
     override suspend fun install(): ExtensionOutcome {
         val (sent, answer) = request { id -> client.installExtension(id, installBody()) }
@@ -66,7 +68,7 @@ class ExtensionRepositoryImpl internal constructor(
     }
 
     override suspend fun uninstall(): ExtensionOutcome {
-        val (sent, answer) = request(uninstallTimeoutMs) { id -> client.uninstallExtension(id, uninstallBody()) }
+        val (sent, answer) = request(uninstallTimeout) { id -> client.uninstallExtension(id, uninstallBody()) }
         val outcome = when {
             !sent -> ExtensionOutcome.Refused
             answer?.ok == true -> ExtensionOutcome.Uninstalled
@@ -79,12 +81,12 @@ class ExtensionRepositoryImpl internal constructor(
 
     /** Sends a command tagged with a new request id and waits for its `extensionResult` (null: no answer in time). */
     private suspend fun request(
-        timeoutMs: Long = answerTimeoutMs,
+        timeout: Duration = answerTimeout,
         send: suspend (String) -> Boolean
     ): Pair<Boolean, BridgeMessage.ExtensionResult?> {
         val requestId = UUID.randomUUID().toString()
         var sent = false
-        val answer = withTimeoutOrNull(timeoutMs) {
+        val answer = withTimeoutOrNull(timeout) {
             bridge.messages.sendAndAwait({ send(requestId).also { sent = it } }) {
                 it is BridgeMessage.ExtensionResult && it.requestId == requestId
             }
@@ -105,25 +107,25 @@ class ExtensionRepositoryImpl internal constructor(
     }
 
     internal companion object {
-        /** Per user (no `global`, which needs admin) and **no `branch`**: SillyTavern clones the default branch (A8). */
+        /** Per user (no `global`, which needs admin) and **no `branch`**: SillyTavern clones the default branch. */
         fun installBody(): JsonObject = buildJsonObject { put("url", JsonPrimitive(ProjectLinks.EXTENSION_REPO_URL)) }
 
         /** Per user; SillyTavern pulls the branch it has checked out. */
         fun updateBody(): JsonObject = buildJsonObject { put("extensionName", JsonPrimitive(ProjectLinks.EXTENSION_FOLDER)) }
 
-        /** Per user (no `global`, which needs admin): deletes only this user's copy (1.8b S9). */
+        /** Per user (no `global`, which needs admin): deletes only this user's copy. */
         fun uninstallBody(): JsonObject = buildJsonObject { put("extensionName", JsonPrimitive(ProjectLinks.EXTENSION_FOLDER)) }
 
         private val RELOADING_OUTCOMES =
             setOf(ExtensionOutcome.Installed, ExtensionOutcome.Updated, ExtensionOutcome.Uninstalled)
 
-        /** An uninstall is a local folder removal: 30 s is plenty (1.8b S9). */
-        private const val UNINSTALL_TIMEOUT_MS = 30_000L
+        /** An uninstall is a local folder removal: 30 s is plenty. */
+        private val UNINSTALL_TIMEOUT = 30.seconds
         private const val HTTP_NOT_FOUND = 404
         private const val TAG = "ExtensionRepository"
         private const val HTTP_CONFLICT = 409
 
         /** SillyTavern answers after its `git clone` or `pull` from GitHub, which can take a while. */
-        private const val ANSWER_TIMEOUT_MS = 90_000L
+        private val ANSWER_TIMEOUT = 90.seconds
     }
 }

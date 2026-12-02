@@ -32,6 +32,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -173,7 +174,7 @@ class CharacterRepositoryImplTest {
             done = true
         }
 
-        advanceTimeBy(CharacterRepositoryImpl.OPEN_CHAT_TIMEOUT_MS - 1)
+        advanceTimeBy(CharacterRepositoryImpl.OPEN_CHAT_TIMEOUT - 1.milliseconds)
         runCurrent()
         assertFalse(done)
 
@@ -210,7 +211,7 @@ class CharacterRepositoryImplTest {
         var result: Result<String?>? = null
         launch { result = repository.openChat("Bob.png") }
 
-        advanceTimeBy(CharacterRepositoryImpl.PAGE_READY_TIMEOUT_MS - 1)
+        advanceTimeBy(CharacterRepositoryImpl.PAGE_READY_TIMEOUT - 1.milliseconds)
         runCurrent()
         assertNull(result)
 
@@ -253,7 +254,7 @@ class CharacterRepositoryImplTest {
 
         runCurrent()
         assertFalse(done)
-        advanceTimeBy(CharacterRepositoryImpl.OPEN_CHAT_TIMEOUT_MS + 1)
+        advanceTimeBy(CharacterRepositoryImpl.OPEN_CHAT_TIMEOUT + 1.milliseconds)
         runCurrent()
         assertTrue(done)
     }
@@ -413,7 +414,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertFalse(repository.deleteChat(bobChat))
-        assertEquals(CharacterRepositoryImpl.DELETE_CHAT_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHAT_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.deleteChat(any(), any(), any()) }
     }
 
@@ -495,7 +496,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertEquals(CreateCharacterFailure.Failed, repository.createCharacter(ash).failure())
-        assertEquals(CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.createCharacter(any(), any()) }
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
@@ -542,7 +543,8 @@ class CharacterRepositoryImplTest {
 
         assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
         assertEquals(
-            CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT_MS + CharacterRepositoryImpl.CREATE_RECHECK_TIMEOUT_MS,
+            (CharacterRepositoryImpl.CREATE_CHARACTER_TIMEOUT + CharacterRepositoryImpl.CREATE_RECHECK_TIMEOUT)
+                .inWholeMilliseconds,
             currentTime
         )
     }
@@ -617,7 +619,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.requestCharacterCard(any(), any()) } returns true
 
         assertTrue(repository.loadCharacterCard("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
     }
 
     @Test
@@ -625,7 +627,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertTrue(repository.loadCharacterCard("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.requestCharacterCard(any(), any()) }
     }
 
@@ -702,7 +704,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.updateCharacter(any(), any(), any()) } returns true
 
         assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).exceptionOrNull() is EditCharacterException)
-        assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
 
@@ -711,7 +713,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).isFailure)
-        assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.updateCharacter(any(), any(), any()) }
     }
 
@@ -774,7 +776,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.requestCharacters(fromServer = true) } coAnswers { awaitCancellation() }
 
         assertTrue(repository.deleteCharacter("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 1) { client.requestCharacters(fromServer = true) }
     }
 
@@ -784,7 +786,7 @@ class CharacterRepositoryImplTest {
         pageReady()
 
         assertTrue(repository.deleteCharacter("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 1) { client.requestCharacters(fromServer = true) }
     }
 
@@ -793,7 +795,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertTrue(repository.deleteCharacter("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT_MS, currentTime)
+        assertEquals(CharacterRepositoryImpl.DELETE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.deleteCharacter(any(), any()) }
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }

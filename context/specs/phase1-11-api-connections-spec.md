@@ -63,7 +63,7 @@ Below the profile section, under the heading "Connection".
 
 ### Bridge
 
-Every command answers with a request ID and goes through `BridgeClient.run()`, so the session lease's pre-check applies (they all write, except reads). Kotlin: `ApiConnectionRepository` + `ApiConnectionRepositoryImpl`; 20 s answer bound for `connectApi` and `testMessage`, 10 s (`ACTION_TIMEOUT_MS`) for the others. No answer → the matching inline error; nothing waits without an end (no-lockout rule).
+Every command answers with a request ID and goes through `BridgeClient.run()`, so the session lease's pre-check applies (they all write, except reads). Kotlin: `ApiConnectionRepository` + `ApiConnectionRepositoryImpl`; 20 s answer bound for `connectApi` and `testMessage`, 10 s (`ACTION_TIMEOUT`) for the others. No answer → the matching inline error; nothing waits without an end (no-lockout rule).
 
 - **`connectApi(requestId, { api, source?, type?, key?, url?, model? })`** → `apiConnectResult { requestId, outcome, connected }`, in this order, stopping at the first failure:
   1. `key` given → SillyTavern's `writeSecret(<secret key for this source or type>, key)` (imported by absolute URL, as 1.6b's lorebook functions). Never called with an empty value: `writeSecret` **deletes** the key when the value is empty (Notes). `null` back → outcome `keyFailed`

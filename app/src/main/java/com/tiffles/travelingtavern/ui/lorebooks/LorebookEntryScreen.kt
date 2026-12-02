@@ -222,7 +222,7 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
         )
         ListItem(
             // The height the ListItem before Material 3 1.5 gave this row: 8 dp around the switch's
-            // 48 dp touch target (N2: no visible change).
+            // 48 dp touch target, so the row looks the same.
             modifier = Modifier.heightIn(min = 64.dp),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             trailingContent = { Switch(checked = form.enabled, onCheckedChange = { onFormChange(form.copy(enabled = it)) }) }

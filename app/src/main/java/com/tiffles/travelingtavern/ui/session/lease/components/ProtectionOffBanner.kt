@@ -27,7 +27,7 @@ import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * Protection is off in this page (the user's Turn off protection, E4, A3): shown on every screen
+ * Protection is off in this page (the user's Turn off protection): shown on every screen
  * until [onTurnProtectionOn]. "GitHub" opens the app's Issues page. Drawn edge to edge at the top
  * like [UnprotectedBanner]: it pads itself by [insets], which the content below must then consume.
  */

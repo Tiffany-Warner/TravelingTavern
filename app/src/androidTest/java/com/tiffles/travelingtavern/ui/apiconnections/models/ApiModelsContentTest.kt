@@ -16,7 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The model list in stateless content (1.11): list, selection, taps, empty search, load and pick failures. */
+/** The model list in stateless content: list, selection, taps, empty search, load and pick failures. */
 @RunWith(AndroidJUnit4::class)
 class ApiModelsContentTest {
 
