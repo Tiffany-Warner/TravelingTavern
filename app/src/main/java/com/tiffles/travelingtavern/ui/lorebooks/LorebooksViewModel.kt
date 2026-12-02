@@ -2,18 +2,18 @@ package com.tiffles.travelingtavern.ui.lorebooks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.LorebookCard
-import com.tiffles.travelingtavern.domain.model.LorebookFilter
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFilter
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
-import com.tiffles.travelingtavern.domain.usecase.CreateLorebookUseCase
-import com.tiffles.travelingtavern.domain.usecase.FilterLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.LorebookNameCheck
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.CreateLorebookUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.FilterLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.LorebookNameCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow

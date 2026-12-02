@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.Persona
+import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 

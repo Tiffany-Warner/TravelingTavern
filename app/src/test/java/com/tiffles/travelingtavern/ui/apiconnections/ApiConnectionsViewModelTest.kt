@@ -2,17 +2,17 @@ package com.tiffles.travelingtavern.ui.apiconnections
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
-import com.tiffles.travelingtavern.domain.model.ApiChoice
-import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
-import com.tiffles.travelingtavern.domain.model.ApiConnection
-import com.tiffles.travelingtavern.domain.model.ApiForm
-import com.tiffles.travelingtavern.domain.model.ApiSetup
-import com.tiffles.travelingtavern.domain.model.ApiStatus
-import com.tiffles.travelingtavern.domain.model.KeyRule
-import com.tiffles.travelingtavern.domain.model.ModelKind
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiChoice
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnectOutcome
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiForm
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiSetup
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiStatus
+import com.tiffles.travelingtavern.domain.model.apiconnections.KeyRule
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelKind
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
+import com.tiffles.travelingtavern.domain.model.apiconnections.TestMessageOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,7 +124,7 @@ class ApiConnectionsViewModelTest {
     }
 
     @Test
-    fun `the form per API and source - key, address, model kind, Set up in Advanced`() = runTest(dispatcher) {
+    fun `the form per API and source - key, address, model kind, Set up in full SillyTavern`() = runTest(dispatcher) {
         val vm = viewModel()
 
         vm.selectChoice("openrouter")

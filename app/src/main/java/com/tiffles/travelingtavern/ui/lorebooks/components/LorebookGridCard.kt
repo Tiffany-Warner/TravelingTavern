@@ -36,10 +36,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.Lorebook
-import com.tiffles.travelingtavern.domain.model.LorebookCard
-import com.tiffles.travelingtavern.domain.model.LorebookStatus
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookStatus
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.FramedPicture

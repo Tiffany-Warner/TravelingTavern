@@ -2,8 +2,8 @@ package com.tiffles.travelingtavern.data.remote
 
 import android.util.Log
 import android.webkit.CookieManager
-import com.tiffles.travelingtavern.data.bridge.RELEASE_ATTEMPT_BUDGET_MS
-import com.tiffles.travelingtavern.data.bridge.ReleaseUploader
+import com.tiffles.travelingtavern.data.session.RELEASE_ATTEMPT_BUDGET_MS
+import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.isSameServer
 import kotlinx.coroutines.Dispatchers

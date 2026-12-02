@@ -3,13 +3,13 @@ package com.tiffles.travelingtavern.ui.lorebooks
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
-import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookEntryUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
-import com.tiffles.travelingtavern.domain.usecase.SaveLorebookEntryUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview

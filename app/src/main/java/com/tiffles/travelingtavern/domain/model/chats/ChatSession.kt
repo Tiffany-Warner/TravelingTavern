@@ -1,0 +1,53 @@
+package com.tiffles.travelingtavern.domain.model.chats
+
+/**
+ * A chat as SillyTavern identifies it: the character's avatar file and the chat file name
+ * (without `.jsonl`). [characterId] is null when no single character is open.
+ */
+data class OpenChat(val characterId: String?, val chatFile: String?)
+
+/**
+ * A message the user tapped in the chat. [messageId] is its index in the chat and [sendDate]
+ * SillyTavern's `send_date`, which together detect a message that changed meanwhile.
+ */
+data class TappedMessage(
+    val messageId: Int,
+    val sendDate: String,
+    val senderName: String,
+    val isUser: Boolean,
+    val isLatest: Boolean,
+    val isHidden: Boolean
+)
+
+/**
+ * A tap on Regenerate or Continue under the latest message ([action] is one of those two).
+ * [messageId] and [sendDate] identify the message for the stale check, as for [TappedMessage].
+ */
+data class LatestActionTap(val messageId: Int, val sendDate: String, val action: MessageAction)
+
+/**
+ * SillyTavern's own message actions. The sheet shows Copy to Delete in this order; Regenerate and
+ * Continue are the icons under the latest message.
+ */
+enum class MessageAction { Regenerate, Continue, Copy, Edit, Branch, Hide, Show, Delete }
+
+/** How a chat command went. */
+sealed interface ChatActionResult {
+    /** Done; [text] is set by [MessageAction.Copy]. */
+    data class Done(val text: String? = null) : ChatActionResult
+
+    /** The message changed (for example deleted on the desktop) before the action ran. */
+    data object Stale : ChatActionResult
+
+    /** A reply is generating; only Copy runs meanwhile. */
+    data object Busy : ChatActionResult
+
+    /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
+    data object NotConnected : ChatActionResult
+
+    /** Sent, but no answer in time: the page may still have done it. */
+    data object TimedOut : ChatActionResult
+
+    /** Refused before sending (the session lease), or SillyTavern answered with an error. */
+    data object Failed : ChatActionResult
+}

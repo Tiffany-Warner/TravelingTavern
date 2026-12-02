@@ -14,9 +14,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.RecentChat
+import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.ui.chats.components.ChatOptionsContent
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals

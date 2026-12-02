@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.ui.apiconnections
 
-import com.tiffles.travelingtavern.domain.model.ConnectionProfile
+import com.tiffles.travelingtavern.domain.model.apiconnections.ConnectionProfile
 
 /** Why a profile name can't be used (New and Rename). */
 enum class ProfileNameError {

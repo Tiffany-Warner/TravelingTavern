@@ -3,9 +3,9 @@ package com.tiffles.travelingtavern.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import com.tiffles.travelingtavern.data.bridge.LeaseFileReader
-import com.tiffles.travelingtavern.data.bridge.ReleaseUploader
-import com.tiffles.travelingtavern.data.bridge.ReplyServiceController
+import com.tiffles.travelingtavern.data.session.LeaseFileReader
+import com.tiffles.travelingtavern.data.session.ReleaseUploader
+import com.tiffles.travelingtavern.data.service.ReplyServiceController
 import com.tiffles.travelingtavern.data.media.ContentPictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
@@ -21,8 +21,8 @@ import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
-import com.tiffles.travelingtavern.data.settings.AdvancedBannerFlag
-import com.tiffles.travelingtavern.data.settings.AdvancedBannerStore
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
 import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
@@ -92,7 +92,7 @@ abstract class DataModule {
     abstract fun bindExtensionPromptFlag(impl: ExtensionPromptStore): ExtensionPromptFlag
 
     @Binds
-    abstract fun bindAdvancedBannerFlag(impl: AdvancedBannerStore): AdvancedBannerFlag
+    abstract fun bindFullSillyTavernBannerFlag(impl: FullSillyTavernBannerStore): FullSillyTavernBannerFlag
 
     @Binds
     abstract fun bindLeaseFileReader(impl: OkHttpLeaseFileReader): LeaseFileReader

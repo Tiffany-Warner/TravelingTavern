@@ -6,7 +6,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
-import com.tiffles.travelingtavern.domain.usecase.GetPersonasUseCase
+import com.tiffles.travelingtavern.domain.usecase.personas.GetPersonasUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

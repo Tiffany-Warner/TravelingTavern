@@ -48,12 +48,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.ApiChoice
-import com.tiffles.travelingtavern.domain.model.ApiConnection
-import com.tiffles.travelingtavern.domain.model.ApiForm
-import com.tiffles.travelingtavern.domain.model.ApiSetup
-import com.tiffles.travelingtavern.domain.model.KeyRule
-import com.tiffles.travelingtavern.domain.model.ModelKind
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiChoice
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiForm
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiSetup
+import com.tiffles.travelingtavern.domain.model.apiconnections.KeyRule
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelKind
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiDropdownField
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiErrorBanner
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiKeyField
@@ -65,7 +65,7 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileActions
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileNameDialogView
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSection
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSheet
-import com.tiffles.travelingtavern.ui.components.ConfirmDeleteDialog
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 

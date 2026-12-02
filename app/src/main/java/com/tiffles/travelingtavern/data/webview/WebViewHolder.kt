@@ -13,7 +13,7 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import com.tiffles.travelingtavern.BuildConfig
 import com.tiffles.travelingtavern.data.bridge.BridgeInstaller
-import com.tiffles.travelingtavern.data.bridge.LeaseStateStore
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.settings.ServerCredentials
 import com.tiffles.travelingtavern.di.ApplicationScope

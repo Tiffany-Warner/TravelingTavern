@@ -17,7 +17,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.Persona
-import com.tiffles.travelingtavern.ui.components.ConfirmDeleteDialog
+import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.personas.components.PersonaCard
@@ -156,28 +155,10 @@ fun PersonasContent(
 @Composable
 private fun PersonaList(state: PersonasUiState.Success, actions: PersonasActions) {
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.personas_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-        }
-        if (state.suggestDefault) {
-            item {
-                Text(
-                    text = stringResource(R.string.personas_no_default_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-        }
         items(state.personas, key = { it.avatarId }) { persona ->
             PersonaCard(
                 persona = persona,

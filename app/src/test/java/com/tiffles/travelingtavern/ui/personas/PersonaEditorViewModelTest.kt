@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.ui.personas
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
-import com.tiffles.travelingtavern.domain.model.PersonaChanges
+import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes

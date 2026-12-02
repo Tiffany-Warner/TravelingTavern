@@ -15,9 +15,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.ExtensionState
-import com.tiffles.travelingtavern.domain.model.Protection
-import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.session.ExtensionState
+import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
@@ -43,7 +43,7 @@ class SettingsContentTest {
     private var apiConnections = 0
     private var server = 0
     private var protection = 0
-    private var advanced = 0
+    private var fullSillyTavern = 0
     private var licenses = 0
     private var source = 0
 
@@ -56,7 +56,7 @@ class SettingsContentTest {
                     onOpenApiConnections = { apiConnections++ },
                     onOpenServer = { server++ },
                     onOpenProtection = { protection++ },
-                    onOpenAdvanced = { advanced++ },
+                    onOpenFullSillyTavern = { fullSillyTavern++ },
                     onOpenLicenses = { licenses++ },
                     onOpenSource = { source++ }
                 )
@@ -185,7 +185,7 @@ class SettingsContentTest {
                     onOpenApiConnections = {},
                     onOpenServer = {},
                     onOpenProtection = {},
-                    onOpenAdvanced = {},
+                    onOpenFullSillyTavern = {},
                     onOpenLicenses = {},
                     onOpenSource = {}
                 )
@@ -198,12 +198,12 @@ class SettingsContentTest {
     }
 
     @Test
-    fun openFullSillyTavernOpensAdvanced() {
+    fun openFullSillyTavernOpensTheScreen() {
         show()
 
         composeRule.onNodeWithText(string(R.string.settings_open_full_detail)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_open_full)).performScrollTo().performClick()
-        assertEquals(1, advanced)
+        assertEquals(1, fullSillyTavern)
     }
 
     @Test
@@ -244,7 +244,7 @@ class SettingsContentTest {
                     onOpenApiConnections = { apiConnections++ },
                     onOpenServer = {},
                     onOpenProtection = {},
-                    onOpenAdvanced = {},
+                    onOpenFullSillyTavern = {},
                     onOpenLicenses = {},
                     onOpenSource = {}
                 )

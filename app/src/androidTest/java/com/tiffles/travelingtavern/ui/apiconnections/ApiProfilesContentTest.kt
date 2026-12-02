@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.ConnectionProfile
+import com.tiffles.travelingtavern.domain.model.apiconnections.ConnectionProfile
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals

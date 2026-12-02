@@ -1,8 +1,8 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.Persona
-import com.tiffles.travelingtavern.domain.model.PersonaChanges
+import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository

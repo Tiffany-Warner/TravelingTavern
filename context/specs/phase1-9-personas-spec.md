@@ -35,8 +35,8 @@ What SillyTavern 1.19.0 has (read from `personas.js`, 2026-11-19), to confirm on
 ### Personas screen (`ui/personas/PersonasScreen.kt`)
 
 - Full-screen destination (bottom bar hidden). Top bar: close (✕) and the title **Personas**
-- One line of secondary text under the bar: "Who you are in your chats. Characters see your persona's description."
-- When no persona is the Default, a second line under it: "Set a default (⋯ → Set as default) so chats without their own persona use it." (review N4, 2026-11-28; Notes)
+- One line of secondary text under the bar: "Who you are in your chats. Characters see your persona's description." *(Removed 2026-12-01, 0.1.37: no explanatory text above the list)*
+- When no persona is the Default, a second line under it: "Set a default (⋯ → Set as default) so chats without their own persona use it." (review N4, 2026-11-28; Notes) *(Removed 2026-12-01, 0.1.37)*
 - **List of persona cards** (surface cards, 16dp corners, no borders; per `ui-guidelines.md`):
     - Left: the persona's picture, 3:4, rounded
     - Right: the name (`titleMedium`); the description, two lines, ellipsized (`bodyMedium`, secondary); then small badges from SillyTavern's data, only those that apply: **Active** (the one in use) and **Default** (user decision, 2026-11-19; **Locked to this chat** dropped 2026-11-20, user decision: picking in a chat always locks, so it only repeated Active, and chats without a lock use the Default)

@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.data.remote
 
-import com.tiffles.travelingtavern.domain.model.normalizeServerUrl
+import com.tiffles.travelingtavern.domain.model.connection.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 
 /**

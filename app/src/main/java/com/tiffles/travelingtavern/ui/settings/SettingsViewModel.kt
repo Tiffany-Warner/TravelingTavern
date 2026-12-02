@@ -3,10 +3,10 @@ package com.tiffles.travelingtavern.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
-import com.tiffles.travelingtavern.domain.model.ApiConnection
-import com.tiffles.travelingtavern.domain.model.Persona
-import com.tiffles.travelingtavern.domain.model.ProtectionStatus
-import com.tiffles.travelingtavern.domain.model.ServerConfig
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository

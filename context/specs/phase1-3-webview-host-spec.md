@@ -33,7 +33,7 @@ One WebView, created once and kept alive for the whole app session, showing the 
 - `onPermissionRequest` → for audio capture, request `RECORD_AUDIO`; for video capture, request `CAMERA`; grant only what the user approved
 - Add `RECORD_AUDIO` and `CAMERA` to the manifest (requested at runtime only when the page asks)
 
-### Composable (`ui/components/SillyTavernWebView.kt`)
+### Composable (`ui/webview/SillyTavernWebView.kt`)
 
 - `AndroidView` that attaches the holder's WebView on enter and removes it from its parent on dispose (without destroying it)
 - Overlays for `Loading` (progress indicator) and `Error` (message + Retry + "Server settings" button that navigates to Connect)

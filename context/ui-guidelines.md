@@ -9,9 +9,9 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
     - Exception: the user's own message cards in Chat use the accent container (`primaryContainer`) so your messages stand apart (1.7, user decision 2026-11-19)
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
-- **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (Advanced) — the app only shows what a phone user needs
-    - Connecting a model is in the app (API connections, 1.11); presets, samplers and prompts stay in SillyTavern (Advanced)
-    - Vibes (Phase 2) adds Response length, Creativity and a Custom instruction per vibe, saved in SillyTavern; everything else stays in Advanced
+- **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
+    - Connecting a model is in the app (API connections, 1.11); presets, samplers and prompts stay in SillyTavern (full SillyTavern)
+    - Vibes (Phase 2) adds Response length, Creativity and a Custom instruction per vibe, saved in SillyTavern; everything else stays in full SillyTavern
 
 ## Color
 
@@ -39,7 +39,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, Advanced, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -71,7 +71,7 @@ Where each core feature lives in the app:
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |
-| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Overwrite protection, Open full SillyTavern (Advanced); a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
+| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Overwrite protection, Open full SillyTavern; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
 | Choose and connect a model | Settings tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
 | Choose a vibe | Chat → Vibe chip next to the Persona chip → Vibes screen (Phase 2) |
 | Connection status | Nothing when connected; a banner only when disconnected |

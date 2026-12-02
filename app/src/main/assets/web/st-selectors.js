@@ -476,7 +476,7 @@
             apiSelect: '#main_api',
             sourceSelect: '#chat_completion_source',
             typeSelect: '#textgen_type',
-            /** `main_api` values the app sets up; every other API is "Set up in Advanced". */
+            /** `main_api` values the app sets up; every other API is "Set up in full SillyTavern". */
             chatApi: 'openai',
             textApi: 'textgenerationwebui',
             /** getContext() members: settings objects (live, read each time). */
@@ -515,9 +515,9 @@
              * Chat Completion sources the app sets up: SECRET_KEYS member and model control id.
              * `keyOptional`: SillyTavern connects without a key (`keyless`). `address`: Custom's
              * server address (`/api-url api=custom`). Endpoint / region selects (SiliconFlow,
-             * MiniMax, Z.AI) keep their saved choice, set in Advanced. Sources not listed here
+             * MiniMax, Z.AI) keep their saved choice, set in full SillyTavern. Sources not listed here
              * (Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations: extra required setup)
-             * are "Set up in Advanced".
+             * are "Set up in full SillyTavern".
              */
             chatSources: Object.freeze({
                 openai: Object.freeze({ secret: 'OPENAI', model: 'model_openai_select' }),

@@ -10,7 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.Persona
+import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -51,20 +51,6 @@ class PersonasContentTest {
         if (shown) return
         shown = true
         composeRule.setContent { TravelingTavernTheme { PersonasContent(uiState = state.value, actions = actions) } }
-    }
-
-    @Test
-    fun noDefaultSuggestsSettingOne() {
-        show(PersonasUiState.Success(listOf(mira.copy(isDefault = false), rowan), inChat = false))
-
-        composeRule.onNodeWithText(string(R.string.personas_no_default_hint)).assertIsDisplayed()
-    }
-
-    @Test
-    fun aDefaultHidesTheHint() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = false))
-
-        composeRule.onNodeWithText(string(R.string.personas_no_default_hint)).assertDoesNotExist()
     }
 
     @Test

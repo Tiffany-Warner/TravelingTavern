@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.ExtensionState
-import com.tiffles.travelingtavern.domain.model.ProjectLinks
-import com.tiffles.travelingtavern.domain.model.Protection
-import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.session.ExtensionState
+import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
+import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.components.openInBrowser
@@ -42,7 +42,7 @@ fun SettingsScreen(
     onOpenApiConnections: () -> Unit,
     onOpenServer: () -> Unit,
     onOpenProtection: () -> Unit,
-    onOpenAdvanced: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
@@ -55,7 +55,7 @@ fun SettingsScreen(
         onOpenApiConnections = onOpenApiConnections,
         onOpenServer = onOpenServer,
         onOpenProtection = onOpenProtection,
-        onOpenAdvanced = onOpenAdvanced,
+        onOpenFullSillyTavern = onOpenFullSillyTavern,
         onOpenLicenses = onOpenLicenses,
         onOpenSource = { context.openInBrowser(ProjectLinks.APP_SOURCE_URL) },
         modifier = modifier
@@ -71,7 +71,7 @@ fun SettingsContent(
     onOpenApiConnections: () -> Unit,
     onOpenServer: () -> Unit,
     onOpenProtection: () -> Unit,
-    onOpenAdvanced: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenSource: () -> Unit,
     modifier: Modifier = Modifier
@@ -89,7 +89,7 @@ fun SettingsContent(
         ) {
             YouGroup(uiState, onOpenPersonas)
             ConnectionGroup(uiState, onOpenApiConnections, onOpenServer)
-            SillyTavernGroup(uiState, onOpenProtection, onOpenAdvanced)
+            SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
             SettingsFooter(
                 appVersion = uiState.appVersion,
                 onOpenLicenses = onOpenLicenses,
@@ -133,7 +133,7 @@ private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -
 
 /** SillyTavern (S1): Overwrite protection (with its status icon, S15) and the escape hatch last. */
 @Composable
-private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> Unit, onOpenAdvanced: () -> Unit) {
+private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> Unit, onOpenFullSillyTavern: () -> Unit) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_sillytavern))
     SettingsRow(
         icon = R.drawable.ic_shield,
@@ -146,7 +146,7 @@ private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> U
         icon = R.drawable.ic_tune,
         title = stringResource(R.string.settings_open_full),
         status = stringResource(R.string.settings_open_full_detail),
-        onClick = onOpenAdvanced
+        onClick = onOpenFullSillyTavern
     )
 }
 
@@ -240,7 +240,7 @@ private fun SettingsPreview(apiConnection: ApiRowStatus, protection: ProtectionS
             onOpenApiConnections = {},
             onOpenServer = {},
             onOpenProtection = {},
-            onOpenAdvanced = {},
+            onOpenFullSillyTavern = {},
             onOpenLicenses = {},
             onOpenSource = {}
         )

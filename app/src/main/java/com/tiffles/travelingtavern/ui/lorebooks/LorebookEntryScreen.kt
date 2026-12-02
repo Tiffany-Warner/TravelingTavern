@@ -51,7 +51,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
-import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 

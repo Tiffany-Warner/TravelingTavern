@@ -45,43 +45,43 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import com.tiffles.travelingtavern.ui.advanced.AdvancedScreen
+import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
-import com.tiffles.travelingtavern.ui.apimodels.ApiModelsScreen
-import com.tiffles.travelingtavern.ui.characters.CharactersScreen
-import com.tiffles.travelingtavern.ui.createcharacter.CreateCharacterScreen
+import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
+import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
+import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.DefaultChatInputBarHeight
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
-import com.tiffles.travelingtavern.ui.components.SillyTavernWebView
+import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
-import com.tiffles.travelingtavern.ui.lease.LeaseGuard
-import com.tiffles.travelingtavern.ui.licenses.LicensesScreen
+import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
+import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
-import com.tiffles.travelingtavern.ui.protection.ProtectionScreen
+import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
-import com.tiffles.travelingtavern.ui.protection.ExtensionPromptHost
+import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
- * destinations (Connect, Chat, Advanced, Licenses, lorebook detail and entry, Personas and the
+ * destinations (Connect, Chat, full SillyTavern, Licenses, lorebook detail and entry, Personas and the
  * persona editor) that hide the bar. The bar also hides while
  * the keyboard is open.
  *
  * The one SillyTavern WebView lives here, behind everything, attached for the whole session
- * so the JS bridge keeps feeding the tabs. Every destination except Chat and Advanced covers it
+ * so the JS bridge keeps feeding the tabs. Every destination except Chat and full SillyTavern covers it
  * with an opaque surface; those two are transparent below their top bars, which reveals the page.
  *
  * The WebView has Chat's geometry (below the status bar and Chat's top bar, above Chat's input
  * bar and the navigation bar, clear of a display cutout), covered or not: resizing it makes
  * SillyTavern lay out the whole page again, and the WebView paints nothing until it has — a
  * visible blank on every tab ↔ Chat move. Only the keyboard and the input bar growing with its
- * text resize it, and only while Chat or Advanced shows it. Advanced is the one exception: it
+ * text resize it, and only while Chat or full SillyTavern shows it. Full SillyTavern is the one exception: it
  * shows the full page (clean mode off) down to the navigation bar ([pageChromeFor]), so opening
  * and leaving it costs one such blank each (a known limit).
  */
@@ -262,7 +262,6 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 onOpenChat = { characterId -> openChat(characterId, null) },
                 onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
                 onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
-                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
                 onOpenServerSettings = onOpenServerSettings
             )
         }
@@ -284,7 +283,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // 1.8b S3: Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
-                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
+                onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
                 onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )
         }
@@ -317,11 +316,11 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.ADVANCED) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
-    // Not covering either: below its top bar, Advanced shows the full page (clean mode off).
-    composable(Routes.FullScreen.ADVANCED) { AdvancedScreen(onBack = { navController.popBackStack() }) }
+    // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).
+    composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.API_CONNECTIONS) {
@@ -330,7 +329,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
             onOpenModels = { navController.navigate(Routes.FullScreen.API_MODELS) },
             // The same screen as Settings' Open full SillyTavern row.
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.ADVANCED) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
     coveringComposable(Routes.FullScreen.API_MODELS) { ApiModelsScreen(onClose = { navController.popBackStack() }) }

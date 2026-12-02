@@ -22,7 +22,7 @@ object Routes {
     /** Destinations that cover the whole screen and hide the bottom bar. */
     object FullScreen {
         const val CONNECT = "connect"
-        const val ADVANCED = "advanced"
+        const val FULL_SILLYTAVERN = "full-sillytavern"
         const val LICENSES = "licenses"
 
         /** API connections (1.11), from its Settings row. */

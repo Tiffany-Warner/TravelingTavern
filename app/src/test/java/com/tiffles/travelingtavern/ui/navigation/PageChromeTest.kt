@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** How the shared WebView is shown on each destination (1.8 Advanced). */
+/** How the shared WebView is shown on each destination (1.8 full SillyTavern). */
 class PageChromeTest {
 
     @Test
@@ -14,8 +14,8 @@ class PageChromeTest {
     }
 
     @Test
-    fun `advanced reveals the full page down to the navigation bar`() {
-        assertEquals(PageChrome(revealed = true, clean = false, aboveInputBar = false), pageChromeFor(Routes.FullScreen.ADVANCED))
+    fun `full SillyTavern reveals the full page down to the navigation bar`() {
+        assertEquals(PageChrome(revealed = true, clean = false, aboveInputBar = false), pageChromeFor(Routes.FullScreen.FULL_SILLYTAVERN))
     }
 
     @Test

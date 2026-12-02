@@ -1,8 +1,8 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.Lorebook
-import com.tiffles.travelingtavern.domain.model.LorebookEntry
-import com.tiffles.travelingtavern.domain.model.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.Flow

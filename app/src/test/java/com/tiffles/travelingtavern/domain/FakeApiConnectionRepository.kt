@@ -1,12 +1,12 @@
 package com.tiffles.travelingtavern.domain
 
-import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
-import com.tiffles.travelingtavern.domain.model.ApiConnectOutcome
-import com.tiffles.travelingtavern.domain.model.ApiConnectRequest
-import com.tiffles.travelingtavern.domain.model.ApiConnection
-import com.tiffles.travelingtavern.domain.model.ApiModel
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiActionOutcome
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnectOutcome
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnectRequest
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiModel
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.TestMessageOutcome
+import com.tiffles.travelingtavern.domain.model.apiconnections.TestMessageOutcome
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow

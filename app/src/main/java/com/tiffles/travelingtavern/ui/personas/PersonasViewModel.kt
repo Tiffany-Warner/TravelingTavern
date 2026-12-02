@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.Persona
+import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
-import com.tiffles.travelingtavern.domain.usecase.GetPersonasUseCase
+import com.tiffles.travelingtavern.domain.usecase.personas.GetPersonasUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,13 +40,7 @@ sealed interface PersonasUiState {
         val isWorking: Boolean = false,
         val actionsFor: Persona? = null,
         val confirmDelete: Persona? = null
-    ) : PersonasUiState {
-        /**
-         * No Default persona: a chat without its own persona keeps whichever one was active last
-         * (SillyTavern's rule), so the screen suggests setting one (review N4, 1.9 spec Notes).
-         */
-        val suggestDefault: Boolean get() = personas.none { it.isDefault }
-    }
+    ) : PersonasUiState
 }
 
 /** One-shot things for the screen to do. */

@@ -1,8 +1,8 @@
 package com.tiffles.travelingtavern.ui.settings
 
-import com.tiffles.travelingtavern.domain.model.ExtensionState
-import com.tiffles.travelingtavern.domain.model.Protection
-import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.session.ExtensionState
+import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.settings.components.RowStatusIcon
 import org.junit.Assert.assertEquals

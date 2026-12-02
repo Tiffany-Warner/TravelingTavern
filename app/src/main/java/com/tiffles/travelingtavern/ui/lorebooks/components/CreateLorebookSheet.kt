@@ -28,7 +28,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.usecase.LorebookNameCheck
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.LorebookNameCheck
 import com.tiffles.travelingtavern.ui.lorebooks.CreateLorebookState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 

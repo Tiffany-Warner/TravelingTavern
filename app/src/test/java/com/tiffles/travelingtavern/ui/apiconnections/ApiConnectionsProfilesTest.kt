@@ -2,14 +2,14 @@ package com.tiffles.travelingtavern.ui.apiconnections
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
-import com.tiffles.travelingtavern.domain.model.ApiActionOutcome
-import com.tiffles.travelingtavern.domain.model.ApiChoice
-import com.tiffles.travelingtavern.domain.model.ApiConnection
-import com.tiffles.travelingtavern.domain.model.ApiForm
-import com.tiffles.travelingtavern.domain.model.ApiSetup
-import com.tiffles.travelingtavern.domain.model.ConnectionProfile
-import com.tiffles.travelingtavern.domain.model.KeyRule
-import com.tiffles.travelingtavern.domain.model.ModelKind
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiActionOutcome
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiChoice
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiForm
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiSetup
+import com.tiffles.travelingtavern.domain.model.apiconnections.ConnectionProfile
+import com.tiffles.travelingtavern.domain.model.apiconnections.KeyRule
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

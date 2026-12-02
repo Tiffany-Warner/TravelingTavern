@@ -6,9 +6,9 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
-import com.tiffles.travelingtavern.data.bridge.LeaseLifecycle
-import com.tiffles.travelingtavern.data.bridge.LeaseReportRecovery
-import com.tiffles.travelingtavern.data.bridge.PersonaSyncSwitch
+import com.tiffles.travelingtavern.data.session.LeaseLifecycle
+import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
+import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp

@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import kotlinx.coroutines.flow.Flow
 
 /**

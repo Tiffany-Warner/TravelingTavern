@@ -1,8 +1,8 @@
 package com.tiffles.travelingtavern.ui.settings
 
-import com.tiffles.travelingtavern.domain.model.ApiStatus
-import com.tiffles.travelingtavern.domain.model.ExtensionState
-import com.tiffles.travelingtavern.domain.model.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiStatus
+import com.tiffles.travelingtavern.domain.model.session.ExtensionState
+import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.settings.components.RowStatusIcon
 
 /**

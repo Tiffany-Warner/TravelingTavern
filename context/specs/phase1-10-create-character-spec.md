@@ -12,9 +12,9 @@ Phase 3 grows this same screen into the full step-by-step creator. Import (a car
 
 - The **+** on Characters (the screen's one primary action, `ui-guidelines.md`) opens the Create a character screen directly. The Create / Import sheet (`AddCharacterSheet`, "Coming soon") is removed; it comes back when Import does
 - Full-screen destination: no bottom bar (`ui-guidelines.md` → Navigation)
-- The Characters empty state says "No characters yet. Tap + to create one." (was "Create or import one in SillyTavern"; decision 13)
+- The Characters empty state says "No characters yet. Tap + to create one." (was "Create or import one in SillyTavern"; decision 13). Since 0.1.37 it says "No characters yet." with a "Create a character" button opening this screen (was Open full SillyTavern)
 
-### Create a character screen (`ui/createcharacter/CreateCharacterScreen.kt`)
+### Create a character screen (`ui/characters/create/CreateCharacterScreen.kt`)
 
 - Top app bar: back, title "New character"
 - **Picture** (optional): a round 96 dp avatar placeholder with an icon; tap (or Choose picture / Change picture) → the shared Picture sheet (Choose from photos, Browse files; no Remove), then the crop screen with a 2:3 frame. Shows the framed part; Cancel keeps the current picture; after a pick the sheet also offers Use default picture (no dialog). Without a picture SillyTavern uses its default avatar (*updated by 1.6d slice 9*)
@@ -79,7 +79,7 @@ On the **test install** (throwaway characters):
 9. Slice 2: Back (top bar or system) while saving leaves without the discard dialog: nothing is thrown away. The app stops waiting (its refresh and any re-read don't run), but SillyTavern finishes the create; the new card should still show in Characters (`/char-create` re-reads the list). Not checked on the device: a save takes under a second; covered by unit tests (slice 3 Notes)
 10. Slice 2: the picture sits in a round 96 dp avatar with a "Choose picture" / "Change picture" button under it, and "Remove picture" once one is picked; the avatar itself also opens the picker. **Replaced (1.6d slice 9, user, 2026-12-01):** the avatar and the button open the shared Picture sheet (Choose from photos, Browse files), then the 2:3 crop screen; no Remove picture (Cancel keeps the current picture)
 11. Slice 2: the name is sent trimmed (SillyTavern trims it too); description and first message exactly as typed. An unreadable picture shows the "Couldn't create" message
-12. Slice 2: Save while a reply generates is only disabled, with no extra text (as specced). The name rule is a pure `domain/model/CharacterName` (mirrors `sanitize-filename` 1.6.3: trim, illegal and control characters, dots only, Windows reserved names, trailing dots and spaces, 255 UTF-8 bytes) used by the screen and by the repository's re-read match
+12. Slice 2: Save while a reply generates is only disabled, with no extra text (as specced). The name rule is a pure `domain/model/characters/CharacterName` (mirrors `sanitize-filename` 1.6.3: trim, illegal and control characters, dots only, Windows reserved names, trailing dots and spaces, 255 UTF-8 bytes) used by the screen and by the repository's re-read match
 13. The Characters empty state points at the +: "No characters yet. Tap + to create one." (user, 2026-11-29)
 14. Slice 3 device checks run on the test install only, never the user's real server (user, 2026-11-29)
 
