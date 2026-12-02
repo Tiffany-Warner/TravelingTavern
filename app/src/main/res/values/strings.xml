@@ -205,6 +205,11 @@
     <string name="lorebook_picture">Picture</string>
     <string name="lorebook_picture_choose_photo">Choose photo</string>
     <string name="picture_browse_files">Browse files</string>
+    <string name="crop_title">Crop photo</string>
+    <string name="crop_use">Use</string>
+    <string name="crop_cancel">Cancel</string>
+    <string name="crop_load_failed">Couldn\'t open that picture.</string>
+    <string name="crop_area_description">Photo to crop. Drag to move it, pinch to zoom.</string>
     <string name="lorebook_picture_use_character">Use a character\'s picture</string>
     <string name="lorebook_picture_no_characters">No characters yet.</string>
     <string name="lorebook_picture_remove">Remove picture</string>

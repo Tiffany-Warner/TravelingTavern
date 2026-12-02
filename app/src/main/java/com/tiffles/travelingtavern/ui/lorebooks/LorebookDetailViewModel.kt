@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
@@ -220,8 +221,8 @@ class LorebookDetailViewModel @Inject constructor(
     /** Uses [character]'s own picture as the cover. */
     fun useCharacterPicture(character: CharacterSummary) = savePicture(LorebookPicture.Character(character.id))
 
-    /** Uses the photo at [uri] (from the photo picker) as the cover, replacing any photo it had. */
-    fun usePhoto(uri: String) = saveCover { setPhoto(name, uri) }
+    /** Uses the [crop] part of the photo at [uri] (picked on the phone) as the cover, replacing any photo it had. */
+    fun usePhoto(uri: String, crop: PhotoCrop) = saveCover { setPhoto(name, uri, crop) }
 
     /** Removes the cover; the screen asks first. */
     fun removePicture() = savePicture(null)

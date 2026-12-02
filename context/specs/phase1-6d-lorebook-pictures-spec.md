@@ -36,6 +36,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - **LP8** **Remove picture** always asks first with a confirmation dialog (user rule: every delete or remove action). Removing a photo also deletes its file (`POST /api/images/delete`); a character picture has nothing to delete
 - **LP9** Replacing a photo deletes the old file after the new one is saved
 - **LP19** **Browse files**, next to Choose photo: the system file browser (`ACTION_OPEN_DOCUMENT`, images only, no new permission), for pictures in Downloads, Documents or any other folder (the photo picker shows only photos and screenshots). Same shrink and upload as LP6. The persona editor gets the same option, a Browse files button next to Change picture, through the same shared helper (Q9)
+- **LP20** **Crop step** for photos (Choose photo and Browse files): after picking, a full-screen crop screen shows the photo under a fixed 4:3 frame (the cover's shape); drag to move, pinch to zoom (1× to 5×). **Use** saves only the framed part, so the uploaded JPEG is already 4:3 (long edge at most 1024 px, never enlarged); **Cancel** or Back returns to the Picture sheet and uploads nothing. Light and dark, and the position survives a rotation. Character pictures keep the automatic top crop (LP10). The screen takes any frame shape, so Create / Edit character can use it later (Q10)
 
 ### Showing it
 
@@ -56,7 +57,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ## First cut
 
-One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8) and a fifth for pictures outside the photo library (Q9):
+One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8), a fifth for pictures outside the photo library (Q9) and a sixth for cropping photos (Q10):
 
 | Slice | Contains | Why |
 |---|---|---|
@@ -65,6 +66,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 3 | Lorebook detail Retry fix: read again on each fresh page ready; Retry waits for the new page (15 s bound). Findings in the 1.6b spec's Notes ("Detail Retry after Use here") | The detail screen stayed on "Couldn't load this lorebook." after Use here; it touches the same screen, so it ships before the merge |
 | 4 | Lorebook entry editor: read again on a fresh page ready, only while it shows its load error (never while editing). Findings in the 1.6b spec's Notes | Same gap as slice 3 on the next screen down; a load that failed while parked now recovers after Use here |
 | 5 | Browse files: LP19, in the Picture sheet and the persona editor | The photo picker can't reach images in Downloads, Documents or other folders |
+| 6 | Crop step: LP20, for lorebook photos only | A photo was center-cropped on the grid with no say in which part shows |
 
 ## Options for where the picture lives
 
@@ -121,6 +123,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 7 | The lorebook detail Retry bug (Retry never recovered after Use here): separate branch or here? | Here, as slice 3 of this branch and version `0.1.36`, before the merge (user, 2026-12-01) |
 | 8 | The other screens with the same gap (slice 3's survey)? | The entry editor here, as slice 4, same `0.1.36`; the persona editor, Edit character and API models go to `project-schema.md` → Later (user, 2026-12-01) |
 | 9 | Pictures outside the photo library (the photo picker shows only photos and screenshots)? | Browse files (LP19) next to Choose photo, as slice 5, same `0.1.36`; the persona editor gets it too through a shared helper (user, 2026-12-01). In the persona editor it's a second text button beside Change picture, not a sheet, so picking a photo stays one tap. Create / Edit character keep the photo picker only for now (`project-schema.md` → Later) |
+| 10 | Crop for lorebook photos? | Slice 6, same `0.1.36`: a native Compose crop screen (no library), fixed 4:3 frame, drag and pinch, Use / Cancel, Back = Cancel; lorebook photos only (user, 2026-12-01). It opens as a full-screen dialog over the lorebook screen, takes the frame shape as a parameter and returns the framed part as fractions of the photo, so Create / Edit character can reuse it later (`project-schema.md` → Later). Character pictures keep the automatic top crop |
 
 ## Device pass
 
@@ -156,3 +159,15 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 - Persona editor: Browse files sits next to Change picture; picking the same PNG shows it in the picture box. Backed out without saving (the save uses the same encoder as the lorebook photo above)
 - Cleanup: the lorebook deleted in the app ("Its picture is deleted too."); `tt-lorebooks` empty; the test image removed from the emulator
 - Not checked live: Browse files in dark mode; a non-decodable image type (for example SVG) picked through Browse files (it goes through the same encoder, which returns no picture, so the save fails with the failure snackbar); on the Pixel 8 (with the Pixel 8 check before the merge)
+
+### Slice 6: crop step (2026-12-01, emulator, debug build, test install, a throwaway "Zz Crop Test" lorebook, one generated 600×800 PNG with red, green and blue bands in Download)
+
+- Browse files → the PNG → the crop screen: a centered 4:3 frame over the middle of the photo, the rest dimmed; Use enabled once it shows
+- Cancel and Back: back to the Picture sheet; nothing uploaded, the lorebook file unchanged
+- Drag down to frame the top, then rotate to landscape and back: the same framing both ways. Use: a 600×450 JPEG whose rows match the frame (top 37 % red, the rest green, no blue); the grid shows exactly the framed part
+- Dark mode (switched with the crop screen open): it stays open at the same framing; dark surface, light frame and status bar icons. Replace (LP9): the earlier photo's file deleted once the new one was saved; the grid's dark cover
+- Review fix: a gesture applies its step to the latest position (not the one from the last recomposition), so quick steps aren't lost; drag rechecked after it
+- Found and fixed: the crop dialog draws behind the system bars in its own window, whose status bar icons were white on the light surface; it now sets the icons from the theme (checked in light and dark)
+- Cleanup: the lorebook deleted in the app ("Its picture is deleted too."), its photos gone from `tt-lorebooks` (the files already there before were left alone), the test image removed from the emulator
+- EXIF rotation: Coil (API 29+) decodes with `ImageDecoder`, the same decoder as the encoder, and both apply the EXIF orientation, so the crop's fractions refer to the same upright picture. Checked with a JPEG stored 800×600 with EXIF orientation 6: the crop screen shows it upright (600×800); Use saved a 600×450 JPEG, upright, matching the frame (red 36 % on screen and in the file)
+- Not checked live (pinch and a real camera photo added to the 1.0.0 end-to-end test, `project-schema.md`): pinch zoom (adb can't send a two-finger gesture; the zoom math is unit-tested, CropFrameTest), the crop screen's load error (Compose-tested), on the Pixel 8 (with the Pixel 8 check before the merge)

@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -90,11 +91,12 @@ interface LorebookRepository {
     suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit>
 
     /**
-     * Shrinks the photo at [uri] (a content URI from the photo picker), uploads it into
+     * Keeps the [crop] part of the photo at [uri] (a content URI from the photo picker or the
+     * file browser), shrinks it, uploads it into
      * SillyTavern's user images and saves it as [lorebook]'s cover. A photo it replaces is
      * deleted once the new one is saved.
      */
-    suspend fun setPhoto(lorebook: String, uri: String): Result<Unit>
+    suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit>
 
     /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
     suspend fun countTokens(text: String): Int?

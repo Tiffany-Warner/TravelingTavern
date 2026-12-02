@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
@@ -44,6 +45,7 @@ class FakeLorebookRepository : LorebookRepository {
     val deletedEntries = mutableListOf<Pair<String, Int>>()
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
     val photoChanges = mutableListOf<Pair<String, String>>()
+    val photoCrops = mutableListOf<PhotoCrop>()
     val countedTexts = mutableListOf<String>()
     var tokenCount: Int? = 7
 
@@ -85,7 +87,10 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
         act { pictureChanges += lorebook to picture }
 
-    override suspend fun setPhoto(lorebook: String, uri: String): Result<Unit> = act { photoChanges += lorebook to uri }
+    override suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit> = act {
+        photoChanges += lorebook to uri
+        photoCrops += crop
+    }
 
     override suspend fun countTokens(text: String): Int? {
         countedTexts += text

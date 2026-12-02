@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookUseCase
 import com.tiffles.travelingtavern.domain.usecase.GetCharacterLibraryUseCase
@@ -301,7 +302,7 @@ class LorebookDetailViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
         lorebooks.actionGate = CompletableDeferred()
 
-        vm.usePhoto("content://picked/1")
+        vm.usePhoto("content://picked/1", PhotoCrop.Full)
         assertTrue(vm.success.isWorking)
         assertTrue(saved.isEmpty())
 
@@ -312,13 +313,15 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
-    fun `replacing a photo with another sends only the new one (the bridge deletes the old file)`() = runTest {
+    fun `replacing a photo with another sends only the new one and its crop (the bridge deletes the old file)`() = runTest {
+        val crop = PhotoCrop(left = 0f, top = 0.25f, right = 1f, bottom = 1f)
         lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", "http://192.0.2.1:8000/a")))
         val vm = collected(viewModel())
 
-        vm.usePhoto("content://picked/2")
+        vm.usePhoto("content://picked/2", crop)
 
         assertEquals(listOf("Eldoria" to "content://picked/2"), lorebooks.photoChanges)
+        assertEquals(listOf(crop), lorebooks.photoCrops)
         assertTrue(lorebooks.pictureChanges.isEmpty())
     }
 
@@ -331,7 +334,7 @@ class LorebookDetailViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureFailed.collect { failed += it } }
         lorebooks.failure = LorebookFailure.Failed
 
-        vm.usePhoto("content://picked/1")
+        vm.usePhoto("content://picked/1", PhotoCrop.Full)
 
         assertEquals(1, failed.size)
         assertEquals(old, vm.success.picture)
@@ -344,7 +347,7 @@ class LorebookDetailViewModelTest {
         lorebooks.actionGate = CompletableDeferred()
 
         vm.useCharacterPicture(seraphina)
-        vm.usePhoto("content://picked/1")
+        vm.usePhoto("content://picked/1", PhotoCrop.Full)
         lorebooks.actionGate!!.complete(Unit)
 
         assertTrue(lorebooks.photoChanges.isEmpty())

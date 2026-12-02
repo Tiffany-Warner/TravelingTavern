@@ -56,7 +56,9 @@ import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
+import com.tiffles.travelingtavern.ui.lorebooks.components.LOREBOOK_COVER_RATIO
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
@@ -76,8 +78,10 @@ fun LorebookDetailScreen(
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
     var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
     var removePictureOpen by rememberSaveable { mutableStateOf(false) }
-    // The sheet stays open (greyed out while it saves) and closes once the photo is saved.
-    val pickers = rememberImagePickers(onPicked = viewModel::usePhoto)
+    // A picked photo goes through the crop step first. The sheet stays open (greyed out while
+    // it saves) and closes once the photo is saved; Cancel in the crop step returns to it.
+    var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickers = rememberImagePickers(onPicked = { cropUri = it })
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
     LaunchedEffect(viewModel) {
@@ -141,6 +145,18 @@ fun LorebookDetailScreen(
                 removePictureOpen = true
             },
             onDismiss = { if (!success.isWorking) pictureSheet = null }
+        )
+    }
+    val pickedUri = cropUri
+    if (pickedUri != null) {
+        PhotoCropDialog(
+            imageUri = pickedUri,
+            frameAspect = LOREBOOK_COVER_RATIO,
+            onUse = { crop ->
+                cropUri = null
+                viewModel.usePhoto(pickedUri, crop)
+            },
+            onCancel = { cropUri = null }
         )
     }
     if (removePictureOpen && success != null) {

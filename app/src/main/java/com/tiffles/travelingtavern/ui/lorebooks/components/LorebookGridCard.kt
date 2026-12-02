@@ -78,6 +78,9 @@ fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier
     }
 }
 
+/** A lorebook cover's width to height (4:3); photos are cropped to it when chosen. */
+const val LOREBOOK_COVER_RATIO = 4f / 3f
+
 /**
  * [coverUrl] cropped to fill: from the top for a character portrait ([fromTop], so the face stays
  * in), else centered. The book icon shows in its place until it has loaded (or for good, if it
@@ -89,7 +92,7 @@ private fun LorebookCover(coverUrl: String?, fromTop: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(4f / 3f)
+            .aspectRatio(LOREBOOK_COVER_RATIO)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {

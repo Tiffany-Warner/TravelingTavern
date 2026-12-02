@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
@@ -114,8 +115,8 @@ class LorebookRepositoryImpl @Inject constructor(
         ask(PICTURE_TIMEOUT_MS) { client.setLorebookPicture(it, lorebook, LorebookPictureMapper.toStored(picture)) }.toResult { }
 
     /** An upload plus the four round trips of [setPicture], so it gets a longer bound still. */
-    override suspend fun setPhoto(lorebook: String, uri: String): Result<Unit> {
-        val dataUrl = pictures.encode(uri, PictureShape.Original)
+    override suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit> {
+        val dataUrl = pictures.encode(uri, PictureShape.Region(crop))
             ?: return Result.failure(LorebookException(LorebookFailure.Failed))
         return ask(PHOTO_TIMEOUT_MS) { client.setLorebookPhoto(it, lorebook, dataUrl) }.toResult { }
     }

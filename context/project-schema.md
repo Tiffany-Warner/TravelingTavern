@@ -85,7 +85,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Server change with an error page (0.1.34): switch servers so the new server fails right after Connect's test (stop it in between); after it recovers, Back in Chat never reaches the old server and Open full SillyTavern shows the new one
         - Delete character (0.1.35): delete a character while a desktop tab has its chat open: the desktop gets Use here as usual, and no chat file is recreated
         - Delete character during a real reply (0.1.35): the sheet's Delete character and the dialog's Delete grey out; nothing is deleted
-        - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both
+        - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both; crop a rotated portrait camera photo (EXIF orientation) and check the cover shows the framed part the right way up; pinch zoom in the crop screen
         - On the Pixel 8
 
 ---
@@ -224,6 +224,7 @@ Not in 1.0.0 and not tied to a phase yet:
 - **Clean up unused lorebook photos:** deleting a lorebook outside the app's Lorebooks screen (desktop or full SillyTavern) leaves its photo in `user/images/tt-lorebooks` (1.6d known limit). Remove photos no lorebook stores any more, from the app
 - **Re-read on fresh ready for persona editor, Edit character, API models:** like the lorebook entry editor (1.6d), read again when a fresh page reports ready, only while the screen shows its load error (never while editing). A load that failed while the page was parked then recovers after Use here without Retry (1.6b spec Notes → Detail Retry after Use here)
 - **Browse files for Create / Edit character pictures:** like the lorebook Picture sheet and the persona editor (1.6d), a Browse files option next to the photo picker, so a picture in Downloads or another folder can be chosen (1.6d spec Q9)
+- **Use the crop screen for Create / Edit character pictures:** the 1.6d crop screen (`PhotoCropDialog`, slice 6) with a 2:3 frame instead of the automatic center crop to 512 × 768; it already takes the frame shape (1.6d spec Q10)
 - **Release on server switch:** switching servers in the app doesn't write a lease release on the old server, so the new server's page parks with Use here (not stuck). Release the old server's lease on a switch (0.1.34 known limit)
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 
