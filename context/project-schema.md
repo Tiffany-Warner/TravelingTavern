@@ -85,7 +85,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Server change with an error page (0.1.34): switch servers so the new server fails right after Connect's test (stop it in between); after it recovers, Back in Chat never reaches the old server and Open full SillyTavern shows the new one
         - Delete character (0.1.35): delete a character while a desktop tab has its chat open: the desktop gets Use here as usual, and no chat file is recreated
         - Delete character during a real reply (0.1.35): the sheet's Delete character and the dialog's Delete grey out; nothing is deleted
-        - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both; crop a rotated portrait camera photo (EXIF orientation) and check the cover shows the framed part the right way up; pinch zoom in the crop screen
+        - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both; crop a rotated portrait camera photo (EXIF orientation) and check the cover shows the framed part the right way up; frame a character's picture, then change that character's picture to a different shape: the cover stays filled and inside the picture
         - On the Pixel 8
 
 ---

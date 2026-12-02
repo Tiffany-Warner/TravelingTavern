@@ -55,6 +55,7 @@ import com.tiffles.travelingtavern.domain.model.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
+import com.tiffles.travelingtavern.ui.components.CropFrame
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
@@ -81,6 +82,8 @@ fun LorebookDetailScreen(
     // A picked photo goes through the crop step first. The sheet stays open (greyed out while
     // it saves) and closes once the photo is saved; Cancel in the crop step returns to it.
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
+    // A character's picture is framed the same way; only the framing is saved.
+    var cropCharacterId by rememberSaveable { mutableStateOf<String?>(null) }
     val pickers = rememberImagePickers(onPicked = { cropUri = it })
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
@@ -139,7 +142,11 @@ fun LorebookDetailScreen(
             onChoosePhoto = pickers::choosePhoto,
             onBrowseFiles = pickers::browseFiles,
             onUseCharacter = { pictureSheet = PictureSheetPage.Characters },
-            onPickCharacter = viewModel::useCharacterPicture,
+            onPickCharacter = { character ->
+                // A character without a picture has nothing to frame: keep the automatic crop.
+                if (character.portraitUrl.isBlank()) viewModel.useCharacterPicture(character, crop = null)
+                else cropCharacterId = character.id
+            },
             onRemove = {
                 pictureSheet = null
                 removePictureOpen = true
@@ -157,6 +164,20 @@ fun LorebookDetailScreen(
                 viewModel.usePhoto(pickedUri, crop)
             },
             onCancel = { cropUri = null }
+        )
+    }
+    val framedCharacter = success?.pictureCharacters?.find { it.id == cropCharacterId }
+    if (framedCharacter != null) {
+        PhotoCropDialog(
+            imageUri = framedCharacter.portraitUrl,
+            frameAspect = LOREBOOK_COVER_RATIO,
+            onUse = { crop ->
+                cropCharacterId = null
+                viewModel.useCharacterPicture(framedCharacter, crop)
+            },
+            onCancel = { cropCharacterId = null },
+            // Starts where the automatic crop is: the top of the picture, where the face usually is.
+            initialFrame = CropFrame(centerY = 0f)
         )
     }
     if (removePictureOpen && success != null) {

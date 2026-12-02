@@ -279,18 +279,19 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
-    fun `using a character's picture saves it and reports it once done`() = runTest {
+    fun `using a character's picture saves it with its framing and reports it once done`() = runTest {
         val vm = collected(viewModel())
         val saved = mutableListOf<Unit>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
         lorebooks.actionGate = CompletableDeferred()
+        val crop = PhotoCrop(left = 0f, top = 0f, right = 1f, bottom = 0.5f)
 
-        vm.useCharacterPicture(seraphina)
+        vm.useCharacterPicture(seraphina, crop)
         assertTrue(vm.success.isWorking)
         assertTrue(saved.isEmpty())
 
         lorebooks.actionGate!!.complete(Unit)
-        assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id)), lorebooks.pictureChanges)
+        assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id, crop)), lorebooks.pictureChanges)
         assertEquals(1, saved.size)
         assertFalse(vm.success.isWorking)
     }
@@ -346,7 +347,7 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
         lorebooks.actionGate = CompletableDeferred()
 
-        vm.useCharacterPicture(seraphina)
+        vm.useCharacterPicture(seraphina, crop = null)
         vm.usePhoto("content://picked/1", PhotoCrop.Full)
         lorebooks.actionGate!!.complete(Unit)
 
@@ -371,7 +372,7 @@ class LorebookDetailViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureFailed.collect { failed += it } }
         lorebooks.failure = LorebookFailure.Failed
 
-        vm.useCharacterPicture(seraphina)
+        vm.useCharacterPicture(seraphina, crop = null)
 
         assertTrue(saved.isEmpty())
         assertEquals(1, failed.size)
@@ -383,7 +384,7 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
         lorebooks.actionGate = CompletableDeferred()
 
-        vm.useCharacterPicture(seraphina)
+        vm.useCharacterPicture(seraphina, crop = null)
         vm.removePicture()
         lorebooks.actionGate!!.complete(Unit)
 

@@ -21,7 +21,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 | Kind | Saved as | Shown from |
 |---|---|---|
-| Character | `{ "type": "character", "avatar": "Bob.png" }` | That character's picture (same versioned address as the Characters grid) |
+| Character | `{ "type": "character", "avatar": "Bob.png" }`, with an optional framing `"crop": { "left", "top", "right", "bottom" }` (LP21) | That character's picture (same versioned address as the Characters grid) |
 | Photo | `{ "type": "image", "path": "user/images/tt-lorebooks/<file>" }` | The uploaded file |
 
 - **LP3** Photos are uploaded with SillyTavern's own `POST /api/images/upload` into one folder, `tt-lorebooks` (not a character's name, so it doesn't show up in a character's Gallery)
@@ -36,11 +36,12 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 - **LP8** **Remove picture** always asks first with a confirmation dialog (user rule: every delete or remove action). Removing a photo also deletes its file (`POST /api/images/delete`); a character picture has nothing to delete
 - **LP9** Replacing a photo deletes the old file after the new one is saved
 - **LP19** **Browse files**, next to Choose photo: the system file browser (`ACTION_OPEN_DOCUMENT`, images only, no new permission), for pictures in Downloads, Documents or any other folder (the photo picker shows only photos and screenshots). Same shrink and upload as LP6. The persona editor gets the same option, a Browse files button next to Change picture, through the same shared helper (Q9)
-- **LP20** **Crop step** for photos (Choose photo and Browse files): after picking, a full-screen crop screen shows the photo under a fixed 4:3 frame (the cover's shape); drag to move, pinch to zoom (1× to 5×). **Use** saves only the framed part, so the uploaded JPEG is already 4:3 (long edge at most 1024 px, never enlarged); **Cancel** or Back returns to the Picture sheet and uploads nothing. Light and dark, and the position survives a rotation. Character pictures keep the automatic top crop (LP10). The screen takes any frame shape, so Create / Edit character can use it later (Q10)
+- **LP20** **Crop step** for photos (Choose photo and Browse files): after picking, a full-screen crop screen shows the photo under a fixed 4:3 frame (the cover's shape); drag to move, pinch to zoom (1× to 5×). **Use** saves only the framed part, so the uploaded JPEG is already 4:3 (long edge at most 1024 px, never enlarged); **Cancel** or Back returns to the Picture sheet and uploads nothing. Light and dark, and the position survives a rotation. Character pictures are framed the same way, without a copy (LP21). The screen takes any frame shape, so Create / Edit character can use it later (Q10)
+- **LP21** **Framing a character's picture:** after a tap on a character (LP7), the same crop screen (LP20) opens on the character's picture, starting at the top (where the automatic crop is). **Use** saves only the framing, as fractions of the picture, next to the character reference: `{ type: "character", avatar, crop: { left, top, right, bottom } }`. Nothing is uploaded, so the cover still follows the character's picture (LP14). No framing stored, or malformed values (not four numbers from 0 to 1 with left < right and top < bottom), means the automatic top crop, so existing lorebooks look the same. If the character's picture changes shape, the framing keeps its center and is zoomed and moved just enough to stay inside the picture. **Cancel** and Back save nothing (Q11)
 
 ### Showing it
 
-- **LP10** Grid cover (4:3): the picture, cropped to fill: a character's picture from the top (top-center, so the face stays in), a photo center-cropped (Q6). Same card, name, entry count and status line as today
+- **LP10** Grid cover (4:3): the picture, cropped to fill: a character's picture as framed (LP21), else from the top (top-center, so the face stays in), a photo center-cropped (Q6). Same card, name, entry count and status line as today
 - **LP11** No picture, a missing character, or a file that won't load → the neutral book tile (never an error on the card)
 - **LP12** *Not built (Q3):* the detail screen shows the same picture as a banner at the top
 
@@ -57,7 +58,7 @@ Numbers are append-only: a dropped requirement keeps its number and is marked *D
 
 ## First cut
 
-One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8), a fifth for pictures outside the photo library (Q9) and a sixth for cropping photos (Q10):
+One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus a third for a lorebook bug found meanwhile (Q7), a fourth for the same gap in the entry editor (Q8), a fifth for pictures outside the photo library (Q9), a sixth for cropping photos (Q10) and a seventh for framing a character's picture (Q11):
 
 | Slice | Contains | Why |
 |---|---|---|
@@ -67,6 +68,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 4 | Lorebook entry editor: read again on a fresh page ready, only while it shows its load error (never while editing). Findings in the 1.6b spec's Notes | Same gap as slice 3 on the next screen down; a load that failed while parked now recovers after Use here |
 | 5 | Browse files: LP19, in the Picture sheet and the persona editor | The photo picker can't reach images in Downloads, Documents or other folders |
 | 6 | Crop step: LP20, for lorebook photos only | A photo was center-cropped on the grid with no say in which part shows |
+| 7 | Framing a character's picture: LP21 | A character's picture was always cropped from the top; now it can be framed like a photo, without a copy |
 
 ## Options for where the picture lives
 
@@ -124,6 +126,7 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 | 8 | The other screens with the same gap (slice 3's survey)? | The entry editor here, as slice 4, same `0.1.36`; the persona editor, Edit character and API models go to `project-schema.md` → Later (user, 2026-12-01) |
 | 9 | Pictures outside the photo library (the photo picker shows only photos and screenshots)? | Browse files (LP19) next to Choose photo, as slice 5, same `0.1.36`; the persona editor gets it too through a shared helper (user, 2026-12-01). In the persona editor it's a second text button beside Change picture, not a sheet, so picking a photo stays one tap. Create / Edit character keep the photo picker only for now (`project-schema.md` → Later) |
 | 10 | Crop for lorebook photos? | Slice 6, same `0.1.36`: a native Compose crop screen (no library), fixed 4:3 frame, drag and pinch, Use / Cancel, Back = Cancel; lorebook photos only (user, 2026-12-01). It opens as a full-screen dialog over the lorebook screen, takes the frame shape as a parameter and returns the framed part as fractions of the photo, so Create / Edit character can reuse it later (`project-schema.md` → Later). Character pictures keep the automatic top crop |
+| 11 | Framing a character's picture: save a cropped copy, or the framing? | Save the framing, not a copy (user, 2026-12-01): only `crop` (fractions) next to `avatar`, nothing uploaded, so the cover follows the character's picture. The bridge keeps `crop` only when it's four numbers from 0 to 1 with left < right and top < bottom, rounded to 4 decimals so a save and its re-read compare equal; the app reads anything else as no framing. The crop screen starts at the top, like the automatic crop |
 
 ## Device pass
 
@@ -170,4 +173,16 @@ One version, `0.1.36`, built in two slices with a stop-point between (Q5), plus 
 - Found and fixed: the crop dialog draws behind the system bars in its own window, whose status bar icons were white on the light surface; it now sets the icons from the theme (checked in light and dark)
 - Cleanup: the lorebook deleted in the app ("Its picture is deleted too."), its photos gone from `tt-lorebooks` (the files already there before were left alone), the test image removed from the emulator
 - EXIF rotation: Coil (API 29+) decodes with `ImageDecoder`, the same decoder as the encoder, and both apply the EXIF orientation, so the crop's fractions refer to the same upright picture. Checked with a JPEG stored 800×600 with EXIF orientation 6: the crop screen shows it upright (600×800); Use saved a 600×450 JPEG, upright, matching the frame (red 36 % on screen and in the file)
-- Not checked live (pinch and a real camera photo added to the 1.0.0 end-to-end test, `project-schema.md`): pinch zoom (adb can't send a two-finger gesture; the zoom math is unit-tested, CropFrameTest), the crop screen's load error (Compose-tested), on the Pixel 8 (with the Pixel 8 check before the merge)
+- Pinch zoom: checked by the user on the Pixel 8 (2026-12-01), works
+- Not checked live (a real camera photo is in the 1.0.0 end-to-end test, `project-schema.md`): the crop screen's load error (Compose-tested), on the Pixel 8 (with the Pixel 8 check before the merge)
+
+### Slice 7: framing a character's picture (2026-12-01, emulator, debug build, test install, a throwaway "Zz Frame Test" lorebook, Seraphina's picture)
+
+- Use a character's picture → Seraphina: the crop screen ("Crop picture") opens at the top of her picture. Cancel and Back: back to the character list, the lorebook file unchanged
+- Drag, then Use: the file stores `{ type: "character", avatar, crop: { left: 0, top: 0.1584, right: 1, bottom: 0.6584 } }`; nothing uploaded (the photo folder unchanged by it); the grid shows the framed part
+- Found and fixed: the framed cover first drew past its 4:3 box over the card's text; it is now clipped to the box
+- Framing removed from the file, then malformed values (`right` 1.7, `bottom` "x"): both show the automatic top crop after a refresh
+- A framing that no longer fits (a thin strip at the bottom right, as after a change of shape): the cover stays filled, zoomed and moved inside the picture
+- Dark mode: the crop screen on her picture and the grid's framed cover
+- Cleanup: the lorebook deleted in the app; no files left by the check
+- Not checked live: a real change of a character's picture (the clamp is unit-tested, CropFrameTest, and checked above with a stored framing that doesn't fit); on the Pixel 8

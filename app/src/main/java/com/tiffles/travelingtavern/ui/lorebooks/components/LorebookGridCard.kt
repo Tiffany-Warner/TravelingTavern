@@ -40,7 +40,9 @@ import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookCard
 import com.tiffles.travelingtavern.domain.model.LorebookStatus
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.FramedPicture
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -55,7 +57,7 @@ fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        LorebookCover(coverUrl = card.coverUrl, fromTop = card.coverIsPortrait)
+        LorebookCover(coverUrl = card.coverUrl, fromTop = card.coverIsPortrait, crop = card.coverCrop)
         Column(
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -82,12 +84,13 @@ fun LorebookGridCard(card: LorebookCard, onClick: () -> Unit, modifier: Modifier
 const val LOREBOOK_COVER_RATIO = 4f / 3f
 
 /**
- * [coverUrl] cropped to fill: from the top for a character portrait ([fromTop], so the face stays
- * in), else centered. The book icon shows in its place until it has loaded (or for good, if it
- * fails or there is none). Decorative: the card shows the name as text.
+ * [coverUrl] cropped to fill: the [crop] part when the user framed it, else from the top for a
+ * character portrait ([fromTop], so the face stays in), else centered. The book icon shows in
+ * its place until it has loaded (or for good, if it fails or there is none). Decorative: the
+ * card shows the name as text.
  */
 @Composable
-private fun LorebookCover(coverUrl: String?, fromTop: Boolean) {
+private fun LorebookCover(coverUrl: String?, fromTop: Boolean, crop: PhotoCrop?) {
     var loaded by remember(coverUrl) { mutableStateOf(false) }
     Box(
         modifier = Modifier
@@ -104,7 +107,15 @@ private fun LorebookCover(coverUrl: String?, fromTop: Boolean) {
                 modifier = Modifier.size(32.dp).testTag(LorebookCoverTags.BOOK_TILE)
             )
         }
-        if (coverUrl != null) {
+        if (coverUrl != null && crop != null) {
+            FramedPicture(
+                url = coverUrl,
+                crop = crop,
+                frameAspect = LOREBOOK_COVER_RATIO,
+                onLoaded = { loaded = true },
+                modifier = Modifier.matchParentSize().testTag(LorebookCoverTags.PICTURE)
+            )
+        } else if (coverUrl != null) {
             AsyncImage(
                 model = coverUrl,
                 contentDescription = null,

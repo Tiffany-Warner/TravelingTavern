@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.components
 
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CropFrameTest {
@@ -62,6 +63,35 @@ class CropFrameTest {
         val crop = zoomedIn.zoomed(0.25f, 4f / 3f, frameAspect).crop(4f / 3f, frameAspect)
 
         assertCrop(PhotoCrop.Full, crop)
+    }
+
+    @Test
+    fun `a stored framing on the same picture gives the same crop back`() {
+        val saved = CropFrame(zoom = 2f, centerX = 0.3f, centerY = 0.2f).crop(tall, frameAspect)
+
+        assertCrop(saved, CropFrame.fromCrop(saved, tall, frameAspect).crop(tall, frameAspect))
+    }
+
+    @Test
+    fun `a framing saved on a tall picture stays inside it after it becomes wide`() {
+        // The top band of a 3:4 picture; the picture is later replaced by a 16:9 one.
+        val saved = PhotoCrop(0f, 0f, 1f, 0.5625f)
+
+        val crop = CropFrame.fromCrop(saved, 16f / 9f, frameAspect).crop(16f / 9f, frameAspect)
+
+        assertTrue(crop.left >= 0f && crop.right <= 1f && crop.top >= 0f && crop.bottom <= 1f)
+        // Still 4:3 on the new picture: width / height in pixels.
+        assertEquals(frameAspect, (crop.right - crop.left) * 16f / 9f / (crop.bottom - crop.top), DELTA)
+    }
+
+    @Test
+    fun `a framing near an edge moves back inside a picture that got narrower`() {
+        val saved = PhotoCrop(0.6f, 0.4f, 1f, 0.7f)
+
+        val crop = CropFrame.fromCrop(saved, tall, frameAspect).crop(tall, frameAspect)
+
+        assertTrue(crop.right <= 1f && crop.bottom <= 1f && crop.left >= 0f && crop.top >= 0f)
+        assertEquals(frameAspect, (crop.right - crop.left) * tall / (crop.bottom - crop.top), DELTA)
     }
 
     private companion object {

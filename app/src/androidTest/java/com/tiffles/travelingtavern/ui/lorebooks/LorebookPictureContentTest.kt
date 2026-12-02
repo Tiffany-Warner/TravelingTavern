@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.Lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookCard
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCoverTags
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookGridCard
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureOptions
@@ -36,11 +37,11 @@ class LorebookPictureContentTest {
     // No image URLs: the initial shows instead, and nothing touches the network.
     private fun character(name: String) = CharacterSummary("$name.png", name, "", "", null)
 
-    private fun card(coverUrl: String?) =
-        LorebookCard(Lorebook("Eldoria", 4, false, emptyList(), emptyList()), emptyList(), coverUrl)
+    private fun card(coverUrl: String?, crop: PhotoCrop? = null) =
+        LorebookCard(Lorebook("Eldoria", 4, false, emptyList(), emptyList()), emptyList(), coverUrl, coverCrop = crop)
 
-    private fun showCard(coverUrl: String?) {
-        composeRule.setContent { TravelingTavernTheme { LorebookGridCard(card(coverUrl), onClick = {}) } }
+    private fun showCard(coverUrl: String?, crop: PhotoCrop? = null) {
+        composeRule.setContent { TravelingTavernTheme { LorebookGridCard(card(coverUrl, crop), onClick = {}) } }
     }
 
     @Test
@@ -56,6 +57,15 @@ class LorebookPictureContentTest {
     fun aCardWithAPictureThatWontLoadKeepsTheBookTile() {
         // A local file that doesn't exist: fails at once, without the network.
         showCard(coverUrl = "file:///nonexistent/cover.jpg")
+
+        composeRule.onNodeWithTag(LorebookCoverTags.PICTURE, useUnmergedTree = true).assertExists()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(LorebookCoverTags.BOOK_TILE, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aFramedCardWithAPictureThatWontLoadKeepsTheBookTile() {
+        showCard(coverUrl = "file:///nonexistent/cover.jpg", crop = PhotoCrop(0f, 0f, 1f, 0.5f))
 
         composeRule.onNodeWithTag(LorebookCoverTags.PICTURE, useUnmergedTree = true).assertExists()
         composeRule.waitForIdle()

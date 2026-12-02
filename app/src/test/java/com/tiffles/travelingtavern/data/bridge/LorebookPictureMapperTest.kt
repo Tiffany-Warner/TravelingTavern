@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -16,6 +17,42 @@ class LorebookPictureMapperTest {
     @Test
     fun `a character picture`() {
         assertEquals(LorebookPicture.Character("Bob.png"), stored("""{"type":"character","avatar":"Bob.png"}"""))
+    }
+
+    @Test
+    fun `a character picture with its framing`() {
+        assertEquals(
+            LorebookPicture.Character("Bob.png", PhotoCrop(0f, 0.1f, 1f, 0.6625f)),
+            stored("""{"type":"character","avatar":"Bob.png","crop":{"left":0,"top":0.1,"right":1,"bottom":0.6625}}""")
+        )
+    }
+
+    @Test
+    fun `a malformed framing keeps the character with the automatic crop`() {
+        listOf(
+            """"crop":"top"""",
+            """"crop":{"left":0,"top":0,"right":1}""",
+            """"crop":{"left":"0","top":0,"right":1,"bottom":1}""",
+            """"crop":{"left":0,"top":0,"right":1.5,"bottom":1}""",
+            """"crop":{"left":-0.1,"top":0,"right":1,"bottom":1}""",
+            """"crop":{"left":0.6,"top":0,"right":0.4,"bottom":1}""",
+            """"crop":{"left":0,"top":0.5,"right":1,"bottom":0.5}"""
+        ).forEach { crop ->
+            assertEquals(crop, LorebookPicture.Character("Bob.png"), stored("""{"type":"character","avatar":"Bob.png",$crop}"""))
+        }
+    }
+
+    @Test
+    fun `a framed character picture is stored with its crop, and reads back the same`() {
+        val picture = LorebookPicture.Character("Bob.png", PhotoCrop(0.25f, 0f, 0.75f, 0.5f))
+
+        val stored = LorebookPictureMapper.toStored(picture)
+
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"character","avatar":"Bob.png","crop":{"left":0.25,"top":0.0,"right":0.75,"bottom":0.5}}"""),
+            stored
+        )
+        assertEquals(picture, LorebookPictureMapper.fromStored(stored))
     }
 
     @Test

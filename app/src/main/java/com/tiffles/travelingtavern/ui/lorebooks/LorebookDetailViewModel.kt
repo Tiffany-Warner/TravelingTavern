@@ -218,8 +218,12 @@ class LorebookDetailViewModel @Inject constructor(
         }
     }
 
-    /** Uses [character]'s own picture as the cover. */
-    fun useCharacterPicture(character: CharacterSummary) = savePicture(LorebookPicture.Character(character.id))
+    /**
+     * Uses [character]'s own picture as the cover, framed to [crop] (only the framing is saved, so
+     * the cover follows the character's picture); null for the automatic crop from the top.
+     */
+    fun useCharacterPicture(character: CharacterSummary, crop: PhotoCrop?) =
+        savePicture(LorebookPicture.Character(character.id, crop))
 
     /** Uses the [crop] part of the photo at [uri] (picked on the phone) as the cover, replacing any photo it had. */
     fun usePhoto(uri: String, crop: PhotoCrop) = saveCover { setPhoto(name, uri, crop) }

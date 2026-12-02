@@ -33,7 +33,8 @@ class GetLorebooksUseCase @Inject constructor(
                             is LorebookPicture.Character -> byId[picture.characterId]?.portraitUrl?.takeIf { it.isNotBlank() }
                             is LorebookPicture.Photo -> picture.url
                         },
-                        coverIsPortrait = book.picture is LorebookPicture.Character
+                        coverIsPortrait = book.picture is LorebookPicture.Character,
+                        coverCrop = (book.picture as? LorebookPicture.Character)?.crop
                     )
                 }
                 .sortedWith(cardByName)

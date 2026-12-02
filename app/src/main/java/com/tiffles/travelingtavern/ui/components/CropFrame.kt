@@ -59,6 +59,21 @@ data class CropFrame(val zoom: Float = 1f, val centerX: Float = 0.5f, val center
     companion object {
         const val MAX_ZOOM = 5f
 
+        /**
+         * The frame for a stored [crop], on a picture now [imageAspect] wide per unit of height:
+         * the same center and, as far as the shape allows, the same width. If the picture changed
+         * shape since, it is zoomed and moved just enough to keep the frame inside the picture.
+         */
+        fun fromCrop(crop: PhotoCrop, imageAspect: Float, frameAspect: Float): CropFrame {
+            val fullWidth = CropFrame().visible(imageAspect, frameAspect).first
+            val zoom = (fullWidth / (crop.right - crop.left)).coerceIn(1f, MAX_ZOOM)
+            return CropFrame(
+                zoom = zoom,
+                centerX = (crop.left + crop.right) / 2,
+                centerY = (crop.top + crop.bottom) / 2
+            ).clamped(imageAspect, frameAspect)
+        }
+
         /** Keeps a crop from rounding to nothing; far below a pixel of any real picture. */
         private const val MIN_FRACTION = 1e-4f
 

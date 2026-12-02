@@ -48,8 +48,12 @@ sealed interface LorebookStatus {
 
 /** A lorebook's cover picture. */
 sealed interface LorebookPicture {
-    /** A character's own picture, by [characterId] (the avatar file name). Nothing is uploaded. */
-    data class Character(val characterId: String) : LorebookPicture
+    /**
+     * A character's own picture, by [characterId] (the avatar file name). Nothing is uploaded, so
+     * the cover follows the character's picture. [crop] is the part the user framed (fractions of
+     * the picture); null means the automatic crop from the top.
+     */
+    data class Character(val characterId: String, val crop: PhotoCrop? = null) : LorebookPicture
 
     /** A photo uploaded from the phone: [path] in SillyTavern's user images, shown from [url]. */
     data class Photo(val path: String, val url: String) : LorebookPicture
@@ -62,8 +66,10 @@ data class LorebookCard(
     val characters: List<CharacterSummary>,
     /** The cover picture's address; null shows the book tile (no picture, or its character is gone). */
     val coverUrl: String? = null,
-    /** The cover is a character portrait: cropped from the top, so the face stays in. */
-    val coverIsPortrait: Boolean = false
+    /** The cover is a character portrait: cropped from the top, so the face stays in (unless [coverCrop] is set). */
+    val coverIsPortrait: Boolean = false,
+    /** The part of a character's picture the user framed for the cover; null for the automatic crop. */
+    val coverCrop: PhotoCrop? = null
 ) {
     val status: LorebookStatus
         get() = when {

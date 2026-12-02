@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.lorebook
 import com.tiffles.travelingtavern.domain.model.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.LorebookStatus
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -83,6 +84,22 @@ class GetLorebooksUseCaseTest {
 
         assertEquals(listOf(bob.portraitUrl, null, null), cards.map { it.coverUrl })
         assertEquals(listOf(true, true, false), cards.map { it.coverIsPortrait })
+    }
+
+    @Test
+    fun `a framed character picture carries its framing, an unframed one keeps the automatic crop`() = runTest {
+        val bob = character("Bob")
+        val crop = PhotoCrop(0f, 0.2f, 1f, 0.7625f)
+        characters.characters.value = listOf(bob)
+        lorebooks.lorebooks.value = listOf(
+            lorebook("A", picture = LorebookPicture.Character(bob.id, crop)),
+            lorebook("B", picture = LorebookPicture.Character(bob.id))
+        )
+
+        val cards = getLorebooks().first()!!
+
+        assertEquals(listOf(crop, null), cards.map { it.coverCrop })
+        assertEquals(listOf(bob.portraitUrl, bob.portraitUrl), cards.map { it.coverUrl })
     }
 
     @Test

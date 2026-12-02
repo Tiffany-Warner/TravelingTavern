@@ -289,11 +289,27 @@
         return isPlainObject(picture) ? picture : null;
     }
 
+    /**
+     * A character picture's framing ({ left, top, right, bottom }: fractions of the picture, 0 to
+     * 1), rounded so a save and its re-read compare equal; null for none or anything malformed.
+     */
+    function storedCrop(crop) {
+        if (!isPlainObject(crop)) return null;
+        const keys = ['left', 'top', 'right', 'bottom'];
+        const values = keys.map(function (key) { return crop[key]; });
+        const valid = values.every(function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1; });
+        if (!valid || values[0] >= values[2] || values[1] >= values[3]) return null;
+        const rounded = {};
+        keys.forEach(function (key, i) { rounded[key] = Math.round(values[i] * 10000) / 10000; });
+        return rounded[keys[0]] < rounded[keys[2]] && rounded[keys[1]] < rounded[keys[3]] ? rounded : null;
+    }
+
     /** Only the fields of a picture kind the app writes; null for anything else. */
     function storedPicture(picture) {
         if (!isPlainObject(picture)) return null;
         if (picture.type === 'character' && typeof picture.avatar === 'string' && picture.avatar) {
-            return { type: 'character', avatar: picture.avatar };
+            const crop = storedCrop(picture.crop);
+            return crop ? { type: 'character', avatar: picture.avatar, crop: crop } : { type: 'character', avatar: picture.avatar };
         }
         if (picture.type === 'image' && isOwnPhotoPath(picture.path)) {
             return { type: 'image', path: picture.path };

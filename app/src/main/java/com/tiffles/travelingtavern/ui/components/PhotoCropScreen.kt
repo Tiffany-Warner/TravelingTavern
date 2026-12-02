@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -65,16 +64,18 @@ import kotlin.math.min
 data class CropImage(val painter: Painter, val aspectRatio: Float)
 
 /**
- * A full-screen crop step for the picture at [imageUri] (a content URI): the picture under a fixed
- * frame of [frameAspect] (width / height), moved by dragging and zoomed by pinching. Use hands the
- * framed part to [onUse]; Cancel and Back call [onCancel]. Its position survives a rotation.
+ * A full-screen crop step for the picture at [imageUri] (a content URI or a server address): the
+ * picture under a fixed frame of [frameAspect] (width / height), moved by dragging and zoomed by
+ * pinching, starting at [initialFrame]. Use hands the framed part to [onUse]; Cancel and Back call
+ * [onCancel]. Its position survives a rotation.
  */
 @Composable
 fun PhotoCropDialog(
     imageUri: String,
     frameAspect: Float,
     onUse: (PhotoCrop) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    initialFrame: CropFrame = CropFrame()
 ) {
     Dialog(
         onDismissRequest = onCancel,
@@ -87,7 +88,7 @@ fun PhotoCropDialog(
         }
         val painter = rememberAsyncImagePainter(request)
         val state by painter.state.collectAsStateWithLifecycle()
-        var frame by rememberSaveable(imageUri, stateSaver = CropFrame.Saver) { mutableStateOf(CropFrame()) }
+        var frame by rememberSaveable(imageUri, stateSaver = CropFrame.Saver) { mutableStateOf(initialFrame) }
         val image = (state as? AsyncImagePainter.State.Success)?.let { loaded ->
             val size = loaded.painter.intrinsicSize
             if (size.width > 0f && size.height > 0f) CropImage(loaded.painter, size.width / size.height) else null
@@ -202,20 +203,11 @@ private fun CropArea(
         ) {
             val frameSize = Size(frameWidth, frameWidth / frameAspect)
             val frameTopLeft = Offset((size.width - frameSize.width) / 2, (size.height - frameSize.height) / 2)
-            drawPicture(image, frame.clamped(image.aspectRatio, frameAspect), frameAspect, frameTopLeft, frameSize)
+            drawFramed(image, frame.clamped(image.aspectRatio, frameAspect), frameAspect, frameTopLeft, frameSize)
             dimOutside(dim, frameTopLeft, frameSize)
             drawRect(border, frameTopLeft, frameSize, style = Stroke(FRAME_BORDER.toPx()))
         }
     }
-}
-
-/** Draws the picture scaled and placed so [frame]'s part fills the frame. */
-private fun DrawScope.drawPicture(image: CropImage, frame: CropFrame, frameAspect: Float, frameTopLeft: Offset, frameSize: Size) {
-    val (visibleWidth, visibleHeight) = frame.visible(image.aspectRatio, frameAspect)
-    val shown = Size(frameSize.width / visibleWidth, frameSize.height / visibleHeight)
-    val left = frameTopLeft.x + frameSize.width / 2 - frame.centerX * shown.width
-    val top = frameTopLeft.y + frameSize.height / 2 - frame.centerY * shown.height
-    translate(left, top) { with(image.painter) { draw(shown) } }
 }
 
 private fun DrawScope.dimOutside(color: Color, frameTopLeft: Offset, frameSize: Size) {
