@@ -34,3 +34,6 @@ keystore.properties
 
 # Local-only archive of finished history entries
 context/history.md
+
+# Local-only audit reports
+context/audits/
