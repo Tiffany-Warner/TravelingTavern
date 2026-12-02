@@ -26,7 +26,7 @@ Fill the Chats and Characters tabs with real data from the JS bridge. **Chats** 
 - Empty state: "No chats yet." + button "Browse characters" → Characters tab
 - Unread dots come in Phase 8 (proactive messages)
 
-### Characters tab (`ui/characters/CharactersScreen.kt`)
+### Characters tab (`ui/characters/list/CharactersScreen.kt`)
 
 - Top app bar: "Characters" title + search action that expands to a search field (filters by name, client-side)
 - `LazyVerticalGrid`, 2 columns, portrait cards (3:4), avatar image filling the card (`ContentScale.Crop`), name over a subtle bottom scrim
