@@ -14,16 +14,16 @@ import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -41,13 +41,22 @@ sealed interface LorebookEntryUiState {
     data object NotFound : LorebookEntryUiState
     data object LoadFailed : LorebookEntryUiState
 
-    /** [tokenCount] is for the content field; null until SillyTavern has counted. */
+    /**
+     * [original] is the form as loaded (empty for a new entry). [tokenCount] is for the content
+     * field; null until SillyTavern has counted. [showDiscard]: Back asked whether to throw away
+     * the changes.
+     */
     data class Editing(
         val form: EntryForm,
         val isNew: Boolean,
+        val original: EntryForm = form,
         val isWorking: Boolean = false,
-        val tokenCount: Int? = null
-    ) : LorebookEntryUiState
+        val tokenCount: Int? = null,
+        val showDiscard: Boolean = false
+    ) : LorebookEntryUiState {
+        /** Something was typed that isn't saved. */
+        val hasChanges: Boolean get() = form != original
+    }
 }
 
 @OptIn(FlowPreview::class)
@@ -72,15 +81,15 @@ class LorebookEntryViewModel @Inject constructor(
     )
     val uiState: StateFlow<LorebookEntryUiState> = _uiState.asStateFlow()
 
-    private val _done = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _done = Channel<Unit>(Channel.BUFFERED)
 
-    /** One-shot: saved or deleted; leave the screen. */
-    val done: SharedFlow<Unit> = _done.asSharedFlow()
+    /** One-shot: saved, deleted, or Back with nothing to lose; leave the screen. */
+    val done: Flow<Unit> = _done.receiveAsFlow()
 
-    private val _actionFailed = MutableSharedFlow<LorebookFailure>(extraBufferCapacity = 1)
+    private val _actionFailed = Channel<LorebookFailure>(Channel.BUFFERED)
 
     /** A save or delete failed; [LorebookFailure.MaybeSaved]: a new entry got no answer in time (B2). */
-    val actionFailed: SharedFlow<LorebookFailure> = _actionFailed.asSharedFlow()
+    val actionFailed: Flow<LorebookFailure> = _actionFailed.receiveAsFlow()
 
     private var loadJob: Job? = null
 
@@ -111,7 +120,7 @@ class LorebookEntryViewModel @Inject constructor(
         _uiState.value = state.copy(isWorking = true)
         viewModelScope.launch {
             saveEntry(lorebook, state.form.toEntry())
-                .onSuccess { _done.emit(Unit) }
+                .onSuccess { _done.send(Unit) }
                 .onFailure { fail(it) }
         }
     }
@@ -122,14 +131,37 @@ class LorebookEntryViewModel @Inject constructor(
         _uiState.value = state.copy(isWorking = true)
         viewModelScope.launch {
             deleteEntry(lorebook, uid)
-                .onSuccess { _done.emit(Unit) }
+                .onSuccess { _done.send(Unit) }
                 .onFailure { fail(it) }
         }
     }
 
+    /**
+     * Back: asks first when changes would be thrown away. While saving or deleting there is
+     * nothing to discard, so it just leaves. Back never waits.
+     */
+    fun back() {
+        val state = _uiState.value
+        if (state is LorebookEntryUiState.Editing && state.hasChanges && !state.isWorking) {
+            _uiState.value = state.copy(showDiscard = true)
+        } else {
+            _done.trySend(Unit)
+        }
+    }
+
+    fun keepEditing() = hideDiscard()
+
+    fun discard() {
+        hideDiscard()
+        _done.trySend(Unit)
+    }
+
+    private fun hideDiscard() =
+        _uiState.update { if (it is LorebookEntryUiState.Editing) it.copy(showDiscard = false) else it }
+
     private suspend fun fail(error: Throwable) {
         _uiState.update { if (it is LorebookEntryUiState.Editing) it.copy(isWorking = false) else it }
-        _actionFailed.emit((error as? LorebookException)?.failure ?: LorebookFailure.Failed)
+        _actionFailed.send((error as? LorebookException)?.failure ?: LorebookFailure.Failed)
     }
 
     /** Reads the entry; a newer read replaces one still running. */

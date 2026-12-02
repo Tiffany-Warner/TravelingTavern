@@ -250,8 +250,9 @@ fun ChatContent(
     val character = when (uiState) {
         is ChatUiState.Loading -> uiState.character
         is ChatUiState.Ready -> uiState.character
-        is ChatUiState.Error -> null
+        is ChatUiState.Error, ChatUiState.NotFound -> null
         is ChatUiState.OpenFailed -> uiState.character
+        is ChatUiState.WaitingForReply -> uiState.character
     }
     // The page's bottom edge is the input bar's top (the shell keeps the WebView above the bar).
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
@@ -269,6 +270,13 @@ fun ChatContent(
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
                 if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
+                if (uiState is ChatUiState.WaitingForReply) {
+                    ChatWaitingForReply(
+                        onStop = actions.onStop,
+                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 if (uiState is ChatUiState.OpenFailed) {
                     ChatOpenFailed(
                         onRetry = actions.onRetryOpen,
@@ -276,6 +284,7 @@ fun ChatContent(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
                 ready?.modelBanner?.let { banner ->
                     ModelConnectionBanner(
@@ -286,7 +295,7 @@ fun ChatContent(
                     )
                 }
             }
-            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed) {
+            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
             }
         }
@@ -397,6 +406,48 @@ private fun ChatOpenFailed(onRetry: () -> Unit, onOpenFullSillyTavern: () -> Uni
                 textAlign = TextAlign.Center
             )
             Button(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
+            TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+        }
+    }
+}
+
+/** Covers the page when the character isn't in SillyTavern any more: what happened and Back. */
+@Composable
+private fun ChatNotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_character_not_found),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onBack) { Text(stringResource(R.string.chat_back)) }
+        }
+    }
+}
+
+/**
+ * Covers the page while another chat's reply keeps SillyTavern from switching: what's happening,
+ * Stop, and the way into full SillyTavern.
+ */
+@Composable
+private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_waiting_for_reply),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onStop) { Text(stringResource(R.string.chat_waiting_stop)) }
             TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
         }
     }
@@ -526,6 +577,28 @@ private fun ChatOpenFailedPreview() {
     TravelingTavernTheme {
         ChatContent(
             uiState = ChatUiState.OpenFailed(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+            input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · character not found · light", showBackground = true)
+@Preview(name = "Chat · character not found · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatNotFoundPreview() {
+    TravelingTavernTheme {
+        ChatContent(uiState = ChatUiState.NotFound, input = "", actions = ChatActions())
+    }
+}
+
+@Preview(name = "Chat · waiting for another reply · light", showBackground = true)
+@Preview(name = "Chat · waiting for another reply · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatWaitingForReplyPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.WaitingForReply(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
             input = "",
             actions = ChatActions()
         )

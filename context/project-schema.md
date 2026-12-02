@@ -75,7 +75,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.10b Edit a character (simple) (`0.1.29`) — Chat's ⋮ and a long-press on a Characters card open the 1.10 screen filled in: picture, description, first message (the name is shown but can't be changed; renaming comes later). Saves only what changed, with SillyTavern's own `/char-update`, so every other card field stays as it is (`context/specs/phase1-10b-edit-character-spec.md`)
 - [x] 1.10c Delete a character (`0.1.35`) — long-press a Characters card → Delete character → a confirmation dialog naming what goes (the character and all of their chats); SillyTavern's own `deleteCharacter` through the bridge. Lorebooks stay (`context/specs/phase1-10c-delete-character-spec.md`)
 - [ ] **1.0.0 release** — Phase 1 complete and usable day-to-day (`CLAUDE.md` → Versioning): a signed release APK attached to a GitHub Release
-    - Final end-to-end test before it, on a real model:
+    - Final end-to-end test before it, on a real model, **on the release build** (`assembleRelease`, signed): it shares the debug build's app id but not its signature, so installing it means uninstalling the debug app first. WebView debugging (`chrome://inspect`) is off in it
         - The reply notification (session lease)
         - API connections (1.11): the server stopped in the middle of a Connect (an error within the bound and a usable screen); OpenRouter with a real key (key saved, model list, a model pick, a wrong key); Connect with only a saved key (empty key field); one local Text Completion type with a loaded model; the desktop tab after Use here showing the same source, address, model and Connection Manager profiles
         - Edit character (1.10b): opening Edit with the server off (Tailscale off) shows "Couldn't load this character." with Retry within 10 s, and Back works
@@ -86,6 +86,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Delete character (0.1.35): delete a character while a desktop tab has its chat open: the desktop gets Use here as usual, and no chat file is recreated
         - Delete character during a real reply (0.1.35): the sheet's Delete character and the dialog's Delete grey out; nothing is deleted
         - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both; crop a rotated portrait camera photo (EXIF orientation) and check the cover shows the framed part the right way up; frame a character's picture, then change that character's picture to a different shape: the cover stays filled and inside the picture
+        - Opening a chat during another chat's reply (0.1.38): the "still writing a reply" cover, its Stop, and the chat opening by itself when the reply ends
         - On the Pixel 8
 
 ---
@@ -225,6 +226,7 @@ Not in 1.0.0 and not tied to a phase yet:
 - **Re-read on fresh ready for persona editor, Edit character, API models:** like the lorebook entry editor (1.6d), read again when a fresh page reports ready, only while the screen shows its load error (never while editing). A load that failed while the page was parked then recovers after Use here without Retry (1.6b spec Notes → Detail Retry after Use here)
 - **Release on server switch:** switching servers in the app doesn't write a lease release on the old server, so the new server's page parks with Use here (not stuck). Release the old server's lease on a switch (0.1.34 known limit)
 - **Decouple the page channel from the session lease:** `BridgeClient` and `BridgeRepository` (`data/bridge/`) depend on `data/session` (`LeaseGate`, `LeaseStateStore`). Decouple them (found in the 0.1.37 folder reorganization)
+- Notification for a character created on the desktop after the page loaded: refresh the character list before showing 'no longer exists'.
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 
 ---

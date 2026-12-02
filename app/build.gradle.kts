@@ -24,6 +24,16 @@ val leaseTestServerUrl: String? = rootProject.file("local.properties").takeIf { 
     ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
     ?.getProperty("leaseTest.serverUrl")?.trim()?.takeIf { it.isNotEmpty() }
 
+// Release signing reads the gitignored keystore.properties (storeFile, storePassword, keyAlias,
+// keyPassword; storeFile relative to the project root). Without it the release APK is built
+// unsigned, so CI can still assemble and lint the release variant.
+val keystoreProperties: Properties? = rootProject.file("keystore.properties").takeIf { it.isFile }
+    ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
+
+/** A keystore.properties value; names only the missing key, never a value. */
+fun Properties.required(key: String): String =
+    getProperty(key)?.takeIf { it.isNotBlank() } ?: throw GradleException("keystore.properties is missing $key")
+
 android {
     namespace = "com.tiffles.travelingtavern"
     compileSdk {
@@ -36,8 +46,8 @@ android {
         minSdk = 31
         targetSdk = 37
         // See "Versioning" in CLAUDE.md
-        versionCode = 65
-        versionName = "0.1.37"
+        versionCode = 72
+        versionName = "0.1.44"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,8 +55,22 @@ android {
         buildConfigField("int", "LEASE_VERSION", leaseVersion)
     }
 
+    signingConfigs {
+        keystoreProperties?.let { props ->
+            create("release") {
+                storeFile = rootProject.file(props.required("storeFile"))
+                storePassword = props.required("storePassword")
+                keyAlias = props.required("keyAlias")
+                keyPassword = props.required("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            // Not minified, on purpose: the app is open source, so obfuscation hides nothing, and the
+            // release build runs the same code as debug, with no R8 changes to check.
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

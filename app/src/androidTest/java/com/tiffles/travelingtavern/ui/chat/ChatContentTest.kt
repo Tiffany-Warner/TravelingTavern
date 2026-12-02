@@ -53,7 +53,8 @@ class ChatContentTest {
         onConnectModel = { calls += "connect" },
         onOpenApiConnections = { calls += "apiConnections" },
         onRetryOpen = { calls += "retryOpen" },
-        onOpenFullSillyTavern = { calls += "openFull" }
+        onOpenFullSillyTavern = { calls += "openFull" },
+        onBack = { calls += "back" }
     )
 
     private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
@@ -95,6 +96,33 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
         assertEquals(listOf("retryOpen", "openFull"), calls)
+    }
+
+    @Test
+    fun notFoundSaysSoWithBackAndNoInputBar() {
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = ChatUiState.NotFound, input = "", actions = actions) } }
+
+        composeRule.onNodeWithText(string(R.string.chat_character_not_found)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_back)).performClick()
+        assertEquals(listOf("back"), calls)
+    }
+
+    // -- Waiting for another chat's reply
+
+    @Test
+    fun waitingForAnotherReplySaysSoWithStopAndOpenFull() {
+        composeRule.setContent {
+            TravelingTavernTheme { ChatContent(uiState = ChatUiState.WaitingForReply(bob), input = "", actions = actions) }
+        }
+
+        composeRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_waiting_for_reply)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.chat_waiting_stop)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
+        assertEquals(listOf("stop", "openFull"), calls)
     }
 
     // -- Input bar

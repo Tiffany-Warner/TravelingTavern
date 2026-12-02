@@ -40,11 +40,11 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Deep link to one chat (1.7); Phase 8's notification tap opens it. -->
+            <!-- Deep link to one chat; a notification tap will open it. Not BROWSABLE, so a link
+                 on a web page can't open the app into a chat. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="travelingtavern" android:host="chat" />
             </intent-filter>
         </activity>

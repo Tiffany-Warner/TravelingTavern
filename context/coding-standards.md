@@ -17,7 +17,7 @@
 - MVVM + clean layers. Feature code lives in its layer's folder:
   - `ui/`: composables and ViewModels, one folder per feature (`[Feature]Screen.kt`, `[Feature]ViewModel.kt`, `components/`). A feature with several screens gets a sub-folder per screen, each with its own `components/` (`ui/characters/list/`, `ui/characters/create/`, `ui/apiconnections/models/`)
     - Screens whose only entry point is Settings live under `ui/settings/` (`ui/settings/licenses/`). A screen with any other way in (Chat, a banner, an error state, first run) keeps its own top-level folder
-    - Shared UI in `ui/components/` (delete dialogs and sheet in `ui/components/dialogs/`); the shared WebView host in `ui/webview/`; theme in `ui/theme/`
+    - Shared UI in `ui/components/` (delete and discard dialogs and the delete sheet in `ui/components/dialogs/`); the shared WebView host in `ui/webview/`; theme in `ui/theme/`
   - `domain/`: `model/` and `usecase/` with feature sub-folders (`model/characters/`, `usecase/lorebooks/`, …); types several features share (`PageState`, `PhotoCrop`) stay at the top of `model/`. `repository/` (interfaces). Pure Kotlin
   - `data/`: repository impls, sources, mappers; one folder per concern (e.g. `bridge/`, `session/`, `webview/`, `settings/`, `remote/`, `service/`, `repository/`). `bridge/` holds only the page channel (client, messages, parser, requests, script, installer, repository, page stores), with its DTO mappers in `bridge/mappers/`
   - Session lease code lives in `session/` folders in every layer (`ui/session/`, `data/session/`, `domain/model/session/`)
@@ -69,7 +69,8 @@
 ## Coroutines
 - `viewModelScope`; never `GlobalScope`
 - `IO` for disk/network, `Default` for CPU; WebView calls (`evaluateJavascript`, attach/detach) on `Main`
-- `SharedFlow` for one-shot events; collect with `collectAsStateWithLifecycle()`
+- One-shot events (close, saved, failed) through a buffered `Channel` (`receiveAsFlow()`): an event sent during a rotation waits for the screen instead of being dropped. `SharedFlow` only for events meant to drop while nobody listens (Chat's reply notices) or with several listeners (tab reselect). State: collect with `collectAsStateWithLifecycle()`
+- A navigation event (opens another screen) acts only while the screen that started it is showing: leaving it (another tab or screen; not a rotation or the app going to the background) drops the event
 
 ## Naming
 - `PascalCase`: classes, interfaces, composables. `camelCase`: functions, vars. `SCREAMING_SNAKE_CASE`: constants. `snake_case`: resource IDs

@@ -31,8 +31,8 @@ import androidx.core.util.Consumer
 import androidx.activity.ComponentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraphBuilder
@@ -323,30 +323,28 @@ private fun NavGraphBuilder.fullScreenDestinations(
     composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
-    coveringComposable(Routes.FullScreen.API_CONNECTIONS) {
+    coveringComposable(Routes.FullScreen.API_CONNECTIONS) { entry ->
         ApiConnectionsScreen(
-            onClose = { navController.popBackStack() },
+            onClose = { navController.popIfTop(entry) },
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
             onOpenModels = { navController.navigate(Routes.FullScreen.API_MODELS) },
             // The same screen as Settings' Open full SillyTavern row.
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
-    coveringComposable(Routes.FullScreen.API_MODELS) { ApiModelsScreen(onClose = { navController.popBackStack() }) }
-    coveringComposable(Routes.FullScreen.CREATE_CHARACTER) {
+    coveringComposable(Routes.FullScreen.API_MODELS) { entry -> ApiModelsScreen(onClose = { navController.popIfTop(entry) }) }
+    coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
         CreateCharacterScreen(
-            onClose = { navController.popBackStack() },
+            onClose = { navController.popIfTop(entry) },
             onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) }
         )
     }
     coveringComposable(
         route = Routes.FullScreen.EditCharacter.ROUTE,
         arguments = listOf(navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType })
-    ) {
+    ) { entry ->
         // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
-        // Pops only while this entry is resumed: a second Close (Back tapped twice, or a save
-        // finishing after Back) must not also close the Chat underneath.
-        CreateCharacterScreen(onClose = dropUnlessResumed { navController.popBackStack() }, onCreated = {})
+        CreateCharacterScreen(onClose = { navController.popIfTop(entry) }, onCreated = {})
     }
     lorebookDestinations(navController)
     personaDestinations(navController)
@@ -361,9 +359,9 @@ private fun NavGraphBuilder.personaDestinations(navController: NavHostController
                 defaultValue = false
             }
         )
-    ) {
+    ) { entry ->
         PersonasScreen(
-            onClose = { navController.popBackStack() },
+            onClose = { navController.popIfTop(entry) },
             onOpenEditor = { avatarId -> navController.navigate(Routes.FullScreen.PersonaEditor.create(avatarId)) },
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
         )
@@ -377,8 +375,8 @@ private fun NavGraphBuilder.personaDestinations(navController: NavHostController
                 defaultValue = null
             }
         )
-    ) {
-        PersonaEditorScreen(onBack = { navController.popBackStack() })
+    ) { entry ->
+        PersonaEditorScreen(onBack = { navController.popIfTop(entry) })
     }
 }
 
@@ -386,9 +384,9 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
     coveringComposable(
         route = Routes.FullScreen.LorebookDetail.ROUTE,
         arguments = listOf(navArgument(Routes.FullScreen.LorebookDetail.ARG_NAME) { type = NavType.StringType })
-    ) {
+    ) { entry ->
         LorebookDetailScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.popIfTop(entry) },
             onOpenEntry = { lorebook, uid ->
                 navController.navigate(
                     Routes.FullScreen.LorebookEntry.create(lorebook, uid ?: Routes.FullScreen.LorebookEntry.NEW_ENTRY)
@@ -403,9 +401,19 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
             navArgument(Routes.FullScreen.LorebookEntry.ARG_NAME) { type = NavType.StringType },
             navArgument(Routes.FullScreen.LorebookEntry.ARG_UID) { type = NavType.IntType }
         )
-    ) {
-        LorebookEntryScreen(onBack = { navController.popBackStack() })
+    ) { entry ->
+        LorebookEntryScreen(onBack = { navController.popIfTop(entry) })
     }
+}
+
+/**
+ * Pops [entry] only while it is the top of the back stack, so a second close (Back during a save,
+ * then the save's own close) can't also close the screen underneath. Unlike `dropUnlessResumed`,
+ * a close that arrives right after a rotation, before the entry is resumed again, still pops.
+ */
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.popIfTop(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
 }
 
 /**
@@ -415,11 +423,11 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
 private fun NavGraphBuilder.coveringComposable(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
-    content: @Composable () -> Unit
+    content: @Composable (NavBackStackEntry) -> Unit
 ) {
-    composable(route, arguments) {
+    composable(route, arguments) { entry ->
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            content()
+            content(entry)
         }
     }
 }

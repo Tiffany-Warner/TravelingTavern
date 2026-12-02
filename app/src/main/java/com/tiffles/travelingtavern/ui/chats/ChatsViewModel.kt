@@ -11,14 +11,14 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -81,8 +81,8 @@ class ChatsViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatOptionsState())
 
-    private val _events = MutableSharedFlow<ChatsEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<ChatsEvent> = _events.asSharedFlow()
+    private val _events = Channel<ChatsEvent>(Channel.BUFFERED)
+    val events: Flow<ChatsEvent> = _events.receiveAsFlow()
 
     private val _isRefreshing = MutableStateFlow(false)
 
@@ -116,7 +116,7 @@ class ChatsViewModel @Inject constructor(
         dialogs.update { it.copy(optionsFor = null) }
         viewModelScope.launch {
             hiddenChats.hide(chat)
-            _events.emit(ChatsEvent.ChatHidden(chat))
+            _events.send(ChatsEvent.ChatHidden(chat))
         }
     }
 
@@ -144,7 +144,7 @@ class ChatsViewModel @Inject constructor(
         dialogs.update { it.copy(isDeleting = true) }
         viewModelScope.launch {
             val deleted = repository.deleteChat(chat)
-            if (deleted) hiddenChats.unhide(chat) else _events.emit(ChatsEvent.DeleteFailed)
+            if (deleted) hiddenChats.unhide(chat) else _events.send(ChatsEvent.DeleteFailed)
             dialogs.update { it.copy(confirmDeleteFor = null, isDeleting = false) }
         }
     }

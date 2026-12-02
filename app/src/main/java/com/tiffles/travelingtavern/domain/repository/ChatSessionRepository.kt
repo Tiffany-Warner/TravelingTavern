@@ -36,30 +36,36 @@ interface ChatSessionRepository {
 
     /**
      * Runs [action] on message [messageId], unless it no longer has [sendDate] (it changed
-     * meanwhile: [ChatActionResult.Stale]).
+     * meanwhile) or the page doesn't show character [characterId]: [ChatActionResult.Stale].
      */
-    suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult
+    suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction, characterId: String): ChatActionResult
 
     /**
-     * Sends [text] through SillyTavern's own send. [ChatActionResult.NotConnected]: no model is
-     * connected, nothing sent. [ChatActionResult.Failed]: refused by the session lease, nothing sent.
+     * Sends [text] into character [characterId]'s chat through SillyTavern's own send.
+     * [ChatActionResult.Stale]: the page shows another character, nothing sent.
+     * [ChatActionResult.NotConnected]: no model is connected, nothing sent.
+     * [ChatActionResult.Failed]: refused by the session lease, nothing sent.
      * [ChatActionResult.TimedOut]: sent, no answer in time (the message may be in the chat).
      */
-    suspend fun send(text: String): ChatActionResult
+    suspend fun send(text: String, characterId: String): ChatActionResult
 
     /**
      * A reply to the user's message that's last in the chat, with SillyTavern's own regenerate
-     * (nothing deleted or added again). [ChatActionResult.Stale] when the last message isn't the user's.
+     * (nothing deleted or added again). [ChatActionResult.Stale] when the last message isn't the
+     * user's or the page doesn't show character [characterId].
      */
-    suspend fun regenerateReply(): ChatActionResult
+    suspend fun regenerateReply(characterId: String): ChatActionResult
 
     /** SillyTavern's impersonate (Write for me); its text arrives on [impersonations]. */
     suspend fun impersonate(): ChatActionResult
 
     suspend fun stop()
 
-    /** Start new chat, or Restart chat (the current chat is deleted) when [deleteCurrent]. */
-    suspend fun startNewChat(deleteCurrent: Boolean): ChatActionResult
+    /**
+     * Start new chat, or Restart chat (the current chat is deleted) when [deleteCurrent], for
+     * character [characterId]: [ChatActionResult.Stale], nothing done, when the page shows another.
+     */
+    suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult
 
     /** Re-reads the open chat from the server (after a running generation ends). */
     suspend fun reloadChat()

@@ -133,6 +133,182 @@ class ChatViewModelTest {
         assertEquals(listOf<String?>(null, "current"), repository.requestedChatFiles)
     }
 
+    // -- Another chat's reply generating: SillyTavern ignores the switch
+
+    /** The page still shows Bob's chat, whose reply is generating, and won't confirm the switch. */
+    private fun TestScope.openWhileBobsReplyGenerates() {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
+        chat.generating.value = true
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+        viewModel.onScreenVisible(true)
+    }
+
+    @Test
+    fun `an open ignored while another chat's reply generates keeps the page covered, and opens once the reply ends`() = runTest {
+        openWhileBobsReplyGenerates()
+
+        assertEquals(ChatUiState.WaitingForReply(character("Tide Pods")), viewModel.uiState.value)
+        assertEquals(1, repository.openedChats.size)
+
+        repository.openUnconfirmed = false
+        chat.generating.value = false
+
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `a reply that ends while the screen is away reopens once it's back`() = runTest {
+        openWhileBobsReplyGenerates()
+        viewModel.onScreenVisible(false)
+        repository.openUnconfirmed = false
+
+        chat.generating.value = false
+        assertEquals(1, repository.openedChats.size)
+
+        viewModel.onScreenVisible(true)
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `a reply that ends during an open the page ignored is checked again when the open ends`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+
+        val gate = CompletableDeferred<Unit>()
+        repository.openGate = gate
+        repository.openUnconfirmed = true
+        chat.generating.value = true
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1") // the page moves away: a reopen starts
+        assertEquals(2, repository.openedChats.size)
+
+        chat.generating.value = false // the reply ends while the open still runs
+        gate.complete(Unit)
+
+        assertEquals(3, repository.openedChats.size)
+    }
+
+    @Test
+    fun `a page reload while waiting reopens`() = runTest {
+        openWhileBobsReplyGenerates()
+        repository.openUnconfirmed = false
+
+        chat.pageChat.value = null // the reload: no chat, and the page's generation state resets
+        chat.generating.value = false
+
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `while waiting for another chat's reply, Stop stops it`() = runTest {
+        openWhileBobsReplyGenerates()
+
+        viewModel.onStop()
+
+        assertEquals(1, chat.stopCalls)
+    }
+
+    @Test
+    fun `an unconfirmed open shows the chat when the page already shows this character`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = ownChat
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `an unconfirmed open with no reply generating shows couldn't open`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+
+        assertEquals(ChatUiState.OpenFailed(character("Tide Pods")), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a failed open for a character SillyTavern doesn't have says it no longer exists`() = runTest {
+        repository.characters.value = listOf(character("Bob"))
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+
+        assertEquals(ChatUiState.NotFound, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a failed open before the library is known isn't called not found`() = runTest {
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+        assertEquals(ChatUiState.OpenFailed(null), viewModel.uiState.value)
+
+        repository.characters.value = listOf(character("Tide Pods"))
+        assertEquals(ChatUiState.OpenFailed(character("Tide Pods")), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a character deleted while its chat is open says it no longer exists once the page moves`() = runTest {
+        openReadyChat()
+        chat.pageChat.value = ownChat
+        viewModel.onScreenVisible(true)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+
+        repository.characters.value = listOf(character("Bob"))
+        repository.openUnconfirmed = true
+        chat.pageChat.value = OpenChat(null, null)
+
+        assertEquals(ChatUiState.NotFound, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an opened chat whose character isn't listed yet keeps loading, never not found`() = runTest {
+        repository.characters.value = listOf(character("Bob"))
+        createViewModel()
+        collectState()
+
+        assertTrue(viewModel.uiState.value is ChatUiState.Loading)
+    }
+
+    @Test
+    fun `sends, regenerates, message actions and new chats name this screen's character`() = runTest {
+        openReadyChat()
+
+        viewModel.onInputChange("Hi")
+        viewModel.onSend()
+        viewModel.onRegenerateReply()
+        chat.messageTaps.tryEmit(tappedMessage())
+        viewModel.onMessageAction(MessageAction.Hide)
+        viewModel.onRestartChat()
+        viewModel.onConfirm()
+
+        assertEquals(List(4) { "Tide Pods.png" }, chat.actedFor)
+    }
+
+    @Test
+    fun `a send refused because the page shows another character puts the text back and says it didn't work`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.Stale
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
+        assertTrue(chat.sent.isEmpty())
+    }
+
     @Test
     fun `a page reload during an open is checked again when the open ends`() = runTest {
         openReadyChat()

@@ -11,16 +11,16 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,7 +40,8 @@ sealed interface PersonaEditorUiState {
     /**
      * [original] is the form as loaded (empty for a new persona). [pictureUrl] is the current
      * picture, [newPictureUri] one picked on the phone and not saved yet. [tokenCount] is for the
-     * description; null until SillyTavern has counted.
+     * description; null until SillyTavern has counted. [showDiscard]: Back asked whether to throw
+     * away the changes.
      */
     data class Editing(
         val form: PersonaForm,
@@ -49,11 +50,16 @@ sealed interface PersonaEditorUiState {
         val pictureUrl: String? = null,
         val newPictureUri: String? = null,
         val isWorking: Boolean = false,
-        val tokenCount: Int? = null
+        val tokenCount: Int? = null,
+        val showDiscard: Boolean = false
     ) : PersonaEditorUiState {
+        /** Something was typed or picked that isn't saved. */
+        val hasChanges: Boolean
+            get() = form != original || newPictureUri != null
+
         /** Save needs a name and something changed. */
         val canSave: Boolean
-            get() = form.name.isNotBlank() && !isWorking && (form != original || newPictureUri != null)
+            get() = form.name.isNotBlank() && !isWorking && hasChanges
     }
 }
 
@@ -73,13 +79,13 @@ class PersonaEditorViewModel @Inject constructor(
     )
     val uiState: StateFlow<PersonaEditorUiState> = _uiState.asStateFlow()
 
-    private val _done = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _done = Channel<Unit>(Channel.BUFFERED)
 
-    /** One-shot: saved; leave the screen. */
-    val done: SharedFlow<Unit> = _done.asSharedFlow()
+    /** One-shot: saved, or Back with nothing to lose; leave the screen. */
+    val done: Flow<Unit> = _done.receiveAsFlow()
 
-    private val _failed = MutableSharedFlow<PersonaFailure>(extraBufferCapacity = 1)
-    val failed: SharedFlow<PersonaFailure> = _failed.asSharedFlow()
+    private val _failed = Channel<PersonaFailure>(Channel.BUFFERED)
+    val failed: Flow<PersonaFailure> = _failed.receiveAsFlow()
 
     init {
         avatarId?.let(::load)
@@ -103,12 +109,32 @@ class PersonaEditorViewModel @Inject constructor(
             val result = if (avatarId == null) repository.create(state.newPersona()).map { }
             else repository.save(avatarId, state.changes())
             result
-                .onSuccess { _done.emit(Unit) }
+                .onSuccess { _done.send(Unit) }
                 .onFailure { error ->
                     updateEditing { it.copy(isWorking = false) }
-                    _failed.emit((error as? PersonaException)?.failure ?: PersonaFailure.Failed)
+                    _failed.send((error as? PersonaException)?.failure ?: PersonaFailure.Failed)
                 }
         }
+    }
+
+    /**
+     * Back: asks first when changes would be thrown away. While saving there is nothing to discard
+     * (it is on its way to SillyTavern), so it just leaves. Back never waits.
+     */
+    fun back() {
+        val state = _uiState.value
+        if (state is PersonaEditorUiState.Editing && state.hasChanges && !state.isWorking) {
+            updateEditing { it.copy(showDiscard = true) }
+        } else {
+            _done.trySend(Unit)
+        }
+    }
+
+    fun keepEditing() = updateEditing { it.copy(showDiscard = false) }
+
+    fun discard() {
+        updateEditing { it.copy(showDiscard = false) }
+        _done.trySend(Unit)
     }
 
     private fun PersonaEditorUiState.Editing.newPersona() = PersonaChanges(

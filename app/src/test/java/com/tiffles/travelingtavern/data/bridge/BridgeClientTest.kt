@@ -54,7 +54,7 @@ class BridgeClientTest {
     fun `an allowed command runs and reports it was sent`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Allowed
 
-        assertTrue(client.sendMessage("s1", "Hi"))
+        assertTrue(client.sendMessage("s1", "Hi", "a.png"))
 
         assertTrue(scriptsRun().single().contains("__ttBridge.sendMessage("))
     }
@@ -63,7 +63,7 @@ class BridgeClientTest {
     fun `a refused command never reaches the page`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
 
-        assertFalse(client.sendMessage("s1", "Hi"))
+        assertFalse(client.sendMessage("s1", "Hi", "a.png"))
 
         assertTrue(scriptsRun().isEmpty())
     }
@@ -91,12 +91,12 @@ class BridgeClientTest {
     fun `commands from a tap are checked as user-started`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Allowed
 
-        client.sendMessage("s1", "Hi")
+        client.sendMessage("s1", "Hi", "a.png")
         client.deleteChat("r1", "a.png", "chat")
         client.selectPersona("r2", "p.png", lockToChat = false)
         client.requestCharacters(fromServer = true)
         client.connectModel("r3")
-        client.regenerateReply("r4")
+        client.regenerateReply("r4", "a.png")
         client.createCharacter("r5", CharacterInput(name = "Ash", description = "", firstMessage = "", picture = null))
 
         coVerify(exactly = 7) { gate.check(CommandOrigin.User) }

@@ -59,6 +59,7 @@ Lorebooks (SillyTavern calls them **World Info**) are a core SillyTavern feature
 - Saving goes through SillyTavern's own World Info save path via the bridge — the app never writes the lorebook JSON file itself
 - Token count shown for the content field (`getTokenCountAsync`, verified cheap — see Notes)
 - Overflow menu → "Delete entry" → confirmation sheet → delete through SillyTavern
+- Back (top bar or system) with unsaved changes asks first: "Discard changes?" ("Discard this entry?" for a new one) with Discard / Keep editing, like Create character. Nothing changed, or a save or delete already on its way: Back just leaves *(Update 2026-12-02, 0.1.39)*
 
 ### Architecture
 

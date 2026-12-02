@@ -160,6 +160,7 @@ When the app comes back to the foreground:
 - Kotlin treats a page start as "no generation running" until the page says otherwise
 - **Chat guards its character** (fix `0.1.33`): while Chat is on screen, a page reload or the page moving to another character or none (a delete from Chats, a lease takeover) covers the page and opens Chat's chat again, once per change; also when Chat comes back on screen (Back from Edit character). A change while an open is running is checked when that open ends, since a reload can drop the open's request
 - **Bounded open:** `openChat` waits at most 15 s for the bridge's `ready`; past that Chat shows "Couldn't open this chat." with Retry (reloads the page, then opens again) and Open full SillyTavern. See Notes
+- **Only this character's chat is shown** (fix `0.1.38`): SillyTavern ignores a character switch while a reply generates or a chat saves. An open the page didn't confirm shows the chat only if the page already shows this character; while another chat's reply generates, a cover says "Another chat is still writing a reply. This chat opens when it's done." with Stop that reply and Open full SillyTavern, and Chat opens again when the reply ends; otherwise "Couldn't open this chat.". Send, Regenerate, message actions and Start new chat / Restart chat name the screen's character, and the bridge refuses them (`stale`, nothing done) when the page shows another. See Notes
 
 ### Opening a specific chat
 
@@ -169,7 +170,7 @@ When the app comes back to the foreground:
     - The "already showing" shortcut compares the character **and** the chat file, so another chat of the same character is never mistaken for the open one
     - `chatOpened` and `chatChanged` carry `characterId` and `chatFile`, and `openChat()` matches both
 - The Chats list passes each row's chat file (if the investigation confirms it's available)
-- Same `chatOpened` wait and 3 s cap as 1.6
+- Same `chatOpened` wait and 3 s cap as 1.6, but a timeout, an error or a lease refusal fails the open (`ChatNotOpenedException`, `0.1.38`) instead of showing the chat anyway; Chat then checks which character the page shows
 - A `chatFile` that doesn't exist for that character (for example deleted by Restart chat, or on the desktop): open the current chat instead and log a warning
 
 ### Following the open chat
@@ -185,6 +186,8 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
 - `MainActivity` becomes `launchMode="singleTop"` and handles `onNewIntent` (passed to the NavController), so a link opened while the app is running reuses the one Activity and the one WebView instead of starting a second Activity
 - **No server saved:** go to Connect and drop the link
 - **Back** from a chat opened by link goes to the Chats tab, whatever the start destination was
+- **Not browsable** *(Update 2026-12-02, 0.1.40)*: the intent filter has no `BROWSABLE` category, so a link on a web page can't open the app into a chat. A notification's `PendingIntent` doesn't need it
+- **Unknown character** *(Update 2026-12-02, 0.1.40)*: when the open fails and SillyTavern's library (once loaded) doesn't have the id, Chat says "This character no longer exists." with Back, instead of "Couldn't open this chat." with a Retry that can't help. Only after a failed open, so a character created a moment ago and not listed yet doesn't show it when its open works (and shows it at most until it's listed when its open fails too)
 
 ### ViewModel (`ui/chat/ChatViewModel.kt`)
 
@@ -215,10 +218,11 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
         - Start new chat and Restart chat call SillyTavern with the right `deleteCurrentChat` only after confirming, and are disabled while generating
         - Input bar: Send disabled while the field is empty, sends the field's text and clears it; Write for me's text fills the field; Stop replaces Send and Write for me is disabled while generating
         - Never stuck (`0.1.33`): a page that never gets ready → OpenFailed, Retry reloads and opens again; on screen, the page moving to another character or none reopens once; a reload reopens the followed chat; the page staying on this character doesn't; off screen nothing reopens and coming back checks the page; a page change during an open is checked when it ends; a failed open waits while the page loads, then reopens when the page reports any chat
+        - Another chat's reply (`0.1.38`): an unconfirmed open while it generates → WaitingForReply, reopened when the reply ends (also after coming back on screen, and after a page reload); Stop stops it; an unconfirmed open with the page already on this character → Ready, with no reply generating → OpenFailed; send, regenerate, message actions and new chats name the screen's character; a `stale` send puts the text back and shows "That didn't work"
     - `ChatSessionRepositoryImpl.pageChat`: null while the page loads, the open chat once ready, null again on a page start
     - `BridgeMessageParser`: `messageTapped`, `latestActionTapped` (valid, unknown action, missing fields), `generationState`, `chatOpened` and `chatChanged` with and without `chatFile` (valid, missing, malformed); `micPressed` is now an unknown type (logged and ignored)
     - `BridgeScript`: `messageAction`, `sendMessage`, `impersonate`, `stopGeneration`, `setAppState`, `reloadChat`, the theme variables, `selectCharacter` with a chat file (argument encoding: quotes, newlines, emoji, a `/command`)
-    - `CharacterRepositoryImpl.openChat()`: matches on character and chat file; another chat of the same character doesn't count; fails with `PageNotReadyException` when the page isn't ready within 15 s (virtual time)
+    - `CharacterRepositoryImpl.openChat()`: matches on character and chat file; another chat of the same character doesn't count; fails with `PageNotReadyException` when the page isn't ready within 15 s (virtual time); a refusal, the open's own error and no `chatOpened` within 3 s fail with `ChatNotOpenedException` (`0.1.38`)
     - Return handling: reload when Chat is showing, wait for a running generation, stale mark when it isn't, Chats list refreshed; no reload for a configuration change
     - Navigation: the route and deep link parse `characterId` and an optional `chatFile` (including names with spaces)
 - Compose UI tests:
@@ -226,6 +230,7 @@ Branch, Start new chat and Restart chat change the open chat while the Chat scre
     - Actions sheet: no Regenerate or Continue on any message; all but Copy disabled while generating; Delete asks for confirmation before calling back. The icons under the latest message are page elements, so no Compose test for them
     - ⋮ menu: Start new chat and Restart chat each ask first, Restart asks in the delete-chat dialog, both disabled while generating
     - "Couldn't open this chat." state: Retry and Open full SillyTavern call back
+    - Waiting for another chat's reply (`0.1.38`): the sentence, Send disabled, Stop that reply and Open full SillyTavern call back
 - Version bump per `CLAUDE.md`
 
 ## Verify on Device
@@ -378,6 +383,16 @@ Pixel 8 (user, 2026-11-30): SillyTavern's welcome screen (Recent Chats, Temporar
 - **Endless spinner:** `openChat` waited for `ready` with no bound; with `script.js` blocked (DevTools `Fetch.failRequest`) the page loads but never reports `ready`
 - **(live, emulator, leaseTest build)** Reload with Chat open (`location.reload()` over DevTools): Chat's spinner about 3 s, then the same chat. Page moved to no character (`closeCurrentChat`) while Edit character was over Chat: Edit unaffected; Back to Chat reopened the chat. Delete the only chat from Chats, then open the character: a fresh chat with its greeting. `script.js` blocked for 30 s: spinner to 14 s, "Couldn't open this chat." by 17 s and it stays; Retry reopened the same chat in about 7 s. Real takeover (a desktop Chrome tab took the lease; the app parked on its next save; Use here in the app): "Taking over…", Chat's spinner, then the chat. Screenshots every 0.6 s in all of these: the welcome screen never showed in Chat (a shorter flash can't be ruled out). After the review's fix (a page change during an open is checked when it ends), the reload and the Edit character → Back checks were repeated on the final build with the same result. **Pixel 8 (user, 2026-12-01):** takeover, delete from Chats, Restart chat and Edit character → Back all work
 - A parked page learns it lost the lease only on its next lease check (a save), not by polling; the app stayed on Chat until then
+
+### Wrong chat after opening one during another chat's reply (fix `0.1.38`, SillyTavern 1.19.1, test install, 2026-12-01)
+
+Found in an audit (2026-12-01), reproduced on the emulator (leaseTest build, mock model, two throwaway characters X and Y): send to X, Back while the reply streams, open Y. Chat showed Y's name over X's chat; after the reply ended nothing re-checked, and a message typed on Y's screen was saved in X's chat file. Restart chat there would have deleted X's chat.
+
+- **Cause (source):** `selectCharacterById()` in `script.js` returns without switching while `isChatSaving` (a toast only) or `is_send_press` (a send or reply in progress) is set; both are live exports of `script.js`. `bridge.js` waited 5 s for `CHAT_CHANGED` and rejected; the app's 3 s `openChat` bound turned both a timeout and an error into "open, show the chat anyway"
+- **Right at a reply's end** a switch is ignored too: `generationState false` arrives before SillyTavern's save, so a reopen at that moment failed the same way (seen live before the bridge fix)
+- **Fix:** `openChat` fails (`ChatNotOpenedException`) unless the page confirms the switch. Chat reveals the page only when it shows this character: an unconfirmed open with the page already on it shows the chat; with another chat's reply generating, a cover says "Another chat is still writing a reply…" with Stop and Open full SillyTavern, and Chat opens again when the reply ends, also when it ends during the open; otherwise "Couldn't open this chat." with Retry. `selectById` waits (within its 5 s) until neither flag is set and no other switch is running; a newer open replaces an older waiting one without reporting an error, so the older one can't end the newer one's wait; an open of the character the page already shows also cancels an older waiting switch, and a waiting switch whose character is already showing doesn't select again. A `selectCharacterById` that never settles keeps later switches waiting (Retry reloads the page). Send, Regenerate, message actions and Start new chat / Restart chat name the screen's character, and `bridge.js` answers `stale` (nothing done) when the page shows another
+- **(live, emulator, leaseTest build `0.1.38`, mock model)** Same steps: the cover showed over X's chat; when X's reply ended Y opened by itself; Stop on the cover stopped X's reply and Y opened; "hello Y again" sent from Y was saved in Y's chat. Over DevTools, with the page on Y: `sendMessage` and `newChat(…, true)` naming X sent nothing and deleted nothing
+- **Not verified:** the Pixel 8; `isChatSaving` alone (a slow save) apart from a reply's end
 
 ### From 1.6
 

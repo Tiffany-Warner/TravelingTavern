@@ -27,6 +27,9 @@ class FakeChatSessionRepository : ChatSessionRepository {
     var stopCalls = 0
     var reloadCalls = 0
 
+    /** The character every send, regenerate, message action and new chat named, in order. */
+    val actedFor = mutableListOf<String>()
+
     /** What [runAction] answers. */
     var actionResult: ChatActionResult = ChatActionResult.Done()
 
@@ -41,8 +44,14 @@ class FakeChatSessionRepository : ChatSessionRepository {
         actionGate.complete(Unit)
     }
 
-    override suspend fun runAction(messageId: Int, sendDate: String, action: MessageAction): ChatActionResult {
+    override suspend fun runAction(
+        messageId: Int,
+        sendDate: String,
+        action: MessageAction,
+        characterId: String
+    ): ChatActionResult {
         actions += Triple(messageId, sendDate, action)
+        actedFor += characterId
         if (actionSuspends) actionGate.await()
         return actionResult
     }
@@ -61,8 +70,9 @@ class FakeChatSessionRepository : ChatSessionRepository {
         sendGate.complete(Unit)
     }
 
-    override suspend fun send(text: String): ChatActionResult {
+    override suspend fun send(text: String, characterId: String): ChatActionResult {
         sendCalls++
+        actedFor += characterId
         if (sendSuspends) sendGate.await()
         if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
         return sendResult
@@ -73,8 +83,9 @@ class FakeChatSessionRepository : ChatSessionRepository {
     /** What [regenerateReply] answers. */
     var regenerateReplyResult: ChatActionResult = ChatActionResult.Done()
 
-    override suspend fun regenerateReply(): ChatActionResult {
+    override suspend fun regenerateReply(characterId: String): ChatActionResult {
         regenerateReplyCalls++
+        actedFor += characterId
         return regenerateReplyResult
     }
 
@@ -90,8 +101,9 @@ class FakeChatSessionRepository : ChatSessionRepository {
         stopCalls++
     }
 
-    override suspend fun startNewChat(deleteCurrent: Boolean): ChatActionResult {
+    override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult {
         newChats += deleteCurrent
+        actedFor += characterId
         return newChatResult
     }
 

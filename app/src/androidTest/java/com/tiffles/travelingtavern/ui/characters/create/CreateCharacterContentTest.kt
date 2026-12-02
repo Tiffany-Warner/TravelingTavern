@@ -132,8 +132,8 @@ class CreateCharacterContentTest {
         show(CreateCharacterUiState(form = CharacterForm(name = "Ash"), showDiscard = true))
 
         composeRule.onNodeWithText(string(R.string.create_character_discard_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.create_character_keep_editing)).performClick()
-        composeRule.onNodeWithText(string(R.string.create_character_discard)).performClick()
+        composeRule.onNodeWithText(string(R.string.discard_changes_keep_editing)).performClick()
+        composeRule.onNodeWithText(string(R.string.discard_changes_discard)).performClick()
 
         assertEquals(1, keptEditing)
         assertEquals(1, discarded)
@@ -231,8 +231,8 @@ class CreateCharacterContentTest {
     fun editDiscardDialog_saysDiscardChanges() {
         show(editing(form = card.copy(description = "Changed.")).copy(showDiscard = true))
 
-        composeRule.onNodeWithText(string(R.string.edit_character_discard_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.create_character_discard)).performClick()
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.discard_changes_discard)).performClick()
         assertEquals(1, discarded)
     }
 }

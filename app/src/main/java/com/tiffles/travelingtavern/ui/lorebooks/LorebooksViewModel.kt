@@ -15,14 +15,14 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.FilterLorebooksUseCa
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.LorebookNameCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -93,10 +93,26 @@ class LorebooksViewModel @Inject constructor(
     private val _createState = MutableStateFlow(CreateLorebookState())
     val createState: StateFlow<CreateLorebookState> = _createState.asStateFlow()
 
-    private val _openLorebook = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _openLorebook = Channel<String>(Channel.BUFFERED)
 
-    /** One-shot: a lorebook was created; open it by name. */
-    val openLorebook: SharedFlow<String> = _openLorebook.asSharedFlow()
+    /**
+     * One-shot: a lorebook was created; open it by name. Only while the screen is showing: a
+     * create that ends after the user left (another tab or screen) doesn't open it on return.
+     */
+    val openLorebook: Flow<String> = _openLorebook.receiveAsFlow()
+
+    /** Main thread only. The screen is showing; a rotation doesn't count as leaving. */
+    private var showing = false
+
+    fun onScreenShown() {
+        showing = true
+    }
+
+    /** The user left the screen: drops a lorebook to open that the screen didn't take yet. */
+    fun onScreenLeft() {
+        showing = false
+        while (_openLorebook.tryReceive().isSuccess) Unit
+    }
 
     fun setFilter(value: LorebookFilter) {
         filter.value = value
@@ -145,7 +161,7 @@ class LorebooksViewModel @Inject constructor(
             createLorebook(state.name)
                 .onSuccess { name ->
                     _createState.value = CreateLorebookState()
-                    _openLorebook.emit(name)
+                    if (showing) _openLorebook.send(name)
                 }
                 .onFailure { error ->
                     val failure = (error as? LorebookException)?.failure

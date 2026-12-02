@@ -10,13 +10,13 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.usecase.personas.GetPersonasUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,9 +70,9 @@ class PersonasViewModel @Inject constructor(
 
     private val inChat: Boolean = savedStateHandle[Routes.FullScreen.Personas.ARG_IN_CHAT] ?: false
     private val local = MutableStateFlow(LocalState())
-    private val _events = MutableSharedFlow<PersonasEvent>(extraBufferCapacity = 2)
+    private val _events = Channel<PersonasEvent>(Channel.BUFFERED)
 
-    val events: SharedFlow<PersonasEvent> = _events.asSharedFlow()
+    val events: Flow<PersonasEvent> = _events.receiveAsFlow()
 
     val uiState: StateFlow<PersonasUiState> =
         combine(repository.pageState, getPersonas(), local) { page, personas, state ->
@@ -140,8 +140,8 @@ class PersonasViewModel @Inject constructor(
             local.update { it.copy(isWorking = false) }
             onDone()
             when {
-                result.isFailure -> _events.emit(PersonasEvent.ActionFailed)
-                closeOnSuccess -> _events.emit(PersonasEvent.Close)
+                result.isFailure -> _events.send(PersonasEvent.ActionFailed)
+                closeOnSuccess -> _events.send(PersonasEvent.Close)
             }
         }
     }

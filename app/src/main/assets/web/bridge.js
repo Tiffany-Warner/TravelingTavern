@@ -1857,13 +1857,43 @@
 
     /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up (review B5). */
     const SELECT_WAIT_MS = 5000;
+    /** How often [selectById] checks whether SillyTavern would switch characters yet. */
+    const SWITCH_POLL_MS = 100;
+    /** The latest [selectById]; an older one still waiting to switch gives up. */
+    let selectSerial = 0;
+    /**
+     * True while a selectCharacterById() call runs; a second one meanwhile would start a second
+     * switch. A call that never settles (a chat fetch that never answers) keeps later opens waiting
+     * until it does; Chat then offers Retry, which reloads the page.
+     */
+    let switching = false;
 
     /**
-     * Selects character [id] through SillyTavern and resolves once its chat is the open one
-     * (CHAT_CHANGED). Rejects if that doesn't happen within SELECT_WAIT_MS, and removes its
-     * listener either way, so listeners can't pile up.
+     * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
+     * it silently ignores a switch otherwise), false if select [serial] was superseded or
+     * [finished] (timed out) first.
+     */
+    function whenSwitchAllowed(serial, finished) {
+        return scriptModule().then(function (script) {
+            return new Promise(function (resolve) {
+                (function check() {
+                    if (serial !== selectSerial || finished()) resolve(false);
+                    else if (!switching && !script[S.isChatSaving] && !script[S.isSendPress]) resolve(true);
+                    else setTimeout(check, SWITCH_POLL_MS);
+                })();
+            });
+        });
+    }
+
+    /**
+     * Selects character [id] through SillyTavern once it would switch (after a running reply and
+     * its save) and resolves once its chat is the open one (CHAT_CHANGED). Rejects if that doesn't
+     * happen within SELECT_WAIT_MS or a newer select replaces this one (an error marked
+     * `superseded`: the caller has moved on, so it isn't reported), and removes its listener
+     * either way, so listeners can't pile up.
      */
     function selectById(ctx, id) {
+        const serial = ++selectSerial;
         return new Promise(function (resolve, reject) {
             const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
             if (index < 0) {
@@ -1873,7 +1903,9 @@
             const events = ctx[S.context.eventSource];
             const changed = eventName(ctx, S.events.chatChanged);
             let timer = null;
+            let done = false;
             function finish(error) {
+                done = true;
                 clearTimeout(timer);
                 events.removeListener(changed, onChatChanged);
                 if (error) reject(error); else resolve();
@@ -1885,9 +1917,23 @@
             timer = setTimeout(function () {
                 finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
             }, SELECT_WAIT_MS);
-            Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions)).catch(function (e) {
-                finish(e || new Error('selectCharacterById failed'));
-            });
+            whenSwitchAllowed(serial, function () { return done; })
+                .then(function (allowed) {
+                    // Timed out meanwhile: already rejected, and never switches late.
+                    if (done) return null;
+                    if (!allowed) throw Object.assign(new Error('Replaced by a newer select'), { superseded: true });
+                    // An earlier switch to the same character landed meanwhile: selecting again sends no CHAT_CHANGED.
+                    if (currentCharacterId(context()) === id) {
+                        finish(null);
+                        return null;
+                    }
+                    switching = true;
+                    return Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions))
+                        .finally(function () { switching = false; });
+                })
+                .catch(function (e) {
+                    finish(e || new Error('selectCharacterById failed'));
+                });
         });
     }
 
@@ -1916,6 +1962,8 @@
         if (currentCharacterId(context()) !== id) {
             await selectById(context(), id);
             loaded = true;
+        } else {
+            selectSerial++; // an older switch still waiting must not move the page away now
         }
         const ctx = context();
         if (chatFile && currentChatFile(ctx) !== chatFile && await chatFileExists(ctx, id, chatFile)) {
@@ -2133,6 +2181,17 @@
             });
     }
 
+    /**
+     * False when the caller named the character it acts for ([expectedId], an avatar file) and the
+     * page shows another character or none. The app names it for every chat write, so a write can
+     * never land in another character's chat; callers that don't name one aren't checked.
+     */
+    function showsCharacter(expectedId) {
+        if (expectedId == null) return true;
+        const ctx = context();
+        return !!ctx && currentCharacterId(ctx) === expectedId;
+    }
+
     const chatActions = {
         /** The page's view of the app (foreground, open chat). Read by Phase 8; nothing reads it yet. */
         appState: appState,
@@ -2159,13 +2218,14 @@
          * Regenerate on the "couldn't start the reply" snackbar (A7): SillyTavern's own regenerate,
          * only while the chat's last message is the user's (else `stale`). With a user message last,
          * SillyTavern's regenerate neither deletes it nor adds it again; with a character's message
-         * last it would delete that message, hence the check. Answers `chatResult` tagged [requestId].
+         * last it would delete that message, hence the check. Answers `chatResult` tagged [requestId];
+         * `stale` too when the page doesn't show character [expectedId].
          */
-        regenerateReply: function (requestId) {
+        regenerateReply: function (requestId, expectedId) {
             const ctx = context();
             const messages = ctx ? chatOf(ctx) : [];
             const last = messages[messages.length - 1];
-            if (!last || !last[S.message.isUser]) {
+            if (!showsCharacter(expectedId) || !last || !last[S.message.isUser]) {
                 postChatResult(requestId, false, 'stale');
             } else if (generating) {
                 postChatResult(requestId, false, 'busy');
@@ -2183,17 +2243,18 @@
         },
 
         /**
-         * Runs [action] on message [messageId] if it still has [sendDate] (else `stale`), and
-         * answers with a `chatResult` tagged [requestId]. Only copy runs during a generation.
+         * Runs [action] on message [messageId] if it still has [sendDate] and the page shows
+         * character [expectedId] (else `stale`), and answers with a `chatResult` tagged [requestId].
+         * Only copy runs during a generation.
          */
-        messageAction: function (requestId, messageId, sendDate, action) {
+        messageAction: function (requestId, messageId, sendDate, action, expectedId) {
             const ctx = context();
             const run = Object.prototype.hasOwnProperty.call(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
             const id = Number(messageId);
             const message = ctx ? chatOf(ctx)[id] : null;
             if (!run) {
                 postChatResult(requestId, false, 'failed');
-            } else if (!message || String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]) !== String(sendDate)) {
+            } else if (!showsCharacter(expectedId) || !message || String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
             } else if (generating && action !== 'copy') {
                 postChatResult(requestId, false, 'busy');
@@ -2213,14 +2274,17 @@
 
         /**
          * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
-         * answers `chatResult` tagged [requestId]: ok once sent, `notConnected` (before touching the
-         * textarea) when no model is connected, `failed` without the textarea. A `/command` skips the
-         * connection check, as in SillyTavern, which runs commands before checking.
+         * answers `chatResult` tagged [requestId]: ok once sent, `stale` (nothing sent) when the page
+         * doesn't show character [expectedId], `notConnected` (before touching the textarea) when no
+         * model is connected, `failed` without the textarea. A `/command` skips the connection check,
+         * as in SillyTavern, which runs commands before checking.
          */
-        sendMessage: function (requestId, text) {
+        sendMessage: function (requestId, text, expectedId) {
             const message = String(text);
             const input = document.querySelector(S.dom.sendTextarea);
-            if (!message.trim().startsWith('/') && !isModelConnected(context())) {
+            if (!showsCharacter(expectedId)) {
+                postChatResult(requestId, false, 'stale');
+            } else if (!message.trim().startsWith('/') && !isModelConnected(context())) {
                 postChatResult(requestId, false, NOT_CONNECTED);
             } else if (!input) {
                 postChatResult(requestId, false, 'failed');
@@ -2325,9 +2389,14 @@
         /**
          * Start new chat ([deleteCurrent] false) or Restart chat (true), answered with `chatResult`.
          * Refused with `noChat` when no character's chat is open: SillyTavern's doNewChat() then
-         * returns without doing anything.
+         * returns without doing anything; with `stale` when the page shows another character than
+         * [expectedId], so Restart chat can't delete that character's chat.
          */
-        newChat: function (requestId, deleteCurrent) {
+        newChat: function (requestId, deleteCurrent, expectedId) {
+            if (!showsCharacter(expectedId)) {
+                postChatResult(requestId, false, 'stale');
+                return;
+            }
             if (generating) {
                 postChatResult(requestId, false, 'busy');
                 return;
@@ -2976,6 +3045,8 @@
                     postChatOpened(requestId, id);
                 });
             }, function (e) {
+                // A newer open replaced this one: its own answer is the one the app waits for.
+                if (e && e.superseded) return;
                 postError('selectCharacter failed: ' + e, 'selectCharacter');
             });
         },

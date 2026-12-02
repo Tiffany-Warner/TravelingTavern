@@ -51,6 +51,11 @@ jobs:
       - name: Compile leaseTest
         run: ./gradlew compileLeaseTestKotlin hiltJavaCompileLeaseTest
 
+      # The release build (what ships), compiled and linted on every run. Unsigned here: signing
+      # reads keystore.properties, which only the release machine has.
+      - name: Release build and lint
+        run: ./gradlew assembleRelease lintRelease
+
       - name: Unit tests
         run: ./gradlew test
 

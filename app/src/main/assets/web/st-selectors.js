@@ -149,6 +149,13 @@
         scriptModulePath: '/script.js',
         doNewChat: 'doNewChat',
         /**
+         * script.js live exports: selectCharacterById() returns without switching (a toast at most)
+         * while either is true: a chat save is running, or a send / reply is still in progress.
+         * Verified in 1.19.1's script.js (selectCharacterById).
+         */
+        isChatSaving: 'isChatSaving',
+        isSendPress: 'is_send_press',
+        /**
          * (characterId = index in characters, as a string; fileName without `.jsonl`). Deletes
          * the file and repoints the character's current chat, but leaves the open page alone;
          * returns nothing either way (success = CHAT_DELETED). See the 1.6c spec's Notes.

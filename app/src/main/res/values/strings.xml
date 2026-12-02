@@ -104,8 +104,6 @@
     <string name="create_character_failed">Couldn\'t create the character. Try again.</string>
     <string name="create_character_maybe_saved">SillyTavern didn\'t answer in time. Check Characters before trying again.</string>
     <string name="create_character_discard_title">Discard this character?</string>
-    <string name="create_character_discard">Discard</string>
-    <string name="create_character_keep_editing">Keep editing</string>
     <string name="edit_character_title">Edit character</string>
     <string name="edit_character_loading">Loading the character</string>
     <string name="edit_character_load_failed">Couldn\'t load this character.</string>
@@ -113,7 +111,6 @@
     <string name="edit_character_name_locked">Names can\'t be changed yet.</string>
     <string name="edit_character_first_message_hint">Used when a new chat starts, and in chats you haven\'t written in yet.</string>
     <string name="edit_character_failed">Couldn\'t save the changes. Try again.</string>
-    <string name="edit_character_discard_title">Discard changes?</string>
     <string name="edit_character_menu">Edit character</string>
     <string name="delete_character_menu">Delete character</string>
     <string name="delete_character_title">Delete %1$s?</string>
@@ -232,6 +229,7 @@
     </plurals>
     <string name="entry_enabled">Enabled</string>
     <string name="entry_save">Save</string>
+    <string name="entry_discard_new_title">Discard this entry?</string>
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_not_found">This entry no longer exists.</string>
@@ -263,6 +261,7 @@
     <string name="persona_title_hint">Optional short tagline</string>
     <string name="persona_description">Description</string>
     <string name="persona_save">Save</string>
+    <string name="persona_discard_new_title">Discard this persona?</string>
     <string name="persona_not_found">This persona no longer exists.</string>
     <string name="persona_load_failed">Couldn\'t load this persona.</string>
     <string name="persona_retry">Retry</string>
@@ -321,6 +320,9 @@
     <string name="chat_couldnt_connect">Couldn\'t connect.</string>
     <string name="chat_open_api_connections">API connections</string>
     <string name="chat_open_failed">Couldn\'t open this chat.</string>
+    <string name="chat_character_not_found">This character no longer exists.</string>
+    <string name="chat_waiting_for_reply">Another chat is still writing a reply. This chat opens when it\'s done.</string>
+    <string name="chat_waiting_stop">Stop that reply</string>
     <string name="chat_open_full">Open full SillyTavern</string>
     <string name="chat_connect">Connect</string>
     <string name="chat_connecting">Connecting…</string>
@@ -448,7 +450,7 @@
     <string name="api_profile_delete_title">Delete %1$s?</string>
     <string name="api_profile_delete_warning">This deletes the profile in your SillyTavern.</string>
     <string name="api_profile_delete_message">Your keys and presets stay.</string>
-    <string name="api_discard_title">Discard changes?</string>
-    <string name="api_discard">Discard</string>
-    <string name="api_keep_editing">Keep editing</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_discard">Discard</string>
+    <string name="discard_changes_keep_editing">Keep editing</string>
 </resources>

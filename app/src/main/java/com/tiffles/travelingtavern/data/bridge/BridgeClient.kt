@@ -103,24 +103,35 @@ class BridgeClient @Inject constructor(
     /** Re-reads the open chat from the server once no generation is running. App-started. */
     suspend fun reloadChat() = run(BridgeScript.call("reloadChat"), CommandOrigin.App)
 
-    /** Runs [action] on a message, answered by `chatResult` tagged [requestId]. */
-    suspend fun messageAction(requestId: String, messageId: Int, sendDate: String, action: String) =
+    /**
+     * Runs [action] on a message of character [characterId]'s chat, answered by `chatResult` tagged
+     * [requestId] (`stale` when the page shows another character).
+     */
+    suspend fun messageAction(requestId: String, messageId: Int, sendDate: String, action: String, characterId: String) =
         run(
             BridgeScript.call(
                 "messageAction",
                 JsonPrimitive(requestId),
                 JsonPrimitive(messageId),
                 JsonPrimitive(sendDate),
-                JsonPrimitive(action)
+                JsonPrimitive(action),
+                JsonPrimitive(characterId)
             )
         )
 
-    /** SillyTavern's regenerate for the user's message last in the chat (A7), answered by `chatResult` tagged [requestId]. */
-    suspend fun regenerateReply(requestId: String) = run(BridgeScript.call("regenerateReply", JsonPrimitive(requestId)))
+    /**
+     * SillyTavern's regenerate for the user's message last in character [characterId]'s chat,
+     * answered by `chatResult` tagged [requestId].
+     */
+    suspend fun regenerateReply(requestId: String, characterId: String) =
+        run(BridgeScript.call("regenerateReply", JsonPrimitive(requestId), JsonPrimitive(characterId)))
 
-    /** Sends [text] through SillyTavern's own send, answered by `chatResult` tagged [requestId]. */
-    suspend fun sendMessage(requestId: String, text: String) =
-        run(BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text)))
+    /**
+     * Sends [text] into character [characterId]'s chat through SillyTavern's own send, answered by
+     * `chatResult` tagged [requestId] (`stale`, nothing sent, when the page shows another character).
+     */
+    suspend fun sendMessage(requestId: String, text: String, characterId: String) =
+        run(BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text), JsonPrimitive(characterId)))
 
     /** SillyTavern's impersonate, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
     suspend fun impersonate(requestId: String) = run(BridgeScript.call("impersonate", JsonPrimitive(requestId)))
@@ -159,9 +170,12 @@ class BridgeClient @Inject constructor(
     /** The actions sheet closed: takes away the room [revealMessage] added. Exempt, like [revealMessage]. */
     suspend fun endReveal() = runUnchecked(BridgeScript.call("endReveal"))
 
-    /** Start new chat, or Restart chat when [deleteCurrent]; answered by `chatResult`. */
-    suspend fun newChat(requestId: String, deleteCurrent: Boolean) =
-        run(BridgeScript.call("newChat", JsonPrimitive(requestId), JsonPrimitive(deleteCurrent)))
+    /**
+     * Start new chat, or Restart chat when [deleteCurrent], for character [characterId]; answered by
+     * `chatResult` (`stale`, nothing done, when the page shows another character).
+     */
+    suspend fun newChat(requestId: String, deleteCurrent: Boolean, characterId: String) =
+        run(BridgeScript.call("newChat", JsonPrimitive(requestId), JsonPrimitive(deleteCurrent), JsonPrimitive(characterId)))
 
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =
