@@ -76,7 +76,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.10c Delete a character (`0.1.35`) — long-press a Characters card → Delete character → a confirmation dialog naming what goes (the character and all of their chats); SillyTavern's own `deleteCharacter` through the bridge. Lorebooks stay (`context/specs/phase1-10c-delete-character-spec.md`)
 - [ ] **1.0.0 release** — Phase 1 complete and usable day-to-day (`CLAUDE.md` → Versioning): a signed release APK attached to a GitHub Release
     - Final end-to-end test before it, on a real model, **on the release build** (`assembleRelease`, signed): it shares the debug build's app id but not its signature, so installing it means uninstalling the debug app first. WebView debugging (`chrome://inspect`) is off in it
-        - The reply notification (session lease)
+        - The reply service (session lease): start a reply that ends within about 40 s, press Home, come back after it ends: the reply finished and was saved. A reply still running 45 s after Home is stopped, and on return Chat shows the interrupted-reply notice with the partial reply saved. No notification is expected: the app doesn't ask for the notification permission until Phase 8
         - API connections (1.11): the server stopped in the middle of a Connect (an error within the bound and a usable screen); OpenRouter with a real key (key saved, model list, a model pick, a wrong key); Connect with only a saved key (empty key field); one local Text Completion type with a loaded model; the desktop tab after Use here showing the same source, address, model and Connection Manager profiles
         - Edit character (1.10b): opening Edit with the server off (Tailscale off) shows "Couldn't load this character." with Retry within 10 s, and Back works
         - Untouched chats (0.1.30): delete the chat open in the app while a desktop tab is open; the desktop gets Use here as usual and no chat file is recreated
@@ -87,7 +87,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Delete character during a real reply (0.1.35): the sheet's Delete character and the dialog's Delete grey out; nothing is deleted
         - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both; crop a rotated portrait camera photo (EXIF orientation) and check the cover shows the framed part the right way up; frame a character's picture, then change that character's picture to a different shape: the cover stays filled and inside the picture
         - Opening a chat during another chat's reply (0.1.38): the "still writing a reply" cover, its Stop, and the chat opening by itself when the reply ends
-        - App icon (0.1.46): the reply notification's small icon shows the new tavern shape
+        - App icon (0.1.46): the themed (monochrome) icon on the home screen shows the new tavern shape. The reply notification's small icon uses the same drawable; it is seen only once Phase 8 asks for the notification permission
         - On the Pixel 8
 
 ---
@@ -205,6 +205,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 
 - [ ] UnifiedPush receiver (ntfy as distributor)
 - [ ] Notify me toggle (global, a row in Settings) + per-character on/off
+- [ ] Declare and ask for `POST_NOTIFICATIONS` (until then no notification shows on Android 13+, the reply notification included); check the reply notification's small icon then
 - [ ] One notification channel per character, avatar as large icon, hide text on lock screen option
 - [ ] Tap opens that character's chat, reloaded
 - [ ] Heartbeat to the Bridge (from the lifecycle events built in 1.7), including each chat's texting / story style if the deferred texting style returns, so the headless page adds the texting instruction for texting chats
