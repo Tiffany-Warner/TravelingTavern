@@ -47,7 +47,9 @@ class BridgeInstaller @Inject constructor(
      * effect on the next page load, so call it before loading the server.
      */
     fun registerListener(view: WebView, origin: String) {
-        if (!isSupported || origin == registeredOrigin) return
+        // Checked inline, not through isSupported, so lint's RequiresFeature sees it.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        if (origin == registeredOrigin) return
         if (registeredOrigin != null) WebViewCompat.removeWebMessageListener(view, LISTENER_NAME)
         try {
             WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(origin)) { _, message, _, isMainFrame, _ ->

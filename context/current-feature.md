@@ -4,7 +4,7 @@ Chore: final code sweep before 1.0.0 — `0.1.45` (branch `chore/final-code-swee
 
 ## Status
 
-**In progress (2026-12-02):** comments done; timeouts as `Duration` done; annotation target done; WebView lint next.
+**In progress (2026-12-02):** comments done; timeouts as `Duration` done; annotation target done; WebView feature checks done. Emulator smoke test next.
 
 ## Goal
 
