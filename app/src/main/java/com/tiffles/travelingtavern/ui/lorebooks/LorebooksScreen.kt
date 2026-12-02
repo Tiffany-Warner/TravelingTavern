@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +75,12 @@ fun LorebooksScreen(
     val gridState = rememberLazyGridState()
 
     OnTabReselected(TopLevelTab.LOREBOOKS) { gridState.animateScrollToItem(0) }
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        viewModel.onScreenShown()
+        // A rotation isn't leaving: keep a lorebook to open for the new screen.
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onScreenLeft() }
+    }
     LaunchedEffect(viewModel) {
         viewModel.openLorebook.collect { name ->
             createSheetOpen = false

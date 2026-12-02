@@ -95,8 +95,24 @@ class LorebooksViewModel @Inject constructor(
 
     private val _openLorebook = Channel<String>(Channel.BUFFERED)
 
-    /** One-shot: a lorebook was created; open it by name. */
+    /**
+     * One-shot: a lorebook was created; open it by name. Only while the screen is showing: a
+     * create that ends after the user left (another tab or screen) doesn't open it on return.
+     */
     val openLorebook: Flow<String> = _openLorebook.receiveAsFlow()
+
+    /** Main thread only. The screen is showing; a rotation doesn't count as leaving. */
+    private var showing = false
+
+    fun onScreenShown() {
+        showing = true
+    }
+
+    /** The user left the screen: drops a lorebook to open that the screen didn't take yet. */
+    fun onScreenLeft() {
+        showing = false
+        while (_openLorebook.tryReceive().isSuccess) Unit
+    }
 
     fun setFilter(value: LorebookFilter) {
         filter.value = value
@@ -145,7 +161,7 @@ class LorebooksViewModel @Inject constructor(
             createLorebook(state.name)
                 .onSuccess { name ->
                     _createState.value = CreateLorebookState()
-                    _openLorebook.send(name)
+                    if (showing) _openLorebook.send(name)
                 }
                 .onFailure { error ->
                     val failure = (error as? LorebookException)?.failure
