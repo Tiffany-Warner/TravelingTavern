@@ -54,20 +54,6 @@ class PersonasContentTest {
     }
 
     @Test
-    fun noDefaultSuggestsSettingOne() {
-        show(PersonasUiState.Success(listOf(mira.copy(isDefault = false), rowan), inChat = false))
-
-        composeRule.onNodeWithText(string(R.string.personas_no_default_hint)).assertIsDisplayed()
-    }
-
-    @Test
-    fun aDefaultHidesTheHint() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = false))
-
-        composeRule.onNodeWithText(string(R.string.personas_no_default_hint)).assertDoesNotExist()
-    }
-
-    @Test
     fun cardsShowNamesAndBadges() {
         show(PersonasUiState.Success(listOf(mira, rowan), inChat = true))
 

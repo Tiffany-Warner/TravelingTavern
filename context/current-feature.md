@@ -16,6 +16,7 @@ Reorganize the app's folders so each feature has one home, and rename the "Advan
 - **data/:** `data/bridge/` keeps the page channel only. Lease code and `PersonaSyncSwitch` move to `data/session/`. Mappers move to `data/bridge/mappers/`, and `ReplyServiceController` moves to `data/service/` next to its implementation
 - **domain/:** `usecase/` and `model/` get feature sub-folders. `PageState` and `PhotoCrop` stay at the top
 - **Characters empty state (separate commit):** the text becomes "No characters yet." and its button "Create a character", which opens Create a character, instead of Open full SillyTavern. The now-unused callback is removed
+- **Personas (separate commit):** the two lines of explanatory text above the list ("Who you are in your chats…" and the "Set a default…" hint) are removed, with their strings, the hint flag (`suggestDefault`) and its Compose tests (owner, 2026-12-01). The list gets 8dp of top padding so the first card doesn't touch the bar
 - Doc paths in specs and context files follow the moves. History entries keep the old paths
 
 ## Known limits
