@@ -94,7 +94,6 @@
     <string name="create_character_title">New character</string>
     <string name="create_character_picture">Choose picture</string>
     <string name="create_character_change_picture">Change picture</string>
-    <string name="create_character_remove_picture">Remove picture</string>
     <string name="create_character_name">Name</string>
     <string name="create_character_saved_as">Will be saved as: %1$s</string>
     <string name="create_character_description">Description</string>
@@ -212,6 +211,7 @@
     <string name="crop_area_description">Picture to crop. Drag to move it, pinch to zoom.</string>
     <string name="picture_use_character">Use a character\'s picture</string>
     <string name="lorebook_picture_no_characters">No characters yet.</string>
+    <string name="picture_use_default">Use default picture</string>
     <string name="picture_remove">Remove picture</string>
     <string name="lorebook_picture_remove_title">Remove the picture?</string>
     <string name="lorebook_picture_remove_warning">This removes the picture from %1$s on your SillyTavern.</string>

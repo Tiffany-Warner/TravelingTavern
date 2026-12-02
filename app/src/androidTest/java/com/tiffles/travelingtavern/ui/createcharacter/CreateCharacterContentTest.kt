@@ -31,7 +31,6 @@ class CreateCharacterContentTest {
     private var discarded = 0
     private var keptEditing = 0
     private var picks = 0
-    private var removed = 0
     private var lastForm: CharacterForm? = null
     private var retries = 0
 
@@ -42,8 +41,7 @@ class CreateCharacterContentTest {
                     uiState = state,
                     onBack = { backs++ },
                     onFormChange = { lastForm = it },
-                    onPickPicture = { picks++ },
-                    onRemovePicture = { removed++ },
+                    onChangePicture = { picks++ },
                     onSave = { saved++ },
                     onDiscard = { discarded++ },
                     onKeepEditing = { keptEditing++ },
@@ -147,19 +145,16 @@ class CreateCharacterContentTest {
 
         composeRule.onNodeWithContentDescription(string(R.string.chat_back)).performClick()
         composeRule.onNodeWithText(string(R.string.create_character_change_picture)).performClick()
-        composeRule.onNodeWithText(string(R.string.create_character_remove_picture)).performClick()
 
         assertEquals(1, backs)
         assertEquals(1, picks)
-        assertEquals(1, removed)
     }
 
     @Test
-    fun noPicture_offersChooseButNotRemove() {
+    fun noPicture_offersChoosePicture() {
         show(CreateCharacterUiState())
 
         composeRule.onNodeWithText(string(R.string.create_character_picture)).performClick()
-        composeRule.onNodeWithText(string(R.string.create_character_remove_picture)).assertDoesNotExist()
 
         assertEquals(1, picks)
     }

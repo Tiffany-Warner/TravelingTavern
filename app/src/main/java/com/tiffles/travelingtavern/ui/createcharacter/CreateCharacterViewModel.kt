@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.CharacterName
 import com.tiffles.travelingtavern.domain.model.NewCharacter
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
@@ -42,7 +43,8 @@ enum class CreateCharacterError {
 enum class CardLoad { Loading, Failed, Loaded }
 
 /**
- * [pictureUri] is a picture picked on the phone (a content URI). [isGenerating]: SillyTavern is
+ * [pictureUri] is a picture picked on the phone (a content URI), [pictureCrop] the 2:3 part of it
+ * the user framed. [isGenerating]: SillyTavern is
  * writing a reply, so Save waits (SillyTavern's own Create refuses meanwhile).
  *
  * Edit mode when [editingId] is set: [original] holds the values read from the card,
@@ -51,6 +53,7 @@ enum class CardLoad { Loading, Failed, Loaded }
 data class CreateCharacterUiState(
     val form: CharacterForm = CharacterForm(),
     val pictureUri: String? = null,
+    val pictureCrop: PhotoCrop = PhotoCrop.Full,
     val isSaving: Boolean = false,
     val isGenerating: Boolean = false,
     val error: CreateCharacterError? = null,
@@ -72,7 +75,8 @@ data class CreateCharacterUiState(
             return CharacterChanges(
                 description = form.description.takeIf { it != loaded.description },
                 firstMessage = form.firstMessage.takeIf { it != loaded.firstMessage },
-                pictureUri = pictureUri
+                pictureUri = pictureUri,
+                pictureCrop = pictureCrop
             )
         }
 
@@ -154,10 +158,12 @@ class CreateCharacterViewModel @Inject constructor(
         it.copy(form = kept, error = null)
     }
 
-    fun setPicture(uri: String) = updateUnlessSaving { it.copy(pictureUri = uri, error = null) }
+    /** A picked picture ([uri]) and the 2:3 part of it the user framed ([crop]); saved with Save. */
+    fun setPicture(uri: String, crop: PhotoCrop) =
+        updateUnlessSaving { it.copy(pictureUri = uri, pictureCrop = crop, error = null) }
 
-    /** Drops a newly picked picture (in edit mode the card's own picture shows again). */
-    fun removePicture() = updateUnlessSaving { it.copy(pictureUri = null) }
+    /** Drops the unsaved pick, back to SillyTavern's default avatar (Create; in Edit the card's own picture shows again). */
+    fun clearPicture() = updateUnlessSaving { it.copy(pictureUri = null, pictureCrop = PhotoCrop.Full) }
 
     fun save() {
         val state = _uiState.value
@@ -216,7 +222,8 @@ class CreateCharacterViewModel @Inject constructor(
         name = form.name.trim(),
         description = form.description,
         firstMessage = form.firstMessage,
-        pictureUri = pictureUri
+        pictureUri = pictureUri,
+        pictureCrop = pictureCrop
     )
 
     private fun Throwable.toUiError(): CreateCharacterError =

@@ -40,8 +40,10 @@ fun PictureSheet(isWorking: Boolean, onDismiss: () -> Unit, content: @Composable
 /**
  * The Picture sheet's rows: Choose from photos (the photo picker), Browse files (the file
  * browser, for pictures outside the photo library), Use a character's picture (only with
- * [onUseCharacter]), then Remove picture in red (only with [onRemove], which callers pass only
- * when there is a picture). While [isWorking] none of them can be tapped.
+ * [onUseCharacter]), Use default picture (only with [onUseDefault]: Create a character, after a
+ * pick, to go back to SillyTavern's default avatar; nothing saved, so no dialog), then Remove
+ * picture in red (only with [onRemove], which callers pass only when there is a picture). While
+ * [isWorking] none of them can be tapped.
  */
 @Composable
 fun PictureOptions(
@@ -49,6 +51,7 @@ fun PictureOptions(
     onChoosePhoto: () -> Unit,
     onBrowseFiles: () -> Unit,
     onUseCharacter: (() -> Unit)? = null,
+    onUseDefault: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
@@ -57,6 +60,9 @@ fun PictureOptions(
         PictureOptionRow(R.drawable.ic_folder_open, R.string.picture_browse_files, isWorking, onBrowseFiles)
         if (onUseCharacter != null) {
             PictureOptionRow(R.drawable.ic_people_outline, R.string.picture_use_character, isWorking, onUseCharacter)
+        }
+        if (onUseDefault != null) {
+            PictureOptionRow(R.drawable.ic_person_outline, R.string.picture_use_default, isWorking, onUseDefault)
         }
         if (onRemove != null) {
             SheetOptionRow(

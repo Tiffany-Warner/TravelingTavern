@@ -20,7 +20,7 @@ import kotlin.math.max
  * [PictureEncoder] for content URIs. [PictureShape.Original] scales the picture down to
  * [MAX_EDGE_PX] on its long edge (SillyTavern crops and resizes a persona picture itself, and a
  * full-size photo would make the script handed to the WebView several megabytes long);
- * [PictureShape.Card] crops and scales it to a character card ([CardCrop]); [PictureShape.Region]
+ * [PictureShape.Card] keeps the framed part, scaled to a character card ([CardCrop]); [PictureShape.Region]
  * keeps only the part the user chose, scaled down the same way ([RegionCrop]).
  */
 class ContentPictureEncoder @Inject constructor(
@@ -53,7 +53,7 @@ class ContentPictureEncoder @Inject constructor(
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             when (shape) {
                 PictureShape.Original -> scaleDown(decoder, info.size.width, info.size.height)
-                PictureShape.Card -> cropToCard(decoder, info.size.width, info.size.height)
+                is PictureShape.Card -> cropToCard(decoder, info.size.width, info.size.height, shape.crop)
                 is PictureShape.Region -> cropToRegion(decoder, info.size.width, info.size.height, shape.crop)
             }
             // Hardware bitmaps can't be compressed.
@@ -69,9 +69,9 @@ class ContentPictureEncoder @Inject constructor(
         }
     }
 
-    /** Scales to cover the card, then crops it centered (the crop is in scaled pixels). */
-    private fun cropToCard(decoder: ImageDecoder, width: Int, height: Int) {
-        val crop = CardCrop.of(width, height)
+    /** Scales so the framed part covers the card, then keeps the card's size of it (in scaled pixels). */
+    private fun cropToCard(decoder: ImageDecoder, width: Int, height: Int, framed: PhotoCrop) {
+        val crop = CardCrop.of(width, height, framed)
         decoder.setTargetSize(crop.scaledWidth, crop.scaledHeight)
         decoder.crop = Rect(crop.left, crop.top, crop.left + CardCrop.WIDTH, crop.top + CardCrop.HEIGHT)
     }

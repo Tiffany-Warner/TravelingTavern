@@ -1,5 +1,9 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -132,6 +136,19 @@ class LorebookPictureContentTest {
         composeRule.onNodeWithText(string(R.string.picture_remove)).assertDoesNotExist()
     }
 
+    @Test
+    fun useDefaultShowsOnlyWhenPassedAndReportsItsTap() {
+        var taps = 0
+        composeRule.setContent {
+            TravelingTavernTheme { PictureOptions(isWorking = false, onChoosePhoto = {}, onBrowseFiles = {}, onUseDefault = { taps++ }) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.picture_use_default)).performClick()
+        composeRule.onNodeWithText(string(R.string.picture_remove)).assertDoesNotExist()
+
+        assertEquals(1, taps)
+    }
+
     private fun showDetail(coverUrl: String?, onPictureClick: () -> Unit = {}) {
         composeRule.setContent {
             TravelingTavernTheme {
@@ -167,9 +184,21 @@ class LorebookPictureContentTest {
         showDetail(coverUrl = "file:///nonexistent/cover.jpg", onPictureClick = { taps++ })
 
         composeRule.onNodeWithTag(LorebookCoverTags.PICTURE, useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithContentDescription(string(R.string.picture_title)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.picture_change))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
 
         assertEquals(1, taps)
+    }
+
+    @Test
+    fun theDetailMenuHasNoPictureItem() {
+        showDetail(coverUrl = null)
+
+        composeRule.onNodeWithContentDescription(string(R.string.lorebook_more_options)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.lorebook_delete)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.picture_title)).assertDoesNotExist()
     }
 
     @Test

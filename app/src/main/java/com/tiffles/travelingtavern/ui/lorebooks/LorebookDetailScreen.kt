@@ -242,7 +242,7 @@ fun LorebookDetailContent(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
                     }
                 },
-                actions = { if (uiState is LorebookDetailUiState.Success) OverflowMenu(onPictureClick, onDeleteClick) }
+                actions = { if (uiState is LorebookDetailUiState.Success) OverflowMenu(onDeleteClick) }
             )
         },
         floatingActionButton = {
@@ -261,20 +261,13 @@ fun LorebookDetailContent(
 }
 
 @Composable
-private fun OverflowMenu(onPictureClick: () -> Unit, onDeleteClick: () -> Unit) {
+private fun OverflowMenu(onDeleteClick: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.lorebook_more_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.picture_title)) },
-                onClick = {
-                    open = false
-                    onPictureClick()
-                }
-            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.lorebook_delete)) },
                 onClick = {
@@ -357,10 +350,13 @@ private fun EntryList(
     }
 }
 
-/** The lorebook's cover, small and centered, as on the Lorebooks grid (the book tile when none); a tap opens the Picture sheet. */
+/**
+ * The lorebook's cover, small and centered, as on the Lorebooks grid (the book tile when none). It
+ * is the only way to the Picture sheet, so TalkBack reads it as a "Change picture" button.
+ */
 @Composable
 private fun PictureHeader(state: LorebookDetailUiState.Success, onClick: () -> Unit) {
-    val description = stringResource(R.string.picture_title)
+    val label = stringResource(R.string.picture_change)
     Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
         LorebookCover(
             coverUrl = state.coverUrl,
@@ -369,8 +365,8 @@ private fun PictureHeader(state: LorebookDetailUiState.Success, onClick: () -> U
             modifier = Modifier
                 .width(HEADER_PICTURE_WIDTH)
                 .clip(MaterialTheme.shapes.large)
-                .clickable(role = Role.Image, onClickLabel = stringResource(R.string.picture_change), onClick = onClick)
-                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label }
         )
     }
 }

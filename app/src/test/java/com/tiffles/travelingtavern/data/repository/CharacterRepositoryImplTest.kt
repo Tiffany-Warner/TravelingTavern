@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.domain.model.CharacterCard
 import com.tiffles.travelingtavern.domain.model.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.ChatRef
 import com.tiffles.travelingtavern.domain.model.NewCharacter
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
@@ -60,6 +61,7 @@ class CharacterRepositoryImplTest {
     /** Content URI → data URL; a missing URI can't be read. Records the shape asked for. */
     private val encodedPictures = mutableMapOf<String, String>()
     private val askedShapes = mutableListOf<PictureShape>()
+    private val framing = PhotoCrop(0.1f, 0f, 0.9f, 0.8f)
     private val pictures = PictureEncoder { uri, shape ->
         askedShapes += shape
         encodedPictures[uri]
@@ -449,9 +451,9 @@ class CharacterRepositoryImplTest {
         encodedPictures["content://picked/1"] = "data:image/jpeg;base64,AAAA"
         coEvery { client.createCharacter(any(), any()) } coAnswers { characterResult(firstArg(), ok = true, avatar = "Ash.png") }
 
-        assertTrue(repository.createCharacter(ash.copy(pictureUri = "content://picked/1")).isSuccess)
+        assertTrue(repository.createCharacter(ash.copy(pictureUri = "content://picked/1", pictureCrop = framing)).isSuccess)
         coVerify { client.createCharacter(any(), match { it.picture == "data:image/jpeg;base64,AAAA" }) }
-        assertEquals(listOf(PictureShape.Card), askedShapes)
+        assertEquals(listOf(PictureShape.Card(framing)), askedShapes)
     }
 
     @Test
@@ -650,11 +652,11 @@ class CharacterRepositoryImplTest {
         encodedPictures["content://picked/2"] = "data:image/jpeg;base64,BBBB"
         coEvery { client.updateCharacter(any(), any(), any()) } coAnswers { characterResult(firstArg(), ok = true, avatar = "Ash.png") }
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(pictureUri = "content://picked/2")).isSuccess)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(pictureUri = "content://picked/2", pictureCrop = framing)).isSuccess)
         coVerify {
             client.updateCharacter(any(), "Ash.png", CharacterChangesInput(picture = "data:image/jpeg;base64,BBBB"))
         }
-        assertEquals(listOf(PictureShape.Card), askedShapes)
+        assertEquals(listOf(PictureShape.Card(framing)), askedShapes)
     }
 
     @Test

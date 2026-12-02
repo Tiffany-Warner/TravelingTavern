@@ -14,10 +14,10 @@ sealed interface PictureShape {
     data object Original : PictureShape
 
     /**
-     * Center-cropped to 2:3 and scaled to 512 × 768 ([CardCrop]): a character card. SillyTavern
-     * keeps a character picture uploaded without a crop at the size it was sent.
+     * The [crop] part the user framed (2:3, the crop screen), scaled to 512 × 768 ([CardCrop]): a
+     * character card. SillyTavern keeps a character picture uploaded without a crop at the size it was sent.
      */
-    data object Card : PictureShape
+    data class Card(val crop: PhotoCrop) : PictureShape
 
     /** Only the [crop] part the user chose (the crop screen), scaled down like [Original] ([RegionCrop]). */
     data class Region(val crop: PhotoCrop) : PictureShape

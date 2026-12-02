@@ -63,7 +63,7 @@ Proactive messages and reminders come last, but every phase before them keeps to
 - [x] 1.6 Chats & Characters tabs — recent-chats list and portrait grid
 - [x] 1.6b Lorebooks tab — browse, create and delete lorebooks; view, add, edit and delete entries
 - [x] 1.6c Chats tab hide and delete — long press a chat to hide it (app only) or delete it in SillyTavern; ⋮ → Show hidden chats
-- [ ] 1.6d Lorebook pictures (`0.1.36`) — an optional cover per lorebook (also shown small on its detail screen): a character's picture or a photo, stored in the lorebook file's `extensions.travelingtavern` (`context/specs/phase1-6d-lorebook-pictures-spec.md`)
+- [ ] 1.6d Lorebook pictures (`0.1.36`) — an optional cover per lorebook (also shown small on its detail screen): a character's picture or a photo; one shared Picture sheet and crop screen for lorebooks, personas and characters (2:3 for Create / Edit character), stored in the lorebook file's `extensions.travelingtavern` (`context/specs/phase1-6d-lorebook-pictures-spec.md`)
 - [x] 1.7b Voice input — on-device speech-to-text mic in the main chat. **Replaced (2026-11-19):** voice typing comes from the keyboard's own mic; 1.7 removes the in-app mic
 - [x] 1.7 Chat screen — story chat: message cards, tap for SillyTavern's message actions, native input bar; reload on resume, lifecycle events, deep link to a chat
 - [x] 1.8 Settings tab & Advanced — personas row (with 1.9), API connections row (with 1.11), server, full SillyTavern UI behind Advanced, open-source licenses. No Notify me row (returns with Phase 8) and no Appearance (Later).
@@ -223,8 +223,6 @@ Not in 1.0.0 and not tied to a phase yet:
 - **Texting style** (deferred 2026-11-29, very low priority): a character can already be set up for dialogue only, so it may not be needed (`context/specs/phase2-texting-style-spec.md`)
 - **Clean up unused lorebook photos:** deleting a lorebook outside the app's Lorebooks screen (desktop or full SillyTavern) leaves its photo in `user/images/tt-lorebooks` (1.6d known limit). Remove photos no lorebook stores any more, from the app
 - **Re-read on fresh ready for persona editor, Edit character, API models:** like the lorebook entry editor (1.6d), read again when a fresh page reports ready, only while the screen shows its load error (never while editing). A load that failed while the page was parked then recovers after Use here without Retry (1.6b spec Notes → Detail Retry after Use here)
-- **Browse files for Create / Edit character pictures:** like the lorebook and persona pictures (1.6d), Change picture opens the shared Picture sheet (Choose from photos, Browse files; no Remove row, like personas), so a picture in Downloads or another folder can be chosen (1.6d spec Q9, Q12)
-- **Use the crop screen for Create / Edit character pictures:** the 1.6d crop screen (`PhotoCropDialog`, slice 6) with a 2:3 frame instead of the automatic center crop to 512 × 768; it already takes the frame shape (1.6d spec Q10)
 - **Release on server switch:** switching servers in the app doesn't write a lease release on the old server, so the new server's page parks with Use here (not stuck). Release the old server's lease on a switch (0.1.34 known limit)
 - **Chat break** (needs planning): from the message tap sheet, start a new chat that keeps the character's memories, with a greeting you write (no LLM call). An optional summary is an LLM call: clearly labelled, user-tapped, with a size warning for long chats; with Memory Books installed it may be skippable
 
