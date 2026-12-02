@@ -104,8 +104,6 @@
     <string name="create_character_failed">Couldn\'t create the character. Try again.</string>
     <string name="create_character_maybe_saved">SillyTavern didn\'t answer in time. Check Characters before trying again.</string>
     <string name="create_character_discard_title">Discard this character?</string>
-    <string name="create_character_discard">Discard</string>
-    <string name="create_character_keep_editing">Keep editing</string>
     <string name="edit_character_title">Edit character</string>
     <string name="edit_character_loading">Loading the character</string>
     <string name="edit_character_load_failed">Couldn\'t load this character.</string>
@@ -113,7 +111,6 @@
     <string name="edit_character_name_locked">Names can\'t be changed yet.</string>
     <string name="edit_character_first_message_hint">Used when a new chat starts, and in chats you haven\'t written in yet.</string>
     <string name="edit_character_failed">Couldn\'t save the changes. Try again.</string>
-    <string name="edit_character_discard_title">Discard changes?</string>
     <string name="edit_character_menu">Edit character</string>
     <string name="delete_character_menu">Delete character</string>
     <string name="delete_character_title">Delete %1$s?</string>
@@ -453,9 +450,6 @@
     <string name="api_profile_delete_title">Delete %1$s?</string>
     <string name="api_profile_delete_warning">This deletes the profile in your SillyTavern.</string>
     <string name="api_profile_delete_message">Your keys and presets stay.</string>
-    <string name="api_discard_title">Discard changes?</string>
-    <string name="api_discard">Discard</string>
-    <string name="api_keep_editing">Keep editing</string>
     <string name="discard_changes_title">Discard changes?</string>
     <string name="discard_changes_discard">Discard</string>
     <string name="discard_changes_keep_editing">Keep editing</string>

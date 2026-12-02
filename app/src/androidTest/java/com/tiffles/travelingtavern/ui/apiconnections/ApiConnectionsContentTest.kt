@@ -224,9 +224,9 @@ class ApiConnectionsContentTest {
     fun discardDialogButtons() {
         show(previewContent().copy(showDiscard = true))
 
-        composeRule.onNodeWithText(string(R.string.api_discard_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_keep_editing)).performClick()
-        composeRule.onNodeWithText(string(R.string.api_discard)).performClick()
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.discard_changes_keep_editing)).performClick()
+        composeRule.onNodeWithText(string(R.string.discard_changes_discard)).performClick()
         assertEquals(1, keepEditing)
         assertEquals(1, discards)
     }

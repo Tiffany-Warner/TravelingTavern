@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +66,7 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSection
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
+import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** API connections (1.11), opened from its Settings row. Full-screen: no bottom bar. */
@@ -213,7 +213,13 @@ fun ApiConnectionsContent(
 /** The discard dialog and the profile sheet and dialogs, over the form. */
 @Composable
 private fun ContentDialogs(content: ApiConnectionsUiState.Content, actions: ApiConnectionsActions) {
-    if (content.showDiscard) DiscardDialog(onDiscard = actions.onDiscard, onKeepEditing = actions.onKeepEditing)
+    if (content.showDiscard) {
+        DiscardChangesDialog(
+            title = stringResource(R.string.discard_changes_title),
+            onDiscard = actions.onDiscard,
+            onKeepEditing = actions.onKeepEditing
+        )
+    }
     if (content.profileSheet) {
         ProfileSheet(
             profiles = content.connection.profiles,
@@ -429,16 +435,6 @@ private fun ConnectBar(content: ApiConnectionsUiState.Content, actions: ApiConne
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-@Composable
-private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onKeepEditing,
-        title = { Text(stringResource(R.string.api_discard_title)) },
-        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.api_discard)) } },
-        dismissButton = { TextButton(onClick = onKeepEditing) { Text(stringResource(R.string.api_keep_editing)) } }
-    )
 }
 
 internal fun previewConnection(source: String = "custom", connected: Boolean = true, bypassed: Boolean = false) = ApiConnection(

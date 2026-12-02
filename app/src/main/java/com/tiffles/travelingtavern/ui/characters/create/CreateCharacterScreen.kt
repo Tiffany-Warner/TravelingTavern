@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +46,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.characters.create.components.CHARACTER_PICTURE_RATIO
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterPictureField
@@ -166,7 +165,12 @@ fun CreateCharacterContent(
     }
 
     if (uiState.showDiscard) {
-        DiscardDialog(isEditing = uiState.isEditing, onDiscard = onDiscard, onKeepEditing = onKeepEditing)
+        val title = if (uiState.isEditing) R.string.discard_changes_title else R.string.create_character_discard_title
+        DiscardChangesDialog(
+            title = stringResource(title),
+            onDiscard = onDiscard,
+            onKeepEditing = onKeepEditing
+        )
     }
 }
 
@@ -288,17 +292,6 @@ private fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit) {
 private fun nameSupportingText(uiState: CreateCharacterUiState): (@Composable () -> Unit)? = when {
     uiState.isEditing -> { { Text(stringResource(R.string.edit_character_name_locked)) } }
     else -> uiState.savedAs?.let { saved -> { Text(stringResource(R.string.create_character_saved_as, saved)) } }
-}
-
-@Composable
-private fun DiscardDialog(isEditing: Boolean, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
-    val title = if (isEditing) R.string.edit_character_discard_title else R.string.create_character_discard_title
-    AlertDialog(
-        onDismissRequest = onKeepEditing,
-        title = { Text(stringResource(title)) },
-        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.create_character_discard)) } },
-        dismissButton = { TextButton(onClick = onKeepEditing) { Text(stringResource(R.string.create_character_keep_editing)) } }
-    )
 }
 
 private const val MULTI_LINE_MIN_LINES = 4
