@@ -22,12 +22,14 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPhotoUseC
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
@@ -147,7 +149,7 @@ class LorebookDetailViewModel @Inject constructor(
                     coverIsPortrait = found?.coverIsPortrait ?: false
                 )
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LorebookDetailUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), LorebookDetailUiState.Loading)
 
     private var loadJob: Job? = null
     private var retryJob: Job? = null
@@ -259,6 +261,6 @@ class LorebookDetailViewModel @Inject constructor(
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }

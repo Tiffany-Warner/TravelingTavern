@@ -17,6 +17,8 @@ import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -44,7 +46,7 @@ class PersonaRepositoryImpl @Inject constructor(
     override val pageState: Flow<PageState> = holder.pageState
 
     override suspend fun refresh() {
-        withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
+        withTimeoutOrNull(REFRESH_TIMEOUT) {
             bridge.isReady.first { it }
             bridge.messages.sendAndAwait({ client.requestPersonas(refreshPictures = true) }) { it is BridgeMessage.Personas || it is BridgeMessage.Error }
         }
@@ -83,7 +85,7 @@ class PersonaRepositoryImpl @Inject constructor(
         ask { client.setDefaultPersona(it, avatarId, isDefault) }.toResult()
 
     override suspend fun countTokens(text: String): Int? =
-        (ask(TOKEN_TIMEOUT_MS) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
+        (ask(TOKEN_TIMEOUT) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
 
     /** The bridge's fields; a picked picture is read and encoded here. */
     private suspend fun PersonaChanges.toInput(): Result<PersonaInput> {
@@ -95,21 +97,21 @@ class PersonaRepositoryImpl @Inject constructor(
 
     /** Sends a tagged request (once the page is ready) and returns its answer, or null if refused or on timeout. */
     private suspend fun ask(
-        timeoutMs: Long = ACTION_TIMEOUT_MS,
+        timeout: Duration = ACTION_TIMEOUT,
         send: suspend (requestId: String) -> Boolean
-    ): BridgeMessage? = (request(timeoutMs, send) as? BridgeReply.Answered)?.message
+    ): BridgeMessage? = (request(timeout, send) as? BridgeReply.Answered)?.message
 
     /** Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. */
     private suspend fun request(
-        timeoutMs: Long = ACTION_TIMEOUT_MS,
+        timeout: Duration = ACTION_TIMEOUT,
         send: suspend (requestId: String) -> Boolean
     ): BridgeReply {
         val requestId = "pe${nextRequestId.incrementAndGet()}"
-        val reply = withTimeoutOrNull(timeoutMs) {
+        val reply = withTimeoutOrNull(timeout) {
             bridge.isReady.first { it }
             BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
         } ?: BridgeReply.TimedOut
-        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a persona request within $timeoutMs ms")
+        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a persona request within $timeout")
         return reply
     }
 
@@ -135,8 +137,8 @@ class PersonaRepositoryImpl @Inject constructor(
         private const val ERROR_NOT_FOUND = "notFound"
 
         /** Longer than lorebook actions: create and save may upload a picture first. */
-        const val ACTION_TIMEOUT_MS = 20_000L
-        const val REFRESH_TIMEOUT_MS = 15_000L
-        const val TOKEN_TIMEOUT_MS = 5_000L
+        val ACTION_TIMEOUT = 20.seconds
+        val REFRESH_TIMEOUT = 15.seconds
+        val TOKEN_TIMEOUT = 5.seconds
     }
 }

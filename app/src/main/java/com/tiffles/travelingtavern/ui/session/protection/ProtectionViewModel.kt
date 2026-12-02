@@ -11,8 +11,10 @@ import com.tiffles.travelingtavern.domain.usecase.extension.UninstallExtensionUs
 import com.tiffles.travelingtavern.domain.usecase.extension.UpdateExtensionUseCase
 import com.tiffles.travelingtavern.ui.session.lease.toScrimState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -47,7 +49,7 @@ class ProtectionViewModel @Inject constructor(
 
     val uiState: StateFlow<ProtectionUiState> =
         combine(lease.protectionStatus, actions.dialog, lease.status, ::protectionUiState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ProtectionUiState())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ProtectionUiState())
 
     fun install() = actions.askInstall()
 
@@ -62,7 +64,7 @@ class ProtectionViewModel @Inject constructor(
     fun dismissDialog() = actions.dismiss()
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }
 

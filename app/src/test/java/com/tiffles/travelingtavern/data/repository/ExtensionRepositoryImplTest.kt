@@ -12,6 +12,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +54,7 @@ class ExtensionRepositoryImplTest {
     }
     private val bodies = mutableListOf<JsonObject>()
     private val repository =
-        ExtensionRepositoryImpl(client, bridge, page, promptFlag, answerTimeoutMs = 1_000, uninstallTimeoutMs = 500)
+        ExtensionRepositoryImpl(client, bridge, page, promptFlag, answerTimeout = 1.seconds, uninstallTimeout = 500.milliseconds)
 
     @Before
     fun setUp() {

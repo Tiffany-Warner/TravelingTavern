@@ -10,11 +10,13 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.usecase.personas.GetPersonasUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -88,7 +90,7 @@ class PersonasViewModel @Inject constructor(
                     confirmDelete = personas.firstOrNull { it.avatarId == state.confirmDelete }
                 )
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PersonasUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), PersonasUiState.Loading)
 
     init {
         // Pictures may have changed on the desktop; SillyTavern gives no way to tell.
@@ -147,6 +149,6 @@ class PersonasViewModel @Inject constructor(
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }

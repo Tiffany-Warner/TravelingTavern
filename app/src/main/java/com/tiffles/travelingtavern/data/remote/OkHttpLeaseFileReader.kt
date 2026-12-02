@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseFileRead
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.isSameServer
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -28,7 +29,7 @@ class OkHttpLeaseFileReader @Inject constructor(
 ) : LeaseFileReader {
 
     /** Bounded, so a command is never left waiting long on an unreachable server. */
-    private val client = client.newBuilder().callTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS).build()
+    private val client = client.newBuilder().callTimeout(READ_TIMEOUT.inWholeMilliseconds, TimeUnit.MILLISECONDS).build()
 
     override suspend fun read(origin: String): LeaseFileRead {
         val baseUrl = serverConfig.baseUrl()
@@ -58,6 +59,6 @@ class OkHttpLeaseFileReader @Inject constructor(
     private companion object {
         const val TAG = "LeaseFileReader"
         const val LEASE_PATH = "/user/files/tt-session-lease.json"
-        const val READ_TIMEOUT_S = 5L
+        val READ_TIMEOUT = 5.seconds
     }
 }

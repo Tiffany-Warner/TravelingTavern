@@ -16,6 +16,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -142,7 +143,7 @@ class PersonaRepositoryImplTest {
     fun `a create with no answer in time may have saved, a refused one failed (B2)`() = runTest {
         coEvery { client.createPersona(any(), any()) } returns true
         val timedOut = async { repository.create(PersonaChanges(name = "Ash", title = "", description = "")) }
-        advanceTimeBy(PersonaRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        advanceTimeBy(PersonaRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
         assertEquals(PersonaFailure.MaybeSaved, failureOf(timedOut.await()))
 
         coEvery { client.createPersona(any(), any()) } returns false
@@ -153,7 +154,7 @@ class PersonaRepositoryImplTest {
     fun `no answer in time is Failed`() = runTest {
         val result = async { repository.delete("a.png") }
 
-        advanceTimeBy(PersonaRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        advanceTimeBy(PersonaRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
 
         assertEquals(PersonaFailure.Failed, failureOf(result.await()))
     }

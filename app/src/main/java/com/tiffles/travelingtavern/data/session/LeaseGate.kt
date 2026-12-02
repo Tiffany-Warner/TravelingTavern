@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.data.session
 import android.util.Log
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -48,12 +50,12 @@ sealed interface LeaseCheck {
  * main thread ([LeaseStateStore] is written there).
  *
  * - Unprotected (no lease reports in the page) or Off (protection turned off): allowed with no check
- * - Not reported yet: waits up to [firstReportTimeoutMs] for the page's first `leaseState`
+ * - Not reported yet: waits up to [firstReportTimeout] for the page's first `leaseState`
  *   ([waiting] is true meanwhile for a [CommandOrigin.User] command), then checks; none →
  *   refused ([stillLoading] fires for a user command; an app command is refused quietly)
  * - Parked, version mismatch, no document start: refused up front
  * - Holder: the lease file's (`holder`, `epoch`) must equal the last `leaseState`'s (`pageId`,
- *   `epoch`); a matching read at most [reuseMs] old is reused. Changed, missing or unreadable →
+ *   `epoch`); a matching read at most [reuse] old is reused. Changed, missing or unreadable →
  *   parked at once ([LeaseStateStore.onPreCheckFailed]) and [LeaseCheck.RefusedPageMustCheck]
  *
  * Logs carry outcomes only, never the file, the pair, cookies or URLs.
@@ -63,8 +65,8 @@ class LeaseGate internal constructor(
     private val store: LeaseStateStore,
     private val reader: LeaseFileReader,
     private val clock: () -> Long,
-    private val firstReportTimeoutMs: Long = FIRST_REPORT_TIMEOUT_MS,
-    private val reuseMs: Long = REUSE_MS
+    private val firstReportTimeout: Duration = FIRST_REPORT_TIMEOUT,
+    private val reuse: Duration = REUSE
 ) {
 
     @Inject
@@ -87,10 +89,10 @@ class LeaseGate internal constructor(
         val status = awaitFirstReport(showWaiting = origin == CommandOrigin.User)
         if (status == null) {
             if (origin == CommandOrigin.User) {
-                Log.i(TAG, "Command refused: no leaseState within $firstReportTimeoutMs ms")
+                Log.i(TAG, "Command refused: no leaseState within $firstReportTimeout")
                 _stillLoading.tryEmit(Unit)
             } else {
-                Log.i(TAG, "App command refused quietly: no leaseState within $firstReportTimeoutMs ms")
+                Log.i(TAG, "App command refused quietly: no leaseState within $firstReportTimeout")
             }
             return LeaseCheck.Refused
         }
@@ -114,7 +116,7 @@ class LeaseGate internal constructor(
         if (now != LeaseStatus.NotReported) return now
         if (showWaiting) setWaiting(+1)
         try {
-            return withTimeoutOrNull(firstReportTimeoutMs) {
+            return withTimeoutOrNull(firstReportTimeout) {
                 store.status.first { it != LeaseStatus.NotReported }
             }
         } finally {
@@ -132,7 +134,7 @@ class LeaseGate internal constructor(
         var state = store.lastState.value ?: return LeaseCheck.Refused
         repeat(PAIR_READ_ATTEMPTS) {
             val pair = Pair(state.pageId, state.epoch)
-            lastMatch?.let { if (it.pair == pair && clock() - it.at <= reuseMs) return LeaseCheck.Allowed }
+            lastMatch?.let { if (it.pair == pair && clock() - it.at <= reuse.inWholeMilliseconds) return LeaseCheck.Allowed }
             val read = reader.read(state.origin)
             val current = store.lastState.value
             if (store.status.value !is LeaseStatus.Holder || current == null) return LeaseCheck.Refused
@@ -179,8 +181,8 @@ class LeaseGate internal constructor(
 
     internal companion object {
         const val TAG = "LeaseGate"
-        const val FIRST_REPORT_TIMEOUT_MS = 5_000L
-        const val REUSE_MS = 2_000L
+        val FIRST_REPORT_TIMEOUT = 5.seconds
+        val REUSE = 2.seconds
         const val PAIR_READ_ATTEMPTS = 2
         const val NANOS_PER_MS = 1_000_000L
     }

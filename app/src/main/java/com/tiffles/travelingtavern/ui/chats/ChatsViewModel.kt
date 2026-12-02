@@ -11,11 +11,13 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -59,7 +61,7 @@ class ChatsViewModel @Inject constructor(
     private val hiddenChats: HiddenChatsRepository
 ) : ViewModel() {
 
-    private val chatList = getRecentChats().shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
+    private val chatList = getRecentChats().shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), replay = 1)
 
     val uiState: StateFlow<ChatsUiState> =
         combine(repository.pageState, chatList) { page, list ->
@@ -69,7 +71,7 @@ class ChatsViewModel @Inject constructor(
                 list.visible.isEmpty() -> ChatsUiState.Empty
                 else -> ChatsUiState.Success(list.visible)
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatsUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ChatsUiState.Loading)
 
     private val dialogs = MutableStateFlow(ChatOptionsState())
 
@@ -79,7 +81,7 @@ class ChatsViewModel @Inject constructor(
                 hasHiddenChats = (list?.hiddenCount ?: 0) > 0,
                 canDelete = state.optionsFor?.ref.let { it != null && it != generating }
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatOptionsState())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ChatOptionsState())
 
     private val _events = Channel<ChatsEvent>(Channel.BUFFERED)
     val events: Flow<ChatsEvent> = _events.receiveAsFlow()
@@ -155,6 +157,6 @@ class ChatsViewModel @Inject constructor(
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }

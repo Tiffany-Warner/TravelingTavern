@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.tappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -753,7 +754,7 @@ class ChatViewModelTest {
         val tap = LatestActionTap(7, "d7", MessageAction.Continue)
 
         chat.latestActionTaps.emit(tap)
-        testScheduler.advanceTimeBy(ChatViewModel.GENERATION_START_WAIT_MS - 1)
+        testScheduler.advanceTimeBy(ChatViewModel.GENERATION_START_WAIT - 1.milliseconds)
         chat.latestActionTaps.emit(tap)
         assertEquals(1, chat.actions.size)
 

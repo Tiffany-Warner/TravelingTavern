@@ -15,11 +15,13 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.TestMessageOutcome
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -81,7 +83,7 @@ class ApiConnectionsViewModel @Inject constructor(
     val uiState: StateFlow<ApiConnectionsUiState> =
         combine(repository.pageState, repository.connection, repository.generating, local) { page, connection, generating, state ->
             apiConnectionsUiState(page, connection, generating, state)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ApiConnectionsUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ApiConnectionsUiState.Loading)
 
     init {
         // The desktop may have changed the connection since the last report.
@@ -293,7 +295,7 @@ class ApiConnectionsViewModel @Inject constructor(
         local.update { if (it.connecting || it.profileBusy) it else it.copy(edits = change(it.edits), error = null) }
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }
 

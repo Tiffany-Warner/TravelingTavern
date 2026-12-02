@@ -19,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -163,9 +164,9 @@ class LorebookRepositoryImplTest {
         coEvery { client.setLorebookPhoto(any(), any(), any()) } returns true
         val result = async { repository.setPhoto("Eldoria", "content://picked/1", crop) }
 
-        advanceTimeBy(LorebookRepositoryImpl.PICTURE_TIMEOUT_MS + 1)
+        advanceTimeBy(LorebookRepositoryImpl.PICTURE_TIMEOUT + 1.milliseconds)
         assertTrue(result.isActive)
-        advanceTimeBy(LorebookRepositoryImpl.PHOTO_TIMEOUT_MS)
+        advanceTimeBy(LorebookRepositoryImpl.PHOTO_TIMEOUT)
 
         assertEquals(LorebookFailure.Failed, failureOf(result.await()))
     }
@@ -189,7 +190,7 @@ class LorebookRepositoryImplTest {
     fun `reloadPage with no ready page within the bound is false`() = runTest {
         val reloaded = async { repository.reloadPage() }
 
-        advanceTimeBy(LorebookRepositoryImpl.PAGE_READY_TIMEOUT_MS + 1)
+        advanceTimeBy(LorebookRepositoryImpl.PAGE_READY_TIMEOUT + 1.milliseconds)
 
         assertEquals(false, reloaded.await())
     }
@@ -213,7 +214,7 @@ class LorebookRepositoryImplTest {
     fun `no answer in time is Failed`() = runTest {
         val result = async { repository.setGlobal("Eldoria", true) }
 
-        advanceTimeBy(LorebookRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        advanceTimeBy(LorebookRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
 
         assertEquals(LorebookFailure.Failed, failureOf(result.await()))
     }
@@ -226,7 +227,7 @@ class LorebookRepositoryImplTest {
         val lorebook = async { repository.create("Eldoria") }
         val newEntry = async { repository.saveEntry("Eldoria", entry(uid = null)) }
         val existingEntry = async { repository.saveEntry("Eldoria", entry(uid = 3)) }
-        advanceTimeBy(LorebookRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        advanceTimeBy(LorebookRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
 
         assertEquals(LorebookFailure.MaybeSaved, failureOf(lorebook.await()))
         assertEquals(LorebookFailure.MaybeSaved, failureOf(newEntry.await()))
@@ -276,7 +277,7 @@ class LorebookRepositoryImplTest {
         assertEquals(2, repository.countTokens("hello"))
 
         val silent = async { repository.countTokens("nobody answers") }
-        advanceTimeBy(LorebookRepositoryImpl.TOKEN_TIMEOUT_MS + 1)
+        advanceTimeBy(LorebookRepositoryImpl.TOKEN_TIMEOUT + 1.milliseconds)
         assertTrue(silent.await() == null)
     }
 }

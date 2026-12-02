@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -348,11 +349,11 @@ class BridgeClient @Inject constructor(
      * `turnProtectionOn` or `refresh`. Never gated (like [useHere]); the caller has shown the
      * warning where one is needed. Returns the page's answer: true only when the script's value
      * is `true` (the page reloads), false when it answered anything else, null when it didn't
-     * answer within [LEASE_ANSWER_MS] (e.g. a hung page).
+     * answer within [LEASE_ANSWER] (e.g. a hung page).
      */
     suspend fun leaseAction(function: String): Boolean? = withContext(Dispatchers.Main) {
         val script = BridgeScript.leaseCall(function)
-        withTimeoutOrNull(LEASE_ANSWER_MS) {
+        withTimeoutOrNull(LEASE_ANSWER) {
             suspendCancellableCoroutine { cont ->
                 holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value == "true") }
             }
@@ -383,7 +384,7 @@ class BridgeClient @Inject constructor(
 
     private companion object {
         /** How long a lease action waits for the page's answer before the caller falls back. */
-        const val LEASE_ANSWER_MS = 2_000L
+        val LEASE_ANSWER = 2.seconds
     }
 }
 

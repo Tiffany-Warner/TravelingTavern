@@ -73,6 +73,7 @@ import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlin.math.roundToInt
@@ -379,7 +380,7 @@ private fun ChatConfirmationSheet(confirmation: ChatConfirmation, actions: ChatA
 private fun ChatLoadingCover(modifier: Modifier = Modifier) {
     var showSpinner by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(SPINNER_DELAY_MS)
+        delay(SPINNER_DELAY)
         showSpinner = true
     }
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
@@ -389,7 +390,7 @@ private fun ChatLoadingCover(modifier: Modifier = Modifier) {
     }
 }
 
-private const val SPINNER_DELAY_MS = 800L
+private val SPINNER_DELAY = 800.milliseconds
 
 /** Covers the page when the chat couldn't be opened: what happened, Retry, and the way into full SillyTavern. */
 @Composable

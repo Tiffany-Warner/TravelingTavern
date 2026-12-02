@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -166,7 +167,7 @@ class LeaseGateTest {
         val gate = gate()
 
         gate.check()
-        advanceTimeBy(LeaseGate.REUSE_MS)
+        advanceTimeBy(LeaseGate.REUSE)
         assertEquals(LeaseCheck.Allowed, gate.check())
         assertEquals(1, reader.reads)
 
@@ -257,7 +258,7 @@ class LeaseGateTest {
         assertTrue(gate.waiting.value)
         assertEquals(0, reader.reads)
 
-        advanceTimeBy(LeaseGate.FIRST_REPORT_TIMEOUT_MS - 1)
+        advanceTimeBy(LeaseGate.FIRST_REPORT_TIMEOUT - 1.milliseconds)
         store.onLeaseState(state())
         runCurrent()
 
@@ -286,7 +287,7 @@ class LeaseGateTest {
         val result = async { gate.check() }
         runCurrent()
 
-        advanceTimeBy(LeaseGate.FIRST_REPORT_TIMEOUT_MS + 1)
+        advanceTimeBy(LeaseGate.FIRST_REPORT_TIMEOUT + 1.milliseconds)
 
         assertEquals(LeaseCheck.Refused, result.await())
         assertEquals(1, stillLoading)
@@ -319,7 +320,7 @@ class LeaseGateTest {
         val result = async { gate.check(CommandOrigin.App) }
         runCurrent()
 
-        advanceTimeBy(LeaseGate.FIRST_REPORT_TIMEOUT_MS + 1)
+        advanceTimeBy(LeaseGate.FIRST_REPORT_TIMEOUT + 1.milliseconds)
 
         assertEquals(LeaseCheck.Refused, result.await())
         assertEquals(0, stillLoading)

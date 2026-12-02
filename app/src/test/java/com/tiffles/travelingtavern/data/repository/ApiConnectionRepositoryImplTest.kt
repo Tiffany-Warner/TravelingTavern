@@ -19,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -85,7 +86,7 @@ class ApiConnectionRepositoryImplTest {
         coVerify(exactly = 0) { client.requestApiConnection() }
 
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
-        advanceTimeBy(ApiConnectionRepositoryImpl.REFRESH_TIMEOUT_MS)
+        advanceTimeBy(ApiConnectionRepositoryImpl.REFRESH_TIMEOUT)
         refresh.await()
 
         coVerify(exactly = 1) { client.requestApiConnection() }
@@ -97,7 +98,7 @@ class ApiConnectionRepositoryImplTest {
         coEvery { client.requestApiConnection() } returns true
 
         val refresh = async { repository.refresh() }
-        advanceTimeBy(ApiConnectionRepositoryImpl.REFRESH_TIMEOUT_MS + 1)
+        advanceTimeBy(ApiConnectionRepositoryImpl.REFRESH_TIMEOUT + 1.milliseconds)
 
         assertTrue(refresh.isCompleted)
     }
@@ -169,7 +170,7 @@ class ApiConnectionRepositoryImplTest {
         coEvery { client.connectApi(any(), any()) } returns true
 
         val result = async { repository.connect(request) }
-        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS + 1)
+        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT + 1.milliseconds)
 
         assertEquals(ApiConnectOutcome.Failed, result.await())
     }
@@ -190,7 +191,7 @@ class ApiConnectionRepositoryImplTest {
 
         coEvery { client.setAutoConnect(any(), any()) } returns true
         val late = async { repository.setAutoConnect(true) }
-        advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
         assertTrue(late.await().isFailure)
     }
 
@@ -248,7 +249,7 @@ class ApiConnectionRepositoryImplTest {
 
         coEvery { client.testMessage(any()) } returns true
         val late = async { repository.testMessage() }
-        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS + 1)
+        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT + 1.milliseconds)
         assertEquals(TestMessageOutcome.NoAnswer, late.await())
     }
 
@@ -283,10 +284,10 @@ class ApiConnectionRepositoryImplTest {
 
         val select = async { repository.selectProfile("p1") }
         val create = async { repository.createProfile("New") }
-        advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT_MS + 1)
+        advanceTimeBy(ApiConnectionRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
         assertTrue(create.isCompleted)
         assertFalse(select.isCompleted)
-        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT_MS)
+        advanceTimeBy(ApiConnectionRepositoryImpl.CONNECT_TIMEOUT)
 
         assertEquals(ApiActionOutcome.Failed, select.await())
         assertEquals(ApiActionOutcome.Failed, create.await())

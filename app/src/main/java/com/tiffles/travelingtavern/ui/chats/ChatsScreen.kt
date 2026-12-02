@@ -66,6 +66,7 @@ import com.tiffles.travelingtavern.ui.components.relativeTime
 import com.tiffles.travelingtavern.ui.navigation.OnTabReselected
 import com.tiffles.travelingtavern.ui.navigation.TopLevelTab
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -120,7 +121,7 @@ fun ChatsScreen(
 @Composable
 private fun rememberNow() = produceState(initialValue = Instant.now()) {
     while (true) {
-        delay(Duration.ofMinutes(1).toMillis())
+        delay(1.minutes)
         value = Instant.now()
     }
 }

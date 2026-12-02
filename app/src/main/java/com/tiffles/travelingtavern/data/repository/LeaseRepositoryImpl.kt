@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -85,7 +86,7 @@ class LeaseRepositoryImpl internal constructor(
         val token = withContext(Dispatchers.Main) { store.onConnectStarted() } ?: return
         val requestId = UUID.randomUUID().toString()
         var sent = false
-        val answer = withTimeoutOrNull(CONNECT_ANSWER_MS) {
+        val answer = withTimeoutOrNull(CONNECT_ANSWER) {
             bridge.messages.sendAndAwait({ client.connectModel(requestId).also { sent = it } }) {
                 it is BridgeMessage.ConnectResult && it.requestId == requestId
             }
@@ -106,7 +107,7 @@ class LeaseRepositoryImpl internal constructor(
         val token = withContext(Dispatchers.Main) { store.onUseHere() }
         call()
         scope.launch(Dispatchers.Main) {
-            delay(USE_HERE_ANSWER_MS)
+            delay(USE_HERE_ANSWER)
             store.onUseHereUnanswered(token)
         }
     }
@@ -152,9 +153,9 @@ class LeaseRepositoryImpl internal constructor(
         const val REFRESH = "refresh"
         const val TURN_OFF_PROTECTION = "turnOffProtection"
         const val TURN_PROTECTION_ON = "turnProtectionOn"
-        const val USE_HERE_ANSWER_MS = 5_000L
+        val USE_HERE_ANSWER = 5.seconds
 
         /** The page answers within its own 10 s wait; the rest is slack for a busy page. */
-        const val CONNECT_ANSWER_MS = 12_000L
+        val CONNECT_ANSWER = 12.seconds
     }
 }

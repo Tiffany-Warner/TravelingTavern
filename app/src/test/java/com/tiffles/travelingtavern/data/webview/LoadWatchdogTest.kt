@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.webview
 
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -9,7 +10,7 @@ import org.junit.Test
 
 class LoadWatchdogTest {
 
-    private fun TestScope.watchdog() = LoadWatchdog(scope = backgroundScope, timeoutMs = 15_000L)
+    private fun TestScope.watchdog() = LoadWatchdog(scope = backgroundScope, timeout = 15.seconds)
 
     @Test
     fun `times out when the server never answers`() = runTest {

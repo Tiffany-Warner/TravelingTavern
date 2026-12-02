@@ -4,7 +4,7 @@ Chore: final code sweep before 1.0.0 — `0.1.45` (branch `chore/final-code-swee
 
 ## Status
 
-**In progress (2026-12-02):** commit 1 (comments) under way.
+**In progress (2026-12-02):** comments done; timeouts as `Duration` done; annotation target and WebView lint next.
 
 ## Goal
 

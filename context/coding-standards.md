@@ -69,6 +69,7 @@
 ## Coroutines
 - `viewModelScope`; never `GlobalScope`
 - `IO` for disk/network, `Default` for CPU; WebView calls (`evaluateJavascript`, attach/detach) on `Main`
+- Timeouts and delays are `kotlin.time.Duration` (`15.seconds`), never a Long in milliseconds or seconds. An API that takes only a Long converts at the call (`.inWholeMilliseconds`, `.inWholeNanoseconds`)
 - One-shot events (close, saved, failed) through a buffered `Channel` (`receiveAsFlow()`): an event sent during a rotation waits for the screen instead of being dropped. `SharedFlow` only for events meant to drop while nobody listens (Chat's reply notices) or with several listeners (tab reselect). State: collect with `collectAsStateWithLifecycle()`
 - A navigation event (opens another screen) acts only while the screen that started it is showing: leaving it (another tab or screen; not a rotation or the app going to the background) drops the event
 

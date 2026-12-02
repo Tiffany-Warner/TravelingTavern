@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
 import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,13 +37,13 @@ class ExtensionRepositoryImpl internal constructor(
     private val bridge: BridgeRepository,
     private val page: PageReloader,
     private val promptFlag: ExtensionPromptFlag,
-    private val answerTimeoutMs: Long,
-    private val uninstallTimeoutMs: Long
+    private val answerTimeout: Duration,
+    private val uninstallTimeout: Duration
 ) : ExtensionRepository {
 
     @Inject
     constructor(client: BridgeClient, bridge: BridgeRepository, page: PageReloader, promptFlag: ExtensionPromptFlag) :
-        this(client, bridge, page, promptFlag, ANSWER_TIMEOUT_MS, UNINSTALL_TIMEOUT_MS)
+        this(client, bridge, page, promptFlag, ANSWER_TIMEOUT, UNINSTALL_TIMEOUT)
 
     override suspend fun install(): ExtensionOutcome {
         val (sent, answer) = request { id -> client.installExtension(id, installBody()) }
@@ -66,7 +68,7 @@ class ExtensionRepositoryImpl internal constructor(
     }
 
     override suspend fun uninstall(): ExtensionOutcome {
-        val (sent, answer) = request(uninstallTimeoutMs) { id -> client.uninstallExtension(id, uninstallBody()) }
+        val (sent, answer) = request(uninstallTimeout) { id -> client.uninstallExtension(id, uninstallBody()) }
         val outcome = when {
             !sent -> ExtensionOutcome.Refused
             answer?.ok == true -> ExtensionOutcome.Uninstalled
@@ -79,12 +81,12 @@ class ExtensionRepositoryImpl internal constructor(
 
     /** Sends a command tagged with a new request id and waits for its `extensionResult` (null: no answer in time). */
     private suspend fun request(
-        timeoutMs: Long = answerTimeoutMs,
+        timeout: Duration = answerTimeout,
         send: suspend (String) -> Boolean
     ): Pair<Boolean, BridgeMessage.ExtensionResult?> {
         val requestId = UUID.randomUUID().toString()
         var sent = false
-        val answer = withTimeoutOrNull(timeoutMs) {
+        val answer = withTimeoutOrNull(timeout) {
             bridge.messages.sendAndAwait({ send(requestId).also { sent = it } }) {
                 it is BridgeMessage.ExtensionResult && it.requestId == requestId
             }
@@ -118,12 +120,12 @@ class ExtensionRepositoryImpl internal constructor(
             setOf(ExtensionOutcome.Installed, ExtensionOutcome.Updated, ExtensionOutcome.Uninstalled)
 
         /** An uninstall is a local folder removal: 30 s is plenty. */
-        private const val UNINSTALL_TIMEOUT_MS = 30_000L
+        private val UNINSTALL_TIMEOUT = 30.seconds
         private const val HTTP_NOT_FOUND = 404
         private const val TAG = "ExtensionRepository"
         private const val HTTP_CONFLICT = 409
 
         /** SillyTavern answers after its `git clone` or `pull` from GitHub, which can take a while. */
-        private const val ANSWER_TIMEOUT_MS = 90_000L
+        private val ANSWER_TIMEOUT = 90.seconds
     }
 }

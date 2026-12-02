@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -179,7 +180,7 @@ class PersonaEditorViewModel @Inject constructor(
             _uiState.filterIsInstance<PersonaEditorUiState.Editing>()
                 .map { it.form.description }
                 .distinctUntilChanged()
-                .debounce(TOKEN_DEBOUNCE_MS)
+                .debounce(TOKEN_DEBOUNCE)
                 .collect { description ->
                     val count = if (description.isEmpty()) 0 else repository.countTokens(description)
                     updateEditing { it.copy(tokenCount = count) }
@@ -188,6 +189,6 @@ class PersonaEditorViewModel @Inject constructor(
     }
 
     private companion object {
-        const val TOKEN_DEBOUNCE_MS = 500L
+        val TOKEN_DEBOUNCE = 500.milliseconds
     }
 }

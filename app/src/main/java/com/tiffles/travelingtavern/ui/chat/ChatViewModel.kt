@@ -24,6 +24,7 @@ import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -255,7 +257,7 @@ class ChatViewModel @Inject constructor(
     val uiState: StateFlow<ChatUiState> =
         combine(chatState, activePersona, lease.modelBanner) { state, persona, banner ->
             if (state is ChatUiState.Ready) state.copy(persona = persona, modelBanner = banner) else state
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState.Loading())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ChatUiState.Loading())
 
     init {
         characters.setChatVisible(true)
@@ -527,7 +529,7 @@ class ChatViewModel @Inject constructor(
      * Regenerate or Continue under the latest message: one tap, one generation. Taps are ignored
      * while a reply is generating and until this one is answered; after an ok answer, also until
      * the generation starts (SillyTavern reports it up to about a second later), at most
-     * [GENERATION_START_WAIT_MS]. Nothing runs again by itself.
+     * [GENERATION_START_WAIT]. Nothing runs again by itself.
      */
     private fun onLatestAction(tap: LatestActionTap) {
         if (!isOpen || generating.value || latestActionRunning) return
@@ -538,7 +540,7 @@ class ChatViewModel @Inject constructor(
                 val result = chat.runAction(tap.messageId, tap.sendDate, tap.action, characterId)
                 onActionResult(result)
                 if (result is ChatActionResult.Done) {
-                    withTimeoutOrNull(GENERATION_START_WAIT_MS) { generating.first { it } }
+                    withTimeoutOrNull(GENERATION_START_WAIT) { generating.first { it } }
                 }
             } finally {
                 latestActionRunning = false
@@ -593,8 +595,8 @@ class ChatViewModel @Inject constructor(
     }
 
     internal companion object {
-        private const val STOP_TIMEOUT_MS = 5_000L
-        const val GENERATION_START_WAIT_MS = 3_000L
+        private val STOP_TIMEOUT = 5.seconds
+        val GENERATION_START_WAIT = 3.seconds
         const val KEY_FOLLOWED_CHAT_FILE = "followedChatFile"
     }
 }

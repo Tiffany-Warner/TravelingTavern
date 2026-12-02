@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.session
 
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.util.Base64
@@ -8,7 +9,7 @@ import java.util.Base64
  * Time one release upload attempt may take, CSRF fetches included (it covers a token fetch, the
  * upload, and the `403` path's second fetch and upload). Bounds the return path's wait.
  */
-const val RELEASE_ATTEMPT_BUDGET_MS = 5_000L
+val RELEASE_ATTEMPT_BUDGET = 5.seconds
 
 /**
  * Uploads the release marker (`tt-session-release.json`) to the page's [origin] with

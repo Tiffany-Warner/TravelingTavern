@@ -11,6 +11,8 @@ import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,25 +56,25 @@ class ChatSessionRepositoryImpl @Inject constructor(
         action: MessageAction,
         characterId: String
     ): ChatActionResult =
-        request(ACTION_TIMEOUT_MS) { requestId ->
+        request(ACTION_TIMEOUT) { requestId ->
             client.messageAction(requestId, messageId, sendDate, action.wireName(), characterId)
         }
 
     override suspend fun send(text: String, characterId: String): ChatActionResult =
-        request(ACTION_TIMEOUT_MS) { requestId -> client.sendMessage(requestId, text, characterId) }
+        request(ACTION_TIMEOUT) { requestId -> client.sendMessage(requestId, text, characterId) }
 
     override suspend fun regenerateReply(characterId: String): ChatActionResult =
-        request(ACTION_TIMEOUT_MS) { requestId -> client.regenerateReply(requestId, characterId) }
+        request(ACTION_TIMEOUT) { requestId -> client.regenerateReply(requestId, characterId) }
 
     override suspend fun impersonate(): ChatActionResult =
-        request(ACTION_TIMEOUT_MS) { requestId -> client.impersonate(requestId) }
+        request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId) }
 
     override suspend fun stop() {
         client.stopGeneration()
     }
 
     override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult =
-        request(NEW_CHAT_TIMEOUT_MS) { requestId -> client.newChat(requestId, deleteCurrent, characterId) }
+        request(NEW_CHAT_TIMEOUT) { requestId -> client.newChat(requestId, deleteCurrent, characterId) }
 
     override suspend fun reloadChat() {
         client.reloadChat()
@@ -92,9 +94,9 @@ class ChatSessionRepositoryImpl @Inject constructor(
      * lease pre-check (nothing sent) is [ChatActionResult.Failed]; no answer in time is
      * [ChatActionResult.TimedOut], since the page may still have run it.
      */
-    private suspend fun request(timeoutMs: Long, send: suspend (String) -> Boolean): ChatActionResult {
+    private suspend fun request(timeout: Duration, send: suspend (String) -> Boolean): ChatActionResult {
         val requestId = UUID.randomUUID().toString()
-        val reply = withTimeoutOrNull(timeoutMs) {
+        val reply = withTimeoutOrNull(timeout) {
             BridgeReply.Answered(
                 bridge.messages.sendAndAwait({ send(requestId) }) { it is BridgeMessage.ChatResult && it.requestId == requestId }
             )
@@ -133,8 +135,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
     }
 
     internal companion object {
-        const val ACTION_TIMEOUT_MS = 10_000L
-        const val NEW_CHAT_TIMEOUT_MS = 15_000L
+        val ACTION_TIMEOUT = 10.seconds
+        val NEW_CHAT_TIMEOUT = 15.seconds
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
         private const val ERROR_NOT_CONNECTED = "notConnected"

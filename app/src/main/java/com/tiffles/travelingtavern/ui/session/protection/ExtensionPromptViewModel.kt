@@ -8,9 +8,11 @@ import com.tiffles.travelingtavern.domain.usecase.extension.InstallExtensionUseC
 import com.tiffles.travelingtavern.domain.usecase.extension.UpdateExtensionUseCase
 import com.tiffles.travelingtavern.ui.session.lease.toScrimState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,7 +53,7 @@ class ExtensionPromptViewModel @Inject constructor(
 
     val uiState: StateFlow<ExtensionPromptUiState> =
         combine(promptOpen, actions.dialog, repository.status, repository.unprotected, ::extensionPromptUiState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ExtensionPromptUiState())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ExtensionPromptUiState())
 
     fun install() {
         promptOpen.value = false
@@ -69,7 +71,7 @@ class ExtensionPromptViewModel @Inject constructor(
     fun dismissDialog() = actions.dismiss()
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,7 +79,7 @@ class LicensesContentTest {
     }
 
     /** License texts load on IO, which Compose's idle check doesn't wait for. */
-    private fun awaitText(text: String) = composeRule.waitUntil(TEXT_TIMEOUT_MS) {
+    private fun awaitText(text: String) = composeRule.waitUntil(TEXT_TIMEOUT.inWholeMilliseconds) {
         composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
@@ -114,6 +115,6 @@ class LicensesContentTest {
     }
 
     private companion object {
-        const val TEXT_TIMEOUT_MS = 5_000L
+        val TEXT_TIMEOUT = 5.seconds
     }
 }

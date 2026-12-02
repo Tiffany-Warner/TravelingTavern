@@ -6,6 +6,9 @@ import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,7 +35,7 @@ import kotlin.random.Random
  *
  * **Return** (a `false` → `true` after the first start, what [AppForegroundTracker.returns]
  * emits): no further release attempt starts; an attempt still in flight is waited for, bounded
- * by [returnWaitMs], before `__ttLease.onForeground()`. Otherwise the page could confirm its
+ * by [returnWait], before `__ttLease.onForeground()`. Otherwise the page could confirm its
  * pair before the marker lands, and a marker landing afterwards would make a foreground holder
  * look released, so another device could claim without a click. Then `setAppState(true)`.
  *
@@ -41,13 +44,13 @@ import kotlin.random.Random
  * stops once the reply and the release that follows it are done. Going to the background during
  * a reply with the service running defers the release until the reply ends (`busy: false`, which
  * the page reports only once SillyTavern's save of the reply has completed or after its 3 s bound),
- * for at most [backgroundReplyDeadlineMs]; then the reply is interrupted, before Chromium
+ * for at most [backgroundReplyDeadline]; then the reply is interrupted, before Chromium
  * freezes the hidden page. Without the service (Android 12–13, or it couldn't start) the reply
- * is interrupted at once. The interrupt: Stop, then one bounded wait ([interruptWaitMs]) for
+ * is interrupted at once. The interrupt: Stop, then one bounded wait ([interruptWait]) for
  * `busy: false` and the page's report that SillyTavern's save of the partial reply completed
  * (`chatSaved`), so the save lands first, then the release. At the service's time limit in the
  * background (a safety net: the deadline normally comes first), the same interrupt runs before
- * the service stops, bounded by [timeoutStopMs] so it fits the time Android allows.
+ * the service stops, bounded by [timeoutStop] so it fits the time Android allows.
  *
  * Call [start] once, from `Application.onCreate`. Runs on the main thread (the app scope).
  */
@@ -60,11 +63,11 @@ class LeaseLifecycle internal constructor(
     private val replyService: ReplyServiceController,
     private val scope: CoroutineScope,
     private val now: () -> Instant = Instant::now,
-    private val backoffMs: () -> Long = { releaseBackoffMs() },
-    private val returnWaitMs: Long = RELEASE_ATTEMPT_BUDGET_MS + RETURN_WAIT_MARGIN_MS,
-    private val interruptWaitMs: Long = INTERRUPT_WAIT_MS,
-    private val timeoutStopMs: Long = TIMEOUT_STOP_MS,
-    private val backgroundReplyDeadlineMs: Long = BACKGROUND_REPLY_DEADLINE_MS
+    private val backoff: () -> Duration = { releaseBackoff() },
+    private val returnWait: Duration = RELEASE_ATTEMPT_BUDGET + RETURN_WAIT_MARGIN,
+    private val interruptWait: Duration = INTERRUPT_WAIT,
+    private val timeoutStop: Duration = TIMEOUT_STOP,
+    private val backgroundReplyDeadline: Duration = BACKGROUND_REPLY_DEADLINE
 ) {
 
     @Inject
@@ -120,7 +123,7 @@ class LeaseLifecycle internal constructor(
     /**
      * The reply service reached its time limit (called by the service). In the foreground it just
      * stops. In the background the interrupt runs first (or a release after the reply that is still
-     * pending finishes), then the service stops, at the latest after [timeoutStopMs] (Android
+     * pending finishes), then the service stops, at the latest after [timeoutStop] (Android
      * treats a service that outlives the grace period as not responding); release retries still
      * pending then go on without it.
      */
@@ -147,8 +150,8 @@ class LeaseLifecycle internal constructor(
             return
         }
         scope.launch {
-            if (withTimeoutOrNull(timeoutStopMs) { job.join() } == null) {
-                Log.w(TAG, "Release not finished after $timeoutStopMs ms; stopping the reply service anyway")
+            if (withTimeoutOrNull(timeoutStop) { job.join() } == null) {
+                Log.w(TAG, "Release not finished after $timeoutStop; stopping the reply service anyway")
             }
             stop()
         }
@@ -175,8 +178,8 @@ class LeaseLifecycle internal constructor(
             Log.i(TAG, "Background while a reply generates: it may finish under the reply service, then releases")
             releaseWhenReplyEnds = true
             replyDeadline = scope.launch {
-                delay(backgroundReplyDeadlineMs)
-                Log.i(TAG, "Reply still running $backgroundReplyDeadlineMs ms after going to the background: interrupting it")
+                delay(backgroundReplyDeadline)
+                Log.i(TAG, "Reply still running $backgroundReplyDeadline after going to the background: interrupting it")
                 releaseWhenReplyEnds = false
                 startInterrupt()
             }
@@ -244,11 +247,11 @@ class LeaseLifecycle internal constructor(
             val savesBefore = store.chatSaves.value
             client.interruptReply()
             store.onReplyInterrupted()
-            val settled = withTimeoutOrNull(interruptWaitMs) {
+            val settled = withTimeoutOrNull(interruptWait) {
                 store.status.first { !it.isReplying() }
                 store.chatSaves.first { it > savesBefore }
             } != null
-            if (!settled) Log.w(TAG, "No busy: false and chat save within $interruptWaitMs ms; releasing anyway")
+            if (!settled) Log.w(TAG, "No busy: false and chat save within $interruptWait; releasing anyway")
             if (returned) {
                 Log.i(TAG, "Returned during the interrupt; no release")
                 return@launch
@@ -285,7 +288,7 @@ class LeaseLifecycle internal constructor(
                 Log.i(TAG, "Release written (attempt $attempt)")
                 return
             }
-            if (attempt < MAX_ATTEMPTS) delay(backoffMs())
+            if (attempt < MAX_ATTEMPTS) delay(backoff())
         }
         Log.w(TAG, "Release not written after $MAX_ATTEMPTS attempts; the other device falls back to Use here")
     }
@@ -305,10 +308,10 @@ class LeaseLifecycle internal constructor(
         val previous = appState
         appState = scope.launch {
             if (pending != null && pending.isActive) {
-                val finished = withTimeoutOrNull(returnWaitMs) { pending.join() } != null
+                val finished = withTimeoutOrNull(returnWait) { pending.join() } != null
                 if (!finished) {
                     pending.cancel()
-                    Log.w(TAG, "Release still in flight after $returnWaitMs ms; checking the lease anyway")
+                    Log.w(TAG, "Release still in flight after $returnWait; checking the lease anyway")
                 }
             }
             client.onForeground()
@@ -330,32 +333,32 @@ class LeaseLifecycle internal constructor(
         const val TAG = "LeaseLifecycle"
         const val HOLDER = "holder"
         const val MAX_ATTEMPTS = 3
-        const val RETURN_WAIT_MARGIN_MS = 500L
+        val RETURN_WAIT_MARGIN = 500.milliseconds
 
         /**
          * The interrupt's one bound, shared by the wait for `busy: false` and the wait for the
          * page's `chatSaved` after Stop. Measured on device, both came within 1.2 s after Stop.
          */
-        const val INTERRUPT_WAIT_MS = 3_000L
+        val INTERRUPT_WAIT = 3.seconds
 
         /**
          * How long a reply may keep running under the reply service after the app goes to the
          * background before it is interrupted. Chromium freezes a hidden page 60 s after it is
          * hidden (measured on device with WebView 157, no spread between runs), and a frozen page
          * doesn't send SillyTavern's save of the partial reply until it is visible again. The whole interrupt must therefore finish before 60 s: at most
-         * [INTERRUPT_WAIT_MS] for `busy: false` and the save (one shared bound) plus one release
-         * attempt ([RELEASE_ATTEMPT_BUDGET_MS]) ends 53 s after the deadline starts. The deadline
+         * [INTERRUPT_WAIT] for `busy: false` and the save (one shared bound) plus one release
+         * attempt ([RELEASE_ATTEMPT_BUDGET]) ends 53 s after the deadline starts. The deadline
          * starts at `ProcessLifecycleOwner`'s stop, about 0.7 s after the page turns hidden, so
          * about 6 s are left before the freeze, as margin for other WebView versions.
          */
-        const val BACKGROUND_REPLY_DEADLINE_MS = 45_000L
+        val BACKGROUND_REPLY_DEADLINE = 45.seconds
 
         /**
          * At the time limit, the interrupt gets this long before the service stops: the wait plus
-         * one release attempt ([RELEASE_ATTEMPT_BUDGET_MS]), inside the 10 s Android allows
+         * one release attempt ([RELEASE_ATTEMPT_BUDGET]), inside the 10 s Android allows
          * after `onTimeout` before it treats the app as not responding (measured on device).
          */
-        const val TIMEOUT_STOP_MS = INTERRUPT_WAIT_MS + RELEASE_ATTEMPT_BUDGET_MS + 500L
+        val TIMEOUT_STOP = INTERRUPT_WAIT + RELEASE_ATTEMPT_BUDGET + 500.milliseconds
     }
 }
 
@@ -363,4 +366,4 @@ class LeaseLifecycle internal constructor(
 private fun LeaseStatus.isReplying(): Boolean = this is LeaseStatus.Holder && busy
 
 /** The wait before another release attempt: a random 100–200 ms. */
-internal fun releaseBackoffMs(random: Random = Random): Long = random.nextLong(100L, 201L)
+internal fun releaseBackoff(random: Random = Random): Duration = random.nextLong(100L, 201L).milliseconds

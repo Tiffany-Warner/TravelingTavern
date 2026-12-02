@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.remote
 import android.util.Log
 import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -24,7 +25,7 @@ class OkHttpConnectionTester @Inject constructor(
 ) : ConnectionTester {
 
     private val client: OkHttpClient = sharedClient.newBuilder()
-        .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(TIMEOUT.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         .build()
 
     override suspend fun test(baseUrl: String, username: String?, password: String?): ConnectionResult =
@@ -69,7 +70,7 @@ class OkHttpConnectionTester @Inject constructor(
 
     private companion object {
         const val TAG = "ConnectionTester"
-        const val TIMEOUT_SECONDS = 10L
+        val TIMEOUT = 10.seconds
         const val MAX_BODY_BYTES = 64L * 1024
         val TITLE_REGEX = Regex("<title>\\s*SillyTavern\\s*</title>", RegexOption.IGNORE_CASE)
     }
