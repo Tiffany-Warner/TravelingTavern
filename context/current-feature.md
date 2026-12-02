@@ -15,7 +15,7 @@ Reorganize the app's folders so each feature has one home, and rename the "Advan
 - **Rename:** Advanced → FullSillyTavern for the screen, ViewModel, banner store and flag, route (`full-sillytavern`), DataStore key (`full_sillytavern_banner_seen`), callbacks (`onOpenFullSillyTavern`) and string keys (`full_sillytavern_*`). No other users before 1.0.0, so the owner's dismissed banner shows once more
 - **data/:** `data/bridge/` keeps the page channel only. Lease code and `PersonaSyncSwitch` move to `data/session/`. Mappers move to `data/bridge/mappers/`, and `ReplyServiceController` moves to `data/service/` next to its implementation
 - **domain/:** `usecase/` and `model/` get feature sub-folders. `PageState` and `PhotoCrop` stay at the top
-- **Characters empty state (separate commit):** its button becomes "Create a character", which opens Create a character, instead of Open full SillyTavern. The now-unused callback is removed
+- **Characters empty state (separate commit):** the text becomes "No characters yet." and its button "Create a character", which opens Create a character, instead of Open full SillyTavern. The now-unused callback is removed
 - Doc paths in specs and context files follow the moves. History entries keep the old paths
 
 ## Known limits

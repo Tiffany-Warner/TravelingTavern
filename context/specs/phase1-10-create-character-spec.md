@@ -12,7 +12,7 @@ Phase 3 grows this same screen into the full step-by-step creator. Import (a car
 
 - The **+** on Characters (the screen's one primary action, `ui-guidelines.md`) opens the Create a character screen directly. The Create / Import sheet (`AddCharacterSheet`, "Coming soon") is removed; it comes back when Import does
 - Full-screen destination: no bottom bar (`ui-guidelines.md` → Navigation)
-- The Characters empty state says "No characters yet. Tap + to create one." (was "Create or import one in SillyTavern"; decision 13)
+- The Characters empty state says "No characters yet. Tap + to create one." (was "Create or import one in SillyTavern"; decision 13). Since 0.1.37 it says "No characters yet." with a "Create a character" button opening this screen (was Open full SillyTavern)
 
 ### Create a character screen (`ui/characters/create/CreateCharacterScreen.kt`)
 

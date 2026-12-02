@@ -70,7 +70,6 @@ fun CharactersScreen(
     onOpenChat: (characterId: String) -> Unit,
     onCreateCharacter: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
-    onOpenFullSillyTavern: () -> Unit,
     onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CharactersViewModel = hiltViewModel()
@@ -92,7 +91,6 @@ fun CharactersScreen(
         onQueryChange = viewModel::setQuery,
         onCharacterClick = onOpenChat,
         onCreateCharacter = onCreateCharacter,
-        onOpenFullSillyTavern = onOpenFullSillyTavern,
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
         modifier = modifier,
@@ -137,7 +135,6 @@ fun CharactersContent(
     onQueryChange: (String) -> Unit,
     onCharacterClick: (characterId: String) -> Unit,
     onCreateCharacter: () -> Unit,
-    onOpenFullSillyTavern: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -184,7 +181,7 @@ fun CharactersContent(
                 onCharacterLongClick = { id ->
                     (uiState as? CharactersUiState.Success)?.characters?.firstOrNull { it.id == id }?.let(onCharacterLongPress)
                 },
-                onOpenFullSillyTavern = onOpenFullSillyTavern,
+                onCreateCharacter = onCreateCharacter,
                 onRetry = onRetry,
                 onOpenServerSettings = onOpenServerSettings,
                 isRefreshing = isRefreshing,
@@ -281,7 +278,7 @@ private fun CharactersBody(
     uiState: CharactersUiState,
     onCharacterClick: (characterId: String) -> Unit,
     onCharacterLongClick: (characterId: String) -> Unit,
-    onOpenFullSillyTavern: () -> Unit,
+    onCreateCharacter: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
     isRefreshing: Boolean,
@@ -300,8 +297,8 @@ private fun CharactersBody(
         )
         CharactersUiState.Empty -> EmptyState(
             message = stringResource(R.string.characters_empty),
-            actionLabel = stringResource(R.string.characters_open_full),
-            onAction = onOpenFullSillyTavern
+            actionLabel = stringResource(R.string.characters_create),
+            onAction = onCreateCharacter
         )
         is CharactersUiState.Success -> if (uiState.characters.isEmpty()) {
             Text(
@@ -408,7 +405,7 @@ private fun CharactersContentSuccessPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Success(previewCharacters, query = ""), query = "",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenFullSillyTavern = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }
@@ -419,7 +416,7 @@ private fun CharactersContentNoMatchesPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Success(emptyList(), query = "zed"), query = "zed",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenFullSillyTavern = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }
@@ -430,7 +427,7 @@ private fun CharactersContentEmptyPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Empty, query = "",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenFullSillyTavern = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }
@@ -441,7 +438,7 @@ private fun CharactersContentErrorPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Error(PageError.AuthFailed), query = "",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onOpenFullSillyTavern = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
         )
     }
 }

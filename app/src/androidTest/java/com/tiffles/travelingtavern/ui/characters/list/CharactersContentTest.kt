@@ -45,7 +45,6 @@ class CharactersContentTest {
         onQueryChange: (String) -> Unit = {},
         onCharacterClick: (String) -> Unit = {},
         onCreateCharacter: () -> Unit = {},
-        onOpenFullSillyTavern: () -> Unit = {},
         onRetry: () -> Unit = {},
         onEditCharacter: (String) -> Unit = {},
         options: CharacterOptionsState = CharacterOptionsState(),
@@ -67,7 +66,6 @@ class CharactersContentTest {
                     },
                     onCharacterClick = onCharacterClick,
                     onCreateCharacter = onCreateCharacter,
-                    onOpenFullSillyTavern = onOpenFullSillyTavern,
                     onRetry = onRetry,
                     onOpenServerSettings = {},
                     onEditCharacter = onEditCharacter,
@@ -113,13 +111,13 @@ class CharactersContentTest {
     }
 
     @Test
-    fun emptyLibraryOffersFullSillyTavern() {
-        var opened = false
-        show(CharactersUiState.Empty, onOpenFullSillyTavern = { opened = true })
+    fun emptyLibraryOffersCreateACharacter() {
+        var created = false
+        show(CharactersUiState.Empty, onCreateCharacter = { created = true })
 
         composeRule.onNodeWithText(string(R.string.characters_empty)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.characters_open_full)).performClick()
-        assertEquals(true, opened)
+        composeRule.onNodeWithText(string(R.string.characters_create)).performClick()
+        assertEquals(true, created)
     }
 
     @Test

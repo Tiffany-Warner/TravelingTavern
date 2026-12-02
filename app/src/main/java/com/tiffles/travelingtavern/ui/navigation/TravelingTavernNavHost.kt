@@ -262,7 +262,6 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 onOpenChat = { characterId -> openChat(characterId, null) },
                 onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
                 onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
-                onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
                 onOpenServerSettings = onOpenServerSettings
             )
         }

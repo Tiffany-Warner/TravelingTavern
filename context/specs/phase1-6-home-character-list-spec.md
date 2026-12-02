@@ -36,7 +36,7 @@ Fill the Chats and Characters tabs with real data from the JS bridge. **Chats** 
 - FAB (`+`) opens a bottom sheet with two options, both "Coming soon" in Phase 1 *(Update 2026-11-29, 1.10: + opens the Create a character screen; the sheet is removed until Import)*:
     - Create character (Phase 3 creator)
     - Import card
-- Empty state: "No characters yet. Create or import one in SillyTavern." + button "Open full SillyTavern" → Advanced *(Update 2026-11-29, 1.10: the text is now "No characters yet. Tap + to create one.")*
+- Empty state: "No characters yet. Create or import one in SillyTavern." + button "Open full SillyTavern" → Advanced *(Update 2026-11-29, 1.10: the text is now "No characters yet. Tap + to create one.")* *(Update 2026-12-01, 0.1.37: "No characters yet." + button "Create a character" → Create a character)*
 
 ### ViewModels
 
