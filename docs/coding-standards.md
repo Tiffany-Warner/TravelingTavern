@@ -22,7 +22,7 @@
   - `data/`: repository impls, sources, mappers; one folder per concern (e.g. `bridge/`, `session/`, `webview/`, `settings/`, `remote/`, `service/`, `repository/`). `bridge/` holds only the page channel (client, messages, parser, requests, script, installer, repository, page stores), with its DTO mappers in `bridge/mappers/`
   - Session lease code lives in `session/` folders in every layer (`ui/session/`, `data/session/`, `domain/model/session/`)
   - `di/`: Hilt modules. Hilt only, no service locators or manual DI
-- Injected JS/CSS only in `app/src/main/assets/web/`
+- Injected JS/CSS only in `app/src/main/assets/web/`, plus `session-lease.js`, copied from the `extension/` submodule into the generated assets at build time
 - One ViewModel per screen; exposes `StateFlow<UiState>` (sealed/data class), never mutable state
 - Use cases: single responsibility, testable
 
@@ -97,7 +97,7 @@
     - Find by text/content description; `testTag` only if neither works
     - Skip layout-only composables and WebView host
     - When they run: before a release (`./gradlew connectedDebugAndroidTest`); `./gradlew build` runs the unit tests
-- WebView/bridge: verify manually on device vs real server; note what was checked in history entry
+- WebView/bridge: verify manually on a device or emulator against a separate SillyTavern test install, never the server in daily use; note what was checked
 
 ## Quality
 - No unused imports/vars; no unexplained commented-out code

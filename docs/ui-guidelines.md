@@ -39,7 +39,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -49,7 +49,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Status icons** (a trailing 20dp icon on a Settings row): a different shape per state (check, bar, exclamation) so color is never the only signal; Ok uses the theme's `statusOk` green, Off the secondary color, Problem `error`. Red only for something the user has to fix
 - **Grids:** portrait cards (2 columns, 3:4 ratio), name over a subtle bottom scrim
 - **Item grids** (things without a portrait, e.g. lorebooks): 2 columns, surface card with 16dp corners and no border, a 4:3 cover: the lorebook's picture if it has one, else a neutral tile with an icon (1.6d), then name and one or two lines of secondary text below. One tap target per card
-- **Filter chips:** single-select row under the app bar; the selected chip uses the accent container. Filters and search text survive tab switches on the image
+- **Filter chips:** single-select row under the app bar; the selected chip uses the accent container. Filters and search text survive tab switches
 - **Primary action per screen:** one FAB or one filled button, never both
 - **Empty states:** one short sentence + one action button, no illustrations for now
 - **Errors:** inline banner at the top of the content ("Can't reach your server — Retry"), not dialogs. Connection status is not shown at all when things are working

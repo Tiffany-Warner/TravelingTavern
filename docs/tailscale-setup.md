@@ -81,7 +81,7 @@ Start SillyTavern again. If Windows asks whether Node.js may use the network, al
 
 1. With Tailscale on, open your phone's browser and go to `http://100.64.0.2:8000` (your computer's Tailscale IP and SillyTavern's port, 8000 by default)
 2. If SillyTavern loads, the network is working
-3. Enter the same address on TravelingTavern's **Connect** screen, tap **Test**, then **Save**
+3. Enter the same address on TravelingTavern's **Connect** screen and tap **Connect**
 
 ## Optional: HTTPS with `tailscale serve`
 

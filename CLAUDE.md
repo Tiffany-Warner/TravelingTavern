@@ -64,7 +64,7 @@ Hilt modules live in `di/`.
 
 All navigation routes are defined in `ui/navigation/Routes.kt`.
 
-Injected web assets (JS bridge script, clean-theme CSS) live in `app/src/main/assets/web/`.
+Injected web assets (JS bridge script, clean-theme CSS) live in `app/src/main/assets/web/`; `session-lease.js` is copied there from the `extension/` submodule at build time (generated assets).
 
 ## Related Repos
 
