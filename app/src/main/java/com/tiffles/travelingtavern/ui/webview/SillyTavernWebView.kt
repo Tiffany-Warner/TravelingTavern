@@ -35,6 +35,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.data.bridge.PageTheme
 import com.tiffles.travelingtavern.data.webview.WebViewHost
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.ui.components.PageStateOverlay
 
 /**
@@ -45,13 +47,15 @@ import com.tiffles.travelingtavern.ui.components.PageStateOverlay
  * [cleanMode]: the clean theme, off only on full SillyTavern. Only while [revealed] (Chat and
  * full SillyTavern) does it show loading/error overlays, follow the
  * keyboard, take focus and appear to accessibility services. Screens drawn over it must be
- * opaque and consume touches.
+ * opaque and consume touches. Full SillyTavern shows SillyTavern's sign-in page instead of
+ * covering it, so the user can sign in there.
  */
 @Composable
 fun SillyTavernWebView(
     revealed: Boolean,
     cleanMode: Boolean,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SillyTavernWebViewModel = hiltViewModel()
 ) {
@@ -64,11 +68,13 @@ fun SillyTavernWebView(
 
     Box(modifier = sized) {
         AttachedWebView(viewModel = viewModel, revealed = revealed)
-        if (revealed) {
+        val signInShown = !cleanMode && uiState.pageState == PageState.Error(PageError.SignInRequired)
+        if (revealed && !signInShown) {
             PageStateOverlay(
                 pageState = uiState.pageState,
                 onRetry = viewModel::retry,
-                onOpenServerSettings = onOpenServerSettings
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = onOpenFullSillyTavern
             )
         }
     }

@@ -64,6 +64,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 fun LorebooksScreen(
     onOpenLorebook: (name: String) -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LorebooksViewModel = hiltViewModel()
 ) {
@@ -100,6 +101,7 @@ fun LorebooksScreen(
             onRefresh = viewModel::refresh,
             onRetry = viewModel::retry,
             onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             onOpenCreate = {
                 viewModel.startCreate()
                 createSheetOpen = true
@@ -128,6 +130,7 @@ data class LorebooksCallbacks(
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenServerSettings: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {},
     val onOpenCreate: () -> Unit = {}
 )
 
@@ -239,6 +242,7 @@ private fun LorebooksBody(
             error = uiState.error,
             onRetry = callbacks.onRetry,
             onOpenServerSettings = callbacks.onOpenServerSettings,
+            onOpenFullSillyTavern = callbacks.onOpenFullSillyTavern,
             modifier = Modifier.padding(16.dp)
         )
         LorebooksUiState.Empty -> EmptyState(

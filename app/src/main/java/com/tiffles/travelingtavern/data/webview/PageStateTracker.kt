@@ -32,4 +32,9 @@ class PageStateTracker {
     fun onPageFinished() {
         if (!failed) _state.value = PageState.Ready
     }
+
+    /** The load finished on SillyTavern's sign-in page instead of SillyTavern itself. */
+    fun onSignInPageFinished() {
+        if (!failed) _state.value = PageState.Error(PageError.SignInRequired)
+    }
 }

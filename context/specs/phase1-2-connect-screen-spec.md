@@ -23,6 +23,7 @@ Let the user point the app at their SillyTavern server, optionally log in, and t
 - Connection test: `GET {baseUrl}/` with the shared OkHttp client, 10 s timeout
     - 200 with SillyTavern page → `Success` (detect by page title or a known marker **(verify)**)
     - 200 but not SillyTavern → `NotSillyTavern`
+    - *(Update `0.1.48`: the test keeps cookies in memory for its own redirects only, never shared or saved. SillyTavern with user accounts and a single user without a password signs in with a session cookie and a redirect; without cookies that redirect looped and Connect said the server was unreachable. With accounts that need a sign-in, `/` redirects to the sign-in page, which has the same title, so Connect passes and the app then asks the user to sign in in full SillyTavern)*
     - 401 without credentials → `AuthRequired`; 401 with credentials → `AuthFailed`
     - Connect/timeout/DNS error → `Unreachable`
 
@@ -55,6 +56,7 @@ Updated 2026-11-19 (user request): one Connect button instead of Test & Save.
 
 ## Notes
 
+- SillyTavern's sign-in page and automatic sign-in (`0.1.48`): see `phase1-3-webview-host-spec.md` → Notes → Sign-in page
 - The shared `OkHttpClient` adds basic auth from stored credentials when present. Build that interceptor here — WebView (1.3) and Coil (1.6) reuse the credentials
 - SillyTavern basic auth is configured in its `config.yaml` (`basicAuthMode`). Most users on Tailscale won't have it on, so the login toggle defaults off
 
