@@ -29,6 +29,8 @@
     <string name="webview_error_outdated">Your Android System WebView is too old. Update it in the Play Store.</string>
     <string name="webview_retry">Retry</string>
     <string name="webview_server_settings">Server settings</string>
+    <string name="webview_error_sign_in">SillyTavern is asking you to sign in. Sign in once in full SillyTavern.</string>
+    <string name="webview_open_full">Open full SillyTavern</string>
     <string name="full_sillytavern_title">Full SillyTavern</string>
     <string name="full_sillytavern_back">Back</string>
     <string name="full_sillytavern_banner">Changes here save to your SillyTavern, same as on desktop</string>
@@ -64,6 +66,7 @@
 
     <string name="banner_unreachable">Can\'t reach your server</string>
     <string name="banner_auth_failed">Login failed</string>
+    <string name="banner_sign_in">SillyTavern is asking you to sign in</string>
 
     <string name="time_just_now">now</string>
     <string name="time_minutes">%1$dm</string>

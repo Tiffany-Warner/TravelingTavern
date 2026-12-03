@@ -164,7 +164,7 @@ class LorebookPictureContentTest {
                         coverUrl = coverUrl
                     ),
                     onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {},
-                    onPictureClick = onPictureClick, onDeleteClick = {}, onRetry = {}, onOpenServerSettings = {}
+                    onPictureClick = onPictureClick, onDeleteClick = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
                 )
             }
         }

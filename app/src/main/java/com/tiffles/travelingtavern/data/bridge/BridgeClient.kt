@@ -101,8 +101,13 @@ class BridgeClient @Inject constructor(
     suspend fun setAppState(foreground: Boolean) =
         run(BridgeScript.call("setAppState", JsonPrimitive(foreground)), CommandOrigin.App)
 
-    /** Re-reads the open chat from the server once no generation is running. App-started. */
-    suspend fun reloadChat() = run(BridgeScript.call("reloadChat"), CommandOrigin.App)
+    /**
+     * Re-reads the open chat from the server once no generation is running. While no other page
+     * can have written the chat ([LeaseGate.isOnlyWriter]), the page skips it if a message is being
+     * edited, so the typed text stays. App-started.
+     */
+    suspend fun reloadChat() =
+        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter())), CommandOrigin.App)
 
     /**
      * Runs [action] on a message of character [characterId]'s chat, answered by `chatResult` tagged

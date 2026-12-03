@@ -51,4 +51,21 @@ class PageStateTrackerTest {
         tracker.onPageFinished()
         assertEquals(PageState.Ready, tracker.state.value)
     }
+
+    @Test
+    fun `a load that ends on SillyTavern's sign-in page asks for a sign-in`() {
+        tracker.onPageStarted()
+        tracker.onSignInPageFinished()
+
+        assertEquals(PageState.Error(PageError.SignInRequired), tracker.state.value)
+    }
+
+    @Test
+    fun `an earlier error of the load wins over the sign-in page`() {
+        tracker.onPageStarted()
+        tracker.onMainFrameError(PageError.HttpError(code = 500))
+        tracker.onSignInPageFinished()
+
+        assertEquals(PageState.Error(PageError.HttpError(code = 500)), tracker.state.value)
+    }
 }

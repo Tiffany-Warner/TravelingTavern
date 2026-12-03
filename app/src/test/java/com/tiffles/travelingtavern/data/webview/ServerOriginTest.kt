@@ -37,4 +37,19 @@ class ServerOriginTest {
         assertFalse(isSameServer(url = "not a url", baseUrl = baseUrl))
         assertFalse(isSameServer(url = "http://192.0.2.1:8000/", baseUrl = ""))
     }
+
+    @Test
+    fun `SillyTavern's sign-in page on the saved server is recognised`() {
+        assertTrue(isSignInPage(url = "http://192.0.2.1:8000/login", baseUrl = baseUrl))
+        assertTrue(isSignInPage(url = "http://192.0.2.1:8000/login?redirect=x", baseUrl = baseUrl))
+        assertTrue(isSignInPage(url = "http://192.0.2.1:8000/login/", baseUrl = baseUrl))
+    }
+
+    @Test
+    fun `other pages and other servers are not the sign-in page`() {
+        assertFalse(isSignInPage(url = "http://192.0.2.1:8000/", baseUrl = baseUrl))
+        assertFalse(isSignInPage(url = "http://192.0.2.1:8000/?login", baseUrl = baseUrl))
+        assertFalse(isSignInPage(url = "http://192.0.2.1:8000/loginx", baseUrl = baseUrl))
+        assertFalse(isSignInPage(url = "http://192.0.2.1:5001/login", baseUrl = baseUrl))
+    }
 }

@@ -56,7 +56,8 @@ data class PersonasActions(
     val onConfirmDelete: () -> Unit = {},
     val onDismissDelete: () -> Unit = {},
     val onRetry: () -> Unit = {},
-    val onOpenServerSettings: () -> Unit = {}
+    val onOpenServerSettings: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {}
 )
 
 @Composable
@@ -64,6 +65,7 @@ fun PersonasScreen(
     onClose: () -> Unit,
     onOpenEditor: (avatarId: String?) -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     viewModel: PersonasViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,7 +97,8 @@ fun PersonasScreen(
             onConfirmDelete = viewModel::confirmDelete,
             onDismissDelete = viewModel::dismissDelete,
             onRetry = viewModel::retry,
-            onOpenServerSettings = onOpenServerSettings
+            onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern
         )
     )
 }
@@ -138,7 +141,8 @@ fun PersonasContent(
                 is PersonasUiState.Error -> ConnectionBanner(
                     error = uiState.error,
                     onRetry = actions.onRetry,
-                    onOpenServerSettings = actions.onOpenServerSettings
+                    onOpenServerSettings = actions.onOpenServerSettings,
+                    onOpenFullSillyTavern = actions.onOpenFullSillyTavern
                 )
                 PersonasUiState.Empty -> EmptyState(
                     message = stringResource(R.string.personas_empty),

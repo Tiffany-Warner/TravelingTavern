@@ -20,6 +20,12 @@ sealed interface PageError {
     /** The phone's Android System WebView lacks the messaging feature the bridge needs. */
     data object WebViewOutdated : PageError
 
+    /**
+     * The page is SillyTavern's own sign-in page (its user accounts are on), so SillyTavern
+     * won't start until the user signs in there, in full SillyTavern.
+     */
+    data object SignInRequired : PageError
+
     /** This build may not load the saved server (the `leaseTest` build allows its test install only). */
     data object ServerNotAllowed : PageError
 }

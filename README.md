@@ -40,6 +40,7 @@ You need:
 3. **SillyTavern set to accept connections from your phone.** By default it only answers on the computer itself. Edit `config.yaml` in the SillyTavern folder (the [setup guide](docs/tailscale-setup.md#2-let-sillytavern-accept-connections) walks through it):
     - `listen: true`, plus a choice: **only your Tailscale devices** can connect (more locked down), or devices on the same Wi-Fi as your computer can too (simpler)
     - Add your phone to `whitelist` (and your computer too, if you open SillyTavern there through its Tailscale address), or turn the whitelist off and use SillyTavern's login instead
+    - **Logins:** SillyTavern's basic login (`basicAuthMode`) is entered on the app's Connect screen. With SillyTavern's user accounts (`enableUserAccounts`), the app asks you to sign in once in full SillyTavern; character pictures may not load in the app's lists with accounts yet
 4. **An Android phone running Android 12 or newer.**
 
 ## Install

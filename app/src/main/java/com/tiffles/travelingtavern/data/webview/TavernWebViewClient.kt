@@ -37,7 +37,11 @@ class TavernWebViewClient(
     }
 
     override fun onPageFinished(view: WebView, url: String) {
-        tracker.onPageFinished()
+        val baseUrl = serverBaseUrl()
+        when {
+            baseUrl != null && isSignInPage(url = url, baseUrl = baseUrl) -> tracker.onSignInPageFinished()
+            else -> tracker.onPageFinished()
+        }
         onPageLoaded(view, url)
     }
 

@@ -13,3 +13,13 @@ fun isSameServer(url: String, baseUrl: String): Boolean {
         target.host.equals(server.host, ignoreCase = true) &&
         target.port == server.port
 }
+
+/**
+ * True when [url] is SillyTavern's own sign-in page (`/login`, where SillyTavern sends every
+ * page while its user accounts are on and nobody is signed in) on the saved server [baseUrl].
+ */
+fun isSignInPage(url: String, baseUrl: String): Boolean =
+    isSameServer(url = url, baseUrl = baseUrl) &&
+        url.toHttpUrlOrNull()?.encodedPath?.trimEnd('/')?.endsWith(SIGN_IN_PATH) == true
+
+private const val SIGN_IN_PATH = "/login"

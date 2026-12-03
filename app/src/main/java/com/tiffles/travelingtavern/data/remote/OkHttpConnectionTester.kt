@@ -19,6 +19,8 @@ import javax.inject.Inject
 /**
  * `GET {baseUrl}/` with a 10 s timeout. SillyTavern is recognized by its page title,
  * verified against SillyTavern 1.19.0 whose index page carries `<title>SillyTavern</title>`.
+ * With SillyTavern's user accounts on, its sign-in page (`/login`, same title) also passes: the
+ * server is right, and the app then asks the user to sign in once in full SillyTavern.
  */
 class OkHttpConnectionTester @Inject constructor(
     sharedClient: OkHttpClient
@@ -34,8 +36,10 @@ class OkHttpConnectionTester @Inject constructor(
             val request = buildRequest(url, username, password)
             val hasCredentials = username != null && password != null
 
+            // A fresh jar per test: no cookie outlives it or reaches the WebView.
+            val testClient = client.newBuilder().cookieJar(SessionCookieJar()).build()
             try {
-                client.newCall(request).execute().use { response -> classify(response, hasCredentials) }
+                testClient.newCall(request).execute().use { response -> classify(response, hasCredentials) }
             } catch (e: IOException) {
                 Log.d(TAG, "Connection test failed: ${e.javaClass.simpleName}")
                 ConnectionResult.Unreachable

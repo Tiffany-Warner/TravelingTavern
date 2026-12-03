@@ -202,6 +202,7 @@ fun ApiConnectionsContent(
                 error = uiState.error,
                 onRetry = actions.onRetry,
                 onOpenServerSettings = actions.onOpenServerSettings,
+                onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
                 modifier = inner.padding(16.dp)
             )
             is ApiConnectionsUiState.Content -> ConnectionForm(uiState, keyField, actions, inner)

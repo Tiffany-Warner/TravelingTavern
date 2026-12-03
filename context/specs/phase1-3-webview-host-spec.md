@@ -14,6 +14,7 @@ One WebView, created once and kept alive for the whole app session, showing the 
 - Every load it starts (server change, Retry, Continue without protection) is a fresh start: once that page has finished on the saved server (an error page too), the WebView's history is cleared (fix `0.1.34`, see Notes). `reload()` and the lease's takeover reloads keep the history (unless an app-started load never finished, e.g. stopped by the load watchdog: then the next finish on that server clears it)
 - `canGoBack` / `goBack()` only when the previous history entry is on the saved server (`canGoBackWithin` in `BackHistory.kt`); `canGoBack` is recomputed when the saved server changes, and a refused `goBack()` recomputes it too, so Back is never swallowed
 - Exposes `pageState: StateFlow<PageState>` — `Loading`, `Ready`, `Error(type)` where type is `Unreachable`, `AuthFailed`, `HttpError(code)`
+    - *(Update `0.1.48`: also `SignInRequired`, when a load finishes on SillyTavern's own sign-in page (`/login` on the saved server, user accounts on). The tabs and Chat say "SillyTavern is asking you to sign in" with Open full SillyTavern; full SillyTavern shows the page itself, uncovered. A settings change doesn't reload it (an unrelated save could otherwise reload the page while the user types there); Save on Connect and Retry still do)*
 - WebView settings:
     - `javaScriptEnabled = true`, `domStorageEnabled = true`
     - `mediaPlaybackRequiresUserGesture = false` (voice notes later)
@@ -26,6 +27,7 @@ One WebView, created once and kept alive for the whole app session, showing the 
 - Main-frame `onReceivedError` → `Error(Unreachable)`; main-frame `onReceivedHttpError` → `Error(HttpError(code))`
 - Links to other hosts open in the system browser, not in the WebView
 - `onPageFinished` emits a `pageFinished` event (1.4 and 1.5 hook in here)
+    - *(Update `0.1.48`: a finish on SillyTavern's sign-in page (`/login` on the saved server) sets `Error(SignInRequired)` instead of `Ready`, unless an earlier error of the same load already set one)*
 
 ### WebChromeClient (ported from Aegis — keep its ISC notice at the top of ported files)
 
@@ -37,6 +39,7 @@ One WebView, created once and kept alive for the whole app session, showing the 
 
 - `AndroidView` that attaches the holder's WebView on enter and removes it from its parent on dispose (without destroying it)
 - Overlays for `Loading` (progress indicator) and `Error` (message + Retry + "Server settings" button that navigates to Connect)
+    - *(Update `0.1.48`: for `SignInRequired`, the message and only Open full SillyTavern; on full SillyTavern itself no overlay, so the sign-in page shows)*
 - `BackHandler`: if the WebView can go back, go back in the WebView; otherwise let navigation handle it
 
 ## Notes
@@ -44,6 +47,12 @@ One WebView, created once and kept alive for the whole app session, showing the 
 - Use this composable as a temporary full-screen view on Home to verify it works; 1.6 replaces Home with the real list
 - Mic access in WebView requires HTTPS (secure origin). Over plain `http://` the mic prompt won't fire — that's expected until the user switches to a `tailscale serve` HTTPS address
 - Verify on device: file upload (character import), back gesture, rotating the phone doesn't reload, backgrounding and returning doesn't reload
+
+### Sign-in page (`0.1.48`, SillyTavern 1.19.1, 2026-12-02)
+
+- **With user accounts on (`enableUserAccounts`), `/` redirects to `/login`** when nobody is signed in (`src/server-main.js`, the `/` route's `shouldRedirectToLogin`; seen with curl and on the emulator)
+- **`/login` has the same `<title>SillyTavern</title>`** as the app page (`public/login.html`), so Connect's title check passes on it
+- **One user without a password is signed in automatically** (`src/users.js` `tryAutoLogin` → `singleUserLogin`): `/login` sets a session cookie and redirects to `/`. Without cookies that redirect repeats (curl: 5 redirects ending in 302; Connect's OkHttp test: `ProtocolException`). With two users the account picker shows; tapping a user without a password signs in and SillyTavern loads `/` (emulator, temporary server with its own data)
 
 ### The old server after a server change (fix `0.1.34`, SillyTavern 1.19.1, test install, 2026-12-01)
 

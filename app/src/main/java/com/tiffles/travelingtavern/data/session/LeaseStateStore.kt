@@ -224,6 +224,14 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         publish()
     }
 
+    /**
+     * True when no other page can have written SillyTavern's data since this page last read it:
+     * this page holds the lease, protection is on, and the desktop extension reported (so every
+     * page that writes holds the lease first).
+     */
+    fun isOnlyWriter(): Boolean =
+        _status.value is LeaseStatus.Holder && !_unprotected.value && _info.value?.extensionLeaseVersion != null
+
     /** `WebViewFeature.DOCUMENT_START_SCRIPT` is missing: SillyTavern won't be loaded. */
     fun onDocumentStartUnsupported() {
         documentStartSupported = false

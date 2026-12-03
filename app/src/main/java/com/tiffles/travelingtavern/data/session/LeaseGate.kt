@@ -85,6 +85,9 @@ class LeaseGate internal constructor(
     /** A user-started command was refused because the page never reported: "SillyTavern is still loading…". */
     val stillLoading: SharedFlow<Unit> = _stillLoading.asSharedFlow()
 
+    /** See [LeaseStateStore.isOnlyWriter]. */
+    fun isOnlyWriter(): Boolean = store.isOnlyWriter()
+
     suspend fun check(origin: CommandOrigin = CommandOrigin.User): LeaseCheck {
         val status = awaitFirstReport(showWaiting = origin == CommandOrigin.User)
         if (status == null) {

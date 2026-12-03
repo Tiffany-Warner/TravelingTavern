@@ -77,6 +77,7 @@ fun ChatsScreen(
     onOpenChat: (characterId: String, chatFile: String?) -> Unit,
     onBrowseCharacters: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatsViewModel = hiltViewModel()
 ) {
@@ -99,6 +100,7 @@ fun ChatsScreen(
         onBrowseCharacters = onBrowseCharacters,
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
+        onOpenFullSillyTavern = onOpenFullSillyTavern,
         modifier = modifier,
         listState = listState,
         options = optionsState,
@@ -193,6 +195,7 @@ fun ChatsContent(
     onBrowseCharacters: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     zone: ZoneId = ZoneId.systemDefault(),
@@ -218,6 +221,7 @@ fun ChatsContent(
                     error = uiState.error,
                     onRetry = onRetry,
                     onOpenServerSettings = onOpenServerSettings,
+                    onOpenFullSillyTavern = onOpenFullSillyTavern,
                     modifier = Modifier.padding(16.dp)
                 )
                 ChatsUiState.Empty -> EmptyState(
@@ -368,7 +372,7 @@ private fun ChatsContentSuccessPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Success(previewChats), isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {},
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {},
             zone = ZoneId.of("UTC"), options = ChatOptionsState(hasHiddenChats = true)
         )
     }
@@ -380,7 +384,7 @@ private fun ChatsContentEmptyPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Empty, isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -391,7 +395,7 @@ private fun ChatsContentErrorPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Error(PageError.Unreachable), isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -402,7 +406,7 @@ private fun ChatsContentLoadingPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Loading, isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }

@@ -52,6 +52,7 @@ class ChatsContentTest {
         onBrowseCharacters: () -> Unit = {},
         onRetry: () -> Unit = {},
         onOpenServerSettings: () -> Unit = {},
+        onOpenFullSillyTavern: () -> Unit = {},
         options: ChatOptionsState = ChatOptionsState(),
         onChatLongPress: (RecentChat) -> Unit = {},
         onShowHiddenChats: () -> Unit = {}
@@ -61,7 +62,7 @@ class ChatsContentTest {
                 ChatsContent(
                     uiState = state, isRefreshing = false, now = now,
                     onRefresh = {}, onChatClick = onChatClick, onBrowseCharacters = onBrowseCharacters,
-                    onRetry = onRetry, onOpenServerSettings = onOpenServerSettings,
+                    onRetry = onRetry, onOpenServerSettings = onOpenServerSettings, onOpenFullSillyTavern = onOpenFullSillyTavern,
                     zone = ZoneId.of("UTC"), options = options,
                     onChatLongPress = onChatLongPress, onShowHiddenChats = onShowHiddenChats
                 )
@@ -134,6 +135,16 @@ class ChatsContentTest {
 
         composeRule.onNodeWithText(string(R.string.banner_auth_failed)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.webview_server_settings)).performClick()
+        assertEquals(true, opened)
+    }
+
+    @Test
+    fun signInBannerOpensFullSillyTavern() {
+        var opened = false
+        show(ChatsUiState.Error(PageError.SignInRequired), onOpenFullSillyTavern = { opened = true })
+
+        composeRule.onNodeWithText(string(R.string.banner_sign_in)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_open_full)).performClick()
         assertEquals(true, opened)
     }
 

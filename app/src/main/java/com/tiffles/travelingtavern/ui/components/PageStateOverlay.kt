@@ -30,6 +30,7 @@ fun PageStateOverlay(
     pageState: PageState,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     when (pageState) {
@@ -39,6 +40,7 @@ fun PageStateOverlay(
             error = pageState.error,
             onRetry = onRetry,
             onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             modifier = modifier
         )
     }
@@ -58,6 +60,7 @@ private fun ErrorOverlay(
     error: PageError,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -71,17 +74,39 @@ private fun ErrorOverlay(
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
             )
-            // Retrying or changing servers can't fix an outdated WebView; only an update can.
-            if (error != PageError.WebViewOutdated) {
-                // Retrying a refused server loads the same refused server.
-                if (error != PageError.ServerNotAllowed) {
-                    Button(onClick = onRetry) {
-                        Text(stringResource(R.string.webview_retry))
-                    }
+            ErrorActions(
+                error = error,
+                onRetry = onRetry,
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = onOpenFullSillyTavern
+            )
+        }
+    }
+}
+
+@Composable
+private fun ErrorActions(
+    error: PageError,
+    onRetry: () -> Unit,
+    onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit
+) {
+    when (error) {
+        // Retrying or changing servers can't fix an outdated WebView; only an update can.
+        PageError.WebViewOutdated -> Unit
+        // Signing in happens on the page itself, which full SillyTavern shows.
+        PageError.SignInRequired -> Button(onClick = onOpenFullSillyTavern) {
+            Text(stringResource(R.string.webview_open_full))
+        }
+        else -> {
+            // Retrying a refused server loads the same refused server.
+            if (error != PageError.ServerNotAllowed) {
+                Button(onClick = onRetry) {
+                    Text(stringResource(R.string.webview_retry))
                 }
-                TextButton(onClick = onOpenServerSettings) {
-                    Text(stringResource(R.string.webview_server_settings))
-                }
+            }
+            TextButton(onClick = onOpenServerSettings) {
+                Text(stringResource(R.string.webview_server_settings))
             }
         }
     }
@@ -94,13 +119,14 @@ private fun PageError.message(): String = when (this) {
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
     PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
+    PageError.SignInRequired -> stringResource(R.string.webview_error_sign_in)
 }
 
 @Preview(name = "Loading", showBackground = true)
 @Composable
 private fun PageStateOverlayLoadingPreview() {
     TravelingTavernTheme {
-        PageStateOverlay(pageState = PageState.Loading, onRetry = {}, onOpenServerSettings = {})
+        PageStateOverlay(pageState = PageState.Loading, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
     }
 }
 
@@ -112,7 +138,8 @@ private fun PageStateOverlayUnreachablePreview() {
         PageStateOverlay(
             pageState = PageState.Error(PageError.Unreachable),
             onRetry = {},
-            onOpenServerSettings = {}
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
         )
     }
 }
@@ -124,7 +151,8 @@ private fun PageStateOverlayAuthFailedPreview() {
         PageStateOverlay(
             pageState = PageState.Error(PageError.AuthFailed),
             onRetry = {},
-            onOpenServerSettings = {}
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
         )
     }
 }
@@ -136,7 +164,8 @@ private fun PageStateOverlayOutdatedPreview() {
         PageStateOverlay(
             pageState = PageState.Error(PageError.WebViewOutdated),
             onRetry = {},
-            onOpenServerSettings = {}
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
         )
     }
 }
@@ -148,7 +177,22 @@ private fun PageStateOverlayHttpErrorPreview() {
         PageStateOverlay(
             pageState = PageState.Error(PageError.HttpError(code = 502)),
             onRetry = {},
-            onOpenServerSettings = {}
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
+        )
+    }
+}
+
+@Preview(name = "Sign in · light", showBackground = true)
+@Preview(name = "Sign in · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PageStateOverlaySignInPreview() {
+    TravelingTavernTheme {
+        PageStateOverlay(
+            pageState = PageState.Error(PageError.SignInRequired),
+            onRetry = {},
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
         )
     }
 }

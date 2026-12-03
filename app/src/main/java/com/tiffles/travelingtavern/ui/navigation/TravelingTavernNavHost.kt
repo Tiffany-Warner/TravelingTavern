@@ -135,6 +135,7 @@ fun TravelingTavernNavHost(
                         revealed = pageChrome.revealed,
                         cleanMode = pageChrome.clean,
                         onOpenServerSettings = openServerSettings,
+                        onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
                             .padding(top = ChatChromeHeight, bottom = if (pageChrome.aboveInputBar) inputBarHeight else 0.dp)
@@ -244,6 +245,7 @@ private fun NavHostController.leaveChat() {
 }
 
 private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenServerSettings: () -> Unit) {
+    val openFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
     val openChat = { characterId: String, chatFile: String? ->
         navController.navigate(Routes.FullScreen.Chat.create(characterId, chatFile))
     }
@@ -252,7 +254,8 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             ChatsScreen(
                 onOpenChat = openChat,
                 onBrowseCharacters = { navController.navigateToTab(TopLevelTab.CHARACTERS) },
-                onOpenServerSettings = onOpenServerSettings
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = openFullSillyTavern
             )
         }
     }
@@ -262,7 +265,8 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 onOpenChat = { characterId -> openChat(characterId, null) },
                 onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
                 onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
-                onOpenServerSettings = onOpenServerSettings
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = openFullSillyTavern
             )
         }
     }
@@ -270,7 +274,8 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
         coveringComposable(Routes.Tab.LOREBOOKS_ROOT) {
             LorebooksScreen(
                 onOpenLorebook = { name -> navController.navigate(Routes.FullScreen.LorebookDetail.create(name)) },
-                onOpenServerSettings = onOpenServerSettings
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = openFullSillyTavern
             )
         }
     }
@@ -283,7 +288,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
-                onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+                onOpenFullSillyTavern = openFullSillyTavern,
                 onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )
         }
@@ -363,7 +368,8 @@ private fun NavGraphBuilder.personaDestinations(navController: NavHostController
         PersonasScreen(
             onClose = { navController.popIfTop(entry) },
             onOpenEditor = { avatarId -> navController.navigate(Routes.FullScreen.PersonaEditor.create(avatarId)) },
-            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
     coveringComposable(
@@ -392,7 +398,8 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
                     Routes.FullScreen.LorebookEntry.create(lorebook, uid ?: Routes.FullScreen.LorebookEntry.NEW_ENTRY)
                 )
             },
-            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
     coveringComposable(

@@ -76,6 +76,7 @@ fun LorebookDetailScreen(
     onBack: () -> Unit,
     onOpenEntry: (lorebook: String, uid: Int?) -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     viewModel: LorebookDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -124,7 +125,8 @@ fun LorebookDetailScreen(
         onPictureClick = { pictureSheet = PictureSheetPage.Options },
         onDeleteClick = { deleteSheetOpen = true },
         onRetry = viewModel::retry,
-        onOpenServerSettings = onOpenServerSettings
+        onOpenServerSettings = onOpenServerSettings,
+        onOpenFullSillyTavern = onOpenFullSillyTavern
     )
 
     val success = uiState as? LorebookDetailUiState.Success
@@ -229,6 +231,7 @@ fun LorebookDetailContent(
     onDeleteClick: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -255,7 +258,7 @@ fun LorebookDetailContent(
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick, onRetry, onOpenServerSettings)
+            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick, onRetry, onOpenServerSettings, onOpenFullSillyTavern)
         }
     }
 }
@@ -287,7 +290,8 @@ private fun DetailBody(
     onAddEntry: () -> Unit,
     onPictureClick: () -> Unit,
     onRetry: () -> Unit,
-    onOpenServerSettings: () -> Unit
+    onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit
 ) {
     when (uiState) {
         LorebookDetailUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -297,6 +301,7 @@ private fun DetailBody(
             error = uiState.error,
             onRetry = onRetry,
             onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             modifier = Modifier.padding(16.dp)
         )
         LorebookDetailUiState.NotFound -> MessageText(stringResource(R.string.lorebook_not_found))
@@ -471,7 +476,7 @@ private fun LorebookDetailContentPreview() {
                 isWorking = false
             ),
             onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
-            onRetry = {}, onOpenServerSettings = {}
+            onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -484,7 +489,7 @@ private fun LorebookDetailEmptyPreview() {
             name = "New lorebook",
             uiState = LorebookDetailUiState.Success("New lorebook", emptyList(), false, emptyList(), emptyList(), false),
             onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
-            onRetry = {}, onOpenServerSettings = {}
+            onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }

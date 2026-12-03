@@ -71,6 +71,7 @@ fun CharactersScreen(
     onCreateCharacter: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CharactersViewModel = hiltViewModel()
 ) {
@@ -93,6 +94,7 @@ fun CharactersScreen(
         onCreateCharacter = onCreateCharacter,
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
+        onOpenFullSillyTavern = onOpenFullSillyTavern,
         modifier = modifier,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
@@ -137,6 +139,7 @@ fun CharactersContent(
     onCreateCharacter: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
@@ -184,6 +187,7 @@ fun CharactersContent(
                 onCreateCharacter = onCreateCharacter,
                 onRetry = onRetry,
                 onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = onOpenFullSillyTavern,
                 isRefreshing = isRefreshing,
                 onRefresh = onRefresh,
                 gridState = gridState
@@ -281,6 +285,7 @@ private fun CharactersBody(
     onCreateCharacter: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     gridState: LazyGridState
@@ -293,6 +298,7 @@ private fun CharactersBody(
             error = uiState.error,
             onRetry = onRetry,
             onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             modifier = Modifier.padding(16.dp)
         )
         CharactersUiState.Empty -> EmptyState(
@@ -405,7 +411,7 @@ private fun CharactersContentSuccessPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Success(previewCharacters, query = ""), query = "",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -416,7 +422,7 @@ private fun CharactersContentNoMatchesPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Success(emptyList(), query = "zed"), query = "zed",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -427,7 +433,7 @@ private fun CharactersContentEmptyPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Empty, query = "",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -438,7 +444,7 @@ private fun CharactersContentErrorPreview() {
     TravelingTavernTheme {
         CharactersContent(
             uiState = CharactersUiState.Error(PageError.AuthFailed), query = "",
-            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}
+            onQueryChange = {}, onCharacterClick = {}, onCreateCharacter = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }

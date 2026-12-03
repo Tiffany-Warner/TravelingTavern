@@ -67,7 +67,7 @@ class CharactersContentTest {
                     onCharacterClick = onCharacterClick,
                     onCreateCharacter = onCreateCharacter,
                     onRetry = onRetry,
-                    onOpenServerSettings = {},
+                    onOpenServerSettings = {}, onOpenFullSillyTavern = {},
                     onEditCharacter = onEditCharacter,
                     options = options,
                     onCharacterLongPress = onLongPress,
