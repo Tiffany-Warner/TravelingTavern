@@ -1,10 +1,10 @@
 # Current Feature
 
-Fix: audit follow-ups (2026-12-02 audit) — branch `fix/audit-2` — **In progress**
+Fix: audit follow-ups (2026-12-02 audit) — `0.1.47`–`0.1.48` (branch `fix/audit-2`) — **Completed**
 
 ## Status
 
-**In progress (2026-12-02).** One commit per item.
+**Completed (2026-12-02):** all five items, one commit each, merged into `dev`. The reply notification decision (keep D31) was accepted by the owner.
 
 ## Goal
 
@@ -40,3 +40,7 @@ Act on the 2026-12-02 app audit (local report in `context/audits/`):
 - **SillyTavern's sign-in page:** character pictures in the app's lists still don't load with user accounts on (the pictures are fetched without the WebView's cookies; audit F12, on the 1.0.x list). Right after a server switch the tabs can show the old server's lists until the new page reports its own (audit nit, not changed here)
 
 ## History
+
+- **Audit follow-ups (`0.1.47`–`0.1.48`):** 1.0.0 test items for the reply notification reworded (no notification before Phase 8, D31 kept); the return reload skips while SillyTavern's message editor is open, only when no other page can have written the chat (lease held, protection on, extension reported); SillyTavern's own sign-in page is a page state with Open full SillyTavern instead of an endless spinner; Connect's test keeps cookies in memory, so SillyTavern's automatic sign-in of a single passwordless user no longer reads as "Can't reach the server"
+- No editor fix: letters dropped only at adb's top speed, in every field including Android's own. Remaining audit items in `project-schema.md` → 1.0.x
+- Not verified: swipe typing and the message edit on return on the Pixel 8 (both on the 1.0.0 list); the sign-in state on Chat and the persona, lorebook and API screens on a device. `versionCode` 76
