@@ -1,88 +1,201 @@
+<!-- All GIFs and screenshots: dark mode, phone size. Swap the file names for the real ones. -->
+
+<div align="center">
+
+<img src="docs/brand/travelingtavern_logo_wine.svg" alt="TravelingTavern logo" width="120">
+
 # TravelingTavern
 
-Take your SillyTavern companions with you. TravelingTavern is a native Android app for your self-hosted [SillyTavern](https://github.com/SillyTavern/SillyTavern): a clean phone interface for your chats and characters, with companion features on the way — proactive messages, reminders, voice notes, selfies, and calls.
+**Take your SillyTavern companions with you.**
 
-**SillyTavern keeps running on your own computer.** The app connects to it over your network. It never re-implements prompt building, never writes chat files, and never stores chats itself, so everything stays in sync with SillyTavern on your desktop.
+A native Android app for your self-hosted [SillyTavern](https://github.com/SillyTavern/SillyTavern): a clean phone interface for your chats, characters and lorebooks.
 
-> **Status: under construction.** Phase 1 (foundation and clean shell) is in progress. See [`context/project-schema.md`](context/project-schema.md) for the full roadmap.
+[![Latest release](https://img.shields.io/github/v/release/Tiffany-Warner/TravelingTavern?label=release)](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)
+[![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-what-you-need)
+[![SillyTavern 1.19](https://img.shields.io/badge/SillyTavern-1.19-8A2BE2)](https://github.com/SillyTavern/SillyTavern)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
-## What It Does Today
+**[📥 Download](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)** · **[🚀 Get started](#-getting-started)** · **[🐛 Report a bug](https://github.com/Tiffany-Warner/TravelingTavern/issues)**
 
-- **Chats tab** — your recent conversations, one row per chat, newest first, with avatars and message previews. Long press a chat to hide it from the list (app only) or delete it in SillyTavern
-- **Characters tab** — your character library as a portrait grid, with search
-- **Lorebooks tab** — browse, create and delete lorebooks, and edit their entries
-- **Story chat** — SillyTavern's chat as message cards over its background, without the desktop menus. Tap a message for SillyTavern's own actions (regenerate, continue, copy, edit, branch, hide, delete); a native input bar with Write for me; start a new chat or delete and restart from the ⋮ menu
-- **Personas** — a "Chatting as {name}" chip under the message box shows who you're chatting as. Tap it to switch persona (the pick sticks to that chat), create, edit and delete personas, or set the default for new chats
-- **Settings tab** — your personas, your server (change it without retyping a saved password), Overwrite protection (install, update or uninstall the TravelingTavern extension), the full SillyTavern UI for everything else (Open full SillyTavern), the app version and open-source licenses
-- **Connect screen** — enter your server address and tap Connect
+</div>
 
-Protection against old copies overwriting your changes (with the TravelingTavern extension) is done. Coming next: creating a character and connecting to a model in the app, then the first full release. After that, Vibes (pick how a chat feels, like gentle or gritty), the character creator, voice notes and selfies, and the rest of the roadmap, with proactive messages and reminders as the final phase.
+<table align="center">
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/media/chats.gif" alt="Chats tab and opening a chat" width="220"><br>
+      <b>Chat on the go</b><br>
+      Pick up a recent chat and keep talking
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/create-character.gif" alt="Creating a character" width="220"><br>
+      <b>Create a character</b><br>
+      Picture, name, description and first message, then straight into the chat
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/lorebooks.gif" alt="Searching and filtering lorebooks" width="220"><br>
+      <b>Find any lorebook</b><br>
+      Search by lorebook or character name, filter, and edit entries
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/media/api-connections.gif" alt="Connecting a model" width="220"><br>
+      <b>Connect a model</b><br>
+      Choose a source, add your key, pick a model
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/full-sillytavern.gif" alt="Opening full SillyTavern from Settings" width="220"><br>
+      <b>Full SillyTavern, one tap away</b><br>
+      Every SillyTavern menu and setting, right in the app
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/personas.gif" alt="Switching persona from the chat" width="220"><br>
+      <b>Be whoever you want</b><br>
+      Tap the persona chip to switch who you're chatting as
+    </td>
+  </tr>
+</table>
 
-## How It Works
+## 📖 Contents
+
+- [💬 Why TravelingTavern?](#-why-travelingtavern)
+- [✨ Features](#-features)
+- [🔌 How it works](#-how-it-works)
+- [🚀 Getting started](#-getting-started)
+  - [What you need](#-what-you-need)
+  - [Install](#-install)
+  - [First launch](#-first-launch)
+- [🧩 SillyTavern extensions](#-sillytavern-extensions)
+- [🐛 Bugs and ideas](#-bugs-and-ideas)
+- [🔧 For developers](#-for-developers)
+- [📄 License](#-license)
+
+## 💬 Why TravelingTavern?
+
+TravelingTavern is just my personal project. I much prefer to use my phone, and when I looked on GitHub for a mobile app for SillyTavern, I couldn't find one with all the features I really wanted. So I decided to make my own, and I figured I would share it in case someone else wanted something similar.
+
+That being said, there is only ONE tester for this app right now, and that is yours truly. I'm doing my best to hammer out the bugs, but I'm sure a few will slip past. I'm pretty new to SillyTavern and haven't even explored half of what it can do.
+
+Enough about me. Let's talk about what TravelingTavern does and what's still planned!
+
+## ✨ Features
+
+✅ in the app now · 🔜 planned, roughly in this order
+
+| | Feature | What it does |
+|:-:|---|---|
+| ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to hide a chat (app only) or delete it |
+| ✅ | **Chat** | Message cards over the chat's background. Regenerate, Continue and swipes under the latest message; tap any message to copy, edit, branch, hide or delete. Write for me, new chat, delete and restart |
+| ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create a character; long press to edit or delete one |
+| ✅ | **Personas** | Tap the "Chatting as" chip to switch persona for that chat, or create, edit and delete personas |
+| ✅ | **Lorebooks** | Search, filter, create and delete lorebooks, and edit their entries |
+| ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
+| ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
+| ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
+| ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
+| 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
+| 🔜 | **Character creator** | A guided, step-by-step creator with token estimates and Draft with AI |
+| 🔜 | **Voice notes and selfies** | Send a voice note, and get replies as voice notes or selfies |
+| 🔜 | **Real time** | Characters who know what time it is, in their time zone |
+| 🔜 | **Voice calls** | Hands-free calls with your characters |
+| 🔜 | **Avatar generation** | Pick a style, get avatar options from ComfyUI |
+| 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
+
+<p align="right"><a href="#travelingtavern">↑ Back to top</a></p>
+
+## 🔌 How it works
 
 ```
-Your phone (TravelingTavern)  ──── network (e.g. Tailscale) ────  Your computer (SillyTavern)
-  native screens + SillyTavern                                     characters, chats, prompts,
-  in a built-in web view                                           extensions, your API keys
+Your phone (TravelingTavern)  ──── your network ────  Your computer (SillyTavern)
+  native screens + SillyTavern                         characters, chats, prompts,
+  in a built-in web view                               extensions, your API keys
 ```
 
-The app shows your real SillyTavern inside it and reads data like the character list straight from the page. Your characters, chats, settings and extensions all live in SillyTavern, exactly as on desktop.
+The app shows your real SillyTavern inside it. Your characters, chats, settings and extensions all stay in SillyTavern, exactly as on your computer: the app never builds prompts, never writes chat files and never keeps its own copy of your chats. SillyTavern keeps running on your computer, so the computer has to be on whenever you use the app.
 
-## Before You Start
+You don't HAVE to use Tailscale. It's just how I choose to connect, and it's what I recommend. Any way your phone can reach your SillyTavern over a network will work: the app just needs an address (IP and port, or a domain name) and access.
 
-You need:
+## 🚀 Getting started
 
-1. **SillyTavern running on your computer.** Tested with SillyTavern 1.19.0. The computer has to be on and SillyTavern running whenever you use the app.
-2. **A way for your phone to reach SillyTavern by URL.** Any of these works — the app only needs an address:
-    - **[Tailscale](https://tailscale.com/) (recommended)** — a free private network between your devices. Works at home and away, nothing exposed to the internet. → **[Tailscale setup guide](docs/tailscale-setup.md)**
-    - **Same Wi-Fi only** — use your computer's local address (e.g. `http://192.168.1.50:8000`). Only works at home
-    - **Your own setup** (reverse proxy, tunnel, etc.) — fine if you know how, but keep SillyTavern behind a login: it holds your API keys
-3. **SillyTavern set to accept connections from your phone.** By default it only answers on the computer itself. Edit `config.yaml` in the SillyTavern folder (the [setup guide](docs/tailscale-setup.md#2-let-sillytavern-accept-connections) walks through it):
-    - `listen: true`, plus a choice: **only your Tailscale devices** can connect (more locked down), or devices on the same Wi-Fi as your computer can too (simpler)
-    - Add your phone to `whitelist` (and your computer too, if you open SillyTavern there through its Tailscale address), or turn the whitelist off and use SillyTavern's login instead
-    - **Logins:** SillyTavern's basic login (`basicAuthMode`) is entered on the app's Connect screen. With SillyTavern's user accounts (`enableUserAccounts`), the app asks you to sign in once in full SillyTavern; character pictures may not load in the app's lists with accounts yet
-4. **An Android phone running Android 12 or newer.**
+### ✅ What you need
 
-## Install
+- [ ] **SillyTavern running on your computer** (tested with 1.19.0 and 1.19.1)
+- [ ] **An Android phone** running Android 12 or newer
+- [ ] **A way for your phone to reach SillyTavern.** Any of these works:
+  - **[Tailscale](https://tailscale.com/) (recommended):** a free private network between your devices. Works at home and away, and nothing is exposed to the internet. See the **[Tailscale setup guide](docs/tailscale-setup.md)**
+  - **Same Wi-Fi only:** your computer's local address (e.g. `http://192.168.1.50:8000`). Only works at home
+  - **Your own setup** (reverse proxy, tunnel, etc.): fine if you know how, but keep SillyTavern behind a login, since it holds your API keys
+- [ ] **SillyTavern set to accept connections from your phone.** Out of the box it only answers on the computer itself. In `config.yaml` in your SillyTavern folder (the [setup guide](docs/tailscale-setup.md#2-let-sillytavern-accept-connections) walks through it):
+  - Set `listen: true`, and choose whether **only your Tailscale devices** can connect (more locked down) or devices on the same Wi-Fi can too (simpler)
+  - Add your phone to `whitelist` (and your computer too, if you open SillyTavern there through its Tailscale address), or turn the whitelist off and use SillyTavern's login instead
 
-There are no prebuilt releases yet, so build it yourself:
+### 📥 Install
 
-1. Install [Android Studio](https://developer.android.com/studio)
-2. Clone this repo with `git clone --recurse-submodules https://github.com/Tiffany-Warner/TravelingTavern.git`, then open it in Android Studio.
-   If you already cloned it without `--recurse-submodules`, run `git submodule update --init` in the repo folder.
-3. Connect your phone (USB debugging on) and press **Run**, or build an APK with `./gradlew assembleDebug` (it lands in `app/build/outputs/apk/debug/`)
+1. On your phone, download the latest `.apk` from **[Releases](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)**
+2. Open it. Android asks you to allow your browser (or file manager) to install apps: allow it, then tap **Install**
+3. To update later, install the new `.apk` over the old one. Your settings stay
 
-## First Launch
+> [!NOTE]
+> Android may warn that the app isn't from the Play Store. That's expected for an app installed from GitHub.
+
+### 📱 First launch
+
+<img src="docs/media/connect.png" alt="Connect screen" width="220" align="right">
 
 1. Open TravelingTavern. The **Connect** screen appears
 2. Enter your SillyTavern address, e.g. `http://100.64.0.2:8000` (Tailscale) or `http://192.168.1.50:8000` (home Wi-Fi). A bare `host:port` works too
-3. Tap **Connect**. If the server answers, the app saves it and opens your chats; if not, it tells you what went wrong and keeps what you typed
-4. Tap a chat to keep chatting
+3. Tap **Connect**. If the server answers, the app saves it and opens your chats. If not, it tells you what went wrong and keeps what you typed
+4. The app offers to install the [TravelingTavern Extension](#travelingtavern-extension-strongly-recommended). Tap **Install** (recommended) or **Not now**
+5. No model connected yet? Go to **Settings → API connections**
 
-**Can't connect?** Check that SillyTavern is running, the computer is awake, and (if you use Tailscale) Tailscale is connected on the phone. More in the [setup guide's troubleshooting](docs/tailscale-setup.md#troubleshooting).
+> [!TIP]
+> **Can't connect?** Check that SillyTavern is running, the computer is awake, and (if you use Tailscale) Tailscale is on on your phone. More in the [setup guide's troubleshooting](docs/tailscale-setup.md#troubleshooting).
 
-## SillyTavern Extensions
+<br clear="right">
 
-Install these in SillyTavern on your computer. The app shows your own SillyTavern, so it can only use what's installed there.
+<p align="right"><a href="#travelingtavern">↑ Back to top</a></p>
 
-### Needed for App Features
+## 🧩 SillyTavern extensions
 
-Without these the matching parts of the app are simply missing — the app isn't broken.
+Extensions live in your SillyTavern, not in the app, so the app can only use what's installed there.
 
-| Extension | Type | Needed for | When |
-|---|---|---|---|
-| TravelingTavern Extension | Extension (Extensions panel → Install extension; the app offers a one-tap install) | Protects changes made on your phone: stops a SillyTavern tab left open on your computer from saving an old copy of your settings, lorebooks, chats or characters over them. The app protects its own side without it | Strongly recommended |
-| TravelingTavern-Bridge | Server plugin | Proactive messages and reminders (generated by SillyTavern on your computer), push notifications, media, card writes | From Phase 8 (final phase); some media and card features may need it earlier |
+### TravelingTavern Extension (strongly recommended)
 
-### Recommended for the Best Experience
+SillyTavern saves whole files from whatever each open page has loaded. So a SillyTavern tab left open on your computer can save its older copy of your settings, lorebooks, chats or characters right over the changes you made on your phone.
 
-Not required by the app, but it makes phone chatting much better. Install it from SillyTavern's Extensions panel (**Install extension** → paste the link).
+The app already protects its own side. The [TravelingTavern Extension](https://github.com/Tiffany-Warner/TravelingTavern-Extension) protects your computer's side: only one page writes at a time, and any other page waits behind a **Use here** button until you switch to it. Install it once for your SillyTavern user and it covers every browser you use. The app offers to install it right after you first connect, or you can do it anytime in **Settings → Overwrite protection**, which also shows when an update is available.
+
+### Recommended
+
+Not required by the app, but it makes SillyTavern a whole lot better.
 
 | Extension | What it does | Why it helps on the phone |
 |---|---|---|
-| [Memory Books](https://github.com/aikohanasaki/SillyTavern-MemoryBooks) | Turns stretches of a chat into memory entries in a lorebook, so characters recall past events | Long companion chats keep their history without huge context. The memories live in lorebooks, which the Lorebooks tab lets you browse and edit. It works on SillyTavern's main chat, which is the app's only conversation |
+| [Memory Books](https://github.com/aikohanasaki/SillyTavern-MemoryBooks) | Turns stretches of a chat into lorebook entries, so characters remember past events | Long chats keep their history without a huge context. You can browse and edit the memories in the Lorebooks tab |
 
-## Build
+> [!IMPORTANT]
+> The app can only install its own extension. Install others in full SillyTavern: on your computer, or in the app with **Settings → Open full SillyTavern**. Open the Extensions panel, tap **Install extension** and paste the link.
+
+## 🐛 Bugs and ideas
+
+Found a bug, or have a cool feature you'd like to see? [Open an issue](https://github.com/Tiffany-Warner/TravelingTavern/issues). I'm open!
+
+## 🔧 For developers
+
+<details>
+<summary><b>Build from source, commands, stack and project docs</b></summary>
+
+### Build from source
+
+1. Install [Android Studio](https://developer.android.com/studio)
+2. Clone with submodules, then open the folder in Android Studio:
+   ```bash
+   git clone --recurse-submodules https://github.com/Tiffany-Warner/TravelingTavern.git
+   ```
+   Already cloned without them? Run `git submodule update --init` in the repo folder
+3. Connect your phone (USB debugging on) and press **Run**, or run `./gradlew assembleDebug` (the APK lands in `app/build/outputs/apk/debug/`)
+
+### Commands
 
 ```bash
 ./gradlew build                      # full project build
@@ -92,26 +205,25 @@ Not required by the app, but it makes phone chatting much better. Install it fro
 ./gradlew lint                       # run lint checks
 ```
 
-## Stack
+### Stack
 
-- Kotlin + Jetpack Compose (Material 3)
-- Hilt, Jetpack Navigation Compose
-- AndroidX WebKit (WebView + JS bridge)
-- DataStore, Room, OkHttp, Coil, Kotlin Serialization
+Kotlin + Jetpack Compose (Material 3), Hilt, Jetpack Navigation Compose, AndroidX WebKit (WebView + JS bridge), DataStore, Room, OkHttp, Coil, Kotlin Serialization. Min SDK 31 (Android 12), Target SDK 37.
 
-Min SDK 31 (Android 12), Target SDK 37.
+### Project docs
 
-## Project Docs
+- [`docs/tailscale-setup.md`](docs/tailscale-setup.md): connecting your phone to SillyTavern with Tailscale
+- [`CLAUDE.md`](CLAUDE.md): project overview and conventions
+- [`docs/coding-standards.md`](docs/coding-standards.md): architecture and style rules
+- [`docs/ui-guidelines.md`](docs/ui-guidelines.md): visual style and UI patterns
 
-- [`docs/tailscale-setup.md`](docs/tailscale-setup.md) — connecting your phone to SillyTavern with Tailscale
-- [`CLAUDE.md`](CLAUDE.md) — project overview and conventions
-- [`context/project-schema.md`](context/project-schema.md) — roadmap and phases
-- [`context/coding-standards.md`](context/coding-standards.md) — architecture and style rules
+</details>
 
-## License
+## 📄 License
 
 Copyright (C) 2026 Tiffany Warner
 
 Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), the same license as SillyTavern. See [LICENSE](LICENSE).
 
 Third-party parts keep their own licenses: the Inter font (SIL Open Font License 1.1, [`licenses/Inter-OFL.txt`](licenses/Inter-OFL.txt)), code ported from the Aegis wrapper (ISC, notice in `TavernWebChromeClient.kt`) and Material Icons (Apache 2.0).
+
+<p align="right"><a href="#travelingtavern">↑ Back to top</a></p>
