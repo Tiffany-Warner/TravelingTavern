@@ -20,7 +20,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - Accent: warm amber (one tone, plus its container variant for selected states)
 - Status colors (ok, error, warning) only for actual status — never decoration
 - No gradients, glows, particles, or colored card borders
-- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Settings, a later nice-to-have (`project-schema.md` → Later)
+- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Settings, a later nice-to-have
 
 ## Typography
 

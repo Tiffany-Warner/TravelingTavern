@@ -30,9 +30,9 @@
 - ST is source of truth for characters, chats, prompts, extensions
 - Never write ST chat/character files; never re-implement prompt assembly
 - All ST reads and actions (select character, send, generate) go through JS bridge (later: TravelingTavern-Bridge endpoints for reads)
-- `bridge.js` must work in any ST page: without `TravelingTavern` port it still hooks events and runs commands; only `post()` no-ops (final phase runs it headless on desktop, see `project-schema.md` → Built Toward the Final Phase)
+- `bridge.js` must work in any ST page: without `TravelingTavern` port it still hooks events and runs commands; only `post()` no-ops (the final phase also runs it in a headless SillyTavern page on the desktop)
 - Chats keyed by ST's avatar file + chat file name; times from `send_date`. No app chat IDs or copies
-- Anything affecting generation is saved in ST, never WebView-session-only. Exception: the deferred texting/story style (see Later), if it returns, stored per chat in app (see `project-schema.md`). Vibes (Phase 2) keep generation settings in ST (profile + preset copy); only name, icon, chips and description live on the phone
+- Anything affecting generation is saved in ST, never WebView-session-only. Exception: a deferred texting/story style, if it returns, is stored per chat in the app. Vibes (Phase 2) keep generation settings in ST (profile + preset copy); only name, icon, chips and description live on the phone
 - Code never makes generation calls to the connected model on the user's behalf: every generation starts from a user tap; no automatic retries or regenerates (user rule, 2026-11-22)
 
 ## WebView
@@ -96,7 +96,7 @@
     - Cover each state (loading/error/empty/content), taps → right callback, enabled/disabled buttons
     - Find by text/content description; `testTag` only if neither works
     - Skip layout-only composables and WebView host
-    - When they run: ai-guidelines.md → Workflow and Release
+    - When they run: before a release (`./gradlew connectedDebugAndroidTest`); `./gradlew build` runs the unit tests
 - WebView/bridge: verify manually on device vs real server; note what was checked in history entry
 
 ## Quality
