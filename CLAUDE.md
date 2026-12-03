@@ -8,9 +8,12 @@ SillyTavern is the brain. This app never re-implements prompt building, never wr
 
 Read the following at the start of every session:
 
+- @docs/coding-standards.md
+- @docs/ui-guidelines.md
+
+The owner's working notes live in `context/`, which is local only (gitignored) and missing from a fresh clone. When present, also read:
+
 - @context/ai-guidelines.md
-- @context/coding-standards.md
-- @context/ui-guidelines.md
 - @context/current-feature.md
 - @context/project-schema.md
 
@@ -61,7 +64,7 @@ Hilt modules live in `di/`.
 
 All navigation routes are defined in `ui/navigation/Routes.kt`.
 
-Injected web assets (JS bridge script, clean-theme CSS) live in `app/src/main/assets/web/`.
+Injected web assets (JS bridge script, clean-theme CSS) live in `app/src/main/assets/web/`; `session-lease.js` is copied there from the `extension/` submodule at build time (generated assets).
 
 ## Related Repos
 
