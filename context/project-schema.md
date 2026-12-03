@@ -88,7 +88,27 @@ Proactive messages and reminders come last, but every phase before them keeps to
         - Lorebook pictures (0.1.36): set a picture in the app, edit that lorebook on the desktop, and check the picture is still there on both; crop a rotated portrait camera photo (EXIF orientation) and check the cover shows the framed part the right way up; frame a character's picture, then change that character's picture to a different shape: the cover stays filled and inside the picture
         - Opening a chat during another chat's reply (0.1.38): the "still writing a reply" cover, its Stop, and the chat opening by itself when the reply ends
         - App icon (0.1.46): the themed (monochrome) icon on the home screen shows the new tavern shape. The reply notification's small icon uses the same drawable; it is seen only once Phase 8 asks for the notification permission
+        - Message edit on return (0.1.47): edit a message, press Home, come back: the editor and its text are still there
+        - Editor typing (0.1.48 check): swipe-type a long paragraph into a lorebook entry, a persona and Create a character: no lost or reordered letters
         - On the Pixel 8
+
+---
+
+## 1.0.x — Fixes after 1.0.0
+
+> Smaller items from the 2026-12-02 app audit (local report in `context/audits/`), none blocking 1.0.0. Each fix bumps the patch number (`CLAUDE.md` → Versioning). Security items are named only here; the details stay in the local report.
+
+- [ ] Slow chat open (N4): a chat that takes more than about 3 s to arrive shows "Couldn't open this chat." for a moment, then opens by itself. Wait as long as the page does before calling it failed
+- [ ] Connect's password field (N6): handle the typed password the way the API key field does
+- [ ] WebView hardening (F6)
+- [ ] Saved login and cookie handling (F7, F15)
+- [ ] What Android backup includes (F8)
+- [ ] Chat delete that times out (F9): it says "Couldn't delete the chat" and doesn't refresh, though the chat may be gone. Refresh the list and say it may have been deleted
+- [ ] One style of delete confirmation (F10): a lorebook, a lorebook entry and a message confirm in a sheet, everything else in the red dialog
+- [ ] Bridge messages dropped when the app falls behind (F11): log or recover instead of dropping silently
+- [ ] Character pictures with SillyTavern's user accounts (F12): the lists' pictures don't load on a server that uses SillyTavern's own accounts
+- [ ] Typed text when Android closes the app in the background (F13): keep the editors' and Chat's unsaved text
+- [ ] Crop screen without drag and pinch (F14): a way to move and zoom the frame with TalkBack or switch access
 
 ---
 
