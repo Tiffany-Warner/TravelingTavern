@@ -1,9 +1,9 @@
 package com.tiffles.travelingtavern.data.remote
 
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
+import com.tiffles.travelingtavern.data.webview.isSameServer
 import kotlinx.coroutines.runBlocking
 import okhttp3.Credentials
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -37,9 +37,6 @@ class BasicAuthInterceptor @Inject constructor(
             .build()
         return chain.proceed(authed)
     }
-
-    private fun HttpUrl.isSameServer(other: HttpUrl): Boolean =
-        scheme == other.scheme && host.equals(other.host, ignoreCase = true) && port == other.port
 
     private companion object {
         const val AUTHORIZATION = "Authorization"

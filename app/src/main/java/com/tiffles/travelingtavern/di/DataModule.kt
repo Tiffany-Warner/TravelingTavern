@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
 import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
+import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
 import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
@@ -46,7 +47,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/** The OkHttp client for pictures (Coil): the app's client plus the WebView's cookies for the saved server. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ImageClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -115,6 +122,18 @@ abstract class DataModule {
         fun provideOkHttpClient(authInterceptor: BasicAuthInterceptor): OkHttpClient =
             OkHttpClient.Builder()
                 .addInterceptor(authInterceptor)
+                .build()
+
+        /**
+         * Derived from the app's client (login, timeouts and connections shared). The cookie is a
+         * network interceptor so it is added per redirect hop, only for the saved server.
+         */
+        @Provides
+        @Singleton
+        @ImageClient
+        fun provideImageClient(client: OkHttpClient, cookieInterceptor: WebViewCookieInterceptor): OkHttpClient =
+            client.newBuilder()
+                .addNetworkInterceptor(cookieInterceptor)
                 .build()
     }
 }

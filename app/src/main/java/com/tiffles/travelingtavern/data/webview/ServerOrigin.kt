@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.webview
 
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -9,10 +10,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 fun isSameServer(url: String, baseUrl: String): Boolean {
     val target = url.toHttpUrlOrNull() ?: return false
     val server = baseUrl.toHttpUrlOrNull() ?: return false
-    return target.scheme == server.scheme &&
-        target.host.equals(server.host, ignoreCase = true) &&
-        target.port == server.port
+    return target.isSameServer(server)
 }
+
+/** True when this URL has the same scheme, host and port as [server]. */
+fun HttpUrl.isSameServer(server: HttpUrl): Boolean =
+    scheme == server.scheme && host.equals(server.host, ignoreCase = true) && port == server.port
 
 /**
  * True when [url] is SillyTavern's own sign-in page (`/login`, where SillyTavern sends every

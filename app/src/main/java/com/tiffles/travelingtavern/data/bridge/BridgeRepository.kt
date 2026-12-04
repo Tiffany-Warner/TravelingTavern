@@ -4,6 +4,8 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
@@ -37,7 +39,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** Every valid message, including ones handled here. One-shot events (chat changed, new message). */
     val messages: SharedFlow<BridgeMessage> = _messages.asSharedFlow()
 
-    /** Null until the page first reports them; kept across reloads until replaced. */
+    /** Null until the page first reports them; kept across reloads until replaced (dropped on the sign-in page). */
     val characters: StateFlow<List<CharacterSummary>?> = _characters.asStateFlow()
 
     /** Latest activity per chat file. Null until the page first reports it. */
@@ -77,6 +79,21 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _generating.value = false
         _openChat.value = null
         lease.onPageStarted()
+    }
+
+    /**
+     * The page's load state. On SillyTavern's sign-in page the signed-in account is gone (signed
+     * out, or about to switch accounts), so its lists are dropped: the next account starts at
+     * Loading instead of showing the last one's. Other errors and reloads keep them, so a server
+     * blip doesn't empty the tabs.
+     */
+    fun onPageState(state: PageState) {
+        if ((state as? PageState.Error)?.error != PageError.SignInRequired) return
+        _characters.value = null
+        _chatActivity.value = null
+        _lorebooks.value = null
+        _personas.value = null
+        _apiConnection.value = null
     }
 
     private fun onMessage(message: BridgeMessage) {
