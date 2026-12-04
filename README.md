@@ -1,5 +1,3 @@
-<!-- All GIFs and screenshots: dark mode, phone size. Swap the file names for the real ones. -->
-
 <div align="center">
 
 <img src="docs/brand/travelingtavern_logo_wine.svg" alt="TravelingTavern logo" width="120">
