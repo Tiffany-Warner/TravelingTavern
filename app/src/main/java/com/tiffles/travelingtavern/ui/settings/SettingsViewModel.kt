@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
@@ -36,6 +37,8 @@ data class ApiRowStatus(val connection: ApiConnection? = null)
 /**
  * The Settings list. [serverAddress]: the saved server's host and port, null when none
  * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
+ * [sillyTavernUnavailable]: the page failed to load, so the rows SillyTavern reports
+ * (Personas, API connections, Overwrite protection) say so instead of checking forever.
  */
 data class SettingsUiState(
     val defaultPersona: DefaultPersona = DefaultPersona.Checking,
@@ -43,6 +46,7 @@ data class SettingsUiState(
     val serverAddress: String? = null,
     val hasLogin: Boolean = false,
     val protection: ProtectionStatus = ProtectionStatus.Checking,
+    val sillyTavernUnavailable: Boolean = false,
     val appVersion: String = ""
 )
 
@@ -60,9 +64,10 @@ class SettingsViewModel @Inject constructor(
             serverConfig.observe(),
             personas.personas,
             lease.protectionStatus,
-            apiConnections.connection
-        ) { config, list, protection, connection ->
-            settingsUiState(config, list, protection, BuildConfig.VERSION_NAME, connection)
+            apiConnections.connection,
+            personas.pageState
+        ) { config, list, protection, connection, page ->
+            settingsUiState(config, list, protection, BuildConfig.VERSION_NAME, connection, page)
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT),
@@ -79,7 +84,8 @@ internal fun settingsUiState(
     personas: List<Persona>?,
     protection: ProtectionStatus,
     appVersion: String,
-    connection: ApiConnection? = null
+    connection: ApiConnection? = null,
+    page: PageState = PageState.Ready
 ) = SettingsUiState(
     defaultPersona = when {
         personas == null -> DefaultPersona.Checking
@@ -89,5 +95,6 @@ internal fun settingsUiState(
     serverAddress = config?.baseUrl?.substringAfter("://"),
     hasLogin = config?.username != null,
     protection = protection,
+    sillyTavernUnavailable = page is PageState.Error,
     appVersion = appVersion
 )

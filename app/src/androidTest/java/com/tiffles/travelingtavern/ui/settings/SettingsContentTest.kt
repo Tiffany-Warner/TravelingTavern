@@ -6,9 +6,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -221,6 +223,22 @@ class SettingsContentTest {
         show()
 
         composeRule.onNodeWithText(string(R.string.settings_version_value, VERSION)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun rowsSillyTavernReportsSayNotAvailableWhileThePageFailed() {
+        show(
+            SettingsUiState(
+                serverAddress = SERVER,
+                protection = known(ExtensionState.Installed),
+                sillyTavernUnavailable = true,
+                appVersion = VERSION
+            )
+        )
+
+        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(3)
+        composeRule.onNodeWithText(string(R.string.protection_on_version, "0.2.0")).assertDoesNotExist()
+        composeRule.onNodeWithText(SERVER).assertIsDisplayed()
     }
 
     private companion object {

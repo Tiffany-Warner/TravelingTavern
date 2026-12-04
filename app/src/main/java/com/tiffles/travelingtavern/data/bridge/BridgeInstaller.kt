@@ -8,6 +8,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -106,6 +107,9 @@ class BridgeInstaller @Inject constructor(
     }
 
     fun onPageStarted() = repository.onPageStarted()
+
+    /** SillyTavern started in the current page (the bridge reported `ready`). */
+    val isReady: StateFlow<Boolean> get() = repository.isReady
 
     private fun readAsset(path: String): String =
         appContext.assets.open(path).bufferedReader().use { it.readText() }

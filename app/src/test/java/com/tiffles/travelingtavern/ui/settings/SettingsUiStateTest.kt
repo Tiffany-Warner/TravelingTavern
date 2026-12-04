@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.ui.settings
 
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.session.Protection
@@ -35,8 +37,22 @@ class SettingsUiStateTest {
     private fun state(
         config: ServerConfig? = server,
         personas: List<Persona>? = emptyList(),
-        status: ProtectionStatus = protection
-    ) = settingsUiState(config, personas, status, appVersion = "0.1.26")
+        status: ProtectionStatus = protection,
+        page: PageState = PageState.Ready
+    ) = settingsUiState(config, personas, status, appVersion = "0.1.26", page = page)
+
+    @Test
+    fun `a page that failed to load makes SillyTavern's rows unavailable`() {
+        val failed = state(personas = null, status = ProtectionStatus.Checking, page = PageState.Error(PageError.AuthFailed))
+
+        assertTrue(failed.sillyTavernUnavailable)
+    }
+
+    @Test
+    fun `a loading or loaded page leaves the rows as they are`() {
+        assertFalse(state(page = PageState.Loading).sillyTavernUnavailable)
+        assertFalse(state(page = PageState.Ready).sillyTavernUnavailable)
+    }
 
     @Test
     fun `personas not reported yet are still being checked`() {

@@ -26,6 +26,12 @@ sealed interface PageError {
      */
     data object SignInRequired : PageError
 
+    /**
+     * The page loaded on the saved server, but SillyTavern didn't start in it (no `ready` from
+     * the bridge in time). Goes back to [PageState.Ready] if it starts after all.
+     */
+    data object NotStarted : PageError
+
     /** This build may not load the saved server (the `leaseTest` build allows its test install only). */
     data object ServerNotAllowed : PageError
 }

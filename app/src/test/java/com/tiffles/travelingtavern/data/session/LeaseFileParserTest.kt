@@ -24,9 +24,10 @@ class LeaseFileParserTest {
     }
 
     @Test
-    fun `404 is missing, any other failure status is unreadable`() {
+    fun `404 is missing, 401 and 403 are refused, any other failure status is unreadable`() {
         assertEquals(LeaseFileRead.Missing, LeaseFileParser.parse(404, null))
-        assertEquals(LeaseFileRead.Unreadable, LeaseFileParser.parse(403, lease()))
+        assertEquals(LeaseFileRead.Refused(401), LeaseFileParser.parse(401, null))
+        assertEquals(LeaseFileRead.Refused(403), LeaseFileParser.parse(403, lease()))
         assertEquals(LeaseFileRead.Unreadable, LeaseFileParser.parse(500, lease()))
         assertEquals(LeaseFileRead.Unreadable, LeaseFileParser.parse(200, null))
     }

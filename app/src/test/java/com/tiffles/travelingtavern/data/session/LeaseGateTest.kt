@@ -41,7 +41,16 @@ class LeaseGateTest {
         unmockkStatic(Log::class)
     }
 
-    private fun TestScope.gate() = LeaseGate(store, reader, clock = { testScheduler.currentTime })
+    /** Statuses passed to the refusal reload; [reloads] is its answer. */
+    private val refusals = mutableListOf<Int>()
+    private var reloads = true
+
+    private fun TestScope.gate() = LeaseGate(
+        store,
+        reader,
+        refusalReload = { status -> refusals += status; reloads },
+        clock = { testScheduler.currentTime }
+    )
 
     private fun state(state: String = "holder", reason: String? = null, pageId: String? = "t1.l1", epoch: Long? = 3L) =
         BridgeMessage.LeaseState(
@@ -112,6 +121,26 @@ class LeaseGateTest {
 
         assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check())
         assertEquals(ParkReason.Lost, store.parkReason())
+    }
+
+    @Test
+    fun `a refused read reloads the page instead of parking`() = runTest {
+        store.onLeaseState(state())
+        reader.result = LeaseFileRead.Refused(401)
+
+        assertEquals(LeaseCheck.Refused, gate().check())
+        assertEquals(listOf(401), refusals)
+        assertTrue(store.status.value is LeaseStatus.Holder)
+    }
+
+    @Test
+    fun `a refused read with no reload left parks as unreadable`() = runTest {
+        store.onLeaseState(state())
+        reader.result = LeaseFileRead.Refused(403)
+        reloads = false
+
+        assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check())
+        assertEquals(ParkReason.Unreadable, store.parkReason())
     }
 
     @Test

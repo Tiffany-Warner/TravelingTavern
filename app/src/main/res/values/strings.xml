@@ -31,6 +31,7 @@
     <string name="webview_server_settings">Server settings</string>
     <string name="webview_error_sign_in">SillyTavern is asking you to sign in. Sign in once in full SillyTavern.</string>
     <string name="webview_open_full">Open full SillyTavern</string>
+    <string name="webview_error_not_started">SillyTavern didn\'t start. Try again, or open full SillyTavern to see the page.</string>
     <string name="full_sillytavern_title">Full SillyTavern</string>
     <string name="full_sillytavern_back">Back</string>
     <string name="full_sillytavern_banner">Changes here save to your SillyTavern, same as on desktop</string>
@@ -43,6 +44,7 @@
     <string name="settings_personas_default">Default: %1$s</string>
     <string name="settings_personas_no_default">No default persona</string>
     <string name="settings_checking">Checking SillyTavern…</string>
+    <string name="settings_unavailable">Not available: SillyTavern isn\'t loaded</string>
     <string name="settings_server">Server</string>
     <string name="settings_no_server">No server saved</string>
     <string name="settings_server_login_saved">%1$s · Login saved</string>
@@ -67,6 +69,7 @@
     <string name="banner_unreachable">Can\'t reach your server</string>
     <string name="banner_auth_failed">Login failed</string>
     <string name="banner_sign_in">SillyTavern is asking you to sign in</string>
+    <string name="banner_not_started">SillyTavern didn\'t start</string>
 
     <string name="time_just_now">now</string>
     <string name="time_minutes">%1$dm</string>

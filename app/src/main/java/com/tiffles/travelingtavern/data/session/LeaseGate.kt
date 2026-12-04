@@ -56,7 +56,9 @@ sealed interface LeaseCheck {
  * - Parked, version mismatch, no document start: refused up front
  * - Holder: the lease file's (`holder`, `epoch`) must equal the last `leaseState`'s (`pageId`,
  *   `epoch`); a matching read at most [reuse] old is reused. Changed, missing or unreadable →
- *   parked at once ([LeaseStateStore.onPreCheckFailed]) and [LeaseCheck.RefusedPageMustCheck]
+ *   parked at once ([LeaseStateStore.onPreCheckFailed]) and [LeaseCheck.RefusedPageMustCheck].
+ *   A read the server refused (401/403) reloads the page once instead ([LoginRefusalReload]),
+ *   then parks as unreadable
  *
  * Logs carry outcomes only, never the file, the pair, cookies or URLs.
  */
@@ -64,14 +66,15 @@ sealed interface LeaseCheck {
 class LeaseGate internal constructor(
     private val store: LeaseStateStore,
     private val reader: LeaseFileReader,
+    private val refusalReload: (status: Int) -> Boolean,
     private val clock: () -> Long,
     private val firstReportTimeout: Duration = FIRST_REPORT_TIMEOUT,
     private val reuse: Duration = REUSE
 ) {
 
     @Inject
-    constructor(store: LeaseStateStore, reader: LeaseFileReader) :
-        this(store, reader, clock = { System.nanoTime() / NANOS_PER_MS })
+    constructor(store: LeaseStateStore, reader: LeaseFileReader, refusalReload: LoginRefusalReload) :
+        this(store, reader, refusalReload::onRefused, clock = { System.nanoTime() / NANOS_PER_MS })
 
     private val mutex = Mutex()
     private var lastMatch: Match? = null
@@ -164,6 +167,8 @@ class LeaseGate internal constructor(
             LeaseFileRead.Missing -> ParkReason.Lost
             LeaseFileRead.UnknownFormat -> ParkReason.UnknownFormat
             LeaseFileRead.Unreadable -> ParkReason.Unreadable
+            // The page reloads once to show the login or sign-in state; after that, as unreadable.
+            is LeaseFileRead.Refused -> if (refusalReload(read.status)) return LeaseCheck.Refused else ParkReason.Unreadable
         }
         Log.w(TAG, "Pre-check failed (${read.label()}); parked, command refused")
         lastMatch = null
@@ -180,6 +185,7 @@ class LeaseGate internal constructor(
         LeaseFileRead.Missing -> "no lease file"
         LeaseFileRead.UnknownFormat -> "unknown format"
         LeaseFileRead.Unreadable -> "unreadable"
+        is LeaseFileRead.Refused -> "refused $status"
     }
 
     internal companion object {

@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import io.mockk.coEvery
@@ -44,6 +45,9 @@ class LeaseRepositoryImplTest {
     }
 
     private val promptFlag = FakePromptFlag()
+    private val holder: WebViewHolder = mockk(relaxed = true) {
+        every { pageState } returns MutableStateFlow(PageState.Ready)
+    }
 
     @Before
     fun setUp() {
@@ -61,7 +65,7 @@ class LeaseRepositoryImplTest {
 
     private fun TestScope.repository() =
         LeaseRepositoryImpl(
-            store, client, bridge, mockk<WebViewHolder>(relaxed = true), gate, promptFlag, backgroundScope, appLeaseVersion = 1
+            store, client, bridge, holder, gate, promptFlag, backgroundScope, appLeaseVersion = 1
         )
 
     private fun leaseState(connected: Boolean) = bridge.onRawMessage(
