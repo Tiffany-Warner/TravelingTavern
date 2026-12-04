@@ -1,0 +1,75 @@
+package com.tiffles.travelingtavern.data.bridge
+
+import android.util.Log
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+/** The lists the page reported are dropped on the sign-in page and kept on other errors and reloads. */
+class BridgeRepositoryTest {
+
+    private val repository = BridgeRepository(LeaseStateStore())
+
+    @Before
+    fun reportLists() {
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } returns 0
+        listOf(
+            """{"v":1,"type":"characters","items":[{"id":"Bob.png","name":"Bob","avatarUrl":"http://192.0.2.1:8000/thumbnail?type=avatar&file=Bob.png"}]}""",
+            """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","chatFile":"Bob - 1"}]}""",
+            """{"v":1,"type":"lorebooks","items":[{"name":"Eldoria"}]}""",
+            """{"v":1,"type":"personas","items":[{"avatarId":"user-default.png"}]}""",
+            """{"v":1,"type":"apiConnection","api":"openai","connected":true}"""
+        ).forEach(repository::onRawMessage)
+        assertListsKept()
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Log::class)
+    }
+
+    @Test
+    fun `the sign-in page drops every list`() {
+        repository.onPageState(PageState.Error(PageError.SignInRequired))
+
+        assertNull(repository.characters.value)
+        assertNull(repository.chatActivity.value)
+        assertNull(repository.lorebooks.value)
+        assertNull(repository.personas.value)
+        assertNull(repository.apiConnection.value)
+    }
+
+    @Test
+    fun `other page errors keep the lists`() {
+        repository.onPageState(PageState.Error(PageError.Unreachable))
+        repository.onPageState(PageState.Error(PageError.NotStarted))
+
+        assertListsKept()
+    }
+
+    @Test
+    fun `a reload keeps the lists`() {
+        repository.onPageStarted()
+        repository.onPageState(PageState.Loading)
+        repository.onPageState(PageState.Ready)
+
+        assertListsKept()
+    }
+
+    private fun assertListsKept() {
+        assertNotNull(repository.characters.value)
+        assertNotNull(repository.chatActivity.value)
+        assertNotNull(repository.lorebooks.value)
+        assertNotNull(repository.personas.value)
+        assertNotNull(repository.apiConnection.value)
+    }
+}

@@ -109,6 +109,7 @@ class WebViewHolder @Inject constructor(
         createWebView().also {
             observeServerConfig(it)
             observeSillyTavernStart()
+            observePageState()
         }
     }
 
@@ -283,6 +284,11 @@ class WebViewHolder @Inject constructor(
         scope.launch {
             bridge.isReady.collect { ready -> if (ready) tracker.onSillyTavernStarted() }
         }
+    }
+
+    /** Lets the bridge drop the signed-in account's lists when the page reaches the sign-in page. */
+    private fun observePageState() {
+        scope.launch { pageState.collect(bridge::onPageState) }
     }
 
     /** A page that loaded but never started SillyTavern says so instead of loading forever. */

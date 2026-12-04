@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
 import com.tiffles.travelingtavern.data.session.LoginRefusalReload
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.di.ImageClient
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
@@ -19,9 +20,10 @@ import javax.inject.Inject
 @HiltAndroidApp
 class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
 
-    /** The app's one client, so avatar requests get the server's login like everything else. */
+    /** The app's client plus the WebView's cookies, so pictures get the server's login and sign-in session. */
     @Inject
-    lateinit var okHttpClient: Lazy<OkHttpClient>
+    @field:ImageClient
+    lateinit var imageClient: Lazy<OkHttpClient>
 
     @Inject
     lateinit var foregroundTracker: AppForegroundTracker
@@ -53,7 +55,7 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient.get() })) }
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient.get() })) }
             .crossfade(true)
             .build()
 }
