@@ -139,6 +139,24 @@ class ChatsContentTest {
     }
 
     @Test
+    fun notStartedBannerRetriesOrOpensFullSillyTavern() {
+        var retried = false
+        var opened = false
+        show(
+            ChatsUiState.Error(PageError.NotStarted),
+            onRetry = { retried = true },
+            onOpenFullSillyTavern = { opened = true }
+        )
+
+        composeRule.onNodeWithText(string(R.string.banner_not_started)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_server_settings)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.webview_open_full)).performClick()
+        assertEquals(true, retried)
+        assertEquals(true, opened)
+    }
+
+    @Test
     fun signInBannerOpensFullSillyTavern() {
         var opened = false
         show(ChatsUiState.Error(PageError.SignInRequired), onOpenFullSillyTavern = { opened = true })

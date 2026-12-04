@@ -51,6 +51,7 @@ class WebViewHolder @Inject constructor(
     private val contextWrapper = MutableContextWrapper(appContext)
     private val tracker = PageStateTracker()
     private val watchdog = LoadWatchdog(scope)
+    private val readyWatchdog = StartWatchdog(scope)
     private val historyReset = HistoryReset()
 
     private val _pageFinished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -59,6 +60,13 @@ class WebViewHolder @Inject constructor(
     private var serverBaseUrl: String? = null
     private var credentials: ServerCredentials? = null
     private var loadedBaseUrl: String? = null
+
+    /**
+     * Counts the loads the app starts (start, Retry, a settings change), not the page's own reloads
+     * or takeovers: lets a one-time recovery tell "already tried for this load" apart.
+     */
+    var appLoadCount = 0
+        private set
     private var pendingLoad: View.OnLayoutChangeListener? = null
 
     /** Continue without protection: loads skip the lease for the rest of this process. */
@@ -74,11 +82,13 @@ class WebViewHolder @Inject constructor(
         credentials = { credentials },
         onPageStarting = {
             bridge.onPageStarted()
+            readyWatchdog.cancel()
             startWatchdog()
         },
         onServerAnswered = { watchdog.onServerAnswered() },
         onPageLoaded = { view, url ->
             bridge.injectScripts(view)
+            serverBaseUrl?.let { if (isSameServer(url = url, baseUrl = it)) watchForStart() }
             // The finished page's own URL: view.url may already name a load that hasn't committed.
             if (historyReset.shouldClearOnFinish(url)) view.clearHistory()
             updateCanGoBack(view)
@@ -96,7 +106,10 @@ class WebViewHolder @Inject constructor(
     val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
     val webView: WebView by lazy(LazyThreadSafetyMode.NONE) {
-        createWebView().also(::observeServerConfig)
+        createWebView().also {
+            observeServerConfig(it)
+            observeSillyTavernStart()
+        }
     }
 
     /** Lends the WebView the Activity it is shown in (needed for dialogs, pickers, theming). */
@@ -228,9 +241,11 @@ class WebViewHolder @Inject constructor(
 
     private fun load(view: WebView, baseUrl: String) {
         loadedBaseUrl = baseUrl
-        tracker.onPageStarted()
+        appLoadCount++
+        readyWatchdog.cancel()
+        tracker.onLoadRequested()
         if (!bridge.isSupported) {
-            tracker.onMainFrameError(PageError.WebViewOutdated)
+            tracker.onLoadFailed(PageError.WebViewOutdated)
             return
         }
         if (!withoutLease && !bridge.isDocumentStartSupported) {
@@ -239,7 +254,7 @@ class WebViewHolder @Inject constructor(
             return
         }
         if (!serverPolicy.allows(baseUrl)) {
-            tracker.onMainFrameError(PageError.ServerNotAllowed)
+            tracker.onLoadFailed(PageError.ServerNotAllowed)
             return
         }
         view.doOnNonZeroSize {
@@ -263,13 +278,30 @@ class WebViewHolder @Inject constructor(
         lease.onDocumentStartUnsupported()
     }
 
+    /** SillyTavern starting late (after [StartWatchdog] ran out) clears its "didn't start" error. */
+    private fun observeSillyTavernStart() {
+        scope.launch {
+            bridge.isReady.collect { ready -> if (ready) tracker.onSillyTavernStarted() }
+        }
+    }
+
+    /** A page that loaded but never started SillyTavern says so instead of loading forever. */
+    private fun watchForStart() {
+        readyWatchdog.onPageFinished {
+            if (isNotStarted(pageState.value, bridgeReady = bridge.isReady.value, lease = lease.status.value)) {
+                Log.w(TAG, "SillyTavern didn't start in the loaded page")
+                tracker.onNotStarted()
+            }
+        }
+    }
+
     /** Gives up on a load the server never answers, instead of waiting ~2 min for the WebView. */
     private fun startWatchdog() {
         watchdog.onLoadStarted {
             // An HTTP or network error already ended this load; nothing to give up on.
             if (pageState.value !is PageState.Loading) return@onLoadStarted
             webView.stopLoading()
-            tracker.onMainFrameError(PageError.Unreachable)
+            tracker.onLoadFailed(PageError.Unreachable)
         }
     }
 

@@ -8,6 +8,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.tiffles.travelingtavern.data.session.LeaseLifecycle
 import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
+import com.tiffles.travelingtavern.data.session.LoginRefusalReload
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import dagger.Lazy
@@ -37,12 +38,17 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var leaseReportRecovery: LeaseReportRecovery
 
+    /** Reloads once when the server refuses the lease read (a rejected login, a lost sign-in). */
+    @Inject
+    lateinit var loginRefusalReload: LoginRefusalReload
+
     override fun onCreate() {
         super.onCreate()
         foregroundTracker.start()
         leaseLifecycle.start()
         personaSyncSwitch.start()
         leaseReportRecovery.start()
+        loginRefusalReload.start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

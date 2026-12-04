@@ -107,7 +107,7 @@ private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
     SettingsRow(
         icon = R.drawable.ic_person_outline,
         title = stringResource(R.string.settings_personas),
-        status = personaStatus(uiState.defaultPersona),
+        status = unavailableOr(uiState) { personaStatus(uiState.defaultPersona) },
         onClick = onOpenPersonas
     )
 }
@@ -119,9 +119,9 @@ private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -
     SettingsRow(
         icon = R.drawable.ic_cable,
         title = stringResource(R.string.api_title),
-        status = apiStatus(uiState.apiConnection),
+        status = unavailableOr(uiState) { apiStatus(uiState.apiConnection) },
         onClick = onOpenApiConnections,
-        statusIcon = apiIcon(uiState.apiConnection)
+        statusIcon = apiIcon(uiState.apiConnection).takeUnless { uiState.sillyTavernUnavailable }
     )
     SettingsRow(
         icon = R.drawable.ic_dns,
@@ -138,9 +138,9 @@ private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> U
     SettingsRow(
         icon = R.drawable.ic_shield,
         title = stringResource(R.string.protection_title),
-        status = protectionRowStatus(uiState.protection),
+        status = unavailableOr(uiState) { protectionRowStatus(uiState.protection) },
         onClick = onOpenProtection,
-        statusIcon = protectionIcon(uiState.protection)
+        statusIcon = protectionIcon(uiState.protection).takeUnless { uiState.sillyTavernUnavailable }
     )
     SettingsRow(
         icon = R.drawable.ic_tune,
@@ -149,6 +149,11 @@ private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> U
         onClick = onOpenFullSillyTavern
     )
 }
+
+/** "Not available: SillyTavern isn't loaded" while the page failed to load, else the row's own [status]. */
+@Composable
+private fun unavailableOr(uiState: SettingsUiState, status: @Composable () -> String): String =
+    if (uiState.sillyTavernUnavailable) stringResource(R.string.settings_unavailable) else status()
 
 /** "Connected · {model}" / "Not checked · {model}" / "Not connected"; "Checking SillyTavern…" until it reports. */
 @Composable
@@ -224,8 +229,23 @@ private fun SettingsContentOffAndProblemPreview() {
     )
 }
 
+/** The page failed to load: the rows SillyTavern reports say so, with no status icons. */
+@Preview(showBackground = true)
 @Composable
-private fun SettingsPreview(apiConnection: ApiRowStatus, protection: ProtectionStatus) {
+private fun SettingsContentUnavailablePreview() {
+    SettingsPreview(
+        apiConnection = ApiRowStatus(previewConnection()),
+        protection = ProtectionStatus.Checking,
+        sillyTavernUnavailable = true
+    )
+}
+
+@Composable
+private fun SettingsPreview(
+    apiConnection: ApiRowStatus,
+    protection: ProtectionStatus,
+    sillyTavernUnavailable: Boolean = false
+) {
     TravelingTavernTheme {
         SettingsContent(
             uiState = SettingsUiState(
@@ -234,6 +254,7 @@ private fun SettingsPreview(apiConnection: ApiRowStatus, protection: ProtectionS
                 serverAddress = "192.0.2.1:8000",
                 hasLogin = true,
                 protection = protection,
+                sillyTavernUnavailable = sillyTavernUnavailable,
                 appVersion = "0.1.28"
             ),
             onOpenPersonas = {},

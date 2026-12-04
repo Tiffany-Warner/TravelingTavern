@@ -14,6 +14,7 @@ import com.tiffles.travelingtavern.data.session.toProtectionStatus
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
@@ -24,9 +25,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,7 +61,13 @@ class LeaseRepositoryImpl internal constructor(
         @ApplicationScope scope: CoroutineScope
     ) : this(store, client, bridge, holder, gate, promptFlag, scope, BuildConfig.LEASE_VERSION)
 
-    override val status: StateFlow<LeaseStatus> = store.status
+    /** The store's status, without a parked scrim while the page itself failed (see [shownLeaseStatus]). */
+    override val status: StateFlow<LeaseStatus> =
+        combine(store.status, holder.pageState, ::shownLeaseStatus).stateIn(
+            scope = scope,
+            started = SharingStarted.Eagerly,
+            initialValue = shownLeaseStatus(store.status.value, holder.pageState.value)
+        )
 
     override val unprotected: StateFlow<Boolean> = store.unprotected
 
@@ -158,4 +167,18 @@ class LeaseRepositoryImpl internal constructor(
         /** The page answers within its own 10 s wait; the rest is slack for a busy page. */
         val CONNECT_ANSWER = 12.seconds
     }
+}
+
+/**
+ * While the main page is in an error state (a rejected login, an unreachable server, SillyTavern's
+ * sign-in page) SillyTavern isn't running in it, so there is nothing for the lease to protect:
+ * the lease script in that error page can only report its file as unreadable. No parked or
+ * restart scrim then, so the screens' own error banner and overlay show with their actions.
+ * Commands are still refused (the bridge isn't ready, and [LeaseStateStore] keeps the real state
+ * for the pre-check). Protection off and no document start are kept: they aren't about this load.
+ */
+internal fun shownLeaseStatus(status: LeaseStatus, page: PageState): LeaseStatus = when {
+    page !is PageState.Error -> status
+    status is LeaseStatus.Parked || status is LeaseStatus.VersionMismatch -> LeaseStatus.NotReported
+    else -> status
 }

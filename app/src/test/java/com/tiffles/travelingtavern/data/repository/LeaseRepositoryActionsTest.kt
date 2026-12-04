@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.coEvery
@@ -37,7 +38,9 @@ class LeaseRepositoryActionsTest {
     private val store = LeaseStateStore(appLeaseVersion = 1)
     private val bridge = BridgeRepository(store)
     private val client: BridgeClient = mockk(relaxed = true)
-    private val holder: WebViewHolder = mockk(relaxed = true)
+    private val holder: WebViewHolder = mockk(relaxed = true) {
+        every { pageState } returns MutableStateFlow(PageState.Ready)
+    }
     private val gate: LeaseGate = mockk {
         every { waiting } returns MutableStateFlow(false)
         every { stillLoading } returns MutableSharedFlow()

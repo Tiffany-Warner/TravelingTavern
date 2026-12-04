@@ -68,8 +68,9 @@ fun SillyTavernWebView(
 
     Box(modifier = sized) {
         AttachedWebView(viewModel = viewModel, revealed = revealed)
-        val signInShown = !cleanMode && uiState.pageState == PageState.Error(PageError.SignInRequired)
-        if (revealed && !signInShown) {
+        // In full SillyTavern the sign-in page, or a page SillyTavern didn't start in, shows as it is.
+        val pageShown = !cleanMode && uiState.pageState in PAGE_SHOWN_IN_FULL
+        if (revealed && !pageShown) {
             PageStateOverlay(
                 pageState = uiState.pageState,
                 onRetry = viewModel::retry,
@@ -194,3 +195,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private fun View.removeFromParent() {
     (parent as? ViewGroup)?.removeView(this)
 }
+
+/** Page states full SillyTavern shows uncovered: the user may act on the page itself there. */
+private val PAGE_SHOWN_IN_FULL = setOf(
+    PageState.Error(PageError.SignInRequired),
+    PageState.Error(PageError.NotStarted)
+)

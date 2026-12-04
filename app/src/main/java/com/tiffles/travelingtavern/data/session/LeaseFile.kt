@@ -21,6 +21,12 @@ sealed interface LeaseFileRead {
     /** A lease in a format this app doesn't know: its bundled lease is outdated (an unknown `format`). */
     data object UnknownFormat : LeaseFileRead
 
+    /**
+     * `401` or `403`: the server refused the request's login (a rejected basic-auth login, or a
+     * lost SillyTavern sign-in session with user accounts on), not a missing or damaged file.
+     */
+    data class Refused(val status: Int) : LeaseFileRead
+
     /** Any other status, a network error, or a body that isn't a valid lease. Never "missing" or "free". */
     data object Unreadable : LeaseFileRead
 }
@@ -40,6 +46,7 @@ object LeaseFileParser {
 
     fun parse(statusCode: Int, body: String?): LeaseFileRead = when {
         statusCode == HTTP_NOT_FOUND -> LeaseFileRead.Missing
+        statusCode == HTTP_UNAUTHORIZED || statusCode == HTTP_FORBIDDEN -> LeaseFileRead.Refused(statusCode)
         statusCode !in HTTP_OK_RANGE || body == null -> LeaseFileRead.Unreadable
         else -> parseBody(body)
     }
@@ -81,5 +88,7 @@ object LeaseFileParser {
 
     private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991.0
     private const val HTTP_NOT_FOUND = 404
+    private const val HTTP_UNAUTHORIZED = 401
+    private const val HTTP_FORBIDDEN = 403
     private val HTTP_OK_RANGE = 200..299
 }
