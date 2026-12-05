@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -18,8 +19,10 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -27,6 +30,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -43,6 +47,8 @@ class LeaseLifecycleTest {
     private val client: BridgeClient = mockk(relaxed = true)
     private val backoffs = mutableListOf<Duration>()
     private val replyService = FakeReplyService()
+    private val reader = FakeReader()
+    private val returnCheck = ReturnCheck()
 
     /** What happened, in order: `stop` (the interrupt's Stop), `upload`, `serviceStopped`. */
     private val events = mutableListOf<String>()
@@ -71,13 +77,17 @@ class LeaseLifecycleTest {
         uploader = uploader,
         client = client,
         replyService = replyService,
+        reader = reader,
+        returnCheck = returnCheck,
         scope = backgroundScope,
         now = { Instant.parse("2026-11-21T10:00:00.123456Z") },
         backoff = { (100 + backoffs.size * 50).milliseconds.also { backoffs += it } },
         returnWait = 5_500.milliseconds,
         interruptWait = 3.seconds,
         timeoutStop = 8_500.milliseconds,
-        backgroundReplyDeadline = 45.seconds
+        backgroundReplyDeadline = 45.seconds,
+        serverWait = 10.seconds,
+        serverRetry = 1.seconds
     ).also { it.start(); runCurrent() }
 
     private fun report(state: String = "holder", reason: String? = null, epoch: Long? = 4L, busy: Boolean = false) =
@@ -129,6 +139,18 @@ class LeaseLifecycleTest {
     private fun TestScope.toForeground() {
         foreground.value = true
         runCurrent()
+    }
+
+    /** The lease file as the return check and the pre-check read it: [results] in turn, then [after]. */
+    private class FakeReader : LeaseFileReader {
+        val results = ArrayDeque<LeaseFileRead>()
+        var after: LeaseFileRead = LeaseFileRead.Found(holder = "t1.l1", epoch = 4L)
+        var reads = 0
+
+        override suspend fun read(origin: String): LeaseFileRead {
+            reads++
+            return results.removeFirstOrNull() ?: after
+        }
     }
 
     private inner class FakeUploader : ReleaseUploader {
@@ -314,6 +336,217 @@ class LeaseLifecycleTest {
         runCurrent()
 
         coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `on return the lease is read again while unreadable, then onForeground`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        reader.results += listOf(LeaseFileRead.Unreadable, LeaseFileRead.Unreadable)
+        val before = reader.reads
+
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(1_999)
+
+        assertEquals(2, reader.reads - before)
+        coVerify(exactly = 0) { client.onForeground() }
+
+        advanceTimeBy(2)
+        runCurrent()
+
+        assertEquals(3, reader.reads - before)
+        coVerify(exactly = 1) { client.onForeground() }
+        assertTrue(store.status.value is LeaseStatus.Holder)
+        coVerifyOrder {
+            client.onForeground()
+            client.setAppState(true)
+        }
+    }
+
+    @Test
+    fun `a lease still unreadable after 10 s goes on to onForeground`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        reader.after = LeaseFileRead.Unreadable
+
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(9_999)
+        coVerify(exactly = 0) { client.onForeground() }
+
+        advanceTimeBy(2)
+        runCurrent()
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `a readable lease on return goes on at once`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        val before = reader.reads
+
+        foreground.value = true
+        runCurrent()
+
+        assertEquals(1, reader.reads - before)
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `another pair, missing, refused or unknown format is not read again`() = runTest {
+        lifecycle()
+        report()
+        val answers = listOf(
+            LeaseFileRead.Found(holder = "t9.l9", epoch = 7L),
+            LeaseFileRead.Missing,
+            LeaseFileRead.Refused(403),
+            LeaseFileRead.UnknownFormat
+        )
+        for (read in answers) {
+            goBackground()
+            reader.after = read
+            val before = reader.reads
+
+            foreground.value = true
+            runCurrent()
+
+            assertEquals(1, reader.reads - before)
+        }
+        coVerify(exactly = 4) { client.onForeground() }
+    }
+
+    @Test
+    fun `with protection off the return doesn't read`() = runTest {
+        lifecycle()
+        report(state = "off", epoch = null)
+        goBackground()
+
+        foreground.value = true
+        runCurrent()
+
+        assertEquals(0, reader.reads)
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `the return check starts only after a release in flight, then onForeground`() = runTest {
+        lifecycle()
+        report()
+        val upload = CompletableDeferred<Boolean>()
+        uploader.gate = upload
+        goBackground()
+
+        foreground.value = true
+        runCurrent()
+        assertEquals(0, reader.reads)
+        coVerify(exactly = 0) { client.onForeground() }
+
+        upload.complete(true)
+        runCurrent()
+
+        assertEquals(1, reader.reads)
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `back in the background during the check, that return doesn't call onForeground`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        reader.after = LeaseFileRead.Unreadable
+
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(3_000)
+        foreground.value = false
+        runCurrent()
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        coVerify(exactly = 0) { client.onForeground() }
+        coVerify(exactly = 1) { client.setAppState(true) } // the first start's only
+
+        // The next return runs its own check and onForeground, after the queued setAppState(false).
+        reader.after = LeaseFileRead.Found(holder = "t1.l1", epoch = 4L)
+        foreground.value = true
+        runCurrent()
+
+        coVerify(exactly = 1) { client.onForeground() }
+        coVerifyOrder {
+            client.setAppState(false)
+            client.onForeground()
+            client.setAppState(true)
+        }
+    }
+
+    @Test
+    fun `without a lease report the return doesn't read`() = runTest {
+        lifecycle()
+        goBackground()
+
+        foreground.value = true
+        runCurrent()
+
+        assertEquals(0, reader.reads)
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `an app command sent at the moment of a return with no network doesn't park before the check ends`() = runTest {
+        val gate = LeaseGate(store, reader, refusalReload = { false }, clock = { currentTime })
+        lifecycle()
+        report()
+        goBackground()
+        reader.results += listOf(LeaseFileRead.Unreadable, LeaseFileRead.Unreadable)
+        val statuses = mutableListOf<LeaseStatus>()
+        backgroundScope.launch { store.status.collect { statuses += it } }
+        runCurrent()
+
+        // Stands in for CharacterRepositoryImpl.onAppReturned(), which runs at the same moment.
+        var answer: LeaseCheck? = null
+        backgroundScope.launch {
+            assertTrue(returnCheck.await(30.seconds))
+            answer = gate.check(CommandOrigin.App)
+        }
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(1_999)
+
+        assertEquals(null, answer)
+        assertFalse(statuses.any { it is LeaseStatus.Parked })
+
+        advanceTimeBy(2)
+        runCurrent()
+
+        assertEquals(LeaseCheck.Allowed, answer)
+        assertFalse(statuses.any { it is LeaseStatus.Parked })
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `app commands are held from the background until the return check ends`() = runTest {
+        lifecycle()
+        report()
+        foreground.value = true
+        runCurrent()
+        assertTrue(returnCheck.await(1.seconds))
+
+        foreground.value = false
+        runCurrent()
+        assertFalse(returnCheck.await(1.seconds))
+
+        reader.results += LeaseFileRead.Unreadable
+        foreground.value = true
+        runCurrent()
+        assertFalse(returnCheck.await(500.milliseconds))
+
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(returnCheck.await(1.seconds))
     }
 
     @Test
