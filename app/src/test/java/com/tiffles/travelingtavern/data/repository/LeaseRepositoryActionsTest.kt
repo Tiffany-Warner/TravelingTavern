@@ -71,13 +71,14 @@ class LeaseRepositoryActionsTest {
     )
 
     @Test
-    fun `Refresh taken by the page doesn't reload a second time`() = runTest {
+    fun `Refresh taken by the page doesn't reload a second time and gets the load's time limit`() = runTest {
         parked("error")
         coEvery { client.leaseAction("refresh") } returns true
 
         repository().refresh()
 
         verify(exactly = 0) { holder.reload() }
+        verify(exactly = 1) { holder.onReloadRequested() }
         assertTrue(store.isTakeoverReload)
     }
 
@@ -91,6 +92,7 @@ class LeaseRepositoryActionsTest {
         repository.refresh()
 
         verify(exactly = 2) { holder.reload() }
+        verify(exactly = 0) { holder.onReloadRequested() }
     }
 
     @Test
@@ -115,6 +117,20 @@ class LeaseRepositoryActionsTest {
 
         coVerify { client.leaseAction("turnOffProtection") }
         coVerify { client.leaseAction("turnProtectionOn") }
+        verify(exactly = 0) { holder.reload() }
+        verify(exactly = 0) { holder.onReloadRequested() }
+    }
+
+    @Test
+    fun `Turn off protection and Turn protection back on taken by the page get the load's time limit`() = runTest {
+        parked("error")
+        coEvery { client.leaseAction(any()) } returns true
+        val repository = repository()
+
+        repository.turnOffProtection()
+        repository.turnProtectionOn()
+
+        verify(exactly = 2) { holder.onReloadRequested() }
         verify(exactly = 0) { holder.reload() }
     }
 }

@@ -46,11 +46,14 @@ class ProtectionContentTest {
     private fun known(extension: ExtensionState, version: String? = "0.2.0", untested: Boolean = false, stVersion: String? = "1.19.1") =
         ProtectionStatus.Known(Protection(extension, extensionVersion = version, untestedServer = untested, stVersion = stVersion))
 
-    private fun show(status: ProtectionStatus, dialog: ExtensionDialog? = null) {
+    private fun show(status: ProtectionStatus, dialog: ExtensionDialog? = null) =
+        show(ProtectionUiState(status = status, actions = protectionActions(status), dialog = dialog))
+
+    private fun show(uiState: ProtectionUiState) {
         composeRule.setContent {
             TravelingTavernTheme {
                 ProtectionContent(
-                    uiState = ProtectionUiState(status = status, actions = protectionActions(status), dialog = dialog),
+                    uiState = uiState,
                     onBack = { back++ },
                     onInstall = { installs++ },
                     onUpdate = { updates++ },
@@ -67,6 +70,17 @@ class ProtectionContentTest {
     private fun assertNoActions() {
         listOf(R.string.protection_install, R.string.protection_update, R.string.protection_get_app_update, R.string.protection_uninstall)
             .forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
+    }
+
+    @Test
+    fun sillyTavernNotLoaded_saysSoWithNoButtons() {
+        val status = known(ExtensionState.UpdateAvailable)
+        show(ProtectionUiState(status = status, actions = ProtectionActions(primary = null, uninstall = false), sillyTavernUnavailable = true))
+
+        composeRule.onNodeWithText(string(R.string.settings_unavailable)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.protection_checking)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.protection_update_available)).assertDoesNotExist()
+        assertNoActions()
     }
 
     @Test

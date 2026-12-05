@@ -19,6 +19,8 @@ import com.tiffles.travelingtavern.data.settings.ServerCredentials
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +74,13 @@ class WebViewHolder @Inject constructor(
     /** Continue without protection: loads skip the lease for the rest of this process. */
     private var withoutLease = false
 
+    /**
+     * A reload the app didn't start through [load] was asked for (the app's [reload], the page's own
+     * lease reloads) and its page hasn't started yet. Until it starts the page state stays what it
+     * was, so [startWatchdog] needs this to know the reload is still pending.
+     */
+    private var reloadPending = false
+
     private val chromeClient = TavernWebChromeClient(
         serverBaseUrl = { serverBaseUrl },
         isTakeoverReload = { lease.isTakeoverReload }
@@ -81,6 +90,7 @@ class WebViewHolder @Inject constructor(
         serverBaseUrl = { serverBaseUrl },
         credentials = { credentials },
         onPageStarting = {
+            reloadPending = false
             bridge.onPageStarted()
             readyWatchdog.cancel()
             startWatchdog()
@@ -90,7 +100,9 @@ class WebViewHolder @Inject constructor(
             bridge.injectScripts(view)
             serverBaseUrl?.let { if (isSameServer(url = url, baseUrl = it)) watchForStart() }
             // The finished page's own URL: view.url may already name a load that hasn't committed.
-            if (historyReset.shouldClearOnFinish(url)) view.clearHistory()
+            if (historyReset.shouldClearOnFinish(url) || isFirstPageAfterSignIn(url, previousUrl(view), serverBaseUrl)) {
+                view.clearHistory()
+            }
             updateCanGoBack(view)
             logHistory(view)
             _pageFinished.tryEmit(Unit)
@@ -110,6 +122,7 @@ class WebViewHolder @Inject constructor(
             observeServerConfig(it)
             observeSillyTavernStart()
             observePageState()
+            observeReloadPending()
         }
     }
 
@@ -132,6 +145,19 @@ class WebViewHolder @Inject constructor(
     /** Reloads the page, e.g. to finish a takeover (`reloadPending`). */
     fun reload() {
         webView.reload()
+        onReloadRequested()
+    }
+
+    /**
+     * The page is reloading without [load] (the app's [reload], or the page's own lease reload): the
+     * same 15 s limit as a load, so a server that never answers ends on the page error instead of
+     * the scrim staying up. Each request starts the full limit again; [restart] false (the page's
+     * `reloadPending` report, which follows a request) only arms it when nothing is waiting yet.
+     */
+    fun onReloadRequested(restart: Boolean = true) {
+        if (reloadPending && !restart) return
+        reloadPending = true
+        startWatchdog()
     }
 
     /**
@@ -139,7 +165,10 @@ class WebViewHolder @Inject constructor(
      * extension files, then reloads. Only the cache: never cookies (the SillyTavern session) or web
      * storage (`sessionStorage` holds the lease's tab id, `localStorage` SillyTavern's own data).
      */
-    override fun clearCacheAndReload() = webView.clearCacheOnlyAndReload()
+    override fun clearCacheAndReload() {
+        webView.clearCacheOnlyAndReload()
+        onReloadRequested()
+    }
 
     /**
      * No document-start support and the user chose to continue anyway: loads SillyTavern
@@ -244,6 +273,9 @@ class WebViewHolder @Inject constructor(
         loadedBaseUrl = baseUrl
         appLoadCount++
         readyWatchdog.cancel()
+        // A reload's limit must not end this load before it is even sent (it may wait for a size).
+        watchdog.cancel()
+        reloadPending = false
         tracker.onLoadRequested()
         if (!bridge.isSupported) {
             tracker.onLoadFailed(PageError.WebViewOutdated)
@@ -291,6 +323,19 @@ class WebViewHolder @Inject constructor(
         scope.launch { pageState.collect(bridge::onPageState) }
     }
 
+    /**
+     * The page asked for a reload that hasn't happened 2.5 s later (`reloadPending`): Use here, Take
+     * over anyway and a return reload only after their claim, so this is where those reloads get the
+     * time limit.
+     */
+    private fun observeReloadPending() {
+        scope.launch {
+            lease.status.collect { status ->
+                if ((status as? LeaseStatus.Parked)?.reason == ParkReason.ReloadPending) onReloadRequested(restart = false)
+            }
+        }
+    }
+
     /** A page that loaded but never started SillyTavern says so instead of loading forever. */
     private fun watchForStart() {
         readyWatchdog.onPageFinished {
@@ -301,11 +346,17 @@ class WebViewHolder @Inject constructor(
         }
     }
 
-    /** Gives up on a load the server never answers, instead of waiting ~2 min for the WebView. */
+    /**
+     * Gives up on a load the server never answers, instead of waiting ~2 min (or, on a server that
+     * accepts the connection and never answers, for good) for the WebView. Only the page state
+     * changes: a page error already hides the lease scrim, and the next page start resets the lease.
+     */
     private fun startWatchdog() {
         watchdog.onLoadStarted {
-            // An HTTP or network error already ended this load; nothing to give up on.
-            if (pageState.value !is PageState.Loading) return@onLoadStarted
+            val giveUp = shouldGiveUp(pageState.value, reloadPending = reloadPending, progress = webView.progress)
+            reloadPending = false
+            if (!giveUp) return@onLoadStarted
+            Log.w(TAG, "Page load gave up: no answer from the server")
             webView.stopLoading()
             tracker.onLoadFailed(PageError.Unreachable)
         }

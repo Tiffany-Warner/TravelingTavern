@@ -124,21 +124,34 @@ class LeaseRepositoryImpl internal constructor(
     override suspend fun refresh() {
         withContext(Dispatchers.Main) { store.onParkedReloadRequested() }
         val answer = client.leaseAction(REFRESH)
-        if (answer != true) {
-            // Not offered (e.g. a holder page behind the app's own pre-check scrim), an older page, or no answer.
-            Log.i(TAG, "Refresh not taken by the page (${answer ?: "no answer"}): reloading")
-            withContext(Dispatchers.Main) { holder.reload() }
+        withContext(Dispatchers.Main) {
+            if (answer == true) {
+                holder.onReloadRequested()
+            } else {
+                // Not offered (e.g. a holder page behind the app's own pre-check scrim), an older page, or no answer.
+                Log.i(TAG, "Refresh not taken by the page (${answer ?: "no answer"}): reloading")
+                holder.reload()
+            }
         }
     }
 
     override suspend fun turnOffProtection() {
         withContext(Dispatchers.Main) { store.onParkedReloadRequested() }
-        if (client.leaseAction(TURN_OFF_PROTECTION) != true) Log.w(TAG, "Turn off protection not taken by the page")
+        onPageAction(client.leaseAction(TURN_OFF_PROTECTION), "Turn off protection")
     }
 
     override suspend fun turnProtectionOn() {
         // No reload fallback: the off flag survives a plain reload, so only the page can turn it on.
-        if (client.leaseAction(TURN_PROTECTION_ON) != true) Log.w(TAG, "Turn protection on not taken by the page")
+        onPageAction(client.leaseAction(TURN_PROTECTION_ON), "Turn protection on")
+    }
+
+    /** A lease action the page answered `true` reloads the page: it gets the load's time limit. */
+    private suspend fun onPageAction(answer: Boolean?, action: String) {
+        if (answer == true) {
+            withContext(Dispatchers.Main) { holder.onReloadRequested() }
+        } else {
+            Log.w(TAG, "$action not taken by the page")
+        }
     }
 
     override suspend fun continueWithoutProtection() = withContext(Dispatchers.Main) { holder.continueWithoutLease() }
@@ -149,6 +162,8 @@ class LeaseRepositoryImpl internal constructor(
 
     override val protectionStatus: Flow<ProtectionStatus> =
         combine(protection, store.status, store.unprotected, ::toProtectionStatus).distinctUntilChanged()
+
+    override val pageState: Flow<PageState> = holder.pageState
 
     override val extensionPromptDue: Flow<Boolean> =
         combine(protection, store.status, store.unprotected, promptFlag.shown, ::isExtensionPromptDue)

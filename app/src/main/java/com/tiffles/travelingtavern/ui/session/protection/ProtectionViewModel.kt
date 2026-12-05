@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.session.protection
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
@@ -27,12 +28,14 @@ data class ProtectionActions(val primary: PrimaryAction?, val uninstall: Boolean
 
 /**
  * The Overwrite protection page. [dialog]: the install / update / uninstall flow, null
- * while none runs or while the parked scrim covers the app.
+ * while none runs or while the parked scrim covers the app. [sillyTavernUnavailable]: the page
+ * failed to load, so protection can't be checked and nothing can be installed (as the Settings row).
  */
 data class ProtectionUiState(
     val status: ProtectionStatus = ProtectionStatus.Checking,
     val actions: ProtectionActions = ProtectionActions(primary = null, uninstall = false),
-    val dialog: ExtensionDialog? = null
+    val dialog: ExtensionDialog? = null,
+    val sillyTavernUnavailable: Boolean = false
 )
 
 /** The Overwrite protection page: status, explanation, and Install, Update or Uninstall. */
@@ -48,7 +51,7 @@ class ProtectionViewModel @Inject constructor(
         ExtensionActions(viewModelScope, { installExtension() }, { updateExtension() }, { uninstallExtension() })
 
     val uiState: StateFlow<ProtectionUiState> =
-        combine(lease.protectionStatus, actions.dialog, lease.status, ::protectionUiState)
+        combine(lease.protectionStatus, actions.dialog, lease.status, lease.pageState, ::protectionUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ProtectionUiState())
 
     fun install() = actions.askInstall()
@@ -68,12 +71,20 @@ class ProtectionViewModel @Inject constructor(
     }
 }
 
-internal fun protectionUiState(status: ProtectionStatus, dialog: ExtensionDialog?, leaseStatus: LeaseStatus) =
-    ProtectionUiState(
+internal fun protectionUiState(
+    status: ProtectionStatus,
+    dialog: ExtensionDialog?,
+    leaseStatus: LeaseStatus,
+    page: PageState = PageState.Ready
+): ProtectionUiState {
+    val unavailable = page is PageState.Error
+    return ProtectionUiState(
         status = status,
-        actions = protectionActions(status),
-        dialog = if (leaseStatus.toScrimState() != null) null else dialog
+        actions = if (unavailable) ProtectionActions(primary = null, uninstall = false) else protectionActions(status),
+        dialog = if (leaseStatus.toScrimState() != null) null else dialog,
+        sillyTavernUnavailable = unavailable
     )
+}
 
 /** Install when missing, Update or Get the update when versions differ; Uninstall whenever it's installed. */
 internal fun protectionActions(status: ProtectionStatus): ProtectionActions {

@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
@@ -69,6 +70,9 @@ interface LeaseRepository {
 
     /** The Overwrite protection status: off on this phone, checking, or [protection] once known. */
     val protectionStatus: Flow<ProtectionStatus>
+
+    /** The page's load state: under an error SillyTavern isn't running, so protection can't be checked. */
+    val pageState: Flow<PageState>
 
     /** The one-time "Keep your devices from overwriting each other" dialog should show now. */
     val extensionPromptDue: Flow<Boolean>
