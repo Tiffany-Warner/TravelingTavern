@@ -31,6 +31,33 @@ class BackHistoryTest {
         assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/", serverBaseUrl = null))
     }
 
+    @Test
+    fun `back is refused to SillyTavern's sign-in page`() {
+        assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/login", serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/login/", serverBaseUrl = server))
+        assertFalse(canGoBackWithin(previousUrl = "http://192.0.2.1:8000/login?next=x", serverBaseUrl = server))
+    }
+
+    // -- isFirstPageAfterSignIn
+
+    @Test
+    fun `SillyTavern finishing right after its sign-in page clears the history`() {
+        assertTrue(isFirstPageAfterSignIn("http://192.0.2.1:8000/", "http://192.0.2.1:8000/login", server))
+    }
+
+    @Test
+    fun `other finishes don't count as the first page after a sign-in`() {
+        // No sign-in page before it, or none at all
+        assertFalse(isFirstPageAfterSignIn("http://192.0.2.1:8000/", "http://192.0.2.1:8000/", server))
+        assertFalse(isFirstPageAfterSignIn("http://192.0.2.1:8000/", null, server))
+        // The sign-in page itself, again (a wrong password, a sign-out)
+        assertFalse(isFirstPageAfterSignIn("http://192.0.2.1:8000/login", "http://192.0.2.1:8000/login", server))
+        assertFalse(isFirstPageAfterSignIn("http://192.0.2.1:8000/login", "http://192.0.2.1:8000/", server))
+        // Another server, or no saved server
+        assertFalse(isFirstPageAfterSignIn("http://192.0.2.2:8000/", "http://192.0.2.1:8000/login", server))
+        assertFalse(isFirstPageAfterSignIn("http://192.0.2.1:8000/", "http://192.0.2.1:8000/login", null))
+    }
+
     // -- HistoryReset
 
     @Test

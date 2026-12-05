@@ -108,7 +108,7 @@ fun ProtectionContent(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ProtectionStatusSection(uiState.status)
+            ProtectionStatusSection(uiState.status, sillyTavernUnavailable = uiState.sillyTavernUnavailable)
             Text(stringResource(R.string.protection_explanation_lease), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.protection_explanation_extension), style = MaterialTheme.typography.bodyMedium)
         }

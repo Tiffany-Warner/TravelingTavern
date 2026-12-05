@@ -21,15 +21,21 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * The protection page's status: one state in `titleLarge`, then the extension's
  * version when it reported one, why an update is needed, and the untested-SillyTavern line.
+ * [sillyTavernUnavailable]: the page failed to load; "Not available: SillyTavern isn't loaded" alone.
  */
 @Composable
-fun ProtectionStatusSection(status: ProtectionStatus, modifier: Modifier = Modifier) {
+fun ProtectionStatusSection(
+    status: ProtectionStatus,
+    modifier: Modifier = Modifier,
+    sillyTavernUnavailable: Boolean = false
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = statusText(status),
+            text = if (sillyTavernUnavailable) stringResource(R.string.settings_unavailable) else statusText(status),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() }
         )
+        if (sillyTavernUnavailable) return@Column
         val protection = (status as? ProtectionStatus.Known)?.protection ?: return@Column
         protection.extensionVersion?.let { SecondaryText(stringResource(R.string.protection_extension_version, it)) }
         detailText(protection.extension)?.let { SecondaryText(it) }
@@ -85,6 +91,12 @@ private fun InstalledUntestedPreview() {
             )
         }
     }
+}
+
+@Preview(name = "SillyTavern isn't loaded", showBackground = true)
+@Composable
+private fun UnavailablePreview() {
+    TravelingTavernTheme { Surface { ProtectionStatusSection(ProtectionStatus.Checking, sillyTavernUnavailable = true) } }
 }
 
 @Preview(name = "Off until restart", showBackground = true)

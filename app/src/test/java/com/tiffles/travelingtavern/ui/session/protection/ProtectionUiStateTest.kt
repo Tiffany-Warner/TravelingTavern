@@ -1,12 +1,16 @@
 package com.tiffles.travelingtavern.ui.session.protection
 
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The protection page's actions per status, and its dialog under the scrim. */
@@ -31,6 +35,26 @@ class ProtectionUiStateTest {
         )
 
         cases.forEach { (status, actions) -> assertEquals(status.toString(), actions, protectionActions(status)) }
+    }
+
+    @Test
+    fun `under a page error SillyTavern isn't loaded and there are no actions`() {
+        listOf(PageError.Unreachable, PageError.SignInRequired, PageError.NotStarted).forEach { error ->
+            val state = protectionUiState(known(ExtensionState.UpdateAvailable), null, holder, PageState.Error(error))
+
+            assertTrue(error.toString(), state.sillyTavernUnavailable)
+            assertEquals(ProtectionActions(primary = null, uninstall = false), state.actions)
+        }
+    }
+
+    @Test
+    fun `a loading or ready page shows the status as usual`() {
+        listOf(PageState.Loading, PageState.Ready).forEach { page ->
+            val state = protectionUiState(known(ExtensionState.UpdateAvailable), null, holder, page)
+
+            assertFalse(page.toString(), state.sillyTavernUnavailable)
+            assertEquals(ProtectionActions(primary = PrimaryAction.Update, uninstall = true), state.actions)
+        }
     }
 
     @Test
