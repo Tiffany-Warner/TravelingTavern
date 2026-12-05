@@ -37,7 +37,15 @@ import kotlin.random.Random
  * emits): no further release attempt starts; an attempt still in flight is waited for, bounded
  * by [returnWait], before `__ttLease.onForeground()`. Otherwise the page could confirm its
  * pair before the marker lands, and a marker landing afterwards would make a foreground holder
- * look released, so another device could claim without a click. Then `setAppState(true)`.
+ * look released, so another device could claim without a click. Then the return check: right
+ * after the phone wakes, the network can take a second or two to come back, and a lease read in
+ * that gap parks the page as unreadable with nothing to retry it. So the lease is read from Kotlin
+ * first, again once every [serverRetry] while it is unreadable, for about [serverWait] (a read
+ * in flight can add up to its own timeout); any
+ * other answer, or the bound running out, goes on (a server that is really down still parks,
+ * with every way out). App-started commands sent on the return wait for this check
+ * ([ReturnCheck]), so their own pre-check doesn't read in the gap either. Then `onForeground()`,
+ * then `setAppState(true)`.
  *
  * **Reply in the background**: when a holder's reply starts (`busy` turns `true`) with the
  * app in the foreground, the reply service starts (Android 14+, [ReplyServiceController]); it
@@ -61,13 +69,17 @@ class LeaseLifecycle internal constructor(
     private val uploader: ReleaseUploader,
     private val client: BridgeClient,
     private val replyService: ReplyServiceController,
+    private val reader: LeaseFileReader,
+    private val returnCheck: ReturnCheck,
     private val scope: CoroutineScope,
     private val now: () -> Instant = Instant::now,
     private val backoff: () -> Duration = { releaseBackoff() },
     private val returnWait: Duration = RELEASE_ATTEMPT_BUDGET + RETURN_WAIT_MARGIN,
     private val interruptWait: Duration = INTERRUPT_WAIT,
     private val timeoutStop: Duration = TIMEOUT_STOP,
-    private val backgroundReplyDeadline: Duration = BACKGROUND_REPLY_DEADLINE
+    private val backgroundReplyDeadline: Duration = BACKGROUND_REPLY_DEADLINE,
+    private val serverWait: Duration = SERVER_WAIT,
+    private val serverRetry: Duration = SERVER_RETRY
 ) {
 
     @Inject
@@ -77,8 +89,10 @@ class LeaseLifecycle internal constructor(
         uploader: ReleaseUploader,
         client: BridgeClient,
         replyService: ReplyServiceController,
+        reader: LeaseFileReader,
+        returnCheck: ReturnCheck,
         @ApplicationScope scope: CoroutineScope
-    ) : this(foreground.isForeground, store, uploader, client, replyService, scope)
+    ) : this(foreground.isForeground, store, uploader, client, replyService, reader, returnCheck, scope)
 
     private var started = false
     private var release: Job? = null
@@ -98,6 +112,7 @@ class LeaseLifecycle internal constructor(
                     !foreground -> {
                         if (started) {
                             hasBeenInBackground = true
+                            returnCheck.close()
                             onBackground()
                         }
                         sendAppState(false)
@@ -293,7 +308,10 @@ class LeaseLifecycle internal constructor(
         Log.w(TAG, "Release not written after $MAX_ATTEMPTS attempts; the other device falls back to Use here")
     }
 
-    /** Waits (bounded) for a release in flight, then `onForeground()`, then `setAppState(true)`. */
+    /**
+     * Waits (bounded) for a release in flight, then for the server (the return check), then
+     * `onForeground()`, then `setAppState(true)`.
+     */
     private fun onReturn() {
         returned = true
         releaseWhenReplyEnds = false
@@ -306,18 +324,41 @@ class LeaseLifecycle internal constructor(
         val pending = release
         release = null
         val previous = appState
+        val check = returnCheck.close()
         appState = scope.launch {
-            if (pending != null && pending.isActive) {
-                val finished = withTimeoutOrNull(returnWait) { pending.join() } != null
-                if (!finished) {
-                    pending.cancel()
-                    Log.w(TAG, "Release still in flight after $returnWait; checking the lease anyway")
+            try {
+                if (pending != null && pending.isActive) {
+                    val finished = withTimeoutOrNull(returnWait) { pending.join() } != null
+                    if (!finished) {
+                        pending.cancel()
+                        Log.w(TAG, "Release still in flight after $returnWait; checking the lease anyway")
+                    }
                 }
+                awaitServer()
+            } finally {
+                returnCheck.open(check)
             }
+            // Back in the background during the check: that background's release stands, and the
+            // next return checks again.
+            if (!returnCheck.isLatest(check)) return@launch
             client.onForeground()
             previous?.join()
             client.setAppState(true)
         }
+    }
+
+    /**
+     * The return check: reads the lease while it is unreadable (no network yet), once every
+     * [serverRetry], for about [serverWait] (a read in flight can add up to its own timeout).
+     * Nothing to read without a lease in the page (no report yet, unprotected, protection off).
+     */
+    private suspend fun awaitServer() {
+        val origin = store.lastState.value?.origin ?: return
+        if (store.status.value == LeaseStatus.Unprotected || store.status.value == LeaseStatus.Off) return
+        val answered = withTimeoutOrNull(serverWait) {
+            while (reader.read(origin) == LeaseFileRead.Unreadable) delay(serverRetry)
+        } != null
+        if (!answered) Log.i(TAG, "Lease still unreadable after $serverWait on return; going on")
     }
 
     /** One `setAppState` at a time, in order (each waits for the lease pre-check). */
@@ -334,6 +375,10 @@ class LeaseLifecycle internal constructor(
         const val HOLDER = "holder"
         const val MAX_ATTEMPTS = 3
         val RETURN_WAIT_MARGIN = 500.milliseconds
+
+        /** How long a return waits for the lease to be readable again after the phone wakes. */
+        val SERVER_WAIT = 10.seconds
+        val SERVER_RETRY = 1.seconds
 
         /**
          * The interrupt's one bound, shared by the wait for `busy: false` and the wait for the

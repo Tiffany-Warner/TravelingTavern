@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.session.CommandOrigin
+import com.tiffles.travelingtavern.data.session.ReturnCheck
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
@@ -53,6 +54,7 @@ class CharacterRepositoryImpl @Inject constructor(
     foreground: AppForegroundTracker,
     private val pictures: PictureEncoder,
     private val hiddenChats: HiddenChatsRepository,
+    private val returnCheck: ReturnCheck,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -340,7 +342,9 @@ class CharacterRepositoryImpl @Inject constructor(
         if (before == 1) scope.launch { client.requestRecentChats(CommandOrigin.App) }
     }
 
+    /** Waits for the return's lease check first, so these commands' pre-check doesn't read before the network is back. */
     private suspend fun onAppReturned() {
+        if (!returnCheck.await(RETURN_CHECK_LIMIT)) Log.w(TAG, "Return check still running after $RETURN_CHECK_LIMIT; refreshing anyway")
         client.requestRecentChats(CommandOrigin.App)
         if (visibleChats.get() > 0) client.reloadChat() else chatStale = true
     }
@@ -358,6 +362,12 @@ class CharacterRepositoryImpl @Inject constructor(
     internal companion object {
         private const val TAG = "CharacterRepository"
         private val REFRESH_TIMEOUT = 5.seconds
+
+        /**
+         * A safety bound on the wait for the return check, which is bounded itself: a release in
+         * flight (about 5.5 s), the server wait (10 s) and one last lease read (5 s).
+         */
+        private val RETURN_CHECK_LIMIT = 30.seconds
         val OPEN_CHAT_TIMEOUT = 3.seconds
 
         /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */

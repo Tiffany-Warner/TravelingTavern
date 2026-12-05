@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.data.session.ReturnCheck
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
@@ -58,6 +59,7 @@ class CharacterRepositoryImplTest {
     private val hiddenChats = FakeHiddenChatsRepository()
     private val client: BridgeClient = mockk(relaxed = true)
     private val foreground = AppForegroundTracker()
+    private val returnCheck = ReturnCheck()
     private val owner: LifecycleOwner = mockk(relaxed = true)
 
     /** Content URI → data URL; a missing URI can't be read. Records the shape asked for. */
@@ -99,6 +101,7 @@ class CharacterRepositoryImplTest {
         foreground = foreground,
         pictures = pictures,
         hiddenChats = hiddenChats,
+        returnCheck = returnCheck,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -301,6 +304,39 @@ class CharacterRepositoryImplTest {
 
         coVerify(exactly = 1) { client.reloadChat() }
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+    }
+
+    @Test
+    fun `the return's app-started commands wait for the return check`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        repository.setChatVisible(true)
+        val check = returnCheck.close()
+
+        goToBackgroundAndBack()
+        advanceTimeBy(5_000)
+
+        coVerify(exactly = 0) { client.requestRecentChats(any()) }
+        coVerify(exactly = 0) { client.reloadChat() }
+
+        returnCheck.open(check)
+        runCurrent()
+
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+        coVerify(exactly = 1) { client.reloadChat() }
+    }
+
+    @Test
+    fun `a user's refresh doesn't wait for the return check`() = runTest {
+        val repository = repository()
+        coEvery { client.requestRecentChats(any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"recentChats","items":[]}""")
+            true
+        }
+        returnCheck.close()
+
+        repository.refresh()
+
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.User) }
     }
 
     @Test
