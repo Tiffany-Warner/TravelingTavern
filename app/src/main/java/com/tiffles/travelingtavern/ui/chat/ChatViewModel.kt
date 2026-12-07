@@ -331,7 +331,8 @@ class ChatViewModel @Inject constructor(
      * or shows another character or none. Once per change: a change while an open is running is
      * checked when that open ends (a reload can drop the open's request). A failed open waits for
      * Retry or for the page to report a chat, this character's included. An open waiting for
-     * another chat's reply is tried again once no reply is generating.
+     * another chat's reply (another character's, or another chat of this one) is tried again once
+     * no reply is generating.
      */
     private fun guardCharacter() {
         if (!onScreen) return
@@ -342,7 +343,7 @@ class ChatViewModel @Inject constructor(
         val page = pageChat
         val upToDate = when (openStatus.value) {
             OpenStatus.Failed -> page == null
-            OpenStatus.Waiting -> generating.value && page?.characterId != characterId
+            OpenStatus.Waiting -> generating.value && !showsFollowedChat(page)
             OpenStatus.Opening, OpenStatus.Open -> page?.characterId == characterId
         }
         if (!upToDate) reopen()
@@ -363,10 +364,18 @@ class ChatViewModel @Inject constructor(
         job.start()
     }
 
+    /** [page] shows this character and, when this screen follows a chat file, that file. */
+    private fun showsFollowedChat(page: OpenChat?): Boolean {
+        val file = followedChatFile
+        return page?.characterId == characterId && (file == null || page.chatFile == file)
+    }
+
     /**
      * Opens this screen's chat and reveals the page only once it shows this character: an open
      * SillyTavern didn't confirm (it ignores a switch while a reply generates) must never leave
      * this screen's title over another character's chat, where Send or Restart chat would act.
+     * While a reply generates in another chat of this character, the page waits too (opening a
+     * chat then would lose that reply), so the screen covers that chat the same way.
      */
     private suspend fun openFollowedChat() {
         openStatus.value = OpenStatus.Opening
@@ -378,8 +387,9 @@ class ChatViewModel @Inject constructor(
             .onFailure { error ->
                 openStatus.value = when {
                     error !is ChatNotOpenedException -> OpenStatus.Failed
-                    pageChat?.characterId == characterId -> OpenStatus.Open
+                    showsFollowedChat(pageChat) -> OpenStatus.Open
                     generating.value -> OpenStatus.Waiting
+                    pageChat?.characterId == characterId -> OpenStatus.Open
                     else -> OpenStatus.Failed
                 }
             }
