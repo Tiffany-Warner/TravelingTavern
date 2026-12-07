@@ -1168,7 +1168,8 @@
      * first: after one delete SillyTavern is left in its "temporary chat" state, where the next
      * deleteCharacter would wait on a confirm popup in the hidden page. Answers `characterResult`
      * tagged [requestId]: ok only when SillyTavern returned true and its re-read list no longer has
-     * [id]; `notFound` (not in the page's list), `busy` (a reply generating), else `failed`.
+     * [id]; `notFound` (not in the page's list), `busy` (a reply generating or not yet saved:
+     * closing the chat then would lose it), else `failed`.
      */
     function deleteCharacter(requestId, id) {
         function answer(ok, error) {
@@ -1184,7 +1185,7 @@
             answer(false, 'notFound');
             return;
         }
-        if (generating) {
+        if (generating || replySavePending()) {
             answer(false, 'busy');
             return;
         }
@@ -1347,6 +1348,19 @@
     let generating = false;
     let generationType = null;
     let afterGeneration = [];
+    /**
+     * How long after a streamed reply ends a chat switch, re-read or new chat waits at most for
+     * SillyTavern to save that reply, then goes ahead anyway (reported as an error).
+     */
+    const REPLY_SAVE_WAIT_MS = 3000;
+    /** performance.now() when the stop button last hid; -Infinity until a reply ends in this page. */
+    let replyEndedAt = -Infinity;
+    /** The reply end already reported as not saved in time. */
+    let replySaveReportedFor = null;
+    /** True from a reply's end until the actions queued for it ran (after its save or the wait). */
+    let replySettling = false;
+    /** script.js's module once loaded, so its live exports can be read synchronously. */
+    let scriptExports = null;
     let selectionAtPointerDown = false;
     let scrollScheduled = false;
 
@@ -1409,14 +1423,49 @@
         generating = running;
         if (!running) {
             generationType = null;
-            runAfterGeneration();
+            replyEndedAt = performance.now();
+            settleAfterReply();
         }
         post('generationState', { running: running });
         refreshChatDecorations();
     }
 
+    /**
+     * True while the streamed reply that ended last (stop button hidden) isn't saved yet, for at
+     * most REPLY_SAVE_WAIT_MS after its end. SillyTavern clears is_send_press and hides the stop
+     * button before that reply's listeners and save run, so a switch, re-read or new chat in that
+     * gap replaces the chat and the reply is never written. A stream that failed saves nothing.
+     * Past the limit it reports once and answers false, so nothing waits for good.
+     */
+    function replySavePending() {
+        const processor = scriptExports ? scriptExports[S.streamingProcessor] : null;
+        if (generating || !processor || processor[S.streamingFailed]) return false;
+        if (performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS) return true;
+        if (replySaveReportedFor !== replyEndedAt) {
+            replySaveReportedFor = replyEndedAt;
+            postError('Reply not saved within ' + REPLY_SAVE_WAIT_MS + ' ms of its end; going ahead');
+        }
+        return false;
+    }
+
+    /** Runs the actions queued for the end of the reply once it's saved ([replySavePending]). */
+    function settleAfterReply() {
+        // A new reply started meanwhile: its end runs the queue.
+        if (generating) {
+            replySettling = false;
+            return;
+        }
+        if (replySavePending()) {
+            replySettling = true;
+            setTimeout(settleAfterReply, SWITCH_POLL_MS);
+            return;
+        }
+        replySettling = false;
+        runAfterGeneration();
+    }
+
     function whenNotGenerating(fn) {
-        if (generating) afterGeneration.push(fn);
+        if (generating || replySettling) afterGeneration.push(fn);
         else fn();
     }
 
@@ -1764,7 +1813,10 @@
 
     /** SillyTavern's script.js module (exports that aren't on getContext()), by absolute URL. */
     function scriptModule() {
-        return import(new URL(S.scriptModulePath, location.href).href);
+        return import(new URL(S.scriptModulePath, location.href).href).then(function (module) {
+            scriptExports = module;
+            return module;
+        });
     }
 
     /**
@@ -1872,15 +1924,16 @@
 
     /**
      * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
-     * it silently ignores a switch otherwise), false if select [serial] was superseded or
-     * [finished] (timed out) first.
+     * it silently ignores a switch otherwise) and the reply that just ended is saved (a switch
+     * before its save loses it), false if select [serial] was superseded or [finished] (timed out)
+     * first.
      */
     function whenSwitchAllowed(serial, finished) {
         return scriptModule().then(function (script) {
             return new Promise(function (resolve) {
                 (function check() {
                     if (serial !== selectSerial || finished()) resolve(false);
-                    else if (!switching && !script[S.isChatSaving] && !script[S.isSendPress]) resolve(true);
+                    else if (!switching && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending()) resolve(true);
                     else setTimeout(check, SWITCH_POLL_MS);
                 })();
             });
@@ -1915,10 +1968,13 @@
             function onChatChanged() {
                 if (currentCharacterId(context()) === id) finish(null);
             }
+            function onTimeout() {
+                // Waiting for the save of a reply that just ended: the switch gets its own time after it.
+                if (replySavePending()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                else finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
+            }
             events.on(changed, onChatChanged);
-            timer = setTimeout(function () {
-                finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
-            }, SELECT_WAIT_MS);
+            timer = setTimeout(onTimeout, SELECT_WAIT_MS);
             whenSwitchAllowed(serial, function () { return done; })
                 .then(function (allowed) {
                     // Timed out meanwhile: already rejected, and never switches late.
@@ -1954,6 +2010,41 @@
         return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
     }
 
+    /**
+     * Opens [chatFile], another chat of the open character, once SillyTavern can replace the open
+     * chat without losing anything: no reply running and the last one saved ([whenSwitchAllowed];
+     * opening it earlier clears the chat under the reply). Rejects if that takes longer than
+     * SELECT_WAIT_MS (re-armed while a reply's save is pending) or select [serial] is replaced
+     * (`superseded`), and never opens late: Chat covers the page meanwhile and opens again when
+     * the reply ends.
+     */
+    function openOtherChat(ctx, chatFile, serial) {
+        return new Promise(function (resolve, reject) {
+            let done = false;
+            let timer = null;
+            function onTimeout() {
+                if (replySavePending()) {
+                    timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                    return;
+                }
+                done = true;
+                reject(new Error('Chat not opened within ' + SELECT_WAIT_MS + ' ms'));
+            }
+            timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+            whenSwitchAllowed(serial, function () { return done; })
+                .then(function (allowed) {
+                    if (done) return null;
+                    done = true;
+                    clearTimeout(timer);
+                    if (!allowed) throw Object.assign(new Error('Replaced by a newer select'), { superseded: true });
+                    switching = true;
+                    return Promise.resolve(ctx[S.context.openCharacterChat](chatFile))
+                        .finally(function () { switching = false; });
+                })
+                .then(resolve, reject);
+        });
+    }
+
     function waitUntilNotGenerating() {
         return new Promise(function (resolve) { whenNotGenerating(resolve); });
     }
@@ -1975,9 +2066,10 @@
         } else {
             selectSerial++; // an older switch still waiting must not move the page away now
         }
+        const serial = selectSerial;
         const ctx = context();
         if (chatFile && currentChatFile(ctx) !== chatFile && await chatFileExists(ctx, id, chatFile)) {
-            await ctx[S.context.openCharacterChat](chatFile);
+            await openOtherChat(ctx, chatFile, serial);
             loaded = true;
         }
         if (reload && !loaded) {
@@ -2155,6 +2247,8 @@
         updateBackgroundGeometry();
         rememberOpenChat(ctx);
         generating = isStopShown();
+        // Loaded now, so the end of the first reply can already read its save state.
+        scriptModule().catch(function (e) { postError('script.js not loaded: ' + e); });
         refreshChatDecorations();
     }
 
@@ -2404,14 +2498,15 @@
          * Start new chat ([deleteCurrent] false) or Restart chat (true), answered with `chatResult`.
          * Refused with `noChat` when no character's chat is open: SillyTavern's doNewChat() then
          * returns without doing anything; with `stale` when the page shows another character than
-         * [expectedId], so Restart chat can't delete that character's chat.
+         * [expectedId], so Restart chat can't delete that character's chat. `busy` while a reply
+         * generates or isn't saved yet: SillyTavern's doNewChat() clears the chat without saving it.
          */
         newChat: function (requestId, deleteCurrent, expectedId) {
             if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
                 return;
             }
-            if (generating) {
+            if (generating || replySavePending()) {
                 postChatResult(requestId, false, 'busy');
                 return;
             }

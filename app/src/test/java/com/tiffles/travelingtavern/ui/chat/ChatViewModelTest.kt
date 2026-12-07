@@ -216,6 +216,70 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `an open of another chat of this character while its reply generates covers the page, and opens once the reply ends`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - A")
+        chat.generating.value = true
+        repository.openUnconfirmed = true
+        createViewModel(chatFile = "Tide Pods - B")
+        collectState()
+        viewModel.onScreenVisible(true)
+
+        assertEquals(ChatUiState.WaitingForReply(character("Tide Pods")), viewModel.uiState.value)
+        assertEquals(1, repository.openedChats.size)
+
+        repository.openUnconfirmed = false
+        chat.generating.value = false
+
+        assertEquals(listOf<String?>("Tide Pods - B", "Tide Pods - B"), repository.requestedChatFiles)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `while waiting on another chat of this character, the page reaching this chat reopens`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - A")
+        chat.generating.value = true
+        repository.openUnconfirmed = true
+        createViewModel(chatFile = "Tide Pods - B")
+        collectState()
+        viewModel.onScreenVisible(true)
+        repository.openUnconfirmed = false
+
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - B")
+
+        assertEquals(2, repository.openedChats.size)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `while waiting on another chat of this character, the page moving to a third chat of it keeps the cover`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - A")
+        chat.generating.value = true
+        repository.openUnconfirmed = true
+        createViewModel(chatFile = "Tide Pods - B")
+        collectState()
+        viewModel.onScreenVisible(true)
+
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - C")
+
+        assertEquals(1, repository.openedChats.size)
+        assertEquals(ChatUiState.WaitingForReply(character("Tide Pods")), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an unconfirmed open of another chat of this character with no reply generating shows the page's chat`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - A")
+        repository.openUnconfirmed = true
+        createViewModel(chatFile = "Tide Pods - B")
+        collectState()
+
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
     fun `an unconfirmed open shows the chat when the page already shows this character`() = runTest {
         repository.characters.value = listOf(character("Tide Pods"))
         chat.pageChat.value = ownChat

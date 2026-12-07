@@ -156,6 +156,15 @@
         isChatSaving: 'isChatSaving',
         isSendPress: 'is_send_press',
         /**
+         * script.js live export: the streamed reply's processor. A streamed reply (or its partial
+         * text after Stop) clears is_send_press and hides the stop button first, then awaits
+         * MESSAGE_RECEIVED and CHARACTER_MESSAGE_RENDERED, then saves; this is set to null only after
+         * that save. Verified in 1.19.1's script.js (Generate, StreamingProcessor.onFinishStreaming).
+         */
+        streamingProcessor: 'streamingProcessor',
+        /** The processor's flag for a stream that failed: nothing is saved and the processor stays set. */
+        streamingFailed: 'isStopped',
+        /**
          * (characterId = index in characters, as a string; fileName without `.jsonl`). Deletes
          * the file and repoints the character's current chat, but leaves the open page alone;
          * returns nothing either way (success = CHAT_DELETED). Verified in 1.19.0's script.js.
