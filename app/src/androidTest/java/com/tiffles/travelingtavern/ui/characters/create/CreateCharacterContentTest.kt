@@ -223,8 +223,9 @@ class CreateCharacterContentTest {
     fun editTypingReportsTheForm() {
         show(editing())
 
-        composeRule.onNodeWithText("Guards the glade.").performTextInput("Old ")
-        assertEquals("Old Guards the glade.", lastForm?.description)
+        composeRule.onNodeWithText("Guards the glade.").performTextInput(" Still does.")
+        composeRule.waitForIdle()
+        assertEquals("Guards the glade. Still does.", lastForm?.description)
     }
 
     @Test
