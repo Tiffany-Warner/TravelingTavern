@@ -1295,10 +1295,41 @@
         });
         // APP_READY re-fires for late listeners, so this also covers an injection after load.
         events.on(eventName(ctx, S.events.ready), function () {
+            stopWatchingSetup();
             post('ready');
             sendLists();
             sendApiConnection();
         });
+    }
+
+    // ---- First-run setup: SillyTavern's welcome popup holds its start until it's answered.
+
+    let setupObserver = null;
+    let setupReported = false;
+
+    /**
+     * Until SillyTavern is ready, posts `setupNeeded` once when its welcome popup is open: it waits
+     * for the user's name before it finishes starting, and only full SillyTavern shows it. The
+     * popup is left alone; the name is the user's to give.
+     */
+    function watchForSetup() {
+        if (setupReported || setupObserver || typeof MutationObserver !== 'function' || !document.body) return;
+        if (reportSetupIfShown()) return;
+        setupObserver = new MutationObserver(reportSetupIfShown);
+        setupObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    }
+
+    function reportSetupIfShown() {
+        if (setupReported || !document.querySelector(S.dom.welcomePopup)) return false;
+        setupReported = true;
+        stopWatchingSetup();
+        post('setupNeeded');
+        return true;
+    }
+
+    function stopWatchingSetup() {
+        if (setupObserver) setupObserver.disconnect();
+        setupObserver = null;
     }
 
     function waitForSillyTavern(startedAt) {
@@ -3184,5 +3215,6 @@
     }));
 
     // Runs in any SillyTavern page: without the app's port, post() simply does nothing.
+    watchForSetup();
     waitForSillyTavern(Date.now());
 })();

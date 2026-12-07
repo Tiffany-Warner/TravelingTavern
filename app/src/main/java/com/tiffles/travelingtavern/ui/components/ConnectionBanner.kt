@@ -86,6 +86,11 @@ private fun BannerAction(
             TextButton(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
             TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.webview_open_full)) }
         }
+        // Its welcome popup shows only in full SillyTavern; answering it there starts SillyTavern for the app too.
+        // No Retry: a reload shows the same popup.
+        PageError.SetupNeeded -> TextButton(onClick = onOpenFullSillyTavern) {
+            Text(stringResource(R.string.webview_open_full))
+        }
         // Only a WebView update from the Play Store helps; nothing in the app can.
         PageError.WebViewOutdated -> Unit
     }
@@ -100,6 +105,7 @@ private fun PageError.bannerText(): String = when (this) {
     PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
     PageError.SignInRequired -> stringResource(R.string.banner_sign_in)
     PageError.NotStarted -> stringResource(R.string.banner_not_started)
+    PageError.SetupNeeded -> stringResource(R.string.setup_needed)
 }
 
 @Preview(name = "Unreachable · light", showBackground = true)
@@ -130,6 +136,15 @@ private fun ConnectionBannerSignInPreview() {
             onOpenServerSettings = {},
             onOpenFullSillyTavern = {}
         )
+    }
+}
+
+@Preview(name = "Setup needed · light", showBackground = true)
+@Preview(name = "Setup needed · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ConnectionBannerSetupNeededPreview() {
+    TravelingTavernTheme {
+        ConnectionBanner(error = PageError.SetupNeeded, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
     }
 }
 

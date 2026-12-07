@@ -32,6 +32,12 @@ sealed interface PageError {
      */
     data object NotStarted : PageError
 
+    /**
+     * SillyTavern's welcome popup (it asks for the user's name on a first run) holds its start; only
+     * full SillyTavern shows it. Goes back to [PageState.Ready] once SillyTavern starts.
+     */
+    data object SetupNeeded : PageError
+
     /** This build may not load the saved server (the `leaseTest` build allows its test install only). */
     data object ServerNotAllowed : PageError
 }

@@ -45,6 +45,27 @@ class PageStateOverlayTest {
     }
 
     @Test
+    fun setupNeededOffersOnlyFullSillyTavern() {
+        var opened = false
+        composeRule.setContent {
+            TravelingTavernTheme {
+                PageStateOverlay(
+                    pageState = PageState.Error(PageError.SetupNeeded),
+                    onRetry = {},
+                    onOpenServerSettings = {},
+                    onOpenFullSillyTavern = { opened = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.setup_needed)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_server_settings)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_open_full)).performClick()
+        assertEquals(true, opened)
+    }
+
+    @Test
     fun notStartedOffersRetryAndFullSillyTavern() {
         var retried = false
         var opened = false

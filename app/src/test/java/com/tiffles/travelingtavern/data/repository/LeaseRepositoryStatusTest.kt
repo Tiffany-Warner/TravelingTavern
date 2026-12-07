@@ -99,7 +99,15 @@ class LeaseRepositoryStatusTest {
     }
 
     @Test
-    fun `every page error hides parked and restart scrims`() {
+    fun `a parked page waiting on SillyTavern's welcome popup keeps its scrim`() {
+        val page = PageState.Error(PageError.SetupNeeded)
+        val parked = LeaseStatus.Parked(ParkReason.Held)
+        assertEquals(parked, shownLeaseStatus(parked, page))
+        assertEquals(LeaseStatus.VersionMismatch(), shownLeaseStatus(LeaseStatus.VersionMismatch(), page))
+    }
+
+    @Test
+    fun `every other page error hides parked and restart scrims`() {
         val errors = listOf(
             PageError.AuthFailed, PageError.Unreachable, PageError.HttpError(code = 502),
             PageError.SignInRequired, PageError.ServerNotAllowed, PageError.WebViewOutdated

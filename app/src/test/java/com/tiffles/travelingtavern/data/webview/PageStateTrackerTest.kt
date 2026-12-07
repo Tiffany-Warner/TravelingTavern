@@ -184,6 +184,35 @@ class PageStateTrackerTest {
     }
 
     @Test
+    fun `SillyTavern's welcome popup replaces ready or didn't start, and starting clears it`() {
+        tracker.onPageStarted(URL)
+        tracker.onPageFinished()
+
+        tracker.onSetupNeeded()
+        assertEquals(PageState.Error(PageError.SetupNeeded), tracker.state.value)
+        tracker.onNotStarted()
+        assertEquals(PageState.Error(PageError.SetupNeeded), tracker.state.value)
+        tracker.onSillyTavernStarted()
+        assertEquals(PageState.Ready, tracker.state.value)
+
+        tracker.onNotStarted()
+        tracker.onSetupNeeded()
+        assertEquals(PageState.Error(PageError.SetupNeeded), tracker.state.value)
+    }
+
+    @Test
+    fun `the welcome popup never replaces a loading page or a failed load`() {
+        tracker.onPageStarted(URL)
+        tracker.onSetupNeeded()
+        assertEquals(PageState.Loading, tracker.state.value)
+
+        tracker.onMainFrameError(PageError.Unreachable, url = URL)
+        tracker.onPageFinished()
+        tracker.onSetupNeeded()
+        assertEquals(PageState.Error(PageError.Unreachable), tracker.state.value)
+    }
+
+    @Test
     fun `didn't start never replaces another state`() {
         tracker.onPageStarted(URL)
         tracker.onNotStarted()

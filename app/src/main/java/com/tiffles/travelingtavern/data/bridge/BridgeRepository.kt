@@ -33,6 +33,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _personas = MutableStateFlow<List<Persona>?>(null)
     private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
     private val _isReady = MutableStateFlow(false)
+    private val _setupNeeded = MutableStateFlow(false)
     private val _generating = MutableStateFlow(false)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
 
@@ -57,6 +58,12 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
 
+    /**
+     * True while SillyTavern's welcome popup holds its start (answered in full SillyTavern);
+     * false again once it's ready and on every reload.
+     */
+    val setupNeeded: StateFlow<Boolean> = _setupNeeded.asStateFlow()
+
     /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
 
@@ -76,6 +83,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** The page is reloading: nothing it said before still holds. */
     fun onPageStarted() {
         _isReady.value = false
+        _setupNeeded.value = false
         _generating.value = false
         _openChat.value = null
         lease.onPageStarted()
@@ -99,7 +107,11 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private fun onMessage(message: BridgeMessage) {
         Log.d(TAG, "Bridge message: ${message.logLabel()}")
         when (message) {
-            BridgeMessage.Ready -> _isReady.value = true
+            BridgeMessage.Ready -> {
+                _setupNeeded.value = false
+                _isReady.value = true
+            }
+            BridgeMessage.SetupNeeded -> _setupNeeded.value = !_isReady.value
             is BridgeMessage.Characters -> _characters.value = message.items.map { it.toDomain() }
             is BridgeMessage.RecentChats -> _chatActivity.value = message.items.map { it.toDomain() }
             is BridgeMessage.Lorebooks -> _lorebooks.value = message.items.map { it.toDomain() }

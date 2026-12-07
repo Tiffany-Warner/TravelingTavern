@@ -115,6 +115,9 @@ class BridgeInstaller @Inject constructor(
     /** SillyTavern started in the current page (the bridge reported `ready`). */
     val isReady: StateFlow<Boolean> get() = repository.isReady
 
+    /** SillyTavern's welcome popup holds the current page's start (`setupNeeded`, until `ready`). */
+    val setupNeeded: StateFlow<Boolean> get() = repository.setupNeeded
+
     private fun readAsset(path: String): String =
         appContext.assets.open(path).bufferedReader().use { it.readText() }
 
