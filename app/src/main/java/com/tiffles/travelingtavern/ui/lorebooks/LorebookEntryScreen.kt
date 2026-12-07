@@ -55,6 +55,7 @@ import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -211,10 +212,10 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
             supportingText = { Text(stringResource(R.string.entry_keywords_hint)) },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        LongTextField(
             value = form.content,
             onValueChange = { onFormChange(form.copy(content = it)) },
-            label = { Text(stringResource(R.string.entry_content)) },
+            label = stringResource(R.string.entry_content),
             supportingText = state.tokenCount?.let { count -> { Text(pluralStringResource(R.plurals.entry_tokens, count, count)) } },
             minLines = CONTENT_MIN_LINES,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

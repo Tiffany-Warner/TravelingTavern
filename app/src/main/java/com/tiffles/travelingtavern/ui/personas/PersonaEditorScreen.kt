@@ -55,6 +55,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
@@ -219,10 +220,10 @@ private fun PersonaFields(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        LongTextField(
             value = form.description,
             onValueChange = { onFormChange(form.copy(description = it)) },
-            label = { Text(stringResource(R.string.persona_description)) },
+            label = stringResource(R.string.persona_description),
             supportingText = state.tokenCount?.let { count -> { Text(pluralStringResource(R.plurals.entry_tokens, count, count)) } },
             minLines = DESCRIPTION_MIN_LINES,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

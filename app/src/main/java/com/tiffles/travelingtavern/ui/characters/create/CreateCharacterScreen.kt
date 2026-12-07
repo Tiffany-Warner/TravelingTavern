@@ -44,6 +44,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
+import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
@@ -235,19 +236,19 @@ private fun CharacterFields(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        LongTextField(
             value = form.description,
             onValueChange = { onFormChange(form.copy(description = it)) },
-            label = { Text(stringResource(R.string.create_character_description)) },
+            label = stringResource(R.string.create_character_description),
             readOnly = !editable,
             minLines = MULTI_LINE_MIN_LINES,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        LongTextField(
             value = form.firstMessage,
             onValueChange = { onFormChange(form.copy(firstMessage = it)) },
-            label = { Text(stringResource(R.string.create_character_first_message)) },
+            label = stringResource(R.string.create_character_first_message),
             supportingText = { Text(stringResource(firstMessageHint)) },
             readOnly = !editable,
             minLines = MULTI_LINE_MIN_LINES,
