@@ -43,12 +43,13 @@ class StartWatchdog(
 
 /**
  * Whether a page that is still without `ready` when [StartWatchdog] runs out should say
- * SillyTavern didn't start. Not when the load already failed (its own error shows), and not
- * while the lease keeps SillyTavern from starting on purpose (a parked page, a restart or
- * WebView update needed): its scrim already says why and offers the ways out.
+ * SillyTavern didn't start. Not when the load already failed (its own error shows), not while
+ * SillyTavern waits for its welcome popup ([setupNeeded]), and not while the lease keeps
+ * SillyTavern from starting on purpose (a parked page, a restart or WebView update needed): its
+ * scrim already says why and offers the ways out.
  */
-fun isNotStarted(page: PageState, bridgeReady: Boolean, lease: LeaseStatus): Boolean =
-    page == PageState.Ready && !bridgeReady && when (lease) {
+fun isNotStarted(page: PageState, bridgeReady: Boolean, setupNeeded: Boolean, lease: LeaseStatus): Boolean =
+    page == PageState.Ready && !bridgeReady && !setupNeeded && when (lease) {
         is LeaseStatus.Parked, is LeaseStatus.VersionMismatch, LeaseStatus.NoDocumentStart -> false
         LeaseStatus.NotReported, is LeaseStatus.Holder, LeaseStatus.Off, LeaseStatus.Unprotected -> true
     }

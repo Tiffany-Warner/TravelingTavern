@@ -66,19 +66,25 @@ class StartWatchdogTest {
 
     @Test
     fun `a loaded page without ready did not start`() {
-        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.NotReported))
-        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.Holder(busy = false, connected = true)))
-        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.Off))
-        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.Unprotected))
+        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.NotReported))
+        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.Holder(busy = false, connected = true)))
+        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.Off))
+        assertTrue(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.Unprotected))
     }
 
     @Test
     fun `a started page, a failed load or a page the lease holds back is not reported`() {
-        assertFalse(isNotStarted(PageState.Ready, bridgeReady = true, lease = LeaseStatus.NotReported))
-        assertFalse(isNotStarted(PageState.Error(PageError.AuthFailed), bridgeReady = false, lease = LeaseStatus.NotReported))
-        assertFalse(isNotStarted(PageState.Loading, bridgeReady = false, lease = LeaseStatus.NotReported))
-        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.Parked(ParkReason.Held)))
-        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.VersionMismatch()))
-        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, lease = LeaseStatus.NoDocumentStart))
+        assertFalse(isNotStarted(PageState.Ready, bridgeReady = true, setupNeeded = false, lease = LeaseStatus.NotReported))
+        assertFalse(isNotStarted(PageState.Error(PageError.AuthFailed), bridgeReady = false, setupNeeded = false, lease = LeaseStatus.NotReported))
+        assertFalse(isNotStarted(PageState.Loading, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.NotReported))
+        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.Parked(ParkReason.Held)))
+        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.VersionMismatch()))
+        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = false, lease = LeaseStatus.NoDocumentStart))
+    }
+
+    @Test
+    fun `a page waiting for SillyTavern's welcome popup is not reported`() {
+        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = true, lease = LeaseStatus.NotReported))
+        assertFalse(isNotStarted(PageState.Ready, bridgeReady = false, setupNeeded = true, lease = LeaseStatus.Holder(busy = false, connected = true)))
     }
 }

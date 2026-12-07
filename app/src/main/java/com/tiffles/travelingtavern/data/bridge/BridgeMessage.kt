@@ -11,6 +11,12 @@ sealed interface BridgeMessage {
     /** SillyTavern finished loading and the bridge is listening. */
     data object Ready : BridgeMessage
 
+    /**
+     * SillyTavern's welcome popup is open and holds its start until the user answers it in full
+     * SillyTavern. Once per page load, before [Ready].
+     */
+    data object SetupNeeded : BridgeMessage
+
     /** After `interruptReply`: the page's chat save request has completed (any status). Once. */
     data object ChatSaved : BridgeMessage
 

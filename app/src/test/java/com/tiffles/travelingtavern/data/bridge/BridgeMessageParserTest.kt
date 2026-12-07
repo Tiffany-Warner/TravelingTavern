@@ -15,6 +15,11 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `setupNeeded`() {
+        assertEquals(BridgeMessage.SetupNeeded, parse("""{"v":1,"type":"setupNeeded"}"""))
+    }
+
+    @Test
     fun `characters with and without a last chat time`() {
         val raw = """
             {"v":1,"type":"characters","items":[

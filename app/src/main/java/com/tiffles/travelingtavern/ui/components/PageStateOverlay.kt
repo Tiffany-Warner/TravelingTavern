@@ -94,8 +94,8 @@ private fun ErrorActions(
     when (error) {
         // Retrying or changing servers can't fix an outdated WebView; only an update can.
         PageError.WebViewOutdated -> Unit
-        // Signing in happens on the page itself, which full SillyTavern shows.
-        PageError.SignInRequired -> Button(onClick = onOpenFullSillyTavern) {
+        // Signing in and SillyTavern's welcome popup happen on the page itself, which full SillyTavern shows.
+        PageError.SignInRequired, PageError.SetupNeeded -> Button(onClick = onOpenFullSillyTavern) {
             Text(stringResource(R.string.webview_open_full))
         }
         // Another try may start it; full SillyTavern shows what the page itself shows.
@@ -130,6 +130,7 @@ private fun PageError.message(): String = when (this) {
     PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
     PageError.SignInRequired -> stringResource(R.string.webview_error_sign_in)
     PageError.NotStarted -> stringResource(R.string.webview_error_not_started)
+    PageError.SetupNeeded -> stringResource(R.string.setup_needed)
 }
 
 @Preview(name = "Loading", showBackground = true)
@@ -200,6 +201,19 @@ private fun PageStateOverlaySignInPreview() {
     TravelingTavernTheme {
         PageStateOverlay(
             pageState = PageState.Error(PageError.SignInRequired),
+            onRetry = {},
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
+        )
+    }
+}
+
+@Preview(name = "Setup needed", showBackground = true)
+@Composable
+private fun PageStateOverlaySetupNeededPreview() {
+    TravelingTavernTheme {
+        PageStateOverlay(
+            pageState = PageState.Error(PageError.SetupNeeded),
             onRetry = {},
             onOpenServerSettings = {},
             onOpenFullSillyTavern = {}

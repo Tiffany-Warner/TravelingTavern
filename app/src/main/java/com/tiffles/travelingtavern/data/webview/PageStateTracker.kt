@@ -80,9 +80,22 @@ class PageStateTracker {
         if (_state.value == PageState.Ready) _state.value = PageState.Error(PageError.NotStarted)
     }
 
-    /** SillyTavern started after all: a "didn't start" error goes away. */
+    /**
+     * SillyTavern's welcome popup holds its start: replaces a loaded page (Ready) or "didn't start";
+     * never a loading page or a failed load.
+     */
+    fun onSetupNeeded() {
+        if (_state.value == PageState.Ready || _state.value == PageState.Error(PageError.NotStarted)) {
+            _state.value = PageState.Error(PageError.SetupNeeded)
+        }
+    }
+
+    /** SillyTavern started after all: a "didn't start" or setup error goes away. */
     fun onSillyTavernStarted() {
-        if (_state.value == PageState.Error(PageError.NotStarted)) _state.value = PageState.Ready
+        val state = _state.value
+        if (state == PageState.Error(PageError.NotStarted) || state == PageState.Error(PageError.SetupNeeded)) {
+            _state.value = PageState.Ready
+        }
     }
 
     private fun fail(error: PageError) {

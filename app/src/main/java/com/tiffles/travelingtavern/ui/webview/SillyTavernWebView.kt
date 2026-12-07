@@ -199,5 +199,6 @@ private fun View.removeFromParent() {
 /** Page states full SillyTavern shows uncovered: the user may act on the page itself there. */
 private val PAGE_SHOWN_IN_FULL = setOf(
     PageState.Error(PageError.SignInRequired),
-    PageState.Error(PageError.NotStarted)
+    PageState.Error(PageError.NotStarted),
+    PageState.Error(PageError.SetupNeeded)
 )

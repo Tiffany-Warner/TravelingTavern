@@ -8,12 +8,14 @@ import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The lists the page reported are dropped on the sign-in page and kept on other errors and reloads. */
+/** The lists the page reported are dropped on the sign-in page and kept on other errors and reloads; the setup flag lasts until ready. */
 class BridgeRepositoryTest {
 
     private val repository = BridgeRepository(LeaseStateStore())
@@ -63,6 +65,30 @@ class BridgeRepositoryTest {
         repository.onPageState(PageState.Ready)
 
         assertListsKept()
+    }
+
+    @Test
+    fun `setupNeeded holds until ready, and a reload clears it`() {
+        repository.onRawMessage("""{"v":1,"type":"setupNeeded"}""")
+        assertTrue(repository.setupNeeded.value)
+
+        repository.onRawMessage("""{"v":1,"type":"ready"}""")
+        assertFalse(repository.setupNeeded.value)
+        assertTrue(repository.isReady.value)
+
+        repository.onPageStarted()
+        repository.onRawMessage("""{"v":1,"type":"setupNeeded"}""")
+        assertTrue(repository.setupNeeded.value)
+        repository.onPageStarted()
+        assertFalse(repository.setupNeeded.value)
+    }
+
+    @Test
+    fun `a late setupNeeded after ready is ignored`() {
+        repository.onRawMessage("""{"v":1,"type":"ready"}""")
+        repository.onRawMessage("""{"v":1,"type":"setupNeeded"}""")
+
+        assertFalse(repository.setupNeeded.value)
     }
 
     private fun assertListsKept() {

@@ -671,6 +671,13 @@
             chat: '#chat',
             /** Main chat input; send reads its value directly (`sendTextareaMessage`). */
             sendTextarea: '#send_textarea',
+            /**
+             * SillyTavern's welcome popup (asks for the user's name) while it is open. Shown on a first
+             * run (`firstRun` in settings) before SillyTavern finishes starting: `doOnboarding()` moves
+             * `#onboarding_template .onboarding` into an open `dialog.popup`. Verified in 1.19.1
+             * (script.js getSettings / doOnboarding, live DOM).
+             */
+            welcomePopup: 'dialog.popup[open] .onboarding',
             /** Send button; its click handler runs SillyTavern's sendTextareaMessage(). */
             sendButton: '#send_but',
             /** Main column; the app's scroll-to-newest button is added in here. */

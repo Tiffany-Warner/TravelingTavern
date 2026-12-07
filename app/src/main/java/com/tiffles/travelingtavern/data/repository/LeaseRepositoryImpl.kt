@@ -14,6 +14,7 @@ import com.tiffles.travelingtavern.data.session.toProtectionStatus
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
@@ -191,9 +192,11 @@ class LeaseRepositoryImpl internal constructor(
  * restart scrim then, so the screens' own error banner and overlay show with their actions.
  * Commands are still refused (the bridge isn't ready, and [LeaseStateStore] keeps the real state
  * for the pre-check). Protection off and no document start are kept: they aren't about this load.
+ * SillyTavern's welcome popup is different: SillyTavern is running and answering it saves
+ * settings, so a parked page keeps its scrim and Use here.
  */
 internal fun shownLeaseStatus(status: LeaseStatus, page: PageState): LeaseStatus = when {
-    page !is PageState.Error -> status
+    page !is PageState.Error || page.error == PageError.SetupNeeded -> status
     status is LeaseStatus.Parked || status is LeaseStatus.VersionMismatch -> LeaseStatus.NotReported
     else -> status
 }
