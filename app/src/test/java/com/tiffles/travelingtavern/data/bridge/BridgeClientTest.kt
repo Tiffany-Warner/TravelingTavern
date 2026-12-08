@@ -3,13 +3,18 @@ package com.tiffles.travelingtavern.data.bridge
 import android.webkit.WebView
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseCheck
+import com.tiffles.travelingtavern.data.session.LeaseFileRead
+import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.session.LeaseGate
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -86,6 +91,42 @@ class BridgeClientTest {
 
         coVerify(exactly = 1) { gate.check(any()) }
         assertTrue(scriptsRun().isEmpty())
+    }
+
+    @Test
+    fun `setAppState(false) isn't checked`() = runTest {
+        coEvery { gate.check(any()) } returns LeaseCheck.RefusedPageMustCheck
+
+        assertTrue(client.setAppState(false))
+
+        coVerify(exactly = 0) { gate.check(any()) }
+        assertEquals(listOf("window.__ttBridge && window.__ttBridge.setAppState(false);"), scriptsRun())
+    }
+
+    @Test
+    fun `leaving the app with an unreadable lease doesn't park`() = runTest {
+        val store = LeaseStateStore(appLeaseVersion = 1)
+        store.onLeaseState(
+            BridgeMessage.LeaseState(
+                state = "holder",
+                reason = null,
+                pageId = "t1.l1",
+                epoch = 4L,
+                busy = false,
+                connected = true,
+                origin = "http://192.0.2.1:8000"
+            )
+        )
+        val unreadable = object : LeaseFileReader {
+            override suspend fun read(origin: String, limit: Duration) = LeaseFileRead.Unreadable
+        }
+        val realGate = LeaseGate(store, unreadable, refusalReload = { false }, clock = { 0L })
+        val leaving = BridgeClient(holder, PageModeStore(), PageThemeStore(), realGate)
+
+        assertTrue(leaving.setAppState(false))
+
+        assertTrue(store.status.value is LeaseStatus.Holder)
+        assertFalse(scriptsRun().any { it.contains("onForeground") })
     }
 
     @Test

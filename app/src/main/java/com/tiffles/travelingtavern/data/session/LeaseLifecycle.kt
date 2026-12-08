@@ -31,7 +31,7 @@ import kotlin.random.Random
  * marker names the last `leaseState`'s pair and is uploaded from Kotlin ([ReleaseUploader]) at
  * once, on the app scope (Android may freeze the process soon after Home), with a bounded
  * retry: a random 100–200 ms between attempts, at most [MAX_ATTEMPTS] in total. Then
- * `setAppState(false)`.
+ * `setAppState(false)`, a page flag sent without the lease pre-check.
  *
  * **Return** (a `false` → `true` after the first start, what [AppForegroundTracker.returns]
  * emits): no further release attempt starts; an attempt still in flight is waited for, bounded
@@ -383,7 +383,7 @@ class LeaseLifecycle internal constructor(
         if (!answered) Log.i(TAG, "Lease still unreadable after $serverWait on return; going on")
     }
 
-    /** One `setAppState` at a time, in order (each waits for the lease pre-check). */
+    /** One `setAppState` at a time, in order (`true` waits for the lease pre-check; `false` isn't checked). */
     private fun sendAppState(foreground: Boolean) {
         val previous = appState
         appState = scope.launch {
