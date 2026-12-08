@@ -20,17 +20,28 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Reads the lease file from the page's origin. */
-fun interface LeaseFileReader {
-    suspend fun read(origin: String): LeaseFileRead
+interface LeaseFileReader {
+
+    /** One read, given up after [limit] (unreadable). */
+    suspend fun read(origin: String, limit: Duration = READ_LIMIT): LeaseFileRead
+
+    companion object {
+        /** The usual limit (the pre-check's): a command is never left waiting long on an unreachable server. */
+        val READ_LIMIT = 5.seconds
+    }
 }
 
 /**
  * Who started a bridge command. [User]: a tap; its wait shows the loading bar and a
- * refusal for lack of a first report shows "still loading". [App]: the app on its own (return,
- * leaving Chat, a screen's automatic refresh, token counts while typing); the same check, but
- * waiting and refusals are only logged, and nothing retries it.
+ * refusal for lack of a first report shows "still loading". [App]: the app on its own (leaving
+ * Chat, a screen's automatic refresh, token counts while typing); the same check, but waiting and
+ * refusals are only logged, and nothing retries it. [Return]: the app's own commands right after
+ * a return's lease check (the Chats list, `reloadChat()`, `setAppState(true)`): like [App], but an
+ * unreadable lease refuses it without parking, since the page's `onForeground()` reads the lease
+ * itself and parks if the server is really down; the caller sends it again at the page's next
+ * holder report.
  */
-enum class CommandOrigin { User, App }
+enum class CommandOrigin { User, App, Return }
 
 /** The pre-check's answer for one bridge command. */
 sealed interface LeaseCheck {
@@ -58,7 +69,7 @@ sealed interface LeaseCheck {
  *   `epoch`); a matching read at most [reuse] old is reused. Changed, missing or unreadable →
  *   parked at once ([LeaseStateStore.onPreCheckFailed]) and [LeaseCheck.RefusedPageMustCheck].
  *   A read the server refused (401/403) reloads the page once instead ([LoginRefusalReload]),
- *   then parks as unreadable
+ *   then parks as unreadable. An unreadable read for a [CommandOrigin.Return] command only refuses it
  *
  * Logs carry outcomes only, never the file, the pair, cookies or URLs.
  */
@@ -105,7 +116,7 @@ class LeaseGate internal constructor(
         return when (status) {
             // Nothing to check: no lease runs in the page (Off: the user turned it off).
             LeaseStatus.Unprotected, LeaseStatus.Off -> LeaseCheck.Allowed
-            is LeaseStatus.Holder -> checkPair()
+            is LeaseStatus.Holder -> checkPair(origin)
             else -> {
                 Log.d(TAG, "Command refused: ${status.label()}")
                 LeaseCheck.Refused
@@ -136,7 +147,7 @@ class LeaseGate internal constructor(
     }
 
     /** One check at a time, so commands sent together share one read. */
-    private suspend fun checkPair(): LeaseCheck = mutex.withLock {
+    private suspend fun checkPair(origin: CommandOrigin): LeaseCheck = mutex.withLock {
         var state = store.lastState.value ?: return LeaseCheck.Refused
         repeat(PAIR_READ_ATTEMPTS) {
             val pair = Pair(state.pageId, state.epoch)
@@ -148,6 +159,10 @@ class LeaseGate internal constructor(
             if (current.pageId != state.pageId || current.epoch != state.epoch) {
                 state = current
                 return@repeat
+            }
+            if (read == LeaseFileRead.Unreadable && origin == CommandOrigin.Return) {
+                Log.i(TAG, "Return command refused: lease unreadable; the page's own check decides")
+                return LeaseCheck.Refused
             }
             return decide(read, pair)
         }

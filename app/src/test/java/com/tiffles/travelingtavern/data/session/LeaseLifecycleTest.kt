@@ -18,6 +18,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -59,7 +60,7 @@ class LeaseLifecycleTest {
         every { Log.d(any(), any()) } returns 0
         every { Log.i(any(), any()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
-        coEvery { client.setAppState(any()) } returns true
+        coEvery { client.setAppState(any(), any()) } returns true
         coEvery { client.interruptReply() } answers {
             events += "stop"
             true
@@ -86,8 +87,10 @@ class LeaseLifecycleTest {
         interruptWait = 3.seconds,
         timeoutStop = 8_500.milliseconds,
         backgroundReplyDeadline = 45.seconds,
-        serverWait = 10.seconds,
-        serverRetry = 1.seconds
+        serverWait = 30.seconds,
+        serverRetry = 1.seconds,
+        serverReadLimit = 2.seconds,
+        redoWait = 60.seconds
     ).also { it.start(); runCurrent() }
 
     private fun report(state: String = "holder", reason: String? = null, epoch: Long? = 4L, busy: Boolean = false) =
@@ -141,15 +144,23 @@ class LeaseLifecycleTest {
         runCurrent()
     }
 
-    /** The lease file as the return check and the pre-check read it: [results] in turn, then [after]. */
+    /**
+     * The lease file as the return check and the pre-check read it: [results] in turn, then [after].
+     * With [hangs], an unreadable read takes its whole limit (a connection that never answers).
+     */
     private class FakeReader : LeaseFileReader {
         val results = ArrayDeque<LeaseFileRead>()
         var after: LeaseFileRead = LeaseFileRead.Found(holder = "t1.l1", epoch = 4L)
         var reads = 0
+        var hangs = false
+        val limits = mutableListOf<Duration>()
 
-        override suspend fun read(origin: String): LeaseFileRead {
+        override suspend fun read(origin: String, limit: Duration): LeaseFileRead {
             reads++
-            return results.removeFirstOrNull() ?: after
+            limits += limit
+            val read = results.removeFirstOrNull() ?: after
+            if (hangs && read == LeaseFileRead.Unreadable) delay(limit)
+            return read
         }
     }
 
@@ -236,7 +247,7 @@ class LeaseLifecycleTest {
         lifecycle()
 
         assertTrue(uploader.calls.isEmpty())
-        coVerify(exactly = 1) { client.setAppState(false) }
+        coVerify(exactly = 1) { client.setAppState(false, any()) }
     }
 
     @Test
@@ -323,7 +334,7 @@ class LeaseLifecycleTest {
 
         coVerifyOrder {
             client.onForeground()
-            client.setAppState(true)
+            client.setAppState(true, any())
         }
     }
 
@@ -361,12 +372,12 @@ class LeaseLifecycleTest {
         assertTrue(store.status.value is LeaseStatus.Holder)
         coVerifyOrder {
             client.onForeground()
-            client.setAppState(true)
+            client.setAppState(true, any())
         }
     }
 
     @Test
-    fun `a lease still unreadable after 10 s goes on to onForeground`() = runTest {
+    fun `a lease still unreadable after 30 s goes on to onForeground`() = runTest {
         lifecycle()
         report()
         goBackground()
@@ -374,11 +385,137 @@ class LeaseLifecycleTest {
 
         foreground.value = true
         runCurrent()
-        advanceTimeBy(9_999)
+        advanceTimeBy(29_999)
         coVerify(exactly = 0) { client.onForeground() }
 
         advanceTimeBy(2)
         runCurrent()
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `return-check reads that hang hit their 2 s limit and are tried again, then one onForeground`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        reader.hangs = true
+        reader.results += List(4) { LeaseFileRead.Unreadable }
+        val statuses = mutableListOf<LeaseStatus>()
+        backgroundScope.launch { store.status.collect { statuses += it } }
+        runCurrent()
+        reader.limits.clear()
+
+        foreground.value = true
+        runCurrent()
+        // Four reads of 2 s each, 1 s apart: the fifth starts at 12 s and finds the pair.
+        advanceTimeBy(11_999)
+        coVerify(exactly = 0) { client.onForeground() }
+
+        advanceTimeBy(2)
+        runCurrent()
+
+        assertEquals(List(5) { 2.seconds }, reader.limits)
+        coVerify(exactly = 1) { client.onForeground() }
+        assertFalse(statuses.any { it is LeaseStatus.Parked })
+    }
+
+    @Test
+    fun `return-check reads that hang for the whole window go on to onForeground at its end`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        reader.hangs = true
+        reader.after = LeaseFileRead.Unreadable
+        val before = reader.reads
+
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(29_999)
+        coVerify(exactly = 0) { client.onForeground() }
+
+        advanceTimeBy(2)
+        runCurrent()
+
+        // A read every 3 s (2 s hang, 1 s apart); one may start just as the window ends.
+        assertTrue(reader.reads - before in 10..11)
+        coVerify(exactly = 1) { client.onForeground() }
+    }
+
+    @Test
+    fun `setAppState(true) goes as a return command after onForeground`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+
+        foreground.value = true
+        runCurrent()
+
+        coVerify(exactly = 1) { client.setAppState(true, CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.setAppState(true, CommandOrigin.App) } // the first start's only
+    }
+
+    @Test
+    fun `a refused return setAppState(true) is sent again once at the next holder report`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        coEvery { client.setAppState(true, CommandOrigin.Return) } returns false
+
+        foreground.value = true
+        runCurrent()
+        coVerify(exactly = 1) { client.setAppState(true, CommandOrigin.App) } // the first start's only
+
+        report(state = "parked", reason = "unreadable", epoch = null)
+        runCurrent()
+        coVerify(exactly = 1) { client.setAppState(true, CommandOrigin.App) } // the first start's only
+
+        report()
+        runCurrent()
+        report()
+        runCurrent()
+        coVerify(exactly = 2) { client.setAppState(true, CommandOrigin.App) }
+    }
+
+    @Test
+    fun `a refused return setAppState(true) isn't sent again after going back to the background`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        coEvery { client.setAppState(true, CommandOrigin.Return) } returns false
+        foreground.value = true
+        runCurrent()
+
+        toBackground()
+        report()
+        runCurrent()
+
+        coVerify(exactly = 1) { client.setAppState(true, CommandOrigin.App) } // the first start's only
+    }
+
+    @Test
+    fun `a return command whose pre-check finds the lease unreadable right after the check doesn't park`() = runTest {
+        val gate = LeaseGate(store, reader, refusalReload = { false }, clock = { currentTime })
+        lifecycle()
+        report()
+        goBackground()
+        reader.after = LeaseFileRead.Unreadable
+        val statuses = mutableListOf<LeaseStatus>()
+        backgroundScope.launch { store.status.collect { statuses += it } }
+        runCurrent()
+
+        // Stands in for CharacterRepositoryImpl.onAppReturned(), which runs right after the check.
+        var answer: LeaseCheck? = null
+        backgroundScope.launch {
+            assertTrue(returnCheck.await(60.seconds))
+            answer = gate.check(CommandOrigin.Return)
+        }
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(30_001)
+        runCurrent()
+
+        assertEquals(LeaseCheck.Refused, answer)
+        assertFalse(statuses.any { it is LeaseStatus.Parked })
         coVerify(exactly = 1) { client.onForeground() }
     }
 
@@ -464,11 +601,11 @@ class LeaseLifecycleTest {
         advanceTimeBy(3_000)
         foreground.value = false
         runCurrent()
-        advanceTimeBy(10_000)
+        advanceTimeBy(30_000)
         runCurrent()
 
         coVerify(exactly = 0) { client.onForeground() }
-        coVerify(exactly = 1) { client.setAppState(true) } // the first start's only
+        coVerify(exactly = 1) { client.setAppState(true, any()) } // the first start's only
 
         // The next return runs its own check and onForeground, after the queued setAppState(false).
         reader.after = LeaseFileRead.Found(holder = "t1.l1", epoch = 4L)
@@ -477,10 +614,33 @@ class LeaseLifecycleTest {
 
         coVerify(exactly = 1) { client.onForeground() }
         coVerifyOrder {
-            client.setAppState(false)
+            client.setAppState(false, any())
             client.onForeground()
-            client.setAppState(true)
+            client.setAppState(true, any())
         }
+    }
+
+    @Test
+    fun `back in the background during the check ends it at its next read, so setAppState(false) isn't held`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        reader.after = LeaseFileRead.Unreadable
+        foreground.value = true
+        runCurrent()
+        advanceTimeBy(3_500)
+
+        foreground.value = false
+        runCurrent()
+        val readsAtBackground = reader.reads
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        coVerify(exactly = 3) { client.setAppState(false, any()) } // the start, the first background, this one
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(readsAtBackground, reader.reads)
+        coVerify(exactly = 0) { client.onForeground() }
     }
 
     @Test
@@ -556,7 +716,7 @@ class LeaseLifecycleTest {
         runCurrent()
 
         coVerify(exactly = 0) { client.onForeground() }
-        coVerify { client.setAppState(true) }
+        coVerify { client.setAppState(true, any()) }
     }
 
     @Test
@@ -579,7 +739,7 @@ class LeaseLifecycleTest {
         coVerify(exactly = 1) { client.onForeground() }
         coVerifyOrder {
             client.onForeground()
-            client.setAppState(true)
+            client.setAppState(true, any())
         }
     }
 
@@ -1075,7 +1235,7 @@ class LeaseLifecycleTest {
         runCurrent()
         coVerifyOrder {
             client.onForeground()
-            client.setAppState(true)
+            client.setAppState(true, any())
         }
     }
 

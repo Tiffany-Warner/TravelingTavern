@@ -7,7 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseFileRead
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.isSameServer
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -20,18 +20,16 @@ import javax.inject.Singleton
 /**
  * Reads `tt-session-lease.json` through the app's [OkHttpClient] (basic auth for the saved
  * server), with the WebView's cookies (SillyTavern's session) and `Cache-Control: no-cache`.
- * Only the saved server's origin is read. Logs never carry the URL, cookies or the file.
+ * Only the saved server's origin is read. Each read is bounded by its own limit (the whole
+ * call's timeout). Logs never carry the URL, cookies or the file.
  */
 @Singleton
 class OkHttpLeaseFileReader @Inject constructor(
-    client: OkHttpClient,
+    private val client: OkHttpClient,
     private val serverConfig: ServerConfigRepositoryImpl
 ) : LeaseFileReader {
 
-    /** Bounded, so a command is never left waiting long on an unreachable server. */
-    private val client = client.newBuilder().callTimeout(READ_TIMEOUT.inWholeMilliseconds, TimeUnit.MILLISECONDS).build()
-
-    override suspend fun read(origin: String): LeaseFileRead {
+    override suspend fun read(origin: String, limit: Duration): LeaseFileRead {
         val baseUrl = serverConfig.baseUrl()
         if (baseUrl == null || !isSameServer(origin, baseUrl)) {
             Log.w(TAG, "Lease origin isn't the saved server; treated as unreadable")
@@ -46,7 +44,9 @@ class OkHttpLeaseFileReader @Inject constructor(
             .build()
         return withContext(Dispatchers.IO) {
             try {
-                client.newCall(request).execute().use { response ->
+                val call = client.newCall(request)
+                call.timeout().timeout(limit.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+                call.execute().use { response ->
                     LeaseFileParser.parse(response.code, response.body?.string())
                 }
             } catch (e: IOException) {
@@ -59,6 +59,5 @@ class OkHttpLeaseFileReader @Inject constructor(
     private companion object {
         const val TAG = "LeaseFileReader"
         const val LEASE_PATH = "/user/files/tt-session-lease.json"
-        val READ_TIMEOUT = 5.seconds
     }
 }

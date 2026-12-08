@@ -34,7 +34,8 @@ import kotlin.coroutines.resume
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
- * "still loading" message.
+ * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
+ * [CommandOrigin.Return] (see there).
  */
 @Singleton
 class BridgeClient @Inject constructor(
@@ -96,18 +97,18 @@ class BridgeClient @Inject constructor(
 
     /**
      * Tells the page whether the app is in the foreground (kept in `appState`). Checked: on
-     * return it runs the persona sync, which reads and can save. App-started.
+     * return it runs the persona sync, which reads and can save. App-started ([origin] App or Return).
      */
-    suspend fun setAppState(foreground: Boolean) =
-        run(BridgeScript.call("setAppState", JsonPrimitive(foreground)), CommandOrigin.App)
+    suspend fun setAppState(foreground: Boolean, origin: CommandOrigin = CommandOrigin.App) =
+        run(BridgeScript.call("setAppState", JsonPrimitive(foreground)), origin)
 
     /**
      * Re-reads the open chat from the server once no generation is running. While no other page
      * can have written the chat ([LeaseGate.isOnlyWriter]), the page skips it if a message is being
-     * edited, so the typed text stays. App-started.
+     * edited, so the typed text stays. App-started ([origin] App or Return).
      */
-    suspend fun reloadChat() =
-        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter())), CommandOrigin.App)
+    suspend fun reloadChat(origin: CommandOrigin = CommandOrigin.App) =
+        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter())), origin)
 
     /**
      * Runs [action] on a message of character [characterId]'s chat, answered by `chatResult` tagged

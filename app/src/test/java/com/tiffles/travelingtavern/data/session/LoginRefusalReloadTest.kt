@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -43,7 +44,12 @@ class LoginRefusalReloadTest {
         pageReady = { pageReady },
         reload = { reloads++ },
         leaseStates = leaseStates,
-        reader = { reads++; read },
+        reader = object : LeaseFileReader {
+            override suspend fun read(origin: String, limit: Duration): LeaseFileRead {
+                reads++
+                return read
+            }
+        },
         scope = backgroundScope
     )
 

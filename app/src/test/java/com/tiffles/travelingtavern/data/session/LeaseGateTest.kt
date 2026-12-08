@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -77,10 +78,12 @@ class LeaseGateTest {
         var during: (() -> Unit)? = null
         var reads = 0
         val origins = mutableListOf<String>()
+        val limits = mutableListOf<Duration>()
 
-        override suspend fun read(origin: String): LeaseFileRead {
+        override suspend fun read(origin: String, limit: Duration): LeaseFileRead {
             reads++
             origins += origin
+            limits += limit
             during?.invoke()
             during = null
             return result
@@ -379,6 +382,39 @@ class LeaseGateTest {
 
         assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check(CommandOrigin.App))
         assertEquals(ParkReason.Lost, store.parkReason())
+    }
+
+    @Test
+    fun `a return command with an unreadable lease is refused without parking`() = runTest {
+        store.onLeaseState(state())
+        reader.result = LeaseFileRead.Unreadable
+
+        assertEquals(LeaseCheck.Refused, gate().check(CommandOrigin.Return))
+        assertTrue(store.status.value is LeaseStatus.Holder)
+    }
+
+    @Test
+    fun `a return command still parks on another pair, and an app or user command on unreadable`() = runTest {
+        store.onLeaseState(state())
+        reader.result = LeaseFileRead.Found("t2.l9", 4)
+        assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check(CommandOrigin.Return))
+        assertEquals(ParkReason.Lost, store.parkReason())
+
+        for (origin in listOf(CommandOrigin.App, CommandOrigin.User)) {
+            store.onLeaseState(state())
+            reader.result = LeaseFileRead.Unreadable
+            assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check(origin))
+            assertEquals(ParkReason.Unreadable, store.parkReason())
+        }
+    }
+
+    @Test
+    fun `the pre-check reads with the usual limit`() = runTest {
+        store.onLeaseState(state())
+
+        gate().check(CommandOrigin.Return)
+
+        assertEquals(listOf(LeaseFileReader.READ_LIMIT), reader.limits)
     }
 
     @Test

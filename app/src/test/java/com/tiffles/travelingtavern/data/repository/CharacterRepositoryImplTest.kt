@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import androidx.lifecycle.LifecycleOwner
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
@@ -55,7 +56,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CharacterRepositoryImplTest {
 
-    private val bridge = BridgeRepository(LeaseStateStore())
+    private val leaseStore = LeaseStateStore()
+    private val bridge = BridgeRepository(leaseStore)
     private val hiddenChats = FakeHiddenChatsRepository()
     private val client: BridgeClient = mockk(relaxed = true)
     private val foreground = AppForegroundTracker()
@@ -75,14 +77,15 @@ class CharacterRepositoryImplTest {
     fun setUp() {
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
+        every { Log.i(any(), any()) } returns 0
         every { Log.w(any<String>(), any<String>()) } returns 0
         // Every command is sent unless a test says otherwise (false = refused by the lease check).
         coEvery { client.requestCharacters(any()) } returns true
         coEvery { client.requestRecentChats(any()) } returns true
         coEvery { client.selectCharacter(any(), any(), any(), any()) } returns true
         coEvery { client.deleteChat(any(), any(), any()) } returns true
-        coEvery { client.reloadChat() } returns true
-        coEvery { client.setAppState(any()) } returns true
+        coEvery { client.reloadChat(any()) } returns true
+        coEvery { client.setAppState(any(), any()) } returns true
         coEvery { client.createCharacter(any(), any()) } returns true
         coEvery { client.requestCharacterCard(any(), any()) } returns true
         coEvery { client.updateCharacter(any(), any(), any()) } returns true
@@ -102,6 +105,7 @@ class CharacterRepositoryImplTest {
         pictures = pictures,
         hiddenChats = hiddenChats,
         returnCheck = returnCheck,
+        leaseStore = leaseStore,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -119,6 +123,19 @@ class CharacterRepositoryImplTest {
             chatOpened(requestId = firstArg(), id = secondArg(), chatFile = chatFile)
         }
     }
+
+    /** A `leaseState` from the page in [state]. */
+    private fun leaseReport(state: String) = leaseStore.onLeaseState(
+        BridgeMessage.LeaseState(
+            state = state,
+            reason = if (state == "holder") null else "unreadable",
+            pageId = "t1.l1",
+            epoch = 4L,
+            busy = false,
+            connected = true,
+            origin = "http://192.0.2.1:8000"
+        )
+    )
 
     private fun goToBackgroundAndBack() {
         foreground.onStart(owner)
@@ -296,14 +313,16 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `returning while Chat shows re-reads the open chat and the Chats list, as app-started`() = runTest(UnconfinedTestDispatcher()) {
+    fun `returning while Chat shows re-reads the open chat and the Chats list, as return commands`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         repository.setChatVisible(true)
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat() }
-        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.Return) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
     }
 
     @Test
@@ -316,13 +335,13 @@ class CharacterRepositoryImplTest {
         advanceTimeBy(5_000)
 
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
-        coVerify(exactly = 0) { client.reloadChat() }
+        coVerify(exactly = 0) { client.reloadChat(any()) }
 
-        returnCheck.open(check)
+        returnCheck.open(check, reports = 0)
         runCurrent()
 
-        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 1) { client.reloadChat() }
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return) }
     }
 
     @Test
@@ -340,6 +359,71 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
+    fun `a refused return refresh is sent once more at the page's next holder report, not twice`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        repository.setChatVisible(true)
+        coEvery { client.requestRecentChats(CommandOrigin.Return) } returns false
+        coEvery { client.reloadChat(CommandOrigin.Return) } returns false
+
+        goToBackgroundAndBack()
+        coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+
+        leaseReport("parked")
+        coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
+
+        leaseReport("holder")
+        leaseReport("holder")
+
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.App) }
+    }
+
+    @Test
+    fun `a holder report that lands while the refused command is checked still brings the redo, once`() = runTest(UnconfinedTestDispatcher()) {
+        repository()
+        coEvery { client.requestRecentChats(CommandOrigin.Return) } answers {
+            leaseReport("holder")
+            false
+        }
+
+        goToBackgroundAndBack()
+
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+    }
+
+    @Test
+    fun `only the refused return command is sent again`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        repository.setChatVisible(true)
+        coEvery { client.requestRecentChats(CommandOrigin.Return) } returns false
+
+        goToBackgroundAndBack()
+        leaseReport("holder")
+
+        coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+    }
+
+    @Test
+    fun `a refused return refresh isn't sent again after leaving or after the wait`() = runTest(UnconfinedTestDispatcher()) {
+        repository()
+        coEvery { client.requestRecentChats(CommandOrigin.Return) } returns false
+
+        goToBackgroundAndBack()
+        foreground.onStop(owner)
+        leaseReport("holder")
+        coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
+
+        // As LeaseLifecycle does: the check ends counting the reports so far.
+        returnCheck.open(returnCheck.close(), leaseStore.reports.value)
+        foreground.onStart(owner)
+        advanceTimeBy(ReturnCheck.REDO_WAIT + 1.milliseconds)
+        leaseReport("holder")
+        coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
+    }
+
+    @Test
     fun `returning elsewhere marks the chat stale, so the next open re-reads it`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
@@ -349,7 +433,7 @@ class CharacterRepositoryImplTest {
         repository.openChat("Bob.png")
         repository.openChat("Bob.png")
 
-        coVerify(exactly = 0) { client.reloadChat() }
+        coVerify(exactly = 0) { client.reloadChat(any()) }
         coVerify(exactly = 1) { client.requestRecentChats(any()) }
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, true) }
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false) }
@@ -364,7 +448,7 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat() }
+        coVerify(exactly = 1) { client.reloadChat(any()) }
     }
 
     @Test
@@ -388,7 +472,7 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat() }
+        coVerify(exactly = 1) { client.reloadChat(any()) }
     }
 
     @Test
@@ -398,7 +482,7 @@ class CharacterRepositoryImplTest {
 
         foreground.onStart(owner)
 
-        coVerify(exactly = 0) { client.reloadChat() }
+        coVerify(exactly = 0) { client.reloadChat(any()) }
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
     }
 

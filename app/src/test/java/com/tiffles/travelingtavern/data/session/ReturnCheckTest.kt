@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.data.session
 
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,8 +19,9 @@ class ReturnCheckTest {
         val token = check.close()
         assertFalse(check.await(1.seconds))
 
-        check.open(token)
+        check.open(token, reports = 7)
         assertTrue(check.await(1.seconds))
+        assertEquals(7, check.reportsAtOpen)
     }
 
     @Test
@@ -27,9 +29,10 @@ class ReturnCheckTest {
         val first = check.close()
         check.close()
 
-        check.open(first)
+        check.open(first, reports = 7)
 
         assertFalse(check.await(1.seconds))
+        assertEquals(0, check.reportsAtOpen)
         assertFalse(check.isLatest(first))
     }
 }

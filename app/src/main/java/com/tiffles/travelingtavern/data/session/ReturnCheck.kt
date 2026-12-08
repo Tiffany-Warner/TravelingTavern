@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.session
 
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,6 +24,13 @@ class ReturnCheck @Inject constructor() {
     private val open = MutableStateFlow(true)
     private var token = 0
 
+    /**
+     * The lease report count ([LeaseStateStore.reports]) when the latest check ended, just before
+     * `onForeground()`: a refused return command waits for a report counted after it.
+     */
+    var reportsAtOpen: Int = 0
+        private set
+
     /** Holds commands from now on; pass the result to [open]. */
     fun close(): Int {
         token++
@@ -30,9 +38,11 @@ class ReturnCheck @Inject constructor() {
         return token
     }
 
-    /** Lets held commands go, unless a later [close] came since [closedWith]. */
-    fun open(closedWith: Int) {
-        if (closedWith == token) open.value = true
+    /** Lets held commands go, unless a later [close] came since [closedWith]; [reports] becomes [reportsAtOpen]. */
+    fun open(closedWith: Int, reports: Int) {
+        if (closedWith != token) return
+        reportsAtOpen = reports
+        open.value = true
     }
 
     /** True while no later [close] came since [closedWith] (the app hasn't left again). */
@@ -43,4 +53,13 @@ class ReturnCheck @Inject constructor() {
      * itself is bounded). True if it ended, false if [limit] ran out.
      */
     suspend fun await(limit: Duration): Boolean = withTimeoutOrNull(limit) { open.first { it } } != null
+
+    companion object {
+        /**
+         * How long a return command refused right after the check waits for the page's next holder
+         * report (its `onForeground()` answer) before it is sent once more; it also stops waiting
+         * when the app leaves the foreground.
+         */
+        val REDO_WAIT = 60.seconds
+    }
 }
