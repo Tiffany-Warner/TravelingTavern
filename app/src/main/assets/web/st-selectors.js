@@ -254,6 +254,8 @@
              */
             settings: '/api/settings/get',
             settingsJson: 'settings',
+            /** The lorebook names saved on the server (the World Info folder's file names). */
+            settingsWorldNames: 'world_names',
             settingsPowerUser: 'power_user',
             /** SillyTavern saves settings 1 s after a change (saveSettingsDebounced, debounce_timeout.relaxed). */
             settingsSaveDelayMs: 1000,
@@ -306,6 +308,8 @@
             /** utils.js export that turns a name into the file name SillyTavern saves it under. */
             utilsPath: '/scripts/utils.js',
             sanitizeName: 'getSanitizedFilename',
+            /** utils.js export SillyTavern's "already exists" check compares names with (ignoring case and accents). */
+            sameName: 'equalsIgnoreCaseAndAccents',
             /** Module exports. `names` and `globalSelected` are reassigned: read them each time. */
             module: Object.freeze({
                 names: 'world_names',

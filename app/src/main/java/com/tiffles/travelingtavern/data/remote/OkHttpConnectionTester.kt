@@ -52,7 +52,7 @@ class OkHttpConnectionTester @Inject constructor(
             // Only the login typed on Connect, never the saved one the shared client would add.
             .tag(SkipSavedAuth::class.java, SkipSavedAuth)
         if (username != null && password != null) {
-            builder.header("Authorization", Credentials.basic(username, password))
+            builder.header("Authorization", Credentials.basic(username, password, Charsets.UTF_8))
         }
         return builder.build()
     }

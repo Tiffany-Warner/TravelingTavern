@@ -344,6 +344,22 @@
             : picture;
     }
 
+    /**
+     * The lorebook names saved on the server now (settings' `world_names`). Throws if the server
+     * can't be read.
+     */
+    async function serverLorebookNames(ctx) {
+        const response = await fetch(S.api.settings, {
+            method: 'POST',
+            headers: ctx[S.context.getRequestHeaders](),
+            body: '{}',
+        });
+        if (!response.ok) throw new Error('Lorebook list HTTP ' + response.status);
+        const names = (await response.json())[S.api.settingsWorldNames];
+        if (!Array.isArray(names)) throw new Error('No lorebook list in settings');
+        return names;
+    }
+
     function imageRequest(ctx, path, body) {
         return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
     }
@@ -551,13 +567,29 @@
         /**
          * Creates an empty lorebook; answers with the exact name SillyTavern saved it under
          * (its sanitized file name). Never guesses from which names are new: lorebooks made
-         * on the desktop meanwhile would look new too.
+         * on the desktop meanwhile would look new too. The name is checked against the server's
+         * list first, not this page's: SillyTavern's own check uses the page's list, and a
+         * lorebook made in another page since it loaded would be saved over with an empty one.
+         * Answers `exists` for a name already there, `failed` (nothing created) if the list
+         * can't be read.
          */
         createLorebook: function (requestId, name) {
             answer(requestId, async function () {
+                const ctx = context();
+                if (!ctx) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
                 const wi = await worldInfo();
                 const utils = await import(new URL(W.utilsPath, location.href).href);
                 const saved = await utils[W.sanitizeName](name);
+                const existing = await serverLorebookNames(ctx);
+                if (existing.some(function (n) { return utils[W.sameName](n, saved); })) {
+                    postResult(requestId, false, { error: 'exists' });
+                    return;
+                }
+                // SillyTavern checks its own list again before it saves: bring it up to date too.
+                await wi[W.module.updateList]();
                 const created = await wi[W.module.create](name, { interactive: false });
                 if (!created) {
                     postResult(requestId, false, { error: 'exists' });

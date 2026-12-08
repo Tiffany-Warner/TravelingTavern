@@ -29,7 +29,8 @@ import kotlin.coroutines.resume
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor is [interruptReply] (the background reply's Stop), nor [setExtensionReported] (a page flag).
+ * nor is [interruptReply] (the background reply's Stop), nor [setExtensionReported] or
+ * `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
@@ -96,11 +97,16 @@ class BridgeClient @Inject constructor(
         )
 
     /**
-     * Tells the page whether the app is in the foreground (kept in `appState`). Checked: on
-     * return it runs the persona sync, which reads and can save. App-started ([origin] App or Return).
+     * Tells the page whether the app is in the foreground (kept in `appState`). `true` is checked:
+     * on return it runs the persona sync, which reads and can save. App-started ([origin] App or
+     * Return). `false` only sets the page's flag (no request, no save), so it isn't checked: sent
+     * on every background, its pre-check would park the page whenever the lease can't be read then
+     * (no network), and a parked page needs a reload to hold the lease again.
      */
-    suspend fun setAppState(foreground: Boolean, origin: CommandOrigin = CommandOrigin.App) =
-        run(BridgeScript.call("setAppState", JsonPrimitive(foreground)), origin)
+    suspend fun setAppState(foreground: Boolean, origin: CommandOrigin = CommandOrigin.App): Boolean {
+        val script = BridgeScript.call("setAppState", JsonPrimitive(foreground))
+        return if (foreground) run(script, origin) else runUnchecked(script)
+    }
 
     /**
      * Re-reads the open chat from the server once no generation is running. While no other page
@@ -382,7 +388,7 @@ class BridgeClient @Inject constructor(
             }
         }
 
-    /** DOM/CSS-only commands, exempt from the lease check. Always true. */
+    /** Commands exempt from the lease check (DOM/CSS only, or a page flag). Always true. */
     private suspend fun runUnchecked(script: String): Boolean = withContext(Dispatchers.Main) {
         holder.webView.evaluateJavascript(script, null)
         true
