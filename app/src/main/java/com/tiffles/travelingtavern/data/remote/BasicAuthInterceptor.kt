@@ -33,7 +33,7 @@ class BasicAuthInterceptor @Inject constructor(
         val credentials = runBlocking { repository.credentials() } ?: return chain.proceed(request)
 
         val authed = request.newBuilder()
-            .header(AUTHORIZATION, Credentials.basic(credentials.username, credentials.password))
+            .header(AUTHORIZATION, Credentials.basic(credentials.username, credentials.password, Charsets.UTF_8))
             .build()
         return chain.proceed(authed)
     }

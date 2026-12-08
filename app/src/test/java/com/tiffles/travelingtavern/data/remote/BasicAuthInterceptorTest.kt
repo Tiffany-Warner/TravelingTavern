@@ -14,6 +14,7 @@ import okhttp3.Response
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Base64
 
 /** Basic auth only for the configured server, and credentials decrypted only for it. */
 class BasicAuthInterceptorTest {
@@ -37,11 +38,24 @@ class BasicAuthInterceptorTest {
 
     private fun get(url: String) = Request.Builder().url(url).build()
 
+    /** The `user:password` a server reading the header as UTF-8 gets. */
+    private fun decodeBasic(header: String) =
+        String(Base64.getDecoder().decode(header.removePrefix("Basic ")), Charsets.UTF_8)
+
     @Test
     fun `requests to the configured server get basic auth`() {
         val sent = intercept(get("http://192.0.2.1:8000/api/ping"))
 
         assertEquals(Credentials.basic("user", "pass"), sent.header("Authorization"))
+    }
+
+    @Test
+    fun `a non-ASCII login is sent as UTF-8, as SillyTavern decodes it`() {
+        coEvery { repository.credentials() } returns ServerCredentials("üser", "pässwort✓")
+
+        val header = intercept(get("http://192.0.2.1:8000/")).header("Authorization").orEmpty()
+
+        assertEquals("üser:pässwort✓", decodeBasic(header))
     }
 
     @Test
