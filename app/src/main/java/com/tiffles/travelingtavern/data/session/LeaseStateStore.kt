@@ -15,7 +15,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,6 +55,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     private val _unprotected = MutableStateFlow(false)
     private val _replyInterrupted = MutableStateFlow(false)
     private val _chatSaves = MutableStateFlow(0)
+    private val _reports = MutableStateFlow(0)
     private val _modelBanner = MutableStateFlow<ModelBanner?>(null)
     // No replay: a notice nobody is collecting at that moment (Chat not on screen) is dropped.
     private val _replyNotStarted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -68,6 +74,12 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
 
     /** Continue without protection was chosen (this process only): the warning banner shows. */
     val unprotected: StateFlow<Boolean> = _unprotected.asStateFlow()
+
+    /**
+     * How many `leaseState` reports pages have sent in this process, counted after [status] is
+     * updated, so a report that repeats the last state still counts.
+     */
+    val reports: StateFlow<Int> = _reports.asStateFlow()
 
     /** How many `chatSaved` reports the page has sent (the interrupt waits for the next one). */
     val chatSaves: StateFlow<Int> = _chatSaves.asStateFlow()
@@ -106,7 +118,24 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         useHerePending = false
         preCheckPark = null
         publish()
+        _reports.value++
     }
+
+    /**
+     * Waits for a `leaseState` report counted after [after] (a [reports] value) that leaves the
+     * page holder. False if the app leaves the foreground ([foreground] turns false) or [limit]
+     * runs out first.
+     */
+    suspend fun awaitHolderReport(after: Int, foreground: StateFlow<Boolean>, limit: Duration): Boolean =
+        withTimeoutOrNull(limit) {
+            combine(_reports, foreground) { count, inForeground ->
+                when {
+                    !inForeground -> false
+                    count > after && _status.value is LeaseStatus.Holder -> true
+                    else -> null
+                }
+            }.filterNotNull().first()
+        } == true
 
     fun onLeaseInfo(message: BridgeMessage.LeaseInfo) {
         if (message.leaseVersion != appLeaseVersion) {

@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
 import com.tiffles.travelingtavern.data.session.CommandOrigin
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.session.ReturnCheck
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
@@ -51,10 +52,11 @@ class CharacterRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
     private val holder: WebViewHolder,
-    foreground: AppForegroundTracker,
+    private val foreground: AppForegroundTracker,
     private val pictures: PictureEncoder,
     private val hiddenChats: HiddenChatsRepository,
     private val returnCheck: ReturnCheck,
+    private val leaseStore: LeaseStateStore,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -342,11 +344,33 @@ class CharacterRepositoryImpl @Inject constructor(
         if (before == 1) scope.launch { client.requestRecentChats(CommandOrigin.App) }
     }
 
-    /** Waits for the return's lease check first, so these commands' pre-check doesn't read before the network is back. */
+    /**
+     * Waits for the return's lease check first, so these commands' pre-check doesn't read before the
+     * network is back. Sent as return commands: one refused (the lease still unreadable, or the page
+     * parked) goes again once at the page's next holder report, while the app stays in the foreground.
+     */
     private suspend fun onAppReturned() {
-        if (!returnCheck.await(RETURN_CHECK_LIMIT)) Log.w(TAG, "Return check still running after $RETURN_CHECK_LIMIT; refreshing anyway")
-        client.requestRecentChats(CommandOrigin.App)
-        if (visibleChats.get() > 0) client.reloadChat() else chatStale = true
+        val checked = returnCheck.await(RETURN_CHECK_LIMIT)
+        if (!checked) Log.w(TAG, "Return check still running after $RETURN_CHECK_LIMIT; refreshing anyway")
+        // Counted from the check's end, so the page's answer to onForeground() counts even if it came first.
+        val reports = if (checked) returnCheck.reportsAtOpen else leaseStore.reports.value
+        val refreshed = client.requestRecentChats(CommandOrigin.Return)
+        val reloaded = refreshChatOnReturn(CommandOrigin.Return)
+        if (refreshed && reloaded) return
+        Log.i(TAG, "Return refresh refused; sending it again at the next holder report")
+        if (!leaseStore.awaitHolderReport(reports, foreground.isForeground, ReturnCheck.REDO_WAIT)) {
+            Log.i(TAG, "No holder report before leaving or within ${ReturnCheck.REDO_WAIT}; return refresh not sent again")
+            return
+        }
+        if (!refreshed) client.requestRecentChats(CommandOrigin.App)
+        if (!reloaded) refreshChatOnReturn(CommandOrigin.App)
+    }
+
+    /** Reloads the open chat if a Chat screen shows, else marks it for a reload when one opens. False if refused. */
+    private suspend fun refreshChatOnReturn(origin: CommandOrigin): Boolean {
+        if (visibleChats.get() > 0) return client.reloadChat(origin)
+        chatStale = true
+        return true
     }
 
     private fun BridgeMessage.isChatOpened(requestId: String) =
@@ -365,9 +389,9 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /**
          * A safety bound on the wait for the return check, which is bounded itself: a release in
-         * flight (about 5.5 s), the server wait (10 s) and one last lease read (5 s).
+         * flight (about 5.5 s), the server wait (30 s) and one last lease read (2 s).
          */
-        private val RETURN_CHECK_LIMIT = 30.seconds
+        private val RETURN_CHECK_LIMIT = 45.seconds
         val OPEN_CHAT_TIMEOUT = 3.seconds
 
         /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */
