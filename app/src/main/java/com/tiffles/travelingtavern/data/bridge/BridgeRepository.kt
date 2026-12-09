@@ -1,9 +1,17 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import android.util.Log
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.ChatActivity
-import com.tiffles.travelingtavern.domain.model.Lorebook
+import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.personas.Persona
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -16,18 +24,23 @@ import javax.inject.Singleton
 
 /** Everything the page has told the app through the bridge. Fed by [BridgeInstaller]. */
 @Singleton
-class BridgeRepository @Inject constructor() {
+class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
 
     private val _messages = MutableSharedFlow<BridgeMessage>(extraBufferCapacity = MESSAGE_BUFFER)
     private val _characters = MutableStateFlow<List<CharacterSummary>?>(null)
     private val _chatActivity = MutableStateFlow<List<ChatActivity>?>(null)
     private val _lorebooks = MutableStateFlow<List<Lorebook>?>(null)
+    private val _personas = MutableStateFlow<List<Persona>?>(null)
+    private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
     private val _isReady = MutableStateFlow(false)
+    private val _setupNeeded = MutableStateFlow(false)
+    private val _generating = MutableStateFlow(false)
+    private val _openChat = MutableStateFlow<ChatRef?>(null)
 
     /** Every valid message, including ones handled here. One-shot events (chat changed, new message). */
     val messages: SharedFlow<BridgeMessage> = _messages.asSharedFlow()
 
-    /** Null until the page first reports them; kept across reloads until replaced. */
+    /** Null until the page first reports them; kept across reloads until replaced (dropped on the sign-in page). */
     val characters: StateFlow<List<CharacterSummary>?> = _characters.asStateFlow()
 
     /** Latest activity per chat file. Null until the page first reports it. */
@@ -36,8 +49,26 @@ class BridgeRepository @Inject constructor() {
     /** Every lorebook. Null until the page first reports them. */
     val lorebooks: StateFlow<List<Lorebook>?> = _lorebooks.asStateFlow()
 
+    /** Every persona, unsorted. Null until the page first reports them. */
+    val personas: StateFlow<List<Persona>?> = _personas.asStateFlow()
+
+    /** SillyTavern's model connection. Null until the page first reports it; kept across reloads until replaced. */
+    val apiConnection: StateFlow<ApiConnection?> = _apiConnection.asStateFlow()
+
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
+
+    /**
+     * True while SillyTavern's welcome popup holds its start (answered in full SillyTavern);
+     * false again once it's ready and on every reload.
+     */
+    val setupNeeded: StateFlow<Boolean> = _setupNeeded.asStateFlow()
+
+    /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
+    val generating: StateFlow<Boolean> = _generating.asStateFlow()
+
+    /** The chat open in the page (null for none, a group chat, or not known yet); null again on every reload. */
+    val openChat: StateFlow<ChatRef?> = _openChat.asStateFlow()
 
     /** Raw JSON from the page. Invalid input is logged and dropped. */
     fun onRawMessage(raw: String) {
@@ -52,20 +83,56 @@ class BridgeRepository @Inject constructor() {
     /** The page is reloading: nothing it said before still holds. */
     fun onPageStarted() {
         _isReady.value = false
+        _setupNeeded.value = false
+        _generating.value = false
+        _openChat.value = null
+        lease.onPageStarted()
+    }
+
+    /**
+     * The page's load state. On SillyTavern's sign-in page the signed-in account is gone (signed
+     * out, or about to switch accounts), so its lists are dropped: the next account starts at
+     * Loading instead of showing the last one's. Other errors and reloads keep them, so a server
+     * blip doesn't empty the tabs.
+     */
+    fun onPageState(state: PageState) {
+        if ((state as? PageState.Error)?.error != PageError.SignInRequired) return
+        _characters.value = null
+        _chatActivity.value = null
+        _lorebooks.value = null
+        _personas.value = null
+        _apiConnection.value = null
     }
 
     private fun onMessage(message: BridgeMessage) {
         Log.d(TAG, "Bridge message: ${message.logLabel()}")
         when (message) {
-            BridgeMessage.Ready -> _isReady.value = true
+            BridgeMessage.Ready -> {
+                _setupNeeded.value = false
+                _isReady.value = true
+            }
+            BridgeMessage.SetupNeeded -> _setupNeeded.value = !_isReady.value
             is BridgeMessage.Characters -> _characters.value = message.items.map { it.toDomain() }
             is BridgeMessage.RecentChats -> _chatActivity.value = message.items.map { it.toDomain() }
             is BridgeMessage.Lorebooks -> _lorebooks.value = message.items.map { it.toDomain() }
+            is BridgeMessage.Personas -> _personas.value = message.items.map { it.toDomain() }
+            is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
+            is BridgeMessage.GenerationState -> _generating.value = message.running
+            is BridgeMessage.ChatChanged -> _openChat.value = chatRef(message.characterId, message.chatFile)
+            is BridgeMessage.ChatOpened -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.Error -> Log.w(TAG, "Bridge reported an error")
+            is BridgeMessage.LeaseState -> lease.onLeaseState(message)
+            is BridgeMessage.LeaseInfo -> lease.onLeaseInfo(message)
+            BridgeMessage.ChatSaved -> lease.onChatSaved()
+            is BridgeMessage.LeaseNotice -> lease.onLeaseNotice(message)
             is BridgeMessage.Unknown -> Log.d(TAG, "Ignored unknown bridge message type: ${message.type}")
-            is BridgeMessage.ChatChanged, is BridgeMessage.ChatOpened, is BridgeMessage.MessageReceived,
+            is BridgeMessage.MessageReceived,
             is BridgeMessage.LorebookEntries, is BridgeMessage.LorebookResult, is BridgeMessage.TokenCount,
-            is BridgeMessage.MicPressed -> Unit
+            is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
+            is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
+            is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
+            is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
+            is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady -> Unit
         }
         _messages.tryEmit(message)
     }
@@ -76,16 +143,35 @@ class BridgeRepository @Inject constructor() {
         is BridgeMessage.RecentChats -> "recentChats (${items.size})"
         is BridgeMessage.Lorebooks -> "lorebooks (${items.size})"
         is BridgeMessage.LorebookEntries -> "lorebookEntries (${entries.size})"
+        is BridgeMessage.Personas -> "personas (${items.size})"
+        is BridgeMessage.PersonaResult -> if (ok) "personaResult ok" else "personaResult ${error.orEmpty()}"
         is BridgeMessage.LorebookResult -> if (ok) "lorebookResult ok" else "lorebookResult ${error.orEmpty()}"
+        is BridgeMessage.ChatResult -> if (ok) "chatResult ok" else "chatResult ${error.orEmpty()}"
+        is BridgeMessage.CharacterResult -> if (ok) "characterResult ok" else "characterResult ${error.orEmpty()}"
+        is BridgeMessage.CharacterCard -> if (ok) "characterCard ok" else "characterCard ${error.orEmpty()}"
+        is BridgeMessage.GenerationState -> "generationState $running"
+        is BridgeMessage.LeaseState -> "leaseState $state ${reason.orEmpty()}"
+        is BridgeMessage.LeaseNotice -> "leaseNotice $kind"
+        is BridgeMessage.ConnectResult -> "connectResult $outcome connected=$connected"
+        is BridgeMessage.ExtensionResult -> "extensionResult ok=$ok status=$status upToDate=$upToDate"
+        // No addresses, models or key labels.
+        is BridgeMessage.ApiConnection -> "apiConnection connected=$connected bypassed=$bypassed"
+        is BridgeMessage.ApiConnectResult -> "apiConnectResult $outcome connected=$connected"
+        is BridgeMessage.ApiResult -> "apiResult ok=$ok"
+        is BridgeMessage.ApiModels -> "apiModels ok=$ok (${models.size})"
         else -> this::class.simpleName.orEmpty()
     }
+
+    private fun chatRef(characterId: String?, chatFile: String?): ChatRef? =
+        if (characterId != null && chatFile != null) ChatRef(characterId, chatFile) else null
 
     private fun LorebookDto.toDomain() = Lorebook(
         name = name,
         entryCount = entryCount,
         isGlobal = global,
         characterIds = characterIds,
-        personaNames = personaNames
+        personaNames = personaNames,
+        picture = LorebookPictureMapper.fromStored(picture)
     )
 
     private fun CharacterDto.toDomain() = CharacterSummary(
@@ -93,13 +179,16 @@ class BridgeRepository @Inject constructor() {
         name = name,
         avatarUrl = avatarUrl,
         portraitUrl = fullAvatarUrl ?: avatarUrl,
-        lastChatAt = lastChatAt?.let(Instant::ofEpochMilli)
+        lastChatAt = lastChatAt?.let(Instant::ofEpochMilli),
+        hasGreeting = hasGreeting
     )
 
     private fun RecentChatDto.toDomain() = ChatActivity(
         characterId = characterId,
+        chatFile = chatFile,
         lastMessage = lastMessage,
-        lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli)
+        lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli),
+        messageCount = messageCount
     )
 
     private companion object {

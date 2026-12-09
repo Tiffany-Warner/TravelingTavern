@@ -1,0 +1,186 @@
+package com.tiffles.travelingtavern.data.repository
+
+import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.tappedMessage
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatSessionRepositoryImplTest {
+
+    private val bridge = BridgeRepository(LeaseStateStore())
+    private val client: BridgeClient = mockk(relaxed = true)
+    private val repository = ChatSessionRepositoryImpl(bridge, client)
+
+    @Before
+    fun setUp() {
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } returns 0
+        every { Log.w(any<String>(), any<String>()) } returns 0
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Log::class)
+    }
+
+    /** Answers every messageAction with [json] fields for its own request ID. */
+    private fun answerActions(fields: String) {
+        coEvery { client.messageAction(any(), any(), any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":false,"error":"failed"}""")
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}",$fields}""")
+            true
+        }
+    }
+
+    @Test
+    fun `the page's chat is null while it loads, then follows the open chat once ready`() = runTest {
+        val seen = mutableListOf<OpenChat?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.pageChat.toList(seen) }
+
+        bridge.onPageStarted()
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Bob.png","chatFile":"Bob - 1"}""")
+        bridge.onPageStarted()
+
+        assertEquals(listOf(null, OpenChat(null, null), OpenChat("Bob.png", "Bob - 1"), null), seen)
+    }
+
+    @Test
+    fun `an action sends the message's index, date and wire name, and matches its own answer`() = runTest {
+        answerActions(""""ok":true,"text":"Hello"""")
+
+        val result = repository.runAction(4, tappedMessage(id = 4).sendDate, MessageAction.Copy, "Bob.png")
+
+        assertEquals(ChatActionResult.Done("Hello"), result)
+        coVerify { client.messageAction(any(), 4, tappedMessage(id = 4).sendDate, "copy", "Bob.png") }
+    }
+
+    @Test
+    fun `stale and busy answers are told apart from failures`() = runTest {
+        answerActions(""""ok":false,"error":"stale"""")
+        assertEquals(ChatActionResult.Stale, repository.runAction(3, tappedMessage().sendDate, MessageAction.Delete, "Bob.png"))
+
+        answerActions(""""ok":false,"error":"busy"""")
+        assertEquals(ChatActionResult.Busy, repository.runAction(3, tappedMessage().sendDate, MessageAction.Edit, "Bob.png"))
+
+        answerActions(""""ok":false,"error":"failed"""")
+        assertEquals(ChatActionResult.Failed, repository.runAction(3, tappedMessage().sendDate, MessageAction.Branch, "Bob.png"))
+    }
+
+    @Test
+    fun `a send matches its own answer and tells not connected apart`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":true}""")
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.NotConnected, repository.send("Hi", "Bob.png"))
+    }
+
+    @Test
+    fun `a send that reached the page is done, a refused one fails at once`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        assertEquals(ChatActionResult.Done(), repository.send("Hi", "Bob.png"))
+
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } returns false
+        assertEquals(ChatActionResult.Failed, repository.send("Hi", "Bob.png"))
+    }
+
+    @Test
+    fun `impersonate answers not connected`() = runTest {
+        coEvery { client.impersonate(any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.NotConnected, repository.impersonate())
+    }
+
+    @Test
+    fun `no answer in time is a timeout, not a refusal`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } returns true
+        coEvery { client.messageAction(any(), any(), any(), any(), any()) } returns true
+
+        assertEquals(ChatActionResult.TimedOut, repository.send("Hi", "Bob.png"))
+        assertEquals(ChatActionResult.TimedOut, repository.runAction(3, tappedMessage().sendDate, MessageAction.Hide, "Bob.png"))
+    }
+
+    @Test
+    fun `restart asks SillyTavern to delete the current chat`() = runTest {
+        coEvery { client.newChat(any(), true, "Bob.png") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.Done(), repository.startNewChat(deleteCurrent = true, characterId = "Bob.png"))
+    }
+
+    @Test
+    fun `regenerate reply matches its own answer, stale when the last message isn't the user's`() = runTest {
+        coEvery { client.regenerateReply(any(), "Bob.png") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":true}""")
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"stale"}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.Stale, repository.regenerateReply("Bob.png"))
+    }
+
+    @Test
+    fun `regenerate reply refused by the pre-check fails at once`() = runTest {
+        coEvery { client.regenerateReply(any(), "Bob.png") } returns false
+
+        assertEquals(ChatActionResult.Failed, repository.regenerateReply("Bob.png"))
+    }
+
+    @Test
+    fun `generation state follows the page and resets on a reload`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"generationState","running":true}""")
+        assertTrue(bridge.generating.value)
+
+        bridge.onPageStarted()
+        assertFalse(bridge.generating.value)
+    }
+
+    @Test
+    fun `a tap under the latest message becomes Regenerate or Continue`() = runTest {
+        val taps = mutableListOf<LatestActionTap>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.latestActionTaps.toList(taps) }
+
+        bridge.onRawMessage("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"d7","action":"regenerate"}""")
+        bridge.onRawMessage("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"d7","action":"delete"}""")
+        bridge.onRawMessage("""{"v":1,"type":"latestActionTapped","messageId":7,"sendDate":"d7","action":"continue"}""")
+
+        assertEquals(
+            listOf(LatestActionTap(7, "d7", MessageAction.Regenerate), LatestActionTap(7, "d7", MessageAction.Continue)),
+            taps
+        )
+    }
+}

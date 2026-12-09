@@ -1,0 +1,77 @@
+# UI Guidelines
+
+The look is **quiet and simple**: neutral surfaces, one accent color, and the characters' avatars supply the color. No glows, particles, or multi-colored cards.
+
+## Principles
+
+- **Characters are the color.** The UI is neutral so avatars and portraits stand out
+- **One accent color**, used sparingly: the selected tab, primary buttons, unread dots, toggles. Never for decoration
+    - Exception: the user's own message cards in Chat use the accent container (`primaryContainer`) so your messages stand apart (1.7, user decision 2026-11-19)
+- **Few things per screen.** If a screen needs explaining, it has too much on it
+- **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
+- **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
+    - Connecting a model is in the app (API connections, 1.11); presets, samplers and prompts stay in SillyTavern (full SillyTavern)
+    - Vibes (Phase 2) adds Response length, Creativity and a Custom instruction per vibe, saved in SillyTavern; everything else stays in full SillyTavern
+
+## Color
+
+- Dark theme (default): near-black background, slightly lighter surfaces for cards and sheets, high-contrast white text, muted gray secondary text
+- Light theme: off-white background, white surfaces, near-black text
+- Accent: warm amber (one tone, plus its container variant for selected states)
+- Status colors (ok, error, warning) only for actual status — never decoration
+- No gradients, glows, particles, or colored card borders
+- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Settings, a later nice-to-have
+
+## Typography
+
+- One sans-serif family (Inter, bundled), Material 3 type scale
+- Screen titles: `titleLarge`; list item names: `titleMedium`; previews and timestamps: `bodyMedium` / `labelMedium` in secondary color
+- No decorative logo type in the app bar — plain text title or nothing
+
+## Shape and Spacing
+
+- Corner radius: 16dp cards and sheets, 12dp buttons and inputs, fully round avatars and chips
+- 16dp screen padding, 8dp spacing grid
+- Elevation: tonal surface color, not shadows
+
+## Navigation
+
+- **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
+- Never ship a placeholder tab
+- Icons with short labels, labels always shown
+- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Tab state is preserved when switching tabs (scroll position, search text)
+
+## Common Patterns
+
+- **Lists:** avatar (48dp, round) + name + one line of secondary text + trailing timestamp or dot. No dividers; spacing separates rows
+- **Settings groups:** a short header (`labelLarge`, secondary color, a TalkBack heading) above each group of rows; no dividers, no cards
+- **Status icons** (a trailing 20dp icon on a Settings row): a different shape per state (check, bar, exclamation) so color is never the only signal; Ok uses the theme's `statusOk` green, Off the secondary color, Problem `error`. Red only for something the user has to fix
+- **Grids:** portrait cards (2 columns, 3:4 ratio), name over a subtle bottom scrim
+- **Item grids** (things without a portrait, e.g. lorebooks): 2 columns, surface card with 16dp corners and no border, a 4:3 cover: the lorebook's picture if it has one, else a neutral tile with an icon (1.6d), then name and one or two lines of secondary text below. One tap target per card
+- **Filter chips:** single-select row under the app bar; the selected chip uses the accent container. Filters and search text survive tab switches
+- **Primary action per screen:** one FAB or one filled button, never both
+- **Empty states:** one short sentence + one action button, no illustrations for now
+- **Errors:** inline banner at the top of the content ("Can't reach your server — Retry"), not dialogs. Connection status is not shown at all when things are working
+- **Sheets over dialogs** for choices (e.g. a chat's Hide / Delete)
+    - Exception: deleting a whole chat (Delete in Chats, Restart chat) confirms in an alert dialog (`ConfirmDeleteChatDialog`: red delete icon, a bold red first line "This also deletes the chat on your SillyTavern.", red button) so it can't be mistaken for the Start new chat sheet (1.6c, user decision 2026-11-19). Deleting a persona uses the same dialog (`ConfirmDeleteDialog`, 1.9, user decision 2026-11-20), and so does Delete character (1.10c, user rule 2026-12-01: every delete asks first)
+- **Pictures:** a screen with a picture (a lorebook's cover, a persona's picture) shows it, and a tap on it (or its one "Change picture" button) opens the shared Picture sheet (`PictureSheet`): Choose from photos, Browse files, Use a character's picture (lorebooks only), and Remove picture in red only when one is set, always after its confirmation dialog (never for personas or characters, which always have a picture; Create a character instead shows Use default picture once one is picked, with no dialog, since nothing is saved). No separate buttons per source, and no second way in from a menu. A picked photo then goes through the crop screen with the picture's own frame: 4:3 for lorebook covers, 2:3 for characters; Cancel keeps the current picture. The lorebook detail screen shows its cover small (120dp wide, 4:3) at the top, the book tile when none; without a button under it, TalkBack reads it as a "Change picture" button (1.6d, user decisions 2026-12-01)
+- **Overflow menus:** a ⋮ (or a persona card's horizontal ⋯) opens a dropdown anchored under it, not a sheet
+- **Motion:** Material defaults only; no custom animations until a later polish pass
+
+## Screen Map
+
+Where each core feature lives in the app:
+
+| Feature | Where it lives |
+|---|---|
+| Recent conversations | **Chats** tab (default) |
+| Character library | **Characters** tab — one library, since characters live in SillyTavern |
+| Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
+| Create a character | + on Characters → Create a character screen (1.10). Import is later |
+| Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
+| Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |
+| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Overwrite protection, Open full SillyTavern; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
+| Choose and connect a model | Settings tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
+| Choose a vibe | Chat → Vibe chip next to the Persona chip → Vibes screen (Phase 2) |
+| Connection status | Nothing when connected; a banner only when disconnected |

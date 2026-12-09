@@ -1,6 +1,9 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.session.toLeaseStatus
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** A message posted by `bridge.js`. Data-layer only — never handed to the UI. */
 sealed interface BridgeMessage {
@@ -8,20 +11,83 @@ sealed interface BridgeMessage {
     /** SillyTavern finished loading and the bridge is listening. */
     data object Ready : BridgeMessage
 
+    /**
+     * SillyTavern's welcome popup is open and holds its start until the user answers it in full
+     * SillyTavern. Once per page load, before [Ready].
+     */
+    data object SetupNeeded : BridgeMessage
+
+    /** After `interruptReply`: the page's chat save request has completed (any status). Once. */
+    data object ChatSaved : BridgeMessage
+
     @Serializable
     data class Characters(val items: List<CharacterDto>) : BridgeMessage
 
-    /** [characterId] is null when no single character is open (none, or a group chat). */
     /** SillyTavern's recent chats, one per chat file, newest first. */
     @Serializable
     data class RecentChats(val items: List<RecentChatDto>) : BridgeMessage
 
+    /**
+     * SillyTavern switched chats. [characterId] is null when no single character is open (none,
+     * or a group chat); [chatFile] is the chat file name without `.jsonl`.
+     */
     @Serializable
-    data class ChatChanged(val characterId: String? = null) : BridgeMessage
+    data class ChatChanged(val characterId: String? = null, val chatFile: String? = null) : BridgeMessage
 
-    /** The chat [selectCharacter][BridgeClient.selectCharacter] asked for is drawn and settled. */
+    /**
+     * The chat [selectCharacter][BridgeClient.selectCharacter] asked for ([requestId]) is drawn
+     * and settled. [chatFile] is the chat that actually opened.
+     */
     @Serializable
-    data class ChatOpened(val characterId: String) : BridgeMessage
+    data class ChatOpened(
+        val requestId: String,
+        val characterId: String,
+        val chatFile: String? = null
+    ) : BridgeMessage
+
+    /** SillyTavern started ([running]) or stopped generating (replies and impersonate). */
+    @Serializable
+    data class GenerationState(val running: Boolean) : BridgeMessage
+
+    /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. */
+    @Serializable
+    data class MessageTapped(
+        val messageId: Int,
+        val sendDate: String,
+        val name: String = "",
+        val isUser: Boolean,
+        val isLatest: Boolean,
+        val isHidden: Boolean = false
+    ) : BridgeMessage
+
+    /**
+     * Regenerate or Continue under the latest message was tapped (clean mode). [action] is
+     * [REGENERATE] or [CONTINUE]; the parser drops anything else. [sendDate] is for the stale check.
+     */
+    @Serializable
+    data class LatestActionTapped(val messageId: Int, val sendDate: String, val action: String) : BridgeMessage {
+        companion object {
+            const val REGENERATE = "regenerate"
+            const val CONTINUE = "continue"
+            val ACTIONS = setOf(REGENERATE, CONTINUE)
+        }
+    }
+
+    /**
+     * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `notConnected` or `failed`;
+     * [text] is set by the copy action.
+     */
+    @Serializable
+    data class ChatResult(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val text: String? = null
+    ) : BridgeMessage
+
+    /** Impersonate finished; [text] is what it wrote for the user. */
+    @Serializable
+    data class ImpersonateReady(val text: String) : BridgeMessage
 
     @Serializable
     data class MessageReceived(val characterId: String? = null, val messageId: Int) : BridgeMessage
@@ -51,18 +117,169 @@ sealed interface BridgeMessage {
         val uid: Int? = null
     ) : BridgeMessage
 
+    /** Every persona, with its badges. Descriptions are cut to 300 characters for previews. */
+    @Serializable
+    data class Personas(val items: List<PersonaDto>) : BridgeMessage
+
+    /**
+     * The answer to a persona action. [error] is `notFound` or `failed`; [avatarId] is set by
+     * `createPersona`, [persona] (with the full description) by `requestPersona`.
+     */
+    @Serializable
+    data class PersonaResult(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val avatarId: String? = null,
+        val persona: PersonaDto? = null
+    ) : BridgeMessage
+
+    /**
+     * The answer to `createCharacter` and `updateCharacter`. [avatar] is the created or updated
+     * character's ID (its avatar file name, e.g. `Ash.png`); [error] is `failed`.
+     */
+    @Serializable
+    data class CharacterResult(
+        val requestId: String,
+        val ok: Boolean,
+        val avatar: String? = null,
+        val error: String? = null
+    ) : BridgeMessage
+
+    /**
+     * The answer to `requestCharacterCard`: the card's text fields, re-read from the
+     * server. [error] is `notFound` or `failed`. [toString] never shows the text.
+     */
+    @Serializable
+    data class CharacterCard(
+        val requestId: String,
+        val ok: Boolean,
+        val name: String? = null,
+        val description: String? = null,
+        val firstMessage: String? = null,
+        val error: String? = null
+    ) : BridgeMessage {
+        override fun toString() =
+            "CharacterCard(requestId=$requestId, ok=$ok, name=${name?.length}, " +
+                "description=${description?.length}, firstMessage=${firstMessage?.length}, error=$error)"
+    }
+
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage
 
     /**
-     * The in-page mic button was tapped. [target] is `story` (SillyTavern's main chat) or
-     * `text` (EchoText's input, from 1.7); anything else is ignored by the receiver.
+     * Something failed in the page. [source]: the command it belongs to (`selectCharacter`,
+     * `recentChats`), so a wait ends on its own command's error only; null for other errors.
      */
     @Serializable
-    data class MicPressed(val target: String) : BridgeMessage
+    data class Error(val message: String, val source: String? = null) : BridgeMessage
 
+    /**
+     * The session lease's state for this page load, sent by `session-lease.js` once the start
+     * decision is made and on every change. Every field is required except [actions]. [state] (`holder` / `parked` / `off`) and [reason] are kept as
+     * sent, so unknown values survive parsing; [toLeaseStatus] types them. [epoch] is null if this
+     * load never held the lease; [pageId] is null when protection is off. [actions] (extension
+     * rc.5+): the ways out offered now, primary first, unknown strings kept here and dropped when
+     * typed; null from an older page, which then gets rc.4's buttons plus Refresh.
+     */
     @Serializable
-    data class Error(val message: String) : BridgeMessage
+    data class LeaseState(
+        val state: String,
+        val reason: String?,
+        val pageId: String?,
+        val epoch: Long?,
+        val busy: Boolean,
+        val connected: Boolean,
+        val origin: String,
+        val actions: List<String>? = null
+    ) : BridgeMessage
+
+    /**
+     * Lease versions for this page load: the running copy's [leaseVersion] and the
+     * installed desktop extension's, null when none is installed. [stVersion] is null if
+     * SillyTavern's version couldn't be read.
+     */
+    @Serializable
+    data class LeaseInfo(
+        val leaseVersion: Int,
+        val extensionVersion: String?,
+        val extensionLeaseVersion: Int?,
+        val stVersion: String?,
+        val untestedServer: Boolean
+    ) : BridgeMessage
+
+    /** A one-off lease event: [kind] `replyNotStarted` or `notConnected`, kept as sent. */
+    @Serializable
+    data class LeaseNotice(val kind: String) : BridgeMessage
+
+    /**
+     * The answer to `connectModel`: [outcome] `pressed` (SillyTavern's connect button for
+     * the selected API was pressed), `alreadyConnecting` (an attempt was running: nothing pressed),
+     * `noButton` (the selected API has none), `alreadyConnected` or `noContext`, kept as sent.
+     * [connected]: SillyTavern's status at the end of the wait.
+     */
+    @Serializable
+    data class ConnectResult(val requestId: String, val outcome: String, val connected: Boolean) : BridgeMessage
+
+    /**
+     * The answer to an extension install or update, tagged [requestId]. [status] is
+     * SillyTavern's HTTP status (0 when no answer came back, e.g. a network error); [upToDate] is
+     * set for a successful update only (`isUpToDate`: true means there was nothing to pull).
+     */
+    @Serializable
+    data class ExtensionResult(
+        val requestId: String,
+        val ok: Boolean,
+        val status: Int,
+        val upToDate: Boolean? = null
+    ) : BridgeMessage
+
+    /**
+     * SillyTavern's model connection, sent after `ready` and (debounced) after its
+     * connection, key, profile and settings events. [api] is `main_api`; [chatSource] / [textType]
+     * the selected source and type. Keys appear only as a saved key's label, never a value.
+     * [selectedProfile] is a profile id. See [ApiSetupDto] for each source or type.
+     */
+    @Serializable
+    data class ApiConnection(
+        val api: String,
+        val chatSource: String = "",
+        val textType: String = "",
+        val connected: Boolean,
+        val bypassed: Boolean = false,
+        val model: String? = null,
+        val autoConnect: Boolean = false,
+        val apis: List<ApiChoiceDto> = emptyList(),
+        val chatSources: List<ApiSetupDto> = emptyList(),
+        val textTypes: List<ApiSetupDto> = emptyList(),
+        val profilesAvailable: Boolean = false,
+        val profiles: List<ConnectionProfileDto> = emptyList(),
+        val selectedProfile: String? = null,
+        /** The name `/profile` takes for "no profile", which no profile may have (`<None>`). */
+        val noneProfileName: String = ""
+    ) : BridgeMessage
+
+    /**
+     * The answer to `connectApi`, tagged [requestId]. [outcome] `connected`, `notConnected`,
+     * `keyFailed`, `failed`, `unsupported` or `noContext`, kept as sent; [connected] is SillyTavern's
+     * status once its check finished. Never carries the key.
+     */
+    @Serializable
+    data class ApiConnectResult(val requestId: String, val outcome: String, val connected: Boolean) : BridgeMessage
+
+    /**
+     * The answer to `requestApiModels`, tagged [requestId]: the model list SillyTavern loaded
+     * for the selected setup. [ok] false when that setup has no list (or none is loaded).
+     */
+    @Serializable
+    data class ApiModels(val requestId: String, val ok: Boolean, val models: List<ApiModelDto> = emptyList()) : BridgeMessage
+
+    /**
+     * The answer to an API connections command without its own result type, tagged
+     * [requestId]. [name]: only from `requestProfileName`, SillyTavern's suggestion for a new profile.
+     */
+    @Serializable
+    data class ApiResult(val requestId: String, val ok: Boolean, val name: String? = null) : BridgeMessage
 
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
@@ -70,7 +287,8 @@ sealed interface BridgeMessage {
 
 /**
  * A character as `bridge.js` reports it. [avatarUrl] is the small thumbnail,
- * [fullAvatarUrl] the original image. [lastChatAt] is epoch milliseconds.
+ * [fullAvatarUrl] the original image. [lastChatAt] is epoch milliseconds. [hasGreeting]:
+ * whether SillyTavern starts its new chats with a greeting; null when unknown (lazy-loaded).
  */
 @Serializable
 data class CharacterDto(
@@ -78,24 +296,29 @@ data class CharacterDto(
     val name: String,
     val avatarUrl: String,
     val fullAvatarUrl: String? = null,
-    val lastChatAt: Long? = null
+    val lastChatAt: Long? = null,
+    val hasGreeting: Boolean? = null
 )
 
 /**
- * One chat file from SillyTavern's recent chats. [lastMessage] is trimmed to 200 characters
- * and null for a chat with no messages; [lastMessageAt] is epoch milliseconds.
+ * One chat file from SillyTavern's recent chats. [chatFile] is its name without `.jsonl`.
+ * [lastMessage] is trimmed to 200 characters and null for a chat with no messages;
+ * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported.
  */
 @Serializable
 data class RecentChatDto(
     val characterId: String,
+    val chatFile: String? = null,
     val lastMessage: String? = null,
     val lastMessageAt: Long? = null,
-    val messageCount: Int = 0
+    val messageCount: Int? = null
 )
 
 /**
  * A lorebook as `bridge.js` reports it. [entryCount] is null if it couldn't be read;
- * [personaNames] may hold an empty name for the current persona.
+ * [personaNames] may hold an empty name for the current persona. [picture] is the stored
+ * `extensions.travelingtavern.picture` object as found in the file, checked by
+ * [LorebookPictureMapper] (any shape here, so one bad file can't break the list).
  */
 @Serializable
 data class LorebookDto(
@@ -103,7 +326,8 @@ data class LorebookDto(
     val entryCount: Int? = null,
     val global: Boolean = false,
     val characterIds: List<String> = emptyList(),
-    val personaNames: List<String> = emptyList()
+    val personaNames: List<String> = emptyList(),
+    val picture: JsonElement? = null
 )
 
 /** One lorebook entry: only the fields the app shows or edits. */
@@ -115,3 +339,51 @@ data class LorebookEntryDto(
     val content: String = "",
     val enabled: Boolean = true
 )
+
+/**
+ * A persona as `bridge.js` reports it. [avatarId] is its ID (the picture's file name).
+ */
+@Serializable
+data class PersonaDto(
+    val avatarId: String,
+    val name: String = "",
+    val title: String = "",
+    val description: String = "",
+    val pictureUrl: String? = null,
+    val isActive: Boolean = false,
+    val isDefault: Boolean = false
+)
+
+/**
+ * One of SillyTavern's APIs (`#main_api`): [setUp] when the app has a form for it, and [form]
+ * `chat` (Chat Completion sources) or `text` (Text Completion types).
+ */
+@Serializable
+data class ApiChoiceDto(val id: String, val name: String = "", val setUp: Boolean = false, val form: String? = null)
+
+/**
+ * One Chat Completion source or Text Completion type. Only [id] and [setUp] are sent for one
+ * the app doesn't set up. [key] is `required` / `optional` / `none`; [keyLabel] the active key's
+ * label ('' when unlabeled), null when none is saved; [modelKind] is `list` / `text` / `server`.
+ * Unknown [key] or [modelKind] values are kept here and make the option "Set up in full SillyTavern".
+ */
+@Serializable
+data class ApiSetupDto(
+    val id: String,
+    val name: String = "",
+    val setUp: Boolean = false,
+    val key: String = "none",
+    val keyLabel: String? = null,
+    val hasAddress: Boolean = false,
+    val address: String = "",
+    val modelKind: String = "server",
+    val model: String? = null
+)
+
+/** One model option: SillyTavern's value ([id]) and the text its list shows. */
+@Serializable
+data class ApiModelDto(val id: String, val name: String = "")
+
+/** A Connection Manager profile: SillyTavern's [id] and its [name]. */
+@Serializable
+data class ConnectionProfileDto(val id: String, val name: String)

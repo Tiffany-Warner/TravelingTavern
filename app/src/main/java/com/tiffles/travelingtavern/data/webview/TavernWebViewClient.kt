@@ -26,18 +26,23 @@ class TavernWebViewClient(
     private val credentials: () -> ServerCredentials?,
     private val onPageStarting: () -> Unit,
     private val onServerAnswered: () -> Unit,
-    private val onPageLoaded: (WebView) -> Unit,
-    private val onHistoryChanged: (canGoBack: Boolean) -> Unit
+    /** The main page finished at the URL given (the failed URL for an error page). */
+    private val onPageLoaded: (WebView, String) -> Unit,
+    private val onHistoryChanged: (WebView) -> Unit
 ) : WebViewClient() {
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-        tracker.onPageStarted()
+        tracker.onPageStarted(url)
         onPageStarting()
     }
 
     override fun onPageFinished(view: WebView, url: String) {
-        tracker.onPageFinished()
-        onPageLoaded(view)
+        val baseUrl = serverBaseUrl()
+        when {
+            baseUrl != null && isSignInPage(url = url, baseUrl = baseUrl) -> tracker.onSignInPageFinished()
+            else -> tracker.onPageFinished()
+        }
+        onPageLoaded(view, url)
     }
 
     /** The server's response has started rendering, so it is reachable. */
@@ -46,11 +51,11 @@ class TavernWebViewClient(
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-        onHistoryChanged(view.canGoBack())
+        onHistoryChanged(view)
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-        if (request.isForMainFrame) tracker.onMainFrameError(PageError.Unreachable)
+        if (request.isForMainFrame) tracker.onMainFrameError(PageError.Unreachable, url = request.url.toString())
     }
 
     override fun onReceivedHttpError(
@@ -63,7 +68,7 @@ class TavernWebViewClient(
             HTTP_UNAUTHORIZED -> PageError.AuthFailed
             else -> PageError.HttpError(code)
         }
-        tracker.onMainFrameError(error)
+        tracker.onMainFrameError(error, url = request.url.toString())
     }
 
     override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
@@ -71,9 +76,10 @@ class TavernWebViewClient(
         val isServerHost = serverBaseUrl()?.toHttpUrlOrNull()?.host.equals(host, ignoreCase = true)
         // useHttpAuthUsernamePassword() turns false once a login was already tried for this
         // request, i.e. the server rejected the saved one. Never retry, never send it elsewhere.
+        // A cancelled main-page login is then reported by onReceivedHttpError (401), which knows
+        // the frame; a cancelled sub-request's doesn't fail the page.
         if (saved == null || !isServerHost || !handler.useHttpAuthUsernamePassword()) {
             handler.cancel()
-            if (isServerHost) tracker.onMainFrameError(PageError.AuthFailed)
             return
         }
         handler.proceed(saved.username, saved.password)

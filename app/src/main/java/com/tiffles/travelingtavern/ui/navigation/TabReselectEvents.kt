@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Broadcasts when the user re-selects the tab that is already showing. Tab screens
- * collect [events] to scroll their list back to the top (lists arrive in 1.6).
+ * collect [events] to scroll their list back to the top.
  */
 class TabReselectEvents {
     private val _events = MutableSharedFlow<TopLevelTab>(extraBufferCapacity = 1)

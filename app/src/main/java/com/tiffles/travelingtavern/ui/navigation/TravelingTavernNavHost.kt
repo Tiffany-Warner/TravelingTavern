@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.navigation
 
+import android.content.Intent
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,12 +19,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
+import androidx.core.util.Consumer
+import androidx.activity.ComponentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraphBuilder
@@ -33,31 +44,46 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.tiffles.travelingtavern.ui.advanced.AdvancedScreen
-import com.tiffles.travelingtavern.ui.characters.CharactersScreen
+import androidx.navigation.navDeepLink
+import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
+import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
+import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
+import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
+import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
+import com.tiffles.travelingtavern.ui.chat.DefaultChatInputBarHeight
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
-import com.tiffles.travelingtavern.ui.components.SillyTavernWebView
+import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
+import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
+import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
-import com.tiffles.travelingtavern.ui.me.MeScreen
+import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
+import com.tiffles.travelingtavern.ui.settings.SettingsScreen
+import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
+import com.tiffles.travelingtavern.ui.personas.PersonasScreen
+import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
- * destinations (Connect, Chat, Advanced, lorebook detail and entry) that hide the bar. The bar also hides while
+ * destinations (Connect, Chat, full SillyTavern, Licenses, lorebook detail and entry, Personas and the
+ * persona editor) that hide the bar. The bar also hides while
  * the keyboard is open.
  *
  * The one SillyTavern WebView lives here, behind everything, attached for the whole session
- * so the JS bridge keeps feeding the tabs. Every destination except Chat covers it with an
- * opaque surface; Chat is transparent below its top bar, which reveals the page.
+ * so the JS bridge keeps feeding the tabs. Every destination except Chat and full SillyTavern covers it
+ * with an opaque surface; those two are transparent below their top bars, which reveals the page.
  *
- * The WebView always has Chat's geometry (below the status bar and Chat's top bar, above
- * the navigation bar, clear of a display cutout), covered or not: resizing it makes SillyTavern lay out the whole page
- * again, and the WebView paints nothing until it has — a visible blank on every tab ↔ Chat
- * move. Only the keyboard resizes it, and only while Chat shows it.
+ * The WebView has Chat's geometry (below the status bar and Chat's top bar, above Chat's input
+ * bar and the navigation bar, clear of a display cutout), covered or not: resizing it makes
+ * SillyTavern lay out the whole page again, and the WebView paints nothing until it has — a
+ * visible blank on every tab ↔ Chat move. Only the keyboard and the input bar growing with its
+ * text resize it, and only while Chat or full SillyTavern shows it. Full SillyTavern is the one exception: it
+ * shows the full page (clean mode off) down to the navigation bar ([pageChromeFor]), so opening
+ * and leaving it costs one such blank each (a known limit).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,54 +96,87 @@ fun TravelingTavernNavHost(
     // starts on the right screen instead of flashing Connect.
     val startDestination = startDestinationViewModel.startDestination
         .collectAsStateWithLifecycle().value ?: return
+    ChatDeepLinkHandling(navController = navController, serverSaved = startDestination != Routes.FullScreen.CONNECT)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val selectedTab = currentDestination?.topLevelTab()
     val showBottomBar = selectedTab != null && !WindowInsets.isImeVisible
-    val chatShowing = currentDestination?.route == Routes.FullScreen.Chat.ROUTE
+    val pageChrome = pageChromeFor(currentDestination?.route)
     val openServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
     val reselectEvents = remember { TabReselectEvents() }
+    var inputBarHeight by remember { mutableStateOf(DefaultChatInputBarHeight) }
 
-    CompositionLocalProvider(LocalTabReselectEvents provides reselectEvents) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            bottomBar = {
-                if (showBottomBar) {
-                    TravelingTavernBottomBar(
-                        selectedTab = selectedTab,
-                        onTabSelected = { tab ->
-                            if (tab == selectedTab) {
-                                reselectEvents.reselect(tab)
-                            } else {
-                                navController.navigateToTab(tab)
+    // Over the whole Scaffold, tab bar included, so the parked scrim covers it all.
+    LeaseGuard(modifier = modifier) { leaseSnackbarHost ->
+        CompositionLocalProvider(LocalTabReselectEvents provides reselectEvents) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                snackbarHost = leaseSnackbarHost,
+                bottomBar = {
+                    if (showBottomBar) {
+                        TravelingTavernBottomBar(
+                            selectedTab = selectedTab,
+                            onTabSelected = { tab ->
+                                if (tab == selectedTab) {
+                                    reselectEvents.reselect(tab)
+                                } else {
+                                    navController.navigateToTab(tab)
+                                }
                             }
-                        }
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                // The WebView ignores innerPadding on purpose (see above); it sits inside the
+                // Scaffold so the Scaffold's surface, which swallows touches, stays behind it.
+                Box(modifier = Modifier.fillMaxSize()) {
+                    SillyTavernWebView(
+                        revealed = pageChrome.revealed,
+                        cleanMode = pageChrome.clean,
+                        onOpenServerSettings = openServerSettings,
+                        onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                            .padding(top = ChatChromeHeight, bottom = if (pageChrome.aboveInputBar) inputBarHeight else 0.dp)
                     )
+                    NavHost(
+                        navController = navController,
+                        startDestination = startDestination,
+                        // Consumed so screens that add imePadding() don't count the system bars twice.
+                        modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+                    ) {
+                        tabGraphs(navController = navController, onOpenServerSettings = openServerSettings)
+                        fullScreenDestinations(
+                            navController = navController,
+                            onInputBarHeightChange = { inputBarHeight = it }
+                        )
+                    }
                 }
             }
-        ) { innerPadding ->
-            // The WebView ignores innerPadding on purpose (see above); it sits inside the
-            // Scaffold so the Scaffold's surface, which swallows touches, stays behind it.
-            Box(modifier = Modifier.fillMaxSize()) {
-                SillyTavernWebView(
-                    revealed = chatShowing,
-                    onOpenServerSettings = openServerSettings,
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                        .padding(top = ChatChromeHeight)
-                )
-                NavHost(
-                    navController = navController,
-                    startDestination = startDestination,
-                    // Consumed so screens that add imePadding() don't count the system bars twice.
-                    modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
-                ) {
-                    tabGraphs(navController = navController, onOpenServerSettings = openServerSettings)
-                    fullScreenDestinations(navController = navController)
-                }
-            }
+            // The one-time extension dialog: drawn only while no scrim covers the app.
+            ExtensionPromptHost()
         }
+    }
+}
+
+/**
+ * Deep links to a chat (`travelingtavern://chat/…`). With no server saved the link is dropped
+ * and the app starts at Connect. While the app is running (`singleTop`), a new link is handed
+ * to the NavController instead of starting a second Activity, without its task flags: with
+ * `FLAG_ACTIVITY_NEW_TASK` (set by launchers, `am start` and notification taps)
+ * `handleDeepLink` would restart the task and recreate the Activity instead of navigating.
+ */
+@Composable
+private fun ChatDeepLinkHandling(navController: NavHostController, serverSaved: Boolean) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    if (!serverSaved) activity.intent?.data = null
+    DisposableEffect(activity, navController, serverSaved) {
+        val listener = Consumer<Intent> { intent ->
+            if (serverSaved && intent.data != null) navController.handleDeepLink(Intent(intent).apply { flags = 0 })
+        }
+        activity.addOnNewIntentListener(listener)
+        onDispose { activity.removeOnNewIntentListener(listener) }
     }
 }
 
@@ -126,12 +185,18 @@ private fun NavDestination.topLevelTab(): TopLevelTab? =
     TopLevelTab.entries.firstOrNull { tab -> hierarchy.any { it.route == tab.graphRoute } }
 
 /**
- * Switches tabs, keeping each tab's own back stack (saveState / restoreState). Pops to the
- * Chats graph rather than the root start destination, which may be Connect on first launch.
+ * Switches tabs, keeping each tab's own back stack (saveState / restoreState), with Chats always
+ * under the other tabs so Back from any tab lands on Chats.
+ *
+ * Pops to the Chats tab's own screen, not to its graph: popping to the graph pops that screen
+ * too, which leaves the graph empty and Navigation removes it as well, so every later popUpTo
+ * finds nothing and the tabs pile up (Back from Settings landing on Lorebooks, or closing the app).
+ * Not the root start destination either: after a first launch that is Connect.
  */
-private fun NavHostController.navigateToTab(tab: TopLevelTab) {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.navigateToTab(tab: TopLevelTab) {
     navigate(tab.graphRoute) {
-        popUpTo(Routes.Tab.CHATS) { saveState = true }
+        popUpTo(Routes.Tab.CHATS_ROOT) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
@@ -141,7 +206,8 @@ private fun NavHostController.navigateToTab(tab: TopLevelTab) {
  * After a successful save on Connect. Opened from inside the app (an error state): go back
  * to where the user was. Opened as the first screen: go to Chats and drop Connect.
  */
-private fun NavHostController.leaveConnectAfterSave() {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.leaveConnectAfterSave() {
     if (previousBackStackEntry != null) {
         popBackStack()
         return
@@ -152,23 +218,55 @@ private fun NavHostController.leaveConnectAfterSave() {
     }
 }
 
+/**
+ * After Create a character: the new chat replaces the create screen, so Back from the chat goes to
+ * Characters (where the + was), not back into the form.
+ */
+private fun NavHostController.openCreatedCharacterChat(characterId: String) {
+    navigate(Routes.FullScreen.Chat.create(characterId)) {
+        popUpTo(Routes.FullScreen.CREATE_CHARACTER) { inclusive = true }
+    }
+}
+
+/**
+ * Back from Chat. Opened from a list: back to it. Opened by a deep link (nothing under it but
+ * the start destination, or a fresh task): the Chats tab.
+ */
+private fun NavHostController.leaveChat() {
+    val previous = previousBackStackEntry?.destination
+    if (previous?.topLevelTab() != null) {
+        popBackStack()
+        return
+    }
+    navigate(Routes.Tab.CHATS) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
 private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenServerSettings: () -> Unit) {
-    val openChat = { characterId: String -> navController.navigate(Routes.FullScreen.Chat.create(characterId)) }
+    val openFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+    val openChat = { characterId: String, chatFile: String? ->
+        navController.navigate(Routes.FullScreen.Chat.create(characterId, chatFile))
+    }
     navigation(startDestination = Routes.Tab.CHATS_ROOT, route = Routes.Tab.CHATS) {
         coveringComposable(Routes.Tab.CHATS_ROOT) {
             ChatsScreen(
                 onOpenChat = openChat,
                 onBrowseCharacters = { navController.navigateToTab(TopLevelTab.CHARACTERS) },
-                onOpenServerSettings = onOpenServerSettings
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = openFullSillyTavern
             )
         }
     }
     navigation(startDestination = Routes.Tab.CHARACTERS_ROOT, route = Routes.Tab.CHARACTERS) {
         coveringComposable(Routes.Tab.CHARACTERS_ROOT) {
             CharactersScreen(
-                onOpenChat = openChat,
-                onOpenAdvanced = { navController.navigate(Routes.FullScreen.ADVANCED) },
-                onOpenServerSettings = onOpenServerSettings
+                onOpenChat = { characterId -> openChat(characterId, null) },
+                onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
+                onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = openFullSillyTavern
             )
         }
     }
@@ -176,45 +274,132 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
         coveringComposable(Routes.Tab.LOREBOOKS_ROOT) {
             LorebooksScreen(
                 onOpenLorebook = { name -> navController.navigate(Routes.FullScreen.LorebookDetail.create(name)) },
-                onOpenServerSettings = onOpenServerSettings
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = openFullSillyTavern
             )
         }
     }
-    navigation(startDestination = Routes.Tab.ME_ROOT, route = Routes.Tab.ME) {
-        coveringComposable(Routes.Tab.ME_ROOT) { MeScreen() }
+    navigation(startDestination = Routes.Tab.SETTINGS_ROOT, route = Routes.Tab.SETTINGS) {
+        coveringComposable(Routes.Tab.SETTINGS_ROOT) {
+            SettingsScreen(
+                // From Settings no chat is showing, so picking a persona locks no chat.
+                onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
+                onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+                // Server opens Connect directly.
+                onOpenServer = onOpenServerSettings,
+                onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
+                onOpenFullSillyTavern = openFullSillyTavern,
+                onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
+            )
+        }
     }
 }
 
-private fun NavGraphBuilder.fullScreenDestinations(navController: NavHostController) {
+private fun NavGraphBuilder.fullScreenDestinations(
+    navController: NavHostController,
+    onInputBarHeightChange: (Dp) -> Unit
+) {
     coveringComposable(Routes.FullScreen.CONNECT) {
         ConnectScreen(onSaved = { navController.leaveConnectAfterSave() })
     }
-    // Not covering: below its top bar, Chat shows the WebView drawn behind the NavHost.
+    // Not covering: between its bars, Chat shows the WebView drawn behind the NavHost.
     composable(
         route = Routes.FullScreen.Chat.ROUTE,
         arguments = listOf(
-            navArgument(Routes.FullScreen.Chat.ARG_CHARACTER_ID) { type = NavType.StringType }
-        )
+            navArgument(Routes.FullScreen.Chat.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.Chat.ARG_CHAT_FILE) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        ),
+        deepLinks = listOf(navDeepLink { uriPattern = Routes.FullScreen.Chat.DEEP_LINK })
     ) {
-        ChatScreen(onBack = { navController.popBackStack() })
+        ChatScreen(
+            onBack = { navController.leaveChat() },
+            onInputBarHeightChange = onInputBarHeightChange,
+            onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
+            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+            onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
     }
-    coveringComposable(Routes.FullScreen.ADVANCED) { AdvancedScreen() }
+    // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).
+    composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.API_CONNECTIONS) { entry ->
+        ApiConnectionsScreen(
+            onClose = { navController.popIfTop(entry) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenModels = { navController.navigate(Routes.FullScreen.API_MODELS) },
+            // The same screen as Settings' Open full SillyTavern row.
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.API_MODELS) { entry -> ApiModelsScreen(onClose = { navController.popIfTop(entry) }) }
+    coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
+        CreateCharacterScreen(
+            onClose = { navController.popIfTop(entry) },
+            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.EditCharacter.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) { entry ->
+        // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
+        CreateCharacterScreen(onClose = { navController.popIfTop(entry) }, onCreated = {})
+    }
     lorebookDestinations(navController)
+    personaDestinations(navController)
+}
+
+private fun NavGraphBuilder.personaDestinations(navController: NavHostController) {
+    coveringComposable(
+        route = Routes.FullScreen.Personas.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.Personas.ARG_IN_CHAT) {
+                type = NavType.BoolType
+                defaultValue = false
+            }
+        )
+    ) { entry ->
+        PersonasScreen(
+            onClose = { navController.popIfTop(entry) },
+            onOpenEditor = { avatarId -> navController.navigate(Routes.FullScreen.PersonaEditor.create(avatarId)) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.PersonaEditor.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { entry ->
+        PersonaEditorScreen(onBack = { navController.popIfTop(entry) })
+    }
 }
 
 private fun NavGraphBuilder.lorebookDestinations(navController: NavHostController) {
     coveringComposable(
         route = Routes.FullScreen.LorebookDetail.ROUTE,
         arguments = listOf(navArgument(Routes.FullScreen.LorebookDetail.ARG_NAME) { type = NavType.StringType })
-    ) {
+    ) { entry ->
         LorebookDetailScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.popIfTop(entry) },
             onOpenEntry = { lorebook, uid ->
                 navController.navigate(
                     Routes.FullScreen.LorebookEntry.create(lorebook, uid ?: Routes.FullScreen.LorebookEntry.NEW_ENTRY)
                 )
             },
-            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
     coveringComposable(
@@ -223,9 +408,19 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
             navArgument(Routes.FullScreen.LorebookEntry.ARG_NAME) { type = NavType.StringType },
             navArgument(Routes.FullScreen.LorebookEntry.ARG_UID) { type = NavType.IntType }
         )
-    ) {
-        LorebookEntryScreen(onBack = { navController.popBackStack() })
+    ) { entry ->
+        LorebookEntryScreen(onBack = { navController.popIfTop(entry) })
     }
+}
+
+/**
+ * Pops [entry] only while it is the top of the back stack, so a second close (Back during a save,
+ * then the save's own close) can't also close the screen underneath. Unlike `dropUnlessResumed`,
+ * a close that arrives right after a rotation, before the entry is resumed again, still pops.
+ */
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.popIfTop(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
 }
 
 /**
@@ -235,11 +430,11 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
 private fun NavGraphBuilder.coveringComposable(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
-    content: @Composable () -> Unit
+    content: @Composable (NavBackStackEntry) -> Unit
 ) {
-    composable(route, arguments) {
+    composable(route, arguments) { entry ->
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            content()
+            content(entry)
         }
     }
 }

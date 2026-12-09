@@ -3,16 +3,46 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
+import com.tiffles.travelingtavern.data.bridge.CharacterInput
+import com.tiffles.travelingtavern.data.session.CommandOrigin
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.data.session.ReturnCheck
+import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
+import com.tiffles.travelingtavern.data.webview.LoadWatchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.ChatActivity
+import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
+import com.tiffles.travelingtavern.domain.model.characters.CharacterName
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
+import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
+import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.EditCharacterException
+import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,8 +51,28 @@ import javax.inject.Singleton
 class CharacterRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
-    private val holder: WebViewHolder
+    private val holder: WebViewHolder,
+    private val foreground: AppForegroundTracker,
+    private val pictures: PictureEncoder,
+    private val hiddenChats: HiddenChatsRepository,
+    private val returnCheck: ReturnCheck,
+    private val leaseStore: LeaseStateStore,
+    @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
+
+    /**
+     * How many Chat screens say they're showing. A count, not a flag: a new Chat screen can start
+     * before the old one is cleared (back then open during the exit animation), and the old one's
+     * close must not hide the new one.
+     */
+    private val visibleChats = AtomicInteger(0)
+
+    /** The page's open chat may be behind (another page added messages while the app was away). */
+    @Volatile private var chatStale = false
+
+    init {
+        scope.launch { foreground.returns.collect { onAppReturned() } }
+    }
 
     override val characters: Flow<List<CharacterSummary>?> = bridge.characters
 
@@ -30,43 +80,345 @@ class CharacterRepositoryImpl @Inject constructor(
 
     override val pageState: Flow<PageState> = holder.pageState
 
+    override val generatingChat: Flow<ChatRef?> =
+        combine(bridge.generating, bridge.openChat) { generating, open -> if (generating) open else null }
+
     override suspend fun refresh() {
-        withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
+        withTimeoutOrNull(REFRESH_TIMEOUT) {
             // Subscribe before asking, so a fast answer can't slip past.
-            bridge.messages
-                .onSubscription {
-                    client.requestCharacters(fromServer = true)
-                    client.requestRecentChats()
-                }
-                .first { it is BridgeMessage.RecentChats || it is BridgeMessage.Error }
+            bridge.messages.sendAndAwait({ client.requestCharacters(fromServer = true) && client.requestRecentChats(CommandOrigin.User) }) {
+                it is BridgeMessage.RecentChats || it.isErrorFrom(SOURCE_RECENT_CHATS)
+            }
         }
     }
 
     override fun retry() = holder.retry()
 
-    /**
-     * The wait for `chatOpened` is capped at [OPEN_CHAT_TIMEOUT_MS] from the moment the chat
-     * is requested (waiting for the page to load doesn't count): past that, Chat reveals the
-     * page anyway rather than keep the user looking at a cover.
-     */
-    override suspend fun openChat(characterId: String) {
-        bridge.isReady.first { it }
-        val answer = withTimeoutOrNull(OPEN_CHAT_TIMEOUT_MS) {
-            bridge.messages
-                .onSubscription { client.selectCharacter(characterId) }
-                .first { it.isChatOpened(characterId) || it is BridgeMessage.Error }
+    /** Capped at [DELETE_CHAT_TIMEOUT] including the wait for the page, so Tailscale off fails instead of hanging. */
+    override suspend fun deleteChat(chat: ChatRef): Boolean {
+        val requestId = UUID.randomUUID().toString()
+        val answer = withTimeoutOrNull(DELETE_CHAT_TIMEOUT) {
+            bridge.isReady.first { it }
+            bridge.messages.sendAndAwait({ client.deleteChat(requestId, chat.characterId, chat.chatFile) }) {
+                it is BridgeMessage.ChatResult && it.requestId == requestId
+            }
+        } as? BridgeMessage.ChatResult
+        if (answer?.ok != true) {
+            Log.w(TAG, "Delete chat failed: ${answer?.error ?: "timed out"}")
+            return false
         }
-        if (answer == null) {
-            Log.w(TAG, "No chatOpened within $OPEN_CHAT_TIMEOUT_MS ms; showing the chat anyway")
+        refresh()
+        return true
+    }
+
+    /**
+     * Capped at [CREATE_CHARACTER_TIMEOUT] including the wait for the page. `/char-create`
+     * already re-read SillyTavern's list, so the refresh after a success doesn't go to the server.
+     */
+    override suspend fun createCharacter(character: NewCharacter): Result<String> {
+        val picture = character.pictureUri?.let { uri ->
+            pictures.encode(uri, PictureShape.Card(character.pictureCrop))
+                ?: return createFailure(CreateCharacterFailure.PictureUnreadable, "picture unreadable")
+        }
+        val input = CharacterInput(
+            name = character.name,
+            description = character.description,
+            firstMessage = character.firstMessage,
+            picture = picture
+        )
+        var sent = false
+        // The IDs the page knew just before sending, to recognize the new card after a timeout.
+        var knownIds: Set<String>? = null
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(CREATE_CHARACTER_TIMEOUT) {
+            bridge.isReady.first { it }
+            val send = suspend {
+                knownIds = bridge.characters.value?.mapTo(HashSet()) { it.id }
+                client.createCharacter(requestId, input).also { sent = it }
+            }
+            BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
+        } ?: BridgeReply.TimedOut
+        return when (reply) {
+            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.name))
+            is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
         }
     }
 
-    private fun BridgeMessage.isChatOpened(characterId: String) =
-        this is BridgeMessage.ChatOpened && this.characterId == characterId
+    /**
+     * Sent but unanswered: SillyTavern may still have created it. The list is re-read from the
+     * server (waiting up to [CREATE_RECHECK_TIMEOUT]); a card that wasn't in [knownIds] and
+     * carries [savedName] is the new one, so that counts as a success. Otherwise
+     * [CreateCharacterFailure.MaybeSaved].
+     */
+    private suspend fun onCreateTimedOut(sent: Boolean, knownIds: Set<String>?, savedName: String): Result<String> {
+        if (!sent) return createFailure(CreateCharacterFailure.Failed, "page never got ready")
+        withTimeoutOrNull(CREATE_RECHECK_TIMEOUT) {
+            bridge.messages.sendAndAwait({ client.requestCharacters(fromServer = true) }) { it is BridgeMessage.Characters }
+        }
+        val found = knownIds?.let { known ->
+            bridge.characters.value?.firstOrNull { it.id !in known && it.name == savedName }
+        }
+        if (found != null) {
+            Log.w(TAG, "Create character: no answer in time, but the re-read list has the new card")
+            return Result.success(found.id)
+        }
+        return createFailure(CreateCharacterFailure.MaybeSaved, "no answer in time")
+    }
+
+    /** [answer] null: the session lease refused the command, so nothing was sent. */
+    private suspend fun onCreateAnswered(answer: BridgeMessage.CharacterResult?): Result<String> {
+        if (answer == null) return createFailure(CreateCharacterFailure.Failed, "refused by the session lease")
+        val avatar = answer.avatar?.takeIf { answer.ok && it.isNotEmpty() }
+            ?: return createFailure(CreateCharacterFailure.Failed, "SillyTavern said ${answer.error ?: "no avatar"}")
+        client.requestCharacters(fromServer = false)
+        return Result.success(avatar)
+    }
+
+    private fun createFailure(failure: CreateCharacterFailure, reason: String): Result<String> {
+        Log.w(TAG, "Create character failed: $reason")
+        return Result.failure(CreateCharacterException(failure))
+    }
+
+    /**
+     * Capped at [LOAD_CHARACTER_TIMEOUT] including the wait for the page, so a hung or
+     * never-ready page ends in the screen's error with Retry, never an endless spinner.
+     */
+    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(LOAD_CHARACTER_TIMEOUT) {
+            bridge.isReady.first { it }
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ client.requestCharacterCard(requestId, characterId) }) {
+                    it is BridgeMessage.CharacterCard && it.requestId == requestId
+                }
+            )
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterCard
+        return when {
+            reply == BridgeReply.TimedOut -> editFailure("Load character", "no answer in time")
+            answer == null -> editFailure("Load character", "refused by the session lease")
+            !answer.ok -> editFailure("Load character", "SillyTavern said ${answer.error ?: "failed"}")
+            else -> Result.success(
+                CharacterCard(
+                    name = answer.name.orEmpty(),
+                    description = answer.description.orEmpty(),
+                    firstMessage = answer.firstMessage.orEmpty()
+                )
+            )
+        }
+    }
+
+    /**
+     * Capped at [UPDATE_CHARACTER_TIMEOUT] including the wait for the page. A timeout is a
+     * plain failure (no "maybe saved"): `/char-update` merges, so saving again is harmless.
+     * `/char-update` already re-read the card into SillyTavern's list, so the refresh after a
+     * success doesn't go to the server.
+     */
+    override suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit> {
+        val picture = changes.pictureUri?.let { uri ->
+            pictures.encode(uri, PictureShape.Card(changes.pictureCrop)) ?: return editFailure("Update character", "picture unreadable")
+        }
+        val input = CharacterChangesInput(
+            description = changes.description,
+            firstMessage = changes.firstMessage,
+            picture = picture
+        )
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(UPDATE_CHARACTER_TIMEOUT) {
+            bridge.isReady.first { it }
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ client.updateCharacter(requestId, characterId, input) }) {
+                    it.isCharacterResult(requestId)
+                }
+            )
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
+        return when {
+            reply == BridgeReply.TimedOut -> editFailure("Update character", "no answer in time")
+            answer == null -> editFailure("Update character", "refused by the session lease")
+            !answer.ok -> editFailure("Update character", "SillyTavern said ${answer.error ?: "failed"}")
+            answer.avatar != characterId -> editFailure("Update character", "wrong or empty avatar key")
+            else -> {
+                client.requestCharacters(fromServer = false)
+                Result.success(Unit)
+            }
+        }
+    }
+
+    /**
+     * Capped at [DELETE_CHARACTER_TIMEOUT] including the wait for the page. SillyTavern's
+     * delete re-reads its own list (posted as `characters`), so a success needs no refresh. After
+     * a failure of a command that was sent, the list is re-read from the server in the background
+     * (it goes through the lease check, which may wait), so a delete that landed after the timeout
+     * shows without keeping the caller past the bound.
+     */
+    override suspend fun deleteCharacter(characterId: String): Result<Unit> {
+        var sent = false
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(DELETE_CHARACTER_TIMEOUT) {
+            bridge.isReady.first { it }
+            val send = suspend { client.deleteCharacter(requestId, characterId).also { sent = it } }
+            BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
+        val failure = when {
+            reply == BridgeReply.TimedOut -> DeleteCharacterFailure.Failed to "no answer in time"
+            answer == null -> DeleteCharacterFailure.Refused to "refused by the session lease"
+            !answer.ok -> answer.error.toDeleteFailure() to "SillyTavern said ${answer.error ?: ERROR_FAILED}"
+            else -> null
+        }
+        if (failure == null) {
+            forgetHiddenChats(characterId)
+            return Result.success(Unit)
+        }
+        Log.w(TAG, "Delete character failed: ${failure.second}")
+        if (sent) scope.launch { client.requestCharacters(fromServer = true) }
+        return Result.failure(DeleteCharacterException(failure.first, failure.second))
+    }
+
+    private fun String?.toDeleteFailure() =
+        if (this == ERROR_BUSY) DeleteCharacterFailure.Busy else DeleteCharacterFailure.Failed
+
+    /** The character is gone either way; a failed settings write only leaves harmless stale keys. */
+    private suspend fun forgetHiddenChats(characterId: String) {
+        runCatching { hiddenChats.unhideCharacter(characterId) }
+            .onFailure { Log.w(TAG, "Couldn't forget the deleted character's hidden chats", it) }
+    }
+
+    private fun <T> editFailure(action: String, reason: String): Result<T> {
+        Log.w(TAG, "$action failed: $reason")
+        return Result.failure(EditCharacterException(reason))
+    }
+
+    private fun BridgeMessage.isCharacterResult(requestId: String) =
+        this is BridgeMessage.CharacterResult && this.requestId == requestId
+
+    /**
+     * Waits at most [PAGE_READY_TIMEOUT] for the page to be ready (a page that loaded but
+     * whose bridge never reports ready would otherwise keep Chat on its cover for good). The wait
+     * for `chatOpened` is then capped at [OPEN_CHAT_TIMEOUT]. Anything but this request's own
+     * `chatOpened` is a [ChatNotOpenedException]: Chat then checks which character the page shows
+     * before revealing it.
+     */
+    override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
+        if (withTimeoutOrNull(PAGE_READY_TIMEOUT) { bridge.isReady.first { it } } == null) {
+            Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT; chat not opened")
+            return Result.failure(PageNotReadyException())
+        }
+        val requestId = UUID.randomUUID().toString()
+        val reload = chatStale
+        chatStale = false
+        val reply = withTimeoutOrNull(OPEN_CHAT_TIMEOUT) {
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload) }) {
+                    it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER)
+                }
+            )
+        } ?: BridgeReply.TimedOut
+        val answer = (reply as? BridgeReply.Answered)?.message
+        val opened = answer as? BridgeMessage.ChatOpened
+        if (opened == null) {
+            val reason = when {
+                reply == BridgeReply.TimedOut -> "no chatOpened within $OPEN_CHAT_TIMEOUT"
+                answer == null -> "refused by the session lease"
+                else -> "SillyTavern didn't switch"
+            }
+            Log.w(TAG, "Chat not opened: $reason")
+            return Result.failure(ChatNotOpenedException(reason))
+        }
+        if (chatFile != null && opened.chatFile != chatFile) {
+            Log.w(TAG, "Requested chat file not found; opened the character's current chat")
+        }
+        return Result.success(opened.chatFile)
+    }
+
+    override fun setChatVisible(visible: Boolean) {
+        if (visible) {
+            visibleChats.incrementAndGet()
+            return
+        }
+        val before = visibleChats.getAndUpdate { (it - 1).coerceAtLeast(0) }
+        // The last Chat screen closed, so the Chats list shows again. SillyTavern saves a reply
+        // only after its MESSAGE_RECEIVED handlers finish (and has no "saved" event), so the list
+        // fetched on that event can miss the newest message; asking again here catches the saved file.
+        if (before == 1) scope.launch { client.requestRecentChats(CommandOrigin.App) }
+    }
+
+    /**
+     * Waits for the return's lease check first, so these commands' pre-check doesn't read before the
+     * network is back. Sent as return commands: one refused (the lease still unreadable, or the page
+     * parked) goes again once at the page's next holder report, while the app stays in the foreground.
+     */
+    private suspend fun onAppReturned() {
+        val checked = returnCheck.await(RETURN_CHECK_LIMIT)
+        if (!checked) Log.w(TAG, "Return check still running after $RETURN_CHECK_LIMIT; refreshing anyway")
+        // Counted from the check's end, so the page's answer to onForeground() counts even if it came first.
+        val reports = if (checked) returnCheck.reportsAtOpen else leaseStore.reports.value
+        val refreshed = client.requestRecentChats(CommandOrigin.Return)
+        val reloaded = refreshChatOnReturn(CommandOrigin.Return)
+        if (refreshed && reloaded) return
+        Log.i(TAG, "Return refresh refused; sending it again at the next holder report")
+        if (!leaseStore.awaitHolderReport(reports, foreground.isForeground, ReturnCheck.REDO_WAIT)) {
+            Log.i(TAG, "No holder report before leaving or within ${ReturnCheck.REDO_WAIT}; return refresh not sent again")
+            return
+        }
+        if (!refreshed) client.requestRecentChats(CommandOrigin.App)
+        if (!reloaded) refreshChatOnReturn(CommandOrigin.App)
+    }
+
+    /** Reloads the open chat if a Chat screen shows, else marks it for a reload when one opens. False if refused. */
+    private suspend fun refreshChatOnReturn(origin: CommandOrigin): Boolean {
+        if (visibleChats.get() > 0) return client.reloadChat(origin)
+        chatStale = true
+        return true
+    }
+
+    private fun BridgeMessage.isChatOpened(requestId: String) =
+        this is BridgeMessage.ChatOpened && this.requestId == requestId
+
+    /**
+     * Only the waited-for command's own error ends a wait, told apart by the error's [source].
+     * Any other error (a persona sync, a lorebook list) is left to the timeout.
+     */
+    private fun BridgeMessage.isErrorFrom(source: String) =
+        this is BridgeMessage.Error && this.source == source
 
     internal companion object {
         private const val TAG = "CharacterRepository"
-        private const val REFRESH_TIMEOUT_MS = 5_000L
-        const val OPEN_CHAT_TIMEOUT_MS = 3_000L
+        private val REFRESH_TIMEOUT = 5.seconds
+
+        /**
+         * A safety bound on the wait for the return check, which is bounded itself: a release in
+         * flight (about 5.5 s), the server wait (30 s) and one last lease read (2 s).
+         */
+        private val RETURN_CHECK_LIMIT = 45.seconds
+        val OPEN_CHAT_TIMEOUT = 3.seconds
+
+        /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */
+        val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
+
+        /** `error` sources from `bridge.js` for opening a chat and for the recent-chats list. */
+        private const val SOURCE_SELECT_CHARACTER = "selectCharacter"
+        private const val SOURCE_RECENT_CHATS = "recentChats"
+        val DELETE_CHAT_TIMEOUT = 10.seconds
+
+        /** As long as persona actions: `/char-create` uploads the picture as a second request. */
+        val CREATE_CHARACTER_TIMEOUT = 20.seconds
+
+        /** After a create timed out: how long the re-read of the list from the server may take. */
+        val CREATE_RECHECK_TIMEOUT = 5.seconds
+
+        /** Edit character's fresh read of the card, including the wait for the page. */
+        val LOAD_CHARACTER_TIMEOUT = 10.seconds
+
+        /** Like create: `/char-update` uploads a new picture as a second request. */
+        val UPDATE_CHARACTER_TIMEOUT = 20.seconds
+
+        /** Deleting a character, including the wait for the page. */
+        val DELETE_CHARACTER_TIMEOUT = 15.seconds
+
+        /** `characterResult` errors: a reply is generating; anything else. */
+        private const val ERROR_BUSY = "busy"
+        private const val ERROR_FAILED = "failed"
     }
 }

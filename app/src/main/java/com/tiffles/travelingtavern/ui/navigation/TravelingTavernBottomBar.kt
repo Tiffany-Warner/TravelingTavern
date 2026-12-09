@@ -56,11 +56,11 @@ private fun BottomBarCharactersPreview() {
     }
 }
 
-@Preview(name = "Me · light", showBackground = true)
-@Preview(name = "Me · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Settings · light", showBackground = true)
+@Preview(name = "Settings · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun BottomBarMePreview() {
+private fun BottomBarSettingsPreview() {
     TravelingTavernTheme {
-        TravelingTavernBottomBar(selectedTab = TopLevelTab.ME, onTabSelected = {})
+        TravelingTavernBottomBar(selectedTab = TopLevelTab.SETTINGS, onTabSelected = {})
     }
 }

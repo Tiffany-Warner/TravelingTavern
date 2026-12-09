@@ -29,6 +29,8 @@ object BridgeMessageParser {
         val type = (obj["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
         return when (type) {
             "ready" -> BridgeMessage.Ready
+            "setupNeeded" -> BridgeMessage.SetupNeeded
+            "chatSaved" -> BridgeMessage.ChatSaved
             "characters" -> decode(obj, BridgeMessage.Characters.serializer())
             "recentChats" -> decode(obj, BridgeMessage.RecentChats.serializer())
             "chatChanged" -> decode(obj, BridgeMessage.ChatChanged.serializer())
@@ -37,9 +39,27 @@ object BridgeMessageParser {
             "lorebooks" -> decode(obj, BridgeMessage.Lorebooks.serializer())
             "lorebookEntries" -> decode(obj, BridgeMessage.LorebookEntries.serializer())
             "lorebookResult" -> decode(obj, BridgeMessage.LorebookResult.serializer())
+            "personas" -> decode(obj, BridgeMessage.Personas.serializer())
+            "personaResult" -> decode(obj, BridgeMessage.PersonaResult.serializer())
+            "characterResult" -> decode(obj, BridgeMessage.CharacterResult.serializer())
+            "characterCard" -> decode(obj, BridgeMessage.CharacterCard.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
-            "micPressed" -> decode(obj, BridgeMessage.MicPressed.serializer())
+            "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())
+            "messageTapped" -> decode(obj, BridgeMessage.MessageTapped.serializer())
+            "latestActionTapped" -> decode(obj, BridgeMessage.LatestActionTapped.serializer())
+                ?.takeIf { it.action in BridgeMessage.LatestActionTapped.ACTIONS }
+            "chatResult" -> decode(obj, BridgeMessage.ChatResult.serializer())
+            "impersonateReady" -> decode(obj, BridgeMessage.ImpersonateReady.serializer())
             "error" -> decode(obj, BridgeMessage.Error.serializer())
+            "leaseState" -> decode(obj, BridgeMessage.LeaseState.serializer())
+            "leaseInfo" -> decode(obj, BridgeMessage.LeaseInfo.serializer())
+            "leaseNotice" -> decode(obj, BridgeMessage.LeaseNotice.serializer())
+            "connectResult" -> decode(obj, BridgeMessage.ConnectResult.serializer())
+            "extensionResult" -> decode(obj, BridgeMessage.ExtensionResult.serializer())
+            "apiConnection" -> decode(obj, BridgeMessage.ApiConnection.serializer())
+            "apiConnectResult" -> decode(obj, BridgeMessage.ApiConnectResult.serializer())
+            "apiResult" -> decode(obj, BridgeMessage.ApiResult.serializer())
+            "apiModels" -> decode(obj, BridgeMessage.ApiModels.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

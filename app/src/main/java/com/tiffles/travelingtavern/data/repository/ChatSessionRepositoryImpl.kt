@@ -1,0 +1,156 @@
+package com.tiffles.travelingtavern.data.repository
+
+import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** [ChatSessionRepository] backed by the JS bridge inside the shared WebView. */
+@Singleton
+class ChatSessionRepositoryImpl @Inject constructor(
+    private val bridge: BridgeRepository,
+    private val client: BridgeClient
+) : ChatSessionRepository {
+
+    override val generating: Flow<Boolean> = bridge.generating
+
+    override val messageTaps: Flow<TappedMessage> =
+        bridge.messages.filterIsInstance<BridgeMessage.MessageTapped>().map { it.toDomain() }
+
+    override val latestActionTaps: Flow<LatestActionTap> =
+        bridge.messages.filterIsInstance<BridgeMessage.LatestActionTapped>().mapNotNull { it.toDomain() }
+
+    override val impersonations: Flow<String> =
+        bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().map { it.text }
+
+    override val chatChanges: Flow<OpenChat> =
+        bridge.messages.filterIsInstance<BridgeMessage.ChatChanged>().map { OpenChat(it.characterId, it.chatFile) }
+
+    override val pageChat: Flow<OpenChat?> =
+        combine(bridge.isReady, bridge.openChat) { ready, open ->
+            if (ready) OpenChat(open?.characterId, open?.chatFile) else null
+        }.distinctUntilChanged()
+
+    override suspend fun runAction(
+        messageId: Int,
+        sendDate: String,
+        action: MessageAction,
+        characterId: String
+    ): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId ->
+            client.messageAction(requestId, messageId, sendDate, action.wireName(), characterId)
+        }
+
+    override suspend fun send(text: String, characterId: String): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.sendMessage(requestId, text, characterId) }
+
+    override suspend fun regenerateReply(characterId: String): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.regenerateReply(requestId, characterId) }
+
+    override suspend fun impersonate(): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId) }
+
+    override suspend fun stop() {
+        client.stopGeneration()
+    }
+
+    override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult =
+        request(NEW_CHAT_TIMEOUT) { requestId -> client.newChat(requestId, deleteCurrent, characterId) }
+
+    override suspend fun reloadChat() {
+        client.reloadChat()
+    }
+
+    // The page's CSS pixels are dp: the WebView keeps its default zoom.
+    override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
+        client.revealMessage(messageId, coveredDp)
+    }
+
+    override suspend fun endReveal() {
+        client.endReveal()
+    }
+
+    /**
+     * Sends a command tagged with a new request ID and waits for its `chatResult`. A refusal by the
+     * lease pre-check (nothing sent) is [ChatActionResult.Failed]; no answer in time is
+     * [ChatActionResult.TimedOut], since the page may still have run it.
+     */
+    private suspend fun request(timeout: Duration, send: suspend (String) -> Boolean): ChatActionResult {
+        val requestId = UUID.randomUUID().toString()
+        val reply = withTimeoutOrNull(timeout) {
+            BridgeReply.Answered(
+                bridge.messages.sendAndAwait({ send(requestId) }) { it is BridgeMessage.ChatResult && it.requestId == requestId }
+            )
+        } ?: BridgeReply.TimedOut
+        return when (reply) {
+            BridgeReply.TimedOut -> ChatActionResult.TimedOut
+            is BridgeReply.Answered -> (reply.message as? BridgeMessage.ChatResult)?.toDomain() ?: ChatActionResult.Failed
+        }
+    }
+
+    private fun BridgeMessage.ChatResult.toDomain(): ChatActionResult = when {
+        ok -> ChatActionResult.Done(text)
+        error == ERROR_STALE -> ChatActionResult.Stale
+        error == ERROR_BUSY -> ChatActionResult.Busy
+        error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
+        else -> ChatActionResult.Failed
+    }
+
+    private fun BridgeMessage.MessageTapped.toDomain() = TappedMessage(
+        messageId = messageId,
+        sendDate = sendDate,
+        senderName = name,
+        isUser = isUser,
+        isLatest = isLatest,
+        isHidden = isHidden
+    )
+
+    /** The parser lets only the two wire names through. */
+    private fun BridgeMessage.LatestActionTapped.toDomain(): LatestActionTap? {
+        val action = when (action) {
+            BridgeMessage.LatestActionTapped.REGENERATE -> MessageAction.Regenerate
+            BridgeMessage.LatestActionTapped.CONTINUE -> MessageAction.Continue
+            else -> return null
+        }
+        return LatestActionTap(messageId, sendDate, action)
+    }
+
+    internal companion object {
+        val ACTION_TIMEOUT = 10.seconds
+        val NEW_CHAT_TIMEOUT = 15.seconds
+        private const val ERROR_STALE = "stale"
+        private const val ERROR_BUSY = "busy"
+        private const val ERROR_NOT_CONNECTED = "notConnected"
+
+        /** The action names `bridge.js` understands. */
+        fun MessageAction.wireName(): String = when (this) {
+            MessageAction.Regenerate -> "regenerate"
+            MessageAction.Continue -> "continue"
+            MessageAction.Copy -> "copy"
+            MessageAction.Edit -> "edit"
+            MessageAction.Branch -> "branch"
+            MessageAction.Hide -> "hide"
+            MessageAction.Show -> "show"
+            MessageAction.Delete -> "delete"
+        }
+    }
+}

@@ -3,22 +3,43 @@ package com.tiffles.travelingtavern.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.tiffles.travelingtavern.data.session.LeaseFileReader
+import com.tiffles.travelingtavern.data.session.ReleaseUploader
+import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.data.media.ContentPictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
+import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
+import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
+import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
+import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
-import com.tiffles.travelingtavern.data.repository.ChatInputRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
+import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
+import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
+import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
+import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
-import com.tiffles.travelingtavern.data.speech.AndroidMicrophonePermission
-import com.tiffles.travelingtavern.data.speech.OnDeviceSpeechInput
+import com.tiffles.travelingtavern.data.webview.PageReloader
+import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
-import com.tiffles.travelingtavern.domain.repository.ChatInputRepository
+import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
+import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
+import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
-import com.tiffles.travelingtavern.domain.repository.MicrophonePermission
+import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
-import com.tiffles.travelingtavern.domain.repository.SpeechInputRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -26,7 +47,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/** The OkHttp client for pictures (Coil): the app's client plus the WebView's cookies for the saved server. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ImageClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -45,13 +72,43 @@ abstract class DataModule {
     abstract fun bindLorebookRepository(impl: LorebookRepositoryImpl): LorebookRepository
 
     @Binds
-    abstract fun bindSpeechInputRepository(impl: OnDeviceSpeechInput): SpeechInputRepository
+    abstract fun bindPersonaRepository(impl: PersonaRepositoryImpl): PersonaRepository
 
     @Binds
-    abstract fun bindMicrophonePermission(impl: AndroidMicrophonePermission): MicrophonePermission
+    abstract fun bindApiConnectionRepository(impl: ApiConnectionRepositoryImpl): ApiConnectionRepository
 
     @Binds
-    abstract fun bindChatInputRepository(impl: ChatInputRepositoryImpl): ChatInputRepository
+    abstract fun bindPictureEncoder(impl: ContentPictureEncoder): PictureEncoder
+
+    @Binds
+    abstract fun bindChatSessionRepository(impl: ChatSessionRepositoryImpl): ChatSessionRepository
+
+    @Binds
+    abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository
+
+    @Binds
+    abstract fun bindLeaseRepository(impl: LeaseRepositoryImpl): LeaseRepository
+
+    @Binds
+    abstract fun bindExtensionRepository(impl: ExtensionRepositoryImpl): ExtensionRepository
+
+    @Binds
+    abstract fun bindPageReloader(impl: WebViewHolder): PageReloader
+
+    @Binds
+    abstract fun bindExtensionPromptFlag(impl: ExtensionPromptStore): ExtensionPromptFlag
+
+    @Binds
+    abstract fun bindFullSillyTavernBannerFlag(impl: FullSillyTavernBannerStore): FullSillyTavernBannerFlag
+
+    @Binds
+    abstract fun bindLeaseFileReader(impl: OkHttpLeaseFileReader): LeaseFileReader
+
+    @Binds
+    abstract fun bindReleaseUploader(impl: OkHttpReleaseUploader): ReleaseUploader
+
+    @Binds
+    abstract fun bindReplyServiceController(impl: AndroidReplyServiceController): ReplyServiceController
 
     companion object {
         @Provides
@@ -65,6 +122,18 @@ abstract class DataModule {
         fun provideOkHttpClient(authInterceptor: BasicAuthInterceptor): OkHttpClient =
             OkHttpClient.Builder()
                 .addInterceptor(authInterceptor)
+                .build()
+
+        /**
+         * Derived from the app's client (login, timeouts and connections shared). The cookie is a
+         * network interceptor so it is added per redirect hop, only for the saved server.
+         */
+        @Provides
+        @Singleton
+        @ImageClient
+        fun provideImageClient(client: OkHttpClient, cookieInterceptor: WebViewCookieInterceptor): OkHttpClient =
+            client.newBuilder()
+                .addNetworkInterceptor(cookieInterceptor)
                 .build()
     }
 }

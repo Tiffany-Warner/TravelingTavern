@@ -7,6 +7,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 
 // Secondary maps to the same amber so NavigationBar's selected-tab indicator
@@ -75,7 +76,7 @@ private val LightColorScheme = lightColorScheme(
  * App-wide Material 3 theme: neutral surfaces with one amber accent.
  *
  * Dynamic color (Material You) is off by default. [useDynamicColor] is hard-coded
- * `false` by the caller until 1.8 adds the "Use wallpaper colors" toggle in Me → Appearance.
+ * `false` by the caller until Settings gets a "Use wallpaper colors" toggle.
  */
 @Composable
 fun TravelingTavernTheme(
@@ -93,10 +94,15 @@ fun TravelingTavernTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+    // Extended colors follow the light / dark setting, also under dynamic color.
+    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+
+    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
+    }
 }

@@ -29,10 +29,10 @@ enum class TopLevelTab(
         iconRes = R.drawable.ic_book_outline,
         selectedIconRes = R.drawable.ic_book_filled
     ),
-    ME(
-        graphRoute = Routes.Tab.ME,
-        labelRes = R.string.tab_me,
-        iconRes = R.drawable.ic_person_outline,
-        selectedIconRes = R.drawable.ic_person_filled
+    SETTINGS(
+        graphRoute = Routes.Tab.SETTINGS,
+        labelRes = R.string.tab_settings,
+        iconRes = R.drawable.ic_settings_outline,
+        selectedIconRes = R.drawable.ic_settings_filled
     )
 }

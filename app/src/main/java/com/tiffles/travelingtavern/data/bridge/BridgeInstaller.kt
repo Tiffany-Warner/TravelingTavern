@@ -3,27 +3,33 @@ package com.tiffles.travelingtavern.data.bridge
 import android.content.Context
 import android.util.Log
 import android.webkit.WebView
+import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.tiffles.travelingtavern.domain.repository.SpeechInputRepository
+import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.domain.model.PageState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Connects the WebView to [BridgeRepository]: registers the `TravelingTavern` message
- * listener for the saved server's origin only, and injects the bridge scripts and the clean
- * theme after each page load. Main thread only.
+ * listener and the bundled session lease (at document start) for the saved server's origin
+ * only, and injects the bridge scripts and the clean theme after each page load. Main thread only.
  */
 @Singleton
 class BridgeInstaller @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val repository: BridgeRepository,
     private val pageMode: PageModeStore,
-    private val speech: SpeechInputRepository
+    private val pageTheme: PageThemeStore,
+    private val foreground: AppForegroundTracker
 ) {
     private var registeredOrigin: String? = null
+    private var leaseOrigin: String? = null
+    private var leaseScript: ScriptHandler? = null
 
     /** Bridge scripts, then the clean-theme stylesheet (inert until `tt-clean` is set on the body). */
     private val scripts: String by lazy(LazyThreadSafetyMode.NONE) {
@@ -34,12 +40,18 @@ class BridgeInstaller @Inject constructor(
     val isSupported: Boolean
         get() = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
 
+    /** Without document-start scripts the lease can't run before SillyTavern's first request. */
+    val isDocumentStartSupported: Boolean
+        get() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+
     /**
-     * Allows messages from [origin] (e.g. `http://100.64.0.2:8000`) and nowhere else. Takes
+     * Allows messages from [origin] (e.g. `http://192.0.2.1:8000`) and nowhere else. Takes
      * effect on the next page load, so call it before loading the server.
      */
     fun registerListener(view: WebView, origin: String) {
-        if (!isSupported || origin == registeredOrigin) return
+        // Checked inline, not through isSupported, so lint's RequiresFeature sees it.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        if (origin == registeredOrigin) return
         if (registeredOrigin != null) WebViewCompat.removeWebMessageListener(view, LISTENER_NAME)
         try {
             WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(origin)) { _, message, _, isMainFrame, _ ->
@@ -55,19 +67,56 @@ class BridgeInstaller @Inject constructor(
     }
 
     /**
-     * Runs st-selectors.js and bridge.js, installs the clean theme, applies the current
-     * clean-mode setting and adds the mic button if voice input is available. Safe to run
-     * twice: the scripts guard themselves, the style tag is replaced and the mic button is
-     * added only once.
+     * Injects the bundled `session-lease.js` (APK assets, never the HTTP cache) at document
+     * start of every page from [origin], replacing the rule for an earlier origin. Like the
+     * listener, it applies from the next navigation, so call it before loading the server.
+     * The script itself skips frames and SillyTavern's login page.
+     *
+     * @return false when the lease couldn't be added: the page must not load as if it were protected.
+     */
+    fun addLeaseScript(view: WebView, origin: String): Boolean {
+        // Checked inline, not through isDocumentStartSupported, so lint's RequiresFeature sees it.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false
+        if (origin == leaseOrigin) return true
+        leaseScript?.remove()
+        leaseScript = null
+        leaseOrigin = null
+        return try {
+            leaseScript = WebViewCompat.addDocumentStartJavaScript(view, readAsset(LEASE_ASSET), setOf(origin))
+            leaseOrigin = origin
+            true
+        } catch (e: RuntimeException) {
+            // Any failure (a rejected origin rule, a WebView that refuses it) leaves the page without the lease.
+            Log.w(TAG, "Couldn't add the session lease at document start", e)
+            false
+        }
+    }
+
+    /**
+     * Runs st-selectors.js and bridge.js, installs the clean theme, and re-applies what the
+     * page loses on a reload: clean mode, the app's foreground state and its theme colors.
+     * Safe to run twice: the scripts guard themselves and the style tag is replaced.
      */
     fun injectScripts(view: WebView) {
         if (!isSupported) return
-        val applyMode = BridgeScript.call("setClean", JsonPrimitive(pageMode.cleanMode))
-        val applyVoice = BridgeScript.call("setVoiceInputAvailable", JsonPrimitive(speech.isAvailable()))
-        view.evaluateJavascript(scripts + "\n" + applyMode + "\n" + applyVoice, null)
+        val state = listOfNotNull(
+            BridgeScript.call("setClean", JsonPrimitive(pageMode.cleanMode)),
+            BridgeScript.call("setAppState", JsonPrimitive(foreground.isForeground.value)),
+            pageTheme.theme?.let(BridgeScript::setTheme)
+        )
+        view.evaluateJavascript((listOf(scripts) + state).joinToString("\n"), null)
     }
 
     fun onPageStarted() = repository.onPageStarted()
+
+    /** The page's load state, for the lists the bridge keeps across loads. */
+    fun onPageState(state: PageState) = repository.onPageState(state)
+
+    /** SillyTavern started in the current page (the bridge reported `ready`). */
+    val isReady: StateFlow<Boolean> get() = repository.isReady
+
+    /** SillyTavern's welcome popup holds the current page's start (`setupNeeded`, until `ready`). */
+    val setupNeeded: StateFlow<Boolean> get() = repository.setupNeeded
 
     private fun readAsset(path: String): String =
         appContext.assets.open(path).bufferedReader().use { it.readText() }
@@ -78,5 +127,6 @@ class BridgeInstaller @Inject constructor(
         val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/bridge.js")
         const val CLEAN_THEME_ASSET = "web/clean-theme.css"
         const val CLEAN_THEME_STYLE_ID = "tt-clean-theme"
+        const val LEASE_ASSET = "web/session-lease.js"
     }
 }

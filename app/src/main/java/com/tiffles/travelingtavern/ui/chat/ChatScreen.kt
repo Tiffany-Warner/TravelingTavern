@@ -1,22 +1,24 @@
 package com.tiffles.travelingtavern.ui.chat
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
+import android.content.ClipData
+import android.content.res.Resources
 import android.content.res.Configuration
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,155 +29,441 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
+import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
+import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
-import com.tiffles.travelingtavern.ui.components.WebViewBackHandler
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlin.math.roundToInt
 
 /**
- * Height of the Chat screen's own bar. The app shell moves the shared WebView down by this
- * much while Chat is showing, so the page sits exactly below the bar.
+ * Height of the Chat screen's own top bar. The app shell moves the shared WebView down by
+ * this much, so the page sits exactly below the bar.
  */
 val ChatChromeHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight
 
 /**
- * One character's chat: a top bar over the shared SillyTavern WebView, which the app shell
- * draws behind this screen (the rest of this screen is transparent on purpose).
+ * The input bar's usual height before it has been measured. The shell keeps the WebView's
+ * bottom above the bar, so the page never sits under it.
+ */
+val DefaultChatInputBarHeight: Dp = 120.dp
+
+/** The callbacks [ChatContent] needs, grouped so previews and tests stay readable. */
+data class ChatActions(
+    val onBack: () -> Unit = {},
+    val onInputChange: (String) -> Unit = {},
+    val onSend: () -> Unit = {},
+    val onWriteForMe: () -> Unit = {},
+    val onStop: () -> Unit = {},
+    val onMessageAction: (MessageAction) -> Unit = {},
+    val onSheetShown: (coveredDp: Int) -> Unit = {},
+    val onSheetDismissed: () -> Unit = {},
+    val onStartNewChat: () -> Unit = {},
+    val onRestartChat: () -> Unit = {},
+    val onEditCharacter: () -> Unit = {},
+    val onConfirm: () -> Unit = {},
+    val onConfirmationDismissed: () -> Unit = {},
+    val onInputBarHeightChange: (Dp) -> Unit = {},
+    val onPersonaClick: () -> Unit = {},
+    val onConnectModel: () -> Unit = {},
+    val onOpenApiConnections: () -> Unit = {},
+    val onRetryOpen: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {}
+)
+
+/**
+ * One character's chat: a top bar and the native input bar around the shared SillyTavern
+ * WebView, which the app shell draws behind this screen (the middle is transparent on purpose).
  */
 @Composable
 fun ChatScreen(
     onBack: () -> Unit,
+    onInputBarHeightChange: (Dp) -> Unit,
+    onOpenPersonas: () -> Unit,
+    onOpenApiConnections: () -> Unit,
+    onEditCharacter: (characterId: String) -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val voiceMessage by viewModel.voiceMessage.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val requestMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        viewModel.onMicPermissionResult(it)
+    val snackbarHostState = remember { SnackbarHostState() }
+    ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
+    LifecycleStartEffect(viewModel) {
+        viewModel.onScreenVisible(true)
+        onStopOrDispose { viewModel.onScreenVisible(false) }
     }
-    LaunchedEffect(viewModel) {
-        viewModel.permissionRequests.collect { requestMicPermission.launch(Manifest.permission.RECORD_AUDIO) }
-    }
-    // Never keep the mic open in the background.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopListening() }
+    // System Back leaves the same way as the top bar's arrow (to the Chats tab when the chat was
+    // opened by link). Registered first so the page's own Back, while it has history, wins.
+    BackHandler(onBack = onBack)
     WebViewBackHandler()
     ChatContent(
         uiState = uiState,
-        voiceMessage = voiceMessage,
-        onBack = onBack,
-        onOpenAppSettings = { context.startActivity(appDetailsSettings(context)) },
-        onVoiceMessageShown = viewModel::onVoiceMessageShown,
+        input = viewModel.input,
+        actions = ChatActions(
+            onBack = onBack,
+            onInputChange = viewModel::onInputChange,
+            onSend = viewModel::onSend,
+            onWriteForMe = viewModel::onWriteForMe,
+            onStop = viewModel::onStop,
+            onMessageAction = viewModel::onMessageAction,
+            onSheetShown = viewModel::onSheetShown,
+            onSheetDismissed = viewModel::onSheetDismissed,
+            onStartNewChat = viewModel::onStartNewChat,
+            onRestartChat = viewModel::onRestartChat,
+            onEditCharacter = { onEditCharacter(viewModel.characterId) },
+            onConfirm = viewModel::onConfirm,
+            onConfirmationDismissed = viewModel::onConfirmationDismissed,
+            onInputBarHeightChange = onInputBarHeightChange,
+            onPersonaClick = onOpenPersonas,
+            onConnectModel = viewModel::onConnectModel,
+            onOpenApiConnections = onOpenApiConnections,
+            onRetryOpen = viewModel::onRetryOpen,
+            onOpenFullSillyTavern = onOpenFullSillyTavern
+        ),
+        snackbarHostState = snackbarHostState,
         modifier = modifier
     )
+}
+
+/** Copies text for the Copy action and shows short notices. */
+@Composable
+private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: SnackbarHostState, onOpenApiConnections: () -> Unit) {
+    val clipboard = LocalClipboard.current
+    val resources = LocalResources.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Collected only while the screen is visible, so an interrupt in the background shows on return.
+    // Not keyed on the flag: clearing it would restart the effect and cancel the snackbar it shows.
+    // Cleared once shown, so leaving again mid-snackbar shows it on the next return.
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.replyInterrupted.filter { it }.collect {
+                snackbarHostState.showSnackbar(resources.getString(R.string.chat_reply_interrupted))
+                viewModel.onReplyInterruptedShown()
+            }
+        }
+    }
+    // Only while this screen is on view (STARTED): a notice arriving anywhere else is dropped.
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.replyNotStarted.collect { notice ->
+                viewModel.onReplyNotStartedShown(notice)
+                val result = snackbarHostState.showReplyNotStarted(resources, notice)
+                if (result == SnackbarResult.ActionPerformed) viewModel.onRegenerateReply()
+            }
+        }
+    }
+    val openApiConnections by rememberUpdatedState(onOpenApiConnections)
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ChatEvent.CopyText ->
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, event.text)))
+                ChatEvent.MessageChanged ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_message_changed))
+                ChatEvent.ActionFailed ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_action_failed))
+                // Its action only opens API connections, never a send.
+                ChatEvent.NotConnected ->
+                    if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
+            }
+        }
+    }
+}
+
+/**
+ * "Not connected to a model" with the action API connections. Shown long: with an
+ * action and no duration it would stay until tapped and hold back the screen's other events.
+ */
+internal suspend fun SnackbarHostState.showNotConnected(resources: Resources): SnackbarResult = showSnackbar(
+    message = resources.getString(R.string.chat_not_connected),
+    actionLabel = resources.getString(R.string.chat_open_api_connections),
+    duration = SnackbarDuration.Long
+)
+
+/**
+ * The "couldn't start the reply" snackbar. After a send it says the message was saved and
+ * offers Regenerate, shown long enough to tap.
+ */
+internal suspend fun SnackbarHostState.showReplyNotStarted(
+    resources: Resources,
+    notice: ReplyNotStartedNotice
+): SnackbarResult = when (notice) {
+    is ReplyNotStartedNotice.MessageSaved -> showSnackbar(
+        message = resources.getString(R.string.chat_reply_not_started_saved),
+        actionLabel = resources.getString(R.string.chat_action_regenerate),
+        duration = SnackbarDuration.Long
+    )
+    ReplyNotStartedNotice.TryAgain -> showSnackbar(resources.getString(R.string.chat_reply_not_started))
 }
 
 @Composable
 fun ChatContent(
     uiState: ChatUiState,
-    voiceMessage: VoiceMessage?,
-    onBack: () -> Unit,
-    onOpenAppSettings: () -> Unit,
-    onVoiceMessageShown: () -> Unit,
-    modifier: Modifier = Modifier
+    input: String,
+    actions: ChatActions,
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
+    val ready = uiState as? ChatUiState.Ready
     val character = when (uiState) {
         is ChatUiState.Loading -> uiState.character
         is ChatUiState.Ready -> uiState.character
-        is ChatUiState.Error -> null
+        is ChatUiState.Error, ChatUiState.NotFound -> null
+        is ChatUiState.OpenFailed -> uiState.character
+        is ChatUiState.WaitingForReply -> uiState.character
     }
-    val snackbarHostState = remember { SnackbarHostState() }
-    VoiceMessageEffect(voiceMessage, snackbarHostState, onOpenAppSettings, onVoiceMessageShown)
+    // The page's bottom edge is the input bar's top (the shell keeps the WebView above the bar).
+    var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ChatTopBar(character = character, onBack = onBack)
-            // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
-            // Errors are shown by the WebView layer's own overlay underneath.
-            if (uiState is ChatUiState.Loading) ChatLoadingCover()
+            ChatTopBar(
+                character = character,
+                menuEnabled = ready?.menuEnabled == true,
+                onBack = actions.onBack,
+                onStartNewChat = actions.onStartNewChat,
+                onRestartChat = actions.onRestartChat,
+                onEditCharacter = actions.onEditCharacter
+            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
+                // Errors are shown by the WebView layer's own overlay underneath.
+                if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
+                if (uiState is ChatUiState.WaitingForReply) {
+                    ChatWaitingForReply(
+                        onStop = actions.onStop,
+                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                if (uiState is ChatUiState.OpenFailed) {
+                    ChatOpenFailed(
+                        onRetry = actions.onRetryOpen,
+                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
+                // Over the top of the page (the WebView sits right below the top bar).
+                ready?.modelBanner?.let { banner ->
+                    ModelConnectionBanner(
+                        banner = banner,
+                        onConnect = actions.onConnectModel,
+                        onOpenApiConnections = actions.onOpenApiConnections,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+            }
+            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
+                MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
+            }
         }
-        // Above the keyboard when it's open; otherwise over SillyTavern's input row, briefly.
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).imePadding()
+        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).imePadding())
+    }
+    ready?.sheet?.let { sheet ->
+        val density = LocalDensity.current
+        MessageActionsSheet(
+            sheet = sheet,
+            onAction = actions.onMessageAction,
+            onDismiss = actions.onSheetDismissed,
+            onShown = { sheetTop ->
+                if (!inputBarTop.isNaN()) {
+                    val coveredPx = (inputBarTop - sheetTop).coerceAtLeast(0f)
+                    actions.onSheetShown(with(density) { coveredPx.toDp().value.roundToInt() })
+                }
+            }
         )
     }
+    ready?.confirmation?.let { ChatConfirmationSheet(it, actions) }
 }
 
-/** Shows [message] once as a snackbar; PermissionDenied gets a Settings action. */
+/**
+ * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell
+ * and its top edge's screen Y to [onTopChange].
+ */
 @Composable
-private fun VoiceMessageEffect(
-    message: VoiceMessage?,
-    hostState: SnackbarHostState,
-    onOpenAppSettings: () -> Unit,
-    onShown: () -> Unit
+private fun MeasuredInputBar(
+    ready: ChatUiState.Ready?,
+    input: String,
+    actions: ChatActions,
+    onTopChange: (Float) -> Unit
 ) {
-    if (message == null) return
-    val text = stringResource(message.textRes())
-    val settings = stringResource(R.string.chat_voice_settings)
-    LaunchedEffect(message) {
-        val result = hostState.showSnackbar(
-            message = text,
-            actionLabel = if (message == VoiceMessage.PermissionDenied) settings else null,
-            duration = SnackbarDuration.Short
+    val density = LocalDensity.current
+    ChatInputBar(
+        text = input,
+        generating = ready?.generating == true,
+        canSend = ready?.canSend(input) == true,
+        onTextChange = actions.onInputChange,
+        onSend = actions.onSend,
+        onWriteForMe = actions.onWriteForMe,
+        onStop = actions.onStop,
+        persona = ready?.persona,
+        onPersonaClick = actions.onPersonaClick,
+        modifier = Modifier
+            .imePadding()
+            .onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
+            .onGloballyPositioned { onTopChange(it.positionOnScreen().y) }
+    )
+}
+
+@Composable
+private fun ChatConfirmationSheet(confirmation: ChatConfirmation, actions: ChatActions) {
+    when (confirmation) {
+        ChatConfirmation.StartNewChat -> ConfirmDeleteSheet(
+            title = stringResource(R.string.chat_start_new_title),
+            message = stringResource(R.string.chat_start_new_message),
+            confirmLabel = stringResource(R.string.chat_start_new_action),
+            destructive = false,
+            onConfirm = actions.onConfirm,
+            onDismiss = actions.onConfirmationDismissed
         )
-        if (result == SnackbarResult.ActionPerformed) onOpenAppSettings()
-        onShown()
+        ChatConfirmation.RestartChat -> ConfirmDeleteChatDialog(
+            title = stringResource(R.string.chat_restart_title),
+            message = stringResource(R.string.chat_restart_message),
+            confirmLabel = stringResource(R.string.chat_restart_action),
+            onConfirm = actions.onConfirm,
+            onDismiss = actions.onConfirmationDismissed
+        )
+        is ChatConfirmation.DeleteMessage -> ConfirmDeleteSheet(
+            title = stringResource(R.string.chat_delete_message_title),
+            message = stringResource(R.string.chat_delete_message_text),
+            onConfirm = actions.onConfirm,
+            onDismiss = actions.onConfirmationDismissed
+        )
     }
 }
-
-private fun VoiceMessage.textRes(): Int = when (this) {
-    VoiceMessage.PermissionDenied -> R.string.chat_voice_permission_denied
-    VoiceMessage.LanguagePackMissing -> R.string.chat_voice_language_pack
-    VoiceMessage.NoMatch -> R.string.chat_voice_no_match
-    VoiceMessage.Failed -> R.string.chat_voice_failed
-}
-
-/** The system's page for this app, where the microphone permission can be turned back on. */
-private fun appDetailsSettings(context: Context): Intent =
-    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
 /** Opaque until the chat is drawn; the spinner only appears if that takes a while. */
 @Composable
-private fun ChatLoadingCover() {
+private fun ChatLoadingCover(modifier: Modifier = Modifier) {
     var showSpinner by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(SPINNER_DELAY_MS)
+        delay(SPINNER_DELAY)
         showSpinner = true
     }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
         Box(contentAlignment = Alignment.Center) {
             if (showSpinner) CircularProgressIndicator()
         }
     }
 }
 
-private const val SPINNER_DELAY_MS = 800L
+private val SPINNER_DELAY = 800.milliseconds
+
+/** Covers the page when the chat couldn't be opened: what happened, Retry, and the way into full SillyTavern. */
+@Composable
+private fun ChatOpenFailed(onRetry: () -> Unit, onOpenFullSillyTavern: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_open_failed),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
+            TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+        }
+    }
+}
+
+/** Covers the page when the character isn't in SillyTavern any more: what happened and Back. */
+@Composable
+private fun ChatNotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_character_not_found),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onBack) { Text(stringResource(R.string.chat_back)) }
+        }
+    }
+}
+
+/**
+ * Covers the page while another chat's reply keeps SillyTavern from switching: what's happening,
+ * Stop, and the way into full SillyTavern.
+ */
+@Composable
+private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.chat_waiting_for_reply),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onStop) { Text(stringResource(R.string.chat_waiting_stop)) }
+            TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(character: CharacterSummary?, onBack: () -> Unit) {
+private fun ChatTopBar(
+    character: CharacterSummary?,
+    menuEnabled: Boolean,
+    onBack: () -> Unit,
+    onStartNewChat: () -> Unit,
+    onRestartChat: () -> Unit,
+    onEditCharacter: () -> Unit
+) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
@@ -183,23 +471,76 @@ private fun ChatTopBar(character: CharacterSummary?, onBack: () -> Unit) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
             }
         },
-        title = {
-            if (character != null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CharacterAvatar(
-                        imageUrl = character.avatarUrl,
-                        name = character.name,
-                        size = 32.dp,
-                        initialStyle = MaterialTheme.typography.labelLarge
-                    )
-                    Text(text = character.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+        title = { if (character != null) ChatTitle(character) },
+        actions = {
+            ChatMenu(
+                enabled = menuEnabled,
+                editEnabled = character != null,
+                onStartNewChat = onStartNewChat,
+                onRestartChat = onRestartChat,
+                onEditCharacter = onEditCharacter
+            )
         }
     )
+}
+
+@Composable
+private fun ChatTitle(character: CharacterSummary) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        CharacterAvatar(
+            imageUrl = character.avatarUrl,
+            name = character.name,
+            size = 32.dp,
+            initialStyle = MaterialTheme.typography.labelLarge
+        )
+        Text(text = character.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, and
+ * Edit character, which doesn't: only its Save waits.
+ */
+@Composable
+private fun ChatMenu(
+    enabled: Boolean,
+    editEnabled: Boolean,
+    onStartNewChat: () -> Unit,
+    onRestartChat: () -> Unit,
+    onEditCharacter: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.chat_start_new)) },
+                enabled = enabled,
+                onClick = {
+                    expanded = false
+                    onStartNewChat()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.chat_restart)) },
+                enabled = enabled,
+                onClick = {
+                    expanded = false
+                    onRestartChat()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.edit_character_menu)) },
+                enabled = editEnabled,
+                onClick = {
+                    expanded = false
+                    onEditCharacter()
+                }
+            )
+        }
+    }
 }
 
 @Preview(name = "Chat · light", showBackground = true)
@@ -209,10 +550,68 @@ private fun ChatContentPreview() {
     TravelingTavernTheme {
         ChatContent(
             uiState = ChatUiState.Ready(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
-            voiceMessage = null,
-            onBack = {},
-            onOpenAppSettings = {},
-            onVoiceMessageShown = {}
+            input = "Hello",
+            actions = ChatActions()
         )
+    }
+}
+
+@Preview(name = "Chat · not connected", showBackground = true)
+@Composable
+private fun ChatNotConnectedPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.Ready(
+                character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
+                modelBanner = ModelBanner()
+            ),
+            input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · couldn't open · light", showBackground = true)
+@Preview(name = "Chat · couldn't open · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatOpenFailedPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.OpenFailed(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+            input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · character not found · light", showBackground = true)
+@Preview(name = "Chat · character not found · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatNotFoundPreview() {
+    TravelingTavernTheme {
+        ChatContent(uiState = ChatUiState.NotFound, input = "", actions = ChatActions())
+    }
+}
+
+@Preview(name = "Chat · waiting for another reply · light", showBackground = true)
+@Preview(name = "Chat · waiting for another reply · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatWaitingForReplyPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.WaitingForReply(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+            input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · loading", showBackground = true)
+@Composable
+private fun ChatLoadingPreview() {
+    TravelingTavernTheme {
+        Box(modifier = Modifier.padding(0.dp)) {
+            ChatContent(uiState = ChatUiState.Loading(), input = "", actions = ChatActions())
+        }
     }
 }

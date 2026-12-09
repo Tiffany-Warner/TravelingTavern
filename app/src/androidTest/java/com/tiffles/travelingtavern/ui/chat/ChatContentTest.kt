@@ -1,13 +1,27 @@
 package com.tiffles.travelingtavern.ui.chat
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,57 +37,302 @@ class ChatContentTest {
     private fun string(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     // No image URL: the initial shows instead, and nothing touches the network.
-    private val ready = ChatUiState.Ready(CharacterSummary("Bob.png", "Bob", avatarUrl = "", portraitUrl = "", lastChatAt = null))
+    private val bob = CharacterSummary("Bob.png", "Bob", avatarUrl = "", portraitUrl = "", lastChatAt = null)
+    private val calls = mutableListOf<String>()
+    private val actionsRun = mutableListOf<MessageAction>()
 
-    private var settingsOpened = 0
-    private var messagesShown = 0
+    private val actions = ChatActions(
+        onSend = { calls += "send" },
+        onWriteForMe = { calls += "writeForMe" },
+        onStop = { calls += "stop" },
+        onMessageAction = { actionsRun += it },
+        onStartNewChat = { calls += "startNewChat" },
+        onRestartChat = { calls += "restartChat" },
+        onConfirm = { calls += "confirm" },
+        onPersonaClick = { calls += "persona" },
+        onConnectModel = { calls += "connect" },
+        onOpenApiConnections = { calls += "apiConnections" },
+        onRetryOpen = { calls += "retryOpen" },
+        onOpenFullSillyTavern = { calls += "openFull" },
+        onBack = { calls += "back" }
+    )
 
-    private fun show(message: VoiceMessage?) {
+    private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
+    private val input = mutableStateOf("")
+    private var shown = false
+
+    /** Shows [newState]; later calls in the same test just change the state. */
+    private fun show(newState: ChatUiState.Ready, text: String = "") {
+        state.value = newState
+        input.value = text
+        if (shown) return
+        shown = true
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = state.value, input = input.value, actions = actions) } }
+    }
+
+    private fun message(isUser: Boolean, isLatest: Boolean) = TappedMessage(
+        messageId = 3,
+        sendDate = "2026-11-19T15:04:00.000Z",
+        senderName = if (isUser) "User" else "Bob",
+        isUser = isUser,
+        isLatest = isLatest,
+        isHidden = false
+    )
+
+    private fun sheet(message: TappedMessage, enabled: (MessageAction) -> Boolean = { true }): MessageSheet {
+        val list = GetMessageActionsUseCase()(message)
+        return MessageSheet(message, list, list.filter(enabled).toSet())
+    }
+
+    // -- Couldn't open
+
+    @Test
+    fun openFailedSaysSoWithRetryAndOpenFullAndNoInputBar() {
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = ChatUiState.OpenFailed(bob), input = "", actions = actions) } }
+
+        composeRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_open_failed)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
+        assertEquals(listOf("retryOpen", "openFull"), calls)
+    }
+
+    @Test
+    fun notFoundSaysSoWithBackAndNoInputBar() {
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = ChatUiState.NotFound, input = "", actions = actions) } }
+
+        composeRule.onNodeWithText(string(R.string.chat_character_not_found)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_back)).performClick()
+        assertEquals(listOf("back"), calls)
+    }
+
+    // -- Waiting for another chat's reply
+
+    @Test
+    fun waitingForAnotherReplySaysSoWithStopAndOpenFull() {
+        composeRule.setContent {
+            TravelingTavernTheme { ChatContent(uiState = ChatUiState.WaitingForReply(bob), input = "", actions = actions) }
+        }
+
+        composeRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_waiting_for_reply)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.chat_waiting_stop)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
+        assertEquals(listOf("stop", "openFull"), calls)
+    }
+
+    // -- Input bar
+
+    @Test
+    fun sendIsDisabledWhenEmptyAndSendsWithText() {
+        show(ChatUiState.Ready(bob))
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertIsNotEnabled()
+
+        show(ChatUiState.Ready(bob), text = "Hi")
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertIsEnabled().performClick()
+        assertEquals(listOf("send"), calls)
+    }
+
+    @Test
+    fun writeForMeCallsBackAndThereIsNoMic() {
+        show(ChatUiState.Ready(bob))
+        composeRule.onNodeWithContentDescription(string(R.string.chat_write_for_me)).performClick()
+        assertEquals(listOf("writeForMe"), calls)
+        composeRule.onNodeWithContentDescription("Voice input").assertDoesNotExist()
+    }
+
+    @Test
+    fun whileGeneratingStopReplacesSendAndWriteForMeIsDisabled() {
+        show(ChatUiState.Ready(bob, generating = true), text = "Hi")
+        composeRule.onNodeWithContentDescription(string(R.string.chat_send)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_write_for_me)).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_stop)).performClick()
+        assertEquals(listOf("stop"), calls)
+    }
+
+    // -- Message actions
+
+    @Test
+    fun latestCharacterMessageSheetHasNoRegenerateOrContinue() {
+        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false, isLatest = true))))
+        assertNoRegenerateOrContinue()
+        composeRule.onNodeWithText("Sent by Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_action_branch)).performClick()
+        assertEquals(listOf(MessageAction.Branch), actionsRun)
+    }
+
+    @Test
+    fun userAndOlderMessageSheetsHaveNoRegenerateOrContinue() {
+        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = true, isLatest = true))))
+        assertNoRegenerateOrContinue()
+        composeRule.onNodeWithText(string(R.string.chat_action_copy)).assertIsDisplayed()
+
+        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false, isLatest = false))))
+        composeRule.waitForIdle()
+        assertNoRegenerateOrContinue()
+        composeRule.onNodeWithText(string(R.string.chat_action_copy)).assertIsDisplayed()
+    }
+
+    private fun assertNoRegenerateOrContinue() {
+        composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_action_continue)).assertDoesNotExist()
+    }
+
+    @Test
+    fun whileGeneratingOnlyCopyCanBeTapped() {
+        val sheet = sheet(message(isUser = false, isLatest = false)) { it == MessageAction.Copy }
+        show(ChatUiState.Ready(bob, generating = true, sheet = sheet))
+        composeRule.onNodeWithText(string(R.string.chat_action_edit)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_action_copy)).performClick()
+        assertEquals(listOf(MessageAction.Copy), actionsRun)
+    }
+
+    @Test
+    fun deleteConfirmationCallsBackOnlyWhenConfirmed() {
+        show(ChatUiState.Ready(bob, confirmation = ChatConfirmation.DeleteMessage(message(isUser = false, isLatest = true))))
+        composeRule.onNodeWithText(string(R.string.chat_delete_message_title)).assertIsDisplayed()
+        assertEquals(emptyList<String>(), calls)
+        composeRule.onNodeWithText(string(R.string.chat_action_delete)).performClick()
+        assertEquals(listOf("confirm"), calls)
+    }
+
+    // -- ⋮ menu
+
+    @Test
+    fun menuItemsCallBackAndRestartAsksWithItsOwnButton() {
+        show(ChatUiState.Ready(bob))
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_restart)).performClick()
+        assertEquals(listOf("restartChat"), calls)
+
+        show(ChatUiState.Ready(bob, confirmation = ChatConfirmation.RestartChat))
+        composeRule.onNodeWithText(string(R.string.chat_restart_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_restart_action)).performClick()
+        assertEquals(listOf("restartChat", "confirm"), calls)
+    }
+
+    @Test
+    fun menuItemsAreDisabledWhileGenerating() {
+        show(ChatUiState.Ready(bob, generating = true))
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.chat_restart)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun personaChipShowsTheNameAndOpensPersonas() {
+        val mira = Persona("1-Mira.png", "Mira", "", "", null, isActive = true, isDefault = false)
+        show(ChatUiState.Ready(bob, persona = mira))
+
+        composeRule.onNodeWithText(context.getString(R.string.personas_chip, "Mira")).assertIsDisplayed().performClick()
+
+        assertEquals(listOf("persona"), calls)
+    }
+
+    @Test
+    fun noPersonaChipUntilThePersonaIsKnown() {
+        show(ChatUiState.Ready(bob))
+
+        composeRule.onNodeWithText(context.getString(R.string.personas_chip, "Mira")).assertDoesNotExist()
+    }
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun noModelBannerByDefault() {
+        show(ChatUiState.Ready(bob))
+
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_connect)).assertDoesNotExist()
+    }
+
+    @Test
+    fun modelBannerShowsNotConnectedAndConnectCallsBack() {
+        show(ChatUiState.Ready(bob, modelBanner = ModelBanner()))
+
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_open_api_connections)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_connect)).assertIsEnabled().performClick()
+
+        assertEquals(listOf("connect"), calls)
+    }
+
+    @Test
+    fun modelBannerAfterAFailedConnectPointsToApiConnections() {
+        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(stillNotConnected = true)))
+
+        composeRule.onNodeWithText(string(R.string.chat_couldnt_connect)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_open_api_connections)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_connect)).performClick()
+
+        assertEquals(listOf("apiConnections", "connect"), calls)
+    }
+
+    @Test
+    fun modelBannerDisablesConnectWhileConnecting() {
+        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(connecting = true)))
+
+        composeRule.onNodeWithText(string(R.string.chat_connecting)).assertIsNotEnabled()
+    }
+
+    // -- A reply that couldn't start
+
+    private val snackbars = SnackbarHostState()
+    private var snackbarResult: SnackbarResult? = null
+
+    private fun showReplyNotStarted(notice: ReplyNotStartedNotice) {
         composeRule.setContent {
             TravelingTavernTheme {
-                ChatContent(
-                    uiState = ready,
-                    voiceMessage = message,
-                    onBack = {},
-                    onOpenAppSettings = { settingsOpened++ },
-                    onVoiceMessageShown = { messagesShown++ }
-                )
+                val resources = LocalResources.current
+                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = actions, snackbarHostState = snackbars)
+                LaunchedEffect(Unit) { snackbarResult = snackbars.showReplyNotStarted(resources, notice) }
             }
         }
     }
 
     @Test
-    fun permissionDeniedOffersSettings() {
-        show(VoiceMessage.PermissionDenied)
+    fun replyNotStartedAfterASendSaysSavedAndRegenerateCanBeTapped() {
+        showReplyNotStarted(ReplyNotStartedNotice.MessageSaved("Good morning!"))
 
-        composeRule.onNodeWithText(string(R.string.chat_voice_permission_denied)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.chat_voice_settings)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_reply_not_started_saved)).assertIsDisplayed()
+        assertEquals(SnackbarDuration.Long, snackbars.currentSnackbarData?.visuals?.duration)
+        composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(1, settingsOpened)
-        assertEquals(1, messagesShown)
+        assertEquals(SnackbarResult.ActionPerformed, snackbarResult)
     }
 
     @Test
-    fun languagePackMissingIsShownWithoutAnAction() {
-        show(VoiceMessage.LanguagePackMissing)
+    fun replyNotStartedAfterAnotherStartSaysTryAgainWithoutRegenerate() {
+        showReplyNotStarted(ReplyNotStartedNotice.TryAgain)
 
-        composeRule.onNodeWithText(string(R.string.chat_voice_language_pack)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.chat_voice_settings)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_reply_not_started)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertDoesNotExist()
     }
 
-    @Test
-    fun noMatchIsShown() {
-        show(VoiceMessage.NoMatch)
-
-        composeRule.onNodeWithText(string(R.string.chat_voice_no_match)).assertIsDisplayed()
-    }
+    // -- Not connected to a model
 
     @Test
-    fun noMessageShowsNoSnackbar() {
-        show(null)
+    fun notConnectedSnackbarOffersApiConnections() {
+        composeRule.setContent {
+            TravelingTavernTheme {
+                val resources = LocalResources.current
+                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = actions, snackbarHostState = snackbars)
+                LaunchedEffect(Unit) { snackbarResult = snackbars.showNotConnected(resources) }
+            }
+        }
 
-        composeRule.onNodeWithText(string(R.string.chat_voice_no_match)).assertDoesNotExist()
-        composeRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()
+        assertEquals(SnackbarDuration.Long, snackbars.currentSnackbarData?.visuals?.duration)
+        composeRule.onNodeWithText(string(R.string.chat_open_api_connections)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(SnackbarResult.ActionPerformed, snackbarResult)
+        assertEquals(emptyList<String>(), calls)
     }
 }

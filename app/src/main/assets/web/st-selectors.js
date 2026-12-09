@@ -1,6 +1,6 @@
 // Every SillyTavern / EchoText DOM selector and global name lives here, and
 // nowhere else, so a SillyTavern update is a one-file fix.
-// Verified against SillyTavern 1.19.0 (see context/current-feature.md, Phase 1.4 notes).
+// Verified against SillyTavern 1.19.0.
 (function () {
     'use strict';
     if (window.__ttSelectors) return;
@@ -17,6 +17,22 @@
             ready: 'APP_READY',
             chatChanged: 'CHAT_CHANGED',
             messageReceived: 'MESSAGE_RECEIVED',
+            /** (messageId, type) after a character message is drawn. */
+            characterMessageRendered: 'CHARACTER_MESSAGE_RENDERED',
+            /** (type, options, dryRun); also fires for quiet generations and dry runs. */
+            generationStarted: 'GENERATION_STARTED',
+            /** (text) once impersonate has written its result into #send_textarea. */
+            impersonateReady: 'IMPERSONATE_READY',
+            /** (fileName without `.jsonl`) after the server deleted a character's chat file. */
+            chatDeleted: 'CHAT_DELETED',
+            /** Events after which the latest message or its swipes may have changed. */
+            messagesChanged: Object.freeze([
+                'MESSAGE_SWIPED',
+                'MESSAGE_DELETED',
+                'MESSAGE_RECEIVED',
+                'CHARACTER_MESSAGE_RENDERED',
+                'USER_MESSAGE_RENDERED',
+            ]),
             /** Events after which the character list (or a last-chat time) may have changed. */
             charactersChanged: Object.freeze([
                 'CHARACTER_EDITED',
@@ -42,8 +58,37 @@
             /** Re-reads the character list from the server (/api/characters/all). */
             getCharacters: 'getCharacters',
             getRequestHeaders: 'getRequestHeaders',
+            /**
+             * (avatar) re-reads one card from the server and replaces its entry in `characters`.
+             * Returns nothing and fails silently (verified live on 1.19.1): the entry not
+             * being replaced is the only sign of a failed read.
+             */
+            getOneCharacter: 'getOneCharacter',
             getTokenCountAsync: 'getTokenCountAsync',
             saveSettingsDebounced: 'saveSettingsDebounced',
+            /** The open chat's file name, without `.jsonl` (`characters[this_chid].chat`). */
+            getCurrentChatId: 'getCurrentChatId',
+            /** Opens a chat file (name without `.jsonl`) of the selected character. */
+            openCharacterChat: 'openCharacterChat',
+            /** Clears and re-reads the open chat from the server; emits CHAT_CHANGED. */
+            reloadCurrentChat: 'reloadCurrentChat',
+            /** (id) deletes the whole message, swipes included; no popup without askConfirmation. */
+            deleteMessage: 'deleteMessage',
+            stopGeneration: 'stopGeneration',
+            /** { to(event, direction, { forceMesId, forceSwipeId }) }: past the last swipe it generates. */
+            swipe: 'swipe',
+            chatMetadata: 'chatMetadata',
+            extensionSettings: 'extensionSettings',
+            /** The open character's name, as SillyTavern puts it on its messages. */
+            name2: 'name2',
+            /** The open group's id; falsy outside a group chat. */
+            groupId: 'groupId',
+            /** () empties the chat's DOM (not the `chat` array). */
+            clearChat: 'clearChat',
+            /** () draws the `chat` array. */
+            printMessages: 'printMessages',
+            /** () saves the open chat (`saveChatConditional`); the session lease wraps its request. */
+            saveChat: 'saveChat',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -51,12 +96,139 @@
             lastChatAt: 'date_last_chat',
             /** The card file's ctimeMs: changes whenever the card or its picture is written. */
             changedAt: 'date_added',
+            description: 'description',
+            firstMessage: 'first_mes',
+            /** The card's V2 data; holds `alternate_greetings`. */
+            data: 'data',
+            alternateGreetings: 'alternate_greetings',
+            /**
+             * True on a lazy-loaded character (config `performance.lazyLoadCharacters`): it has
+             * only name, avatar, chat, dates and a few `data` fields, no greetings.
+             */
+            shallow: 'shallow',
         }),
         message: Object.freeze({
             isUser: 'is_user',
             isSystem: 'is_system',
             /** Set on group chat messages: the avatar of the character who spoke. */
             originalAvatar: 'original_avatar',
+            name: 'name',
+            text: 'mes',
+            /** The shown swipe's date; the bridge's stale check compares it. */
+            sendDate: 'send_date',
+            swipes: 'swipes',
+            swipeId: 'swipe_id',
+            swipeInfo: 'swipe_info',
+            extra: 'extra',
+            genStarted: 'gen_started',
+            genFinished: 'gen_finished',
+        }),
+        /** chat_metadata.tainted: false until the chat gets past its greeting. */
+        chatMetadataTainted: 'tainted',
+        /**
+         * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
+         * (not exported) and redraw it the way the desktop character editor does after a save
+         * (`createOrEditCharacter`). Verified in the 1.19.1 source.
+         */
+        greeting: Object.freeze({
+            /** Type argument of MESSAGE_RECEIVED / CHARACTER_MESSAGE_RENDERED for a greeting. */
+            eventType: 'first_message',
+            regexModulePath: '/scripts/extensions/regex/engine.js',
+            /** (text, placement) runs the regex scripts for [placement] over [text]. */
+            getRegexedString: 'getRegexedString',
+            regexPlacement: 'regex_placement',
+            aiOutput: 'AI_OUTPUT',
+            timeModulePath: '/scripts/RossAscends-mods.js',
+            /** () → the current time as SillyTavern stores it in `send_date`. */
+            getMessageTimeStamp: 'getMessageTimeStamp',
+        }),
+        /** Swipe direction value for context.swipe.to. */
+        swipeRight: 'right',
+
+        /** script.js export for Start new chat / Restart chat (not on getContext()). */
+        scriptModulePath: '/script.js',
+        doNewChat: 'doNewChat',
+        /**
+         * script.js live exports: selectCharacterById() returns without switching (a toast at most)
+         * while either is true: a chat save is running, or a send / reply is still in progress.
+         * Verified in 1.19.1's script.js (selectCharacterById).
+         */
+        isChatSaving: 'isChatSaving',
+        isSendPress: 'is_send_press',
+        /**
+         * script.js live export: the streamed reply's processor. A streamed reply (or its partial
+         * text after Stop) clears is_send_press and hides the stop button first, then awaits
+         * MESSAGE_RECEIVED and CHARACTER_MESSAGE_RENDERED, then saves; this is set to null only after
+         * that save. Verified in 1.19.1's script.js (Generate, StreamingProcessor.onFinishStreaming).
+         */
+        streamingProcessor: 'streamingProcessor',
+        /** The processor's flag for a stream that failed: nothing is saved and the processor stays set. */
+        streamingFailed: 'isStopped',
+        /**
+         * (characterId = index in characters, as a string; fileName without `.jsonl`). Deletes
+         * the file and repoints the character's current chat, but leaves the open page alone;
+         * returns nothing either way (success = CHAT_DELETED). Verified in 1.19.0's script.js.
+         */
+        deleteCharacterChatByName: 'deleteCharacterChatByName',
+        /**
+         * () → true once the page has no chat open: waits for a running save, clears the chat
+         * and its metadata, unselects the character and emits CHAT_CHANGED with no chat. Returns
+         * false (and toasts) while a reply generates. Writes nothing. Verified in 1.19.1's script.js.
+         */
+        closeCurrentChat: 'closeCurrentChat',
+        /**
+         * (avatar, { deleteChats }) → true once the server deleted the card (and with deleteChats its
+         * whole chat folder): closes the page's chat, emits CHAT_DELETED per chat and
+         * CHARACTER_DELETED, then re-reads the character list. In the "temporary chat" state it
+         * shows a confirm popup first, so close the chat before calling it. Verified in 1.19.1.
+         */
+        deleteCharacter: 'deleteCharacter',
+        /** deleteCharacter's options object. */
+        deleteCharacterOptions: Object.freeze({ deleteChats: 'deleteChats' }),
+
+        /** POST { avatar_url, simple: true } → [{ file_name, file_id }] for one character. */
+        characterChatsApi: '/api/characters/chats',
+        /** Field names of characterChatsApi's request and of each row it answers. */
+        characterChats: Object.freeze({
+            /** Request: the character's avatar file name. */
+            avatar: 'avatar_url',
+            /** Request: true for the short list (names only, no message counts or previews). */
+            simple: 'simple',
+            /** Row: the chat file name without `.jsonl`. */
+            chatFile: 'file_id',
+        }),
+
+        /** jQuery global: SillyTavern's handlers are jQuery ones, reached with trigger('click'). */
+        jQuery: 'jQuery',
+
+        /** The story chat. Verified against 1.19.0. */
+        chatScreen: Object.freeze({
+            message: '.mes',
+            messageIdAttr: 'mesid',
+            isUserAttr: 'is_user',
+            /** The sender's name on a message element (what clean mode shows under the card). */
+            nameAttr: 'ch_name',
+            /** Present on a message while SillyTavern's inline editor is open in it. */
+            editTextarea: '#curEditTextarea',
+            /** Shown (inline display: flex) exactly while SillyTavern is generating. */
+            stopButton: '#mes_stop',
+            /** Buttons inside a message, clicked to run SillyTavern's own handlers. */
+            buttons: Object.freeze({
+                edit: '.mes_edit',
+                branch: '.mes_create_branch',
+                hide: '.mes_hide',
+                unhide: '.mes_unhide',
+            }),
+            /** Options-menu items, clicked to run SillyTavern's own handlers. */
+            options: Object.freeze({
+                regenerate: '#option_regenerate',
+                continue: '#option_continue',
+                impersonate: '#option_impersonate',
+            }),
+            /** Taps on these keep their own behavior and don't open the message actions. */
+            tapIgnore: 'a, img, video, audio, button, input, textarea, select, summary, details, ' +
+                '.swipe_left, .swipe_right, .swipes-counter, .mes_buttons, .mes_edit_buttons, ' +
+                '.mes_reasoning_header, .mes_img_controls',
         }),
         thumbnailType: 'avatar',
 
@@ -65,30 +237,79 @@
 
         /**
          * POST endpoint behind SillyTavern's welcome-screen "Recent Chats": one row per chat
-         * file, newest first. Body `{ max }`. Needs getRequestHeaders() (CSRF token).
+         * file, newest file first. Body `{ max }`: the server keeps the `max` newest files by
+         * modified time, then reads only those. Needs getRequestHeaders() (CSRF token).
          */
         api: Object.freeze({
             recentChats: '/api/chats/recent',
+            /**
+             * Chats the Chats tab shows at most (GetRecentChatsUseCase keeps the same number).
+             * The bridge asks for this plus one per character, since the app drops untouched
+             * chats (usually at most one per character) only after the server's cut.
+             */
             recentChatsMax: 100,
+            /**
+             * POST, body `{}`: the saved settings. `settings` is settings.json as a string;
+             * its `power_user` holds the personas. Needs getRequestHeaders().
+             */
+            settings: '/api/settings/get',
+            settingsJson: 'settings',
+            /** The lorebook names saved on the server (the World Info folder's file names). */
+            settingsWorldNames: 'world_names',
+            settingsPowerUser: 'power_user',
+            /** SillyTavern saves settings 1 s after a change (saveSettingsDebounced, debounce_timeout.relaxed). */
+            settingsSaveDelayMs: 1000,
+            /**
+             * Paths of SillyTavern's chat saves (lower case, no trailing slash): a character's chat
+             * (`script.js` `saveChat`) and a group chat (`group-chats.js`). Verified in 1.19.1.
+             */
+            chatSaves: Object.freeze(['/api/chats/save', '/api/chats/group/save']),
+            /**
+             * Extension install and update (`src/endpoints/extensions.js`, verified in 1.19.1).
+             * POST with getRequestHeaders(). Install body `{ url }` (no `branch`: the default
+             * branch; no `global`: needs admin), `409` when the folder exists. Update body
+             * `{ extensionName }`, answer field `isUpToDate` (the state before its pull), `404`
+             * when not in the user's folder. Delete body `{ extensionName }` (no `global`: needs
+             * admin, else `403`), `404` when not in the user's folder, `200` with a text body.
+             */
+            extensionInstall: '/api/extensions/install',
+            extensionUpdate: '/api/extensions/update',
+            extensionDelete: '/api/extensions/delete',
+            extensionUpToDate: 'isUpToDate',
+            /**
+             * User images (`src/endpoints/images.js`, verified in 1.19.1). POST with getRequestHeaders().
+             * Upload body `{ image (base64, no data: prefix), format, filename, ch_name }`: saved as
+             * `user/images/<ch_name>/<filename without extension>.<format>` (both names sanitized),
+             * answering `{ path }` with a leading `/`. Delete body `{ path }`: refuses anything outside
+             * `user/images` (`400`), `404` when missing. Images are served at `/user/images/*`.
+             */
+            imageUpload: '/api/images/upload',
+            imageDelete: '/api/images/delete',
+            imageUploadPath: 'path',
+            imageFormat: 'jpg',
         }),
         /** Fields of one /api/chats/recent row. */
         recentChat: Object.freeze({
             characterId: 'avatar',
+            /** The chat file name without `.jsonl` (`file_name` has it). */
+            chatFile: 'file_id',
             lastMessage: 'mes',
             lastMessageAt: 'last_mes',
+            /** Messages in the file, header line excluded: 1 for a greeting-only chat, 0 for an empty one. */
             messageCount: 'chat_items',
         }),
 
         /**
          * World Info (lorebooks). Most of it isn't on getContext(), so the bridge imports
-         * SillyTavern's own module — the same instance its UI uses. Verified against 1.19.0
-         * (see the 1.6b spec's Notes).
+         * SillyTavern's own module — the same instance its UI uses. Verified against 1.19.0.
          */
         worldInfo: Object.freeze({
             modulePath: '/scripts/world-info.js',
             /** utils.js export that turns a name into the file name SillyTavern saves it under. */
             utilsPath: '/scripts/utils.js',
             sanitizeName: 'getSanitizedFilename',
+            /** utils.js export SillyTavern's "already exists" check compares names with (ignoring case and accents). */
+            sameName: 'equalsIgnoreCaseAndAccents',
             /** Module exports. `names` and `globalSelected` are reassigned: read them each time. */
             module: Object.freeze({
                 names: 'world_names',
@@ -112,6 +333,17 @@
             /** Global on/off: SillyTavern's own multi-select (option value = index into names). */
             globalSelect: '#world_info',
             entries: 'entries',
+            /**
+             * A lorebook file's top-level slot for add-ons (`/api/worldinfo/list` returns it per file;
+             * nothing in SillyTavern's UI reads it). SillyTavern's load, save, rename, export and import
+             * keep the whole object, so a key in it survives desktop edits. Verified in 1.19.1's source.
+             */
+            extensions: 'extensions',
+            /** The app's own key in `extensions` (the only one it reads or writes) and its picture field. */
+            appExtension: 'travelingtavern',
+            picture: 'picture',
+            /** The `user/images` subfolder the app uploads lorebook photos into (not a character's name, so no Gallery shows them). */
+            photoFolder: 'tt-lorebooks',
             entry: Object.freeze({
                 uid: 'uid',
                 title: 'comment',
@@ -133,6 +365,307 @@
             currentPersonaLorebook: 'persona_description_lorebook',
         }),
 
+        /**
+         * Personas. Verified against 1.19.0 source. Data is in powerUser.context; `user_avatar`
+         * isn't on getContext(), so the bridge imports SillyTavern's own personas module (a live
+         * binding: read it each time).
+         */
+        personas: Object.freeze({
+            modulePath: '/scripts/personas.js',
+            module: Object.freeze({
+                /** The active persona's avatar id (reassigned: read it each time). */
+                active: 'user_avatar',
+                /** (avatarId): switches like a click in SillyTavern's list; emits PERSONA_CHANGED. */
+                select: 'setUserAvatar',
+                /** (state, 'chat'): chat_metadata.persona = the active persona. */
+                setLock: 'setPersonaLockState',
+            }),
+            /** powerUserSettings fields. */
+            descriptions: 'persona_descriptions',
+            defaultPersona: 'default_persona',
+            /**
+             * true: SillyTavern locks every picked persona to the open chat (`setUserAvatar` checks
+             * it before its first await).
+             */
+            autoLock: 'persona_auto_lock',
+            descriptor: Object.freeze({ description: 'description', title: 'title' }),
+            /**
+             * Slash commands whose callbacks are called directly (SlashCommandParser.commands[name]
+             * .callback(args, '')): SillyTavern's own create / update / delete, without the
+             * parser, so `{{user}}` and quotes in a description stay as typed.
+             */
+            commands: Object.freeze({
+                parser: 'SlashCommandParser',
+                create: 'persona-create',
+                update: 'persona-update',
+                remove: 'persona-delete',
+            }),
+            thumbnailType: 'persona',
+            events: Object.freeze([
+                'PERSONA_CHANGED',
+                'PERSONA_CREATED',
+                'PERSONA_UPDATED',
+                'PERSONA_RENAMED',
+                'PERSONA_DELETED',
+                'CHAT_CHANGED',
+            ]),
+        }),
+
+        /**
+         * Create a character: SillyTavern's own `/char-create` callback, called directly
+         * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes
+         * stay as typed. Verified against 1.19.1 source (`createCharacterCallback` in
+         * `slash-commands.js`). Returns the new avatar key, or '' on failure.
+         */
+        characterCreate: Object.freeze({
+            parser: 'SlashCommandParser',
+            command: 'char-create',
+            args: Object.freeze({
+                name: 'name',
+                description: 'description',
+                firstMessage: 'firstMessage',
+                /** A `data:image/…` URL (resolveAvatarData). */
+                avatar: 'avatar',
+                /** 'false': no crop popup in the hidden page. */
+                avatarPromptResize: 'avatarPromptResize',
+                /** 'false': the new character isn't selected. */
+                select: 'select',
+            }),
+        }),
+
+        /**
+         * Edit a character: SillyTavern's own `/char-update` callback, called directly like
+         * `/char-create`. It merges only the given fields into the card on the server
+         * (`/api/characters/merge-attributes`), then uploads the picture, re-reads the card and
+         * emits CHARACTER_EDITED. Returns the avatar key, or '' on failure. `char` finds the open
+         * character by name or key first, then any character by key. Verified on 1.19.1 (source and
+         * a live page).
+         */
+        characterUpdate: Object.freeze({
+            parser: 'SlashCommandParser',
+            command: 'char-update',
+            args: Object.freeze({
+                char: 'char',
+                description: 'description',
+                firstMessage: 'firstMessage',
+                /** A `data:image/…` URL (resolveAvatarData). */
+                avatar: 'avatar',
+                /** 'false': no crop popup in the hidden page. */
+                avatarPromptResize: 'avatarPromptResize',
+            }),
+            /**
+             * The picture upload `/char-update` makes after the merge. A failed upload only
+             * toasts and the command still returns the key, so the bridge watches this request's
+             * resource entry (`responseStatus`) instead.
+             */
+            avatarUploadPath: '/api/characters/edit-avatar',
+        }),
+
+        /**
+         * The model connection (the banner's Connect). The same buttons SillyTavern's auto-connect presses
+         * (`RossAscends-mods.js` `RA_autoconnect`), by `main_api`; other APIs (e.g. `koboldhorde`)
+         * have none. Each carries the `disabled` class while an attempt runs (`startStatusLoading()`
+         * to `stopStatusLoading()`). Verified in 1.19.1's source and in a live
+         * page.
+         */
+        model: Object.freeze({
+            /** getContext() members. */
+            onlineStatus: 'onlineStatus',
+            mainApi: 'mainApi',
+            /** onlineStatus while not connected. */
+            noConnection: 'no_connection',
+            /** Key into context.event_types; emitted only when the status changes, with the new one. */
+            statusChanged: 'ONLINE_STATUS_CHANGED',
+            connectButtons: Object.freeze({
+                kobold: '#api_button',
+                novel: '#api_button_novel',
+                textgenerationwebui: '#api_button_textgenerationwebui',
+                openai: '#api_button_openai',
+            }),
+            connectingClass: 'disabled',
+        }),
+
+        /**
+         * API connections. Verified against 1.19.1's source and a live page. SillyTavern's own maps: `onConnectButtonClick`'s key per
+         * source (`openai.js`), the Text Completion connect button's key list and `SERVER_INPUTS`
+         * (`textgen-settings.js`), `getModelOptions`' model control per source or type
+         * (`slash-commands.js`). Keys are SECRET_KEYS member names (`secrets.js`), resolved at runtime.
+         */
+        apiConnection: Object.freeze({
+            /** `main_api` select; option text is SillyTavern's own (translated) name. */
+            apiSelect: '#main_api',
+            sourceSelect: '#chat_completion_source',
+            typeSelect: '#textgen_type',
+            /** `main_api` values the app sets up; every other API is "Set up in full SillyTavern". */
+            chatApi: 'openai',
+            textApi: 'textgenerationwebui',
+            /** getContext() members: settings objects (live, read each time). */
+            chatSettings: 'chatCompletionSettings',
+            textSettings: 'textCompletionSettings',
+            chatSourceField: 'chat_completion_source',
+            textTypeField: 'type',
+            /** chatCompletionSettings: Custom's server address and model name. */
+            customUrlField: 'custom_url',
+            customModelField: 'custom_model',
+            /** textCompletionSettings.server_urls[type]: each local type's saved address. */
+            serverUrlsField: 'server_urls',
+            /** getContext(): the selected Chat Completion model, per source (openai.js). */
+            getChatModel: 'getChatCompletionModel',
+            /** `power_user.auto_connect`; the checkbox's `input` handler saves it (power-user.js). */
+            powerUserAutoConnect: 'auto_connect',
+            autoConnectCheckbox: '#auto-connect-checkbox',
+            autoConnectEvent: 'input',
+            /**
+             * The status SillyTavern sets for a check it skips (`t\`Status check bypassed\``): Custom
+             * whenever its check fails, OpenAI and Text Completion Generic / Text Generation WebUI with
+             * Bypass status check on. Compared through SillyTavern's own `translate`, so any UI
+             * language matches.
+             */
+            i18nModulePath: '/scripts/i18n.js',
+            translate: 'translate',
+            bypassedStatus: 'Status check bypassed',
+            secretsModulePath: '/scripts/secrets.js',
+            /** secrets.js exports: SECRET_KEYS (name → key) and secret_state (live binding). */
+            secretKeys: 'SECRET_KEYS',
+            secretState: 'secret_state',
+            /** One secret_state entry: never read its `value` (masked, or the whole key with allowKeysExposure). */
+            secretActive: 'active',
+            secretLabel: 'label',
+            /**
+             * Chat Completion sources the app sets up: SECRET_KEYS member and model control id.
+             * `keyOptional`: SillyTavern connects without a key (`keyless`). `address`: Custom's
+             * server address (`/api-url api=custom`). Endpoint / region selects (SiliconFlow,
+             * MiniMax, Z.AI) keep their saved choice, set in full SillyTavern. Sources not listed here
+             * (Azure OpenAI, Vertex AI, Cloudflare Workers AI, Pollinations: extra required setup)
+             * are "Set up in full SillyTavern".
+             */
+            chatSources: Object.freeze({
+                openai: Object.freeze({ secret: 'OPENAI', model: 'model_openai_select' }),
+                custom: Object.freeze({ secret: 'CUSTOM', model: 'custom_model_id', keyOptional: true, address: true }),
+                ai21: Object.freeze({ secret: 'AI21', model: 'model_ai21_select' }),
+                aimlapi: Object.freeze({ secret: 'AIMLAPI', model: 'model_aimlapi_select' }),
+                chutes: Object.freeze({ secret: 'CHUTES', model: 'model_chutes_select' }),
+                claude: Object.freeze({ secret: 'CLAUDE', model: 'model_claude_select' }),
+                cohere: Object.freeze({ secret: 'COHERE', model: 'model_cohere_select' }),
+                deepseek: Object.freeze({ secret: 'DEEPSEEK', model: 'model_deepseek_select' }),
+                electronhub: Object.freeze({ secret: 'ELECTRONHUB', model: 'model_electronhub_select' }),
+                fireworks: Object.freeze({ secret: 'FIREWORKS', model: 'model_fireworks_select' }),
+                groq: Object.freeze({ secret: 'GROQ', model: 'model_groq_select' }),
+                makersuite: Object.freeze({ secret: 'MAKERSUITE', model: 'model_google_select' }),
+                mistralai: Object.freeze({ secret: 'MISTRALAI', model: 'model_mistralai_select' }),
+                minimax: Object.freeze({ secret: 'MINIMAX', model: 'model_minimax_select' }),
+                moonshot: Object.freeze({ secret: 'MOONSHOT', model: 'model_moonshot_select' }),
+                nanogpt: Object.freeze({ secret: 'NANOGPT', model: 'model_nanogpt_select' }),
+                openrouter: Object.freeze({ secret: 'OPENROUTER', model: 'model_openrouter_select' }),
+                perplexity: Object.freeze({ secret: 'PERPLEXITY', model: 'model_perplexity_select' }),
+                siliconflow: Object.freeze({ secret: 'SILICONFLOW', model: 'model_siliconflow_select' }),
+                xai: Object.freeze({ secret: 'XAI', model: 'model_xai_select' }),
+                zai: Object.freeze({ secret: 'ZAI', model: 'model_zai_select' }),
+            }),
+            /**
+             * Text Completion types: SECRET_KEYS member (null: no key field) and the model control id
+             * (null: the server's loaded model, shown from SillyTavern's status). `keyOptional`: local
+             * servers, where a key is optional; online services need one. `address`: a `SERVER_INPUTS`
+             * type (`/api-url`).
+             */
+            textTypes: Object.freeze({
+                ooba: Object.freeze({ secret: 'OOBA', model: 'custom_model_textgenerationwebui', keyOptional: true, address: true }),
+                vllm: Object.freeze({ secret: 'VLLM', model: 'vllm_model', keyOptional: true, address: true }),
+                aphrodite: Object.freeze({ secret: 'APHRODITE', model: 'aphrodite_model', keyOptional: true, address: true }),
+                tabby: Object.freeze({ secret: 'TABBY', model: 'tabby_model', keyOptional: true, address: true }),
+                koboldcpp: Object.freeze({ secret: 'KOBOLDCPP', model: null, keyOptional: true, address: true }),
+                llamacpp: Object.freeze({ secret: 'LLAMACPP', model: 'llamacpp_model', keyOptional: true, address: true }),
+                ollama: Object.freeze({ secret: null, model: 'ollama_model', address: true }),
+                huggingface: Object.freeze({ secret: 'HUGGINGFACE', model: null, keyOptional: true, address: true }),
+                generic: Object.freeze({ secret: 'GENERIC', model: 'generic_model_textgenerationwebui', keyOptional: true, address: true }),
+                mancer: Object.freeze({ secret: 'MANCER', model: 'mancer_model' }),
+                togetherai: Object.freeze({ secret: 'TOGETHERAI', model: 'model_togetherai_select' }),
+                infermaticai: Object.freeze({ secret: 'INFERMATICAI', model: 'model_infermaticai_select' }),
+                dreamgen: Object.freeze({ secret: 'DREAMGEN', model: 'model_dreamgen_select' }),
+                openrouter: Object.freeze({ secret: 'OPENROUTER', model: 'openrouter_model' }),
+                featherless: Object.freeze({ secret: 'FEATHERLESS', model: 'featherless_model' }),
+            }),
+            /** secrets.js export: (key, value) → the new key's id, or null on failure. An empty value DELETES the key. */
+            writeSecret: 'writeSecret',
+            /**
+             * Slash command callbacks, called directly (SlashCommandParser.commands[name].callback(args, value)).
+             * `api` (value: a CONNECT_API_MAP name; presses SillyTavern's Connect when anything changed),
+             * `api-url` (args `api` = a Text Completion type or `custom`, `connect: 'false'`, `quiet`;
+             * returns '' when it refused), `model` (args `quiet`; value = an option value; returns the
+             * selected value; falls back to a text, then a fuzzy match, so the bridge checks for an exact
+             * value first). Verified in 1.19.1 (`slash-commands.js`), `model` also in a live page.
+             */
+            commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url', model: 'model' }),
+            /**
+             * getContext(): SillyTavern's raw generation ({ prompt, responseLength }) for both Chat and
+             * Text Completion; resolves to the reply text or throws. Test Message uses it.
+             */
+            generateRaw: 'generateRaw',
+            /** getContext(): name → { selected (main_api), source?, type?, button? } (`setupConnectAPIMap`). */
+            connectApiMap: 'CONNECT_API_MAP',
+            connectMapSelected: 'selected',
+            connectMapSource: 'source',
+            connectMapType: 'type',
+            /** api-url's `api` value for Chat Completion's Custom. */
+            customApiUrlTarget: 'custom',
+            /** A free-text model field counts as typed after this (SillyTavern's handlers save it). */
+            modelInputEvent: 'input',
+            /**
+             * Connection Manager (built-in extension). Its slash commands exist only while it is
+             * enabled, so `profile` being registered means profiles are available.
+             */
+            profiles: Object.freeze({
+                parser: 'SlashCommandParser',
+                command: 'profile',
+                settings: 'connectionManager',
+                list: 'profiles',
+                selected: 'selectedProfile',
+                id: 'id',
+                name: 'name',
+                /**
+                 * Commands (Connection Manager's `index.js`, 1.19.1). `profile` (value: a name; `<None>`
+                 * clears; an unknown name falls back to a FUZZY match, so the bridge passes only exact
+                 * names; arg `await` waits for the profile and up to 2 s for a connection; returns the
+                 * name, '' when not found), `profile-create` (value: the name; no popup; every field;
+                 * selects it; returns the sanitized name, '' when empty, taken or `<None>`),
+                 * `profile-update` (overwrites the selected profile; '' when none is selected).
+                 */
+                create: 'profile-create',
+                update: 'profile-update',
+                /** Value `/profile` takes for "no profile", and the name no profile may have. */
+                none: '<None>',
+                /**
+                 * The suggested name for a new profile, as `createConnectionProfile` builds it: these
+                 * commands called with no value only read the current setting ("{api} {model} - {preset}").
+                 */
+                suggestionCommands: Object.freeze(['api', 'model', 'preset']),
+                /** SillyTavern's profile dropdown; rebuilt as `renderConnectionProfiles` does after a rename or delete. */
+                dropdown: '#connection_profiles',
+                /** Global HTML sanitizer SillyTavern runs on a profile name (rename repeats it). */
+                sanitizer: 'DOMPurify',
+                /** Event keys (context.event_types) a rename or delete emits, as SillyTavern's own buttons do. */
+                updatedEvent: 'CONNECTION_PROFILE_UPDATED',
+                deletedEvent: 'CONNECTION_PROFILE_DELETED',
+                loadedEvent: 'CONNECTION_PROFILE_LOADED',
+            }),
+            /** Event keys after which the connection state may have changed (SETTINGS_UPDATED: after every settings save). */
+            events: Object.freeze([
+                'MAIN_API_CHANGED',
+                'CHATCOMPLETION_SOURCE_CHANGED',
+                'CHATCOMPLETION_MODEL_CHANGED',
+                'ONLINE_STATUS_CHANGED',
+                'SECRET_WRITTEN',
+                'SECRET_DELETED',
+                'SECRET_ROTATED',
+                'SECRET_EDITED',
+                'CONNECTION_PROFILE_LOADED',
+                'CONNECTION_PROFILE_CREATED',
+                'CONNECTION_PROFILE_UPDATED',
+                'CONNECTION_PROFILE_DELETED',
+                'SETTINGS_UPDATED',
+            ]),
+        }),
+
         /** selectCharacterById option: false opens the chat without the character editor panel. */
         selectOptions: Object.freeze({ switchMenu: false }),
 
@@ -142,10 +675,24 @@
             chat: '#chat',
             /** Main chat input; send reads its value directly (`sendTextareaMessage`). */
             sendTextarea: '#send_textarea',
-            /** Right-hand buttons of the input row; the in-app mic goes in here. */
-            rightSendForm: '#rightSendForm',
-            /** Send button; the in-app mic sits right before it. */
+            /**
+             * SillyTavern's welcome popup (asks for the user's name) while it is open. Shown on a first
+             * run (`firstRun` in settings) before SillyTavern finishes starting: `doOnboarding()` moves
+             * `#onboarding_template .onboarding` into an open `dialog.popup`. Verified in 1.19.1
+             * (script.js getSettings / doOnboarding, live DOM).
+             */
+            welcomePopup: 'dialog.popup[open] .onboarding',
+            /** Send button; its click handler runs SillyTavern's sendTextareaMessage(). */
             sendButton: '#send_but',
+            /** Main column; the app's scroll-to-newest button is added in here. */
+            sheld: '#sheld',
+            /** SillyTavern's chat background; it sets an inline background-image when one is chosen. */
+            background: '#bg1',
+            /**
+             * SillyTavern's default background (`background_settings` in `scripts/backgrounds.js`):
+             * a transparent image, so the chat shows no picture. Counts as no background.
+             */
+            transparentBackgroundFile: '__transparent.png',
         }),
 
         /**
@@ -154,9 +701,6 @@
          * way itself (impersonate, restoring a draft). Verified against 1.19.0.
          */
         inputEvent: 'input',
-
-        /** Classes the in-app mic button borrows so it looks like the row's other buttons. */
-        micButtonClasses: 'fa-solid fa-microphone interactable',
 
         /** Body class that turns on clean-theme.css. */
         cleanClass: 'tt-clean',
@@ -176,9 +720,16 @@
         //   #extensionTopBar                      TopInfoBar extension's chat bar
         //   #chat .drawer-opener                  in-chat shortcut buttons that open a drawer
         //   #sheld, #chat, .mes_text              chat column, message list, message text
-        //   #send_textarea, #leftSendForm, #rightSendForm   message input row
+        //   #form_sheld                           SillyTavern's input area (hidden: the app's bar replaces it)
         //   #et-portal (sibling of <body>)        EchoText's window, floating button and pop-ups
-        //   #microphone_button                    Speech Recognition extension's mic (hidden in the app)
-        //   #tt-mic, .tt-mic-listening            the app's own mic button (added by bridge.js)
+        //   .mes, .last_mes, .mes_block, .ch_name, .name_text, .timestamp, .mesIDDisplay,
+        //   .mes_timer, .tokenCounterDisplay, .mes_buttons, .mesAvatarWrapper, .mes_text
+        //                                         message markup restyled as cards
+        //   .mes_reasoning_summary, .mes_reasoning_header, .mes_reasoning_arrow, .mes_reasoning_actions,
+        //   .mes_reasoning                        reasoning bar (kept, can't open), its arrow, actions, text
+        //   .swipe_right, .swipe_left, .swipes-counter   swipe arrows and counter (.swipeRightBlock wraps the right arrow and counter)
+        //   .mes_edit_buttons, .mes_edit_done, .mes_edit_cancel   inline editor buttons
+        //   .mes[is_user="true"], .mes[is_system="true"]   user / hidden messages
+        //   #bg1                                  SillyTavern's chat background (inline background-image)
     });
 })();

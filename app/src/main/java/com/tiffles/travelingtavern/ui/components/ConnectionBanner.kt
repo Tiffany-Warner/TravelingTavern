@@ -28,6 +28,7 @@ fun ConnectionBanner(
     error: PageError,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -46,13 +47,23 @@ fun ConnectionBanner(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp)
             )
-            BannerAction(error = error, onRetry = onRetry, onOpenServerSettings = onOpenServerSettings)
+            BannerAction(
+                error = error,
+                onRetry = onRetry,
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = onOpenFullSillyTavern
+            )
         }
     }
 }
 
 @Composable
-private fun BannerAction(error: PageError, onRetry: () -> Unit, onOpenServerSettings: () -> Unit) {
+private fun BannerAction(
+    error: PageError,
+    onRetry: () -> Unit,
+    onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit
+) {
     when (error) {
         // Tailscale may just be off (Retry), or the saved address may be wrong — e.g. the
         // server's IP changed — and Server settings is the only way to change it.
@@ -63,8 +74,22 @@ private fun BannerAction(error: PageError, onRetry: () -> Unit, onOpenServerSett
         is PageError.HttpError -> TextButton(onClick = onRetry) {
             Text(stringResource(R.string.webview_retry))
         }
-        PageError.AuthFailed -> TextButton(onClick = onOpenServerSettings) {
+        PageError.AuthFailed, PageError.ServerNotAllowed -> TextButton(onClick = onOpenServerSettings) {
             Text(stringResource(R.string.webview_server_settings))
+        }
+        // The sign-in page shows in full SillyTavern; signing in there loads SillyTavern for the app too.
+        PageError.SignInRequired -> TextButton(onClick = onOpenFullSillyTavern) {
+            Text(stringResource(R.string.webview_open_full))
+        }
+        // Another try may start it; full SillyTavern shows what the page itself shows.
+        PageError.NotStarted -> Row {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
+            TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.webview_open_full)) }
+        }
+        // Its welcome popup shows only in full SillyTavern; answering it there starts SillyTavern for the app too.
+        // No Retry: a reload shows the same popup.
+        PageError.SetupNeeded -> TextButton(onClick = onOpenFullSillyTavern) {
+            Text(stringResource(R.string.webview_open_full))
         }
         // Only a WebView update from the Play Store helps; nothing in the app can.
         PageError.WebViewOutdated -> Unit
@@ -77,6 +102,10 @@ private fun PageError.bannerText(): String = when (this) {
     PageError.AuthFailed -> stringResource(R.string.banner_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
+    PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
+    PageError.SignInRequired -> stringResource(R.string.banner_sign_in)
+    PageError.NotStarted -> stringResource(R.string.banner_not_started)
+    PageError.SetupNeeded -> stringResource(R.string.setup_needed)
 }
 
 @Preview(name = "Unreachable · light", showBackground = true)
@@ -84,7 +113,7 @@ private fun PageError.bannerText(): String = when (this) {
 @Composable
 private fun ConnectionBannerUnreachablePreview() {
     TravelingTavernTheme {
-        ConnectionBanner(error = PageError.Unreachable, onRetry = {}, onOpenServerSettings = {})
+        ConnectionBanner(error = PageError.Unreachable, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
     }
 }
 
@@ -92,6 +121,37 @@ private fun ConnectionBannerUnreachablePreview() {
 @Composable
 private fun ConnectionBannerAuthPreview() {
     TravelingTavernTheme {
-        ConnectionBanner(error = PageError.AuthFailed, onRetry = {}, onOpenServerSettings = {})
+        ConnectionBanner(error = PageError.AuthFailed, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
+    }
+}
+
+@Preview(name = "Sign in · light", showBackground = true)
+@Preview(name = "Sign in · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ConnectionBannerSignInPreview() {
+    TravelingTavernTheme {
+        ConnectionBanner(
+            error = PageError.SignInRequired,
+            onRetry = {},
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
+        )
+    }
+}
+
+@Preview(name = "Setup needed · light", showBackground = true)
+@Preview(name = "Setup needed · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ConnectionBannerSetupNeededPreview() {
+    TravelingTavernTheme {
+        ConnectionBanner(error = PageError.SetupNeeded, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
+    }
+}
+
+@Preview(name = "Didn't start", showBackground = true)
+@Composable
+private fun ConnectionBannerNotStartedPreview() {
+    TravelingTavernTheme {
+        ConnectionBanner(error = PageError.NotStarted, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
     }
 }

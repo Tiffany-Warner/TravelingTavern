@@ -9,7 +9,8 @@
     const VERSION = 1;
     const READY_TIMEOUT_MS = 60000;
     const READY_POLL_MS = 250;
-    const CHARACTERS_DEBOUNCE_MS = 300;
+    /** Debounce for re-posting a list (characters, lorebooks, personas) after SillyTavern events. */
+    const LIST_DEBOUNCE_MS = 300;
     const PREVIEW_MAX_CHARS = 200;
     const SETTLE_POLL_MS = 100;
     const SETTLE_MAX_MS = 2000;
@@ -26,8 +27,56 @@
         }
     }
 
-    function postError(message) {
-        post('error', { message: String(message) });
+    /**
+     * Reports an error. [source], optional: the command it belongs to, so Kotlin can end a wait on
+     * its own command's error only (`selectCharacter`, `recentChats`).
+     */
+    function postError(message, source) {
+        const payload = { message: String(message) };
+        if (source) payload.source = source;
+        post('error', payload);
+    }
+
+    /** How long the interrupt's save watch stays armed at most (the app waits far less). */
+    const SAVE_WATCH_MAX_MS = 10000;
+    let saveWatch = null;
+
+    function isChatSave(url) {
+        let path;
+        try {
+            path = new URL(url, location.href).pathname.toLowerCase().replace(/\/+$/, '');
+        } catch (e) {
+            return false;
+        }
+        return S.api.chatSaves.indexOf(path) >= 0;
+    }
+
+    /**
+     * The interrupt's save watch: posts `chatSaved` once, when the page's own chat save
+     * request that started after arming has completed (any status), or never. Passive: a
+     * PerformanceObserver on resource entries, so the lease's fetch wrapper stays the only one.
+     */
+    function watchChatSave() {
+        if (saveWatch) saveWatch();
+        if (typeof PerformanceObserver !== 'function') return;
+        const armedAt = performance.now();
+        let timer = null;
+        const observer = new PerformanceObserver(function (list) {
+            const saved = list.getEntries().some(function (entry) {
+                return entry.startTime >= armedAt && isChatSave(entry.name);
+            });
+            if (!saved) return;
+            disarm();
+            post('chatSaved');
+        });
+        function disarm() {
+            observer.disconnect();
+            clearTimeout(timer);
+            if (saveWatch === disarm) saveWatch = null;
+        }
+        saveWatch = disarm;
+        timer = setTimeout(disarm, SAVE_WATCH_MAX_MS);
+        observer.observe({ type: 'resource' });
     }
 
     function context() {
@@ -63,7 +112,22 @@
             avatarUrl: versionedUrl(thumbnail, changedAt),
             fullAvatarUrl: versionedUrl(S.fullAvatarPath + encodeURIComponent(id), changedAt),
             lastChatAt: lastChat > 0 ? Math.floor(lastChat) : null,
+            hasGreeting: hasGreeting(character),
         };
+    }
+
+    /**
+     * Whether SillyTavern starts a new chat of [character] with a greeting: `first_mes`, else the
+     * first alternate greeting, as its getFirstMessage picks it. Null for a lazy-loaded
+     * character, which doesn't have those fields.
+     */
+    function hasGreeting(character) {
+        if (character[S.character.shallow] === true) return null;
+        const first = character[S.character.firstMessage];
+        if (typeof first === 'string' && first) return true;
+        const data = character[S.character.data];
+        const alternates = data ? data[S.character.alternateGreetings] : null;
+        return Array.isArray(alternates) && typeof alternates[0] === 'string' && alternates[0] !== '';
     }
 
     /**
@@ -87,16 +151,21 @@
         post('characters', { items: items });
     }
 
-    /** One /api/chats/recent row → { characterId, lastMessage, lastMessageAt, messageCount }. */
+    /**
+     * One /api/chats/recent row → { characterId, chatFile, lastMessage, lastMessageAt, messageCount }.
+     * messageCount is null when the row has no usable count, so the app shows the chat.
+     */
     function toRecentChat(row) {
         const F = S.recentChat;
-        const count = Number(row[F.messageCount]) || 0;
+        const reported = row[F.messageCount];
+        const count = typeof reported === 'number' && Number.isFinite(reported) ? reported : null;
         const text = typeof row[F.lastMessage] === 'string' ? row[F.lastMessage] : '';
         const at = Date.parse(row[F.lastMessageAt]);
         return {
             characterId: row[F.characterId],
+            chatFile: typeof row[F.chatFile] === 'string' ? row[F.chatFile] : null,
             // An empty chat reports a placeholder text, not a message.
-            lastMessage: count > 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
+            lastMessage: count !== 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
             lastMessageAt: isNaN(at) ? null : at,
             messageCount: count,
         };
@@ -109,7 +178,8 @@
         fetch(S.api.recentChats, {
             method: 'POST',
             headers: ctx[S.context.getRequestHeaders](),
-            body: JSON.stringify({ max: S.api.recentChatsMax }),
+            // One extra per character: the app drops untouched chats after the server's cut.
+            body: JSON.stringify({ max: S.api.recentChatsMax + characterList(ctx).length }),
         })
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -123,7 +193,7 @@
                 post('recentChats', { items: items });
             })
             .catch(function (e) {
-                postError('Recent chats failed: ' + e);
+                postError('Recent chats failed: ' + e, 'recentChats');
             });
     }
 
@@ -184,14 +254,14 @@
                 if (ids.indexOf(id) < 0) ids.push(id);
             });
         });
-        const P = S.powerUser;
+        const PU = S.powerUser;
         const pu = powerUser(ctx);
-        const personaNames = pu[P.personaNames] || {};
-        Object.entries(pu[P.personaDescriptions] || {}).forEach(function (pair) {
-            const name = pair[1] && pair[1][P.personaLorebook];
+        const personaNames = pu[PU.personaNames] || {};
+        Object.entries(pu[PU.personaDescriptions] || {}).forEach(function (pair) {
+            const name = pair[1] && pair[1][PU.personaLorebook];
             if (name) linksOf(name).personaNames.push(personaNames[pair[0]] || pair[0]);
         });
-        const current = pu[P.currentPersonaLorebook];
+        const current = pu[PU.currentPersonaLorebook];
         // The current persona's link is mirrored here, possibly before it has a descriptor.
         if (current && linksOf(current).personaNames.length === 0) linksOf(current).personaNames.push('');
         return links;
@@ -201,6 +271,179 @@
         return data && data[W.entries] ? Object.keys(data[W.entries]).length : null;
     }
 
+    function isPlainObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    /** The app's own `extensions` key of a loaded lorebook, if it is an object. */
+    function appExtension(data) {
+        const ext = data && data[W.extensions];
+        const own = isPlainObject(ext) ? ext[W.appExtension] : undefined;
+        return isPlainObject(own) ? own : null;
+    }
+
+    /** The stored picture of a loaded lorebook, as saved (the app checks its kind); null if none. */
+    function pictureOf(data) {
+        const own = appExtension(data);
+        const picture = own ? own[W.picture] : undefined;
+        return isPlainObject(picture) ? picture : null;
+    }
+
+    /**
+     * A character picture's framing ({ left, top, right, bottom }: fractions of the picture, 0 to
+     * 1), rounded so a save and its re-read compare equal; null for none or anything malformed.
+     */
+    function storedCrop(crop) {
+        if (!isPlainObject(crop)) return null;
+        const keys = ['left', 'top', 'right', 'bottom'];
+        const values = keys.map(function (key) { return crop[key]; });
+        const valid = values.every(function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1; });
+        if (!valid || values[0] >= values[2] || values[1] >= values[3]) return null;
+        const rounded = {};
+        keys.forEach(function (key, i) { rounded[key] = Math.round(values[i] * 10000) / 10000; });
+        return rounded[keys[0]] < rounded[keys[2]] && rounded[keys[1]] < rounded[keys[3]] ? rounded : null;
+    }
+
+    /** Only the fields of a picture kind the app writes; null for anything else. */
+    function storedPicture(picture) {
+        if (!isPlainObject(picture)) return null;
+        if (picture.type === 'character' && typeof picture.avatar === 'string' && picture.avatar) {
+            const crop = storedCrop(picture.crop);
+            return crop ? { type: 'character', avatar: picture.avatar, crop: crop } : { type: 'character', avatar: picture.avatar };
+        }
+        if (picture.type === 'image' && isOwnPhotoPath(picture.path)) {
+            return { type: 'image', path: picture.path };
+        }
+        return null;
+    }
+
+    /**
+     * Whether [path] is a photo the app uploaded: one plain file name in its own folder. Only such
+     * paths are shown or deleted, so a lorebook file can't point the app at another address or file.
+     */
+    function isOwnPhotoPath(path) {
+        const prefix = 'user/images/' + W.photoFolder + '/';
+        return typeof path === 'string' && path.indexOf(prefix) === 0 &&
+            /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(path.slice(prefix.length));
+    }
+
+    /** The app's own photo path stored in a loaded lorebook, or null (none, a character, or not the app's). */
+    function photoPathOf(data) {
+        const picture = storedPicture(pictureOf(data));
+        return picture && picture.type === 'image' ? picture.path : null;
+    }
+
+    /**
+     * The stored picture with only the fields the app writes (anything else in the file, a `url`
+     * included, is dropped) and, for one of the app's own photos, its address on this server.
+     */
+    function pictureForApp(data) {
+        const picture = storedPicture(pictureOf(data));
+        return picture && picture.type === 'image'
+            ? Object.assign({}, picture, { url: new URL(picture.path, location.href).href })
+            : picture;
+    }
+
+    /**
+     * The lorebook names saved on the server now (settings' `world_names`). Throws if the server
+     * can't be read.
+     */
+    async function serverLorebookNames(ctx) {
+        const response = await fetch(S.api.settings, {
+            method: 'POST',
+            headers: ctx[S.context.getRequestHeaders](),
+            body: '{}',
+        });
+        if (!response.ok) throw new Error('Lorebook list HTTP ' + response.status);
+        const names = (await response.json())[S.api.settingsWorldNames];
+        if (!Array.isArray(names)) throw new Error('No lorebook list in settings');
+        return names;
+    }
+
+    function imageRequest(ctx, path, body) {
+        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
+    }
+
+    /**
+     * Uploads the JPEG [dataUrl] into the app's photo folder; answers its stored path
+     * (`user/images/tt-lorebooks/<file>`), or throws.
+     */
+    async function uploadPhoto(ctx, dataUrl) {
+        const comma = typeof dataUrl === 'string' ? dataUrl.indexOf(',') : -1;
+        if (comma < 0) throw new Error('Not a data URL');
+        const response = await imageRequest(ctx, S.api.imageUpload, {
+            image: dataUrl.slice(comma + 1),
+            format: S.api.imageFormat,
+            filename: 'tt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+            ch_name: W.photoFolder,
+        });
+        if (!response.ok) throw new Error('Upload HTTP ' + response.status);
+        const answered = (await response.json())[S.api.imageUploadPath];
+        const path = typeof answered === 'string' ? answered.replace(/^\/+/, '') : null;
+        if (!isOwnPhotoPath(path)) throw new Error('Unexpected upload path');
+        return path;
+    }
+
+    /**
+     * Deletes the app's photo at [path] unless a lorebook other than [except] still shows it (an
+     * imported copy keeps the same path). Any lorebook that can't be read counts as using it.
+     * Never throws: a photo left behind is only a stray file.
+     */
+    async function deletePhotoIfUnused(wi, path, except) {
+        try {
+            const ctx = context();
+            if (!ctx || !isOwnPhotoPath(path)) return;
+            await wi[W.module.updateList]();
+            const others = lorebookNames(wi).filter(function (n) { return n !== except; });
+            evict(wi, others);
+            const paths = await Promise.all(others.map(function (n) {
+                return wi[W.module.load](n).then(photoPathOf, function () { return path; });
+            }));
+            if (paths.indexOf(path) >= 0) return;
+            const response = await imageRequest(ctx, S.api.imageDelete, { path: path });
+            if (!response.ok && response.status !== 404) postError('Photo delete HTTP ' + response.status);
+        } catch (e) {
+            postError('Photo delete failed: ' + e);
+        }
+    }
+
+    /**
+     * Read, change, write: sets [wanted] (null removes it) on [name] freshly loaded from the server,
+     * then re-reads it. Answers `{ result: 'ok' | 'notFound' | 'failed' | 'notSaved', oldPhoto }`:
+     * `notSaved` only when the re-read shows the save didn't land; [oldPhoto] the app's photo path
+     * before the change. Throws if the server can't be read.
+     */
+    async function savePicture(wi, name, wanted) {
+        // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
+        await wi[W.module.updateList]();
+        evict(wi, [name]);
+        const data = await loadForEdit(wi, name);
+        if (!data) return { result: 'notFound', oldPhoto: null };
+        const oldPhoto = photoPathOf(data);
+        if (!writePicture(data, wanted)) return { result: 'failed', oldPhoto: oldPhoto };
+        await wi[W.module.save](name, data, true);
+        evict(wi, [name]);
+        const saved = await wi[W.module.load](name);
+        const ok = JSON.stringify(storedPicture(pictureOf(saved))) === JSON.stringify(wanted);
+        return { result: ok ? 'ok' : 'notSaved', oldPhoto: oldPhoto };
+    }
+
+    /**
+     * Sets [picture] (null removes it) in [data], changing only the app's own key in `extensions`:
+     * every other top-level field and every other `extensions` key stay as loaded. False when
+     * `extensions` holds something that isn't an object, which the app leaves alone.
+     */
+    function writePicture(data, picture) {
+        if (data[W.extensions] === undefined && picture === null) return true;
+        if (data[W.extensions] === undefined) data[W.extensions] = {};
+        const ext = data[W.extensions];
+        if (!isPlainObject(ext)) return false;
+        const own = appExtension(data) || {};
+        if (picture === null) delete own[W.picture]; else own[W.picture] = picture;
+        if (Object.keys(own).length > 0) ext[W.appExtension] = own; else delete ext[W.appExtension];
+        return true;
+    }
+
     /** Drops cached copies so the next load reads the server (picks up desktop edits). */
     function evict(wi, names) {
         const cache = wi[W.module.cache];
@@ -208,8 +451,8 @@
     }
 
     /**
-     * Posts `lorebooks`: every lorebook with its entry count, global flag and links. With
-     * [fromServer], first re-reads the list and the lorebooks themselves from the server.
+     * Posts `lorebooks`: every lorebook with its entry count, global flag, links and stored
+     * picture. With [fromServer], first re-reads the list and the lorebooks themselves from the server.
      */
     async function sendLorebooks(fromServer) {
         const ctx = context();
@@ -221,17 +464,18 @@
             if (fromServer) evict(wi, names);
             const global = wi[W.module.globalSelected] || [];
             const links = lorebookLinks(ctx, wi);
-            const counts = await Promise.all(names.map(function (name) {
-                return wi[W.module.load](name).then(entryCount, function () { return null; });
+            const loaded = await Promise.all(names.map(function (name) {
+                return wi[W.module.load](name).then(null, function () { return null; });
             }));
             const items = names.map(function (name, i) {
                 const link = links[name] || { characterIds: [], personaNames: [] };
                 return {
                     name: name,
-                    entryCount: counts[i],
+                    entryCount: entryCount(loaded[i]),
                     global: global.indexOf(name) >= 0,
                     characterIds: link.characterIds,
                     personaNames: link.personaNames,
+                    picture: pictureForApp(loaded[i]),
                 };
             });
             post('lorebooks', { items: items });
@@ -281,7 +525,11 @@
         return wi[W.module.load](name);
     }
 
-    /** Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does. */
+    /**
+     * Removes [name] from every character's extra lorebooks, as SillyTavern's Delete button does.
+     * Called only after the delete succeeded, so a failed delete keeps its character links
+     * (SillyTavern 1.19.1 unlinks first).
+     */
     function removeFromCharLore(ctx, wi, name) {
         const settings = wi[W.module.settings] || {};
         const rows = settings[W.charLore];
@@ -319,13 +567,29 @@
         /**
          * Creates an empty lorebook; answers with the exact name SillyTavern saved it under
          * (its sanitized file name). Never guesses from which names are new: lorebooks made
-         * on the desktop meanwhile would look new too.
+         * on the desktop meanwhile would look new too. The name is checked against the server's
+         * list first, not this page's: SillyTavern's own check uses the page's list, and a
+         * lorebook made in another page since it loaded would be saved over with an empty one.
+         * Answers `exists` for a name already there, `failed` (nothing created) if the list
+         * can't be read.
          */
         createLorebook: function (requestId, name) {
             answer(requestId, async function () {
+                const ctx = context();
+                if (!ctx) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
                 const wi = await worldInfo();
                 const utils = await import(new URL(W.utilsPath, location.href).href);
                 const saved = await utils[W.sanitizeName](name);
+                const existing = await serverLorebookNames(ctx);
+                if (existing.some(function (n) { return utils[W.sameName](n, saved); })) {
+                    postResult(requestId, false, { error: 'exists' });
+                    return;
+                }
+                // SillyTavern checks its own list again before it saves: bring it up to date too.
+                await wi[W.module.updateList]();
                 const created = await wi[W.module.create](name, { interactive: false });
                 if (!created) {
                     postResult(requestId, false, { error: 'exists' });
@@ -338,14 +602,19 @@
             });
         },
 
+        /** Deletes the lorebook, then its photo (if the app uploaded one and no other lorebook shows it). */
         deleteLorebook: function (requestId, name) {
             answer(requestId, async function () {
                 const ctx = context();
                 const wi = await worldInfo();
-                removeFromCharLore(ctx, wi, name);
+                evict(wi, [name]);
+                const photo = photoPathOf(await loadForEdit(wi, name).then(null, function () { return null; }));
                 const deleted = await wi[W.module.remove](name);
+                // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
+                if (deleted === true) removeFromCharLore(ctx, wi, name);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'failed' });
                 sendLorebooks(false);
+                if (deleted === true && photo) await deletePhotoIfUnused(wi, photo, name);
             });
         },
 
@@ -401,6 +670,56 @@
             });
         },
 
+        /**
+         * Sets the lorebook's picture ([picture] null removes it): read, change, write on the
+         * lorebook freshly loaded from the server, with SillyTavern's own load and save. `ok` only
+         * once a fresh re-read shows the new value (SillyTavern's save doesn't report failures).
+         */
+        setLorebookPicture: function (requestId, name, picture) {
+            answer(requestId, async function () {
+                const wanted = picture === null ? null : storedPicture(picture);
+                // Photos come only through setLorebookPhoto, which uploads them first.
+                if (picture !== null && (!wanted || wanted.type !== 'character')) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const wi = await worldInfo();
+                const saved = await savePicture(wi, name, wanted);
+                const ok = saved.result === 'ok';
+                postResult(requestId, ok, ok ? {} : { error: saved.result === 'notFound' ? 'notFound' : 'failed' });
+                sendLorebooks(false);
+                // The replaced or removed photo goes only once the change is saved.
+                if (ok && saved.oldPhoto) await deletePhotoIfUnused(wi, saved.oldPhoto, name);
+            });
+        },
+
+        /**
+         * Sets a photo ([dataUrl], a JPEG `data:` URL the app has already shrunk) as the lorebook's
+         * picture: uploads it into the app's photo folder, then saves it as setLorebookPicture does.
+         * The new file is deleted again if the re-read shows it wasn't saved; the old photo only
+         * once it was.
+         */
+        setLorebookPhoto: function (requestId, name, dataUrl) {
+            answer(requestId, async function () {
+                const ctx = context();
+                const wi = await worldInfo();
+                // Nothing is uploaded for a lorebook that is gone.
+                await wi[W.module.updateList]();
+                if (!ctx || lorebookNames(wi).indexOf(name) < 0) {
+                    postResult(requestId, false, { error: ctx ? 'notFound' : 'failed' });
+                    return;
+                }
+                const path = await uploadPhoto(ctx, dataUrl);
+                const saved = await savePicture(wi, name, { type: 'image', path: path });
+                const ok = saved.result === 'ok';
+                postResult(requestId, ok, ok ? {} : { error: saved.result === 'notFound' ? 'notFound' : 'failed' });
+                sendLorebooks(false);
+                // Only a save that surely didn't land drops the new file; a failed re-read keeps it.
+                if (!ok) await deletePhotoIfUnused(wi, path, name);
+                else if (saved.oldPhoto && saved.oldPhoto !== path) await deletePhotoIfUnused(wi, saved.oldPhoto, name);
+            });
+        },
+
         /** Posts `tokenCount` for [text] with SillyTavern's current tokenizer. */
         countTokens: function (requestId, text) {
             const ctx = context();
@@ -411,22 +730,534 @@
         },
     };
 
+    // ---- Personas -----------------------------------------------------------------------
+
+    const P = S.personas;
+    const PERSONA_PREVIEW_MAX_CHARS = 300;
+    let personasModule = null;
+    /**
+     * Part of every persona picture URL. SillyTavern keeps no change time for persona pictures
+     * and an upload keeps the file name, so this changes on a refresh and after an upload.
+     */
+    let personaPictureVersion = Date.now();
+
+    /** SillyTavern's own personas.js module (the instance its UI uses), by absolute URL. */
+    function personasApi() {
+        if (!personasModule) personasModule = import(new URL(P.modulePath, location.href).href);
+        return personasModule;
+    }
+
+    function personaNames(ctx) {
+        return powerUser(ctx)[S.powerUser.personaNames] || {};
+    }
+
+    function personaDescriptor(ctx, id) {
+        return (powerUser(ctx)[P.descriptions] || {})[id] || {};
+    }
+
+    function textField(object, key) {
+        return typeof object[key] === 'string' ? object[key] : '';
+    }
+
+    function toPersona(ctx, id, active, maxDescription) {
+        const descriptor = personaDescriptor(ctx, id);
+        const thumbnail = ctx[S.context.getThumbnailUrl](P.thumbnailType, id);
+        const description = textField(descriptor, P.descriptor.description);
+        return {
+            avatarId: id,
+            name: String(personaNames(ctx)[id] || ''),
+            title: textField(descriptor, P.descriptor.title),
+            description: maxDescription ? description.slice(0, maxDescription) : description,
+            pictureUrl: versionedUrl(thumbnail, personaPictureVersion),
+            isActive: id === active,
+            isDefault: powerUser(ctx)[P.defaultPersona] === id,
+        };
+    }
+
+    /** When this page last changed persona settings itself (its save to the server may still be pending). */
+    let lastPersonaWriteAt = 0;
+    const PERSONA_SYNC_SETTLE_MS = S.api.settingsSaveDelayMs * 5;
+    /**
+     * Set by the app (`setExtensionReported`) once this load's `leaseInfo` reports the desktop
+     * extension. Starts false on every page load: not reported yet counts as no extension.
+     */
+    let extensionReported = false;
+
+    function replaceContents(target, source) {
+        Object.keys(target).forEach(function (key) { delete target[key]; });
+        Object.assign(target, source);
+    }
+
+    /**
+     * Copies the server's saved personas, descriptions and default into this page. The page
+     * reads settings once, at load, and SillyTavern saves the whole settings file from the
+     * page's copy, so a stale page would erase personas made elsewhere (the desktop) the next
+     * time it saves. Skipped right after this page's own persona change, until its debounced
+     * save has reached the server. Best effort: on failure the page keeps its copy.
+     * Off once the app says the lease's `leaseInfo` reported the desktop extension
+     * ([extensionReported]): every page that writes then loaded holding the lease.
+     */
+    async function syncPersonaSettings(ctx) {
+        if (extensionReported) return;
+        if (Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
+        try {
+            const response = await fetch(S.api.settings, {
+                method: 'POST',
+                headers: ctx[S.context.getRequestHeaders](),
+                body: '{}',
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const body = await response.json();
+            const saved = JSON.parse(body[S.api.settingsJson] || '{}')[S.api.settingsPowerUser];
+            if (!saved || typeof saved[S.powerUser.personaNames] !== 'object') throw new Error('No personas in settings');
+            const settings = powerUser(ctx);
+            [S.powerUser.personaNames, P.descriptions].forEach(function (key) {
+                const source = saved[key] && typeof saved[key] === 'object' ? saved[key] : {};
+                if (settings[key] && typeof settings[key] === 'object') replaceContents(settings[key], source);
+                else settings[key] = Object.assign({}, source);
+            });
+            if (typeof saved[P.defaultPersona] === 'string') settings[P.defaultPersona] = saved[P.defaultPersona];
+            else delete settings[P.defaultPersona];
+        } catch (e) {
+            postError('Persona sync failed: ' + e);
+        }
+    }
+
+    /** Refreshes persona settings from the server, then posts `personas`. */
+    async function syncAndSendPersonas(refreshPictures) {
+        const ctx = context();
+        if (!ctx) return;
+        await syncPersonaSettings(ctx);
+        await sendPersonas(refreshPictures);
+    }
+
+    /** Posts `personas`. [refreshPictures] makes the app load every picture again. */
+    async function sendPersonas(refreshPictures) {
+        const ctx = context();
+        if (!ctx) return;
+        try {
+            const api = await personasApi();
+            if (refreshPictures) personaPictureVersion = Date.now();
+            const active = api[P.module.active];
+            const items = Object.keys(personaNames(ctx)).map(function (id) {
+                return toPersona(ctx, id, active, PERSONA_PREVIEW_MAX_CHARS);
+            });
+            post('personas', { items: items });
+        } catch (e) {
+            postError('Personas failed: ' + e);
+        }
+    }
+
+    let personasTimer = null;
+    function schedulePersonas() {
+        clearTimeout(personasTimer);
+        personasTimer = setTimeout(function () { sendPersonas(false); }, LIST_DEBOUNCE_MS);
+    }
+
+    function postPersonaResult(requestId, ok, extra) {
+        post('personaResult', Object.assign({ requestId: requestId, ok: ok }, extra || {}));
+    }
+
+    /**
+     * Runs [action] for an existing persona [id] and answers [requestId]: `notFound` if there is
+     * no such persona, `failed` if [action] throws or returns false, else ok plus what it returns.
+     * Persona settings are refreshed from the server first; [writes] marks a change.
+     */
+    function answerPersona(requestId, id, action, writes) {
+        Promise.resolve()
+            .then(async function () {
+                const ctx = context();
+                if (!ctx) return { notFound: true };
+                await syncPersonaSettings(ctx);
+                if (!Object.prototype.hasOwnProperty.call(personaNames(ctx), id)) return { notFound: true };
+                if (writes === true) lastPersonaWriteAt = Date.now();
+                return action(ctx);
+            })
+            .then(function (result) {
+                if (result && result.notFound) postPersonaResult(requestId, false, { error: 'notFound' });
+                else if (result === false) postPersonaResult(requestId, false, { error: 'failed' });
+                else postPersonaResult(requestId, true, result && typeof result === 'object' ? result : {});
+                sendPersonas(false);
+            })
+            .catch(function (e) {
+                postPersonaResult(requestId, false, { error: 'failed' });
+                postError('Persona action failed: ' + e);
+            });
+    }
+
+    /**
+     * Runs SillyTavern's own /persona-* command callback with raw [args]: not through the
+     * parser, so `{{user}}`, quotes and pipes in a description are saved as typed.
+     */
+    function personaCommand(ctx, name, args) {
+        const command = ctx[P.commands.parser].commands[name];
+        if (!command) throw new Error('Missing command ' + name);
+        return Promise.resolve(command.callback(args, ''));
+    }
+
+    /** Command arguments for the fields present in [fields]: name, title, description, picture (data URL). */
+    function personaArgs(fields) {
+        const args = {};
+        ['name', 'title', 'description'].forEach(function (key) {
+            if (typeof fields[key] === 'string') args[key] = fields[key];
+        });
+        if (typeof fields.picture === 'string' && fields.picture) {
+            args.avatar = fields.picture;
+            // No crop popup: the server crops and resizes to SillyTavern's avatar size.
+            args.avatarPromptResize = 'false';
+        }
+        return args;
+    }
+
+    const personaActions = {
+        /** With [refreshPictures] (the Personas screen opening), persona settings are re-read from the server too. */
+        requestPersonas: function (refreshPictures) {
+            if (refreshPictures === true) syncAndSendPersonas(true);
+            else sendPersonas(false);
+        },
+
+        /**
+         * Switches to persona [id] the way a click in SillyTavern's list does. With
+         * [lockToChat] it is then locked to the open chat. Without, SillyTavern's auto-lock
+         * setting is held off, so the open chat's lock never changes.
+         */
+        selectPersona: function (requestId, id, lockToChat) {
+            answerPersona(requestId, id, async function (ctx) {
+                const api = await personasApi();
+                if (lockToChat === true) {
+                    await api[P.module.select](id);
+                    await api[P.module.setLock](true, 'chat');
+                    return true;
+                }
+                const settings = powerUser(ctx);
+                const autoLock = settings[P.autoLock];
+                settings[P.autoLock] = false;
+                try {
+                    await api[P.module.select](id);
+                } finally {
+                    settings[P.autoLock] = autoLock;
+                }
+                return true;
+            }, true);
+        },
+
+        /** Answers with `persona`: [id]'s full name, title and description. */
+        requestPersona: function (requestId, id) {
+            answerPersona(requestId, id, async function (ctx) {
+                const api = await personasApi();
+                return { persona: toPersona(ctx, id, api[P.module.active], 0) };
+            });
+        },
+
+        /** Creates a persona from [fields] without selecting it; answers with its avatar id. */
+        createPersona: function (requestId, fields) {
+            Promise.resolve()
+                .then(async function () {
+                    const args = Object.assign(personaArgs(fields || {}), { select: 'false' });
+                    if (!args.name || !args.name.trim()) throw new Error('No name');
+                    const ctx = context();
+                    await syncPersonaSettings(ctx);
+                    lastPersonaWriteAt = Date.now();
+                    return personaCommand(ctx, P.commands.create, args);
+                })
+                .then(function (id) {
+                    if (typeof id === 'string' && id) {
+                        personaPictureVersion = Date.now();
+                        postPersonaResult(requestId, true, { avatarId: id });
+                    } else {
+                        postPersonaResult(requestId, false, { error: 'failed' });
+                    }
+                    sendPersonas(false);
+                })
+                .catch(function (e) {
+                    postPersonaResult(requestId, false, { error: 'failed' });
+                    postError('Create persona failed: ' + e);
+                });
+        },
+
+        /** Saves only the fields present in [fields]; every other persona field stays as it is. */
+        savePersona: function (requestId, id, fields) {
+            answerPersona(requestId, id, async function (ctx) {
+                const args = Object.assign(personaArgs(fields || {}), { persona: id });
+                const saved = await personaCommand(ctx, P.commands.update, args);
+                if (args.avatar) personaPictureVersion = Date.now();
+                return saved === id;
+            }, true);
+        },
+
+        /** SillyTavern's own delete, including its cleanup of the default and the chat lock. */
+        deletePersona: function (requestId, id) {
+            answerPersona(requestId, id, async function (ctx) {
+                const deleted = await personaCommand(ctx, P.commands.remove, { persona: id, silent: 'true' });
+                return String(deleted) === 'true';
+            }, true);
+        },
+
+        /**
+         * Makes [id] the default persona, or removes it as default. No exported SillyTavern
+         * function does this for a persona that isn't active; this is what its own toggle
+         * does after the confirmation popup.
+         */
+        setDefaultPersona: function (requestId, id, isDefault) {
+            answerPersona(requestId, id, async function (ctx) {
+                const settings = powerUser(ctx);
+                if (isDefault === true) settings[P.defaultPersona] = id;
+                else if (settings[P.defaultPersona] === id) delete settings[P.defaultPersona];
+                ctx[S.context.saveSettingsDebounced]();
+                return true;
+            }, true);
+        },
+    };
+
+    /**
+     * Creates a character with SillyTavern's own /char-create callback (not through the parser,
+     * so `{{char}}`, quotes and pipes are saved as typed), without selecting it and without the
+     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key.
+     * /char-create already re-reads SillyTavern's character list.
+     */
+    function createCharacter(requestId, fields) {
+        const K = S.characterCreate;
+        Promise.resolve()
+            .then(function () {
+                const f = fields || {};
+                if (typeof f.name !== 'string' || !f.name.trim()) throw new Error('No name');
+                const command = context()[K.parser].commands[K.command];
+                if (!command) throw new Error('Missing command ' + K.command);
+                const args = {};
+                args[K.args.name] = f.name;
+                args[K.args.description] = typeof f.description === 'string' ? f.description : '';
+                args[K.args.firstMessage] = typeof f.firstMessage === 'string' ? f.firstMessage : '';
+                args[K.args.select] = 'false';
+                if (typeof f.picture === 'string' && f.picture) {
+                    args[K.args.avatar] = f.picture;
+                    args[K.args.avatarPromptResize] = 'false';
+                }
+                return command.callback(args, '');
+            })
+            .then(function (avatar) {
+                if (typeof avatar === 'string' && avatar) {
+                    post('characterResult', { requestId: requestId, ok: true, avatar: avatar });
+                } else {
+                    post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                }
+            })
+            .catch(function (e) {
+                post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Create character failed: ' + e);
+            });
+    }
+
+    function findCharacter(ctx, id) {
+        return characterList(ctx).find(function (c) { return c[S.character.id] === id; });
+    }
+
+    /**
+     * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
+     * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
+     * its name, description and first message. getOneCharacter fails silently, so a read counts
+     * only when it replaced the page's entry.
+     */
+    function requestCharacterCard(requestId, id) {
+        Promise.resolve()
+            .then(function () {
+                const ctx = context();
+                const before = findCharacter(ctx, id);
+                if (!before) return null;
+                return Promise.resolve(ctx[S.context.getOneCharacter](id)).then(function () {
+                    const after = findCharacter(ctx, id);
+                    if (!after || after === before) throw new Error('Card not re-read');
+                    return after;
+                });
+            })
+            .then(function (card) {
+                if (!card) {
+                    post('characterCard', { requestId: requestId, ok: false, error: 'notFound' });
+                    return;
+                }
+                const text = function (value) { return typeof value === 'string' ? value : ''; };
+                post('characterCard', {
+                    requestId: requestId,
+                    ok: true,
+                    name: text(card[S.character.name]),
+                    description: text(card[S.character.description]),
+                    firstMessage: text(card[S.character.firstMessage]),
+                });
+            })
+            .catch(function (e) {
+                post('characterCard', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Character card failed: ' + e);
+            });
+    }
+
+    /** How long after /char-update returns its picture upload's resource entry may still arrive. */
+    const AVATAR_UPLOAD_WAIT_MS = 2000;
+    /** The upload watch disarms itself after this long, past the app's 20 s wait (a hung command). */
+    const UPLOAD_WATCH_MAX_MS = 25000;
+
+    function isSameOriginPath(url, path) {
+        try {
+            const u = new URL(url, location.href);
+            return u.origin === location.origin && u.pathname.toLowerCase().replace(/\/+$/, '') === path;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * Watches for the first [path] request that starts from now on. Passive (a PerformanceObserver
+     * on resource entries, like the save watch), so the lease's fetch wrapper stays the only one.
+     * `uploaded()` resolves true once that request answered 2xx, false on any other status, a
+     * network error (status 0) or no entry within AVATAR_UPLOAD_WAIT_MS; `stop()` disarms it, and
+     * it disarms itself after UPLOAD_WATCH_MAX_MS. Null when the page has no PerformanceObserver.
+     * Fails closed: a WebView older than Chrome 109 has no `responseStatus`, so every upload
+     * there counts as failed.
+     */
+    function watchUpload(path) {
+        if (typeof PerformanceObserver !== 'function') return null;
+        const armedAt = performance.now();
+        let status = null;
+        let onStatus = null;
+        const observer = new PerformanceObserver(function (list) {
+            list.getEntries().forEach(function (entry) {
+                if (status !== null || entry.startTime < armedAt || !isSameOriginPath(entry.name, path)) return;
+                status = entry.responseStatus || 0;
+                if (onStatus) onStatus();
+            });
+        });
+        observer.observe({ type: 'resource' });
+        const cap = setTimeout(stop, UPLOAD_WATCH_MAX_MS);
+        function stop() {
+            clearTimeout(cap);
+            observer.disconnect();
+        }
+        function uploaded() {
+            return new Promise(function (resolve) {
+                let timer = null;
+                function finish() {
+                    clearTimeout(timer);
+                    stop();
+                    resolve(status !== null && status >= 200 && status < 300);
+                }
+                if (status !== null) {
+                    finish();
+                    return;
+                }
+                onStatus = finish;
+                timer = setTimeout(finish, AVATAR_UPLOAD_WAIT_MS);
+            });
+        }
+        return { uploaded: uploaded, stop: stop };
+    }
+
+    /**
+     * Updates character [id] with SillyTavern's own /char-update callback (not through the parser,
+     * so `{{char}}`, quotes and pipes are saved as typed), sending only the fields in [fields]
+     * (`description`, `firstMessage`, `picture` as a `data:image/…` URL; never the name) and no
+     * crop popup. Answers `characterResult` tagged [requestId]: ok only when SillyTavern returned
+     * [id] itself and, with a picture, its upload answered 2xx (a failed upload only toasts).
+     */
+    function updateCharacter(requestId, id, fields) {
+        const K = S.characterUpdate;
+        let watch = null;
+        Promise.resolve()
+            .then(function () {
+                if (typeof id !== 'string' || !id) throw new Error('No character');
+                const f = fields || {};
+                const command = context()[K.parser].commands[K.command];
+                if (!command) throw new Error('Missing command ' + K.command);
+                const args = {};
+                args[K.args.char] = id;
+                if (typeof f.description === 'string') args[K.args.description] = f.description;
+                if (typeof f.firstMessage === 'string') args[K.args.firstMessage] = f.firstMessage;
+                args[K.args.avatarPromptResize] = 'false';
+                if (typeof f.picture === 'string' && f.picture) {
+                    watch = watchUpload(K.avatarUploadPath);
+                    if (!watch) throw new Error('Cannot watch the picture upload');
+                    args[K.args.avatar] = f.picture;
+                }
+                return command.callback(args, '');
+            })
+            .then(function (avatar) {
+                if (avatar !== id) throw new Error('Not updated');
+                return watch ? watch.uploaded() : true;
+            })
+            .then(function (uploaded) {
+                if (!uploaded) throw new Error('Picture not uploaded');
+                post('characterResult', { requestId: requestId, ok: true, avatar: id });
+                // An untouched open chat of this character gets the new greeting, as on the desktop.
+                refreshUntouchedGreeting(id, false);
+            })
+            .catch(function (e) {
+                if (watch) watch.stop();
+                post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Update character failed: ' + e);
+            });
+    }
+
+    /**
+     * Deletes character [id] (avatar file name), its picture and all of its chats with SillyTavern's
+     * own deleteCharacter, the function the desktop's Delete ends in. The page's chat is closed
+     * first: after one delete SillyTavern is left in its "temporary chat" state, where the next
+     * deleteCharacter would wait on a confirm popup in the hidden page. Answers `characterResult`
+     * tagged [requestId]: ok only when SillyTavern returned true and its re-read list no longer has
+     * [id]; `notFound` (not in the page's list), `busy` (a reply generating or not yet saved:
+     * closing the chat then would lose it), else `failed`.
+     */
+    function deleteCharacter(requestId, id) {
+        function answer(ok, error) {
+            post('characterResult', ok
+                ? { requestId: requestId, ok: true, avatar: id }
+                : { requestId: requestId, ok: false, error: error });
+        }
+        function isListed() {
+            const ctx = context();
+            return !!ctx && characterList(ctx).some(function (c) { return c && c[S.character.id] === id; });
+        }
+        if (typeof id !== 'string' || !id || !isListed()) {
+            answer(false, 'notFound');
+            return;
+        }
+        if (generating || replySavePending()) {
+            answer(false, 'busy');
+            return;
+        }
+        scriptModule()
+            .then(function (script) {
+                return script[S.closeCurrentChat]().then(function (closed) {
+                    if (closed !== true) return 'busy';
+                    const options = {};
+                    options[S.deleteCharacterOptions.deleteChats] = true;
+                    return script[S.deleteCharacter](id, options).then(function (deleted) {
+                        return deleted === true && !isListed() ? 'ok' : 'failed';
+                    });
+                });
+            })
+            .then(function (outcome) {
+                if (outcome === 'ok') answer(true); else answer(false, outcome);
+            })
+            .catch(function (e) {
+                postError('Delete character failed: ' + e);
+                answer(false, 'failed');
+            });
+    }
+
     function sendLists() {
         sendCharacters();
         sendRecentChats();
         sendLorebooks(false);
+        sendPersonas(false);
     }
 
     let charactersTimer = null;
     function scheduleCharacters() {
         clearTimeout(charactersTimer);
-        charactersTimer = setTimeout(sendLists, CHARACTERS_DEBOUNCE_MS);
+        charactersTimer = setTimeout(sendLists, LIST_DEBOUNCE_MS);
     }
 
     let lorebooksTimer = null;
     function scheduleLorebooks() {
         clearTimeout(lorebooksTimer);
-        lorebooksTimer = setTimeout(function () { sendLorebooks(false); }, CHARACTERS_DEBOUNCE_MS);
+        lorebooksTimer = setTimeout(function () { sendLorebooks(false); }, LIST_DEBOUNCE_MS);
     }
 
     /** Avatar file name of the open character, or null (no character, or a group chat). */
@@ -459,10 +1290,6 @@
         check();
     }
 
-    function postChatOpened(id) {
-        whenChatSettled(function () { post('chatOpened', { characterId: id }); });
-    }
-
     function onMessageReceived(messageId) {
         const ctx = context();
         const message = (ctx[S.context.chat] || [])[messageId];
@@ -476,7 +1303,10 @@
     function listen(ctx) {
         const events = ctx[S.context.eventSource];
         events.on(eventName(ctx, S.events.chatChanged), function () {
-            post('chatChanged', { characterId: currentCharacterId(context()) });
+            const current = context();
+            rememberOpenChat(current);
+            post('chatChanged', { characterId: appState.characterId, chatFile: appState.chatFile });
+            refreshChatDecorations();
         });
         events.on(eventName(ctx, S.events.messageReceived), onMessageReceived);
         S.events.charactersChanged.forEach(function (key) {
@@ -487,11 +1317,51 @@
             const name = eventName(ctx, key);
             if (name) events.on(name, scheduleLorebooks);
         });
+        P.events.forEach(function (key) {
+            const name = eventName(ctx, key);
+            if (name) events.on(name, schedulePersonas);
+        });
+        A.events.forEach(function (key) {
+            const name = eventName(ctx, key);
+            if (name) events.on(name, scheduleApiConnection);
+        });
         // APP_READY re-fires for late listeners, so this also covers an injection after load.
         events.on(eventName(ctx, S.events.ready), function () {
+            stopWatchingSetup();
             post('ready');
             sendLists();
+            sendApiConnection();
         });
+    }
+
+    // ---- First-run setup: SillyTavern's welcome popup holds its start until it's answered.
+
+    let setupObserver = null;
+    let setupReported = false;
+
+    /**
+     * Until SillyTavern is ready, posts `setupNeeded` once when its welcome popup is open: it waits
+     * for the user's name before it finishes starting, and only full SillyTavern shows it. The
+     * popup is left alone; the name is the user's to give.
+     */
+    function watchForSetup() {
+        if (setupReported || setupObserver || typeof MutationObserver !== 'function' || !document.body) return;
+        if (reportSetupIfShown()) return;
+        setupObserver = new MutationObserver(reportSetupIfShown);
+        setupObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    }
+
+    function reportSetupIfShown() {
+        if (setupReported || !document.querySelector(S.dom.welcomePopup)) return false;
+        setupReported = true;
+        stopWatchingSetup();
+        post('setupNeeded');
+        return true;
+    }
+
+    function stopWatchingSetup() {
+        if (setupObserver) setupObserver.disconnect();
+        setupObserver = null;
     }
 
     function waitForSillyTavern(startedAt) {
@@ -499,6 +1369,7 @@
         if (ctx) {
             try {
                 listen(ctx);
+                setUpChatScreen(ctx);
             } catch (e) {
                 postError('Bridge setup failed: ' + e);
             }
@@ -511,121 +1382,1851 @@
         setTimeout(function () { waitForSillyTavern(startedAt); }, READY_POLL_MS);
     }
 
-    // ---- Voice input (1.7b): the app's mic button, and filling the chat input with what the
-    // phone recognized. Recognition itself runs natively; the page only shows the text.
+    // ---- Story chat: app state, generation state, message taps and actions, the input
+    // bar's commands, swipes that never generate, the "…" card and the scroll button.
 
-    const MIC_ID = 'tt-mic';
-    const MIC_LISTENING_CLASS = 'tt-mic-listening';
-    let voiceInput = null;
-    let voiceBase = '';
+    const C = S.chatScreen;
+    const SWIPE_END_CLASS = 'tt-swipe-end';
+    const HAS_BACKGROUND_CLASS = 'tt-has-bg';
+    const BACKGROUND_SIZE_VAR = '--tt-bg-size';
+    const BACKGROUND_Y_VAR = '--tt-bg-y';
+    const DARK_CLASS = 'tt-dark';
+    const TYPING_ID = 'tt-typing';
+    const SCROLL_BUTTON_ID = 'tt-scroll-newest';
+    const LATEST_ACTIONS_ID = 'tt-latest-actions';
+    const LATEST_ACTION_CLASS = 'tt-latest-action';
+    const LATEST_NAME_CLASS = 'tt-latest-name';
+    /** Body class while the app's actions sheet covers the bottom of the chat. */
+    const REVEAL_CLASS = 'tt-revealing';
+    const REVEAL_GAP_PX = 8;
+    const SCROLL_BUTTON_VISIBLE_CLASS = 'tt-visible';
+    const SCROLL_AWAY_PX = 240;
+    const THEME_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+    const THEME_KEY = /^[a-z][a-zA-Z]*$/;
+    /** Generation types the "…" card waits for (a reply that hasn't appeared yet). */
+    const REPLY_TYPES = ['normal', 'regenerate'];
 
-    /** The input a mic target fills. Only the main chat in 1.7b; 'text' (EchoText) comes with 1.7. */
-    function inputFor(target) {
-        return target === 'story' ? document.querySelector(S.dom.sendTextarea) : null;
+    /** What the app knows about this page; kept for the desktop Bridge's future heartbeat. */
+    const appState = { foreground: true, characterId: null, chatFile: null };
+    let generating = false;
+    let generationType = null;
+    let afterGeneration = [];
+    /**
+     * How long after a streamed reply ends a chat switch, re-read or new chat waits at most for
+     * SillyTavern to save that reply, then goes ahead anyway (reported as an error).
+     */
+    const REPLY_SAVE_WAIT_MS = 3000;
+    /** performance.now() when the stop button last hid; -Infinity until a reply ends in this page. */
+    let replyEndedAt = -Infinity;
+    /** The reply end already reported as not saved in time. */
+    let replySaveReportedFor = null;
+    /** True from a reply's end until the actions queued for it ran (after its save or the wait). */
+    let replySettling = false;
+    /** script.js's module once loaded, so its live exports can be read synchronously. */
+    let scriptExports = null;
+    let selectionAtPointerDown = false;
+    let scrollScheduled = false;
+
+    function jq() {
+        return window[S.jQuery];
     }
 
-    /** Sets the input's text the way SillyTavern does itself, so it resizes and saves the draft. */
+    function chatOf(ctx) {
+        return ctx[S.context.chat] || [];
+    }
+
+    /** The open chat's file name (without `.jsonl`), or null. */
+    function currentChatFile(ctx) {
+        const file = ctx[S.context.getCurrentChatId]();
+        return typeof file === 'string' && file ? file : null;
+    }
+
+    function rememberOpenChat(ctx) {
+        appState.characterId = currentCharacterId(ctx);
+        appState.chatFile = currentChatFile(ctx);
+    }
+
     function setInputText(input, text) {
         input.value = text;
         input.dispatchEvent(new Event(S.inputEvent, { bubbles: true }));
     }
 
-    function addMicButton() {
-        if (document.getElementById(MIC_ID)) return;
-        const row = document.querySelector(S.dom.rightSendForm);
-        if (!row) return;
-        const mic = document.createElement('div');
-        mic.id = MIC_ID;
-        mic.className = S.micButtonClasses;
-        mic.title = 'Voice input';
-        mic.setAttribute('role', 'button');
-        mic.setAttribute('aria-label', 'Voice input');
-        mic.addEventListener('click', function () { post('micPressed', { target: 'story' }); });
-        row.insertBefore(mic, row.querySelector(S.dom.sendButton));
+    function clickElement(selector) {
+        jq()(selector).trigger('click');
     }
 
-    function setMicListening(listening) {
-        const mic = document.getElementById(MIC_ID);
-        if (mic) mic.classList.toggle(MIC_LISTENING_CLASS, listening);
+    function messageElement(id) {
+        return document.querySelector(S.dom.chat + ' ' + C.message + '[' + C.messageIdAttr + '="' + id + '"]');
     }
 
-    const voiceActions = {
-        /** Adds the mic button next to send, or removes it when voice input isn't available. */
-        setVoiceInputAvailable: function (available) {
-            if (available === true) {
-                addMicButton();
-                return;
+    function clickMessageButton(id, selector) {
+        const element = messageElement(id);
+        const button = element && element.querySelector(selector);
+        if (!button) throw new Error('Message button not found');
+        jq()(button).trigger('click');
+    }
+
+    /** The greeting of an untouched chat: SillyTavern's swipes loop there instead of generating. */
+    function isPristineGreeting(ctx, id) {
+        const metadata = ctx[S.context.chatMetadata] || {};
+        return id === 0 && !metadata[S.chatMetadataTainted];
+    }
+
+    // -- Generation state: SillyTavern shows #mes_stop exactly while it generates.
+
+    function isStopShown() {
+        const stop = document.querySelector(C.stopButton);
+        const display = stop ? stop.style.display : '';
+        return display !== '' && display !== 'none';
+    }
+
+    function onStopButtonChanged() {
+        const running = isStopShown();
+        if (running === generating) return;
+        generating = running;
+        if (!running) {
+            generationType = null;
+            replyEndedAt = performance.now();
+            settleAfterReply();
+        }
+        post('generationState', { running: running });
+        refreshChatDecorations();
+    }
+
+    /**
+     * True while the streamed reply that ended last (stop button hidden) isn't saved yet, for at
+     * most REPLY_SAVE_WAIT_MS after its end. SillyTavern clears is_send_press and hides the stop
+     * button before that reply's listeners and save run, so a switch, re-read or new chat in that
+     * gap replaces the chat and the reply is never written. A stream that failed saves nothing.
+     * Past the limit it reports once and answers false, so nothing waits for good.
+     */
+    function replySavePending() {
+        const processor = scriptExports ? scriptExports[S.streamingProcessor] : null;
+        if (generating || !processor || processor[S.streamingFailed]) return false;
+        if (performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS) return true;
+        if (replySaveReportedFor !== replyEndedAt) {
+            replySaveReportedFor = replyEndedAt;
+            postError('Reply not saved within ' + REPLY_SAVE_WAIT_MS + ' ms of its end; going ahead');
+        }
+        return false;
+    }
+
+    /** Runs the actions queued for the end of the reply once it's saved ([replySavePending]). */
+    function settleAfterReply() {
+        // A new reply started meanwhile: its end runs the queue.
+        if (generating) {
+            replySettling = false;
+            return;
+        }
+        if (replySavePending()) {
+            replySettling = true;
+            setTimeout(settleAfterReply, SWITCH_POLL_MS);
+            return;
+        }
+        replySettling = false;
+        runAfterGeneration();
+    }
+
+    function whenNotGenerating(fn) {
+        if (generating || replySettling) afterGeneration.push(fn);
+        else fn();
+    }
+
+    function runAfterGeneration() {
+        const queued = afterGeneration;
+        afterGeneration = [];
+        queued.forEach(function (fn) {
+            try {
+                fn();
+            } catch (e) {
+                postError('Deferred chat action failed: ' + e);
             }
-            const mic = document.getElementById(MIC_ID);
-            if (mic) mic.remove();
-        },
+        });
+    }
 
-        /** Remembers [target]'s current text; recognized text is added after it. */
-        beginVoiceInput: function (target) {
-            voiceInput = inputFor(target);
-            voiceBase = voiceInput ? voiceInput.value : '';
-            setMicListening(voiceInput !== null);
-        },
+    function onGenerationStarted(type, options, dryRun) {
+        if (dryRun || type === 'quiet') return;
+        generationType = type;
+        refreshChatDecorations();
+    }
 
-        /** Shows [text] (everything recognized so far) after the remembered text. */
-        updateVoiceInput: function (text) {
-            if (!voiceInput) return;
-            const gap = voiceBase && text && !/\s$/.test(voiceBase) ? ' ' : '';
-            setInputText(voiceInput, voiceBase + gap + String(text));
-        },
+    // -- Decorations: the swipe-end mark, the "…" card, the background flag, the scroll button.
 
-        /** Leaves the text in place and puts the cursor after it, ready to review and send. */
-        endVoiceInput: function () {
-            setMicListening(false);
-            const input = voiceInput;
-            voiceInput = null;
-            voiceBase = '';
-            if (!input) return;
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
-        },
+    /** Marks the latest message when it shows its last reply, so the CSS hides its right arrow. */
+    function markSwipeEnd(ctx) {
+        document.querySelectorAll('.' + SWIPE_END_CLASS).forEach(function (el) {
+            el.classList.remove(SWIPE_END_CLASS);
+        });
+        const chat = chatOf(ctx);
+        const id = chat.length - 1;
+        const message = chat[id];
+        if (!message || message[S.message.isUser] || message[S.message.isSystem]) return;
+        if (isPristineGreeting(ctx, id)) return;
+        const swipes = Array.isArray(message[S.message.swipes]) ? message[S.message.swipes].length : 1;
+        if (Number(message[S.message.swipeId] || 0) < swipes - 1) return;
+        const element = messageElement(id);
+        if (element) element.classList.add(SWIPE_END_CLASS);
+    }
+
+    function lastMessageElement(chatElement) {
+        const messages = chatElement.querySelectorAll(C.message);
+        return messages.length ? messages[messages.length - 1] : null;
+    }
+
+    /** "…" on the character's side until SillyTavern adds the reply's own message. */
+    function updateTypingCard() {
+        const chatElement = document.querySelector(S.dom.chat);
+        if (!chatElement) return;
+        const last = lastMessageElement(chatElement);
+        const waiting = generating && REPLY_TYPES.indexOf(generationType) >= 0 &&
+            (!last || last.getAttribute(C.isUserAttr) === 'true');
+        let card = document.getElementById(TYPING_ID);
+        if (!waiting) {
+            if (card) card.remove();
+            return;
+        }
+        if (!card) {
+            card = document.createElement('div');
+            card.id = TYPING_ID;
+            card.setAttribute('role', 'status');
+            card.setAttribute('aria-label', 'Writing a reply');
+            card.innerHTML = '<span></span><span></span><span></span>';
+        }
+        if (chatElement.lastElementChild !== card) {
+            chatElement.appendChild(card);
+            chatElement.scrollTop = chatElement.scrollHeight;
+        }
+    }
+
+    /**
+     * #bg1's background-image, or 'none'; SillyTavern's transparent placeholder counts as none.
+     * Reads the inline value SillyTavern sets first: #bg1 fades with a background-image
+     * transition, so the computed value is still the old image when the style mutation fires.
+     */
+    function chatBackgroundImage() {
+        const background = document.querySelector(S.dom.background);
+        const image = background ? background.style.backgroundImage || getComputedStyle(background).backgroundImage : 'none';
+        const match = /url\(["']?(.*?)["']?\)/.exec(image || '');
+        const file = match ? match[1].split(/[?#]/)[0].split('/').pop() : '';
+        return !image || file === S.dom.transparentBackgroundFile ? 'none' : image;
+    }
+
+    function updateBackgroundFlag() {
+        document.body.classList.toggle(HAS_BACKGROUND_CLASS, chatBackgroundImage() !== 'none');
+        updateBackgroundGeometry();
+    }
+
+    /**
+     * Keeps SillyTavern's background picture still while the page's height changes (the app's input
+     * bar growing, the keyboard). #bg1 itself follows the page, but the picture inside it gets a fixed
+     * size and offset: what `cover` gives at the tallest height seen at this width, centered as there.
+     * A shorter page then only hides the picture's bottom instead of rescaling it. Passed to
+     * clean-theme.css as --tt-bg-size / --tt-bg-y; a new width (rotation) starts over.
+     */
+    let backgroundWidth = 0;
+    let backgroundHeight = 0;
+    let backgroundImage = null; // { url, width, height } once loaded
+
+    function updateBackgroundGeometry() {
+        if (window.innerWidth !== backgroundWidth) {
+            backgroundWidth = window.innerWidth;
+            backgroundHeight = 0;
+        }
+        backgroundHeight = Math.max(backgroundHeight, window.innerHeight);
+        const url = backgroundImageUrl();
+        if (!url) return;
+        if (!backgroundImage || backgroundImage.url !== url) {
+            loadBackgroundImage(url);
+            return;
+        }
+        const scale = Math.max(backgroundWidth / backgroundImage.width, backgroundHeight / backgroundImage.height);
+        const width = backgroundImage.width * scale;
+        const height = backgroundImage.height * scale;
+        const root = document.documentElement.style;
+        root.setProperty(BACKGROUND_SIZE_VAR, width + 'px ' + height + 'px');
+        root.setProperty(BACKGROUND_Y_VAR, (backgroundHeight - height) / 2 + 'px');
+    }
+
+    function backgroundImageUrl() {
+        const match = /url\(["']?(.*?)["']?\)/.exec(chatBackgroundImage());
+        return match ? match[1] : null;
+    }
+
+    function loadBackgroundImage(url) {
+        const image = new Image();
+        image.onload = function () {
+            if (backgroundImageUrl() !== url || !image.naturalWidth || !image.naturalHeight) return;
+            backgroundImage = { url: url, width: image.naturalWidth, height: image.naturalHeight };
+            updateBackgroundGeometry();
+        };
+        image.src = url;
+    }
+
+    function scrollButton() {
+        let button = document.getElementById(SCROLL_BUTTON_ID);
+        const sheld = document.querySelector(S.dom.sheld);
+        if (button || !sheld) return button;
+        button = document.createElement('div');
+        button.id = SCROLL_BUTTON_ID;
+        button.setAttribute('role', 'button');
+        button.setAttribute('aria-label', 'Scroll to the newest message');
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+            '<path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>';
+        button.addEventListener('click', function () {
+            const chatElement = document.querySelector(S.dom.chat);
+            if (chatElement) chatElement.scrollTo({ top: chatElement.scrollHeight, behavior: 'smooth' });
+        });
+        sheld.appendChild(button);
+        return button;
+    }
+
+    function updateScrollButton() {
+        scrollScheduled = false;
+        const chatElement = document.querySelector(S.dom.chat);
+        const button = scrollButton();
+        if (!chatElement || !button) return;
+        const away = chatElement.scrollHeight - chatElement.scrollTop - chatElement.clientHeight > SCROLL_AWAY_PX;
+        button.classList.toggle(SCROLL_BUTTON_VISIBLE_CLASS, away);
+    }
+
+    function scheduleScrollButton() {
+        if (scrollScheduled) return;
+        scrollScheduled = true;
+        requestAnimationFrame(updateScrollButton);
+    }
+
+    // -- Regenerate and Continue under the latest message (clean mode only, by CSS).
+
+    /** Fixed markup: the same Material icons as the app's sheet (ic_refresh, ic_fast_forward). */
+    const LATEST_ACTION_BUTTONS = {
+        regenerate: '<button type="button" class="tt-latest-action" data-action="regenerate" aria-label="Regenerate">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 ' +
+            '-7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 ' +
+            '6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z"/></svg></button>',
+        continue: '<button type="button" class="tt-latest-action" data-action="continue" aria-label="Continue">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4,18l8.5,-6L4,6v12zM13,6v12l8.5,-6L13,6z"/></svg></button>',
     };
 
-    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, voiceActions, {
-        requestCharacters: function (fromServer) {
-            sendCharacters(fromServer === true);
-        },
-        requestRecentChats: sendRecentChats,
+    /**
+     * Which icons go under the latest message: Regenerate unless it's an untouched greeting,
+     * Continue unless it's the user's. Hidden from the AI and being edited are left to the CSS
+     * (SillyTavern fires no event for either), so the row is rendered for them and hidden there.
+     */
+    function latestActionNames(ctx, id, message) {
+        const names = [];
+        if (!isPristineGreeting(ctx, id)) names.push('regenerate');
+        if (!message[S.message.isUser]) names.push('continue');
+        return names;
+    }
 
-        /**
-         * Opens the character whose avatar file name is [id], through SillyTavern's own code,
-         * and posts `chatOpened` once its chat is drawn and has stopped moving (right away,
-         * if it is already open).
-         */
-        selectCharacter: function (id) {
-            const ctx = context();
-            if (!ctx) return;
-            if (currentCharacterId(ctx) === id) {
-                postChatOpened(id);
-                return;
+    function latestActionsRow() {
+        let row = document.getElementById(LATEST_ACTIONS_ID);
+        if (row) return row;
+        row = document.createElement('div');
+        row.id = LATEST_ACTIONS_ID;
+        row.addEventListener('click', onLatestActionClick);
+        return row;
+    }
+
+    /**
+     * Puts the row inside the latest message (it moves with it). Removed while generating and
+     * outside clean mode, so a page without clean-theme.css never shows it.
+     */
+    function updateLatestActions(ctx) {
+        const chat = chatOf(ctx);
+        const id = chat.length - 1;
+        const message = chat[id];
+        const clean = document.body.classList.contains(S.cleanClass);
+        const element = message && clean && !generating ? messageElement(id) : null;
+        const names = element ? latestActionNames(ctx, id, message) : [];
+        const existing = document.getElementById(LATEST_ACTIONS_ID);
+        if (!names.length) {
+            if (existing) existing.remove();
+            return;
+        }
+        const row = latestActionsRow();
+        const key = names.join(' ');
+        if (row.dataset.actions !== key) {
+            row.dataset.actions = key;
+            row.innerHTML = names.map(function (name) { return LATEST_ACTION_BUTTONS[name]; }).join('');
+        }
+        if (row.parentElement !== element || element.lastElementChild !== row) element.appendChild(row);
+    }
+
+    function onLatestActionClick(event) {
+        if (!document.body.classList.contains(S.cleanClass) || generating) return;
+        const button = event.target instanceof Element ? event.target.closest('.' + LATEST_ACTION_CLASS) : null;
+        const element = button ? button.closest(C.message) : null;
+        const ctx = context();
+        if (!element || !ctx) return;
+        const id = Number(element.getAttribute(C.messageIdAttr));
+        const message = chatOf(ctx)[id];
+        const action = button.dataset.action;
+        // Checked again at tap time, so a row left on a message that changed can't run anything.
+        if (!message || id !== chatOf(ctx).length - 1 || message[S.message.isSystem] ||
+            latestActionNames(ctx, id, message).indexOf(action) < 0) return;
+        post('latestActionTapped', {
+            messageId: id,
+            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            action: action,
+        });
+    }
+
+    /**
+     * The latest message's name as a real element (clean mode only; the CSS hides the message's
+     * ::after name there). A pseudo-element isn't a tap target, so Chrome's touch adjustment moved a
+     * tap on the name to the nearest button, Regenerate or Continue just above it. This element has
+     * its own click listener, so a tap on it stays on it and bubbles to onChatClick: the sheet opens.
+     */
+    function updateLatestName(ctx) {
+        const chat = chatOf(ctx);
+        const element = chat.length && document.body.classList.contains(S.cleanClass) ? messageElement(chat.length - 1) : null;
+        let name = document.querySelector('.' + LATEST_NAME_CLASS);
+        if (!element) {
+            if (name) name.remove();
+            return;
+        }
+        if (!name) {
+            name = document.createElement('div');
+            name.className = LATEST_NAME_CLASS;
+            name.addEventListener('click', function () { /* a tap target; onChatClick handles it */ });
+        }
+        name.textContent = element.getAttribute(C.nameAttr) || '';
+        if (name.parentElement !== element || element.lastElementChild !== name) element.appendChild(name);
+    }
+
+    function refreshChatDecorations() {
+        const ctx = context();
+        if (!ctx) return;
+        markSwipeEnd(ctx);
+        updateLatestActions(ctx);
+        updateLatestName(ctx);
+        updateTypingCard();
+        scheduleScrollButton();
+    }
+
+    // -- Message taps (clean mode only).
+
+    function onChatPointerDown() {
+        const selection = window.getSelection();
+        selectionAtPointerDown = !!selection && !selection.isCollapsed;
+    }
+
+    function onChatClick(event) {
+        if (!document.body.classList.contains(S.cleanClass)) return;
+        if (selectionAtPointerDown) {
+            // A tap while text is selected only clears the selection.
+            selectionAtPointerDown = false;
+            const selection = window.getSelection();
+            if (selection) selection.removeAllRanges();
+            return;
+        }
+        const target = event.target;
+        if (!(target instanceof Element) || target.closest(C.tapIgnore)) return;
+        const element = target.closest(C.message);
+        if (!element || element.querySelector(C.editTextarea)) return;
+        const ctx = context();
+        const id = Number(element.getAttribute(C.messageIdAttr));
+        const message = ctx ? chatOf(ctx)[id] : null;
+        if (message) post('messageTapped', describeTappedMessage(ctx, id, message));
+    }
+
+    function describeTappedMessage(ctx, id, message) {
+        const isLatest = id === chatOf(ctx).length - 1;
+        const isUser = !!message[S.message.isUser];
+        const isHidden = !!message[S.message.isSystem];
+        return {
+            messageId: id,
+            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            name: String(message[S.message.name] || ''),
+            isUser: isUser,
+            isLatest: isLatest,
+            isHidden: isHidden,
+        };
+    }
+
+    // -- Message actions, each through SillyTavern's own handler or function.
+
+    function regenerate(ctx, id) {
+        const message = chatOf(ctx)[id];
+        if (message[S.message.isUser]) {
+            // SillyTavern: regenerating on a user message asks the character to reply.
+            clickElement(C.options.regenerate);
+            return;
+        }
+        // A new swipe past the last one: SillyTavern generates it and, if that fails, shows
+        // the last existing reply again. Not awaited: the answer means "started".
+        const swipes = Array.isArray(message[S.message.swipes]) ? message[S.message.swipes].length : 1;
+        Promise.resolve(ctx[S.context.swipe].to(null, S.swipeRight, { forceMesId: id, forceSwipeId: swipes }))
+            .catch(function (e) { postError('Regenerate failed: ' + e); });
+    }
+
+    const MESSAGE_ACTIONS = {
+        copy: function (ctx, id) {
+            return { text: String(chatOf(ctx)[id][S.message.text] || '') };
+        },
+        edit: function (ctx, id) { clickMessageButton(id, C.buttons.edit); },
+        branch: function (ctx, id) { clickMessageButton(id, C.buttons.branch); },
+        hide: function (ctx, id) { clickMessageButton(id, C.buttons.hide); },
+        show: function (ctx, id) { clickMessageButton(id, C.buttons.unhide); },
+        delete: function (ctx, id) { return ctx[S.context.deleteMessage](id); },
+        continue: function () { clickElement(C.options.continue); },
+        regenerate: regenerate,
+    };
+
+    /** SillyTavern's script.js module (exports that aren't on getContext()), by absolute URL. */
+    function scriptModule() {
+        return import(new URL(S.scriptModulePath, location.href).href).then(function (module) {
+            scriptExports = module;
+            return module;
+        });
+    }
+
+    /**
+     * Deletes chat [chatFile] of character [index] with SillyTavern's own function. It reports
+     * nothing, so this resolves true only if CHAT_DELETED fired for that file (server said OK).
+     */
+    function deleteChatFile(ctx, index, chatFile) {
+        const events = ctx[S.context.eventSource];
+        const name = eventName(ctx, S.events.chatDeleted);
+        let deleted = false;
+        function onDeleted(file) {
+            if (file === chatFile) deleted = true;
+        }
+        events.on(name, onDeleted);
+        return scriptModule()
+            .then(function (script) { return script[S.deleteCharacterChatByName](String(index), chatFile); })
+            .then(function () { return deleted; })
+            .finally(function () { events.removeListener(name, onDeleted); });
+    }
+
+    const M = S.model;
+    /** How long Connect waits for SillyTavern's attempt, as the lease does after a takeover. */
+    const CONNECT_WAIT_MS = 10000;
+
+    function isModelConnected(ctx) {
+        const status = ctx && ctx[M.onlineStatus];
+        return typeof status === 'string' && status !== M.noConnection;
+    }
+
+    /**
+     * Resolves true once SillyTavern reports a connection, or after CONNECT_WAIT_MS with its status
+     * then. It fires no event when an attempt fails, so the wait is the only end it has.
+     */
+    function waitForModel(ctx) {
+        return new Promise(function (resolve) {
+            const events = ctx[S.context.eventSource];
+            const name = eventName(ctx, M.statusChanged);
+            let timer = null;
+            function finish(connected) {
+                clearTimeout(timer);
+                events.removeListener(name, onChange);
+                resolve(connected);
             }
+            function onChange(status) {
+                if (typeof status === 'string' && status !== M.noConnection) finish(true);
+            }
+            events.on(name, onChange);
+            timer = setTimeout(function () { finish(isModelConnected(context())); }, CONNECT_WAIT_MS);
+        });
+    }
+
+    /**
+     * Presses the selected API's connect button unless SillyTavern is connected or already
+     * connecting (a press would start a second status check), then waits for the attempt.
+     * Outcome: `alreadyConnected`, `pressed`, `alreadyConnecting`, `noButton` or `noContext`.
+     */
+    async function connectModel() {
+        const ctx = context();
+        if (!ctx) return { outcome: 'noContext', connected: false };
+        if (isModelConnected(ctx)) return { outcome: 'alreadyConnected', connected: true };
+        const api = ctx[M.mainApi];
+        const selector = Object.prototype.hasOwnProperty.call(M.connectButtons, api) ? M.connectButtons[api] : null;
+        const button = selector ? document.querySelector(selector) : null;
+        // Subscribed before the press: some sources (Custom) set their status inside the click handler.
+        const connected = waitForModel(ctx);
+        let outcome = 'noButton';
+        if (button && button.classList.contains(M.connectingClass)) {
+            outcome = 'alreadyConnecting';
+        } else if (button) {
+            button.click();
+            outcome = 'pressed';
+        }
+        return { outcome: outcome, connected: await connected };
+    }
+
+    /**
+     * `chatResult` error for a command that would generate while no model is connected: SillyTavern's
+     * `Generate` returns early then, silently, leaving the text in its own textarea (verified in
+     * SillyTavern 1.19.1's script.js).
+     */
+    const NOT_CONNECTED = 'notConnected';
+    /** Message actions that start a generation. */
+    const GENERATING_ACTIONS = ['regenerate', 'continue'];
+
+    function postChatResult(requestId, ok, error, extra) {
+        const payload = { requestId: requestId, ok: ok };
+        if (error) payload.error = error;
+        post('chatResult', Object.assign(payload, extra || {}));
+    }
+
+    // -- Opening a chat: a specific chat file, reloaded when stale.
+
+    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up. */
+    const SELECT_WAIT_MS = 5000;
+    /** How often [selectById] checks whether SillyTavern would switch characters yet. */
+    const SWITCH_POLL_MS = 100;
+    /** The latest [selectById]; an older one still waiting to switch gives up. */
+    let selectSerial = 0;
+    /**
+     * True while a selectCharacterById() call runs; a second one meanwhile would start a second
+     * switch. A call that never settles (a chat fetch that never answers) keeps later opens waiting
+     * until it does; Chat then offers Retry, which reloads the page.
+     */
+    let switching = false;
+
+    /**
+     * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
+     * it silently ignores a switch otherwise) and the reply that just ended is saved (a switch
+     * before its save loses it), false if select [serial] was superseded or [finished] (timed out)
+     * first.
+     */
+    function whenSwitchAllowed(serial, finished) {
+        return scriptModule().then(function (script) {
+            return new Promise(function (resolve) {
+                (function check() {
+                    if (serial !== selectSerial || finished()) resolve(false);
+                    else if (!switching && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending()) resolve(true);
+                    else setTimeout(check, SWITCH_POLL_MS);
+                })();
+            });
+        });
+    }
+
+    /**
+     * Selects character [id] through SillyTavern once it would switch (after a running reply and
+     * its save) and resolves once its chat is the open one (CHAT_CHANGED). Rejects if that doesn't
+     * happen within SELECT_WAIT_MS or a newer select replaces this one (an error marked
+     * `superseded`: the caller has moved on, so it isn't reported), and removes its listener
+     * either way, so listeners can't pile up.
+     */
+    function selectById(ctx, id) {
+        const serial = ++selectSerial;
+        return new Promise(function (resolve, reject) {
             const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
             if (index < 0) {
-                postError('Unknown character');
+                reject(new Error('Unknown character'));
                 return;
             }
             const events = ctx[S.context.eventSource];
             const changed = eventName(ctx, S.events.chatChanged);
-            function onChatChanged() {
-                if (currentCharacterId(context()) !== id) return;
+            let timer = null;
+            let done = false;
+            function finish(error) {
+                done = true;
+                clearTimeout(timer);
                 events.removeListener(changed, onChatChanged);
-                postChatOpened(id);
+                if (error) reject(error); else resolve();
+            }
+            function onChatChanged() {
+                if (currentCharacterId(context()) === id) finish(null);
+            }
+            function onTimeout() {
+                // Waiting for the save of a reply that just ended: the switch gets its own time after it.
+                if (replySavePending()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                else finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
             }
             events.on(changed, onChatChanged);
-            Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions)).catch(function (e) {
-                events.removeListener(changed, onChatChanged);
-                postError('selectCharacter failed: ' + e);
+            timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+            whenSwitchAllowed(serial, function () { return done; })
+                .then(function (allowed) {
+                    // Timed out meanwhile: already rejected, and never switches late.
+                    if (done) return null;
+                    if (!allowed) throw Object.assign(new Error('Replaced by a newer select'), { superseded: true });
+                    // An earlier switch to the same character landed meanwhile: selecting again sends no CHAT_CHANGED.
+                    if (currentCharacterId(context()) === id) {
+                        finish(null);
+                        return null;
+                    }
+                    switching = true;
+                    return Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions))
+                        .finally(function () { switching = false; });
+                })
+                .catch(function (e) {
+                    finish(e || new Error('selectCharacterById failed'));
+                });
+        });
+    }
+
+    async function chatFileExists(ctx, id, chatFile) {
+        const F = S.characterChats;
+        const body = {};
+        body[F.avatar] = id;
+        body[F.simple] = true;
+        const response = await fetch(S.characterChatsApi, {
+            method: 'POST',
+            headers: ctx[S.context.getRequestHeaders](),
+            body: JSON.stringify(body),
+        });
+        if (!response.ok) return false;
+        const files = await response.json();
+        return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
+    }
+
+    /**
+     * Opens [chatFile], another chat of the open character, once SillyTavern can replace the open
+     * chat without losing anything: no reply running and the last one saved ([whenSwitchAllowed];
+     * opening it earlier clears the chat under the reply). Rejects if that takes longer than
+     * SELECT_WAIT_MS (re-armed while a reply's save is pending) or select [serial] is replaced
+     * (`superseded`), and never opens late: Chat covers the page meanwhile and opens again when
+     * the reply ends.
+     */
+    function openOtherChat(ctx, chatFile, serial) {
+        return new Promise(function (resolve, reject) {
+            let done = false;
+            let timer = null;
+            function onTimeout() {
+                if (replySavePending()) {
+                    timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                    return;
+                }
+                done = true;
+                reject(new Error('Chat not opened within ' + SELECT_WAIT_MS + ' ms'));
+            }
+            timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+            whenSwitchAllowed(serial, function () { return done; })
+                .then(function (allowed) {
+                    if (done) return null;
+                    done = true;
+                    clearTimeout(timer);
+                    if (!allowed) throw Object.assign(new Error('Replaced by a newer select'), { superseded: true });
+                    switching = true;
+                    return Promise.resolve(ctx[S.context.openCharacterChat](chatFile))
+                        .finally(function () { switching = false; });
+                })
+                .then(resolve, reject);
+        });
+    }
+
+    function waitUntilNotGenerating() {
+        return new Promise(function (resolve) { whenNotGenerating(resolve); });
+    }
+
+    /**
+     * Whether SillyTavern's message editor is open. A re-read clears the drawn chat and the
+     * editor with it, losing the typed text.
+     */
+    function isEditingMessage() {
+        return document.querySelector(C.editTextarea) !== null;
+    }
+
+    /** Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it. */
+    async function openChat(id, chatFile, reload) {
+        let loaded = false;
+        if (currentCharacterId(context()) !== id) {
+            await selectById(context(), id);
+            loaded = true;
+        } else {
+            selectSerial++; // an older switch still waiting must not move the page away now
+        }
+        const serial = selectSerial;
+        const ctx = context();
+        if (chatFile && currentChatFile(ctx) !== chatFile && await chatFileExists(ctx, id, chatFile)) {
+            await openOtherChat(ctx, chatFile, serial);
+            loaded = true;
+        }
+        if (reload && !loaded) {
+            await waitUntilNotGenerating();
+            await context()[S.context.reloadCurrentChat]();
+        }
+    }
+
+    // ---- Untouched greeting ----------------------------------------------------------
+
+    const G = S.greeting;
+    let greetingModules = null;
+
+    /** SillyTavern's regex engine and RossAscends-mods modules, by absolute URL. */
+    function loadGreetingModules() {
+        if (!greetingModules) {
+            greetingModules = Promise.all([
+                import(new URL(G.regexModulePath, location.href).href),
+                import(new URL(G.timeModulePath, location.href).href),
+            ]).catch(function (e) {
+                greetingModules = null;
+                throw e;
+            });
+        }
+        return greetingModules;
+    }
+
+    /**
+     * [character]'s greeting message, built the way SillyTavern's getFirstMessage() builds it.
+     * That function isn't exported, so this is a copy of its logic: mirrors getFirstMessage in
+     * 1.19.1; re-check on a SillyTavern update.
+     */
+    function buildGreeting(ctx, character, regex, time) {
+        const M = S.message;
+        const placement = regex[G.regexPlacement][G.aiOutput];
+        const applyRegex = function (text) { return regex[G.getRegexedString](text, placement); };
+        const alternates = (character[S.character.data] || {})[S.character.alternateGreetings];
+        const message = {};
+        message[M.name] = ctx[S.context.name2];
+        message[M.isUser] = false;
+        message[M.isSystem] = false;
+        message[M.sendDate] = time[G.getMessageTimeStamp]();
+        message[M.text] = applyRegex(character[S.character.firstMessage] || '');
+        message[M.extra] = {};
+        if (Array.isArray(alternates) && alternates.length > 0) {
+            const swipes = [message[M.text]].concat(alternates.map(applyRegex));
+            if (!message[M.text]) {
+                swipes.shift();
+                message[M.text] = swipes[0];
+            }
+            message[M.swipeId] = 0;
+            message[M.swipes] = swipes;
+            message[M.swipeInfo] = swipes.map(function () {
+                const info = {};
+                info[M.sendDate] = message[M.sendDate];
+                info[M.genStarted] = undefined;
+                info[M.genFinished] = undefined;
+                info[M.extra] = {};
+                return info;
+            });
+        }
+        return message;
+    }
+
+    /** SillyTavern's own rule for a chat nobody has written in: no group, not tainted, at most the greeting. */
+    function isUntouchedChat(ctx, chat) {
+        const M = S.message;
+        const metadata = ctx[S.context.chatMetadata] || {};
+        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted]) return false;
+        return chat.length === 0 || (chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem]);
+    }
+
+    /** A greeting's texts: its swipes, or just its text when it has none. */
+    function greetingTexts(message) {
+        const swipes = message[S.message.swipes];
+        return Array.isArray(swipes) && swipes.length > 0 ? swipes : [message[S.message.text]];
+    }
+
+    function sameGreeting(a, b) {
+        const x = greetingTexts(a);
+        const y = greetingTexts(b);
+        return x.length === y.length && x.every(function (text, i) { return text === y[i]; });
+    }
+
+    /**
+     * The greeting the open chat of character [id] should get, or null when it should be left
+     * alone: another character or a group is open, a reply generates, the chat isn't untouched,
+     * the card has no greeting, or the chat already has these texts (a greeting the user swiped
+     * to stays where it is).
+     */
+    function outdatedGreeting(id, modules) {
+        const ctx = context();
+        if (generating || !ctx || currentCharacterId(ctx) !== id) return null;
+        const chat = ctx[S.context.chat];
+        if (!Array.isArray(chat) || !isUntouchedChat(ctx, chat)) return null;
+        const character = characterList(ctx)[ctx[S.context.characterId]];
+        if (!character || character[S.character.shallow]) return null;
+        const greeting = buildGreeting(ctx, character, modules[0], modules[1]);
+        if (!greeting[S.message.text]) return null;
+        if (chat.length === 1 && sameGreeting(chat[0], greeting)) return null;
+        return greeting;
+    }
+
+    function whenChatSettledAsync() {
+        return new Promise(function (resolve) { whenChatSettled(resolve); });
+    }
+
+    /**
+     * Gives the open chat of character [id] the card's current greeting when the chat is
+     * untouched and its greeting is out of date, with the same steps, in the same order, as
+     * SillyTavern's desktop character editor after a save: same chat file, saved through
+     * SillyTavern's normal chat save. Text from the card only; nothing is generated. With
+     * [settleFirst] it lets a just-opened chat finish drawing before redrawing it. Resolves once
+     * the greeting is drawn; the save goes on without holding it up. Never rejects; a failure is
+     * reported as an error.
+     */
+    async function refreshUntouchedGreeting(id, settleFirst) {
+        try {
+            const modules = await loadGreetingModules();
+            if (!outdatedGreeting(id, modules)) return;
+            if (settleFirst) await whenChatSettledAsync();
+            const greeting = outdatedGreeting(id, modules);
+            if (!greeting) return;
+            const ctx = context();
+            const chat = ctx[S.context.chat];
+            const events = ctx[S.context.eventSource];
+            chat.splice(0, chat.length, greeting);
+            const messageId = chat.length - 1;
+            await events.emit(eventName(ctx, S.events.messageReceived), messageId, G.eventType);
+            await ctx[S.context.clearChat]();
+            await ctx[S.context.printMessages]();
+            await events.emit(eventName(ctx, S.events.characterMessageRendered), messageId, G.eventType);
+            Promise.resolve(ctx[S.context.saveChat]()).catch(function (e) {
+                postError('Greeting save failed: ' + e);
+            });
+        } catch (e) {
+            postError('Greeting refresh failed: ' + e);
+        }
+    }
+
+    function postChatOpened(requestId, id) {
+        whenChatSettled(function () {
+            post('chatOpened', { requestId: requestId, characterId: id, chatFile: currentChatFile(context()) });
+        });
+    }
+
+    function onImpersonateReady(text) {
+        post('impersonateReady', { text: String(text || '') });
+        // The text now lives in the app's field; don't leave it behind as SillyTavern's draft.
+        const input = document.querySelector(S.dom.sendTextarea);
+        if (input) setInputText(input, '');
+    }
+
+    function setUpChatScreen(ctx) {
+        const events = ctx[S.context.eventSource];
+        events.on(eventName(ctx, S.events.generationStarted), onGenerationStarted);
+        events.on(eventName(ctx, S.events.impersonateReady), onImpersonateReady);
+        S.events.messagesChanged.forEach(function (key) {
+            const name = eventName(ctx, key);
+            if (name) events.on(name, refreshChatDecorations);
+        });
+        const stop = document.querySelector(C.stopButton);
+        if (stop) new MutationObserver(onStopButtonChanged).observe(stop, { attributes: true, attributeFilter: ['style'] });
+        const chatElement = document.querySelector(S.dom.chat);
+        if (chatElement) {
+            new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
+            chatElement.addEventListener('scroll', scheduleScrollButton, { passive: true });
+            chatElement.addEventListener('pointerdown', onChatPointerDown, true);
+            chatElement.addEventListener('click', onChatClick);
+        }
+        const background = document.querySelector(S.dom.background);
+        if (background) new MutationObserver(updateBackgroundFlag).observe(background, { attributes: true, attributeFilter: ['style'] });
+        updateBackgroundFlag();
+        window.addEventListener('resize', updateBackgroundGeometry, { passive: true });
+        updateBackgroundGeometry();
+        rememberOpenChat(ctx);
+        generating = isStopShown();
+        // Loaded now, so the end of the first reply can already read its save state.
+        scriptModule().catch(function (e) { postError('script.js not loaded: ' + e); });
+        refreshChatDecorations();
+    }
+
+    // ---- Desktop extension ------------------------------------------------------------
+
+    /** `extensionResult`: [status] is the HTTP status (0 when nothing came back); [upToDate] only for an update. */
+    function postExtensionResult(requestId, ok, status, upToDate) {
+        post('extensionResult', { requestId: requestId, ok: ok, status: status, upToDate: upToDate });
+    }
+
+    /**
+     * POSTs [body] to [path] with SillyTavern's request headers (CSRF, auth) and answers
+     * [requestId]. Only the status (and `isUpToDate` with [readUpToDate]) goes back: the answer's
+     * server paths never leave the page.
+     */
+    function extensionRequest(requestId, path, body, readUpToDate) {
+        const ctx = context();
+        if (!ctx) {
+            postExtensionResult(requestId, false, 0, null);
+            return;
+        }
+        fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body || {}) })
+            .then(async function (response) {
+                if (!response.ok) {
+                    postExtensionResult(requestId, false, response.status, null);
+                    return;
+                }
+                const data = readUpToDate ? await response.json() : null;
+                postExtensionResult(requestId, true, response.status, data ? data[S.api.extensionUpToDate] === true : null);
+            })
+            .catch(function (e) {
+                postError('Extension request failed: ' + e);
+                postExtensionResult(requestId, false, 0, null);
+            });
+    }
+
+    /**
+     * False when the caller named the character it acts for ([expectedId], an avatar file) and the
+     * page shows another character or none. The app names it for every chat write, so a write can
+     * never land in another character's chat; callers that don't name one aren't checked.
+     */
+    function showsCharacter(expectedId) {
+        if (expectedId == null) return true;
+        const ctx = context();
+        return !!ctx && currentCharacterId(ctx) === expectedId;
+    }
+
+    const chatActions = {
+        /** The page's view of the app (foreground, open chat). Nothing reads it yet; kept for the desktop Bridge. */
+        appState: appState,
+
+        setAppState: function (foreground) {
+            const returning = foreground === true && !appState.foreground;
+            appState.foreground = foreground === true;
+            // Personas may have changed on the desktop while the app was away.
+            if (returning) syncAndSendPersonas(false);
+        },
+
+        /**
+         * Re-reads the open chat from the server, after a running generation ends. With
+         * [keepEdit] (the app knows no other page can have written the chat), skipped while a
+         * message is being edited, so the edit and its typed text stay.
+         */
+        reloadChat: function (keepEdit) {
+            whenNotGenerating(function () {
+                const ctx = context();
+                if (!ctx || (keepEdit === true && isEditingMessage())) return;
+                Promise.resolve(ctx[S.context.reloadCurrentChat]()).catch(function (e) {
+                    postError('reloadChat failed: ' + e);
+                });
+            });
+        },
+
+        /**
+         * Regenerate on the "couldn't start the reply" snackbar: SillyTavern's own regenerate,
+         * only while the chat's last message is the user's (else `stale`). With a user message last,
+         * SillyTavern's regenerate neither deletes it nor adds it again; with a character's message
+         * last it would delete that message, hence the check. Answers `chatResult` tagged [requestId];
+         * `stale` too when the page doesn't show character [expectedId].
+         */
+        regenerateReply: function (requestId, expectedId) {
+            const ctx = context();
+            const messages = ctx ? chatOf(ctx) : [];
+            const last = messages[messages.length - 1];
+            if (!showsCharacter(expectedId) || !last || !last[S.message.isUser]) {
+                postChatResult(requestId, false, 'stale');
+            } else if (generating) {
+                postChatResult(requestId, false, 'busy');
+            } else if (!isModelConnected(ctx)) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+            } else {
+                try {
+                    clickElement(C.options.regenerate);
+                    postChatResult(requestId, true);
+                } catch (e) {
+                    postError('Regenerate failed: ' + e);
+                    postChatResult(requestId, false, 'failed');
+                }
+            }
+        },
+
+        /**
+         * Runs [action] on message [messageId] if it still has [sendDate] and the page shows
+         * character [expectedId] (else `stale`), and answers with a `chatResult` tagged [requestId].
+         * Only copy runs during a generation.
+         */
+        messageAction: function (requestId, messageId, sendDate, action, expectedId) {
+            const ctx = context();
+            const run = Object.prototype.hasOwnProperty.call(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
+            const id = Number(messageId);
+            const message = ctx ? chatOf(ctx)[id] : null;
+            if (!run) {
+                postChatResult(requestId, false, 'failed');
+            } else if (!showsCharacter(expectedId) || !message || String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]) !== String(sendDate)) {
+                postChatResult(requestId, false, 'stale');
+            } else if (generating && action !== 'copy') {
+                postChatResult(requestId, false, 'busy');
+            } else if (GENERATING_ACTIONS.indexOf(action) >= 0 && !isModelConnected(ctx)) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+            } else {
+                Promise.resolve()
+                    .then(function () { return run(ctx, id); })
+                    .then(function (extra) {
+                        postChatResult(requestId, true, null, extra && extra.text !== undefined ? extra : null);
+                    }, function (e) {
+                        postError('Message action failed: ' + e);
+                        postChatResult(requestId, false, 'failed');
+                    });
+            }
+        },
+
+        /**
+         * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
+         * answers `chatResult` tagged [requestId]: ok once sent, `stale` (nothing sent) when the page
+         * doesn't show character [expectedId], `notConnected` (before touching the textarea) when no
+         * model is connected, `failed` without the textarea. A `/command` skips the connection check,
+         * as in SillyTavern, which runs commands before checking.
+         */
+        sendMessage: function (requestId, text, expectedId) {
+            const message = String(text);
+            const input = document.querySelector(S.dom.sendTextarea);
+            if (!showsCharacter(expectedId)) {
+                postChatResult(requestId, false, 'stale');
+            } else if (!message.trim().startsWith('/') && !isModelConnected(context())) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+            } else if (!input) {
+                postChatResult(requestId, false, 'failed');
+            } else {
+                setInputText(input, message);
+                clickElement(S.dom.sendButton);
+                postChatResult(requestId, true);
+            }
+        },
+
+        /**
+         * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
+         * when no model is connected); the text arrives as `impersonateReady`.
+         */
+        impersonate: function (requestId) {
+            if (!isModelConnected(context())) {
+                postChatResult(requestId, false, NOT_CONNECTED);
+                return;
+            }
+            clickElement(C.options.impersonate);
+            postChatResult(requestId, true);
+        },
+
+        /**
+         * Scrolls message [id] into the part of the chat the app's actions sheet leaves visible:
+         * the bottom [coveredPx] CSS pixels are under the sheet. Adds that much room below the
+         * messages first, so even the latest one can move up. [endReveal] takes the room away.
+         */
+        revealMessage: function (id, coveredPx) {
+            const chat = document.querySelector(S.dom.chat);
+            const element = messageElement(Number(id));
+            if (!chat || !element) return;
+            const covered = Math.max(0, Number(coveredPx) || 0);
+            chat.style.setProperty('--tt-reveal-room', covered + 'px');
+            document.body.classList.add(REVEAL_CLASS);
+            const chatBox = chat.getBoundingClientRect();
+            const box = element.getBoundingClientRect();
+            const visibleBottom = chat.clientHeight - covered - REVEAL_GAP_PX;
+            const bottom = box.bottom - chatBox.top;
+            const top = box.top - chatBox.top;
+            if (bottom > visibleBottom) chat.scrollTop += Math.min(bottom - visibleBottom, top - REVEAL_GAP_PX);
+        },
+
+        endReveal: function () {
+            document.body.classList.remove(REVEAL_CLASS);
+        },
+
+        stopGeneration: function () {
+            const ctx = context();
+            if (ctx) ctx[S.context.stopGeneration]();
+        },
+
+        /**
+         * The banner's Connect: presses SillyTavern's connect button for the selected API, as
+         * the lease does after a takeover, and answers `connectResult` tagged [requestId].
+         */
+        connectModel: function (requestId) {
+            connectModel().then(function (result) {
+                post('connectResult', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                postError('Connect failed: ' + e);
+                post('connectResult', { requestId: requestId, outcome: 'failed', connected: false });
+            });
+        },
+
+        /**
+         * The app's interrupt: arms the save watch, then stops the reply. `chatSaved` follows
+         * once SillyTavern's save of the partial reply has completed.
+         */
+        interruptReply: function () {
+            watchChatSave();
+            const ctx = context();
+            if (ctx) ctx[S.context.stopGeneration]();
+        },
+
+        /**
+         * Installs the desktop extension in SillyTavern: POSTs [body] (built by the app) to
+         * SillyTavern's install endpoint with its own request headers. Answers `extensionResult`.
+         */
+        installExtension: function (requestId, body) {
+            extensionRequest(requestId, S.api.extensionInstall, body, false);
+        },
+
+        /** Updates the desktop extension, like [installExtension]; the answer carries `upToDate`. */
+        updateExtension: function (requestId, body) {
+            extensionRequest(requestId, S.api.extensionUpdate, body, true);
+        },
+
+        /**
+         * Uninstalls the desktop extension with SillyTavern's delete endpoint, like
+         * [installExtension]. Not SillyTavern's `deleteExtension()`: it ignores the answer and reloads.
+         */
+        uninstallExtension: function (requestId, body) {
+            extensionRequest(requestId, S.api.extensionDelete, body, false);
+        },
+
+        /** The desktop extension is reported for this load: the persona re-read stops (only `true` turns it off). */
+        setExtensionReported: function (reported) {
+            if (reported === true) extensionReported = true;
+        },
+
+        /**
+         * Start new chat ([deleteCurrent] false) or Restart chat (true), answered with `chatResult`.
+         * Refused with `noChat` when no character's chat is open: SillyTavern's doNewChat() then
+         * returns without doing anything; with `stale` when the page shows another character than
+         * [expectedId], so Restart chat can't delete that character's chat. `busy` while a reply
+         * generates or isn't saved yet: SillyTavern's doNewChat() clears the chat without saving it.
+         */
+        newChat: function (requestId, deleteCurrent, expectedId) {
+            if (!showsCharacter(expectedId)) {
+                postChatResult(requestId, false, 'stale');
+                return;
+            }
+            if (generating || replySavePending()) {
+                postChatResult(requestId, false, 'busy');
+                return;
+            }
+            const ctx = context();
+            if (!ctx || !currentCharacterId(ctx)) {
+                postChatResult(requestId, false, 'noChat');
+                return;
+            }
+            scriptModule()
+                .then(function (script) { return script[S.doNewChat]({ deleteCurrentChat: deleteCurrent === true }); })
+                .then(function () { postChatResult(requestId, true); }, function (e) {
+                    postError('New chat failed: ' + e);
+                    postChatResult(requestId, false, 'failed');
+                });
+        },
+
+        /**
+         * Deletes character [id]'s chat [chatFile] (no `.jsonl`) through SillyTavern's own code.
+         * If it's the chat open in the page, the page's chat is closed first, so its messages
+         * can't be saved under the character's next chat and no new greeting-only chat is made.
+         * Answered with `chatResult`: `busy` if SillyTavern wouldn't close the chat.
+         */
+        deleteChat: function (requestId, id, chatFile) {
+            const ctx = context();
+            const index = ctx ? characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; }) : -1;
+            if (index < 0 || typeof chatFile !== 'string' || !chatFile) {
+                postChatResult(requestId, false, 'failed');
+                return;
+            }
+            const isOpen = currentCharacterId(ctx) === id && currentChatFile(ctx) === chatFile;
+            if (isOpen && generating) {
+                postChatResult(requestId, false, 'busy');
+                return;
+            }
+            const close = isOpen
+                ? scriptModule().then(function (script) { return script[S.closeCurrentChat](); })
+                : Promise.resolve(true);
+            close
+                .then(function (closed) {
+                    if (closed !== true) {
+                        postChatResult(requestId, false, 'busy');
+                        return;
+                    }
+                    return deleteChatFile(ctx, index, chatFile).then(function (deleted) {
+                        postChatResult(requestId, deleted, deleted ? null : 'failed');
+                    });
+                })
+                .catch(function (e) {
+                    postError('Delete chat failed: ' + e);
+                    postChatResult(requestId, false, 'failed');
+                });
+        },
+
+        /** The app's theme for the clean layout: `{ dark, colors: { name: '#rrggbb' } }` → `--tt-*`. */
+        setTheme: function (theme) {
+            if (!theme || typeof theme !== 'object') return;
+            const colors = theme.colors || {};
+            const style = document.documentElement.style;
+            Object.keys(colors).forEach(function (key) {
+                const value = String(colors[key]);
+                if (!THEME_KEY.test(key) || !THEME_COLOR.test(value)) return;
+                style.setProperty('--tt-' + key.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }), value);
+            });
+            document.body.classList.toggle(DARK_CLASS, theme.dark === true);
+        },
+    };
+
+    // ---- API connections: the connection state for the native screen. Reads only:
+    // never a key's value, only whether one is saved and its label.
+
+    const A = S.apiConnection;
+    let i18nModule = null;
+    let secretsModule = null;
+
+    function i18nApi() {
+        if (!i18nModule) i18nModule = import(new URL(A.i18nModulePath, location.href).href);
+        return i18nModule;
+    }
+
+    function secretsApi() {
+        if (!secretsModule) secretsModule = import(new URL(A.secretsModulePath, location.href).href);
+        return secretsModule;
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    /** A select's options as `{ id, name }`, names as SillyTavern shows them. */
+    function selectOptions(selector) {
+        return Array.prototype.map.call(document.querySelectorAll(selector + ' option'), function (option) {
+            return { id: option.value, name: (option.textContent || '').trim() };
+        });
+    }
+
+    /** `list` (a select), `text` (a free-text input) or `server` (no control: the server's loaded model). */
+    function modelKind(controlId) {
+        const control = controlId ? document.getElementById(controlId) : null;
+        if (control instanceof HTMLSelectElement) return 'list';
+        if (control instanceof HTMLInputElement) return 'text';
+        return 'server';
+    }
+
+    function controlValue(controlId) {
+        const control = controlId ? document.getElementById(controlId) : null;
+        const value = control && typeof control.value === 'string' ? control.value : '';
+        return value || null;
+    }
+
+    /** The active key's label for SECRET_KEYS member [name]: '' when unlabeled, null when none is saved. */
+    function activeKeyLabel(secrets, name) {
+        const key = name ? secrets[A.secretKeys][name] : null;
+        const entries = key ? secrets[A.secretState][key] : null;
+        if (!Array.isArray(entries)) return null;
+        const active = entries.find(function (entry) { return entry && entry[A.secretActive]; });
+        if (!active) return null;
+        const label = active[A.secretLabel];
+        return typeof label === 'string' ? label : '';
+    }
+
+    function keyRule(rule) {
+        if (!rule.secret) return 'none';
+        return rule.keyOptional ? 'optional' : 'required';
+    }
+
+    function chatSourceOption(ctx, secrets, option) {
+        const rule = hasOwn(A.chatSources, option.id) ? A.chatSources[option.id] : null;
+        if (!rule) return Object.assign(option, { setUp: false });
+        const settings = ctx[A.chatSettings] || {};
+        return Object.assign(option, {
+            setUp: true,
+            key: keyRule(rule),
+            keyLabel: activeKeyLabel(secrets, rule.secret),
+            hasAddress: rule.address === true,
+            address: rule.address === true ? String(settings[A.customUrlField] || '') : '',
+            modelKind: modelKind(rule.model),
+            model: rule.address === true ? (settings[A.customModelField] || null) : controlValue(rule.model),
+        });
+    }
+
+    function textTypeOption(ctx, secrets, option) {
+        const rule = hasOwn(A.textTypes, option.id) ? A.textTypes[option.id] : null;
+        if (!rule) return Object.assign(option, { setUp: false });
+        const urls = (ctx[A.textSettings] || {})[A.serverUrlsField] || {};
+        return Object.assign(option, {
+            setUp: true,
+            key: keyRule(rule),
+            keyLabel: activeKeyLabel(secrets, rule.secret),
+            hasAddress: rule.address === true,
+            address: rule.address === true ? String(urls[option.id] || '') : '',
+            modelKind: modelKind(rule.model),
+            model: controlValue(rule.model),
+        });
+    }
+
+    /** The model the status line names: SillyTavern's selection, or a local server's loaded model (its status text). */
+    function currentModel(ctx, api, textType, connected, bypassed) {
+        if (api === A.chatApi) return ctx[A.getChatModel]() || null;
+        if (api !== A.textApi || !hasOwn(A.textTypes, textType)) return null;
+        const rule = A.textTypes[textType];
+        if (rule.model) return controlValue(rule.model);
+        return connected && !bypassed ? ctx[M.onlineStatus] : null;
+    }
+
+    /** Connection Manager names (st-selectors.js), declared before the first use. */
+    const CM = A.profiles;
+
+    function profileState(ctx) {
+        const parser = ctx[CM.parser];
+        const available = !!(parser && parser.commands && parser.commands[CM.command]);
+        const settings = (ctx[S.context.extensionSettings] || {})[CM.settings] || {};
+        const list = Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
+        return {
+            profilesAvailable: available,
+            profiles: available ? list.map(function (p) { return { id: String(p[CM.id]), name: String(p[CM.name]) }; }) : [],
+            selectedProfile: available && settings[CM.selected] ? String(settings[CM.selected]) : null,
+            noneProfileName: CM.none,
+        };
+    }
+
+    /** Posts `apiConnection`: the selected API, source and type, status, every option's setup and the profiles. */
+    async function sendApiConnection() {
+        const ctx = context();
+        if (!ctx) return;
+        try {
+            const results = await Promise.all([secretsApi(), i18nApi()]);
+            const secrets = results[0];
+            const api = ctx[M.mainApi];
+            // Before SillyTavern has read its settings (a page parked at load) there is no API yet.
+            if (typeof api !== 'string' || !api) return;
+            const chatSource = String((ctx[A.chatSettings] || {})[A.chatSourceField] || '');
+            const textType = String((ctx[A.textSettings] || {})[A.textTypeField] || '');
+            const connected = isModelConnected(ctx);
+            const bypassed = connected && ctx[M.onlineStatus] === results[1][A.translate](A.bypassedStatus);
+            post('apiConnection', Object.assign({
+                api: api,
+                chatSource: chatSource,
+                textType: textType,
+                connected: connected,
+                bypassed: bypassed,
+                model: currentModel(ctx, api, textType, connected, bypassed),
+                autoConnect: (ctx[S.powerUser.context] || {})[A.powerUserAutoConnect] === true,
+                apis: selectOptions(A.apiSelect).map(function (option) {
+                    const form = option.id === A.chatApi ? 'chat' : (option.id === A.textApi ? 'text' : null);
+                    return Object.assign(option, { setUp: form !== null, form: form });
+                }),
+                chatSources: selectOptions(A.sourceSelect).map(function (o) { return chatSourceOption(ctx, secrets, o); }),
+                textTypes: selectOptions(A.typeSelect).map(function (o) { return textTypeOption(ctx, secrets, o); }),
+            }, profileState(ctx)));
+        } catch (e) {
+            postError('API connection state failed: ' + e);
+        }
+    }
+
+    let apiConnectionTimer = null;
+    function scheduleApiConnection() {
+        clearTimeout(apiConnectionTimer);
+        apiConnectionTimer = setTimeout(sendApiConnection, LIST_DEBOUNCE_MS);
+    }
+
+    /** How long Connect waits for SillyTavern's own check to finish, the last step of [connectApi]. */
+    const CONNECT_ATTEMPT_MAX_MS = 15000;
+    /** A check that hasn't started by then (its Connect button never got `disabled`) didn't run. */
+    const CONNECT_START_MS = 2000;
+    /** The button must stay idle this long: a source change can press Connect twice in a row. */
+    const CONNECT_SETTLE_MS = 300;
+    const CONNECT_POLL_MS = 100;
+
+    /** The rule and CONNECT_API_MAP name for [request]'s API and source or type, or null when the app doesn't set it up. */
+    function connectTarget(ctx, request) {
+        const api = request.api;
+        let id = null;
+        if (api === A.chatApi && hasOwn(A.chatSources, request.source)) id = request.source;
+        else if (api === A.textApi && hasOwn(A.textTypes, request.type)) id = request.type;
+        if (!id) return null;
+        const rule = api === A.chatApi ? A.chatSources[id] : A.textTypes[id];
+        const map = ctx[A.connectApiMap] || {};
+        const name = Object.keys(map).find(function (key) {
+            const entry = map[key];
+            if (entry[A.connectMapSelected] !== api) return false;
+            return (api === A.chatApi ? entry[A.connectMapSource] : entry[A.connectMapType]) === id;
+        });
+        return name ? { api: api, id: id, rule: rule, name: name } : null;
+    }
+
+    function isCurrentTarget(ctx, target) {
+        if (ctx[M.mainApi] !== target.api) return false;
+        const current = target.api === A.chatApi
+            ? (ctx[A.chatSettings] || {})[A.chatSourceField]
+            : (ctx[A.textSettings] || {})[A.textTypeField];
+        return current === target.id;
+    }
+
+    function apiCommand(ctx, name) {
+        const parser = ctx[A.commands.parser];
+        const command = parser && parser.commands ? parser.commands[name] : null;
+        if (!command) throw new Error('No /' + name + ' command');
+        return command;
+    }
+
+    /**
+     * Resolves once SillyTavern's check on [button] has finished: it started (the `disabled`
+     * class, `startStatusLoading`) and stayed idle for CONNECT_SETTLE_MS, or never started within
+     * CONNECT_START_MS (e.g. no key saved: SillyTavern returns before checking), or after
+     * CONNECT_ATTEMPT_MAX_MS. Polls, bounded, as SillyTavern's own `/api` waits.
+     */
+    function waitForAttempt(button) {
+        return new Promise(function (resolve) {
+            const startedAt = Date.now();
+            let seen = false;
+            let idleSince = startedAt;
+            (function check() {
+                const now = Date.now();
+                const busy = !!button && button.classList.contains(M.connectingClass);
+                if (busy) {
+                    seen = true;
+                    idleSince = now;
+                }
+                const settled = !busy && now - idleSince >= CONNECT_SETTLE_MS;
+                if ((settled && (seen || now - startedAt >= CONNECT_START_MS)) || now - startedAt >= CONNECT_ATTEMPT_MAX_MS) {
+                    resolve();
+                    return;
+                }
+                setTimeout(check, CONNECT_POLL_MS);
+            })();
+        });
+    }
+
+    function trimmed(value) {
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
+    /** Step 1: adds [key] as the active key. Never called empty: writeSecret DELETES the key then. */
+    async function writeKey(target, key) {
+        if (!key || !target.rule.secret) return true;
+        const secrets = await secretsApi();
+        const id = await secrets[A.writeSecret](secrets[A.secretKeys][target.rule.secret], key);
+        return !!id;
+    }
+
+    /** Step 2: the server address, through SillyTavern's `/api-url` without its auto-connect. */
+    async function writeAddress(ctx, target, url) {
+        if (!url || !target.rule.address) return true;
+        const urlTarget = target.api === A.chatApi ? A.customApiUrlTarget : target.id;
+        const result = await apiCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
+        return !!result;
+    }
+
+    /** Step 3: a free-text model, typed into SillyTavern's own field (its handler saves it). */
+    function writeTextModel(target, model) {
+        if (!model || modelKind(target.rule.model) !== 'text') return;
+        jq()(document.getElementById(target.rule.model)).val(model).trigger(A.modelInputEvent);
+    }
+
+    /**
+     * Connect: key, address and model first, stopping at the first failure, then SillyTavern's
+     * own `/api` when the API, source or type changes (it presses Connect), else its Connect button;
+     * then waits for that check to finish. The request is never logged or sent back.
+     * Outcome: `connected`, `notConnected`, `keyFailed`, `failed`, `unsupported` or `noContext`.
+     */
+    async function connectApi(request) {
+        const ctx = context();
+        if (!ctx) return { outcome: 'noContext', connected: false };
+        const target = connectTarget(ctx, request || {});
+        if (!target) return { outcome: 'unsupported', connected: false };
+        if (!await writeKey(target, trimmed(request.key))) return { outcome: 'keyFailed', connected: false };
+        if (!await writeAddress(ctx, target, trimmed(request.url))) return { outcome: 'failed', connected: false };
+        writeTextModel(target, trimmed(request.model));
+        const button = document.querySelector(M.connectButtons[target.api]);
+        const attempt = waitForAttempt(button);
+        if (!isCurrentTarget(ctx, target)) {
+            await apiCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
+        } else if (button && !button.classList.contains(M.connectingClass)) {
+            button.click();
+        }
+        await attempt;
+        const connected = isModelConnected(context());
+        return { outcome: connected ? 'connected' : 'notConnected', connected: connected };
+    }
+
+    /** The selected setup's model control, or null when SillyTavern has selected one the app doesn't set up. */
+    function currentModelControl(ctx) {
+        const api = ctx[M.mainApi];
+        let rule = null;
+        if (api === A.chatApi) rule = A.chatSources[(ctx[A.chatSettings] || {})[A.chatSourceField]];
+        else if (api === A.textApi) rule = A.textTypes[(ctx[A.textSettings] || {})[A.textTypeField]];
+        return rule && rule.model ? document.getElementById(rule.model) : null;
+    }
+
+    /** The model list SillyTavern loaded for the selected setup (a select's options), as `{ id, name }`. */
+    function apiModels(ctx) {
+        const control = currentModelControl(ctx);
+        if (!(control instanceof HTMLSelectElement)) return null;
+        const seen = {};
+        return Array.prototype.filter.call(control.options, function (option) {
+            if (!option.value || seen[option.value]) return false;
+            seen[option.value] = true;
+            return true;
+        }).map(function (option) {
+            return { id: option.value, name: (option.textContent || '').trim() || option.value };
+        });
+    }
+
+    /**
+     * Picks [value] through SillyTavern's `/model`, but only when it is exactly one of the current
+     * options: `/model` would otherwise fall back to a case-insensitive or fuzzy match.
+     */
+    async function setApiModel(value) {
+        const ctx = context();
+        const models = ctx ? apiModels(ctx) : null;
+        if (!models || typeof value !== 'string' || !models.some(function (m) { return m.id === value; })) return false;
+        const result = await apiCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
+        return result === value;
+    }
+
+    /** The prompt and length of Test Message: a short message, as SillyTavern's own test sends "Hi". */
+    const TEST_MESSAGE_PROMPT = 'Hi';
+    const TEST_MESSAGE_LENGTH = 16;
+
+    /**
+     * Test Message: one short generation through SillyTavern's `generateRaw`, only ever on
+     * the user's tap. True when the model answered with any text. The answer itself is never
+     * posted or logged.
+     */
+    async function testMessage() {
+        const ctx = context();
+        if (!ctx) return false;
+        const answer = await ctx[A.generateRaw]({ prompt: TEST_MESSAGE_PROMPT, responseLength: TEST_MESSAGE_LENGTH });
+        return typeof answer === 'string' && answer.trim().length > 0;
+    }
+
+    // ---- Connection profiles: SillyTavern's Connection Manager. Select, create and save use its
+    // commands; rename and delete have none, so the bridge repeats what its own buttons do once their
+    // popups are confirmed (connection-manager/index.js, 1.19.1). Never a popup in the hidden page.
+
+
+    function profileSettings(ctx) {
+        return (ctx[S.context.extensionSettings] || {})[CM.settings] || null;
+    }
+
+    function findProfile(ctx, id) {
+        const settings = profileSettings(ctx);
+        const list = settings && Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
+        return list.find(function (p) { return String(p[CM.id]) === String(id); }) || null;
+    }
+
+    function profileCommand(ctx, name) {
+        return apiCommand(ctx, name);
+    }
+
+    /** SillyTavern's dropdown, rebuilt as `renderConnectionProfiles` does: `<None>` first, then the profiles by name. */
+    function renderProfileDropdown(ctx) {
+        const select = document.querySelector(CM.dropdown);
+        const settings = profileSettings(ctx);
+        if (!select || !settings) return;
+        const selected = settings[CM.selected];
+        select.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = CM.none;
+        none.selected = !selected;
+        select.appendChild(none);
+        settings[CM.list].sort(function (a, b) { return a[CM.name].localeCompare(b[CM.name]); }).forEach(function (p) {
+            const option = document.createElement('option');
+            option.value = p[CM.id];
+            option.textContent = p[CM.name];
+            option.selected = p[CM.id] === selected;
+            select.appendChild(option);
+        });
+    }
+
+    async function emitEvent(ctx, key) {
+        const args = Array.prototype.slice.call(arguments, 2);
+        const events = ctx[S.context.eventSource];
+        await events.emit.apply(events, [eventName(ctx, key)].concat(args));
+    }
+
+    /** Selects profile [id] (null: none) with `/profile`, by its exact name only. */
+    async function selectProfile(id) {
+        const ctx = context();
+        if (!ctx) return false;
+        const command = profileCommand(ctx, CM.command);
+        if (id === null || id === undefined) return (await command.callback({}, CM.none)) === CM.none;
+        const profile = findProfile(ctx, id);
+        if (!profile) return false;
+        return (await command.callback({ await: 'true' }, profile[CM.name])) === profile[CM.name];
+    }
+
+    /** `/profile-create`: SillyTavern saves every field of the current connection and selects it. */
+    async function createProfile(name) {
+        const ctx = context();
+        if (!ctx || typeof name !== 'string' || !name.trim()) return false;
+        return !!(await profileCommand(ctx, CM.create).callback({}, name));
+    }
+
+    /** `/profile-update`: overwrites the selected profile with the current settings. */
+    async function updateProfile() {
+        const ctx = context();
+        if (!ctx) return false;
+        return !!(await profileCommand(ctx, CM.update).callback({}, ''));
+    }
+
+    /**
+     * Renames profile [id] as SillyTavern's edit popup does once confirmed: sanitize, refuse an empty
+     * or taken name (and `<None>`), set it, save, emit CONNECTION_PROFILE_UPDATED, redraw the dropdown.
+     */
+    async function renameProfile(id, name) {
+        const ctx = context();
+        const profile = ctx ? findProfile(ctx, id) : null;
+        if (!profile || typeof name !== 'string') return false;
+        const sanitizer = window[CM.sanitizer];
+        const clean = sanitizer ? String(sanitizer.sanitize(name)) : name;
+        const taken = profileSettings(ctx)[CM.list].some(function (p) { return p !== profile && p[CM.name] === clean; });
+        if (!clean.trim() || taken || clean === CM.none) return false;
+        const before = structuredClone(profile);
+        profile[CM.name] = clean;
+        ctx[S.context.saveSettingsDebounced]();
+        await emitEvent(ctx, CM.updatedEvent, before, profile);
+        renderProfileDropdown(ctx);
+        return true;
+    }
+
+    /**
+     * Deletes profile [id], the selected one, as SillyTavern's delete button does once its confirm is
+     * accepted (the app asked first): remove it, clear the selection, save, emit
+     * CONNECTION_PROFILE_DELETED, redraw the dropdown, emit CONNECTION_PROFILE_LOADED `<None>`.
+     */
+    async function deleteProfile(id) {
+        const ctx = context();
+        const settings = ctx ? profileSettings(ctx) : null;
+        if (!settings || String(settings[CM.selected]) !== String(id)) return false;
+        const index = settings[CM.list].findIndex(function (p) { return String(p[CM.id]) === String(id); });
+        if (index === -1) return false;
+        const profile = settings[CM.list][index];
+        settings[CM.list].splice(index, 1);
+        settings[CM.selected] = null;
+        ctx[S.context.saveSettingsDebounced]();
+        await emitEvent(ctx, CM.deletedEvent, profile);
+        renderProfileDropdown(ctx);
+        await emitEvent(ctx, CM.loadedEvent, CM.none);
+        return true;
+    }
+
+    /** The suggested name for a new profile, built as SillyTavern's own create popup does. */
+    async function profileNameSuggestion() {
+        const ctx = context();
+        if (!ctx) return '';
+        const parts = [];
+        for (const name of CM.suggestionCommands) {
+            try {
+                parts.push(String(await apiCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
+            } catch (e) {
+                parts.push('');
+            }
+        }
+        const base = (parts[0] + ' ' + parts[1] + ' - ' + parts[2]).replace(/\s+/g, ' ').trim();
+        const names = (profileSettings(ctx) || {})[CM.list] || [];
+        const taken = function (n) { return names.some(function (p) { return p[CM.name] === n; }); };
+        for (let i = 0; i < 1000; i++) {
+            const candidate = i === 0 ? base : base + ' (' + i + ')';
+            if (!taken(candidate)) return candidate;
+        }
+        return '';
+    }
+
+    /** Runs a profile action and answers `apiResult` tagged [requestId]; never throws into the page. */
+    function answerProfileAction(requestId, source, action) {
+        Promise.resolve().then(action).then(function (ok) {
+            post('apiResult', { requestId: requestId, ok: ok === true });
+        }, function (e) {
+            postError(source + ' failed: ' + e, source);
+            post('apiResult', { requestId: requestId, ok: false });
+        });
+    }
+
+    /** SillyTavern's Auto-connect checkbox, set as a click would (its `input` handler saves settings). */
+    function setAutoConnect(enabled) {
+        const box = document.querySelector(A.autoConnectCheckbox);
+        if (!box) return false;
+        jq()(box).prop('checked', enabled === true).trigger(A.autoConnectEvent);
+        scheduleApiConnection();
+        return true;
+    }
+
+    const apiConnectionActions = {
+        /** Answers `apiConnectResult` tagged [requestId]; see connectApi. */
+        connectApi: function (requestId, request) {
+            connectApi(request).then(function (result) {
+                post('apiConnectResult', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                postError('connectApi failed: ' + e, 'connectApi');
+                post('apiConnectResult', { requestId: requestId, outcome: 'failed', connected: false });
+            });
+        },
+        /** Answers `apiModels` tagged [requestId]: the selected setup's loaded list, ok false when it has none. */
+        requestApiModels: function (requestId) {
+            let models = null;
+            try {
+                const ctx = context();
+                models = ctx ? apiModels(ctx) : null;
+            } catch (e) {
+                postError('requestApiModels failed: ' + e, 'requestApiModels');
+            }
+            post('apiModels', { requestId: requestId, ok: models !== null, models: models || [] });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok once SillyTavern selected exactly [value]. */
+        setModel: function (requestId, value) {
+            setApiModel(value).then(function (ok) {
+                post('apiResult', { requestId: requestId, ok: ok });
+            }, function (e) {
+                postError('setModel failed: ' + e, 'setModel');
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok when the model answered. */
+        testMessage: function (requestId) {
+            testMessage().then(function (ok) {
+                post('apiResult', { requestId: requestId, ok: ok });
+            }, function () {
+                // SillyTavern's error may quote the provider's answer: only a fixed text is posted.
+                postError('testMessage failed', 'testMessage');
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Profiles: each answers `apiResult` tagged [requestId]. */
+        selectProfile: function (requestId, id) {
+            answerProfileAction(requestId, 'selectProfile', function () { return selectProfile(id); });
+        },
+        createProfile: function (requestId, name) {
+            answerProfileAction(requestId, 'createProfile', function () { return createProfile(name); });
+        },
+        updateProfile: function (requestId) {
+            answerProfileAction(requestId, 'updateProfile', updateProfile);
+        },
+        renameProfile: function (requestId, id, name) {
+            answerProfileAction(requestId, 'renameProfile', function () { return renameProfile(id, name); });
+        },
+        deleteProfile: function (requestId, id) {
+            answerProfileAction(requestId, 'deleteProfile', function () { return deleteProfile(id); });
+        },
+        /** Answers `apiResult` tagged [requestId] with `name`: SillyTavern's suggestion for a new profile. */
+        requestProfileName: function (requestId) {
+            profileNameSuggestion().then(function (name) {
+                post('apiResult', { requestId: requestId, ok: !!name, name: name });
+            }, function () {
+                post('apiResult', { requestId: requestId, ok: false });
+            });
+        },
+        /** Answers `apiResult` tagged [requestId]: ok once the checkbox was set. */
+        setAutoConnect: function (requestId, enabled) {
+            let ok = false;
+            try {
+                ok = setAutoConnect(enabled);
+            } catch (e) {
+                postError('setAutoConnect failed: ' + e, 'setAutoConnect');
+            }
+            post('apiResult', { requestId: requestId, ok: ok });
+        },
+    };
+
+    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, apiConnectionActions, {
+        requestCharacters: function (fromServer) {
+            sendCharacters(fromServer === true);
+        },
+        requestRecentChats: sendRecentChats,
+        /** Posts `apiConnection` now. */
+        requestApiConnection: sendApiConnection,
+        createCharacter: createCharacter,
+        /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server. */
+        requestCharacterCard: requestCharacterCard,
+        updateCharacter: updateCharacter,
+        deleteCharacter: deleteCharacter,
+
+        /**
+         * Opens [id]'s chat (by avatar file name) through SillyTavern's own code: [chatFile]
+         * (name without `.jsonl`) if given and it exists, else the character's current chat;
+         * re-read first if [reload] and it was already open. Posts `chatOpened` tagged
+         * [requestId] once the chat is drawn and has stopped moving.
+         */
+        selectCharacter: function (requestId, id, chatFile, reload) {
+            if (!context()) return;
+            const file = typeof chatFile === 'string' && chatFile ? chatFile : null;
+            openChat(id, file, reload === true).then(function () {
+                return refreshUntouchedGreeting(id, true).then(function () {
+                    postChatOpened(requestId, id);
+                });
+            }, function (e) {
+                // A newer open replaced this one: its own answer is the one the app waits for.
+                if (e && e.superseded) return;
+                postError('selectCharacter failed: ' + e, 'selectCharacter');
             });
         },
 
         /** Turns the clean theme (clean-theme.css) on or off. */
         setClean: function (enabled) {
             document.body.classList.toggle(S.cleanClass, enabled === true);
+            refreshChatDecorations();
         },
 
         /**
@@ -643,17 +3244,9 @@
             }
             style.textContent = css;
         },
-
-        /** Replaces the body's tt-mode-* class with tt-mode-[mode]; an empty mode clears it. */
-        setMode: function (mode) {
-            const body = document.body;
-            Array.from(body.classList)
-                .filter(function (c) { return c.indexOf('tt-mode-') === 0; })
-                .forEach(function (c) { body.classList.remove(c); });
-            if (mode && /^[a-z][a-z-]*$/.test(mode)) body.classList.add('tt-mode-' + mode);
-        },
     }));
 
-    if (!port) return;
+    // Runs in any SillyTavern page: without the app's port, post() simply does nothing.
+    watchForSetup();
     waitForSillyTavern(Date.now());
 })();

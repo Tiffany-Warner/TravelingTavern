@@ -1,7 +1,8 @@
 package com.tiffles.travelingtavern.ui.chats
 
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,21 +14,38 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,10 +53,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.RecentChat
+import com.tiffles.travelingtavern.domain.model.chats.RecentChat
+import com.tiffles.travelingtavern.ui.chats.components.ChatOptionsSheet
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.label
@@ -46,6 +66,7 @@ import com.tiffles.travelingtavern.ui.components.relativeTime
 import com.tiffles.travelingtavern.ui.navigation.OnTabReselected
 import com.tiffles.travelingtavern.ui.navigation.TopLevelTab
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -53,18 +74,22 @@ import java.time.ZoneId
 
 @Composable
 fun ChatsScreen(
-    onOpenChat: (characterId: String) -> Unit,
+    onOpenChat: (characterId: String, chatFile: String?) -> Unit,
     onBrowseCharacters: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val optionsState by viewModel.optionsState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val now by rememberNow()
 
     OnTabReselected(TopLevelTab.CHATS) { listState.animateScrollToItem(0) }
+    ChatsEventSnackbars(viewModel = viewModel, snackbarHostState = snackbarHostState)
 
     ChatsContent(
         uiState = uiState,
@@ -75,8 +100,22 @@ fun ChatsScreen(
         onBrowseCharacters = onBrowseCharacters,
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
+        onOpenFullSillyTavern = onOpenFullSillyTavern,
         modifier = modifier,
-        listState = listState
+        listState = listState,
+        options = optionsState,
+        onChatLongPress = viewModel::onChatLongPress,
+        onShowHiddenChats = viewModel::onShowHiddenChats,
+        snackbarHostState = snackbarHostState
+    )
+    ChatsDialogs(
+        state = optionsState,
+        now = now,
+        onHide = viewModel::onHide,
+        onDelete = viewModel::onDelete,
+        onDismissOptions = viewModel::onDismissOptions,
+        onConfirmDelete = viewModel::onConfirmDelete,
+        onDismissDelete = viewModel::onDismissDelete
     )
 }
 
@@ -84,8 +123,64 @@ fun ChatsScreen(
 @Composable
 private fun rememberNow() = produceState(initialValue = Instant.now()) {
     while (true) {
-        delay(Duration.ofMinutes(1).toMillis())
+        delay(1.minutes)
         value = Instant.now()
+    }
+}
+
+/** Shows the ViewModel's one-shot events as snackbars; Undo on "Chat hidden" shows the chat again. */
+@Composable
+private fun ChatsEventSnackbars(viewModel: ChatsViewModel, snackbarHostState: SnackbarHostState) {
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ChatsEvent.ChatHidden -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(R.string.chats_hidden),
+                        actionLabel = resources.getString(R.string.chats_undo),
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.onUndoHide(event.chat)
+                }
+                ChatsEvent.DeleteFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.chats_delete_failed))
+            }
+        }
+    }
+}
+
+/** The long press options sheet and the delete confirmation, whichever [state] has open. */
+@Composable
+fun ChatsDialogs(
+    state: ChatOptionsState,
+    now: Instant,
+    onHide: () -> Unit,
+    onDelete: () -> Unit,
+    onDismissOptions: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onDismissDelete: () -> Unit,
+    zone: ZoneId = ZoneId.systemDefault()
+) {
+    state.optionsFor?.let { chat ->
+        ChatOptionsSheet(
+            chat = chat,
+            now = now,
+            zone = zone,
+            canDelete = state.canDelete,
+            onHide = onHide,
+            onDelete = onDelete,
+            onDismiss = onDismissOptions
+        )
+    }
+    if (state.confirmDeleteFor != null) {
+        ConfirmDeleteChatDialog(
+            title = stringResource(R.string.chats_delete_title),
+            message = stringResource(R.string.chats_delete_message),
+            confirmLabel = stringResource(R.string.chats_option_delete),
+            isWorking = state.isDeleting,
+            onConfirm = onConfirmDelete,
+            onDismiss = onDismissDelete
+        )
     }
 }
 
@@ -96,17 +191,28 @@ fun ChatsContent(
     isRefreshing: Boolean,
     now: Instant,
     onRefresh: () -> Unit,
-    onChatClick: (characterId: String) -> Unit,
+    onChatClick: (characterId: String, chatFile: String?) -> Unit,
     onBrowseCharacters: () -> Unit,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    zone: ZoneId = ZoneId.systemDefault()
+    zone: ZoneId = ZoneId.systemDefault(),
+    options: ChatOptionsState = ChatOptionsState(),
+    onChatLongPress: (RecentChat) -> Unit = {},
+    onShowHiddenChats: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_chats)) }) }
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_chats)) },
+                actions = { if (options.hasHiddenChats) ChatsMenu(onShowHiddenChats = onShowHiddenChats) }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (uiState) {
@@ -115,6 +221,7 @@ fun ChatsContent(
                     error = uiState.error,
                     onRetry = onRetry,
                     onOpenServerSettings = onOpenServerSettings,
+                    onOpenFullSillyTavern = onOpenFullSillyTavern,
                     modifier = Modifier.padding(16.dp)
                 )
                 ChatsUiState.Empty -> EmptyState(
@@ -123,9 +230,36 @@ fun ChatsContent(
                     onAction = onBrowseCharacters
                 )
                 is ChatsUiState.Success -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh) {
-                    ChatList(chats = uiState.chats, now = now, zone = zone, onChatClick = onChatClick, listState = listState)
+                    ChatList(
+                        chats = uiState.chats,
+                        now = now,
+                        zone = zone,
+                        onChatClick = onChatClick,
+                        onChatLongPress = onChatLongPress,
+                        listState = listState
+                    )
                 }
             }
+        }
+    }
+}
+
+/** ⋮ in the top bar, shown only while a chat is hidden. */
+@Composable
+private fun ChatsMenu(onShowHiddenChats: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chats_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.chats_show_hidden)) },
+                onClick = {
+                    expanded = false
+                    onShowHiddenChats()
+                }
+            )
         }
     }
 }
@@ -135,7 +269,8 @@ private fun ChatList(
     chats: List<RecentChat>,
     now: Instant,
     zone: ZoneId,
-    onChatClick: (characterId: String) -> Unit,
+    onChatClick: (characterId: String, chatFile: String?) -> Unit,
+    onChatLongPress: (RecentChat) -> Unit,
     listState: LazyListState
 ) {
     LazyColumn(
@@ -143,18 +278,34 @@ private fun ChatList(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 8.dp)
     ) {
-        items(chats, key = { it.character.id }) { chat ->
-            ChatRow(chat = chat, now = now, zone = zone, onClick = { onChatClick(chat.character.id) })
+        // A character can have several chats, so the key is the pair (the position if the file is unknown).
+        itemsIndexed(chats, key = { index, chat -> chat.character.id + "/" + (chat.chatFile ?: "#$index") }) { _, chat ->
+            ChatRow(
+                chat = chat,
+                now = now,
+                zone = zone,
+                onClick = { onChatClick(chat.character.id, chat.chatFile) },
+                onLongClick = { onChatLongPress(chat) }
+            )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatRow(chat: RecentChat, now: Instant, zone: ZoneId, onClick: () -> Unit) {
+private fun ChatRow(chat: RecentChat, now: Instant, zone: ZoneId, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = stringResource(R.string.chats_options_label),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -221,8 +372,8 @@ private fun ChatsContentSuccessPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Success(previewChats), isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = {}, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {},
-            zone = ZoneId.of("UTC")
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {},
+            zone = ZoneId.of("UTC"), options = ChatOptionsState(hasHiddenChats = true)
         )
     }
 }
@@ -233,7 +384,7 @@ private fun ChatsContentEmptyPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Empty, isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = {}, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -244,7 +395,7 @@ private fun ChatsContentErrorPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Error(PageError.Unreachable), isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = {}, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }
@@ -255,7 +406,7 @@ private fun ChatsContentLoadingPreview() {
     TravelingTavernTheme {
         ChatsContent(
             uiState = ChatsUiState.Loading, isRefreshing = false, now = previewNow,
-            onRefresh = {}, onChatClick = {}, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}
+            onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}
         )
     }
 }

@@ -1,0 +1,138 @@
+package com.tiffles.travelingtavern.domain
+
+import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** In-memory [ChatSessionRepository] for tests: emit page events, read back the commands. */
+class FakeChatSessionRepository : ChatSessionRepository {
+    override val generating = MutableStateFlow(false)
+    override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
+    override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
+    override val impersonations = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val chatChanges = MutableSharedFlow<OpenChat>(extraBufferCapacity = 8)
+    override val pageChat = MutableStateFlow<OpenChat?>(null)
+
+    /** Every [runAction]: message index, `send_date`, action. */
+    val actions = mutableListOf<Triple<Int, String, MessageAction>>()
+    val sent = mutableListOf<String>()
+    val newChats = mutableListOf<Boolean>()
+    var impersonateCalls = 0
+    var stopCalls = 0
+    var reloadCalls = 0
+
+    /** The character every send, regenerate, message action and new chat named, in order. */
+    val actedFor = mutableListOf<String>()
+
+    /** What [runAction] answers. */
+    var actionResult: ChatActionResult = ChatActionResult.Done()
+
+    /** What [startNewChat] answers. */
+    var newChatResult: ChatActionResult = ChatActionResult.Done()
+
+    /** True: [runAction] waits for [releaseAction] before answering. */
+    var actionSuspends = false
+    private val actionGate = CompletableDeferred<Unit>()
+
+    fun releaseAction() {
+        actionGate.complete(Unit)
+    }
+
+    override suspend fun runAction(
+        messageId: Int,
+        sendDate: String,
+        action: MessageAction,
+        characterId: String
+    ): ChatActionResult {
+        actions += Triple(messageId, sendDate, action)
+        actedFor += characterId
+        if (actionSuspends) actionGate.await()
+        return actionResult
+    }
+
+    /** What [send] answers; Done and TimedOut reached the page (in [sent]), anything else didn't. */
+    var sendResult: ChatActionResult = ChatActionResult.Done()
+
+    /** Every [send] call, sent or not. */
+    var sendCalls = 0
+
+    /** True: [send] waits for [releaseSend] before answering (typing meanwhile). */
+    var sendSuspends = false
+    private val sendGate = CompletableDeferred<Unit>()
+
+    fun releaseSend() {
+        sendGate.complete(Unit)
+    }
+
+    override suspend fun send(text: String, characterId: String): ChatActionResult {
+        sendCalls++
+        actedFor += characterId
+        if (sendSuspends) sendGate.await()
+        if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
+        return sendResult
+    }
+
+    var regenerateReplyCalls = 0
+
+    /** What [regenerateReply] answers. */
+    var regenerateReplyResult: ChatActionResult = ChatActionResult.Done()
+
+    override suspend fun regenerateReply(characterId: String): ChatActionResult {
+        regenerateReplyCalls++
+        actedFor += characterId
+        return regenerateReplyResult
+    }
+
+    /** What [impersonate] answers. */
+    var impersonateResult: ChatActionResult = ChatActionResult.Done()
+
+    override suspend fun impersonate(): ChatActionResult {
+        impersonateCalls++
+        return impersonateResult
+    }
+
+    override suspend fun stop() {
+        stopCalls++
+    }
+
+    override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult {
+        newChats += deleteCurrent
+        actedFor += characterId
+        return newChatResult
+    }
+
+    override suspend fun reloadChat() {
+        reloadCalls++
+    }
+
+    val reveals = mutableListOf<Pair<Int, Int>>()
+    var endRevealCalls = 0
+
+    override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
+        reveals += messageId to coveredDp
+    }
+
+    override suspend fun endReveal() {
+        endRevealCalls++
+    }
+}
+
+fun tappedMessage(
+    id: Int = 3,
+    isUser: Boolean = false,
+    isLatest: Boolean = true,
+    isHidden: Boolean = false
+) = TappedMessage(
+    messageId = id,
+    sendDate = "2026-11-19T15:0$id:00.000Z",
+    senderName = if (isUser) "User" else "Tide Pods",
+    isUser = isUser,
+    isLatest = isLatest,
+    isHidden = isHidden
+)

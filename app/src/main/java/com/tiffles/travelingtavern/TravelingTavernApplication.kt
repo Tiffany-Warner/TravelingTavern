@@ -6,6 +6,12 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.tiffles.travelingtavern.data.session.LeaseLifecycle
+import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
+import com.tiffles.travelingtavern.data.session.LoginRefusalReload
+import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
+import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.di.ImageClient
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
@@ -14,13 +20,42 @@ import javax.inject.Inject
 @HiltAndroidApp
 class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
 
-    /** The app's one client, so avatar requests get the server's login like everything else. */
+    /** The app's client plus the WebView's cookies, so pictures get the server's login and sign-in session. */
     @Inject
-    lateinit var okHttpClient: Lazy<OkHttpClient>
+    @field:ImageClient
+    lateinit var imageClient: Lazy<OkHttpClient>
+
+    @Inject
+    lateinit var foregroundTracker: AppForegroundTracker
+
+    /** Foreground and background for the session lease and the page's `setAppState`. */
+    @Inject
+    lateinit var leaseLifecycle: LeaseLifecycle
+
+    /** Turns the page's persona re-read off once `leaseInfo` reports the desktop extension. */
+    @Inject
+    lateinit var personaSyncSwitch: PersonaSyncSwitch
+
+    /** Asks the page for its lease state again if a report was lost before the bridge was ready. */
+    @Inject
+    lateinit var leaseReportRecovery: LeaseReportRecovery
+
+    /** Reloads once when the server refuses the lease read (a rejected login, a lost sign-in). */
+    @Inject
+    lateinit var loginRefusalReload: LoginRefusalReload
+
+    override fun onCreate() {
+        super.onCreate()
+        foregroundTracker.start()
+        leaseLifecycle.start()
+        personaSyncSwitch.start()
+        leaseReportRecovery.start()
+        loginRefusalReload.start()
+    }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient.get() })) }
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient.get() })) }
             .crossfade(true)
             .build()
 }

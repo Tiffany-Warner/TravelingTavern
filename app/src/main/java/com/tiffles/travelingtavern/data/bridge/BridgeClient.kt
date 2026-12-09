@@ -1,34 +1,219 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.session.CommandOrigin
+import com.tiffles.travelingtavern.data.session.LeaseCheck
+import com.tiffles.travelingtavern.data.session.LeaseGate
+import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 /**
  * The only way Kotlin calls into the SillyTavern page. Calls made before the bridge is
  * loaded do nothing; watch [BridgeRepository.isReady] when timing matters.
+ *
+ * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
+ * sent: `false` means it was refused and never reached the page. Exempt, because they touch
+ * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
+ * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
+ * nor is [interruptReply] (the background reply's Stop), nor [setExtensionReported] or
+ * `setAppState(false)` (page flags).
+ *
+ * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
+ * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
+ * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
+ * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
+ * [CommandOrigin.Return] (see there).
  */
 @Singleton
 class BridgeClient @Inject constructor(
     private val holder: WebViewHolder,
-    private val pageMode: PageModeStore
+    private val pageMode: PageModeStore,
+    private val pageTheme: PageThemeStore,
+    private val gate: LeaseGate
 ) {
     /** Asks for a fresh `characters` message; [fromServer] re-reads the list from the server first. */
     suspend fun requestCharacters(fromServer: Boolean) =
         run(BridgeScript.call("requestCharacters", JsonPrimitive(fromServer)))
 
-    /** Asks the page to send a fresh `recentChats` message. */
-    suspend fun requestRecentChats() = run(BridgeScript.call("requestRecentChats"))
+    /**
+     * Creates a character from [fields] with SillyTavern's own `/char-create`, without selecting
+     * it. Answered by `characterResult` tagged [requestId].
+     */
+    suspend fun createCharacter(requestId: String, fields: CharacterInput) =
+        run(BridgeScript.call("createCharacter", JsonPrimitive(requestId), fields.toJson()))
 
-    /** Opens a character's chat in SillyTavern by its avatar file name. */
-    suspend fun selectCharacter(id: String) = run(BridgeScript.call("selectCharacter", JsonPrimitive(id)))
+    /**
+     * Re-reads character [characterId]'s card from the server. Answered by
+     * `characterCard` tagged [requestId].
+     */
+    suspend fun requestCharacterCard(requestId: String, characterId: String) =
+        run(BridgeScript.call("requestCharacterCard", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
+    /**
+     * Saves [changes] to character [characterId] with SillyTavern's own `/char-update`.
+     * Answered by `characterResult` tagged [requestId].
+     */
+    suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterChangesInput) =
+        run(BridgeScript.call("updateCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId), changes.toJson()))
+
+    /**
+     * Deletes character [characterId] (avatar file name) with all of its chats through SillyTavern's
+     * own deleteCharacter; answered by `characterResult` tagged [requestId].
+     */
+    suspend fun deleteCharacter(requestId: String, characterId: String) =
+        run(BridgeScript.call("deleteCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
+    /** Asks the page to send a fresh `recentChats` message. */
+    suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)
+
+    /**
+     * Opens character [id]'s chat (avatar file name): [chatFile] (without `.jsonl`) if it
+     * exists, else the current one; re-read first when [reload] and it was already open.
+     * Answered by `chatOpened` tagged [requestId].
+     */
+    suspend fun selectCharacter(requestId: String, id: String, chatFile: String?, reload: Boolean) =
+        run(
+            BridgeScript.call(
+                "selectCharacter",
+                JsonPrimitive(requestId),
+                JsonPrimitive(id),
+                chatFile?.let(::JsonPrimitive) ?: JsonNull,
+                JsonPrimitive(reload)
+            )
+        )
+
+    /**
+     * Tells the page whether the app is in the foreground (kept in `appState`). `true` is checked:
+     * on return it runs the persona sync, which reads and can save. App-started ([origin] App or
+     * Return). `false` only sets the page's flag (no request, no save), so it isn't checked: sent
+     * on every background, its pre-check would park the page whenever the lease can't be read then
+     * (no network), and a parked page needs a reload to hold the lease again.
+     */
+    suspend fun setAppState(foreground: Boolean, origin: CommandOrigin = CommandOrigin.App): Boolean {
+        val script = BridgeScript.call("setAppState", JsonPrimitive(foreground))
+        return if (foreground) run(script, origin) else runUnchecked(script)
+    }
+
+    /**
+     * Re-reads the open chat from the server once no generation is running. While no other page
+     * can have written the chat ([LeaseGate.isOnlyWriter]), the page skips it if a message is being
+     * edited, so the typed text stays. App-started ([origin] App or Return).
+     */
+    suspend fun reloadChat(origin: CommandOrigin = CommandOrigin.App) =
+        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter())), origin)
+
+    /**
+     * Runs [action] on a message of character [characterId]'s chat, answered by `chatResult` tagged
+     * [requestId] (`stale` when the page shows another character).
+     */
+    suspend fun messageAction(requestId: String, messageId: Int, sendDate: String, action: String, characterId: String) =
+        run(
+            BridgeScript.call(
+                "messageAction",
+                JsonPrimitive(requestId),
+                JsonPrimitive(messageId),
+                JsonPrimitive(sendDate),
+                JsonPrimitive(action),
+                JsonPrimitive(characterId)
+            )
+        )
+
+    /**
+     * SillyTavern's regenerate for the user's message last in character [characterId]'s chat,
+     * answered by `chatResult` tagged [requestId].
+     */
+    suspend fun regenerateReply(requestId: String, characterId: String) =
+        run(BridgeScript.call("regenerateReply", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
+    /**
+     * Sends [text] into character [characterId]'s chat through SillyTavern's own send, answered by
+     * `chatResult` tagged [requestId] (`stale`, nothing sent, when the page shows another character).
+     */
+    suspend fun sendMessage(requestId: String, text: String, characterId: String) =
+        run(BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text), JsonPrimitive(characterId)))
+
+    /** SillyTavern's impersonate, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
+    suspend fun impersonate(requestId: String) = run(BridgeScript.call("impersonate", JsonPrimitive(requestId)))
+
+    suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
+
+    /**
+     * Connect on the "Not connected to a model" banner: the page presses SillyTavern's
+     * connect button for the selected API (as the lease does after a takeover) and answers with
+     * `connectResult` tagged [requestId] once connected, or after its 10 s wait.
+     */
+    suspend fun connectModel(requestId: String) = run(BridgeScript.call("connectModel", JsonPrimitive(requestId)))
+
+    /**
+     * The interrupt's Stop, with the app in the background: arms the page's save watch, then
+     * stops the reply; `chatSaved` follows once SillyTavern's save has completed. Not gated:
+     * the interrupt must fit its time budget, and the chat save SillyTavern sends after the stop is
+     * still checked by the page's own lease.
+     */
+    suspend fun interruptReply() = runUnchecked(BridgeScript.call("interruptReply"))
+
+    /**
+     * `leaseInfo` reported the desktop extension: the page stops its persona re-read for this load
+     * ([PersonaSyncSwitch]). Not gated: it only sets a flag in the page, no
+     * request, and a refusal would only keep the re-read (the safe side).
+     */
+    suspend fun setExtensionReported() = runUnchecked(BridgeScript.call("setExtensionReported", JsonPrimitive(true)))
+
+    /**
+     * Scrolls message [messageId] above the actions sheet, which covers the bottom [coveredPx] of
+     * the page. Exempt from the lease check: a scroll and a body class.
+     */
+    suspend fun revealMessage(messageId: Int, coveredPx: Int) =
+        runUnchecked(BridgeScript.call("revealMessage", JsonPrimitive(messageId), JsonPrimitive(coveredPx)))
+
+    /** The actions sheet closed: takes away the room [revealMessage] added. Exempt, like [revealMessage]. */
+    suspend fun endReveal() = runUnchecked(BridgeScript.call("endReveal"))
+
+    /**
+     * Start new chat, or Restart chat when [deleteCurrent], for character [characterId]; answered by
+     * `chatResult` (`stale`, nothing done, when the page shows another character).
+     */
+    suspend fun newChat(requestId: String, deleteCurrent: Boolean, characterId: String) =
+        run(BridgeScript.call("newChat", JsonPrimitive(requestId), JsonPrimitive(deleteCurrent), JsonPrimitive(characterId)))
+
+    /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
+    suspend fun deleteChat(requestId: String, id: String, chatFile: String) =
+        run(BridgeScript.call("deleteChat", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(chatFile)))
+
+    /** The app's colors for the clean layout. Remembered, so it is re-applied after every reload. */
+    suspend fun setPageTheme(theme: PageTheme) = withContext(Dispatchers.Main) {
+        pageTheme.theme = theme
+        holder.webView.evaluateJavascript(BridgeScript.setTheme(theme), null)
+    }
+
+    /**
+     * Installs the desktop extension: the page POSTs [body] to SillyTavern's install endpoint
+     * with its own request headers; answered by `extensionResult` tagged [requestId].
+     */
+    suspend fun installExtension(requestId: String, body: JsonObject) =
+        run(BridgeScript.call("installExtension", JsonPrimitive(requestId), body))
+
+    /** Updates the desktop extension, like [installExtension]. */
+    suspend fun updateExtension(requestId: String, body: JsonObject) =
+        run(BridgeScript.call("updateExtension", JsonPrimitive(requestId), body))
+
+    /** Uninstalls the desktop extension with SillyTavern's delete endpoint, like [installExtension]. */
+    suspend fun uninstallExtension(requestId: String, body: JsonObject) =
+        run(BridgeScript.call("uninstallExtension", JsonPrimitive(requestId), body))
 
     /** Asks for a fresh `lorebooks` message; [fromServer] re-reads everything from the server first. */
     suspend fun requestLorebooks(fromServer: Boolean) =
@@ -54,26 +239,100 @@ class BridgeClient @Inject constructor(
     suspend fun deleteLorebookEntry(requestId: String, name: String, uid: Int) =
         run(BridgeScript.call("deleteLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(uid)))
 
-    suspend fun countTokens(requestId: String, text: String) =
-        run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)))
+    /** Sets lorebook [name]'s stored picture ([picture] as [LorebookPictureMapper.toStored] makes it; JSON null removes it). */
+    suspend fun setLorebookPicture(requestId: String, name: String, picture: JsonElement) =
+        run(BridgeScript.call("setLorebookPicture", JsonPrimitive(requestId), JsonPrimitive(name), picture))
 
-    /** Adds the in-page mic button (or removes it, when [available] is false). */
-    suspend fun setVoiceInputAvailable(available: Boolean) =
-        run(BridgeScript.call("setVoiceInputAvailable", JsonPrimitive(available)))
-
-    /** Starts filling the [target] input (`story` or `text`) with recognized text. */
-    suspend fun beginVoiceInput(target: String) = run(BridgeScript.call("beginVoiceInput", JsonPrimitive(target)))
-
-    /** Sets the input to its text from before [beginVoiceInput] plus [text]. */
-    suspend fun updateVoiceInput(text: String) = run(BridgeScript.call("updateVoiceInput", JsonPrimitive(text)))
-
-    suspend fun endVoiceInput() = run(BridgeScript.call("endVoiceInput"))
-
-    /** Sets the page's `tt-mode-*` body class (1.7); an empty [mode] clears it. */
-    suspend fun setMode(mode: String) = run(BridgeScript.call("setMode", JsonPrimitive(mode)))
+    /** Uploads [dataUrl] (a shrunk JPEG `data:` URL) and sets it as lorebook [name]'s picture. */
+    suspend fun setLorebookPhoto(requestId: String, name: String, dataUrl: String) =
+        run(BridgeScript.call("setLorebookPhoto", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(dataUrl)))
 
     /**
-     * Turns the clean theme on or off (Advanced, 1.8). Remembered, so it is re-applied after
+     * Asks for a fresh `personas` message; [refreshPictures] makes every picture load again.
+     * App-started (Personas' automatic refresh on opening).
+     */
+    suspend fun requestPersonas(refreshPictures: Boolean) =
+        run(BridgeScript.call("requestPersonas", JsonPrimitive(refreshPictures)), CommandOrigin.App)
+
+    /** Asks for a fresh `apiConnection` message. App-started (API connections' refresh on opening). */
+    suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)
+
+    /**
+     * Connect on API connections: the page writes the key, address and model, then runs
+     * SillyTavern's connect, answering `apiConnectResult` tagged [requestId]. The key travels only
+     * inside this script (JSON-encoded); it is never logged.
+     */
+    suspend fun connectApi(requestId: String, input: ApiConnectInput) =
+        run(BridgeScript.call("connectApi", JsonPrimitive(requestId), input.toJson()))
+
+    /** The selected setup's model list; answers `apiModels` tagged [requestId]. A read: app-started. */
+    suspend fun requestApiModels(requestId: String) =
+        run(BridgeScript.call("requestApiModels", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Picks model [value], exactly one of the listed ones; answers `apiResult` tagged [requestId]. */
+    suspend fun setModel(requestId: String, value: String) =
+        run(BridgeScript.call("setModel", JsonPrimitive(requestId), JsonPrimitive(value)))
+
+    /**
+     * Test Message: one short generation, only ever from the user's tap; answers `apiResult`
+     * tagged [requestId] (ok when the model answered). The answer's text never leaves the page.
+     */
+    suspend fun testMessage(requestId: String) = run(BridgeScript.call("testMessage", JsonPrimitive(requestId)))
+
+    /** Selects profile [id], or none when null; answers `apiResult` tagged [requestId]. */
+    suspend fun selectProfile(requestId: String, id: String?) =
+        run(BridgeScript.call("selectProfile", JsonPrimitive(requestId), id?.let(::JsonPrimitive) ?: JsonNull))
+
+    /** Creates profile [name] from the current settings; answers `apiResult`. */
+    suspend fun createProfile(requestId: String, name: String) =
+        run(BridgeScript.call("createProfile", JsonPrimitive(requestId), JsonPrimitive(name)))
+
+    /** Overwrites the selected profile with the current settings; answers `apiResult`. */
+    suspend fun updateProfile(requestId: String) = run(BridgeScript.call("updateProfile", JsonPrimitive(requestId)))
+
+    /** Renames profile [id] to [name]; answers `apiResult`. */
+    suspend fun renameProfile(requestId: String, id: String, name: String) =
+        run(BridgeScript.call("renameProfile", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(name)))
+
+    /** Deletes profile [id], the selected one, after the app's confirm; answers `apiResult`. */
+    suspend fun deleteProfile(requestId: String, id: String) =
+        run(BridgeScript.call("deleteProfile", JsonPrimitive(requestId), JsonPrimitive(id)))
+
+    /** SillyTavern's suggested name for a new profile, in `apiResult.name`. A read: app-started. */
+    suspend fun requestProfileName(requestId: String) =
+        run(BridgeScript.call("requestProfileName", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** SillyTavern's Auto-connect setting; answers `apiResult` tagged [requestId]. */
+    suspend fun setAutoConnect(requestId: String, enabled: Boolean) =
+        run(BridgeScript.call("setAutoConnect", JsonPrimitive(requestId), JsonPrimitive(enabled)))
+
+    /** Switches to persona [avatarId]; [lockToChat] also locks it to the open chat. */
+    suspend fun selectPersona(requestId: String, avatarId: String, lockToChat: Boolean) =
+        run(BridgeScript.call("selectPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), JsonPrimitive(lockToChat)))
+
+    /** Asks for a `personaResult` carrying [avatarId]'s full fields. */
+    suspend fun requestPersona(requestId: String, avatarId: String) =
+        run(BridgeScript.call("requestPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId)))
+
+    suspend fun createPersona(requestId: String, fields: PersonaInput) =
+        run(BridgeScript.call("createPersona", JsonPrimitive(requestId), fields.toJson()))
+
+    /** Saves only the non-null [fields] of [avatarId]. */
+    suspend fun savePersona(requestId: String, avatarId: String, fields: PersonaInput) =
+        run(BridgeScript.call("savePersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), fields.toJson()))
+
+    suspend fun deletePersona(requestId: String, avatarId: String) =
+        run(BridgeScript.call("deletePersona", JsonPrimitive(requestId), JsonPrimitive(avatarId)))
+
+    suspend fun setDefaultPersona(requestId: String, avatarId: String, isDefault: Boolean) =
+        run(BridgeScript.call("setDefaultPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), JsonPrimitive(isDefault)))
+
+    /** App-started: counted while the user types. */
+    suspend fun countTokens(requestId: String, text: String) =
+        run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)), CommandOrigin.App)
+
+    /**
+     * Turns the clean theme on or off (off for full SillyTavern). Remembered, so it is re-applied after
      * every page reload.
      */
     suspend fun setCleanMode(enabled: Boolean) = withContext(Dispatchers.Main) {
@@ -81,8 +340,63 @@ class BridgeClient @Inject constructor(
         holder.webView.evaluateJavascript(BridgeScript.call("setClean", JsonPrimitive(enabled)), null)
     }
 
-    private suspend fun run(script: String) = withContext(Dispatchers.Main) {
+    /**
+     * Use here: the page claims the lease and reloads. Never gated by the lease check:
+     * it is how a parked page stops being parked.
+     */
+    suspend fun useHere() = withContext(Dispatchers.Main) {
+        holder.webView.evaluateJavascript(BridgeScript.leaseCall("useHere"), null)
+    }
+
+    /**
+     * The app is back in the foreground, or the pre-check found the lease changed: the page
+     * confirms its pair and parks if it lost the lease. Never gated.
+     */
+    suspend fun onForeground() = withContext(Dispatchers.Main) {
+        holder.webView.evaluateJavascript(BridgeScript.leaseCall("onForeground"), null)
+    }
+
+    /**
+     * The page's ways out of a parked state: `takeOverAnyway`, `turnOffProtection`,
+     * `turnProtectionOn` or `refresh`. Never gated (like [useHere]); the caller has shown the
+     * warning where one is needed. Returns the page's answer: true only when the script's value
+     * is `true` (the page reloads), false when it answered anything else, null when it didn't
+     * answer within [LEASE_ANSWER] (e.g. a hung page).
+     */
+    suspend fun leaseAction(function: String): Boolean? = withContext(Dispatchers.Main) {
+        val script = BridgeScript.leaseCall(function)
+        withTimeoutOrNull(LEASE_ANSWER) {
+            suspendCancellableCoroutine { cont ->
+                holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value == "true") }
+            }
+        }
+    }
+
+    /** Runs [script] if the lease pre-check allows it; true when it was sent. */
+    private suspend fun run(script: String, origin: CommandOrigin = CommandOrigin.User): Boolean =
+        withContext(Dispatchers.Main) {
+            when (gate.check(origin)) {
+                LeaseCheck.Allowed -> {
+                    holder.webView.evaluateJavascript(script, null)
+                    true
+                }
+                LeaseCheck.Refused -> false
+                LeaseCheck.RefusedPageMustCheck -> {
+                    holder.webView.evaluateJavascript(BridgeScript.leaseCall("onForeground"), null)
+                    false
+                }
+            }
+        }
+
+    /** Commands exempt from the lease check (DOM/CSS only, or a page flag). Always true. */
+    private suspend fun runUnchecked(script: String): Boolean = withContext(Dispatchers.Main) {
         holder.webView.evaluateJavascript(script, null)
+        true
+    }
+
+    private companion object {
+        /** How long a lease action waits for the page's answer before the caller falls back. */
+        val LEASE_ANSWER = 2.seconds
     }
 }
 
@@ -101,4 +415,88 @@ data class LorebookEntryInput(
         put("content", JsonPrimitive(content))
         put("enabled", JsonPrimitive(enabled))
     }
+}
+
+/**
+ * Persona fields the app writes. Null fields are left out, so SillyTavern keeps them as they
+ * are. [picture] is an image as a `data:` URL.
+ */
+data class PersonaInput(
+    val name: String? = null,
+    val title: String? = null,
+    val description: String? = null,
+    val picture: String? = null
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        name?.let { put("name", JsonPrimitive(it)) }
+        title?.let { put("title", JsonPrimitive(it)) }
+        description?.let { put("description", JsonPrimitive(it)) }
+        picture?.let { put("picture", JsonPrimitive(it)) }
+    }
+}
+
+/** A new character's fields. [picture] is an image as a `data:` URL, or null for SillyTavern's default avatar. */
+data class CharacterInput(
+    val name: String,
+    val description: String,
+    val firstMessage: String,
+    val picture: String?
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("name", JsonPrimitive(name))
+        put("description", JsonPrimitive(description))
+        put("firstMessage", JsonPrimitive(firstMessage))
+        picture?.let { put("picture", JsonPrimitive(it)) }
+    }
+
+    /** Never prints what the user typed or the picture: lengths only. */
+    override fun toString() =
+        "CharacterInput(name=${name.length}, description=${description.length}, " +
+            "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
+}
+
+/**
+ * What Edit character sends: only the fields that changed; null ones are left out, so
+ * SillyTavern keeps them. Never a name (renaming isn't offered). [picture] is a `data:image/…` URL.
+ */
+data class CharacterChangesInput(
+    val description: String? = null,
+    val firstMessage: String? = null,
+    val picture: String? = null
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        description?.let { put("description", JsonPrimitive(it)) }
+        firstMessage?.let { put("firstMessage", JsonPrimitive(it)) }
+        picture?.let { put("picture", JsonPrimitive(it)) }
+    }
+
+    /** Never prints what the user typed or the picture: lengths only. */
+    override fun toString() =
+        "CharacterChangesInput(description=${description?.length}, firstMessage=${firstMessage?.length}, " +
+            "picture=${if (picture != null) "set" else "none"})"
+}
+
+/**
+ * What Connect on API connections sends. Blank [key], [url] and [model] are left out, so SillyTavern keeps
+ * what it has (a blank key would delete the saved one). [toString] never shows the key.
+ */
+class ApiConnectInput(
+    val api: String,
+    val source: String?,
+    val type: String?,
+    val key: String?,
+    val url: String?,
+    val model: String?
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("api", JsonPrimitive(api))
+        source?.let { put("source", JsonPrimitive(it)) }
+        type?.let { put("type", JsonPrimitive(it)) }
+        key?.takeIf { it.isNotBlank() }?.let { put("key", JsonPrimitive(it)) }
+        url?.takeIf { it.isNotBlank() }?.let { put("url", JsonPrimitive(it)) }
+        model?.takeIf { it.isNotBlank() }?.let { put("model", JsonPrimitive(it)) }
+    }
+
+    override fun toString(): String =
+        "ApiConnectInput(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"})"
 }

@@ -2,41 +2,67 @@ package com.tiffles.travelingtavern.ui.connect
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.ConnectionResult
-import com.tiffles.travelingtavern.domain.model.ServerConfig
-import com.tiffles.travelingtavern.domain.model.normalizeServerUrl
+import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
+import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
+import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
+import com.tiffles.travelingtavern.domain.model.connection.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
-import com.tiffles.travelingtavern.domain.usecase.TestConnectionUseCase
+import com.tiffles.travelingtavern.domain.usecase.connection.TestConnectionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * [savedPasswordServer] and [savedPasswordUsername]: for changing the server, the saved server's
+ * address and username while a login with a password is saved, null otherwise. The password
+ * itself never reaches this state.
+ */
 data class ConnectUiState(
     val url: String = "",
     val loginEnabled: Boolean = false,
     val username: String = "",
     val password: String = "",
-    val testState: TestState = TestState.Idle
+    val status: ConnectStatus = ConnectStatus.Idle,
+    val savedPasswordServer: String? = null,
+    val savedPasswordUsername: String? = null
 ) {
-    /** Save is only allowed once the current inputs have passed a connection test. */
-    val canSave: Boolean
-        get() = testState is TestState.Result && testState.result is ConnectionResult.Success
+    val isConnecting: Boolean
+        get() = status is ConnectStatus.Connecting
 
-    val isTesting: Boolean
-        get() = testState is TestState.Testing
+    val canConnect: Boolean
+        get() = url.isNotBlank() && !isConnecting
+
+    private val passwordLeftEmpty: Boolean
+        get() = loginEnabled && password.isEmpty() && savedPasswordServer != null
+
+    /**
+     * The password field is empty and the address and username are still the saved ones: the
+     * saved password is kept.
+     */
+    val keepsSavedPassword: Boolean
+        get() = passwordLeftEmpty &&
+            normalizeServerUrl(url) == savedPasswordServer &&
+            username == savedPasswordUsername
+
+    /** The password field is empty but the address or username changed: the saved password won't go to it. */
+    val savedPasswordNeedsRetyping: Boolean
+        get() = passwordLeftEmpty && !keepsSavedPassword
 }
 
-sealed class TestState {
-    data object Idle : TestState()
-    data object Testing : TestState()
-    data class Result(val result: ConnectionResult) : TestState()
+sealed class ConnectStatus {
+    data object Idle : ConnectStatus()
+    data object Connecting : ConnectStatus()
+
+    /** The last attempt failed with [result] (never [ConnectionResult.Success]). */
+    data class Failed(val result: ConnectionResult) : ConnectStatus()
 }
 
 sealed class ConnectEvent {
@@ -52,8 +78,12 @@ class ConnectViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ConnectUiState())
     val uiState: StateFlow<ConnectUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<ConnectEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<ConnectEvent> = _events.asSharedFlow()
+    private val _events = Channel<ConnectEvent>(Channel.BUFFERED)
+    val events: Flow<ConnectEvent> = _events.receiveAsFlow()
+
+    init {
+        viewModelScope.launch { repository.observe().first()?.let(::showSaved) }
+    }
 
     fun onUrlChange(url: String) = edit { copy(url = url) }
 
@@ -63,43 +93,76 @@ class ConnectViewModel @Inject constructor(
 
     fun onPasswordChange(password: String) = edit { copy(password = password) }
 
-    fun testConnection() {
+    /**
+     * Tests the entered server and, if it is SillyTavern and the login works, saves it and
+     * emits [ConnectEvent.Saved]. On failure the inputs stay as they are.
+     */
+    fun connect() {
         val state = _uiState.value
-        if (state.isTesting) return
-        _uiState.update { it.copy(testState = TestState.Testing) }
+        if (!state.canConnect) return
+        _uiState.update { it.copy(status = ConnectStatus.Connecting) }
         viewModelScope.launch {
+            val username = state.username.takeIf { state.loginEnabled }
+            val password = state.password.takeIf { state.loginEnabled }
             val result = testConnection(
                 rawUrl = state.url,
-                username = state.username.takeIf { state.loginEnabled },
-                password = state.password.takeIf { state.loginEnabled }
+                username = username,
+                password = password,
+                useSavedPassword = state.keepsSavedPassword
             )
-            _uiState.update {
-                it.copy(
-                    testState = TestState.Result(result),
-                    // The server asked for a login the user hadn't turned on: reveal the fields.
-                    loginEnabled = it.loginEnabled || result is ConnectionResult.AuthRequired
-                )
+            val baseUrl = normalizeServerUrl(state.url)
+            if (result is ConnectionResult.Success && baseUrl != null) {
+                save(state, baseUrl)
+            } else {
+                onFailed(if (baseUrl == null) ConnectionResult.InvalidUrl else result)
             }
         }
     }
 
-    fun save() {
-        val state = _uiState.value
-        if (!state.canSave) return
-        val baseUrl = normalizeServerUrl(state.url) ?: return
+    private suspend fun save(state: ConnectUiState, baseUrl: String) {
         val username = state.username.takeIf { state.loginEnabled && it.isNotBlank() }
-        val password = state.password.takeIf { state.loginEnabled && it.isNotEmpty() }
-        viewModelScope.launch {
-            repository.save(
-                config = ServerConfig(baseUrl = baseUrl, username = username, hasPassword = password != null),
-                password = password
+        val password = when {
+            state.loginEnabled && state.password.isNotEmpty() -> PasswordUpdate.Replace(state.password)
+            state.keepsSavedPassword -> PasswordUpdate.Keep
+            else -> PasswordUpdate.Clear
+        }
+        repository.save(baseUrl = baseUrl, username = username, password = password)
+        _events.send(ConnectEvent.Saved)
+    }
+
+    /**
+     * For changing the server: the saved address and username, the login switch on when a login is
+     * saved. The password field stays empty. Skipped if the user already started typing.
+     */
+    private fun showSaved(config: ServerConfig) = _uiState.update {
+        val hasSavedPassword = config.hasPassword && config.username != null
+        val saved = it.copy(
+            savedPasswordServer = config.baseUrl.takeIf { hasSavedPassword },
+            savedPasswordUsername = config.username.takeIf { hasSavedPassword }
+        )
+        if (it.url.isNotEmpty() || it.loginEnabled || it.username.isNotEmpty()) {
+            saved
+        } else {
+            saved.copy(
+                url = config.baseUrl,
+                loginEnabled = config.username != null,
+                username = config.username.orEmpty()
             )
-            _events.emit(ConnectEvent.Saved)
         }
     }
 
-    /** Any input change invalidates the last test result. */
+    private fun onFailed(result: ConnectionResult) {
+        _uiState.update {
+            it.copy(
+                status = ConnectStatus.Failed(result),
+                // The server asked for a login the user hadn't turned on: reveal the fields.
+                loginEnabled = it.loginEnabled || result is ConnectionResult.AuthRequired
+            )
+        }
+    }
+
+    /** Any input change clears the last error. Ignored while connecting (the fields are disabled). */
     private fun edit(transform: ConnectUiState.() -> ConnectUiState) {
-        _uiState.update { it.transform().copy(testState = TestState.Idle) }
+        _uiState.update { if (it.isConnecting) it else it.transform().copy(status = ConnectStatus.Idle) }
     }
 }

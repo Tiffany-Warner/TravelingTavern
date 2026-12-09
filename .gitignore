@@ -31,3 +31,6 @@ keystore.properties
 *.aab
 *.ap_
 *.dex
+
+# Local-only working notes: roadmap, specs, current feature, history, audits
+context/

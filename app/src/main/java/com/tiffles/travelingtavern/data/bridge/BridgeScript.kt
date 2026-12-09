@@ -2,7 +2,9 @@ package com.tiffles.travelingtavern.data.bridge
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import java.util.Base64
 
 /**
@@ -19,11 +21,31 @@ object BridgeScript {
     }
 
     /**
+     * `window.__ttLease && window.__ttLease.fn();` — the session lease's page API. The page
+     * ignores a member it doesn't offer right now; the script's value is the member's result
+     * (`true` / `false` for the reloading ones, `{}` for a promise).
+     */
+    fun leaseCall(function: String): String {
+        require(function in LEASE_FUNCTIONS) { "Not a lease function: $function" }
+        return "window.__ttLease && window.__ttLease.$function();"
+    }
+
+    /**
      * Adds or replaces `<style id=[id]>` with [css]. The stylesheet travels Base64-encoded
      * (UTF-8) and is decoded in the page, so its quotes and newlines can't break the script.
      */
     fun installStyle(id: String, css: String): String =
         call("installStyle", JsonPrimitive(id), JsonPrimitive(encodeBase64(css)))
+
+    /** `setTheme({ dark, colors: { name: "#rrggbb" } })` for the clean layout's `--tt-*` variables. */
+    fun setTheme(theme: PageTheme): String =
+        call(
+            "setTheme",
+            buildJsonObject {
+                put("dark", JsonPrimitive(theme.dark))
+                put("colors", JsonObject(theme.colors.mapValues { JsonPrimitive(it.value) }))
+            }
+        )
 
     fun encodeBase64(text: String): String =
         Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
@@ -37,5 +59,7 @@ object BridgeScript {
             .replace(" ", "\\u2028")
             .replace(" ", "\\u2029")
 
+    private val LEASE_FUNCTIONS =
+        setOf("useHere", "onForeground", "takeOverAnyway", "turnOffProtection", "turnProtectionOn", "refresh")
     private val FUNCTION_NAME = Regex("^[A-Za-z][A-Za-z0-9]*$")
 }

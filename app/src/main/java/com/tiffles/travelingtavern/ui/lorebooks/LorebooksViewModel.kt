@@ -2,27 +2,29 @@ package com.tiffles.travelingtavern.ui.lorebooks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.LorebookCard
-import com.tiffles.travelingtavern.domain.model.LorebookFilter
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFilter
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
-import com.tiffles.travelingtavern.domain.usecase.CreateLorebookUseCase
-import com.tiffles.travelingtavern.domain.usecase.FilterLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.LorebookNameCheck
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.CreateLorebookUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.FilterLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.LorebookNameCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,7 +55,9 @@ data class CreateLorebookState(
     val name: String = "",
     val check: LorebookNameCheck = LorebookNameCheck.Empty,
     val isCreating: Boolean = false,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** No answer in time: SillyTavern may still have created it. */
+    val maybeSaved: Boolean = false
 ) {
     val canCreate: Boolean get() = check == LorebookNameCheck.Ok && !isCreating
 }
@@ -81,7 +85,7 @@ class LorebooksViewModel @Inject constructor(
                 cards.isEmpty() -> LorebooksUiState.Empty
                 else -> success(cards, chip, text)
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LorebooksUiState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), LorebooksUiState.Loading)
 
     private val _isRefreshing = MutableStateFlow(false)
 
@@ -91,10 +95,26 @@ class LorebooksViewModel @Inject constructor(
     private val _createState = MutableStateFlow(CreateLorebookState())
     val createState: StateFlow<CreateLorebookState> = _createState.asStateFlow()
 
-    private val _openLorebook = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _openLorebook = Channel<String>(Channel.BUFFERED)
 
-    /** One-shot: a lorebook was created; open it by name. */
-    val openLorebook: SharedFlow<String> = _openLorebook.asSharedFlow()
+    /**
+     * One-shot: a lorebook was created; open it by name. Only while the screen is showing: a
+     * create that ends after the user left (another tab or screen) doesn't open it on return.
+     */
+    val openLorebook: Flow<String> = _openLorebook.receiveAsFlow()
+
+    /** Main thread only. The screen is showing; a rotation doesn't count as leaving. */
+    private var showing = false
+
+    fun onScreenShown() {
+        showing = true
+    }
+
+    /** The user left the screen: drops a lorebook to open that the screen didn't take yet. */
+    fun onScreenLeft() {
+        showing = false
+        while (_openLorebook.tryReceive().isSuccess) Unit
+    }
 
     fun setFilter(value: LorebookFilter) {
         filter.value = value
@@ -130,24 +150,29 @@ class LorebooksViewModel @Inject constructor(
     }
 
     fun setCreateName(name: String) {
-        _createState.update { it.copy(name = name, check = createLorebook.check(name, existingNames()), failed = false) }
+        _createState.update {
+            it.copy(name = name, check = createLorebook.check(name, existingNames()), failed = false, maybeSaved = false)
+        }
     }
 
     fun create() {
         val state = _createState.value
         if (!state.canCreate) return
-        _createState.value = state.copy(isCreating = true, failed = false)
+        _createState.value = state.copy(isCreating = true, failed = false, maybeSaved = false)
         viewModelScope.launch {
             createLorebook(state.name)
                 .onSuccess { name ->
                     _createState.value = CreateLorebookState()
-                    _openLorebook.emit(name)
+                    if (showing) _openLorebook.send(name)
                 }
                 .onFailure { error ->
-                    val taken = (error as? LorebookException)?.failure == LorebookFailure.NameTaken
+                    val failure = (error as? LorebookException)?.failure
                     _createState.update {
-                        if (taken) it.copy(isCreating = false, check = LorebookNameCheck.Taken)
-                        else it.copy(isCreating = false, failed = true)
+                        when (failure) {
+                            LorebookFailure.NameTaken -> it.copy(isCreating = false, check = LorebookNameCheck.Taken)
+                            LorebookFailure.MaybeSaved -> it.copy(isCreating = false, maybeSaved = true)
+                            else -> it.copy(isCreating = false, failed = true)
+                        }
                     }
                 }
         }
@@ -169,6 +194,6 @@ class LorebooksViewModel @Inject constructor(
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MS = 5_000L
+        val STOP_TIMEOUT = 5.seconds
     }
 }

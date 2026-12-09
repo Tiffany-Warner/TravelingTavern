@@ -6,17 +6,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
 import android.graphics.Color
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
 import com.tiffles.travelingtavern.BuildConfig
 import com.tiffles.travelingtavern.data.bridge.BridgeInstaller
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.settings.ServerCredentials
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.session.ParkReason
+import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,12 +45,16 @@ class WebViewHolder @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val repository: ServerConfigRepositoryImpl,
     private val bridge: BridgeInstaller,
+    private val lease: LeaseStateStore,
+    private val serverPolicy: ServerPolicy,
     @ApplicationScope private val scope: CoroutineScope
-) {
+) : PageReloader {
     // The WebView holds this wrapper, not an Activity, so no Activity can leak through it.
     private val contextWrapper = MutableContextWrapper(appContext)
     private val tracker = PageStateTracker()
     private val watchdog = LoadWatchdog(scope)
+    private val readyWatchdog = StartWatchdog(scope)
+    private val historyReset = HistoryReset()
 
     private val _pageFinished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _canGoBack = MutableStateFlow(false)
@@ -52,23 +62,52 @@ class WebViewHolder @Inject constructor(
     private var serverBaseUrl: String? = null
     private var credentials: ServerCredentials? = null
     private var loadedBaseUrl: String? = null
+
+    /**
+     * Counts the loads the app starts (start, Retry, a settings change), not the page's own reloads
+     * or takeovers: lets a one-time recovery tell "already tried for this load" apart.
+     */
+    var appLoadCount = 0
+        private set
     private var pendingLoad: View.OnLayoutChangeListener? = null
 
-    private val chromeClient = TavernWebChromeClient(serverBaseUrl = { serverBaseUrl })
+    /** Continue without protection: loads skip the lease for the rest of this process. */
+    private var withoutLease = false
+
+    /**
+     * A reload the app didn't start through [load] was asked for (the app's [reload], the page's own
+     * lease reloads) and its page hasn't started yet. Until it starts the page state stays what it
+     * was, so [startWatchdog] needs this to know the reload is still pending.
+     */
+    private var reloadPending = false
+
+    private val chromeClient = TavernWebChromeClient(
+        serverBaseUrl = { serverBaseUrl },
+        isTakeoverReload = { lease.isTakeoverReload }
+    )
     private val webViewClient = TavernWebViewClient(
         tracker = tracker,
         serverBaseUrl = { serverBaseUrl },
         credentials = { credentials },
         onPageStarting = {
+            reloadPending = false
             bridge.onPageStarted()
+            readyWatchdog.cancel()
             startWatchdog()
         },
         onServerAnswered = { watchdog.onServerAnswered() },
-        onPageLoaded = { view ->
+        onPageLoaded = { view, url ->
             bridge.injectScripts(view)
+            serverBaseUrl?.let { if (isSameServer(url = url, baseUrl = it)) watchForStart() }
+            // The finished page's own URL: view.url may already name a load that hasn't committed.
+            if (historyReset.shouldClearOnFinish(url) || isFirstPageAfterSignIn(url, previousUrl(view), serverBaseUrl)) {
+                view.clearHistory()
+            }
+            updateCanGoBack(view)
+            logHistory(view)
             _pageFinished.tryEmit(Unit)
         },
-        onHistoryChanged = { _canGoBack.value = it }
+        onHistoryChanged = ::updateCanGoBack
     )
 
     val pageState: StateFlow<PageState> = tracker.state
@@ -79,7 +118,12 @@ class WebViewHolder @Inject constructor(
     val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
     val webView: WebView by lazy(LazyThreadSafetyMode.NONE) {
-        createWebView().also(::observeServerConfig)
+        createWebView().also {
+            observeServerConfig(it)
+            observeSillyTavernStart()
+            observePageState()
+            observeReloadPending()
+        }
     }
 
     /** Lends the WebView the Activity it is shown in (needed for dialogs, pickers, theming). */
@@ -98,8 +142,65 @@ class WebViewHolder @Inject constructor(
         serverBaseUrl?.let { load(webView, it) }
     }
 
+    /** Reloads the page, e.g. to finish a takeover (`reloadPending`). */
+    fun reload() {
+        webView.reload()
+        onReloadRequested()
+    }
+
+    /**
+     * The page is reloading without [load] (the app's [reload], or the page's own lease reload): the
+     * same 15 s limit as a load, so a server that never answers ends on the page error instead of
+     * the scrim staying up. Each request starts the full limit again; [restart] false (the page's
+     * `reloadPending` report, which follows a request) only arms it when nothing is waiting yet.
+     */
+    fun onReloadRequested(restart: Boolean = true) {
+        if (reloadPending && !restart) return
+        reloadPending = true
+        startWatchdog()
+    }
+
+    /**
+     * After an extension install or update: drops the HTTP cache so the page loads the new
+     * extension files, then reloads. Only the cache: never cookies (the SillyTavern session) or web
+     * storage (`sessionStorage` holds the lease's tab id, `localStorage` SillyTavern's own data).
+     */
+    override fun clearCacheAndReload() {
+        webView.clearCacheOnlyAndReload()
+        onReloadRequested()
+    }
+
+    /**
+     * No document-start support and the user chose to continue anyway: loads SillyTavern
+     * without the lease. Process only, so the next launch asks again.
+     */
+    fun continueWithoutLease() {
+        Log.w(TAG, "Continuing without the session lease for this launch")
+        withoutLease = true
+        lease.onContinueWithoutProtection()
+        retry()
+    }
+
+    /** Back within the saved server only; never to a page of another server. */
     fun goBack() {
-        if (webView.canGoBack()) webView.goBack()
+        if (canGoBackWithin(previousUrl(webView), serverBaseUrl)) {
+            webView.goBack()
+        } else {
+            // canGoBack was stale (e.g. the server changed with no navigation since): turn the back
+            // handler off so the next Back leaves the screen instead of being swallowed.
+            updateCanGoBack(webView)
+        }
+    }
+
+    private fun updateCanGoBack(view: WebView) {
+        _canGoBack.value = canGoBackWithin(previousUrl(view), serverBaseUrl)
+    }
+
+    /** The URL of the history entry before the current one, or null when there is none. */
+    private fun previousUrl(view: WebView): String? {
+        val list = view.copyBackForwardList()
+        val previous = list.currentIndex - 1
+        return if (previous >= 0) list.getItemAtIndex(previous)?.url else null
     }
 
     /** Call when the app goes to the background so the session survives a process kill. */
@@ -136,8 +237,8 @@ class WebViewHolder @Inject constructor(
 
     /**
      * Loads the saved server when the WebView is created and again only if its URL changes.
-     * A settings change while the page is in an error state also retries, so fixing the
-     * login on Connect recovers without a manual Retry. So does saving the *same* settings
+     * A settings change while the page is in an error state (other than SillyTavern's sign-in
+     * page or its welcome popup) also retries, so fixing the login on Connect recovers without a manual Retry. So does saving the *same* settings
      * again (which changes nothing in the store): with the page in an error state, Save on
      * Connect means "try this server now".
      */
@@ -145,9 +246,10 @@ class WebViewHolder @Inject constructor(
         scope.launch {
             repository.observe().collect { config ->
                 serverBaseUrl = config?.baseUrl
+                updateCanGoBack(view)
                 credentials = repository.credentials()
                 val baseUrl = config?.baseUrl ?: return@collect
-                if (baseUrl != loadedBaseUrl || pageState.value is PageState.Error) load(view, baseUrl)
+                if (baseUrl != loadedBaseUrl || pageState.value.isRetriedOnSettingsChange()) load(view, baseUrl)
             }
         }
         scope.launch {
@@ -160,29 +262,133 @@ class WebViewHolder @Inject constructor(
         }
     }
 
+    /**
+     * An error page loads again on any settings change, but SillyTavern's sign-in page and its
+     * welcome popup don't: the user may be typing there in full SillyTavern while the app saves
+     * something unrelated (opening full SillyTavern the first time saves that its notice was seen).
+     */
+    private fun PageState.isRetriedOnSettingsChange(): Boolean =
+        this is PageState.Error && error != PageError.SignInRequired && error != PageError.SetupNeeded
+
     private fun load(view: WebView, baseUrl: String) {
         loadedBaseUrl = baseUrl
-        tracker.onPageStarted()
+        appLoadCount++
+        readyWatchdog.cancel()
+        // A reload's limit must not end this load before it is even sent (it may wait for a size).
+        watchdog.cancel()
+        reloadPending = false
+        tracker.onLoadRequested()
         if (!bridge.isSupported) {
-            tracker.onMainFrameError(PageError.WebViewOutdated)
+            tracker.onLoadFailed(PageError.WebViewOutdated)
+            return
+        }
+        if (!withoutLease && !bridge.isDocumentStartSupported) {
+            Log.w(TAG, "WebView lacks document-start scripts; SillyTavern not loaded")
+            onNoDocumentStart()
+            return
+        }
+        if (!serverPolicy.allows(baseUrl)) {
+            tracker.onLoadFailed(PageError.ServerNotAllowed)
             return
         }
         view.doOnNonZeroSize {
-            // The listener only takes effect on the next navigation, so register it first.
+            // The listener and the lease only take effect on the next navigation, so register them first.
             bridge.registerListener(view, origin = baseUrl)
+            if (!withoutLease && !bridge.addLeaseScript(view, origin = baseUrl)) {
+                onNoDocumentStart()
+                return@doOnNonZeroSize
+            }
+            historyReset.onLoad(baseUrl)
             view.loadUrl(baseUrl)
             startWatchdog()
         }
     }
 
-    /** Gives up on a load the server never answers, instead of waiting ~2 min for the WebView. */
+    /**
+     * The lease can't run before SillyTavern's first request, so the page isn't loaded. The
+     * scrim offers updating the WebView or continuing without protection.
+     */
+    private fun onNoDocumentStart() {
+        lease.onDocumentStartUnsupported()
+    }
+
+    /**
+     * SillyTavern starting late (after [StartWatchdog] ran out) clears its "didn't start" error. Its
+     * welcome popup stops this load's timer and says where to answer it; starting clears that too.
+     */
+    private fun observeSillyTavernStart() {
+        scope.launch {
+            bridge.isReady.collect { ready -> if (ready) tracker.onSillyTavernStarted() }
+        }
+        scope.launch {
+            bridge.setupNeeded.collect { needed ->
+                if (!needed) return@collect
+                readyWatchdog.cancel()
+                tracker.onSetupNeeded()
+            }
+        }
+    }
+
+    /** Lets the bridge drop the signed-in account's lists when the page reaches the sign-in page. */
+    private fun observePageState() {
+        scope.launch { pageState.collect(bridge::onPageState) }
+    }
+
+    /**
+     * The page asked for a reload that hasn't happened 2.5 s later (`reloadPending`): Use here, Take
+     * over anyway and a return reload only after their claim, so this is where those reloads get the
+     * time limit.
+     */
+    private fun observeReloadPending() {
+        scope.launch {
+            lease.status.collect { status ->
+                if ((status as? LeaseStatus.Parked)?.reason == ParkReason.ReloadPending) onReloadRequested(restart = false)
+            }
+        }
+    }
+
+    /** A page that loaded but never started SillyTavern says so instead of loading forever. */
+    private fun watchForStart() {
+        readyWatchdog.onPageFinished {
+            val setupNeeded = bridge.setupNeeded.value
+            // The popup is still open but the page state lost it (a second finish of the same page): show it again.
+            if (setupNeeded) tracker.onSetupNeeded()
+            if (isNotStarted(pageState.value, bridgeReady = bridge.isReady.value, setupNeeded = setupNeeded, lease = lease.status.value)) {
+                Log.w(TAG, "SillyTavern didn't start in the loaded page")
+                tracker.onNotStarted()
+            }
+        }
+    }
+
+    /**
+     * Gives up on a load the server never answers, instead of waiting ~2 min (or, on a server that
+     * accepts the connection and never answers, for good) for the WebView. Only the page state
+     * changes: a page error already hides the lease scrim, and the next page start resets the lease.
+     */
     private fun startWatchdog() {
         watchdog.onLoadStarted {
-            // An HTTP or network error already ended this load; nothing to give up on.
-            if (pageState.value !is PageState.Loading) return@onLoadStarted
+            val giveUp = shouldGiveUp(pageState.value, reloadPending = reloadPending, progress = webView.progress)
+            reloadPending = false
+            if (!giveUp) return@onLoadStarted
+            Log.w(TAG, "Page load gave up: no answer from the server")
             webView.stopLoading()
-            tracker.onMainFrameError(PageError.Unreachable)
+            tracker.onLoadFailed(PageError.Unreachable)
         }
+    }
+
+    /** Debug builds only: the WebView's back history (size, current index, origins). */
+    private fun logHistory(view: WebView) {
+        if (!BuildConfig.DEBUG) return
+        val list = view.copyBackForwardList()
+        val origins = (0 until list.size).map { i -> list.getItemAtIndex(i)?.url?.let(::originOf) }
+        Log.d(TAG, "History: size=${list.size} current=${list.currentIndex} origins=$origins")
+    }
+
+    private fun originOf(url: String): String =
+        url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}:${it.port}" } ?: "(not http)"
+
+    private companion object {
+        const val TAG = "WebViewHolder"
     }
 
     /**

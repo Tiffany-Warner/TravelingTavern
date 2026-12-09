@@ -3,7 +3,9 @@ package com.tiffles.travelingtavern.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 
 /** The app's single Preferences DataStore. */
@@ -14,4 +16,13 @@ object SettingsKeys {
     val SERVER_BASE_URL = stringPreferencesKey("server_base_url")
     val SERVER_USERNAME_ENCRYPTED = stringPreferencesKey("server_username_enc")
     val SERVER_PASSWORD_ENCRYPTED = stringPreferencesKey("server_password_enc")
+
+    /** Chats hidden from the Chats tab, as `avatar/chatFile` keys. */
+    val HIDDEN_CHATS = stringSetPreferencesKey("hidden_chats")
+
+    /** The one-time desktop extension dialog was shown. */
+    val EXTENSION_PROMPT_SHOWN = booleanPreferencesKey("extension_prompt_shown")
+
+    /** Full SillyTavern's first-visit banner was shown. */
+    val FULL_SILLYTAVERN_BANNER_SEEN = booleanPreferencesKey("full_sillytavern_banner_seen")
 }

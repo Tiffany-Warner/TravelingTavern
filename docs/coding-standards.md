@@ -1,0 +1,110 @@
+# Coding Standards
+
+## Kotlin
+- Idiomatic: `val`, data/sealed classes, extension functions, `object` singletons, `when` over if/else chains
+- Explicit nullability, no platform types
+- Named args when params share a type
+- No `@Suppress` without a comment why
+
+## Compose
+- Compose only, no XML
+- One job per composable; extract reusable UI
+- Hoist state; keep composables stateless; no business logic (use ViewModel)
+- Use `remember`/`derivedStateOf` to avoid recomputation; use effects correctly, not for logic
+- Preview every composable (WebView host: preview loading/error states only)
+
+## Architecture
+- MVVM + clean layers. Feature code lives in its layer's folder:
+  - `ui/`: composables and ViewModels, one folder per feature (`[Feature]Screen.kt`, `[Feature]ViewModel.kt`, `components/`). A feature with several screens gets a sub-folder per screen, each with its own `components/` (`ui/characters/list/`, `ui/characters/create/`, `ui/apiconnections/models/`)
+    - Screens whose only entry point is Settings live under `ui/settings/` (`ui/settings/licenses/`). A screen with any other way in (Chat, a banner, an error state, first run) keeps its own top-level folder
+    - Shared UI in `ui/components/` (delete and discard dialogs and the delete sheet in `ui/components/dialogs/`); the shared WebView host in `ui/webview/`; theme in `ui/theme/`
+  - `domain/`: `model/` and `usecase/` with feature sub-folders (`model/characters/`, `usecase/lorebooks/`, …); types several features share (`PageState`, `PhotoCrop`) stay at the top of `model/`. `repository/` (interfaces). Pure Kotlin
+  - `data/`: repository impls, sources, mappers; one folder per concern (e.g. `bridge/`, `session/`, `webview/`, `settings/`, `remote/`, `service/`, `repository/`). `bridge/` holds only the page channel (client, messages, parser, requests, script, installer, repository, page stores), with its DTO mappers in `bridge/mappers/`
+  - Session lease code lives in `session/` folders in every layer (`ui/session/`, `data/session/`, `domain/model/session/`)
+  - `di/`: Hilt modules. Hilt only, no service locators or manual DI
+- Injected JS/CSS only in `app/src/main/assets/web/`, plus `session-lease.js`, copied from the `extension/` submodule into the generated assets at build time
+- One ViewModel per screen; exposes `StateFlow<UiState>` (sealed/data class), never mutable state
+- Use cases: single responsibility, testable
+
+## SillyTavern boundary (hard rules)
+- ST is source of truth for characters, chats, prompts, extensions
+- Never write ST chat/character files; never re-implement prompt assembly
+- All ST reads and actions (select character, send, generate) go through JS bridge (later: TravelingTavern-Bridge endpoints for reads)
+- `bridge.js` must work in any ST page: without `TravelingTavern` port it still hooks events and runs commands; only `post()` no-ops (the final phase also runs it in a headless SillyTavern page on the desktop)
+- Chats keyed by ST's avatar file + chat file name; times from `send_date`. No app chat IDs or copies
+- Anything affecting generation is saved in ST, never WebView-session-only. Exception: a deferred texting/story style, if it returns, is stored per chat in the app. Vibes (Phase 2) keep generation settings in ST (profile + preset copy); only name, icon, chips and description live on the phone
+- Code never makes generation calls to the connected model on the user's behalf: every generation starts from a user tap; no automatic retries or regenerates (user rule, 2026-11-22)
+
+## WebView
+- Exactly one instance, owned by `@Singleton` `data/webview/WebViewHolder`
+    - Built on `MutableContextWrapper(appContext)`; swap in Activity context on attach, back on detach (no leaks)
+    - Screens attach/detach it; switching screens/tabs never reloads ST
+- `setWebContentsDebuggingEnabled(BuildConfig.DEBUG)`
+- `WebChromeClient` file chooser/permissions ported from Aegis (ISC): keep its copyright/permission notice in ported files
+
+## JS bridge
+- `WebViewCompat.addWebMessageListener`, allowed origin = configured server origin only. Never `addJavascriptInterface`
+- If `WEB_MESSAGE_LISTENER` unsupported, show error state
+- Messages: JSON with `v` and `type`, parsed (Kotlin Serialization) into sealed `BridgeMessage`. Unknown types: log and ignore, never crash
+- Kotlin→JS only via `BridgeClient` (wraps `evaluateJavascript`); no JS strings in ViewModels
+- ST/extension selectors and globals only in `assets/web/st-selectors.js`
+
+## Navigation
+- Navigation Compose; routes as `const val` strings in `ui/navigation/Routes.kt`
+- Pass only primitive IDs; destination ViewModel fetches data
+- No composable-to-composable navigation
+
+## Data
+- DataStore (Preferences) for settings
+- Room only for app-owned data (notification history, reminder cache), never ST chats/cards. DAOs return `Flow`. Always migrate, never `fallbackToDestructiveMigration` in prod
+- OkHttp for direct HTTP (connection test, images); Retrofit + Kotlin Serialization for TravelingTavern-Bridge APIs later
+- One `@Singleton` `OkHttpClient` adds auth; Coil shares it
+- One repository per feature domain; map to domain models, no DTOs/bridge messages in UI
+
+## Security
+- Basic-auth credentials encrypted (Tink + Keystore), never plain DataStore
+- Never log credentials, cookies, credentialed URLs or message content at INFO+
+- Cleartext HTTP allowed app-wide (tailnet `http://`), documented in `network_security_config.xml`
+
+## Coroutines
+- `viewModelScope`; never `GlobalScope`
+- `IO` for disk/network, `Default` for CPU; WebView calls (`evaluateJavascript`, attach/detach) on `Main`
+- Timeouts and delays are `kotlin.time.Duration` (`15.seconds`), never a Long in milliseconds or seconds. An API that takes only a Long converts at the call (`.inWholeMilliseconds`, `.inWholeNanoseconds`)
+- One-shot events (close, saved, failed) through a buffered `Channel` (`receiveAsFlow()`): an event sent during a rotation waits for the screen instead of being dropped. `SharedFlow` only for events meant to drop while nobody listens (Chat's reply notices) or with several listeners (tab reselect). State: collect with `collectAsStateWithLifecycle()`
+- A navigation event (opens another screen) acts only while the screen that started it is showing: leaving it (another tab or screen; not a rotation or the app going to the background) drops the event
+
+## Naming
+- `PascalCase`: classes, interfaces, composables. `camelCase`: functions, vars. `SCREAMING_SNAKE_CASE`: constants. `snake_case`: resource IDs
+- Files match primary class
+- Injected CSS classes/DOM ids prefixed `tt-` (`tt-clean`, `tt-style-text`)
+
+## Theming
+- Material 3; colors and dynamic color: ui-guidelines.md
+- All colors/type/shapes via `MaterialTheme`; no hardcoded colors or px (use `dp`/`sp`)
+- Light + dark
+- Edge-to-edge with correct IME insets on every screen
+
+## Errors
+- `Result<T>` for async
+- Surface via UiState, never crash silently; friendly messages, log details
+- Every server-facing screen handles: loading, unreachable (likely Tailscale off), auth failed, empty
+
+## Testing
+- Unit (mockk, coroutines-test): ViewModels, use cases, `BridgeMessage` parsing incl. unknown/malformed
+- Compose UI tests (`androidTest/`, `createComposeRule`) for new/changed native screens/components with behavior worth guarding:
+    - Test stateless `…Content` with fixed `UiState` + fake callbacks (no Hilt/ViewModel/server)
+    - Cover each state (loading/error/empty/content), taps → right callback, enabled/disabled buttons
+    - Find by text/content description; `testTag` only if neither works
+    - Skip layout-only composables and WebView host
+    - When they run: before a release (`./gradlew connectedDebugAndroidTest`); `./gradlew build` runs the unit tests
+- WebView/bridge: verify manually on a device or emulator against a separate SillyTavern test install, never the server in daily use; note what was checked
+
+## Quality
+- No unused imports/vars; no unexplained commented-out code
+- Functions ≲40 lines; extract well-named helpers freely
+- Self-documenting; KDoc for public APIs and non-obvious logic
+- KDoc and comments say what the code does. No spec decision numbers, requirement IDs (EC…) or phase tags (1.10b); name a document only when it's critical to understanding what the code does or uses (e.g. a SillyTavern behavior verified in a spec's Notes)
+
+## License
+- This repo is AGPL-3.0-only (matches SillyTavern and the extension). No per-file license headers
+- New dependencies and copied code must use a license that can be combined with AGPL v3 (Apache 2.0, MIT, ISC, BSD, LGPL, GPL-3.0, AGPL-3.0; fonts under OFL). Ask me before anything else. Copied code keeps its own notice

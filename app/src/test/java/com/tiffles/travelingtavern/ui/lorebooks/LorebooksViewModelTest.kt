@@ -4,14 +4,15 @@ import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.lorebook
-import com.tiffles.travelingtavern.domain.model.LorebookFilter
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFilter
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
-import com.tiffles.travelingtavern.domain.usecase.CreateLorebookUseCase
-import com.tiffles.travelingtavern.domain.usecase.FilterLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.LorebookNameCheck
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.CreateLorebookUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.FilterLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.LorebookNameCheck
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -135,6 +136,7 @@ class LorebooksViewModelTest {
         library()
         val opened = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.openLorebook.collect { opened += it } }
+        viewModel.onScreenShown()
 
         viewModel.setCreateName("Kingdoms")
         viewModel.create()
@@ -142,6 +144,56 @@ class LorebooksViewModelTest {
         assertEquals(listOf("Kingdoms"), lorebooks.created)
         assertEquals(listOf("Kingdoms"), opened)
         assertEquals(CreateLorebookState(), viewModel.createState.value)
+    }
+
+    @Test
+    fun `a create that ends after leaving the tab doesn't open the lorebook on return`() = runTest {
+        collectState()
+        library()
+        viewModel.onScreenShown()
+        val gate = CompletableDeferred<Unit>()
+        lorebooks.actionGate = gate
+        viewModel.setCreateName("Kingdoms")
+        viewModel.create()
+
+        viewModel.onScreenLeft()
+        gate.complete(Unit)
+        viewModel.onScreenShown()
+        val opened = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.openLorebook.collect { opened += it } }
+
+        assertEquals(listOf("Kingdoms"), lorebooks.created)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun `a lorebook to open that the screen didn't take before leaving is dropped`() = runTest {
+        collectState()
+        library()
+        viewModel.onScreenShown()
+        viewModel.setCreateName("Kingdoms")
+        viewModel.create()
+
+        viewModel.onScreenLeft()
+        viewModel.onScreenShown()
+        val opened = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.openLorebook.collect { opened += it } }
+
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun `a create that ends while the screen is showing but not collecting (a rotation) still opens it`() = runTest {
+        collectState()
+        library()
+        viewModel.onScreenShown()
+        viewModel.setCreateName("Kingdoms")
+        viewModel.create()
+
+        val opened = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.openLorebook.collect { opened += it } }
+
+        assertEquals(listOf("Kingdoms"), opened)
     }
 
     @Test
@@ -159,6 +211,22 @@ class LorebooksViewModelTest {
         viewModel.create()
         assertTrue(viewModel.createState.value.failed)
         assertFalse(viewModel.createState.value.isCreating)
+    }
+
+    @Test
+    fun `a create that may have saved says so, not failed, until the name changes`() = runTest {
+        collectState()
+        library()
+
+        lorebooks.failure = LorebookFailure.MaybeSaved
+        viewModel.setCreateName("Kingdoms")
+        viewModel.create()
+        assertTrue(viewModel.createState.value.maybeSaved)
+        assertFalse(viewModel.createState.value.failed)
+        assertFalse(viewModel.createState.value.isCreating)
+
+        viewModel.setCreateName("Kingdoms 2")
+        assertFalse(viewModel.createState.value.maybeSaved)
     }
 
     @Test

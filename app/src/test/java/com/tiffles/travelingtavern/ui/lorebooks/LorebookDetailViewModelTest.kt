@@ -6,11 +6,16 @@ import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
-import com.tiffles.travelingtavern.domain.usecase.DeleteLorebookUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebookEntriesUseCase
-import com.tiffles.travelingtavern.domain.usecase.GetLorebooksUseCase
-import com.tiffles.travelingtavern.domain.usecase.SetLorebookActiveUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookUseCase
+import com.tiffles.travelingtavern.domain.usecase.characters.GetCharacterLibraryUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookActiveUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPhotoUseCase
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +59,9 @@ class LorebookDetailViewModelTest {
         GetLorebookEntriesUseCase(lorebooks),
         SetLorebookActiveUseCase(lorebooks),
         DeleteLorebookUseCase(lorebooks),
+        SetLorebookPictureUseCase(lorebooks),
+        SetLorebookPhotoUseCase(lorebooks),
+        GetCharacterLibraryUseCase(characters),
         lorebooks
     )
 
@@ -79,6 +87,121 @@ class LorebookDetailViewModelTest {
 
         lorebooks.failure = LorebookFailure.Failed
         assertEquals(LorebookDetailUiState.LoadFailed, collected(viewModel()).uiState.value)
+    }
+
+    @Test
+    fun `Retry reads only once the reloaded page is ready, showing Loading meanwhile`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
+        lorebooks.failure = null
+        val readsBefore = lorebooks.entriesCalls
+        lorebooks.reloadGate = CompletableDeferred()
+
+        vm.retry()
+        assertEquals(1, lorebooks.reloadPageCalls)
+        assertEquals(LorebookDetailUiState.Loading, vm.uiState.value)
+        assertEquals("nothing sent to the page being replaced", readsBefore, lorebooks.entriesCalls)
+
+        lorebooks.reloadGate!!.complete(true)
+        assertEquals(readsBefore + 1, lorebooks.entriesCalls)
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
+    fun `Retry with no ready page within the bound fails again, and can be tapped again`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        lorebooks.failure = null
+        val readsBefore = lorebooks.entriesCalls
+        lorebooks.reloadGate = CompletableDeferred(false)
+
+        vm.retry()
+
+        assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
+        assertEquals(readsBefore, lorebooks.entriesCalls)
+
+        lorebooks.reloadGate = null
+        vm.retry()
+        assertEquals(2, lorebooks.reloadPageCalls)
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
+    fun `a second Retry while one waits is ignored`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        lorebooks.reloadGate = CompletableDeferred()
+
+        vm.retry()
+        vm.retry()
+
+        assertEquals(1, lorebooks.reloadPageCalls)
+    }
+
+    @Test
+    fun `a fresh page re-reads, keeping the loaded entries until the answer`() = runTest {
+        val vm = collected(viewModel())
+        assertEquals(2, vm.success.entries.size)
+        lorebooks.entriesByName["Eldoria"] = listOf(entry(0), entry(1), entry(2))
+        lorebooks.entriesGate = CompletableDeferred()
+
+        lorebooks.pageReady.emit(Unit)
+        assertEquals("old entries stay on screen", 2, vm.success.entries.size)
+
+        lorebooks.entriesGate!!.complete(Unit)
+        assertEquals(3, vm.success.entries.size)
+    }
+
+    @Test
+    fun `a fresh page after a failure recovers by itself`() = runTest {
+        lorebooks.failure = LorebookFailure.Failed
+        val vm = collected(viewModel())
+        assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
+        lorebooks.failure = null
+
+        lorebooks.pageReady.emit(Unit)
+
+        assertEquals(2, vm.success.entries.size)
+        assertEquals(0, lorebooks.reloadPageCalls)
+    }
+
+    @Test
+    fun `a fresh page whose re-read fails keeps the loaded entries`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.failure = LorebookFailure.Failed
+
+        lorebooks.pageReady.emit(Unit)
+
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
+    fun `a fresh page that no longer has the lorebook shows NotFound`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.entriesByName.clear()
+
+        lorebooks.pageReady.emit(Unit)
+
+        assertEquals(LorebookDetailUiState.NotFound, vm.uiState.value)
+    }
+
+    @Test
+    fun `a newer read replaces one still running`() = runTest {
+        val vm = collected(viewModel())
+        val first = CompletableDeferred<Unit>()
+        lorebooks.entriesGate = first
+        lorebooks.pageReady.emit(Unit)
+        val second = CompletableDeferred<Unit>()
+        lorebooks.entriesGate = second
+        lorebooks.pageReady.emit(Unit)
+        lorebooks.entriesByName["Eldoria"] = listOf(entry(0), entry(1), entry(2))
+
+        first.complete(Unit)
+        assertEquals("the replaced read shows nothing", 2, vm.success.entries.size)
+
+        second.complete(Unit)
+        assertEquals(3, vm.success.entries.size)
     }
 
     @Test
@@ -113,6 +236,17 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
+    fun `a delete that ends while the screen isn't collecting (a rotation) still closes it`() = runTest {
+        val vm = collected(viewModel())
+
+        vm.delete()
+        val closed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.closed.collect { closed += it } }
+
+        assertEquals(1, closed.size)
+    }
+
+    @Test
     fun `deleting closes the screen`() = runTest {
         val vm = collected(viewModel())
         val closed = mutableListOf<Unit>()
@@ -134,5 +268,157 @@ class LorebookDetailViewModelTest {
 
         lorebooks.entriesChanged.emit("Eldoria")
         assertEquals(1, vm.success.entries.size)
+    }
+
+    @Test
+    fun `picture characters list the attached ones first, then the rest by name`() = runTest {
+        val bob = character("Bob")
+        val zed = character("Zed")
+        characters.characters.value = listOf(zed, seraphina, bob)
+
+        val vm = collected(viewModel())
+
+        assertEquals(listOf(seraphina, bob, zed), vm.success.pictureCharacters)
+    }
+
+    @Test
+    fun `the stored picture reaches the screen`() = runTest {
+        val picture = LorebookPicture.Character(seraphina.id)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = picture))
+
+        assertEquals(picture, collected(viewModel()).success.picture)
+    }
+
+    @Test
+    fun `the cover shown at the top matches the grid's`() = runTest {
+        val crop = PhotoCrop(0f, 0f, 1f, 0.5f)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = LorebookPicture.Character(seraphina.id, crop)))
+
+        val state = collected(viewModel()).success
+
+        assertEquals(seraphina.portraitUrl, state.coverUrl)
+        assertEquals(crop, state.coverCrop)
+        assertTrue(state.coverIsPortrait)
+    }
+
+    @Test
+    fun `no picture shows no cover`() = runTest {
+        val state = collected(viewModel()).success
+
+        assertEquals(null, state.coverUrl)
+        assertEquals(null, state.coverCrop)
+    }
+
+    @Test
+    fun `using a character's picture saves it with its framing and reports it once done`() = runTest {
+        val vm = collected(viewModel())
+        val saved = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
+        lorebooks.actionGate = CompletableDeferred()
+        val crop = PhotoCrop(left = 0f, top = 0f, right = 1f, bottom = 0.5f)
+
+        vm.useCharacterPicture(seraphina, crop)
+        assertTrue(vm.success.isWorking)
+        assertTrue(saved.isEmpty())
+
+        lorebooks.actionGate!!.complete(Unit)
+        assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id, crop)), lorebooks.pictureChanges)
+        assertEquals(1, saved.size)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `choosing a photo saves it and reports it once done`() = runTest {
+        val vm = collected(viewModel())
+        val saved = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.usePhoto("content://picked/1", PhotoCrop.Full)
+        assertTrue(vm.success.isWorking)
+        assertTrue(saved.isEmpty())
+
+        lorebooks.actionGate!!.complete(Unit)
+        assertEquals(listOf("Eldoria" to "content://picked/1"), lorebooks.photoChanges)
+        assertEquals(1, saved.size)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `replacing a photo with another sends only the new one and its crop (the bridge deletes the old file)`() = runTest {
+        val crop = PhotoCrop(left = 0f, top = 0.25f, right = 1f, bottom = 1f)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", "http://192.0.2.1:8000/a")))
+        val vm = collected(viewModel())
+
+        vm.usePhoto("content://picked/2", crop)
+
+        assertEquals(listOf("Eldoria" to "content://picked/2"), lorebooks.photoChanges)
+        assertEquals(listOf(crop), lorebooks.photoCrops)
+        assertTrue(lorebooks.pictureChanges.isEmpty())
+    }
+
+    @Test
+    fun `a failed photo reports it and keeps the old picture`() = runTest {
+        val old = LorebookPicture.Character(seraphina.id)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", picture = old))
+        val vm = collected(viewModel())
+        val failed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureFailed.collect { failed += it } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.usePhoto("content://picked/1", PhotoCrop.Full)
+
+        assertEquals(1, failed.size)
+        assertEquals(old, vm.success.picture)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `a photo while another change runs is ignored`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.useCharacterPicture(seraphina, crop = null)
+        vm.usePhoto("content://picked/1", PhotoCrop.Full)
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertTrue(lorebooks.photoChanges.isEmpty())
+    }
+
+    @Test
+    fun `removing saves no picture`() = runTest {
+        val vm = collected(viewModel())
+
+        vm.removePicture()
+
+        assertEquals(listOf("Eldoria" to null), lorebooks.pictureChanges)
+    }
+
+    @Test
+    fun `a failed picture change reports it and doesn't report a save`() = runTest {
+        val vm = collected(viewModel())
+        val saved = mutableListOf<Unit>()
+        val failed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureSaved.collect { saved += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pictureFailed.collect { failed += it } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.useCharacterPicture(seraphina, crop = null)
+
+        assertTrue(saved.isEmpty())
+        assertEquals(1, failed.size)
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `a second picture change while one runs is ignored`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.useCharacterPicture(seraphina, crop = null)
+        vm.removePicture()
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id)), lorebooks.pictureChanges)
     }
 }

@@ -3,21 +3,33 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryDto
 import com.tiffles.travelingtavern.data.bridge.LorebookEntryInput
+import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.media.PictureShape
+import com.tiffles.travelingtavern.data.webview.LoadWatchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
-import com.tiffles.travelingtavern.domain.model.Lorebook
-import com.tiffles.travelingtavern.domain.model.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
@@ -33,7 +45,8 @@ import javax.inject.Singleton
 class LorebookRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
-    private val holder: WebViewHolder
+    private val holder: WebViewHolder,
+    private val pictures: PictureEncoder
 ) : LorebookRepository {
 
     private val nextRequestId = AtomicLong()
@@ -46,15 +59,27 @@ class LorebookRepositoryImpl @Inject constructor(
     override val entriesChanged: SharedFlow<String> = _entriesChanged.asSharedFlow()
 
     override suspend fun refresh() {
-        withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
+        withTimeoutOrNull(REFRESH_TIMEOUT) {
             bridge.isReady.first { it }
-            bridge.messages
-                .onSubscription { client.requestLorebooks(fromServer = true) }
-                .first { it is BridgeMessage.Lorebooks || it is BridgeMessage.Error }
+            bridge.messages.sendAndAwait({ client.requestLorebooks(fromServer = true) }) { it is BridgeMessage.Lorebooks || it is BridgeMessage.Error }
         }
     }
 
     override fun retry() = holder.retry()
+
+    override val pageReady: Flow<Unit> = bridge.messages.filter { it is BridgeMessage.Ready }.map { }
+
+    /**
+     * Listens for the new page's ready before reloading, so a ready from the page being replaced
+     * (the bridge's ready flag stays true until the reload starts) is never taken for it.
+     */
+    override suspend fun reloadPage(): Boolean {
+        val ready = withTimeoutOrNull(PAGE_READY_TIMEOUT) {
+            bridge.messages.onSubscription { holder.retry() }.first { it is BridgeMessage.Ready }
+        }
+        if (ready == null) Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT after a reload")
+        return ready != null
+    }
 
     override suspend fun entries(name: String): Result<List<LorebookEntry>> =
         when (val answer = ask { client.requestLorebook(it, name) }) {
@@ -62,8 +87,8 @@ class LorebookRepositoryImpl @Inject constructor(
             else -> failure(answer)
         }
 
-    override suspend fun create(name: String): Result<String> = ask { client.createLorebook(it, name) }
-        .toResult { it.name ?: name }
+    override suspend fun create(name: String): Result<String> = request { client.createLorebook(it, name) }
+        .toCreateResult { it.name ?: name }
 
     override suspend fun delete(name: String): Result<Unit> = ask { client.deleteLorebook(it, name) }
         .toResult { }
@@ -71,9 +96,12 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         ask { client.setLorebookGlobal(it, name, enabled) }.toResult { }
 
-    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int> {
+    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
         val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
-        val result = ask { client.saveLorebookEntry(it, lorebook, input) }.toResult { it.uid ?: entry.uid ?: -1 }
+        val reply = request { client.saveLorebookEntry(it, lorebook, input) }
+        // Only a new entry can be made twice by a retry; saving an existing one again is harmless.
+        val result = if (entry.uid == null) reply.toCreateResult { it.uid }
+        else reply.answer().toResult { it.uid ?: entry.uid }
         if (result.isSuccess) _entriesChanged.tryEmit(lorebook)
         return result
     }
@@ -84,24 +112,46 @@ class LorebookRepositoryImpl @Inject constructor(
         return result
     }
 
-    override suspend fun countTokens(text: String): Int? =
-        (ask(TOKEN_TIMEOUT_MS) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
+    /** Four server round trips (list, load, save, re-read), so it gets the longer bound. */
+    override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
+        ask(PICTURE_TIMEOUT) { client.setLorebookPicture(it, lorebook, LorebookPictureMapper.toStored(picture)) }.toResult { }
 
-    /** Sends a tagged request (once the page is ready) and returns its answer, or null on timeout. */
-    private suspend fun ask(
-        timeoutMs: Long = ACTION_TIMEOUT_MS,
-        send: suspend (requestId: String) -> Unit
-    ): BridgeMessage? {
-        val requestId = "lb${nextRequestId.incrementAndGet()}"
-        val answer = withTimeoutOrNull(timeoutMs) {
-            bridge.isReady.first { it }
-            bridge.messages
-                .onSubscription { send(requestId) }
-                .first { it.requestId() == requestId }
-        }
-        if (answer == null) Log.w(TAG, "No answer to a lorebook request within $timeoutMs ms")
-        return answer
+    /** An upload plus the four round trips of [setPicture], so it gets a longer bound still. */
+    override suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit> {
+        val dataUrl = pictures.encode(uri, PictureShape.Region(crop))
+            ?: return Result.failure(LorebookException(LorebookFailure.Failed))
+        return ask(PHOTO_TIMEOUT) { client.setLorebookPhoto(it, lorebook, dataUrl) }.toResult { }
     }
+
+    override suspend fun countTokens(text: String): Int? =
+        (ask(TOKEN_TIMEOUT) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
+
+    /** Sends a tagged request (once the page is ready) and returns its answer, or null if refused or on timeout. */
+    private suspend fun ask(
+        timeout: Duration = ACTION_TIMEOUT,
+        send: suspend (requestId: String) -> Boolean
+    ): BridgeMessage? = (request(timeout, send) as? BridgeReply.Answered)?.message
+
+    /** Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. */
+    private suspend fun request(
+        timeout: Duration = ACTION_TIMEOUT,
+        send: suspend (requestId: String) -> Boolean
+    ): BridgeReply {
+        val requestId = "lb${nextRequestId.incrementAndGet()}"
+        val reply = withTimeoutOrNull(timeout) {
+            bridge.isReady.first { it }
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
+        } ?: BridgeReply.TimedOut
+        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a lorebook request within $timeout")
+        return reply
+    }
+
+    private fun BridgeReply.answer(): BridgeMessage? = (this as? BridgeReply.Answered)?.message
+
+    /** A create's result: no answer in time is [LorebookFailure.MaybeSaved], not a plain failure. */
+    private inline fun <T> BridgeReply.toCreateResult(value: (BridgeMessage.LorebookResult) -> T): Result<T> =
+        if (this == BridgeReply.TimedOut) Result.failure(LorebookException(LorebookFailure.MaybeSaved))
+        else answer().toResult(value)
 
     private fun BridgeMessage.requestId(): String? = when (this) {
         is BridgeMessage.LorebookEntries -> requestId
@@ -135,8 +185,11 @@ class LorebookRepositoryImpl @Inject constructor(
         private const val EVENT_BUFFER = 8
         private const val ERROR_NOT_FOUND = "notFound"
         private const val ERROR_EXISTS = "exists"
-        const val ACTION_TIMEOUT_MS = 10_000L
-        const val REFRESH_TIMEOUT_MS = 15_000L
-        const val TOKEN_TIMEOUT_MS = 5_000L
+        val ACTION_TIMEOUT = 10.seconds
+        val REFRESH_TIMEOUT = 15.seconds
+        val TOKEN_TIMEOUT = 5.seconds
+        val PICTURE_TIMEOUT = 15.seconds
+        val PHOTO_TIMEOUT = 30.seconds
+        val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
     }
 }

@@ -10,29 +10,65 @@ object Routes {
         const val CHATS = "tab/chats"
         const val CHARACTERS = "tab/characters"
         const val LOREBOOKS = "tab/lorebooks"
-        const val ME = "tab/me"
+        const val SETTINGS = "tab/settings"
 
         /** Start destination inside each tab graph. */
         const val CHATS_ROOT = "chats"
         const val CHARACTERS_ROOT = "characters"
         const val LOREBOOKS_ROOT = "lorebooks"
-        const val ME_ROOT = "me"
+        const val SETTINGS_ROOT = "settings"
     }
 
     /** Destinations that cover the whole screen and hide the bottom bar. */
     object FullScreen {
         const val CONNECT = "connect"
-        const val ADVANCED = "advanced"
+        const val FULL_SILLYTAVERN = "full-sillytavern"
+        const val LICENSES = "licenses"
 
+        /** API connections, from its Settings row. */
+        const val API_CONNECTIONS = "api-connections"
+
+        /** API connections' model list, from its Model row. */
+        const val API_MODELS = "api-connections/models"
+
+        /** The Overwrite protection page, from its Settings row. */
+        const val PROTECTION = "protection"
+
+        /** Create a character, from the + on Characters. */
+        const val CREATE_CHARACTER = "character/new"
+
+        /**
+         * Edit a character, from Chat's ⋮ and a Characters card's long-press: the same
+         * screen as [CREATE_CHARACTER], in edit mode. Only the ID travels; the screen reads the card.
+         * Avatar file names contain spaces, so it is URL-encoded.
+         */
+        object EditCharacter {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "character/edit/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "character/edit/${Uri.encode(characterId)}"
+        }
+
+        /**
+         * One character's chat; [ARG_CHAT_FILE] (SillyTavern's chat file name without `.jsonl`)
+         * is optional — without it SillyTavern's current chat for the character opens.
+         */
         object Chat {
             const val ARG_CHARACTER_ID = "characterId"
-            const val ROUTE = "chat/{$ARG_CHARACTER_ID}"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "chat/{$ARG_CHARACTER_ID}?$ARG_CHAT_FILE={$ARG_CHAT_FILE}"
+
+            /** For a future notification tap: `travelingtavern://chat/<id>?chatFile=<file>`. */
+            const val DEEP_LINK = "travelingtavern://chat/{$ARG_CHARACTER_ID}?$ARG_CHAT_FILE={$ARG_CHAT_FILE}"
 
             /**
-             * Builds the route for one character. SillyTavern character IDs are avatar
-             * file names (e.g. `Seraphina.png`), so the ID is URL-encoded.
+             * Builds the route. SillyTavern character IDs are avatar file names (e.g.
+             * `Seraphina.png`) and chat files contain spaces, so both are URL-encoded.
              */
-            fun create(characterId: String): String = "chat/${Uri.encode(characterId)}"
+            fun create(characterId: String, chatFile: String? = null): String {
+                val base = "chat/${Uri.encode(characterId)}"
+                return if (chatFile == null) base else "$base?$ARG_CHAT_FILE=${Uri.encode(chatFile)}"
+            }
         }
 
         /** One lorebook's entries. Lorebook names are their IDs (and file names), so URL-encoded. */
@@ -51,6 +87,23 @@ object Routes {
             const val ROUTE = "lorebook/{$ARG_NAME}/entry/{$ARG_UID}"
 
             fun create(name: String, uid: Int = NEW_ENTRY): String = "lorebook/${Uri.encode(name)}/entry/$uid"
+        }
+
+        /** The Personas list. [ARG_IN_CHAT]: opened from a chat, so picking also locks it to that chat. */
+        object Personas {
+            const val ARG_IN_CHAT = "inChat"
+            const val ROUTE = "personas?$ARG_IN_CHAT={$ARG_IN_CHAT}"
+
+            fun create(inChat: Boolean): String = "personas?$ARG_IN_CHAT=$inChat"
+        }
+
+        /** The persona editor; without [ARG_AVATAR_ID] it creates a new persona. */
+        object PersonaEditor {
+            const val ARG_AVATAR_ID = "avatarId"
+            const val ROUTE = "persona?$ARG_AVATAR_ID={$ARG_AVATAR_ID}"
+
+            fun create(avatarId: String? = null): String =
+                if (avatarId == null) "persona" else "persona?$ARG_AVATAR_ID=${Uri.encode(avatarId)}"
         }
     }
 }

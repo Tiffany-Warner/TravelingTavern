@@ -1,11 +1,13 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -49,8 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.ui.components.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.domain.repository.LorebookFailure
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -58,24 +63,28 @@ fun LorebookEntryScreen(onBack: () -> Unit, viewModel: LorebookEntryViewModel = 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val failedMessage = stringResource(R.string.lorebook_action_failed)
+    val maybeSavedMessage = stringResource(R.string.create_maybe_saved)
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
 
+    BackHandler(onBack = viewModel::back)
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
     LaunchedEffect(viewModel) {
-        viewModel.actionFailed.collect {
+        viewModel.actionFailed.collect { failure ->
             deleteSheetOpen = false
-            snackbar.showSnackbar(failedMessage)
+            snackbar.showSnackbar(if (failure == LorebookFailure.MaybeSaved) maybeSavedMessage else failedMessage)
         }
     }
 
     LorebookEntryContent(
         uiState = uiState,
         snackbar = snackbar,
-        onBack = onBack,
+        onBack = viewModel::back,
         onFormChange = viewModel::update,
         onSave = viewModel::save,
         onDeleteClick = { deleteSheetOpen = true },
-        onRetry = viewModel::retry
+        onRetry = viewModel::retry,
+        onDiscard = viewModel::discard,
+        onKeepEditing = viewModel::keepEditing
     )
 
     val editing = uiState as? LorebookEntryUiState.Editing
@@ -99,6 +108,8 @@ fun LorebookEntryContent(
     onSave: () -> Unit,
     onDeleteClick: () -> Unit,
     onRetry: () -> Unit,
+    onDiscard: () -> Unit,
+    onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -142,13 +153,21 @@ fun LorebookEntryContent(
                     modifier = Modifier.padding(16.dp)
                 )
                 LorebookEntryUiState.LoadFailed -> EmptyState(
-                    message = stringResource(R.string.lorebook_load_failed),
+                    message = stringResource(R.string.entry_load_failed),
                     actionLabel = stringResource(R.string.lorebook_retry),
                     onAction = onRetry
                 )
                 is LorebookEntryUiState.Editing -> EntryFields(uiState, onFormChange)
             }
         }
+    }
+
+    if (editing?.showDiscard == true) {
+        DiscardChangesDialog(
+            title = stringResource(if (editing.isNew) R.string.entry_discard_new_title else R.string.discard_changes_title),
+            onDiscard = onDiscard,
+            onKeepEditing = onKeepEditing
+        )
     }
 }
 
@@ -193,20 +212,24 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
             supportingText = { Text(stringResource(R.string.entry_keywords_hint)) },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        LongTextField(
             value = form.content,
             onValueChange = { onFormChange(form.copy(content = it)) },
-            label = { Text(stringResource(R.string.entry_content)) },
+            label = stringResource(R.string.entry_content),
             supportingText = state.tokenCount?.let { count -> { Text(pluralStringResource(R.plurals.entry_tokens, count, count)) } },
             minLines = CONTENT_MIN_LINES,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
         ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text(stringResource(R.string.entry_enabled)) },
+            // The height the ListItem before Material 3 1.5 gave this row: 8 dp around the switch's
+            // 48 dp touch target, so the row looks the same.
+            modifier = Modifier.heightIn(min = 64.dp),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             trailingContent = { Switch(checked = form.enabled, onCheckedChange = { onFormChange(form.copy(enabled = it)) }) }
-        )
+        ) {
+            Text(stringResource(R.string.entry_enabled))
+        }
         Text(
             text = stringResource(R.string.entry_more_settings),
             style = MaterialTheme.typography.bodySmall,
@@ -228,7 +251,7 @@ private fun LorebookEntryContentPreview() {
                 isNew = false,
                 tokenCount = 9
             ),
-            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -239,7 +262,7 @@ private fun LorebookEntryNotFoundPreview() {
     TravelingTavernTheme {
         LorebookEntryContent(
             uiState = LorebookEntryUiState.NotFound,
-            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}
+            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }

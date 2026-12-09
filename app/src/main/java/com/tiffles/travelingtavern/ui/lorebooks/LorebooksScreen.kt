@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.LorebookCard
-import com.tiffles.travelingtavern.domain.model.LorebookFilter
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFilter
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
@@ -62,6 +64,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 fun LorebooksScreen(
     onOpenLorebook: (name: String) -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LorebooksViewModel = hiltViewModel()
 ) {
@@ -73,6 +76,12 @@ fun LorebooksScreen(
     val gridState = rememberLazyGridState()
 
     OnTabReselected(TopLevelTab.LOREBOOKS) { gridState.animateScrollToItem(0) }
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        viewModel.onScreenShown()
+        // A rotation isn't leaving: keep a lorebook to open for the new screen.
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onScreenLeft() }
+    }
     LaunchedEffect(viewModel) {
         viewModel.openLorebook.collect { name ->
             createSheetOpen = false
@@ -92,6 +101,7 @@ fun LorebooksScreen(
             onRefresh = viewModel::refresh,
             onRetry = viewModel::retry,
             onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             onOpenCreate = {
                 viewModel.startCreate()
                 createSheetOpen = true
@@ -120,6 +130,7 @@ data class LorebooksCallbacks(
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenServerSettings: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {},
     val onOpenCreate: () -> Unit = {}
 )
 
@@ -231,6 +242,7 @@ private fun LorebooksBody(
             error = uiState.error,
             onRetry = callbacks.onRetry,
             onOpenServerSettings = callbacks.onOpenServerSettings,
+            onOpenFullSillyTavern = callbacks.onOpenFullSillyTavern,
             modifier = Modifier.padding(16.dp)
         )
         LorebooksUiState.Empty -> EmptyState(

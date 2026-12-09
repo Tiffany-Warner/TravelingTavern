@@ -1,19 +1,24 @@
 package com.tiffles.travelingtavern.ui.connect
 
-import com.tiffles.travelingtavern.domain.model.ConnectionResult
-import com.tiffles.travelingtavern.domain.model.ServerConfig
+import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
+import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
+import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
-import com.tiffles.travelingtavern.domain.usecase.TestConnectionUseCase
+import com.tiffles.travelingtavern.domain.usecase.connection.TestConnectionUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -28,11 +33,19 @@ class ConnectViewModelTest {
 
     private val testConnection: TestConnectionUseCase = mockk()
     private val repository: ServerConfigRepository = mockk(relaxed = true)
+    private val saved = MutableStateFlow<ServerConfig?>(null)
     private lateinit var viewModel: ConnectViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        every { repository.observe() } returns saved
+        viewModel = ConnectViewModel(testConnection, repository)
+    }
+
+    /** Change server: a server is already saved when Connect opens. */
+    private fun openWithSaved(config: ServerConfig) {
+        saved.value = config
         viewModel = ConnectViewModel(testConnection, repository)
     }
 
@@ -41,83 +54,218 @@ class ConnectViewModelTest {
         Dispatchers.resetMain()
     }
 
-    @Test
-    fun `save is disabled until a successful test`() = runTest {
-        viewModel.onUrlChange("100.64.0.2:8000")
-        assertFalse(viewModel.uiState.value.canSave)
-
-        coEvery { testConnection("100.64.0.2:8000", null, null) } returns ConnectionResult.Success
-        viewModel.testConnection()
-
-        assertTrue(viewModel.uiState.value.canSave)
-        assertEquals(TestState.Result(ConnectionResult.Success), viewModel.uiState.value.testState)
+    private fun TestScope.collectEvents(): List<ConnectEvent> {
+        val events = mutableListOf<ConnectEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+        return events
     }
 
     @Test
-    fun `editing any field invalidates the last result`() = runTest {
-        viewModel.onUrlChange("100.64.0.2:8000")
-        coEvery { testConnection(any(), any(), any()) } returns ConnectionResult.Success
-        viewModel.testConnection()
+    fun `connect is disabled until there is an address`() {
+        assertFalse(viewModel.uiState.value.canConnect)
 
-        viewModel.onUrlChange("100.64.0.2:8001")
+        viewModel.onUrlChange("192.0.2.1:8000")
 
-        assertEquals(TestState.Idle, viewModel.uiState.value.testState)
-        assertFalse(viewModel.uiState.value.canSave)
+        assertTrue(viewModel.uiState.value.canConnect)
     }
 
     @Test
-    fun `auth required reveals the login fields`() = runTest {
-        viewModel.onUrlChange("100.64.0.2:8000")
-        coEvery { testConnection(any(), null, null) } returns ConnectionResult.AuthRequired
-
-        viewModel.testConnection()
-
-        assertTrue(viewModel.uiState.value.loginEnabled)
-        assertFalse(viewModel.uiState.value.canSave)
-    }
-
-    @Test
-    fun `credentials are only sent when login is enabled`() = runTest {
-        viewModel.onUrlChange("100.64.0.2:8000")
-        viewModel.onUsernameChange("user")
-        viewModel.onPasswordChange("pass")
-        coEvery { testConnection("100.64.0.2:8000", null, null) } returns ConnectionResult.Success
-
-        viewModel.testConnection()
-
-        coVerify(exactly = 1) { testConnection("100.64.0.2:8000", null, null) }
-    }
-
-    @Test
-    fun `save persists the normalized config and emits Saved`() = runTest {
-        viewModel.onUrlChange("100.64.0.2:8000/")
+    fun `success saves the normalized config and emits Saved`() = runTest {
+        val events = collectEvents()
+        viewModel.onUrlChange("192.0.2.1:8000/")
         viewModel.onLoginEnabledChange(true)
         viewModel.onUsernameChange("user")
         viewModel.onPasswordChange("pass")
         coEvery { testConnection(any(), "user", "pass") } returns ConnectionResult.Success
-        viewModel.testConnection()
 
-        val events = mutableListOf<ConnectEvent>()
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) { viewModel.events.collect { events += it } }
-        viewModel.save()
-        runCurrent()
-        collector.cancel()
+        viewModel.connect()
 
         assertEquals(listOf(ConnectEvent.Saved), events)
-        coVerify {
-            repository.save(
-                ServerConfig(baseUrl = "http://100.64.0.2:8000", username = "user", hasPassword = true),
-                "pass"
-            )
-        }
+        coVerify { repository.save("http://192.0.2.1:8000", "user", PasswordUpdate.Replace("pass")) }
     }
 
     @Test
-    fun `save does nothing without a successful test`() = runTest {
-        viewModel.onUrlChange("100.64.0.2:8000")
+    fun `shows connecting while the test runs and ignores repeat taps`() = runTest {
+        val gate = CompletableDeferred<ConnectionResult>()
+        viewModel.onUrlChange("192.0.2.1:8000")
+        coEvery { testConnection(any(), any(), any()) } coAnswers { gate.await() }
 
-        viewModel.save()
+        viewModel.connect()
+        viewModel.connect()
+        viewModel.onUrlChange("ignored while connecting")
 
-        coVerify(exactly = 0) { repository.save(any(), any()) }
+        assertEquals(ConnectStatus.Connecting, viewModel.uiState.value.status)
+        assertEquals("192.0.2.1:8000", viewModel.uiState.value.url)
+        coVerify(exactly = 1) { testConnection(any(), any(), any()) }
+        gate.complete(ConnectionResult.Unreachable)
+        assertEquals(ConnectStatus.Failed(ConnectionResult.Unreachable), viewModel.uiState.value.status)
+    }
+
+    @Test
+    fun `failure shows the error, keeps the inputs and saves nothing`() = runTest {
+        val events = collectEvents()
+        viewModel.onUrlChange("192.0.2.1:8000")
+        viewModel.onLoginEnabledChange(true)
+        viewModel.onUsernameChange("user")
+        viewModel.onPasswordChange("wrong")
+        coEvery { testConnection(any(), any(), any()) } returns ConnectionResult.AuthFailed
+
+        viewModel.connect()
+
+        val state = viewModel.uiState.value
+        assertEquals(ConnectStatus.Failed(ConnectionResult.AuthFailed), state.status)
+        assertEquals(listOf("192.0.2.1:8000", "user", "wrong"), listOf(state.url, state.username, state.password))
+        assertTrue(state.loginEnabled && state.canConnect)
+        assertTrue(events.isEmpty())
+        coVerify(exactly = 0) { repository.save(any(), any(), any()) }
+    }
+
+    @Test
+    fun `editing any field clears the error`() = runTest {
+        viewModel.onUrlChange("192.0.2.1:8000")
+        coEvery { testConnection(any(), any(), any()) } returns ConnectionResult.Unreachable
+        viewModel.connect()
+
+        viewModel.onUrlChange("192.0.2.1:8080")
+
+        assertEquals(ConnectStatus.Idle, viewModel.uiState.value.status)
+    }
+
+    @Test
+    fun `auth required turns on the authentication fields`() = runTest {
+        viewModel.onUrlChange("192.0.2.1:8000")
+        coEvery { testConnection(any(), null, null) } returns ConnectionResult.AuthRequired
+
+        viewModel.connect()
+
+        assertTrue(viewModel.uiState.value.loginEnabled)
+        assertEquals(ConnectStatus.Failed(ConnectionResult.AuthRequired), viewModel.uiState.value.status)
+    }
+
+    @Test
+    fun `credentials are only sent when authentication is on`() = runTest {
+        viewModel.onUrlChange("192.0.2.1:8000")
+        viewModel.onUsernameChange("user")
+        viewModel.onPasswordChange("pass")
+        coEvery { testConnection("192.0.2.1:8000", null, null) } returns ConnectionResult.Success
+
+        viewModel.connect()
+
+        coVerify(exactly = 1) { testConnection("192.0.2.1:8000", null, null) }
+        coVerify { repository.save("http://192.0.2.1:8000", null, PasswordUpdate.Clear) }
+    }
+
+    @Test
+    fun `first launch starts empty`() {
+        val state = viewModel.uiState.value
+
+        assertEquals("", state.url)
+        assertFalse(state.loginEnabled)
+        assertFalse(state.keepsSavedPassword)
+    }
+
+    @Test
+    fun `change server shows the saved address and login, never the password`() {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+
+        val state = viewModel.uiState.value
+        assertEquals(SERVER, state.url)
+        assertTrue(state.loginEnabled)
+        assertEquals("user", state.username)
+        assertEquals("", state.password)
+        assertTrue(state.keepsSavedPassword)
+    }
+
+    @Test
+    fun `a saved server without login leaves the switch off`() {
+        openWithSaved(ServerConfig(SERVER, username = null, hasPassword = false))
+
+        assertEquals(SERVER, viewModel.uiState.value.url)
+        assertFalse(viewModel.uiState.value.loginEnabled)
+    }
+
+    @Test
+    fun `an empty password keeps the saved one`() = runTest {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+        coEvery { testConnection(any(), "user", "", true) } returns ConnectionResult.Success
+
+        viewModel.connect()
+
+        coVerify { repository.save(SERVER, "user", PasswordUpdate.Keep) }
+    }
+
+    @Test
+    fun `a typed password replaces the saved one`() = runTest {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+        viewModel.onPasswordChange("new")
+        coEvery { testConnection(any(), "user", "new", false) } returns ConnectionResult.Success
+
+        viewModel.connect()
+
+        coVerify { repository.save(SERVER, "user", PasswordUpdate.Replace("new")) }
+    }
+
+    @Test
+    fun `turning the login off clears it`() = runTest {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+        viewModel.onLoginEnabledChange(false)
+        coEvery { testConnection(any(), null, null, false) } returns ConnectionResult.Success
+
+        viewModel.connect()
+
+        assertFalse(viewModel.uiState.value.keepsSavedPassword)
+        coVerify { repository.save(SERVER, null, PasswordUpdate.Clear) }
+    }
+
+    @Test
+    fun `a different address needs the password again`() = runTest {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+        viewModel.onUrlChange("192.0.2.2:8000")
+
+        val state = viewModel.uiState.value
+        assertFalse(state.keepsSavedPassword)
+        assertTrue(state.savedPasswordNeedsRetyping)
+        coEvery { testConnection(any(), "user", "", false) } returns ConnectionResult.AuthFailed
+        viewModel.connect()
+        coVerify(exactly = 1) { testConnection("192.0.2.2:8000", "user", "", false) }
+    }
+
+    @Test
+    fun `the same server typed differently still keeps the password`() {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+
+        viewModel.onUrlChange("192.0.2.1:8000/")
+
+        assertTrue(viewModel.uiState.value.keepsSavedPassword)
+    }
+
+    @Test
+    fun `a slow saved config never overwrites what the user typed`() {
+        val gate = CompletableDeferred<ServerConfig?>()
+        every { repository.observe() } returns flow { emit(gate.await()) }
+        viewModel = ConnectViewModel(testConnection, repository)
+        viewModel.onUrlChange("192.0.2.9:8000")
+
+        gate.complete(ServerConfig(SERVER, username = "user", hasPassword = true))
+
+        assertEquals("192.0.2.9:8000", viewModel.uiState.value.url)
+        assertFalse(viewModel.uiState.value.loginEnabled)
+    }
+
+    @Test
+    fun `a changed username needs the password again`() = runTest {
+        openWithSaved(ServerConfig(SERVER, username = "user", hasPassword = true))
+        viewModel.onUsernameChange("someone")
+
+        val state = viewModel.uiState.value
+        assertFalse(state.keepsSavedPassword)
+        assertTrue(state.savedPasswordNeedsRetyping)
+        coEvery { testConnection(any(), "someone", "", false) } returns ConnectionResult.Success
+        viewModel.connect()
+        coVerify { repository.save(SERVER, "someone", PasswordUpdate.Clear) }
+    }
+
+    private companion object {
+        const val SERVER = "http://192.0.2.1:8000"
     }
 }

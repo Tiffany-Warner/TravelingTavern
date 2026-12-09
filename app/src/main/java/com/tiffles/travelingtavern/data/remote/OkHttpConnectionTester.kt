@@ -1,8 +1,9 @@
 package com.tiffles.travelingtavern.data.remote
 
 import android.util.Log
-import com.tiffles.travelingtavern.domain.model.ConnectionResult
+import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -18,13 +19,15 @@ import javax.inject.Inject
 /**
  * `GET {baseUrl}/` with a 10 s timeout. SillyTavern is recognized by its page title,
  * verified against SillyTavern 1.19.0 whose index page carries `<title>SillyTavern</title>`.
+ * With SillyTavern's user accounts on, its sign-in page (`/login`, same title) also passes: the
+ * server is right, and the app then asks the user to sign in once in full SillyTavern.
  */
 class OkHttpConnectionTester @Inject constructor(
     sharedClient: OkHttpClient
 ) : ConnectionTester {
 
     private val client: OkHttpClient = sharedClient.newBuilder()
-        .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(TIMEOUT.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         .build()
 
     override suspend fun test(baseUrl: String, username: String?, password: String?): ConnectionResult =
@@ -33,8 +36,10 @@ class OkHttpConnectionTester @Inject constructor(
             val request = buildRequest(url, username, password)
             val hasCredentials = username != null && password != null
 
+            // A fresh jar per test: no cookie outlives it or reaches the WebView.
+            val testClient = client.newBuilder().cookieJar(SessionCookieJar()).build()
             try {
-                client.newCall(request).execute().use { response -> classify(response, hasCredentials) }
+                testClient.newCall(request).execute().use { response -> classify(response, hasCredentials) }
             } catch (e: IOException) {
                 Log.d(TAG, "Connection test failed: ${e.javaClass.simpleName}")
                 ConnectionResult.Unreachable
@@ -42,9 +47,12 @@ class OkHttpConnectionTester @Inject constructor(
         }
 
     private fun buildRequest(url: okhttp3.HttpUrl, username: String?, password: String?): Request {
-        val builder = Request.Builder().url(url.newBuilder().encodedPath("/").build())
+        val builder = Request.Builder()
+            .url(url.newBuilder().encodedPath("/").build())
+            // Only the login typed on Connect, never the saved one the shared client would add.
+            .tag(SkipSavedAuth::class.java, SkipSavedAuth)
         if (username != null && password != null) {
-            builder.header("Authorization", Credentials.basic(username, password))
+            builder.header("Authorization", Credentials.basic(username, password, Charsets.UTF_8))
         }
         return builder.build()
     }
@@ -66,7 +74,7 @@ class OkHttpConnectionTester @Inject constructor(
 
     private companion object {
         const val TAG = "ConnectionTester"
-        const val TIMEOUT_SECONDS = 10L
+        val TIMEOUT = 10.seconds
         const val MAX_BODY_BYTES = 64L * 1024
         val TITLE_REGEX = Regex("<title>\\s*SillyTavern\\s*</title>", RegexOption.IGNORE_CASE)
     }
