@@ -140,10 +140,10 @@ private fun SheetMessage(text: String) {
     )
 }
 
-/** Picture, name ("Primary" under it when locked) and a checkbox; the whole row is the target. */
+/** Picture, name ("Primary" under it for a Primary link) and a checkbox; the whole row is the target. */
 @Composable
 private fun TieRow(option: TieOption, enabled: Boolean, onTieChange: (String, Boolean) -> Unit) {
-    val rowEnabled = enabled && !option.isPrimary && !option.isSaving
+    val rowEnabled = enabled && !option.isSaving
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -122,10 +122,10 @@ class LorebookTiesContentTest {
     }
 
     @Test
-    fun tiedCharactersAreCheckedAndThePrimaryIsLocked() {
+    fun tiedCharactersAreCheckedAndThePrimarySaysSo() {
         showSheet(options)
 
-        composeRule.onNodeWithText("Mara").assertIsOn().assertIsNotEnabled()
+        composeRule.onNodeWithText("Mara").assertIsOn().assertIsEnabled()
         composeRule.onNodeWithText(string(R.string.lorebook_tie_primary)).assertIsDisplayed()
         composeRule.onNodeWithText("Elias").assertIsOn().assertIsEnabled()
         composeRule.onNodeWithText("Rook").assertIsOff().assertIsEnabled()
@@ -140,7 +140,7 @@ class LorebookTiesContentTest {
         composeRule.onNodeWithText("Elias").performClick()
         composeRule.onNodeWithText("Mara").performClick()
 
-        assertEquals(listOf(rook.id to true, elias.id to false), changes)
+        assertEquals(listOf(rook.id to true, elias.id to false, mara.id to false), changes)
     }
 
     @Test
@@ -199,6 +199,24 @@ class LorebookTiesContentTest {
 
         composeRule.onNodeWithText("Untie Eldoria from Elias?").assertIsDisplayed()
         composeRule.onNodeWithText("The lorebook itself is kept.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPrimaryUntieAddsTheExportLine() {
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ConfirmDialog(
+                    title = context.getString(R.string.lorebook_untie_title, "Eldoria", "Mara"),
+                    message = context.getString(R.string.lorebook_untie_message),
+                    confirmLabel = context.getString(R.string.lorebook_untie_action),
+                    onConfirm = {},
+                    onDismiss = {},
+                    note = context.getString(R.string.lorebook_untie_primary_note)
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("An exported card will no longer include this lorebook.").assertIsDisplayed()
     }
 
     @Test

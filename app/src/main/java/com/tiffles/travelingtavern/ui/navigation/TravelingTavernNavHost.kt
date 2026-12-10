@@ -58,6 +58,7 @@ import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
 import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
+import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
@@ -349,7 +350,22 @@ private fun NavGraphBuilder.fullScreenDestinations(
         arguments = listOf(navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType })
     ) { entry ->
         // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
-        CreateCharacterScreen(onClose = { navController.popIfTop(entry) }, onCreated = {})
+        CreateCharacterScreen(
+            onClose = { navController.popIfTop(entry) },
+            onCreated = {},
+            onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.CharacterLorebooks.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.CharacterLorebooks.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) { entry ->
+        CharacterLorebooksScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenLorebook = { name -> navController.navigate(Routes.FullScreen.LorebookDetail.create(name)) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
     }
     lorebookDestinations(navController)
     personaDestinations(navController)

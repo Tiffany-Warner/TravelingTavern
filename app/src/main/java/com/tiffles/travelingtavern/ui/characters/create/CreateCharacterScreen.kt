@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.characters.create
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +16,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -33,7 +37,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -57,6 +65,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 fun CreateCharacterScreen(
     onClose: () -> Unit,
     onCreated: (characterId: String) -> Unit,
+    onOpenLorebooks: (characterId: String) -> Unit = {},
     viewModel: CreateCharacterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,7 +93,8 @@ fun CreateCharacterScreen(
         onSave = viewModel::save,
         onDiscard = viewModel::discard,
         onKeepEditing = viewModel::keepEditing,
-        onRetryLoad = viewModel::retryLoad
+        onRetryLoad = viewModel::retryLoad,
+        onOpenLorebooks = { uiState.editingId?.let(onOpenLorebooks) }
     )
 
     if (pictureSheetOpen) {
@@ -135,7 +145,8 @@ fun CreateCharacterContent(
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
-    onRetryLoad: () -> Unit = {}
+    onRetryLoad: () -> Unit = {},
+    onOpenLorebooks: () -> Unit = {}
 ) {
     val title = if (uiState.isEditing) R.string.edit_character_title else R.string.create_character_title
     Scaffold(
@@ -160,6 +171,7 @@ fun CreateCharacterContent(
                 uiState = uiState,
                 onFormChange = onFormChange,
                 onChangePicture = onChangePicture,
+                onOpenLorebooks = onOpenLorebooks,
                 modifier = bodyModifier
             )
         }
@@ -206,6 +218,7 @@ private fun CharacterFields(
     uiState: CreateCharacterUiState,
     onFormChange: (CharacterForm) -> Unit,
     onChangePicture: () -> Unit,
+    onOpenLorebooks: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val form = uiState.form
@@ -255,7 +268,25 @@ private fun CharacterFields(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
+        // Edit only: a new character has no lorebooks to show until it exists.
+        if (uiState.isEditing) LorebooksRow(enabled = editable, onClick = onOpenLorebooks)
     }
+}
+
+/**
+ * Opens the character's Lorebooks screen. Its links save at once there, apart from this form's
+ * Save, so the row says so; what is typed here stays in the form meanwhile.
+ */
+@Composable
+private fun LorebooksRow(enabled: Boolean, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.character_lorebooks_row)) },
+        supportingContent = { Text(stringResource(R.string.character_lorebooks_row_hint)) },
+        leadingContent = { Icon(painterResource(R.drawable.ic_book_outline), contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    )
 }
 
 /** The inline error (if any) and the screen's one filled button, riding above the keyboard. */

@@ -224,10 +224,15 @@
         return String(avatar).replace(/\.[^/.]+$/, '');
     }
 
-    function primaryLorebook(character) {
-        return W.characterPrimary.reduce(function (value, key) {
+    /** The value at [path] (a list of keys) in [character]'s card; undefined when any step is missing. */
+    function cardValue(character, path) {
+        return path.reduce(function (value, key) {
             return value && typeof value === 'object' ? value[key] : undefined;
         }, character);
+    }
+
+    function primaryLorebook(character) {
+        return cardValue(character, W.characterPrimary);
     }
 
     /**
@@ -561,6 +566,44 @@
         return Array.isArray(books) ? books.slice() : [];
     }
 
+    /**
+     * The merge-attributes body that clears [avatar]'s Primary Lorebook and deletes the card's
+     * embedded copy (the context's unset constant deletes a key instead of setting it).
+     */
+    function primaryUntieBody(ctx, avatar) {
+        const unset = (ctx[S.context.constants] || {})[S.context.constantsUnset];
+        if (typeof unset !== 'string' || !unset) throw new Error('No unset constant');
+        const body = { avatar: avatar };
+        setCardValue(body, W.characterPrimary, '');
+        setCardValue(body, W.characterBook, unset);
+        return body;
+    }
+
+    /** Sets [value] at [path] (a list of keys) in [target], making the objects on the way. */
+    function setCardValue(target, path, value) {
+        const parent = path.slice(0, -1).reduce(function (object, key) {
+            if (!isPlainObject(object[key])) object[key] = {};
+            return object[key];
+        }, target);
+        parent[path[path.length - 1]] = value;
+    }
+
+    /**
+     * Refills SillyTavern's character editor from the page's copy of [avatar]'s card when that is
+     * the open character, without switching menus. Never throws: the card is already saved.
+     */
+    async function refreshOpenEditor(ctx, avatar) {
+        try {
+            const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === avatar; });
+            const open = context()[S.context.characterId];
+            if (index < 0 || open === undefined || open === null || String(open) !== String(index)) return;
+            const script = await scriptModule();
+            script[S.selectSelectedCharacter](index, { switchMenu: false });
+        } catch (e) {
+            postError('Editor refresh failed: ' + e);
+        }
+    }
+
     const lorebookActions = {
         requestLorebooks: function (fromServer) {
             sendLorebooks(fromServer === true);
@@ -684,6 +727,51 @@
                 const ok = (extraLorebooks(wi, key).indexOf(name) >= 0) === (tied === true);
                 postResult(requestId, ok, ok ? {} : { error: 'failed' });
                 sendLorebooks(false);
+            });
+        },
+
+        /**
+         * Unties lorebook [name] as character [characterId]'s Primary Lorebook, dropping the card's
+         * embedded copy of it in the same write, as SillyTavern's own Primary dropdown does: a copy
+         * left behind would make the desktop offer to import it over the lorebook. Reads the card
+         * fresh first and answers `failed` with nothing written when its Primary is no longer [name]
+         * (`notFound` for a character the page doesn't have). After the write the card is read again
+         * and, if it is the open character, its hidden editor is refilled, so a later save from that
+         * form can't write the old values back. `ok` only once the fresh card has neither.
+         */
+        untiePrimaryLorebook: function (requestId, characterId, name) {
+            answer(requestId, async function () {
+                const ctx = context();
+                if (!ctx) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const card = await rereadCard(ctx, characterId);
+                if (!card) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                if (primaryLorebook(card) !== name) {
+                    // The re-read refreshed the page's copy: send the list so the app shows the new Primary.
+                    sendLorebooks(false);
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const response = await fetch(S.api.characterMerge, {
+                    method: 'POST',
+                    headers: ctx[S.context.getRequestHeaders](),
+                    body: JSON.stringify(primaryUntieBody(ctx, characterId)),
+                });
+                if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
+                // The write landed: whatever happens next, the app gets the fresh list.
+                try {
+                    const saved = await rereadCard(ctx, characterId);
+                    await refreshOpenEditor(ctx, characterId);
+                    const ok = !!saved && !primaryLorebook(saved) && cardValue(saved, W.characterBook) === undefined;
+                    postResult(requestId, ok, ok ? {} : { error: 'failed' });
+                } finally {
+                    sendLorebooks(false);
+                }
             });
         },
 
@@ -1103,6 +1191,21 @@
     }
 
     /**
+     * Re-reads character [id]'s card from the server with SillyTavern's own getOneCharacter, which
+     * replaces the page's copy (the list may hold only a shallow one). Resolves the fresh card, or
+     * null when the page has no such character. getOneCharacter fails silently, so this throws when
+     * the page's entry wasn't replaced.
+     */
+    async function rereadCard(ctx, id) {
+        const before = findCharacter(ctx, id);
+        if (!before) return null;
+        await ctx[S.context.getOneCharacter](id);
+        const after = findCharacter(ctx, id);
+        if (!after || after === before) throw new Error('Card not re-read');
+        return after;
+    }
+
+    /**
      * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
      * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
      * its name, description and first message. getOneCharacter fails silently, so a read counts
@@ -1110,16 +1213,7 @@
      */
     function requestCharacterCard(requestId, id) {
         Promise.resolve()
-            .then(function () {
-                const ctx = context();
-                const before = findCharacter(ctx, id);
-                if (!before) return null;
-                return Promise.resolve(ctx[S.context.getOneCharacter](id)).then(function () {
-                    const after = findCharacter(ctx, id);
-                    if (!after || after === before) throw new Error('Card not re-read');
-                    return after;
-                });
-            })
+            .then(function () { return rereadCard(context(), id); })
             .then(function (card) {
                 if (!card) {
                     post('characterCard', { requestId: requestId, ok: false, error: 'notFound' });

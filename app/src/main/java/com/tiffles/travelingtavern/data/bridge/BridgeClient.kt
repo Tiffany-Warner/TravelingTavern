@@ -233,6 +233,13 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("setLorebookGlobal", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(enabled)))
 
     /**
+     * Unties lorebook [name] as character [characterId]'s Primary Lorebook and drops the card's
+     * embedded copy in the same card write. Answered by `lorebookResult`.
+     */
+    suspend fun untiePrimaryLorebook(requestId: String, characterId: String, name: String) =
+        run(BridgeScript.call("untiePrimaryLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(name)))
+
+    /**
      * Adds lorebook [name] to character [characterId]'s Additional Lorebooks ([tied] true) or
      * removes it; the page works out the new list from its own settings. Answered by `lorebookResult`.
      */

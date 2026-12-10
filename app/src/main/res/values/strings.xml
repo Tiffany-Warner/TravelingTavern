@@ -207,6 +207,27 @@
     <string name="lorebook_untie_title">Untie %1$s from %2$s?</string>
     <string name="lorebook_untie_message">The lorebook itself is kept.</string>
     <string name="lorebook_untie_action">Untie</string>
+    <string name="lorebook_untie_primary_note">An exported card will no longer include this lorebook.</string>
+
+    <string name="character_lorebooks_title">Lorebooks</string>
+    <string name="character_lorebooks_row">Lorebooks</string>
+    <string name="character_lorebooks_row_hint">Saved right away</string>
+    <string name="character_lorebooks_primary">Primary</string>
+    <string name="character_lorebooks_primary_hint">Saved in the card, goes with it on export</string>
+    <string name="character_lorebooks_no_primary">No primary lorebook</string>
+    <string name="character_lorebooks_additional">Additional</string>
+    <string name="character_lorebooks_additional_count">Additional · %1$d</string>
+    <string name="character_lorebooks_no_additional">No additional lorebooks yet.</string>
+    <string name="character_lorebooks_global">%1$s · Global</string>
+    <string name="character_lorebooks_more">More options for %1$s</string>
+    <string name="character_lorebooks_untie">Untie %1$s</string>
+    <string name="character_lorebooks_add">Add lorebooks</string>
+    <string name="character_lorebooks_add_count">Add %1$d</string>
+    <string name="character_lorebooks_in_card">Primary · in the card</string>
+    <string name="character_lorebooks_none">No lorebooks yet.</string>
+    <string name="character_lorebooks_no_match">No lorebooks match.</string>
+    <string name="character_lorebooks_add_failed">Couldn\'t add that. Try again.</string>
+    <string name="character_lorebooks_untie_failed">Couldn\'t untie %1$s.</string>
     <string name="lorebook_more_options">More options</string>
     <string name="lorebook_delete">Delete lorebook</string>
     <string name="lorebook_delete_title">Delete %1$s?</string>

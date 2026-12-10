@@ -99,6 +99,10 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun setCharacterLorebook(lorebook: String, characterId: String, tied: Boolean): Result<Unit> =
         ask { client.setCharacterLorebook(it, characterId, lorebook, tied) }.toResult { }
 
+    /** Three server round trips (read the card, write it, read it again), so it gets the longer bound. */
+    override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
+        ask(CARD_TIMEOUT) { client.untiePrimaryLorebook(it, characterId, lorebook) }.toResult { }
+
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
         val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
         val reply = request { client.saveLorebookEntry(it, lorebook, input) }
@@ -192,6 +196,7 @@ class LorebookRepositoryImpl @Inject constructor(
         val REFRESH_TIMEOUT = 15.seconds
         val TOKEN_TIMEOUT = 5.seconds
         val PICTURE_TIMEOUT = 15.seconds
+        val CARD_TIMEOUT = 15.seconds
         val PHOTO_TIMEOUT = 30.seconds
         val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
     }

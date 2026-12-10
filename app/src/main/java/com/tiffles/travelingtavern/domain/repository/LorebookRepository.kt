@@ -84,6 +84,14 @@ interface LorebookRepository {
     suspend fun setCharacterLorebook(lorebook: String, characterId: String, tied: Boolean): Result<Unit>
 
     /**
+     * Unties [lorebook] as character [characterId]'s Primary Lorebook: one card write that clears
+     * the Primary and drops the card's embedded copy of it, so the desktop can't later offer to
+     * import that old copy over the lorebook. The lorebook itself stays. [LorebookFailure.NotFound]:
+     * the character is gone; [LorebookFailure.Failed] also when its Primary had already changed.
+     */
+    suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit>
+
+    /**
      * Saves [entry] into [lorebook] (a new one if its uid is null); returns its uid, or null for
      * a new entry when SillyTavern's answer didn't include one. Fields the app doesn't edit stay
      * as SillyTavern has them.
