@@ -100,6 +100,23 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `a tie sends the character, the lorebook and the direction, and maps the answer`() = runTest {
+        coEvery { client.setCharacterLorebook(any(), "Mara.png", "Eldoria", true) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.setCharacterLorebook(any(), "Gone.png", "Eldoria", false) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+        }
+        coEvery { client.setCharacterLorebook(any(), "Elias.png", "Eldoria", true) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.setCharacterLorebook("Eldoria", "Mara.png", tied = true).isSuccess)
+        assertEquals(LorebookFailure.NotFound, failureOf(repository.setCharacterLorebook("Eldoria", "Gone.png", tied = false)))
+        assertEquals(LorebookFailure.Failed, failureOf(repository.setCharacterLorebook("Eldoria", "Elias.png", tied = true)))
+    }
+
+    @Test
     fun `create returns the saved name`() = runTest {
         coEvery { client.createLorebook(any(), "Kingdoms/North") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true,"name":"KingdomsNorth"}""")

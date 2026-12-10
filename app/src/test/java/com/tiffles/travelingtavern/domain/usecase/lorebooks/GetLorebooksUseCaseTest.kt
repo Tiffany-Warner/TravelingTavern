@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookStatus
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookTie
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -49,6 +50,20 @@ class GetLorebooksUseCaseTest {
 
         assertEquals(listOf(bob, seraphina), card.characters)
         assertEquals(LorebookStatus.Characters(first = bob, others = 1), card.status)
+    }
+
+    @Test
+    fun `ties say which characters have it as Primary and drop characters missing from the library`() = runTest {
+        val mara = character("Mara")
+        val elias = character("Elias")
+        characters.characters.value = listOf(mara, elias)
+        lorebooks.lorebooks.value = listOf(
+            lorebook("Eldoria", characterIds = listOf(mara.id, elias.id, "gone.png"), primaryCharacterIds = listOf(mara.id, "gone.png"))
+        )
+
+        val ties = getLorebooks().first()!!.single().ties
+
+        assertEquals(listOf(LorebookTie(elias, isPrimary = false), LorebookTie(mara, isPrimary = true)), ties)
     }
 
     @Test

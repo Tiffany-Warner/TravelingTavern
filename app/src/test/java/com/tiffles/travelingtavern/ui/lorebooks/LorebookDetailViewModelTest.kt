@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookTie
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookUseCase
@@ -17,6 +18,11 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookActiveUse
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPhotoUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SetLorebookPictureUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
+import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.PageError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,6 +35,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -420,5 +427,168 @@ class LorebookDetailViewModelTest {
         lorebooks.actionGate!!.complete(Unit)
 
         assertEquals(listOf("Eldoria" to LorebookPicture.Character(seraphina.id)), lorebooks.pictureChanges)
+    }
+
+    // ---- Ties ----------------------------------------------------------------------------
+
+    private val mara = character("Mara")
+    private val elias = character("Elias")
+
+    /** Seraphina ties Eldoria as an Additional Lorebook, Mara as her Primary; Elias doesn't. */
+    private fun withTies() {
+        characters.characters.value = listOf(seraphina, mara, elias)
+        lorebooks.lorebooks.value = listOf(
+            lorebook("Eldoria", characterIds = listOf(seraphina.id, mara.id), primaryCharacterIds = listOf(mara.id))
+        )
+    }
+
+    /** What SillyTavern reports after a change: [ids] tied, Mara still Primary. */
+    private fun reportTied(vararg ids: String) {
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", characterIds = ids.toList(), primaryCharacterIds = listOf(mara.id)))
+    }
+
+    private fun LorebookDetailViewModel.option(id: String) = success.tieOptions.single { it.character.id == id }
+
+    @Test
+    fun `the Tied to row marks the Primary, and the sheet lists tied characters first with the Primary locked`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        assertEquals(
+            listOf(LorebookTie(mara, isPrimary = true), LorebookTie(seraphina, isPrimary = false)),
+            vm.success.ties
+        )
+        assertEquals(listOf(mara.id, seraphina.id, elias.id), vm.success.tieOptions.map { it.character.id })
+        assertEquals(TieOption(mara, isTied = true, isPrimary = true), vm.option(mara.id))
+        assertEquals(TieOption(elias, isTied = false, isPrimary = false), vm.option(elias.id))
+    }
+
+    @Test
+    fun `checking a character ties it at once and shows it until SillyTavern reports it`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        vm.setTie(elias.id, tied = true)
+
+        assertEquals(listOf(Triple("Eldoria", elias.id, true)), lorebooks.tieChanges)
+        assertTrue(vm.option(elias.id).isTied)
+        assertTrue("still saving until the list says so", vm.option(elias.id).isSaving)
+        assertTrue(vm.success.ties.any { it.character == elias && !it.isPrimary })
+
+        reportTied(seraphina.id, mara.id, elias.id)
+
+        assertEquals(TieOption(elias, isTied = true, isPrimary = false), vm.option(elias.id))
+    }
+
+    @Test
+    fun `unchecking asks first and sends nothing until Untie`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        vm.setTie(seraphina.id, tied = false)
+
+        assertEquals(seraphina, vm.success.untieCharacter)
+        assertTrue(lorebooks.tieChanges.isEmpty())
+        assertTrue(vm.option(seraphina.id).isTied)
+
+        vm.confirmUntie()
+
+        assertNull(vm.success.untieCharacter)
+        assertEquals(listOf(Triple("Eldoria", seraphina.id, false)), lorebooks.tieChanges)
+        assertFalse(vm.option(seraphina.id).isTied)
+        assertTrue(vm.success.ties.none { it.character == seraphina })
+    }
+
+    @Test
+    fun `Cancel on the untie confirmation sends nothing and keeps the tie`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        vm.setTie(seraphina.id, tied = false)
+        vm.cancelUntie()
+
+        assertNull(vm.success.untieCharacter)
+        assertTrue(lorebooks.tieChanges.isEmpty())
+        assertTrue(vm.option(seraphina.id).isTied)
+    }
+
+    @Test
+    fun `a failed tie puts the old state back and says so`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+        var failures = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.tieFailed.collect { failures++ } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.setTie(elias.id, tied = true)
+
+        assertEquals(1, failures)
+        assertEquals(TieOption(elias, isTied = false, isPrimary = false), vm.option(elias.id))
+        assertTrue(vm.success.ties.none { it.character == elias })
+    }
+
+    @Test
+    fun `a Primary tie and a change still saving can't be changed here`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.setTie(mara.id, tied = false)
+        vm.setTie(elias.id, tied = true)
+        vm.setTie(elias.id, tied = false)
+
+        assertNull("no confirmation for the Primary", vm.success.untieCharacter)
+        assertTrue(vm.option(elias.id).isSaving)
+
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertEquals("one write: the tie, not the untie tapped while it saved", listOf(Triple("Eldoria", elias.id, true)), lorebooks.tieChanges)
+    }
+
+    @Test
+    fun `a tie SillyTavern saved but the list never shows goes back to the list after the wait, with no failure`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+        var failures = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.tieFailed.collect { failures++ } }
+
+        vm.setTie(elias.id, tied = true)
+        assertTrue(vm.option(elias.id).isSaving)
+
+        advanceTimeBy(5.seconds)
+        runCurrent()
+
+        assertEquals(TieOption(elias, isTied = false, isPrimary = false), vm.option(elias.id))
+        assertEquals(0, failures)
+    }
+
+    @Test
+    fun `a failed untie puts the tie back and says so`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+        var failures = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.tieFailed.collect { failures++ } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.setTie(seraphina.id, tied = false)
+        vm.confirmUntie()
+
+        assertEquals(1, failures)
+        assertEquals(TieOption(seraphina, isTied = true, isPrimary = false), vm.option(seraphina.id))
+        assertTrue(vm.success.ties.any { it.character == seraphina })
+    }
+
+    @Test
+    fun `a pending untie is dropped when the page fails, so its dialog doesn't come back`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+        vm.setTie(seraphina.id, tied = false)
+
+        lorebooks.pageState.value = PageState.Error(PageError.Unreachable)
+        lorebooks.pageState.value = PageState.Ready
+
+        assertNull(vm.success.untieCharacter)
+        vm.confirmUntie()
+        assertTrue(lorebooks.tieChanges.isEmpty())
     }
 }

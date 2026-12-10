@@ -212,6 +212,22 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `lorebooks tell Primary ties from Additional ones, and older pages without the field parse`() {
+        val raw = """
+            {"v":1,"type":"lorebooks","items":[
+              {"name":"Eldoria","characterIds":["Mara.png","Elias.png"],"primaryCharacterIds":["Mara.png"]},
+              {"name":"Old","characterIds":["Elias.png"]}
+            ]}
+        """.trimIndent()
+
+        val items = (parse(raw) as BridgeMessage.Lorebooks).items
+
+        assertEquals(listOf("Mara.png"), items[0].primaryCharacterIds)
+        assertEquals(listOf("Mara.png", "Elias.png"), items[0].characterIds)
+        assertEquals(emptyList<String>(), items[1].primaryCharacterIds)
+    }
+
+    @Test
     fun `lorebooks with any picture value still parse`() {
         val raw = """
             {"v":1,"type":"lorebooks","items":[

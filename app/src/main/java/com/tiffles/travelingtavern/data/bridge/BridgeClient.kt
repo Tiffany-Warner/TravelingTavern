@@ -232,6 +232,15 @@ class BridgeClient @Inject constructor(
     suspend fun setLorebookGlobal(requestId: String, name: String, enabled: Boolean) =
         run(BridgeScript.call("setLorebookGlobal", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(enabled)))
 
+    /**
+     * Adds lorebook [name] to character [characterId]'s Additional Lorebooks ([tied] true) or
+     * removes it; the page works out the new list from its own settings. Answered by `lorebookResult`.
+     */
+    suspend fun setCharacterLorebook(requestId: String, characterId: String, name: String, tied: Boolean) =
+        run(BridgeScript.call(
+            "setCharacterLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(name), JsonPrimitive(tied)
+        ))
+
     /** Saves [entry] (uid null = new) into lorebook [name]. */
     suspend fun saveLorebookEntry(requestId: String, name: String, entry: LorebookEntryInput) =
         run(BridgeScript.call("saveLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), entry.toJson()))

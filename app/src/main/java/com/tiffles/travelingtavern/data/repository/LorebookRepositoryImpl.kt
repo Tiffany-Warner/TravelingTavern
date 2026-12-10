@@ -96,6 +96,9 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         ask { client.setLorebookGlobal(it, name, enabled) }.toResult { }
 
+    override suspend fun setCharacterLorebook(lorebook: String, characterId: String, tied: Boolean): Result<Unit> =
+        ask { client.setCharacterLorebook(it, characterId, lorebook, tied) }.toResult { }
+
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
         val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
         val reply = request { client.saveLorebookEntry(it, lorebook, input) }

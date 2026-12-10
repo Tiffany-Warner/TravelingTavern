@@ -316,7 +316,8 @@ data class RecentChatDto(
 
 /**
  * A lorebook as `bridge.js` reports it. [entryCount] is null if it couldn't be read;
- * [personaNames] may hold an empty name for the current persona. [picture] is the stored
+ * [characterIds] are every character it's tied to, [primaryCharacterIds] those of them whose
+ * Primary Lorebook it is; [personaNames] may hold an empty name for the current persona. [picture] is the stored
  * `extensions.travelingtavern.picture` object as found in the file, checked by
  * [LorebookPictureMapper] (any shape here, so one bad file can't break the list).
  */
@@ -327,7 +328,8 @@ data class LorebookDto(
     val global: Boolean = false,
     val characterIds: List<String> = emptyList(),
     val personaNames: List<String> = emptyList(),
-    val picture: JsonElement? = null
+    val picture: JsonElement? = null,
+    val primaryCharacterIds: List<String> = emptyList()
 )
 
 /** One lorebook entry: only the fields the app shows or edits. */
