@@ -76,6 +76,14 @@ interface LorebookRepository {
     suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit>
 
     /**
+     * Ties [lorebook] to character [characterId] as one of its Additional Lorebooks ([tied] true),
+     * or unties it. SillyTavern works out the new list from its current settings; the card and
+     * its Primary Lorebook are never written. [LorebookFailure.NotFound]: the character or the
+     * lorebook is gone.
+     */
+    suspend fun setCharacterLorebook(lorebook: String, characterId: String, tied: Boolean): Result<Unit>
+
+    /**
      * Saves [entry] into [lorebook] (a new one if its uid is null); returns its uid, or null for
      * a new entry when SillyTavern's answer didn't include one. Fields the app doesn't edit stay
      * as SillyTavern has them.

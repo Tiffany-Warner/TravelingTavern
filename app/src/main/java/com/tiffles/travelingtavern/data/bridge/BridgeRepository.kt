@@ -171,7 +171,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         isGlobal = global,
         characterIds = characterIds,
         personaNames = personaNames,
-        picture = LorebookPictureMapper.fromStored(picture)
+        picture = LorebookPictureMapper.fromStored(picture),
+        // A Primary link is also a tie: only ids the tied list has count.
+        primaryCharacterIds = primaryCharacterIds.filter { it in characterIds }
     )
 
     private fun CharacterDto.toDomain() = CharacterSummary(

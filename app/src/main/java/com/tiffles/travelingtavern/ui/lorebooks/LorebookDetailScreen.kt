@@ -58,7 +58,9 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookTie
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.CropFrame
 import com.tiffles.travelingtavern.ui.components.EmptyState
@@ -69,6 +71,8 @@ import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCover
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
+import com.tiffles.travelingtavern.ui.lorebooks.components.TieCharactersSheet
+import com.tiffles.travelingtavern.ui.lorebooks.components.TiedToSection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -86,6 +90,10 @@ fun LorebookDetailScreen(
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
     var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
     var removePictureOpen by rememberSaveable { mutableStateOf(false) }
+    var tieSheetOpen by rememberSaveable { mutableStateOf(false) }
+    // A failed tie shows inside the sheet while it's open (the sheet would cover a snackbar).
+    var tieFailedInSheet by rememberSaveable { mutableStateOf(false) }
+    val tieFailedMessage = stringResource(R.string.lorebook_tie_failed)
     // A picked photo goes through the crop step first. The sheet stays open (greyed out while
     // it saves) and closes once the photo is saved; Cancel in the crop step returns to it.
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,6 +106,11 @@ fun LorebookDetailScreen(
         viewModel.actionFailed.collect {
             deleteSheetOpen = false
             snackbar.showSnackbar(failedMessage)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.tieFailed.collect {
+            if (tieSheetOpen) tieFailedInSheet = true else snackbar.showSnackbar(tieFailedMessage)
         }
     }
     LaunchedEffect(viewModel) {
@@ -123,6 +136,7 @@ fun LorebookDetailScreen(
         onEntryClick = { onOpenEntry(viewModel.name, it) },
         onAddEntry = { onOpenEntry(viewModel.name, null) },
         onPictureClick = { pictureSheet = PictureSheetPage.Options },
+        onEditTies = { tieSheetOpen = true },
         onDeleteClick = { deleteSheetOpen = true },
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
@@ -130,6 +144,31 @@ fun LorebookDetailScreen(
     )
 
     val success = uiState as? LorebookDetailUiState.Success
+    if (tieSheetOpen && success != null) {
+        TieCharactersSheet(
+            options = success.tieOptions,
+            onTieChange = { id, tied ->
+                tieFailedInSheet = false
+                viewModel.setTie(id, tied)
+            },
+            onDismiss = {
+                tieSheetOpen = false
+                tieFailedInSheet = false
+            },
+            enabled = !success.isWorking,
+            failed = tieFailedInSheet
+        )
+    }
+    val untying = success?.untieCharacter
+    if (success != null && untying != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.lorebook_untie_title, success.name, untying.name),
+            message = stringResource(R.string.lorebook_untie_message),
+            confirmLabel = stringResource(R.string.lorebook_untie_action),
+            onConfirm = viewModel::confirmUntie,
+            onDismiss = viewModel::cancelUntie
+        )
+    }
     if (deleteSheetOpen && success != null) {
         ConfirmDeleteSheet(
             title = stringResource(R.string.lorebook_delete_title, success.name),
@@ -233,6 +272,7 @@ fun LorebookDetailContent(
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
+    onEditTies: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     Scaffold(
@@ -258,7 +298,13 @@ fun LorebookDetailContent(
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            DetailBody(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick, onRetry, onOpenServerSettings, onOpenFullSillyTavern)
+            DetailBody(
+                uiState = uiState,
+                actions = EntryListActions(onGlobalChange, onEntryClick, onAddEntry, onPictureClick, onEditTies),
+                onRetry = onRetry,
+                onOpenServerSettings = onOpenServerSettings,
+                onOpenFullSillyTavern = onOpenFullSillyTavern
+            )
         }
     }
 }
@@ -282,13 +328,19 @@ private fun OverflowMenu(onDeleteClick: () -> Unit) {
     }
 }
 
+/** What the loaded detail's rows can do. */
+private class EntryListActions(
+    val onGlobalChange: (Boolean) -> Unit,
+    val onEntryClick: (Int?) -> Unit,
+    val onAddEntry: () -> Unit,
+    val onPictureClick: () -> Unit,
+    val onEditTies: () -> Unit
+)
+
 @Composable
 private fun DetailBody(
     uiState: LorebookDetailUiState,
-    onGlobalChange: (Boolean) -> Unit,
-    onEntryClick: (Int?) -> Unit,
-    onAddEntry: () -> Unit,
-    onPictureClick: () -> Unit,
+    actions: EntryListActions,
     onRetry: () -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit
@@ -310,7 +362,7 @@ private fun DetailBody(
             actionLabel = stringResource(R.string.lorebook_retry),
             onAction = onRetry
         )
-        is LorebookDetailUiState.Success -> EntryList(uiState, onGlobalChange, onEntryClick, onAddEntry, onPictureClick)
+        is LorebookDetailUiState.Success -> EntryList(uiState, actions)
     }
 }
 
@@ -325,32 +377,35 @@ private fun MessageText(text: String) {
 }
 
 @Composable
-private fun EntryList(
-    state: LorebookDetailUiState.Success,
-    onGlobalChange: (Boolean) -> Unit,
-    onEntryClick: (Int?) -> Unit,
-    onAddEntry: () -> Unit,
-    onPictureClick: () -> Unit
-) {
+private fun EntryList(state: LorebookDetailUiState.Success, actions: EntryListActions) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         // Bottom padding keeps the last entry clear of the FAB.
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
-        item(key = "picture") { PictureHeader(state, onPictureClick) }
-        item(key = "global") { GlobalRow(state, onGlobalChange) }
+        item(key = "picture") { PictureHeader(state, actions.onPictureClick) }
+        item(key = "global") { GlobalRow(state, actions.onGlobalChange) }
+        item(key = "tied") {
+            TiedToSection(
+                ties = state.ties,
+                personaNames = state.personaNames,
+                onEdit = actions.onEditTies,
+                enabled = !state.isWorking,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         if (state.entries.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
                     message = stringResource(R.string.lorebook_no_entries),
                     actionLabel = stringResource(R.string.lorebook_add_entry),
-                    onAction = onAddEntry,
+                    onAction = actions.onAddEntry,
                     modifier = Modifier.padding(top = 32.dp)
                 )
             }
         }
         items(state.entries, key = { it.uid ?: -1 }) { entry ->
-            EntryRow(entry = entry, onClick = { onEntryClick(entry.uid) })
+            EntryRow(entry = entry, onClick = { actions.onEntryClick(entry.uid) })
         }
     }
 }
@@ -380,12 +435,8 @@ private val HEADER_PICTURE_WIDTH = 120.dp
 
 @Composable
 private fun GlobalRow(state: LorebookDetailUiState.Success, onGlobalChange: (Boolean) -> Unit) {
-    val linked = linkedNames(state.characters, state.personaNames)
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        supportingContent = if (linked.isEmpty()) null else {
-            { Text(stringResource(R.string.lorebook_attached_to, linked)) }
-        },
         trailingContent = {
             Switch(checked = state.isGlobal, onCheckedChange = onGlobalChange, enabled = !state.isWorking)
         }
@@ -473,7 +524,8 @@ private fun LorebookDetailContentPreview() {
                 isGlobal = false,
                 characters = listOf(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
                 personaNames = emptyList(),
-                isWorking = false
+                isWorking = false,
+                ties = listOf(LorebookTie(CharacterSummary("Seraphina.png", "Seraphina", "", "", null), isPrimary = false))
             ),
             onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
             onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {}

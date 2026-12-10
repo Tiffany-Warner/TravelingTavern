@@ -41,6 +41,9 @@ class FakeLorebookRepository : LorebookRepository {
     val created = mutableListOf<String>()
     val deleted = mutableListOf<String>()
     val globalChanges = mutableListOf<Pair<String, Boolean>>()
+
+    /** (lorebook, characterId, tied) per tie or untie. */
+    val tieChanges = mutableListOf<Triple<String, String, Boolean>>()
     val savedEntries = mutableListOf<Pair<String, LorebookEntry>>()
     val deletedEntries = mutableListOf<Pair<String, Int>>()
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
@@ -79,6 +82,9 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         act { globalChanges += name to enabled }
 
+    override suspend fun setCharacterLorebook(lorebook: String, characterId: String, tied: Boolean): Result<Unit> =
+        act { tieChanges += Triple(lorebook, characterId, tied) }
+
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> =
         act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }
 
@@ -116,8 +122,9 @@ fun lorebook(
     characterIds: List<String> = emptyList(),
     personaNames: List<String> = emptyList(),
     entryCount: Int? = 3,
-    picture: LorebookPicture? = null
-) = Lorebook(name, entryCount, global, characterIds, personaNames, picture)
+    picture: LorebookPicture? = null,
+    primaryCharacterIds: List<String> = emptyList()
+) = Lorebook(name, entryCount, global, characterIds, personaNames, picture, primaryCharacterIds)
 
 fun entry(uid: Int?, title: String = "Entry $uid", keywords: List<String> = listOf("k"), content: String = "c", enabled: Boolean = true) =
     LorebookEntry(uid, title, keywords, content, enabled)

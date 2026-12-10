@@ -187,7 +187,26 @@
     <string name="lorebooks_create_action">Create</string>
 
     <string name="lorebook_global">On for every chat</string>
-    <string name="lorebook_attached_to">Attached to %1$s</string>
+    <string name="lorebook_tied_to">Tied to</string>
+    <string name="lorebook_tied_to_count">Tied to · %1$d</string>
+    <string name="lorebook_tied_edit">Edit</string>
+    <string name="lorebook_tie">Tie</string>
+    <string name="lorebook_tie_description">Tie to a character</string>
+    <string name="lorebook_tie_primary">Primary</string>
+    <string name="lorebook_tie_additional">Additional</string>
+    <string name="lorebook_tied_current_persona">Also used by your current persona</string>
+    <plurals name="lorebook_tied_personas">
+        <item quantity="one">Also used by persona %1$s</item>
+        <item quantity="other">Also used by personas %1$s</item>
+    </plurals>
+    <string name="lorebook_tie_sheet_title">Tie to characters</string>
+    <string name="lorebook_tie_search">Search characters</string>
+    <string name="lorebook_tie_no_characters">No characters yet.</string>
+    <string name="lorebook_tie_no_match">No characters match.</string>
+    <string name="lorebook_tie_failed">Couldn\'t change that. Try again.</string>
+    <string name="lorebook_untie_title">Untie %1$s from %2$s?</string>
+    <string name="lorebook_untie_message">The lorebook itself is kept.</string>
+    <string name="lorebook_untie_action">Untie</string>
     <string name="lorebook_more_options">More options</string>
     <string name="lorebook_delete">Delete lorebook</string>
     <string name="lorebook_delete_title">Delete %1$s?</string>

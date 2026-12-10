@@ -230,11 +230,15 @@
         }, character);
     }
 
-    /** name → { characterIds: [], personaNames: [] } for every character and persona link. */
+    /**
+     * name → { characterIds: [], primaryCharacterIds: [], personaNames: [] } for every character
+     * and persona link. [characterIds] holds every tied character; [primaryCharacterIds] those of
+     * them whose Primary Lorebook it is (saved in the card), the rest tie it as an Additional one.
+     */
     function lorebookLinks(ctx, wi) {
         const links = {};
         function linksOf(name) {
-            if (!links[name]) links[name] = { characterIds: [], personaNames: [] };
+            if (!links[name]) links[name] = { characterIds: [], primaryCharacterIds: [], personaNames: [] };
             return links[name];
         }
         const byCharLoreKey = {};
@@ -243,7 +247,10 @@
             if (!id) return;
             byCharLoreKey[charLoreKey(id)] = id;
             const primary = primaryLorebook(c);
-            if (primary) linksOf(primary).characterIds.push(id);
+            if (primary) {
+                linksOf(primary).characterIds.push(id);
+                linksOf(primary).primaryCharacterIds.push(id);
+            }
         });
         const settings = wi[W.module.settings] || {};
         (settings[W.charLore] || []).forEach(function (row) {
@@ -468,12 +475,13 @@
                 return wi[W.module.load](name).then(null, function () { return null; });
             }));
             const items = names.map(function (name, i) {
-                const link = links[name] || { characterIds: [], personaNames: [] };
+                const link = links[name] || { characterIds: [], primaryCharacterIds: [], personaNames: [] };
                 return {
                     name: name,
                     entryCount: entryCount(loaded[i]),
                     global: global.indexOf(name) >= 0,
                     characterIds: link.characterIds,
+                    primaryCharacterIds: link.primaryCharacterIds,
                     personaNames: link.personaNames,
                     picture: pictureForApp(loaded[i]),
                 };
@@ -543,6 +551,14 @@
             changed = true;
         }
         if (changed) ctx[S.context.saveSettingsDebounced]();
+    }
+
+    /** The Additional Lorebooks of the character whose charLore key is [key], as the page has them now. */
+    function extraLorebooks(wi, key) {
+        const rows = (wi[W.module.settings] || {})[W.charLore];
+        const row = Array.isArray(rows) ? rows.find(function (r) { return r && r[W.charLoreName] === key; }) : null;
+        const books = row ? row[W.charLoreBooks] : null;
+        return Array.isArray(books) ? books.slice() : [];
     }
 
     const lorebookActions = {
@@ -633,6 +649,41 @@
                 select.dispatchEvent(new Event('change', { bubbles: true }));
                 const isGlobal = (wi[W.module.globalSelected] || []).indexOf(name) >= 0;
                 postResult(requestId, isGlobal === (enabled === true));
+            });
+        },
+
+        /**
+         * Ties lorebook [name] to character [characterId] as one of its Additional Lorebooks
+         * ([tied] true) or unties it, with SillyTavern's own charSetAuxWorlds. The new list is
+         * worked out from the page's current settings, never sent by the app. Never touches the
+         * card's Primary Lorebook. Answers `notFound` for a character or lorebook the page doesn't
+         * have, `failed` while the Create character form is open (the call would only change its
+         * draft) or when the list afterwards doesn't show the change. Settings save 1 s later
+         * (debounced, not awaited), as the global switch does.
+         */
+        setCharacterLorebook: function (requestId, characterId, name, tied) {
+            answer(requestId, async function () {
+                const ctx = context();
+                const wi = await worldInfo();
+                if (!ctx || ctx[S.context.menuType] === S.context.menuTypeCreate) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const known = characterList(ctx).some(function (c) { return c && c[S.character.id] === characterId; });
+                if (!known || lorebookNames(wi).indexOf(name) < 0) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                const key = charLoreKey(characterId);
+                const current = extraLorebooks(wi, key);
+                const has = current.indexOf(name) >= 0;
+                const next = tied !== true ? current.filter(function (b) { return b !== name; })
+                    : has ? current : current.concat([name]);
+                await wi[W.module.setAuxBooks](key, next);
+                // Only this book is checked: SillyTavern also trims and de-duplicates the rest of the list.
+                const ok = (extraLorebooks(wi, key).indexOf(name) >= 0) === (tied === true);
+                postResult(requestId, ok, ok ? {} : { error: 'failed' });
+                sendLorebooks(false);
             });
         },
 

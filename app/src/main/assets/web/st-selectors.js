@@ -89,6 +89,13 @@
             printMessages: 'printMessages',
             /** () saves the open chat (`saveChatConditional`); the session lease wraps its request. */
             saveChat: 'saveChat',
+            /**
+             * SillyTavern's `menu_type` when getContext() was called (read a fresh context each time).
+             * While it is `menuTypeCreate` (the Create character form is open), world-info.js's
+             * charSetAuxWorlds only changes the form's draft, not the saved links. Verified in 1.19.1.
+             */
+            menuType: 'menuType',
+            menuTypeCreate: 'create',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -323,6 +330,12 @@
                 createEntry: 'createWorldInfoEntry',
                 removeEntry: 'deleteWorldInfoEntry',
                 updateList: 'updateWorldInfoList',
+                /**
+                 * (avatar without extension, names) replaces a character's Additional Lorebooks
+                 * (world_info.charLore; trims, drops empty and repeated names, removes the row when
+                 * empty) and saves settings debounced. Answers nothing. Verified in 1.19.1.
+                 */
+                setAuxBooks: 'charSetAuxWorlds',
             }),
             /** world_info.charLore: [{ name: avatar without extension, extraBooks: [names] }]. */
             charLore: 'charLore',
