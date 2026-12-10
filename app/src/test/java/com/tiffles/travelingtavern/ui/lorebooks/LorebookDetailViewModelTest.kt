@@ -528,21 +528,76 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
-    fun `a Primary tie and a change still saving can't be changed here`() = runTest {
+    fun `a change still saving can't be changed again`() = runTest {
         withTies()
         val vm = collected(viewModel())
         lorebooks.actionGate = CompletableDeferred()
 
-        vm.setTie(mara.id, tied = false)
         vm.setTie(elias.id, tied = true)
         vm.setTie(elias.id, tied = false)
 
-        assertNull("no confirmation for the Primary", vm.success.untieCharacter)
+        assertNull("no confirmation while it saves", vm.success.untieCharacter)
         assertTrue(vm.option(elias.id).isSaving)
 
         lorebooks.actionGate!!.complete(Unit)
 
         assertEquals("one write: the tie, not the untie tapped while it saved", listOf(Triple("Eldoria", elias.id, true)), lorebooks.tieChanges)
+    }
+
+    @Test
+    fun `unchecking the Primary asks first, marked as the Primary, then unties it from the card`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        vm.setTie(mara.id, tied = false)
+
+        assertEquals(mara, vm.success.untieCharacter)
+        assertTrue(vm.success.untieIsPrimary)
+        assertTrue(lorebooks.primaryUnties.isEmpty())
+
+        vm.confirmUntie()
+
+        assertEquals(listOf("Eldoria" to mara.id), lorebooks.primaryUnties)
+        assertTrue("no Additional write for a Primary", lorebooks.tieChanges.isEmpty())
+        assertFalse(vm.option(mara.id).isTied)
+    }
+
+    @Test
+    fun `a Primary untie is confirmed by the Primary list, and a book that stays Additional shows tied`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        vm.setTie(mara.id, tied = false)
+        vm.confirmUntie()
+        assertTrue("waits for the list", vm.option(mara.id).isSaving)
+        lorebooks.lorebooks.value = listOf(lorebook("Eldoria", characterIds = listOf(seraphina.id, mara.id), primaryCharacterIds = emptyList()))
+
+        assertEquals(TieOption(mara, isTied = true, isPrimary = false), vm.option(mara.id))
+    }
+
+    @Test
+    fun `an Additional untie isn't marked as the Primary`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        vm.setTie(seraphina.id, tied = false)
+
+        assertFalse(vm.success.untieIsPrimary)
+    }
+
+    @Test
+    fun `a failed Primary untie keeps the Primary and says so`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+        var failures = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.tieFailed.collect { failures++ } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.setTie(mara.id, tied = false)
+        vm.confirmUntie()
+
+        assertEquals(1, failures)
+        assertEquals(TieOption(mara, isTied = true, isPrimary = true), vm.option(mara.id))
     }
 
     @Test

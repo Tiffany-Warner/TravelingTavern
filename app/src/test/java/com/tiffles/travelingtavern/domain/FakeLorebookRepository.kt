@@ -44,6 +44,9 @@ class FakeLorebookRepository : LorebookRepository {
 
     /** (lorebook, characterId, tied) per tie or untie. */
     val tieChanges = mutableListOf<Triple<String, String, Boolean>>()
+
+    /** (lorebook, characterId) per Primary untie. */
+    val primaryUnties = mutableListOf<Pair<String, String>>()
     val savedEntries = mutableListOf<Pair<String, LorebookEntry>>()
     val deletedEntries = mutableListOf<Pair<String, Int>>()
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
@@ -84,6 +87,9 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun setCharacterLorebook(lorebook: String, characterId: String, tied: Boolean): Result<Unit> =
         act { tieChanges += Triple(lorebook, characterId, tied) }
+
+    override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
+        act { primaryUnties += lorebook to characterId }
 
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> =
         act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }

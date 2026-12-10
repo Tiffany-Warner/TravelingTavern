@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,6 +34,7 @@ class CreateCharacterContentTest {
     private var picks = 0
     private var lastForm: CharacterForm? = null
     private var retries = 0
+    private var lorebookOpens = 0
 
     private fun show(state: CreateCharacterUiState) {
         composeRule.setContent {
@@ -45,7 +47,8 @@ class CreateCharacterContentTest {
                     onSave = { saved++ },
                     onDiscard = { discarded++ },
                     onKeepEditing = { keptEditing++ },
-                    onRetryLoad = { retries++ }
+                    onRetryLoad = { retries++ },
+                    onOpenLorebooks = { lorebookOpens++ }
                 )
             }
         }
@@ -235,5 +238,24 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.discard_changes_discard)).performClick()
         assertEquals(1, discarded)
+    }
+
+    // Lorebooks row
+
+    @Test
+    fun edit_showsTheLorebooksRow_andTapOpensIt() {
+        show(editing())
+
+        composeRule.onNodeWithText(string(R.string.character_lorebooks_row_hint)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.character_lorebooks_row)).performClick()
+
+        assertEquals(1, lorebookOpens)
+    }
+
+    @Test
+    fun create_hasNoLorebooksRow() {
+        show(CreateCharacterUiState())
+
+        composeRule.onNodeWithText(string(R.string.character_lorebooks_row_hint)).assertDoesNotExist()
     }
 }

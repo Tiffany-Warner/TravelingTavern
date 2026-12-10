@@ -117,6 +117,23 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `a Primary untie sends the character and the lorebook, and maps the answer`() = runTest {
+        coEvery { client.untiePrimaryLorebook(any(), "Mara.png", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.untiePrimaryLorebook(any(), "Gone.png", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+        }
+        coEvery { client.untiePrimaryLorebook(any(), "Elias.png", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.untiePrimaryLorebook("Eldoria", "Mara.png").isSuccess)
+        assertEquals(LorebookFailure.NotFound, failureOf(repository.untiePrimaryLorebook("Eldoria", "Gone.png")))
+        assertEquals(LorebookFailure.Failed, failureOf(repository.untiePrimaryLorebook("Eldoria", "Elias.png")))
+    }
+
+    @Test
     fun `create returns the saved name`() = runTest {
         coEvery { client.createLorebook(any(), "Kingdoms/North") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true,"name":"KingdomsNorth"}""")

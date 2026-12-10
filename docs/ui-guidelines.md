@@ -40,7 +40,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -70,6 +70,7 @@ Where each core feature lives in the app:
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
 | Tie a lorebook to a character | Lorebooks tab → a lorebook → Tied to (1.1.0) |
+| A character's lorebooks | Edit character → Lorebooks (1.1.0): Primary at a glance, Additional list, Add lorebooks |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |

@@ -64,10 +64,10 @@ import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.CropFrame
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.LOREBOOK_COVER_RATIO
+import com.tiffles.travelingtavern.ui.components.LorebookCover
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
-import com.tiffles.travelingtavern.ui.lorebooks.components.LOREBOOK_COVER_RATIO
-import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCover
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
@@ -166,7 +166,8 @@ fun LorebookDetailScreen(
             message = stringResource(R.string.lorebook_untie_message),
             confirmLabel = stringResource(R.string.lorebook_untie_action),
             onConfirm = viewModel::confirmUntie,
-            onDismiss = viewModel::cancelUntie
+            onDismiss = viewModel::cancelUntie,
+            note = if (success.untieIsPrimary) stringResource(R.string.lorebook_untie_primary_note) else null
         )
     }
     if (deleteSheetOpen && success != null) {

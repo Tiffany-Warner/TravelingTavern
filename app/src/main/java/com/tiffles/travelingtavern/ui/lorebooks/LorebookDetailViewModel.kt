@@ -51,7 +51,8 @@ sealed interface EntriesLoad {
 
 /**
  * One row of the Tie sheet. [isTied] already includes a change the user just made; [isSaving]
- * while that change isn't confirmed yet. A Primary link ([isPrimary]) can't be changed here.
+ * while that change isn't confirmed yet. Unchecking a Primary link ([isPrimary]) unties it from
+ * the card.
  */
 data class TieOption(
     val character: CharacterSummary,
@@ -75,7 +76,7 @@ sealed interface LorebookDetailUiState {
      * [coverUrl], [coverCrop] and [coverIsPortrait] are what the cover shows, as on the Lorebooks grid (null: the book tile).
      * [ties] are the tied characters for the Tied to row, and [tieOptions] every character for the
      * Tie sheet (tied ones first), both with the user's unconfirmed changes. [untieCharacter] is
-     * waiting for the untie confirmation.
+     * waiting for the untie confirmation; [untieIsPrimary] when that untie is its Primary Lorebook.
      */
     data class Success(
         val name: String,
@@ -91,7 +92,8 @@ sealed interface LorebookDetailUiState {
         val coverIsPortrait: Boolean = false,
         val ties: List<LorebookTie> = emptyList(),
         val tieOptions: List<TieOption> = emptyList(),
-        val untieCharacter: CharacterSummary? = null
+        val untieCharacter: CharacterSummary? = null,
+        val untieIsPrimary: Boolean = false
     ) : LorebookDetailUiState
 }
 
@@ -194,7 +196,8 @@ class LorebookDetailViewModel @Inject constructor(
                 coverIsPortrait = found?.coverIsPortrait ?: false,
                 ties = shownTies(found, pickable, changes.ties),
                 tieOptions = tieOptions(found, pickable, changes.ties),
-                untieCharacter = changes.untie?.let { id -> pickable.find { it.id == id } }
+                untieCharacter = changes.untie?.let { id -> pickable.find { it.id == id } },
+                untieIsPrimary = changes.untie != null && changes.untie in found?.lorebook?.primaryCharacterIds.orEmpty()
             )
         }
         // A pending untie whose screen or character went away is dropped, so its dialog can't come back by itself.
@@ -280,22 +283,29 @@ class LorebookDetailViewModel @Inject constructor(
 
     /**
      * Ties this lorebook to [characterId] as an Additional Lorebook ([tied] true) at once, or asks
-     * for the untie confirmation first. A Primary link and a change still saving are left alone.
+     * for the untie confirmation first (a Primary one too). A change still saving is left alone.
      */
     fun setTie(characterId: String, tied: Boolean) {
-        val option = (uiState.value as? LorebookDetailUiState.Success)?.tieOptions?.find { it.character.id == characterId }
-        if (working.value || option == null || option.isPrimary || option.isSaving || option.isTied == tied) return
+        val option = tieOption(characterId)
+        if (working.value || option == null || option.isSaving || option.isTied == tied) return
+        // The app never sets a Primary: checking only ever adds an Additional link.
         if (tied) saveTie(characterId, tied = true) else untieRequest.value = characterId
     }
 
-    /** The untie was confirmed: unties the character waiting for it. */
+    /**
+     * The untie was confirmed: unties the character waiting for it, from the card when it is
+     * the character's Primary Lorebook.
+     */
     fun confirmUntie() {
         val characterId = untieRequest.value ?: return
         untieRequest.value = null
-        val option = (uiState.value as? LorebookDetailUiState.Success)?.tieOptions?.find { it.character.id == characterId }
-        if (working.value || option == null || option.isPrimary || option.isSaving || !option.isTied) return
-        saveTie(characterId, tied = false)
+        val option = tieOption(characterId)
+        if (working.value || option == null || option.isSaving || !option.isTied) return
+        saveTie(characterId, tied = false, primary = option.isPrimary)
     }
+
+    private fun tieOption(characterId: String): TieOption? =
+        (uiState.value as? LorebookDetailUiState.Success)?.tieOptions?.find { it.character.id == characterId }
 
     fun cancelUntie() {
         untieRequest.value = null
@@ -305,13 +315,20 @@ class LorebookDetailViewModel @Inject constructor(
      * Shows [tied] at once and writes it. Once written, it stays shown until the lorebook list
      * says the same (or a short wait passes); a failure puts the old state back.
      */
-    private fun saveTie(characterId: String, tied: Boolean) {
+    private fun saveTie(characterId: String, tied: Boolean, primary: Boolean = false) {
         pendingTies.update { it + (characterId to tied) }
         viewModelScope.launch {
-            repository.setCharacterLorebook(name, characterId, tied)
+            val written = if (primary) repository.untiePrimaryLorebook(name, characterId)
+            else repository.setCharacterLorebook(name, characterId, tied)
+            written
                 .onSuccess {
                     withTimeoutOrNull(TIE_CONFIRM_TIMEOUT) {
-                        repository.lorebooks.first { list -> list?.find { it.name == name }?.characterIds?.contains(characterId) == tied }
+                        repository.lorebooks.first { list ->
+                            val book = list?.find { it.name == name }
+                            // A Primary untie is confirmed by the Primary list (the book may also stay Additional).
+                            if (primary) book != null && characterId !in book.primaryCharacterIds
+                            else book?.characterIds?.contains(characterId) == tied
+                        }
                     }
                 }
                 .onFailure { _tieFailed.send(Unit) }

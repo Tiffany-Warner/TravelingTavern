@@ -96,6 +96,13 @@
              */
             menuType: 'menuType',
             menuTypeCreate: 'create',
+            /**
+             * getContext().constants.unset: SillyTavern's UNSET_VALUE ('__@@UNSET@@__'). In a
+             * merge-attributes body, a key set to it is deleted from the card (the server's
+             * processUnsetSentinels). Verified in 1.19.1 (st-context.js, src/endpoints/characters.js).
+             */
+            constants: 'constants',
+            constantsUnset: 'unset',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -183,6 +190,13 @@
          * false (and toasts) while a reply generates. Writes nothing. Verified in 1.19.1's script.js.
          */
         closeCurrentChat: 'closeCurrentChat',
+        /**
+         * (index in characters, { switchMenu: false }) fills the character editor's fields from the
+         * page's copy of that card without changing menus. SillyTavern runs it after changing the
+         * open character's card on the server, so its hidden form can't write old values back on
+         * its next save. Verified in 1.19.1's script.js (and its use in world-info.js's rename).
+         */
+        selectSelectedCharacter: 'select_selected_character',
         /**
          * (avatar, { deleteChats }) → true once the server deleted the card (and with deleteChats its
          * whole chat folder): closes the page's chat, emits CHAT_DELETED per chat and
@@ -284,6 +298,14 @@
             extensionDelete: '/api/extensions/delete',
             extensionUpToDate: 'isUpToDate',
             /**
+             * POST with getRequestHeaders(), body `{ avatar, data: { … } }`: deep-merges the body
+             * into the card file and saves it; `200` on success, `400` when the result fails card
+             * validation. A key set to the context's unset constant is deleted instead (only this
+             * call drops `data.character_book`; /char-update keeps it). Verified in 1.19.1's
+             * src/endpoints/characters.js (merge-attributes, mergeCharacterUpdate, processUnsetSentinels).
+             */
+            characterMerge: '/api/characters/merge-attributes',
+            /**
              * User images (`src/endpoints/images.js`, verified in 1.19.1). POST with getRequestHeaders().
              * Upload body `{ image (base64, no data: prefix), format, filename, ch_name }`: saved as
              * `user/images/<ch_name>/<filename without extension>.<format>` (both names sanitized),
@@ -343,6 +365,12 @@
             charLoreBooks: 'extraBooks',
             /** A character's primary lorebook: character.data.extensions.world. */
             characterPrimary: Object.freeze(['data', 'extensions', 'world']),
+            /**
+             * The card's embedded copy of its Primary (data.character_book), made by a full card save.
+             * With no Primary set, the desktop offers once to import it over the lorebook of the same
+             * name (world-info.js checkEmbeddedWorld), so it must go when the Primary does.
+             */
+            characterBook: Object.freeze(['data', 'character_book']),
             /** Global on/off: SillyTavern's own multi-select (option value = index into names). */
             globalSelect: '#world_info',
             entries: 'entries',
