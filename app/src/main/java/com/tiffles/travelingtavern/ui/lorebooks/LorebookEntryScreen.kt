@@ -56,6 +56,7 @@ import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.LongTextField
+import com.tiffles.travelingtavern.ui.lorebooks.components.KeywordChipsField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -80,6 +81,14 @@ fun LorebookEntryScreen(onBack: () -> Unit, viewModel: LorebookEntryViewModel = 
         snackbar = snackbar,
         onBack = viewModel::back,
         onFormChange = viewModel::update,
+        keywordEvents = remember(viewModel) {
+            KeywordEvents(
+                onType = viewModel::typeKeywords,
+                onCommit = viewModel::commitKeywordLine,
+                onRemove = viewModel::removeKeyword,
+                onEdit = viewModel::editKeyword
+            )
+        },
         onSave = viewModel::save,
         onDeleteClick = { deleteSheetOpen = true },
         onRetry = viewModel::retry,
@@ -105,6 +114,7 @@ fun LorebookEntryContent(
     uiState: LorebookEntryUiState,
     onBack: () -> Unit,
     onFormChange: (EntryForm) -> Unit,
+    keywordEvents: KeywordEvents,
     onSave: () -> Unit,
     onDeleteClick: () -> Unit,
     onRetry: () -> Unit,
@@ -157,7 +167,7 @@ fun LorebookEntryContent(
                     actionLabel = stringResource(R.string.lorebook_retry),
                     onAction = onRetry
                 )
-                is LorebookEntryUiState.Editing -> EntryFields(uiState, onFormChange)
+                is LorebookEntryUiState.Editing -> EntryFields(uiState, onFormChange, keywordEvents)
             }
         }
     }
@@ -170,6 +180,14 @@ fun LorebookEntryContent(
         )
     }
 }
+
+/** What the keyword field reports, handled by the ViewModel (see [KeywordChipsField]). */
+class KeywordEvents(
+    val onType: (line: String, pasted: Boolean) -> String,
+    val onCommit: () -> Unit,
+    val onRemove: (String) -> Unit,
+    val onEdit: (String) -> Unit
+)
 
 @Composable
 private fun EntryOverflowMenu(onDeleteClick: () -> Unit) {
@@ -191,7 +209,7 @@ private fun EntryOverflowMenu(onDeleteClick: () -> Unit) {
 }
 
 @Composable
-private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (EntryForm) -> Unit) {
+private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (EntryForm) -> Unit, keywordEvents: KeywordEvents) {
     val form = state.form
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -205,11 +223,14 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            value = form.keywords,
-            onValueChange = { onFormChange(form.copy(keywords = it)) },
-            label = { Text(stringResource(R.string.entry_keywords)) },
-            supportingText = { Text(stringResource(R.string.entry_keywords_hint)) },
+        KeywordChipsField(
+            keywords = form.keywords,
+            line = form.keywordLine,
+            keepVisible = state.addedKeywords,
+            onType = keywordEvents.onType,
+            onCommit = keywordEvents.onCommit,
+            onRemove = keywordEvents.onRemove,
+            onEdit = keywordEvents.onEdit,
             modifier = Modifier.fillMaxWidth()
         )
         LongTextField(
@@ -240,6 +261,8 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
 
 private const val CONTENT_MIN_LINES = 6
 
+private val previewKeywordEvents = KeywordEvents(onType = { line, _ -> line }, onCommit = {}, onRemove = {}, onEdit = {})
+
 @Preview(name = "Entry · light", showBackground = true)
 @Preview(name = "Entry · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -247,11 +270,15 @@ private fun LorebookEntryContentPreview() {
     TravelingTavernTheme {
         LorebookEntryContent(
             uiState = LorebookEntryUiState.Editing(
-                form = EntryForm("Eldoria", "eldoria, wood, forest", "A magical forest in the far west.", true),
+                form = EntryForm(
+                    title = "Eldoria",
+                    keywords = listOf("eldoria", "wood", "forest"),
+                    content = "A magical forest in the far west."
+                ),
                 isNew = false,
                 tokenCount = 9
             ),
-            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, keywordEvents = previewKeywordEvents, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
@@ -262,7 +289,7 @@ private fun LorebookEntryNotFoundPreview() {
     TravelingTavernTheme {
         LorebookEntryContent(
             uiState = LorebookEntryUiState.NotFound,
-            onBack = {}, onFormChange = {}, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
+            onBack = {}, onFormChange = {}, keywordEvents = previewKeywordEvents, onSave = {}, onDeleteClick = {}, onRetry = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }

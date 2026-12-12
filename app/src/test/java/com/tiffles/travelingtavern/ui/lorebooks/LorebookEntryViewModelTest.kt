@@ -73,7 +73,8 @@ class LorebookEntryViewModelTest {
         val (done, _) = events(vm)
         assertTrue(vm.editing.isNew)
 
-        vm.update(EntryForm(title = "Glade", keywords = "glade, refuge , ", content = "A clearing"))
+        vm.update(EntryForm(title = "Glade", content = "A clearing"))
+        vm.typeKeywords("glade, refuge , ", pasted = false)
         vm.save()
         advanceUntilIdle()
 
@@ -84,29 +85,183 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
-    fun `an existing entry loads, and untouched keywords are saved exactly as they were`() = runTest(dispatcher) {
+    fun `an existing entry loads its keywords as chips`() = runTest(dispatcher) {
         val vm = viewModel(4)
         advanceUntilIdle()
-        assertEquals(EntryForm("Wood", "/a,b/, wood", "Trees", true), vm.editing.form)
+        assertEquals(EntryForm(title = "Wood", keywords = listOf("/a,b/", "wood"), content = "Trees"), vm.editing.form)
+    }
 
-        vm.update(vm.editing.form.copy(title = "Woods"))
+    @Test
+    fun `editing only the content saves every keyword unchanged, a regex with a comma too`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+
+        vm.update(vm.editing.form.copy(content = "Tall trees"))
+        vm.save()
+        advanceUntilIdle()
+
+        val saved = repository.savedEntries.single().second
+        assertEquals(listOf("/a,b/", "wood"), saved.keywords)
+        assertEquals("Tall trees", saved.content)
+    }
+
+    @Test
+    fun `a comma turns typed text into a chip and keeps the rest in the line`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+
+        val rest = vm.typeKeywords("forest, gla", pasted = false)
+
+        assertEquals("gla", rest)
+        assertEquals(listOf("/a,b/", "wood", "forest"), vm.editing.form.keywords)
+        assertEquals("gla", vm.editing.form.keywordLine)
+        assertEquals(setOf("forest"), vm.editing.addedKeywords)
+    }
+
+    @Test
+    fun `a regex being typed stays in the line until it's closed`() = runTest(dispatcher) {
+        val vm = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+
+        assertEquals("/a,b", vm.typeKeywords("/a,b", pasted = false))
+        assertEquals(emptyList<String>(), vm.editing.form.keywords)
+
+        assertEquals("", vm.typeKeywords("/a,b/i,", pasted = false))
+        assertEquals(listOf("/a,b/i"), vm.editing.form.keywords)
+    }
+
+    @Test
+    fun `a pasted list adds every keyword at once`() = runTest(dispatcher) {
+        val vm = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+
+        val rest = vm.typeKeywords("a, b, c", pasted = true)
+
+        assertEquals("", rest)
+        assertEquals(listOf("a", "b", "c"), vm.editing.form.keywords)
+    }
+
+    @Test
+    fun `Enter adds the whole line and empties it`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        vm.typeKeywords("glade", pasted = false)
+
+        vm.commitKeywordLine()
+
+        assertEquals(listOf("/a,b/", "wood", "glade"), vm.editing.form.keywords)
+        assertEquals("", vm.editing.form.keywordLine)
+    }
+
+    @Test
+    fun `duplicates are skipped, case ignored`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+
+        vm.typeKeywords("WOOD, Glade, glade, ", pasted = false)
+
+        assertEquals(listOf("/a,b/", "wood", "Glade"), vm.editing.form.keywords)
+        assertEquals(setOf("Glade"), vm.editing.addedKeywords)
+    }
+
+    @Test
+    fun `removing a chip drops it and counts as a change`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+
+        vm.removeKeyword("wood")
+
+        assertEquals(listOf("/a,b/"), vm.editing.form.keywords)
+        assertTrue(vm.editing.hasChanges)
+    }
+
+    @Test
+    fun `tapping a chip puts it back in the line, and text already there becomes a chip first`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        vm.typeKeywords("gla", pasted = false)
+
+        vm.editKeyword("wood")
+
+        assertEquals(listOf("/a,b/", "gla"), vm.editing.form.keywords)
+        assertEquals("wood", vm.editing.form.keywordLine)
+    }
+
+    @Test
+    fun `a space after a comma leaves the line empty, so nothing counts as a change`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+
+        assertEquals("", vm.typeKeywords(" ", pasted = false))
+        assertFalse(vm.editing.hasChanges)
+    }
+
+    @Test
+    fun `an edited keyword goes back to its place, and unchanged it's no change`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+
+        vm.editKeyword("/a,b/")
+        vm.commitKeywordLine()
+        assertEquals(listOf("/a,b/", "wood"), vm.editing.form.keywords)
+        assertFalse(vm.editing.hasChanges)
+
+        vm.editKeyword("/a,b/")
+        assertEquals("", vm.typeKeywords("/a,c/, glade,", pasted = false))
+        assertEquals(listOf("/a,c/", "wood", "glade"), vm.editing.form.keywords)
+    }
+
+    @Test
+    fun `a tapped chip left as it was is no change, and Save without Enter keeps its place`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+        advanceUntilIdle()
+        vm.editKeyword("/a,b/")
+        assertFalse(vm.editing.hasChanges)
+
+        vm.update(vm.editing.form.copy(content = "Tall trees"))
         vm.save()
         advanceUntilIdle()
 
         assertEquals(listOf("/a,b/", "wood"), repository.savedEntries.single().second.keywords)
-        assertEquals("Woods", repository.savedEntries.single().second.title)
+        assertEquals(1, done.size)
     }
 
     @Test
-    fun `edited keywords are split on commas`() = runTest(dispatcher) {
-        val vm = viewModel(4)
+    fun `removing a chip before the one being edited keeps the edit's place`() = runTest(dispatcher) {
+        repository.entriesByName["Eldoria"] = listOf(entry(uid = 5, keywords = listOf("a", "b", "c")))
+        val vm = viewModel(5)
         advanceUntilIdle()
 
-        vm.update(vm.editing.form.copy(keywords = "wood, forest"))
+        vm.editKeyword("c")
+        vm.removeKeyword("a")
+        vm.commitKeywordLine()
+
+        assertEquals(listOf("b", "c"), vm.editing.form.keywords)
+    }
+
+    @Test
+    fun `text left in the line is saved as keywords`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        vm.editKeyword("wood")
+        vm.typeKeywords("woods", pasted = false)
+
         vm.save()
         advanceUntilIdle()
 
-        assertEquals(listOf("wood", "forest"), repository.savedEntries.single().second.keywords)
+        assertEquals(listOf("/a,b/", "woods"), repository.savedEntries.single().second.keywords)
+    }
+
+    @Test
+    fun `text typed in the keyword line counts as a change`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, _) = events(vm)
+        advanceUntilIdle()
+        vm.typeKeywords("gl", pasted = false)
+
+        vm.back()
+
+        assertTrue(vm.editing.showDiscard)
+        assertTrue(done.isEmpty())
     }
 
     @Test
