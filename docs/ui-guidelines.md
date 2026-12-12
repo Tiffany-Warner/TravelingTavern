@@ -47,6 +47,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 ## Common Patterns
 
 - **Lists:** avatar (48dp, round) + name + one line of secondary text + trailing timestamp or dot. No dividers; spacing separates rows
+    - Entry lists (a lorebook's entries) use cards: 16dp corners, no border, 8dp apart. People lists keep no dividers, spacing only
 - **Settings groups:** a short header (`labelLarge`, secondary color, a TalkBack heading) above each group of rows; no dividers, no cards
 - **Status icons** (a trailing 20dp icon on a Settings row): a different shape per state (check, bar, exclamation) so color is never the only signal; Ok uses the theme's `statusOk` green, Off the secondary color, Problem `error`. Red only for something the user has to fix
 - **Grids:** portrait cards (2 columns, 3:4 ratio), name over a subtle bottom scrim

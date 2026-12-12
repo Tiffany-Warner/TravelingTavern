@@ -21,7 +21,7 @@ class LorebookEntryContentTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val calls = mutableListOf<String>()
-    private val wood = EntryForm(title = "Wood", keywords = "wood", content = "Trees")
+    private val wood = EntryForm(title = "Wood", keywords = listOf("wood"), content = "Trees")
 
     private fun show(state: LorebookEntryUiState) {
         composeRule.setContent {
@@ -30,6 +30,7 @@ class LorebookEntryContentTest {
                     uiState = state,
                     onBack = { calls += "back" },
                     onFormChange = { calls += "change" },
+                    keywordEvents = KeywordEvents(onType = { line, _ -> line }, onCommit = {}, onRemove = {}, onEdit = {}),
                     onSave = { calls += "save" },
                     onDeleteClick = { calls += "delete" },
                     onRetry = { calls += "retry" },

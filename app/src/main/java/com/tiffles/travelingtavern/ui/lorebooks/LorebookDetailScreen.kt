@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -406,7 +409,11 @@ private fun EntryList(state: LorebookDetailUiState.Success, actions: EntryListAc
             }
         }
         items(state.entries, key = { it.uid ?: -1 }) { entry ->
-            EntryRow(entry = entry, onClick = { actions.onEntryClick(entry.uid) })
+            EntryCard(
+                entry = entry,
+                onClick = { actions.onEntryClick(entry.uid) },
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
+            )
         }
     }
 }
@@ -446,26 +453,33 @@ private fun GlobalRow(state: LorebookDetailUiState.Success, onGlobalChange: (Boo
     }
 }
 
-/** The three-line padding of the ListItem this row used before Material 3 1.5, so the row looks the same. */
-private val EntryRowPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-
+/** One entry on its own card, so it's clear where one ends and the next starts. The whole card opens it. */
 @Composable
-private fun EntryRow(entry: LorebookEntry, onClick: () -> Unit) {
-    ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
-        contentPadding = EntryRowPadding,
-        supportingContent = { EntrySummary(entry) },
-        trailingContent = if (entry.enabled) null else {
-            { Text(stringResource(R.string.lorebook_entry_off), style = MaterialTheme.typography.labelMedium) }
-        }
+private fun EntryCard(entry: LorebookEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Text(
-            text = entry.title.ifBlank { stringResource(R.string.lorebook_untitled_entry) },
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = entry.title.ifBlank { stringResource(R.string.lorebook_untitled_entry) },
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                EntrySummary(entry)
+            }
+            if (!entry.enabled) {
+                Text(
+                    text = stringResource(R.string.lorebook_entry_off),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+            }
+        }
     }
 }
 

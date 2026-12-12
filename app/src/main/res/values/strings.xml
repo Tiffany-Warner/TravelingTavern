@@ -289,7 +289,20 @@
     <string name="entry_edit_title">Edit entry</string>
     <string name="entry_title">Title</string>
     <string name="entry_keywords">Keywords</string>
-    <string name="entry_keywords_hint">Separate with commas</string>
+    <string name="entry_keywords_hint">Type or paste one or more, then Enter. Tap a keyword to edit it.</string>
+    <string name="entry_keywords_add">Add keywords, separated by commas</string>
+    <string name="entry_keywords_add_label">Add keywords</string>
+    <string name="entry_keyword_edit">Edit</string>
+    <string name="entry_keyword_remove">Remove %1$s</string>
+    <plurals name="entry_keywords_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+    <plurals name="entry_keywords_more_description">
+        <item quantity="one">Show %d more keyword</item>
+        <item quantity="other">Show %d more keywords</item>
+    </plurals>
+    <string name="entry_keywords_less">Show less</string>
     <string name="entry_content">Content</string>
     <plurals name="entry_tokens">
         <item quantity="one">%d token</item>
