@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
@@ -33,7 +34,7 @@ class FakeCharacterRepository : CharacterRepository {
     val deletedChats = mutableListOf<ChatRef>()
 
     /** What [deleteChat] reports. */
-    var deleteSucceeds = true
+    var deleteResult = DeleteChatResult.Deleted
 
     /** When set, [deleteChat] suspends until it completes. */
     var deleteGate: CompletableDeferred<Unit>? = null
@@ -52,10 +53,10 @@ class FakeCharacterRepository : CharacterRepository {
         refreshGate?.await()
     }
 
-    override suspend fun deleteChat(chat: ChatRef): Boolean {
+    override suspend fun deleteChat(chat: ChatRef): DeleteChatResult {
         deletedChats += chat
         deleteGate?.await()
-        return deleteSucceeds
+        return deleteResult
     }
 
     val createdCharacters = mutableListOf<NewCharacter>()

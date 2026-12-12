@@ -33,9 +33,10 @@ import javax.inject.Singleton
  * off (the page runs no lease code, so a version mismatch doesn't matter), then a lease version
  * mismatch (not while unprotected), then a Use here or Take over anyway waiting for the page's
  * answer, then a failed pre-check, then the page's state, then [LeaseStatus.Unprotected].
- * Every parked state carries its ways out (never stuck). Unprotected, an extension installed in SillyTavern can still run
- * its own lease (late, after SillyTavern's first requests): its state then wins, so a parked
- * page gets the scrim instead of hanging with its requests held.
+ * Every parked state carries its ways out (never stuck); claiming gets Refresh once it has
+ * lasted the app's limit ([onClaimingTooLong]). Unprotected, an extension installed in
+ * SillyTavern can still run its own lease (late, after SillyTavern's first requests): its state
+ * then wins, so a parked page gets the scrim instead of hanging with its requests held.
  */
 @Singleton
 class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
@@ -48,6 +49,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     private var useHerePending = false
     private var preCheckPark: ParkReason? = null
     private var appReloadRequested = false
+    private var claimingTooLong = false
     private var connectToken = 0
     private val _lastState = MutableStateFlow<BridgeMessage.LeaseState?>(null)
     private val _info = MutableStateFlow<BridgeMessage.LeaseInfo?>(null)
@@ -232,6 +234,17 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         publish()
     }
 
+    /**
+     * The status has been claiming for the app's limit: the page's own steps all end by then, so
+     * it may have stopped running. Refresh is offered until the status leaves claiming.
+     */
+    fun onClaimingTooLong() {
+        if ((_status.value as? LeaseStatus.Parked)?.reason != ParkReason.Claiming) return
+        Log.w(TAG, "Still claiming after the app's limit: Refresh offered")
+        claimingTooLong = true
+        publish()
+    }
+
     /** The page reported that its chat save after the interrupt's Stop completed. */
     fun onChatSaved() {
         _chatSaves.value++
@@ -268,11 +281,22 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     }
 
     private fun publish() {
+        val status = baseStatus()
+        val claiming = (status as? LeaseStatus.Parked)?.reason == ParkReason.Claiming
+        if (!claiming) claimingTooLong = false
+        _status.value = if (claiming && claimingTooLong) {
+            (status as LeaseStatus.Parked).copy(actions = refreshFirst(status.actions))
+        } else {
+            status
+        }
+    }
+
+    private fun baseStatus(): LeaseStatus {
         val info = _info.value
         val state = _lastState.value
         val unprotected = _unprotected.value
         val pageStatus = preCheckPark?.let { LeaseStatus.Parked(it, preCheckActions(it)) } ?: state?.toLeaseStatus()
-        _status.value = when {
+        return when {
             !documentStartSupported && !unprotected -> LeaseStatus.NoDocumentStart
             pageStatus == LeaseStatus.Off -> LeaseStatus.Off
             !unprotected && info != null && info.leaseVersion != appLeaseVersion ->

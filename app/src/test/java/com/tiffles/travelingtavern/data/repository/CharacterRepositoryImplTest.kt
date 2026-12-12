@@ -27,6 +27,7 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
+import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -515,7 +516,7 @@ class CharacterRepositoryImplTest {
             chatResult(firstArg(), ok = true)
         }
 
-        assertTrue(repository.deleteChat(bobChat))
+        assertEquals(DeleteChatResult.Deleted, repository.deleteChat(bobChat))
         coVerify(exactly = 1) { client.requestRecentChats(any()) }
     }
 
@@ -525,7 +526,17 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "failed") }
 
-        assertFalse(repository.deleteChat(bobChat))
+        assertEquals(DeleteChatResult.Failed, repository.deleteChat(bobChat))
+        coVerify(exactly = 0) { client.requestRecentChats(any()) }
+    }
+
+    @Test
+    fun `deleteChat answers Busy when SillyTavern says busy`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "busy") }
+
+        assertEquals(DeleteChatResult.Busy, repository.deleteChat(bobChat))
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
     }
 
@@ -533,7 +544,7 @@ class CharacterRepositoryImplTest {
     fun `deleteChat gives up when the page never loads (Tailscale off)`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
 
-        assertFalse(repository.deleteChat(bobChat))
+        assertEquals(DeleteChatResult.Failed, repository.deleteChat(bobChat))
         assertEquals(CharacterRepositoryImpl.DELETE_CHAT_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.deleteChat(any(), any(), any()) }
     }

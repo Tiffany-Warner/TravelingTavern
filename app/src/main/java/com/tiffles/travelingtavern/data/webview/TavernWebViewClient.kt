@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import android.webkit.HttpAuthHandler
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -28,7 +29,9 @@ class TavernWebViewClient(
     private val onServerAnswered: () -> Unit,
     /** The main page finished at the URL given (the failed URL for an error page). */
     private val onPageLoaded: (WebView, String) -> Unit,
-    private val onHistoryChanged: (WebView) -> Unit
+    private val onHistoryChanged: (WebView) -> Unit,
+    /** The renderer crashed ([didCrash] true) or the system killed it: [view] can't be used again. */
+    private val onRendererGone: (view: WebView, didCrash: Boolean, priorityAtExit: Int) -> Unit
 ) : WebViewClient() {
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -83,6 +86,12 @@ class TavernWebViewClient(
             return
         }
         handler.proceed(saved.username, saved.password)
+    }
+
+    /** Handled (true), so Android doesn't end the app's process for the renderer's exit. */
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        onRendererGone(view, detail.didCrash(), detail.rendererPriorityAtExit())
+        return true
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

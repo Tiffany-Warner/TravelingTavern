@@ -13,6 +13,7 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import com.tiffles.travelingtavern.BuildConfig
 import com.tiffles.travelingtavern.data.bridge.BridgeInstaller
+import com.tiffles.travelingtavern.data.lifecycle.AppRestarter
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.settings.ServerCredentials
@@ -47,6 +48,7 @@ class WebViewHolder @Inject constructor(
     private val bridge: BridgeInstaller,
     private val lease: LeaseStateStore,
     private val serverPolicy: ServerPolicy,
+    private val restarter: AppRestarter,
     @ApplicationScope private val scope: CoroutineScope
 ) : PageReloader {
     // The WebView holds this wrapper, not an Activity, so no Activity can leak through it.
@@ -107,7 +109,8 @@ class WebViewHolder @Inject constructor(
             logHistory(view)
             _pageFinished.tryEmit(Unit)
         },
-        onHistoryChanged = ::updateCanGoBack
+        onHistoryChanged = ::updateCanGoBack,
+        onRendererGone = ::onRendererGone
     )
 
     val pageState: StateFlow<PageState> = tracker.state
@@ -374,6 +377,20 @@ class WebViewHolder @Inject constructor(
             webView.stopLoading()
             tracker.onLoadFailed(PageError.Unreachable)
         }
+    }
+
+    /**
+     * The page's renderer is gone, so this WebView can't be used again, and it lives for the whole
+     * process: drop it and start the app over (fresh activity and WebView). The lease still names
+     * the dead page, so the new one parks with Use here, as after any process kill.
+     */
+    private fun onRendererGone(view: WebView, didCrash: Boolean, priorityAtExit: Int) {
+        val why = if (didCrash) "crashed" else "was killed by the system (priority at exit $priorityAtExit)"
+        Log.e(TAG, "WebView renderer $why: restarting the app")
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+        flushCookies()
+        restarter.restart()
     }
 
     /** Debug builds only: the WebView's back history (size, current index, origins). */

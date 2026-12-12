@@ -32,9 +32,9 @@ interface CharacterRepository {
 
     /**
      * Deletes [chat] in SillyTavern (its own delete; the app never touches chat files) and
-     * re-reads the lists. False if it failed (server unreachable, already gone, generating).
+     * re-reads the lists when it did.
      */
-    suspend fun deleteChat(chat: ChatRef): Boolean
+    suspend fun deleteChat(chat: ChatRef): DeleteChatResult
 
     /**
      * Creates [character] with SillyTavern's own create code (the app never writes a card), then
@@ -107,6 +107,17 @@ enum class CreateCharacterFailure {
 }
 
 class CreateCharacterException(val failure: CreateCharacterFailure) : Exception(failure.name)
+
+/** What deleting a chat came to. */
+enum class DeleteChatResult {
+    Deleted,
+
+    /** The chat's reply is generating or not saved yet; nothing was deleted. */
+    Busy,
+
+    /** Server unreachable, already gone, a SillyTavern error or no answer in time. */
+    Failed
+}
 
 /** Why deleting a character failed. */
 enum class DeleteCharacterFailure {
