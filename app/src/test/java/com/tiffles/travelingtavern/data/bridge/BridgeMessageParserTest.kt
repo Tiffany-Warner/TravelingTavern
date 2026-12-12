@@ -277,6 +277,26 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `chat lorebook answers, with defaults for missing fields`() {
+        assertEquals(
+            BridgeMessage.ChatLorebook(requestId = "lb6", ok = true, name = "Old Docks", memoryBooks = true),
+            parse("""{"v":1,"type":"chatLorebook","requestId":"lb6","ok":true,"name":"Old Docks","memoryBooks":true}""")
+        )
+        assertEquals(
+            BridgeMessage.ChatLorebook(requestId = "lb7", ok = true),
+            parse("""{"v":1,"type":"chatLorebook","requestId":"lb7","ok":true,"name":null}""")
+        )
+        assertEquals(
+            BridgeMessage.ChatLorebook(requestId = "lb8", ok = false, error = "notFound"),
+            parse("""{"v":1,"type":"chatLorebook","requestId":"lb8","ok":false,"error":"notFound"}""")
+        )
+        assertEquals(
+            BridgeMessage.LorebookResult(requestId = "lb9", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"lorebookResult","requestId":"lb9","ok":false,"error":"busy"}""")
+        )
+    }
+
+    @Test
     fun `personas with badges, and defaults for missing fields`() {
         val raw = """
             {"v":1,"type":"personas","items":[

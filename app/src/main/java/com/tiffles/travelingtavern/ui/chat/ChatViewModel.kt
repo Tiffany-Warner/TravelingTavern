@@ -64,7 +64,7 @@ sealed interface ChatUiState {
         /** Send needs text in the message field and no reply generating. */
         fun canSend(input: String): Boolean = input.isNotBlank() && !generating
 
-        /** Start new chat and Restart chat wait until a reply has finished. */
+        /** Start new chat, Restart chat and Lorebook wait until a reply has finished. */
         val menuEnabled: Boolean get() = !generating
     }
 

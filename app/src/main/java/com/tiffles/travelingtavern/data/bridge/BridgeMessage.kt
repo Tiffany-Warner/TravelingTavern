@@ -105,7 +105,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to a lorebook action. [error] is `notFound`, `exists` or `failed`; [name] is
+     * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy` or `failed`; [name] is
      * set by `createLorebook`, [uid] by `saveLorebookEntry`.
      */
     @Serializable
@@ -115,6 +115,20 @@ sealed interface BridgeMessage {
         val error: String? = null,
         val name: String? = null,
         val uid: Int? = null
+    ) : BridgeMessage
+
+    /**
+     * The answer to [requestChatLorebook][BridgeClient.requestChatLorebook]: the chat's lorebook
+     * ([name], null for none) and whether Memory Books saves memories into it ([memoryBooks]).
+     * [error] is `notFound` (not the page's open chat) or `failed`.
+     */
+    @Serializable
+    data class ChatLorebook(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val name: String? = null,
+        val memoryBooks: Boolean = false
     ) : BridgeMessage
 
     /** Every persona, with its badges. Descriptions are cut to 300 characters for previews. */

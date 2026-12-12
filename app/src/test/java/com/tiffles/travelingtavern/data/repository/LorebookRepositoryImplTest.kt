@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.entry
+import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
@@ -131,6 +132,45 @@ class LorebookRepositoryImplTest {
         assertTrue(repository.untiePrimaryLorebook("Eldoria", "Mara.png").isSuccess)
         assertEquals(LorebookFailure.NotFound, failureOf(repository.untiePrimaryLorebook("Eldoria", "Gone.png")))
         assertEquals(LorebookFailure.Failed, failureOf(repository.untiePrimaryLorebook("Eldoria", "Elias.png")))
+    }
+
+    @Test
+    fun `a chat lorebook read maps the book, the Memory Books flag and a chat that isn't open`() = runTest {
+        coEvery { client.requestChatLorebook(any(), "Mara.png", "Mara - 1") } coAnswers {
+            answer("""{"v":1,"type":"chatLorebook","requestId":"${firstArg<String>()}","ok":true,"name":"Eldoria","memoryBooks":true}""")
+        }
+        coEvery { client.requestChatLorebook(any(), "Mara.png", "Mara - 2") } coAnswers {
+            answer("""{"v":1,"type":"chatLorebook","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+        }
+
+        assertEquals(ChatLorebook("Eldoria", memoryBooksSavesHere = true), repository.chatLorebook("Mara.png", "Mara - 1").getOrThrow())
+        assertEquals(LorebookFailure.NotFound, failureOf(repository.chatLorebook("Mara.png", "Mara - 2")))
+    }
+
+    @Test
+    fun `a chat lorebook read that failed is Failed`() = runTest {
+        coEvery { client.requestChatLorebook(any(), "Mara.png", "Mara - 1") } coAnswers {
+            answer("""{"v":1,"type":"chatLorebook","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.chatLorebook("Mara.png", "Mara - 1")))
+    }
+
+    @Test
+    fun `a chat lorebook write sends the chat and the book (null removes), and maps busy`() = runTest {
+        coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 1", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 1", null) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"busy"}""")
+        }
+        coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 2", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.setChatLorebook("Mara.png", "Mara - 1", "Eldoria").isSuccess)
+        assertEquals(LorebookFailure.Busy, failureOf(repository.setChatLorebook("Mara.png", "Mara - 1", null)))
+        assertEquals(LorebookFailure.Failed, failureOf(repository.setChatLorebook("Mara.png", "Mara - 2", "Eldoria")))
     }
 
     @Test

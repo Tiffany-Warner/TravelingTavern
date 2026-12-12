@@ -78,6 +78,12 @@
             /** { to(event, direction, { forceMesId, forceSwipeId }) }: past the last swipe it generates. */
             swipe: 'swipe',
             chatMetadata: 'chatMetadata',
+            /**
+             * () saves the open chat with its metadata (script.js saveChatConditional): a character's
+             * chat POSTs to `api.chatSaves[0]`. Swallows a failed save (console.error only), so the
+             * caller watches the request. Verified in 1.19.1.
+             */
+            saveMetadata: 'saveMetadata',
             extensionSettings: 'extensionSettings',
             /** The open character's name, as SillyTavern puts it on its messages. */
             name2: 'name2',
@@ -371,6 +377,15 @@
              * name (world-info.js checkEmbeddedWorld), so it must go when the Primary does.
              */
             characterBook: Object.freeze(['data', 'character_book']),
+            /**
+             * The chat's own lorebook: chat_metadata.world_info (world-info.js METADATA_KEY), one name
+             * or no key. SillyTavern treats a name that isn't in `names` as none. Its chat lorebook
+             * popup (assignLorebookToChat) sets or deletes the key, toggles [chatLorebookSetClass] on
+             * [chatLorebookButton] and calls saveMetadata(). Verified in 1.19.1.
+             */
+            chatMetadataKey: 'world_info',
+            chatLorebookButton: '.chat_lorebook_button',
+            chatLorebookSetClass: 'world_set',
             /** Global on/off: SillyTavern's own multi-select (option value = index into names). */
             globalSelect: '#world_info',
             entries: 'entries',
@@ -395,6 +410,23 @@
             }),
             /** Event keys after which the lorebook list may have changed. */
             events: Object.freeze(['WORLDINFO_UPDATED', 'WORLDINFO_SETTINGS_UPDATED']),
+        }),
+
+        /**
+         * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 on SillyTavern
+         * 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
+         * `third-party/` prefix) gives `{ enabled: true }`; a disabled extension stays in the list
+         * with `enabled: false`. In Automatic mode it saves memories into the chat's lorebook; in
+         * Manual mode (`extensionSettings[settingsKey].moduleSettings.manualModeEnabled`) into a
+         * book picked in its own settings.
+         */
+        memoryBooks: Object.freeze({
+            extensionsModulePath: '/scripts/extensions.js',
+            findExtension: 'findExtension',
+            folder: 'SillyTavern-MemoryBooks',
+            settingsKey: 'STMemoryBooks',
+            moduleSettings: 'moduleSettings',
+            manualMode: 'manualModeEnabled',
         }),
 
         /** power_user (getContext().powerUserSettings) fields for persona lorebooks. */

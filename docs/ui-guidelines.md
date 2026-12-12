@@ -8,6 +8,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **One accent color**, used sparingly: the selected tab, primary buttons, unread dots, toggles. Never for decoration
     - Exception: the user's own message cards in Chat use the accent container (`primaryContainer`) so your messages stand apart (1.7, user decision 2026-11-19)
     - Exception: the small Primary label on a lorebook's Tied to row uses the accent container, so a link saved in the card stands apart from Additional ones (1.1.0, approved mockup 2026-12-05)
+    - Exception: a chat's lorebook sheet shows the chat's current book on the accent container, so it stands apart from the books to pick (1.1.0, approved mockup 4, 2026-12-05)
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
 - **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
@@ -71,6 +72,7 @@ Where each core feature lives in the app:
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
 | Tie a lorebook to a character | Lorebooks tab → a lorebook → Tied to (1.1.0) |
 | A character's lorebooks | Edit character → Lorebooks (1.1.0): Primary at a glance, Additional list, Add lorebooks |
+| A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |

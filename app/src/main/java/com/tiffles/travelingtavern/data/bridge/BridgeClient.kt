@@ -233,6 +233,22 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("setLorebookGlobal", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(enabled)))
 
     /**
+     * Reads character [characterId]'s chat [chatFile]'s lorebook; answered by `chatLorebook`
+     * (`notFound` unless it is the page's open chat).
+     */
+    suspend fun requestChatLorebook(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestChatLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)))
+
+    /**
+     * Sets lorebook [name] as character [characterId]'s chat [chatFile]'s lorebook (null removes
+     * it) and saves the chat's metadata. Answered by `lorebookResult`: `busy` while a reply
+     * generates or isn't saved, `notFound` unless it is the page's open chat, `failed` when [name]
+     * is gone or the save didn't answer 2xx.
+     */
+    suspend fun setChatLorebook(requestId: String, characterId: String, chatFile: String, name: String?) =
+        run(BridgeScript.call("setChatLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(name)))
+
+    /**
      * Unties lorebook [name] as character [characterId]'s Primary Lorebook and drops the card's
      * embedded copy in the same card write. Answered by `lorebookResult`.
      */

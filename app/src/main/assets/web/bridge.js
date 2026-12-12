@@ -604,6 +604,53 @@
         }
     }
 
+    /**
+     * The open chat's lorebook as SillyTavern uses it: the name in its metadata when that
+     * lorebook exists, else null (SillyTavern ignores a name it doesn't know).
+     */
+    function chatLorebook(ctx, wi) {
+        const name = (ctx[S.context.chatMetadata] || {})[W.chatMetadataKey];
+        return typeof name === 'string' && name && lorebookNames(wi).indexOf(name) >= 0 ? name : null;
+    }
+
+    /**
+     * Sets the chat's lorebook in [metadata] to [name] (null deletes the key) and the chat
+     * lorebook button's look to match, as SillyTavern's own chat lorebook popup does.
+     */
+    function writeChatLorebook(metadata, name) {
+        if (name === null) delete metadata[W.chatMetadataKey]; else metadata[W.chatMetadataKey] = name;
+        showChatLorebookButton(name !== null);
+    }
+
+    /** Marks SillyTavern's chat lorebook button as set or not, so full SillyTavern matches. */
+    function showChatLorebookButton(isSet) {
+        jq()(W.chatLorebookButton).toggleClass(W.chatLorebookSetClass, isSet);
+    }
+
+    /**
+     * True when Memory Books is installed, turned on and in Automatic mode, the mode that saves
+     * memories into the chat's lorebook. False if SillyTavern's extension list can't be read.
+     */
+    async function memoryBooksUsesChatLorebook(ctx) {
+        const MB = S.memoryBooks;
+        try {
+            const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
+            const found = extensions[MB.findExtension](MB.folder);
+            if (!found || found.enabled !== true) return false;
+            const own = (ctx[S.context.extensionSettings] || {})[MB.settingsKey];
+            const settings = own ? own[MB.moduleSettings] : null;
+            return !(settings && settings[MB.manualMode] === true);
+        } catch (e) {
+            postError('Memory Books check failed: ' + e);
+            return false;
+        }
+    }
+
+    /** True when the page's open chat is character [characterId]'s chat [chatFile]. */
+    function isOpenChat(ctx, characterId, chatFile) {
+        return !!ctx && !!characterId && currentCharacterId(ctx) === characterId && currentChatFile(ctx) === chatFile;
+    }
+
     const lorebookActions = {
         requestLorebooks: function (fromServer) {
             sendLorebooks(fromServer === true);
@@ -772,6 +819,78 @@
                 } finally {
                     sendLorebooks(false);
                 }
+            });
+        },
+
+        /**
+         * Posts `chatLorebook` for character [characterId]'s chat [chatFile]: its lorebook (null for
+         * none) and whether Memory Books saves memories into it. `notFound` unless that is the
+         * page's open chat.
+         */
+        requestChatLorebook: function (requestId, characterId, chatFile) {
+            Promise.resolve()
+                .then(async function () {
+                    const ctx = context();
+                    if (!isOpenChat(ctx, characterId, chatFile)) {
+                        post('chatLorebook', { requestId: requestId, ok: false, error: 'notFound' });
+                        return;
+                    }
+                    const wi = await worldInfo();
+                    const memoryBooks = await memoryBooksUsesChatLorebook(ctx);
+                    post('chatLorebook', { requestId: requestId, ok: true, name: chatLorebook(ctx, wi), memoryBooks: memoryBooks });
+                })
+                .catch(function (e) {
+                    post('chatLorebook', { requestId: requestId, ok: false, error: 'failed' });
+                    postError('Chat lorebook read failed: ' + e);
+                });
+        },
+
+        /**
+         * Sets lorebook [name] as character [characterId]'s chat [chatFile]'s lorebook (null removes
+         * it), as SillyTavern's chat lorebook popup does: the metadata key, the button's look, then
+         * saveMetadata(). That save swallows its errors, so the answer is `ok` only when the chat
+         * save request that follows answers 2xx; otherwise the old value goes back (if the chat is
+         * still open) and the answer is `failed`. `busy` while a reply generates or isn't saved
+         * (the save writes the whole chat); `notFound` unless that chat is the page's open chat;
+         * `failed` when [name] is no longer a lorebook the page has.
+         */
+        setChatLorebook: function (requestId, characterId, chatFile, name) {
+            answer(requestId, async function () {
+                if (generating || replySavePending()) {
+                    postResult(requestId, false, { error: 'busy' });
+                    return;
+                }
+                const ctx = context();
+                const wi = await worldInfo();
+                const next = typeof name === 'string' && name ? name : null;
+                if (!isOpenChat(ctx, characterId, chatFile)) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                if (next !== null && lorebookNames(wi).indexOf(next) < 0) {
+                    // The lorebook was deleted meanwhile; the list the app gets drops it.
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const metadata = ctx[S.context.chatMetadata];
+                const had = Object.prototype.hasOwnProperty.call(metadata, W.chatMetadataKey);
+                const previous = metadata[W.chatMetadataKey];
+                const watch = watchUpload(S.api.chatSaves[0], CHAT_SAVE_WATCH_MAX_MS);
+                if (!watch) throw new Error('No PerformanceObserver');
+                writeChatLorebook(metadata, next);
+                let saved = false;
+                try {
+                    await ctx[S.context.saveMetadata]();
+                    saved = await watch.uploaded();
+                } finally {
+                    watch.stop();
+                    if (!saved && context()[S.context.chatMetadata] === metadata) {
+                        // Back to exactly what the file still has, so the page and the file agree.
+                        if (had) metadata[W.chatMetadataKey] = previous; else delete metadata[W.chatMetadataKey];
+                        showChatLorebookButton(chatLorebook(context(), wi) !== null);
+                    }
+                }
+                postResult(requestId, saved, saved ? {} : { error: 'failed' });
             });
         },
 
@@ -1238,6 +1357,12 @@
     const AVATAR_UPLOAD_WAIT_MS = 2000;
     /** The upload watch disarms itself after this long, past the app's 20 s wait (a hung command). */
     const UPLOAD_WATCH_MAX_MS = 25000;
+    /**
+     * The chat lorebook's save watch stays armed this long: a long chat over a slow link can take a
+     * while to save, and a save it misses would put the old book back in the page while the file
+     * has the new one. Below the app's own wait for the answer.
+     */
+    const CHAT_SAVE_WATCH_MAX_MS = 55000;
 
     function isSameOriginPath(url, path) {
         try {
@@ -1253,11 +1378,12 @@
      * on resource entries, like the save watch), so the lease's fetch wrapper stays the only one.
      * `uploaded()` resolves true once that request answered 2xx, false on any other status, a
      * network error (status 0) or no entry within AVATAR_UPLOAD_WAIT_MS; `stop()` disarms it, and
-     * it disarms itself after UPLOAD_WATCH_MAX_MS. Null when the page has no PerformanceObserver.
+     * it disarms itself after [maxMs] (UPLOAD_WATCH_MAX_MS by default). Null when the page has no
+     * PerformanceObserver.
      * Fails closed: a WebView older than Chrome 109 has no `responseStatus`, so every upload
      * there counts as failed.
      */
-    function watchUpload(path) {
+    function watchUpload(path, maxMs) {
         if (typeof PerformanceObserver !== 'function') return null;
         const armedAt = performance.now();
         let status = null;
@@ -1270,7 +1396,7 @@
             });
         });
         observer.observe({ type: 'resource' });
-        const cap = setTimeout(stop, UPLOAD_WATCH_MAX_MS);
+        const cap = setTimeout(stop, maxMs || UPLOAD_WATCH_MAX_MS);
         function stop() {
             clearTimeout(cap);
             observer.disconnect();
