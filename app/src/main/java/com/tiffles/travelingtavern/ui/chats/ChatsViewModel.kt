@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.domain.model.chats.ref
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,7 +52,8 @@ data class ChatOptionsState(
 sealed interface ChatsEvent {
     /** [chat] was hidden; the snackbar's Undo shows it again. */
     data class ChatHidden(val chat: ChatRef) : ChatsEvent
-    data object DeleteFailed : ChatsEvent
+    /** Deleting failed; [busy]: the chat's reply isn't saved yet, so it says to wait for it. */
+    data class DeleteFailed(val busy: Boolean) : ChatsEvent
 }
 
 @HiltViewModel
@@ -145,8 +147,11 @@ class ChatsViewModel @Inject constructor(
         if (state.isDeleting) return
         dialogs.update { it.copy(isDeleting = true) }
         viewModelScope.launch {
-            val deleted = repository.deleteChat(chat)
-            if (deleted) hiddenChats.unhide(chat) else _events.send(ChatsEvent.DeleteFailed)
+            when (repository.deleteChat(chat)) {
+                DeleteChatResult.Deleted -> hiddenChats.unhide(chat)
+                DeleteChatResult.Busy -> _events.send(ChatsEvent.DeleteFailed(busy = true))
+                DeleteChatResult.Failed -> _events.send(ChatsEvent.DeleteFailed(busy = false))
+            }
             dialogs.update { it.copy(confirmDeleteFor = null, isDeleting = false) }
         }
     }

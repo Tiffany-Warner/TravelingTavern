@@ -143,7 +143,9 @@ private fun ChatsEventSnackbars(viewModel: ChatsViewModel, snackbarHostState: Sn
                     )
                     if (result == SnackbarResult.ActionPerformed) viewModel.onUndoHide(event.chat)
                 }
-                ChatsEvent.DeleteFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.chats_delete_failed))
+                is ChatsEvent.DeleteFailed -> snackbarHostState.showSnackbar(
+                    resources.getString(if (event.busy) R.string.delete_character_busy else R.string.chats_delete_failed)
+                )
             }
         }
     }

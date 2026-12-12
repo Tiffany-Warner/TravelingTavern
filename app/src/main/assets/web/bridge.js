@@ -2861,7 +2861,9 @@
          * Deletes character [id]'s chat [chatFile] (no `.jsonl`) through SillyTavern's own code.
          * If it's the chat open in the page, the page's chat is closed first, so its messages
          * can't be saved under the character's next chat and no new greeting-only chat is made.
-         * Answered with `chatResult`: `busy` if SillyTavern wouldn't close the chat.
+         * Answered with `chatResult`: `busy` while the open chat's reply generates or isn't saved
+         * yet (its late save could bring the deleted file back), or if SillyTavern wouldn't close
+         * the chat.
          */
         deleteChat: function (requestId, id, chatFile) {
             const ctx = context();
@@ -2871,7 +2873,7 @@
                 return;
             }
             const isOpen = currentCharacterId(ctx) === id && currentChatFile(ctx) === chatFile;
-            if (isOpen && generating) {
+            if (isOpen && (generating || replySavePending())) {
                 postChatResult(requestId, false, 'busy');
                 return;
             }
