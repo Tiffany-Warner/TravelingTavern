@@ -128,6 +128,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Unknown -> Log.d(TAG, "Ignored unknown bridge message type: ${message.type}")
             is BridgeMessage.MessageReceived,
             is BridgeMessage.LorebookEntries, is BridgeMessage.LorebookResult, is BridgeMessage.TokenCount,
+            is BridgeMessage.ChatLorebook,
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
@@ -146,6 +147,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.Personas -> "personas (${items.size})"
         is BridgeMessage.PersonaResult -> if (ok) "personaResult ok" else "personaResult ${error.orEmpty()}"
         is BridgeMessage.LorebookResult -> if (ok) "lorebookResult ok" else "lorebookResult ${error.orEmpty()}"
+        is BridgeMessage.ChatLorebook -> if (ok) "chatLorebook ok memoryBooks=$memoryBooks" else "chatLorebook ${error.orEmpty()}"
         is BridgeMessage.ChatResult -> if (ok) "chatResult ok" else "chatResult ${error.orEmpty()}"
         is BridgeMessage.CharacterResult -> if (ok) "characterResult ok" else "characterResult ${error.orEmpty()}"
         is BridgeMessage.CharacterCard -> if (ok) "characterCard ok" else "characterCard ${error.orEmpty()}"

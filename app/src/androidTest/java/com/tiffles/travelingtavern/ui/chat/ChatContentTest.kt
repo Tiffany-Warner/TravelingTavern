@@ -221,6 +221,20 @@ class ChatContentTest {
         composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_restart)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun lorebookMenuItemOpensTheChatLorebook() {
+        var opened = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = ChatActions(onOpenLorebook = { opened++ }))
+            }
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsEnabled().performClick()
+        assertEquals(1, opened)
     }
 
     @Test

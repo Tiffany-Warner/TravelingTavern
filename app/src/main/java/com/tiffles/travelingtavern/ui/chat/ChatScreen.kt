@@ -66,6 +66,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
+import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
@@ -103,6 +104,7 @@ data class ChatActions(
     val onStartNewChat: () -> Unit = {},
     val onRestartChat: () -> Unit = {},
     val onEditCharacter: () -> Unit = {},
+    val onOpenLorebook: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onConfirmationDismissed: () -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
@@ -126,9 +128,11 @@ fun ChatScreen(
     onEditCharacter: (characterId: String) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ChatViewModel = hiltViewModel()
+    viewModel: ChatViewModel = hiltViewModel(),
+    lorebookViewModel: ChatLorebookViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
     LifecycleStartEffect(viewModel) {
@@ -154,6 +158,7 @@ fun ChatScreen(
             onStartNewChat = viewModel::onStartNewChat,
             onRestartChat = viewModel::onRestartChat,
             onEditCharacter = { onEditCharacter(viewModel.characterId) },
+            onOpenLorebook = { lorebookViewModel.open(viewModel.followedChatFile) },
             onConfirm = viewModel::onConfirm,
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
             onInputBarHeightChange = onInputBarHeightChange,
@@ -166,6 +171,16 @@ fun ChatScreen(
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
+    if (lorebookState.isOpen) {
+        ChatLorebookSheet(
+            state = lorebookState,
+            onPick = lorebookViewModel::pick,
+            onRemove = lorebookViewModel::requestRemove,
+            onConfirm = lorebookViewModel::confirm,
+            onCancelConfirm = lorebookViewModel::cancelConfirm,
+            onDismiss = lorebookViewModel::dismiss
+        )
+    }
 }
 
 /** Copies text for the Copy action and shows short notices. */
@@ -265,7 +280,8 @@ fun ChatContent(
                 onBack = actions.onBack,
                 onStartNewChat = actions.onStartNewChat,
                 onRestartChat = actions.onRestartChat,
-                onEditCharacter = actions.onEditCharacter
+                onEditCharacter = actions.onEditCharacter,
+                onOpenLorebook = actions.onOpenLorebook
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
@@ -462,7 +478,8 @@ private fun ChatTopBar(
     onBack: () -> Unit,
     onStartNewChat: () -> Unit,
     onRestartChat: () -> Unit,
-    onEditCharacter: () -> Unit
+    onEditCharacter: () -> Unit,
+    onOpenLorebook: () -> Unit
 ) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
@@ -478,7 +495,8 @@ private fun ChatTopBar(
                 editEnabled = character != null,
                 onStartNewChat = onStartNewChat,
                 onRestartChat = onRestartChat,
-                onEditCharacter = onEditCharacter
+                onEditCharacter = onEditCharacter,
+                onOpenLorebook = onOpenLorebook
             )
         }
     )
@@ -498,8 +516,9 @@ private fun ChatTitle(character: CharacterSummary) {
 }
 
 /**
- * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, and
- * Edit character, which doesn't: only its Save waits.
+ * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, Edit
+ * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
+ * the whole chat file.
  */
 @Composable
 private fun ChatMenu(
@@ -507,7 +526,8 @@ private fun ChatMenu(
     editEnabled: Boolean,
     onStartNewChat: () -> Unit,
     onRestartChat: () -> Unit,
-    onEditCharacter: () -> Unit
+    onEditCharacter: () -> Unit,
+    onOpenLorebook: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -537,6 +557,14 @@ private fun ChatMenu(
                 onClick = {
                     expanded = false
                     onEditCharacter()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.chat_lorebook_menu)) },
+                enabled = enabled,
+                onClick = {
+                    expanded = false
+                    onOpenLorebook()
                 }
             )
         }

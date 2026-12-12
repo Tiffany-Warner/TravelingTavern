@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.LoadWatchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -103,6 +104,18 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
         ask(CARD_TIMEOUT) { client.untiePrimaryLorebook(it, characterId, lorebook) }.toResult { }
 
+    override suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook> {
+        val answer = ask { client.requestChatLorebook(it, characterId, chatFile) } as? BridgeMessage.ChatLorebook
+        return when {
+            answer != null && answer.ok -> Result.success(ChatLorebook(answer.name, answer.memoryBooks))
+            answer?.error == ERROR_NOT_FOUND -> Result.failure(LorebookException(LorebookFailure.NotFound))
+            else -> Result.failure(LorebookException(LorebookFailure.Failed))
+        }
+    }
+
+    override suspend fun setChatLorebook(characterId: String, chatFile: String, lorebook: String?): Result<Unit> =
+        ask(CHAT_SAVE_TIMEOUT) { client.setChatLorebook(it, characterId, chatFile, lorebook) }.toResult { }
+
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
         val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
         val reply = request { client.saveLorebookEntry(it, lorebook, input) }
@@ -163,6 +176,7 @@ class LorebookRepositoryImpl @Inject constructor(
     private fun BridgeMessage.requestId(): String? = when (this) {
         is BridgeMessage.LorebookEntries -> requestId
         is BridgeMessage.LorebookResult -> requestId
+        is BridgeMessage.ChatLorebook -> requestId
         is BridgeMessage.TokenCount -> requestId
         else -> null
     }
@@ -174,6 +188,7 @@ class LorebookRepositoryImpl @Inject constructor(
         val reason = when ((answer as? BridgeMessage.LorebookResult)?.error) {
             ERROR_NOT_FOUND -> LorebookFailure.NotFound
             ERROR_EXISTS -> LorebookFailure.NameTaken
+            ERROR_BUSY -> LorebookFailure.Busy
             else -> LorebookFailure.Failed
         }
         return Result.failure(LorebookException(reason))
@@ -192,11 +207,17 @@ class LorebookRepositoryImpl @Inject constructor(
         private const val EVENT_BUFFER = 8
         private const val ERROR_NOT_FOUND = "notFound"
         private const val ERROR_EXISTS = "exists"
+        private const val ERROR_BUSY = "busy"
         val ACTION_TIMEOUT = 10.seconds
         val REFRESH_TIMEOUT = 15.seconds
         val TOKEN_TIMEOUT = 5.seconds
         val PICTURE_TIMEOUT = 15.seconds
         val CARD_TIMEOUT = 15.seconds
+        /**
+         * A chat save waits for any save already running, then writes the whole chat file; longer
+         * than the page's own 55 s watch on that save, so the answer always reflects it.
+         */
+        val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
         val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
     }

@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -47,6 +48,14 @@ class FakeLorebookRepository : LorebookRepository {
 
     /** (lorebook, characterId) per Primary untie. */
     val primaryUnties = mutableListOf<Pair<String, String>>()
+
+    /** What [chatLorebook] answers; [chatLorebookFailure] makes the read fail instead. */
+    var chatBook = ChatLorebook(name = null, memoryBooksSavesHere = false)
+    var chatLorebookFailure: LorebookFailure? = null
+    var chatLorebookReads = 0
+
+    /** (characterId, chatFile, lorebook) per chat lorebook write; a write also updates [chatBook]. */
+    val chatLorebookChanges = mutableListOf<Triple<String, String, String?>>()
     val savedEntries = mutableListOf<Pair<String, LorebookEntry>>()
     val deletedEntries = mutableListOf<Pair<String, Int>>()
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
@@ -90,6 +99,17 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
         act { primaryUnties += lorebook to characterId }
+
+    override suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook> {
+        chatLorebookReads++
+        chatLorebookFailure?.let { return fail(it) }
+        return Result.success(chatBook)
+    }
+
+    override suspend fun setChatLorebook(characterId: String, chatFile: String, lorebook: String?): Result<Unit> = act {
+        chatLorebookChanges += Triple(characterId, chatFile, lorebook)
+        chatBook = chatBook.copy(name = lorebook)
+    }
 
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> =
         act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }

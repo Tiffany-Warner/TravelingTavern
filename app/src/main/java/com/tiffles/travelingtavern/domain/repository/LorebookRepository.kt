@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -18,6 +19,9 @@ enum class LorebookFailure {
 
     /** SillyTavern reported an error, or didn't answer in time. */
     Failed,
+
+    /** A reply is generating or not saved yet, so the chat can't be saved now. */
+    Busy,
 
     /**
      * A create (lorebook or new entry) got no answer in time: SillyTavern may still have saved it,
@@ -90,6 +94,20 @@ interface LorebookRepository {
      * the character is gone; [LorebookFailure.Failed] also when its Primary had already changed.
      */
     suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit>
+
+    /**
+     * Character [characterId]'s chat [chatFile]'s lorebook, read from the page.
+     * [LorebookFailure.NotFound]: that chat isn't the one the page has open.
+     */
+    suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook>
+
+    /**
+     * Makes [lorebook] character [characterId]'s chat [chatFile]'s lorebook (null removes it),
+     * saved in the chat file's metadata by SillyTavern. [LorebookFailure.Busy]: a reply is
+     * generating or not saved yet; [LorebookFailure.NotFound]: the chat isn't the page's open
+     * chat; [LorebookFailure.Failed] also when the lorebook is gone.
+     */
+    suspend fun setChatLorebook(characterId: String, chatFile: String, lorebook: String?): Result<Unit>
 
     /**
      * Saves [entry] into [lorebook] (a new one if its uid is null); returns its uid, or null for
