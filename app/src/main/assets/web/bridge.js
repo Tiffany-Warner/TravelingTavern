@@ -52,13 +52,13 @@
     }
 
     /**
-     * The interrupt's save watch: posts `chatSaved` once, when the page's own chat save
-     * request that started after arming has completed (any status), or never. Passive: a
+     * Calls [onSaved] once, when the page's own chat save request that started after this call
+     * has completed (any status), or never; disarms itself after [maxMs]. Passive: a
      * PerformanceObserver on resource entries, so the lease's fetch wrapper stays the only one.
+     * Returns the disarm function, or null without PerformanceObserver.
      */
-    function watchChatSave() {
-        if (saveWatch) saveWatch();
-        if (typeof PerformanceObserver !== 'function') return;
+    function observeChatSave(onSaved, maxMs) {
+        if (typeof PerformanceObserver !== 'function') return null;
         const armedAt = performance.now();
         let timer = null;
         const observer = new PerformanceObserver(function (list) {
@@ -67,16 +67,28 @@
             });
             if (!saved) return;
             disarm();
-            post('chatSaved');
+            onSaved();
         });
         function disarm() {
             observer.disconnect();
             clearTimeout(timer);
-            if (saveWatch === disarm) saveWatch = null;
         }
-        saveWatch = disarm;
-        timer = setTimeout(disarm, SAVE_WATCH_MAX_MS);
+        timer = setTimeout(disarm, maxMs);
         observer.observe({ type: 'resource' });
+        return disarm;
+    }
+
+    /** The interrupt's save watch: posts `chatSaved` once its chat save has completed ([observeChatSave]). */
+    function watchChatSave() {
+        if (saveWatch) saveWatch();
+        const disarm = observeChatSave(function () {
+            saveWatch = null;
+            post('chatSaved');
+        }, SAVE_WATCH_MAX_MS);
+        saveWatch = disarm && function () {
+            disarm();
+            saveWatch = null;
+        };
     }
 
     function context() {
@@ -1684,11 +1696,17 @@
     let afterGeneration = [];
     /**
      * How long after a streamed reply ends a chat switch, re-read or new chat waits at most for
-     * SillyTavern to save that reply, then goes ahead anyway (reported as an error).
+     * SillyTavern to save that reply, then goes ahead anyway (reported as an error). Only a cap:
+     * the wait normally ends when the save completes. A big chat on a slow mobile link takes
+     * 10–25 s to upload.
      */
-    const REPLY_SAVE_WAIT_MS = 3000;
+    const REPLY_SAVE_WAIT_MS = 60000;
     /** performance.now() when the stop button last hid; -Infinity until a reply ends in this page. */
     let replyEndedAt = -Infinity;
+    /** True once a chat save that started after the last reply ended has completed. */
+    let replySaveDone = false;
+    /** Disarms the last reply's save watch ([observeChatSave]), or null. */
+    let replySaveWatch = null;
     /** The reply end already reported as not saved in time. */
     let replySaveReportedFor = null;
     /** True from a reply's end until the actions queued for it ran (after its save or the wait). */
@@ -1758,22 +1776,36 @@
         if (!running) {
             generationType = null;
             replyEndedAt = performance.now();
+            watchReplySave();
             settleAfterReply();
         }
         post('generationState', { running: running });
         refreshChatDecorations();
     }
 
+    /** Arms the save watch for the reply that just ended; its first chat save ends [replySavePending]. */
+    function watchReplySave() {
+        if (replySaveWatch) replySaveWatch();
+        replySaveDone = false;
+        replySaveWatch = observeChatSave(function () {
+            replySaveDone = true;
+            replySaveWatch = null;
+        }, REPLY_SAVE_WAIT_MS);
+    }
+
     /**
      * True while the streamed reply that ended last (stop button hidden) isn't saved yet, for at
      * most REPLY_SAVE_WAIT_MS after its end. SillyTavern clears is_send_press and hides the stop
      * button before that reply's listeners and save run, so a switch, re-read or new chat in that
-     * gap replaces the chat and the reply is never written. A stream that failed saves nothing.
-     * Past the limit it reports once and answers false, so nothing waits for good.
+     * gap replaces the chat (or re-reads the file before the save lands) and the reply is lost.
+     * Ends when a chat save that started after the reply's end has completed (any status), or when
+     * SillyTavern clears its streaming processor (it does so only after awaiting that save). A
+     * stream that failed saves nothing. Past the limit it reports once and answers false, so
+     * nothing waits for good.
      */
     function replySavePending() {
         const processor = scriptExports ? scriptExports[S.streamingProcessor] : null;
-        if (generating || !processor || processor[S.streamingFailed]) return false;
+        if (generating || replySaveDone || !processor || processor[S.streamingFailed]) return false;
         if (performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS) return true;
         if (replySaveReportedFor !== replyEndedAt) {
             replySaveReportedFor = replyEndedAt;
@@ -2247,14 +2279,31 @@
     const SELECT_WAIT_MS = 5000;
     /** How often [selectById] checks whether SillyTavern would switch characters yet. */
     const SWITCH_POLL_MS = 100;
+    /** How long [openChat] waits at most for a chat load already running ([whenChatLoaded]). */
+    const CHAT_LOAD_WAIT_MS = 15000;
     /** The latest [selectById]; an older one still waiting to switch gives up. */
     let selectSerial = 0;
+    /** The latest [openChat]; an older one still waiting for a chat load gives up. */
+    let openSerial = 0;
     /**
      * True while a selectCharacterById() call runs; a second one meanwhile would start a second
      * switch. A call that never settles (a chat fetch that never answers) keeps later opens waiting
      * until it does; Chat then offers Retry, which reloads the page.
      */
     let switching = false;
+
+    /**
+     * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
+     * only for a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
+     * save's answer and SillyTavern clearing its saving flag), or it may start right now and the
+     * next check starts it. Anything else blocking it (a running reply, another save) ends the wait.
+     */
+    function switchWaitGoesOn() {
+        if (replySavePending()) return true;
+        if (!scriptExports || generating || switching || scriptExports[S.isSendPress]) return false;
+        if (!scriptExports[S.isChatSaving]) return true;
+        return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
+    }
 
     /**
      * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
@@ -2302,9 +2351,10 @@
             function onChatChanged() {
                 if (currentCharacterId(context()) === id) finish(null);
             }
+            let started = false;
             function onTimeout() {
                 // Waiting for the save of a reply that just ended: the switch gets its own time after it.
-                if (replySavePending()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                if (!started && switchWaitGoesOn()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
                 else finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
             }
             events.on(changed, onChatChanged);
@@ -2319,6 +2369,10 @@
                         finish(null);
                         return null;
                     }
+                    // The switch gets the whole limit for its CHAT_CHANGED (a chat load on a slow link).
+                    started = true;
+                    clearTimeout(timer);
+                    timer = setTimeout(onTimeout, SELECT_WAIT_MS);
                     switching = true;
                     return Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions))
                         .finally(function () { switching = false; });
@@ -2348,16 +2402,16 @@
      * Opens [chatFile], another chat of the open character, once SillyTavern can replace the open
      * chat without losing anything: no reply running and the last one saved ([whenSwitchAllowed];
      * opening it earlier clears the chat under the reply). Rejects if that takes longer than
-     * SELECT_WAIT_MS (re-armed while a reply's save is pending) or select [serial] is replaced
-     * (`superseded`), and never opens late: Chat covers the page meanwhile and opens again when
-     * the reply ends.
+     * SELECT_WAIT_MS (re-armed while [switchWaitGoesOn]: a reply's save pending, or the switch
+     * about to start) or select [serial] is replaced (`superseded`), and never opens late: Chat
+     * covers the page meanwhile and opens again when the reply ends.
      */
     function openOtherChat(ctx, chatFile, serial) {
         return new Promise(function (resolve, reject) {
             let done = false;
             let timer = null;
             function onTimeout() {
-                if (replySavePending()) {
+                if (switchWaitGoesOn()) {
                     timer = setTimeout(onTimeout, SELECT_WAIT_MS);
                     return;
                 }
@@ -2391,8 +2445,45 @@
         return document.querySelector(C.editTextarea) !== null;
     }
 
-    /** Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it. */
+    /**
+     * Whether SillyTavern is still loading the open character's chat: a character is selected
+     * and `chat_metadata` has no `integrity` yet (st-selectors.js `chatMetadataIntegrity`).
+     */
+    function chatLoading(ctx) {
+        const metadata = ctx[S.context.chatMetadata] || {};
+        return currentCharacterId(ctx) !== null && !metadata[S.chatMetadataIntegrity];
+    }
+
+    /**
+     * Resolves once no chat is loading (e.g. the session lease reopening the chat after a
+     * takeover), or after CHAT_LOAD_WAIT_MS (reported once; a chat whose load failed has no
+     * `integrity` either).
+     */
+    function whenChatLoaded() {
+        const started = performance.now();
+        return new Promise(function (resolve) {
+            (function check() {
+                const ctx = context();
+                if (!ctx || !chatLoading(ctx)) return resolve();
+                if (performance.now() - started >= CHAT_LOAD_WAIT_MS) {
+                    postError('Chat still loading after ' + CHAT_LOAD_WAIT_MS + ' ms; going ahead');
+                    return resolve();
+                }
+                setTimeout(check, SWITCH_POLL_MS);
+                return undefined;
+            })();
+        });
+    }
+
+    /**
+     * Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it.
+     * Starts once a chat load already running has ended, so it never overlaps one.
+     */
     async function openChat(id, chatFile, reload) {
+        const mine = ++openSerial;
+        await whenChatLoaded();
+        // A newer open arrived during the wait: only it goes on, so no extra chat load.
+        if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
         let loaded = false;
         if (currentCharacterId(context()) !== id) {
             await selectById(context(), id);
@@ -2468,12 +2559,16 @@
         return message;
     }
 
-    /** SillyTavern's own rule for a chat nobody has written in: no group, not tainted, at most the greeting. */
+    /**
+     * SillyTavern's own rule for a chat nobody has written in (no group, not tainted, just the
+     * greeting), minus a chat that is empty or still loading ([chatLoading]): a greeting saved
+     * then would replace the whole file.
+     */
     function isUntouchedChat(ctx, chat) {
         const M = S.message;
         const metadata = ctx[S.context.chatMetadata] || {};
-        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted]) return false;
-        return chat.length === 0 || (chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem]);
+        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted] || chatLoading(ctx)) return false;
+        return chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem];
     }
 
     /** A greeting's texts: its swipes, or just its text when it has none. */
@@ -2503,7 +2598,7 @@
         if (!character || character[S.character.shallow]) return null;
         const greeting = buildGreeting(ctx, character, modules[0], modules[1]);
         if (!greeting[S.message.text]) return null;
-        if (chat.length === 1 && sameGreeting(chat[0], greeting)) return null;
+        if (sameGreeting(chat[0], greeting)) return null;
         return greeting;
     }
 
@@ -2536,7 +2631,12 @@
             await ctx[S.context.clearChat]();
             await ctx[S.context.printMessages]();
             await events.emit(eventName(ctx, S.events.characterMessageRendered), messageId, G.eventType);
-            Promise.resolve(ctx[S.context.saveChat]()).catch(function (e) {
+            // A chat load (e.g. the session lease reopening the chat) may have started during the
+            // awaits above: then the chat isn't this greeting any more, and saving would replace the file.
+            const now = context();
+            const nowChat = now ? now[S.context.chat] : null;
+            if (!now || chatLoading(now) || !nowChat || nowChat.length !== 1 || nowChat[0] !== greeting) return;
+            Promise.resolve(now[S.context.saveChat]()).catch(function (e) {
                 postError('Greeting save failed: ' + e);
             });
         } catch (e) {
