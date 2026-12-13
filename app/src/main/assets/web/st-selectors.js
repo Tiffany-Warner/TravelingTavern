@@ -146,6 +146,13 @@
         /** chat_metadata.tainted: false until the chat gets past its greeting. */
         chatMetadataTainted: 'tainted',
         /**
+         * chat_metadata.integrity: script.js sets `chat_metadata = {}` right before each `getChat()`
+         * (selectCharacterById, openCharacterChat, doNewChat), and a getChat that loaded sets
+         * `integrity` (a new uuid if the file had none). Missing while a character is selected =
+         * its chat is still loading (1.19.1).
+         */
+        chatMetadataIntegrity: 'integrity',
+        /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
          * (not exported) and redraw it the way the desktop character editor does after a save
          * (`createOrEditCharacter`). Verified in the 1.19.1 source.
