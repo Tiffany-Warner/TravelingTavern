@@ -10,10 +10,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Base64
 
-/** The login typed on Connect reaches the server as SillyTavern decodes it. */
+/** The login typed on Connect reaches the server as SillyTavern decodes it, and its answers are told apart. */
 class OkHttpConnectionTesterTest {
 
-    /** Answers every request as SillyTavern's page would, keeping the Authorization header it got. */
+    /** The status code every request is answered with; 200 serves SillyTavern's page. */
+    private var answerCode = 200
     private var sentAuth: String? = null
     private val client = OkHttpClient.Builder()
         .addInterceptor { chain ->
@@ -21,12 +22,21 @@ class OkHttpConnectionTesterTest {
             Response.Builder()
                 .request(chain.request())
                 .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("OK")
+                .code(answerCode)
+                .message("Status")
                 .body("<title>SillyTavern</title>".toResponseBody())
                 .build()
         }
         .build()
+
+    @Test
+    fun `a 429 with a login is too many attempts`() = runTest {
+        answerCode = 429
+
+        val result = OkHttpConnectionTester(client).test("http://192.0.2.1:8000", "user", "pass")
+
+        assertEquals(ConnectionResult.TooManyAttempts, result)
+    }
 
     @Test
     fun `a non-ASCII login is sent as UTF-8`() = runTest {

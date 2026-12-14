@@ -237,8 +237,10 @@ body.tt-clean #chat .mes_edit_buttons > :not(.mes_edit_done):not(.mes_edit_cance
     display: none !important;
 }
 
+/* SillyTavern dims these to 0.5 until hover, which a phone never has. */
 body.tt-clean #chat .mes_edit_done,
 body.tt-clean #chat .mes_edit_cancel {
+    opacity: 1;
     min-width: 48px;
     min-height: 48px;
     line-height: 48px;

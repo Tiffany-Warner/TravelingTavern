@@ -75,6 +75,14 @@ class ConnectContentTest {
     }
 
     @Test
+    fun tooManyLoginTriesSaysSo() {
+        show(ConnectUiState(url = "192.0.2.1:8000", status = ConnectStatus.Failed(ConnectionResult.TooManyAttempts)))
+
+        composeRule.onNodeWithText(string(R.string.connect_result_too_many_attempts)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.connect_action)).assertIsDisplayed()
+    }
+
+    @Test
     fun tappingTheAuthenticationRowTurnsItOn() {
         var toggled: Boolean? = null
         show(ConnectUiState(), onLoginEnabledChange = { toggled = it })
