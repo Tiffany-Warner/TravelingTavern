@@ -158,7 +158,7 @@ class LorebookPictureContentTest {
                         name = "Eldoria",
                         entries = emptyList(),
                         isGlobal = false,
-                        characters = emptyList(),
+                        primaryCharacters = emptyList(),
                         personaNames = emptyList(),
                         isWorking = false,
                         coverUrl = coverUrl

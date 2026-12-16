@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -243,22 +244,29 @@ fun LorebookDetailScreen(
 }
 
 /**
- * "Seraphina, Bob will keep a link to this name…" when it's attached to anyone, and "Its picture
- * is deleted too." when it has a photo (a character's picture stays with the character).
+ * The links a delete leaves behind (Additional links go with the lorebook): the characters that
+ * keep it as their Primary Lorebook, then the personas it's attached to, then "Its picture is
+ * deleted too." when it has a photo (a character's picture stays with the character).
  */
 @Composable
-private fun deleteDetails(state: LorebookDetailUiState.Success): List<String> {
-    val names = linkedNames(state.characters, state.personaNames)
-    return listOfNotNull(
-        names.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.lorebook_delete_linked, it) },
-        stringResource(R.string.lorebook_delete_photo).takeIf { state.picture is LorebookPicture.Photo }
-    )
+internal fun deleteDetails(state: LorebookDetailUiState.Success): List<String> = listOfNotNull(
+    primaryLine(state.primaryCharacters),
+    personaLine(state.personaNames),
+    stringResource(R.string.lorebook_delete_photo).takeIf { state.picture is LorebookPicture.Photo }
+)
+
+@Composable
+private fun primaryLine(characters: List<CharacterSummary>): String? {
+    if (characters.isEmpty()) return null
+    val names = characters.joinToString(", ") { it.name }
+    return pluralStringResource(R.plurals.lorebook_delete_linked_primary, characters.size, names)
 }
 
 @Composable
-private fun linkedNames(characters: List<CharacterSummary>, personaNames: List<String>): String {
+private fun personaLine(personaNames: List<String>): String? {
+    if (personaNames.isEmpty()) return null
     val currentPersona = stringResource(R.string.lorebook_current_persona)
-    return (characters.map { it.name } + personaNames.map { it.ifBlank { currentPersona } }).joinToString(", ")
+    return stringResource(R.string.lorebook_delete_linked, personaNames.joinToString(", ") { it.ifBlank { currentPersona } })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -537,7 +545,7 @@ private fun LorebookDetailContentPreview() {
                 name = "Eldoria",
                 entries = previewEntries,
                 isGlobal = false,
-                characters = listOf(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+                primaryCharacters = emptyList(),
                 personaNames = emptyList(),
                 isWorking = false,
                 ties = listOf(LorebookTie(CharacterSummary("Seraphina.png", "Seraphina", "", "", null), isPrimary = false))

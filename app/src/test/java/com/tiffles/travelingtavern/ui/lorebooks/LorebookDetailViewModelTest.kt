@@ -83,7 +83,7 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
 
         assertEquals(listOf(0, 1), vm.success.entries.map { it.uid })
-        assertEquals(listOf(seraphina), vm.success.characters)
+        assertTrue(vm.success.primaryCharacters.isEmpty())
         assertFalse(vm.success.isGlobal)
     }
 
@@ -448,6 +448,14 @@ class LorebookDetailViewModelTest {
     }
 
     private fun LorebookDetailViewModel.option(id: String) = success.tieOptions.single { it.character.id == id }
+
+    @Test
+    fun `only the characters whose Primary Lorebook it is are named for the delete`() = runTest {
+        withTies()
+        val vm = collected(viewModel())
+
+        assertEquals(listOf(mara), vm.success.primaryCharacters)
+    }
 
     @Test
     fun `the Tied to row marks the Primary, and the sheet lists tied characters first with the Primary locked`() = runTest {

@@ -290,6 +290,7 @@ private fun ConnectionResult.messageRes(): Int = when (this) {
     ConnectionResult.AuthFailed -> R.string.connect_result_auth_failed
     ConnectionResult.NotSillyTavern -> R.string.connect_result_not_sillytavern
     ConnectionResult.InvalidUrl -> R.string.connect_result_invalid_url
+    ConnectionResult.TooManyAttempts -> R.string.connect_result_too_many_attempts
     ConnectionResult.ServerNotAllowed -> R.string.server_not_allowed
 }
 

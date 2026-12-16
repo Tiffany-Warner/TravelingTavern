@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -9,6 +11,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -230,5 +234,48 @@ class LorebookTiesContentTest {
 
         assertTrue(confirmed)
         assertTrue(dismissed)
+    }
+
+    // ---- Delete lorebook details ----------------------------------------------------------
+
+    private fun showDeleteDetails(primaryCharacters: List<CharacterSummary>, personaNames: List<String> = emptyList()) {
+        val state = LorebookDetailUiState.Success(
+            name = "Eldoria",
+            entries = emptyList(),
+            isGlobal = false,
+            primaryCharacters = primaryCharacters,
+            personaNames = personaNames,
+            isWorking = false,
+            ties = primaryCharacters.map { LorebookTie(it, isPrimary = true) } + LorebookTie(elias, isPrimary = false)
+        )
+        composeRule.setContent {
+            TravelingTavernTheme { Column { deleteDetails(state).forEach { Text(it) } } }
+        }
+    }
+
+    private fun primaryLine(names: String, count: Int) =
+        context.resources.getQuantityString(R.plurals.lorebook_delete_linked_primary, count, names)
+
+    @Test
+    fun deleteWithOnlyAdditionalTiesNamesNoLink() {
+        showDeleteDetails(primaryCharacters = emptyList())
+
+        composeRule.onAllNodesWithText("Elias", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Primary Lorebook", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun deleteNamesOnlyThePrimaryCharacter() {
+        showDeleteDetails(primaryCharacters = listOf(mara))
+
+        composeRule.onNodeWithText(primaryLine("Mara", 1)).assertIsDisplayed()
+        composeRule.onAllNodesWithText("Elias", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun deleteNamesAPersonaInItsOwnLine() {
+        showDeleteDetails(primaryCharacters = emptyList(), personaNames = listOf("Rook"))
+
+        composeRule.onNodeWithText(string(R.string.lorebook_delete_linked, "Rook")).assertIsDisplayed()
     }
 }
