@@ -7,6 +7,8 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Characters are the color.** The UI is neutral so avatars and portraits stand out
 - **One accent color**, used sparingly: the selected tab, primary buttons, unread dots, toggles. Never for decoration
     - Exception: the user's own message cards in Chat use the accent container (`primaryContainer`) so your messages stand apart (1.7, user decision 2026-11-19)
+    - Exception: the small Primary label on a lorebook's Tied to row uses the accent container, so a link saved in the card stands apart from Additional ones (1.1.0, approved mockup 2026-12-05)
+    - Exception: a chat's lorebook sheet shows the chat's current book on the accent container, so it stands apart from the books to pick (1.1.0, approved mockup 4, 2026-12-05)
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
 - **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
@@ -39,12 +41,13 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
 
 - **Lists:** avatar (48dp, round) + name + one line of secondary text + trailing timestamp or dot. No dividers; spacing separates rows
+    - Entry lists (a lorebook's entries) use cards: 16dp corners, no border, 8dp apart. People lists keep no dividers, spacing only
 - **Settings groups:** a short header (`labelLarge`, secondary color, a TalkBack heading) above each group of rows; no dividers, no cards
 - **Status icons** (a trailing 20dp icon on a Settings row): a different shape per state (check, bar, exclamation) so color is never the only signal; Ok uses the theme's `statusOk` green, Off the secondary color, Problem `error`. Red only for something the user has to fix
 - **Grids:** portrait cards (2 columns, 3:4 ratio), name over a subtle bottom scrim
@@ -68,6 +71,9 @@ Where each core feature lives in the app:
 | Recent conversations | **Chats** tab (default) |
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
+| Tie a lorebook to a character | Lorebooks tab → a lorebook → Tied to (1.1.0) |
+| A character's lorebooks | Edit character → Lorebooks (1.1.0): Primary at a glance, Additional list, Add lorebooks |
+| A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |

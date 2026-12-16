@@ -212,6 +212,22 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `lorebooks tell Primary ties from Additional ones, and older pages without the field parse`() {
+        val raw = """
+            {"v":1,"type":"lorebooks","items":[
+              {"name":"Eldoria","characterIds":["Mara.png","Elias.png"],"primaryCharacterIds":["Mara.png"]},
+              {"name":"Old","characterIds":["Elias.png"]}
+            ]}
+        """.trimIndent()
+
+        val items = (parse(raw) as BridgeMessage.Lorebooks).items
+
+        assertEquals(listOf("Mara.png"), items[0].primaryCharacterIds)
+        assertEquals(listOf("Mara.png", "Elias.png"), items[0].characterIds)
+        assertEquals(emptyList<String>(), items[1].primaryCharacterIds)
+    }
+
+    @Test
     fun `lorebooks with any picture value still parse`() {
         val raw = """
             {"v":1,"type":"lorebooks","items":[
@@ -258,6 +274,26 @@ class BridgeMessageParserTest {
             parse("""{"v":1,"type":"lorebookResult","requestId":"lb4","ok":true,"uid":7}""")
         )
         assertEquals(BridgeMessage.TokenCount("lb5", 16), parse("""{"v":1,"type":"tokenCount","requestId":"lb5","count":16}"""))
+    }
+
+    @Test
+    fun `chat lorebook answers, with defaults for missing fields`() {
+        assertEquals(
+            BridgeMessage.ChatLorebook(requestId = "lb6", ok = true, name = "Old Docks", memoryBooks = true),
+            parse("""{"v":1,"type":"chatLorebook","requestId":"lb6","ok":true,"name":"Old Docks","memoryBooks":true}""")
+        )
+        assertEquals(
+            BridgeMessage.ChatLorebook(requestId = "lb7", ok = true),
+            parse("""{"v":1,"type":"chatLorebook","requestId":"lb7","ok":true,"name":null}""")
+        )
+        assertEquals(
+            BridgeMessage.ChatLorebook(requestId = "lb8", ok = false, error = "notFound"),
+            parse("""{"v":1,"type":"chatLorebook","requestId":"lb8","ok":false,"error":"notFound"}""")
+        )
+        assertEquals(
+            BridgeMessage.LorebookResult(requestId = "lb9", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"lorebookResult","requestId":"lb9","ok":false,"error":"busy"}""")
+        )
     }
 
     @Test

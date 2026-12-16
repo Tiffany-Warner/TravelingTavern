@@ -17,7 +17,7 @@
 - MVVM + clean layers. Feature code lives in its layer's folder:
   - `ui/`: composables and ViewModels, one folder per feature (`[Feature]Screen.kt`, `[Feature]ViewModel.kt`, `components/`). A feature with several screens gets a sub-folder per screen, each with its own `components/` (`ui/characters/list/`, `ui/characters/create/`, `ui/apiconnections/models/`)
     - Screens whose only entry point is Settings live under `ui/settings/` (`ui/settings/licenses/`). A screen with any other way in (Chat, a banner, an error state, first run) keeps its own top-level folder
-    - Shared UI in `ui/components/` (delete and discard dialogs and the delete sheet in `ui/components/dialogs/`); the shared WebView host in `ui/webview/`; theme in `ui/theme/`
+    - Shared UI in `ui/components/` (delete, discard and plain confirm dialogs and the delete sheet in `ui/components/dialogs/`); the shared WebView host in `ui/webview/`; theme in `ui/theme/`
   - `domain/`: `model/` and `usecase/` with feature sub-folders (`model/characters/`, `usecase/lorebooks/`, …); types several features share (`PageState`, `PhotoCrop`) stay at the top of `model/`. `repository/` (interfaces). Pure Kotlin
   - `data/`: repository impls, sources, mappers; one folder per concern (e.g. `bridge/`, `session/`, `webview/`, `settings/`, `remote/`, `service/`, `repository/`). `bridge/` holds only the page channel (client, messages, parser, requests, script, installer, repository, page stores), with its DTO mappers in `bridge/mappers/`
   - Session lease code lives in `session/` folders in every layer (`ui/session/`, `data/session/`, `domain/model/session/`)
@@ -25,6 +25,7 @@
 - Injected JS/CSS only in `app/src/main/assets/web/`, plus `session-lease.js`, copied from the `extension/` submodule into the generated assets at build time
 - One ViewModel per screen; exposes `StateFlow<UiState>` (sealed/data class), never mutable state
 - Use cases: single responsibility, testable
+    - Only where they add logic; a ViewModel may call a repository directly. No pass-through use cases (existing ones stay)
 
 ## SillyTavern boundary (hard rules)
 - ST is source of truth for characters, chats, prompts, extensions

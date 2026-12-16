@@ -105,7 +105,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to a lorebook action. [error] is `notFound`, `exists` or `failed`; [name] is
+     * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy` or `failed`; [name] is
      * set by `createLorebook`, [uid] by `saveLorebookEntry`.
      */
     @Serializable
@@ -115,6 +115,20 @@ sealed interface BridgeMessage {
         val error: String? = null,
         val name: String? = null,
         val uid: Int? = null
+    ) : BridgeMessage
+
+    /**
+     * The answer to [requestChatLorebook][BridgeClient.requestChatLorebook]: the chat's lorebook
+     * ([name], null for none) and whether Memory Books saves memories into it ([memoryBooks]).
+     * [error] is `notFound` (not the page's open chat) or `failed`.
+     */
+    @Serializable
+    data class ChatLorebook(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val name: String? = null,
+        val memoryBooks: Boolean = false
     ) : BridgeMessage
 
     /** Every persona, with its badges. Descriptions are cut to 300 characters for previews. */
@@ -316,7 +330,8 @@ data class RecentChatDto(
 
 /**
  * A lorebook as `bridge.js` reports it. [entryCount] is null if it couldn't be read;
- * [personaNames] may hold an empty name for the current persona. [picture] is the stored
+ * [characterIds] are every character it's tied to, [primaryCharacterIds] those of them whose
+ * Primary Lorebook it is; [personaNames] may hold an empty name for the current persona. [picture] is the stored
  * `extensions.travelingtavern.picture` object as found in the file, checked by
  * [LorebookPictureMapper] (any shape here, so one bad file can't break the list).
  */
@@ -327,7 +342,8 @@ data class LorebookDto(
     val global: Boolean = false,
     val characterIds: List<String> = emptyList(),
     val personaNames: List<String> = emptyList(),
-    val picture: JsonElement? = null
+    val picture: JsonElement? = null,
+    val primaryCharacterIds: List<String> = emptyList()
 )
 
 /** One lorebook entry: only the fields the app shows or edits. */

@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
+import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -195,15 +196,30 @@ class ChatsViewModelTest {
         collectState()
         val events = mutableListOf<ChatsEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
-        repository.deleteSucceeds = false
+        repository.deleteResult = DeleteChatResult.Failed
         viewModel.onChatLongPress(twoBobChats())
         viewModel.onDelete()
 
         viewModel.onConfirmDelete()
 
-        assertEquals(listOf(ChatsEvent.DeleteFailed), events)
+        assertEquals(listOf(ChatsEvent.DeleteFailed(busy = false)), events)
         assertEquals(listOf("Bob - 2", "Bob - 1"), visibleFiles())
         assertNull(viewModel.optionsState.value.confirmDeleteFor)
+    }
+
+    @Test
+    fun `a delete refused while the reply saves says to wait for it`() = runTest {
+        collectState()
+        val events = mutableListOf<ChatsEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+        repository.deleteResult = DeleteChatResult.Busy
+        viewModel.onChatLongPress(twoBobChats())
+        viewModel.onDelete()
+
+        viewModel.onConfirmDelete()
+
+        assertEquals(listOf(ChatsEvent.DeleteFailed(busy = true)), events)
+        assertEquals(listOf("Bob - 2", "Bob - 1"), visibleFiles())
     }
 
     @Test

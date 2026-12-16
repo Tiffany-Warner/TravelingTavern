@@ -19,8 +19,8 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.ui.components.LorebookCoverTags
 import com.tiffles.travelingtavern.ui.components.PictureOptions
-import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookCoverTags
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookGridCard
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureCharacterList
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog

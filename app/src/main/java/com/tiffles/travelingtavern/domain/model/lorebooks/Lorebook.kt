@@ -8,7 +8,8 @@ import java.util.Locale
 
 /**
  * A SillyTavern lorebook (World Info). [name] is its ID. [entryCount] is null if it couldn't
- * be read. [characterIds] are the characters it's attached to (main or extra lorebook);
+ * be read. [characterIds] are the characters it's tied to (Primary or Additional Lorebook);
+ * [primaryCharacterIds] those of them whose Primary Lorebook it is (saved in the card).
  * [personaNames] the personas it's attached to (an empty name = the current persona).
  * Links from single chats are not included (they live inside each chat file). [picture] is
  * its cover, saved in the lorebook file; null for none (or one the app can't read).
@@ -19,7 +20,8 @@ data class Lorebook(
     val isGlobal: Boolean,
     val characterIds: List<String>,
     val personaNames: List<String>,
-    val picture: LorebookPicture? = null
+    val picture: LorebookPicture? = null,
+    val primaryCharacterIds: List<String> = emptyList()
 ) {
     /** Not global and not attached to any character or persona. A chat may still use it. */
     val isUnused: Boolean get() = !isGlobal && characterIds.isEmpty() && personaNames.isEmpty()
@@ -62,6 +64,12 @@ sealed interface LorebookPicture {
     data class Photo(val path: String, val url: String) : LorebookPicture
 }
 
+/**
+ * A character a lorebook is tied to. [isPrimary]: it's the character's Primary Lorebook, saved in
+ * the card; otherwise one of its Additional Lorebooks, saved in SillyTavern's settings.
+ */
+data class LorebookTie(val character: CharacterSummary, val isPrimary: Boolean)
+
 /** A lorebook with its attached characters resolved, ready for the list. */
 data class LorebookCard(
     val lorebook: Lorebook,
@@ -74,6 +82,10 @@ data class LorebookCard(
     /** The part of a character's picture the user framed for the cover; null for the automatic crop. */
     val coverCrop: PhotoCrop? = null
 ) {
+    /** [characters] with whether each ties it as its Primary or an Additional Lorebook, in the same order. */
+    val ties: List<LorebookTie>
+        get() = characters.map { LorebookTie(it, isPrimary = it.id in lorebook.primaryCharacterIds) }
+
     val status: LorebookStatus
         get() = when {
             lorebook.isGlobal -> LorebookStatus.Global

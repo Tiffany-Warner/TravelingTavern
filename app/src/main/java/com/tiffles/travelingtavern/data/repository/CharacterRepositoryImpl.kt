@@ -31,6 +31,7 @@ import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
@@ -95,7 +96,7 @@ class CharacterRepositoryImpl @Inject constructor(
     override fun retry() = holder.retry()
 
     /** Capped at [DELETE_CHAT_TIMEOUT] including the wait for the page, so Tailscale off fails instead of hanging. */
-    override suspend fun deleteChat(chat: ChatRef): Boolean {
+    override suspend fun deleteChat(chat: ChatRef): DeleteChatResult {
         val requestId = UUID.randomUUID().toString()
         val answer = withTimeoutOrNull(DELETE_CHAT_TIMEOUT) {
             bridge.isReady.first { it }
@@ -105,10 +106,10 @@ class CharacterRepositoryImpl @Inject constructor(
         } as? BridgeMessage.ChatResult
         if (answer?.ok != true) {
             Log.w(TAG, "Delete chat failed: ${answer?.error ?: "timed out"}")
-            return false
+            return if (answer?.error == ERROR_BUSY) DeleteChatResult.Busy else DeleteChatResult.Failed
         }
         refresh()
-        return true
+        return DeleteChatResult.Deleted
     }
 
     /**

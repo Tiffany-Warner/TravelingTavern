@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import kotlin.time.Duration.Companion.seconds
@@ -28,8 +29,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +74,28 @@ class LeaseRepositoryImpl internal constructor(
         )
 
     override val unprotected: StateFlow<Boolean> = store.unprotected
+
+    init {
+        watchClaiming()
+    }
+
+    /**
+     * A healthy claim reports `claiming` for a second or two, and every step of the page's claim
+     * has its own limit. Claiming for [CLAIMING_LIMIT] means the page may have stopped running:
+     * the scrim then offers Refresh, which reloads from here even when the page doesn't answer.
+     */
+    private fun watchClaiming() {
+        scope.launch {
+            store.status
+                .map { (it as? LeaseStatus.Parked)?.reason == ParkReason.Claiming }
+                .distinctUntilChanged()
+                .collectLatest { claiming ->
+                    if (!claiming) return@collectLatest
+                    delay(CLAIMING_LIMIT)
+                    withContext(Dispatchers.Main) { store.onClaimingTooLong() }
+                }
+        }
+    }
 
     override val commandWaiting: StateFlow<Boolean> = gate.waiting
 
@@ -179,6 +204,9 @@ class LeaseRepositoryImpl internal constructor(
         const val TURN_OFF_PROTECTION = "turnOffProtection"
         const val TURN_PROTECTION_ON = "turnProtectionOn"
         val USE_HERE_ANSWER = 5.seconds
+
+        /** How long the scrim may show claiming before it offers Refresh. */
+        val CLAIMING_LIMIT = 20.seconds
 
         /** The page answers within its own 10 s wait; the rest is slack for a busy page. */
         val CONNECT_ANSWER = 12.seconds

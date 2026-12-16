@@ -186,6 +186,17 @@ class LeaseGuardContentTest {
         assertEquals(listOf(LeaseAction.TakeOverAnyway), actions)
     }
 
+    @Test
+    fun claimingThatLastsTooLongShowsRefreshUnderTheSpinner() {
+        show(LeaseGuardUiState(scrim = ScrimState.Claiming, actions = listOf(LeaseAction.Refresh)))
+        text(R.string.lease_claiming_title).assertIsDisplayed()
+        composeRule.onNode(loadingBar).assertIsDisplayed()
+
+        text(R.string.lease_refresh).performClick()
+
+        assertEquals(listOf(LeaseAction.Refresh), actions)
+    }
+
     /** Every error row: its title and line, and each offered button, top to bottom in the given order. */
     @Test
     fun errorRowsShowTheirTextAndButtonsInOrder() {

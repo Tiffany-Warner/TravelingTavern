@@ -52,13 +52,13 @@
     }
 
     /**
-     * The interrupt's save watch: posts `chatSaved` once, when the page's own chat save
-     * request that started after arming has completed (any status), or never. Passive: a
+     * Calls [onSaved] once, when the page's own chat save request that started after this call
+     * has completed (any status), or never; disarms itself after [maxMs]. Passive: a
      * PerformanceObserver on resource entries, so the lease's fetch wrapper stays the only one.
+     * Returns the disarm function, or null without PerformanceObserver.
      */
-    function watchChatSave() {
-        if (saveWatch) saveWatch();
-        if (typeof PerformanceObserver !== 'function') return;
+    function observeChatSave(onSaved, maxMs) {
+        if (typeof PerformanceObserver !== 'function') return null;
         const armedAt = performance.now();
         let timer = null;
         const observer = new PerformanceObserver(function (list) {
@@ -67,16 +67,28 @@
             });
             if (!saved) return;
             disarm();
-            post('chatSaved');
+            onSaved();
         });
         function disarm() {
             observer.disconnect();
             clearTimeout(timer);
-            if (saveWatch === disarm) saveWatch = null;
         }
-        saveWatch = disarm;
-        timer = setTimeout(disarm, SAVE_WATCH_MAX_MS);
+        timer = setTimeout(disarm, maxMs);
         observer.observe({ type: 'resource' });
+        return disarm;
+    }
+
+    /** The interrupt's save watch: posts `chatSaved` once its chat save has completed ([observeChatSave]). */
+    function watchChatSave() {
+        if (saveWatch) saveWatch();
+        const disarm = observeChatSave(function () {
+            saveWatch = null;
+            post('chatSaved');
+        }, SAVE_WATCH_MAX_MS);
+        saveWatch = disarm && function () {
+            disarm();
+            saveWatch = null;
+        };
     }
 
     function context() {
@@ -224,17 +236,26 @@
         return String(avatar).replace(/\.[^/.]+$/, '');
     }
 
-    function primaryLorebook(character) {
-        return W.characterPrimary.reduce(function (value, key) {
+    /** The value at [path] (a list of keys) in [character]'s card; undefined when any step is missing. */
+    function cardValue(character, path) {
+        return path.reduce(function (value, key) {
             return value && typeof value === 'object' ? value[key] : undefined;
         }, character);
     }
 
-    /** name → { characterIds: [], personaNames: [] } for every character and persona link. */
+    function primaryLorebook(character) {
+        return cardValue(character, W.characterPrimary);
+    }
+
+    /**
+     * name → { characterIds: [], primaryCharacterIds: [], personaNames: [] } for every character
+     * and persona link. [characterIds] holds every tied character; [primaryCharacterIds] those of
+     * them whose Primary Lorebook it is (saved in the card), the rest tie it as an Additional one.
+     */
     function lorebookLinks(ctx, wi) {
         const links = {};
         function linksOf(name) {
-            if (!links[name]) links[name] = { characterIds: [], personaNames: [] };
+            if (!links[name]) links[name] = { characterIds: [], primaryCharacterIds: [], personaNames: [] };
             return links[name];
         }
         const byCharLoreKey = {};
@@ -243,7 +264,10 @@
             if (!id) return;
             byCharLoreKey[charLoreKey(id)] = id;
             const primary = primaryLorebook(c);
-            if (primary) linksOf(primary).characterIds.push(id);
+            if (primary) {
+                linksOf(primary).characterIds.push(id);
+                linksOf(primary).primaryCharacterIds.push(id);
+            }
         });
         const settings = wi[W.module.settings] || {};
         (settings[W.charLore] || []).forEach(function (row) {
@@ -468,12 +492,13 @@
                 return wi[W.module.load](name).then(null, function () { return null; });
             }));
             const items = names.map(function (name, i) {
-                const link = links[name] || { characterIds: [], personaNames: [] };
+                const link = links[name] || { characterIds: [], primaryCharacterIds: [], personaNames: [] };
                 return {
                     name: name,
                     entryCount: entryCount(loaded[i]),
                     global: global.indexOf(name) >= 0,
                     characterIds: link.characterIds,
+                    primaryCharacterIds: link.primaryCharacterIds,
                     personaNames: link.personaNames,
                     picture: pictureForApp(loaded[i]),
                 };
@@ -543,6 +568,99 @@
             changed = true;
         }
         if (changed) ctx[S.context.saveSettingsDebounced]();
+    }
+
+    /** The Additional Lorebooks of the character whose charLore key is [key], as the page has them now. */
+    function extraLorebooks(wi, key) {
+        const rows = (wi[W.module.settings] || {})[W.charLore];
+        const row = Array.isArray(rows) ? rows.find(function (r) { return r && r[W.charLoreName] === key; }) : null;
+        const books = row ? row[W.charLoreBooks] : null;
+        return Array.isArray(books) ? books.slice() : [];
+    }
+
+    /**
+     * The merge-attributes body that clears [avatar]'s Primary Lorebook and deletes the card's
+     * embedded copy (the context's unset constant deletes a key instead of setting it).
+     */
+    function primaryUntieBody(ctx, avatar) {
+        const unset = (ctx[S.context.constants] || {})[S.context.constantsUnset];
+        if (typeof unset !== 'string' || !unset) throw new Error('No unset constant');
+        const body = { avatar: avatar };
+        setCardValue(body, W.characterPrimary, '');
+        setCardValue(body, W.characterBook, unset);
+        return body;
+    }
+
+    /** Sets [value] at [path] (a list of keys) in [target], making the objects on the way. */
+    function setCardValue(target, path, value) {
+        const parent = path.slice(0, -1).reduce(function (object, key) {
+            if (!isPlainObject(object[key])) object[key] = {};
+            return object[key];
+        }, target);
+        parent[path[path.length - 1]] = value;
+    }
+
+    /**
+     * Refills SillyTavern's character editor from the page's copy of [avatar]'s card when that is
+     * the open character, without switching menus. Never throws: the card is already saved.
+     */
+    async function refreshOpenEditor(ctx, avatar) {
+        try {
+            const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === avatar; });
+            const open = context()[S.context.characterId];
+            if (index < 0 || open === undefined || open === null || String(open) !== String(index)) return;
+            const script = await scriptModule();
+            script[S.selectSelectedCharacter](index, { switchMenu: false });
+        } catch (e) {
+            postError('Editor refresh failed: ' + e);
+        }
+    }
+
+    /**
+     * The open chat's lorebook as SillyTavern uses it: the name in its metadata when that
+     * lorebook exists, else null (SillyTavern ignores a name it doesn't know).
+     */
+    function chatLorebook(ctx, wi) {
+        const name = (ctx[S.context.chatMetadata] || {})[W.chatMetadataKey];
+        return typeof name === 'string' && name && lorebookNames(wi).indexOf(name) >= 0 ? name : null;
+    }
+
+    /**
+     * Sets the chat's lorebook in [metadata] to [name] (null deletes the key) and the chat
+     * lorebook button's look to match, as SillyTavern's own chat lorebook popup does.
+     */
+    function writeChatLorebook(metadata, name) {
+        if (name === null) delete metadata[W.chatMetadataKey]; else metadata[W.chatMetadataKey] = name;
+        showChatLorebookButton(name !== null);
+    }
+
+    /** Marks SillyTavern's chat lorebook button as set or not, so full SillyTavern matches. */
+    function showChatLorebookButton(isSet) {
+        jq()(W.chatLorebookButton).toggleClass(W.chatLorebookSetClass, isSet);
+    }
+
+    /**
+     * True when Memory Books is installed, turned on and in Automatic mode, the mode that saves
+     * memories into the chat's lorebook. False if SillyTavern's extension list can't be read.
+     */
+    async function memoryBooksUsesChatLorebook(ctx) {
+        const MB = S.memoryBooks;
+        try {
+            const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
+            const found = extensions[MB.findExtension](MB.folder);
+            if (!found || found.enabled !== true) return false;
+            const own = (ctx[S.context.extensionSettings] || {})[MB.settingsKey];
+            const settings = own ? own[MB.moduleSettings] : null;
+            return !(settings && settings[MB.manualMode] === true);
+        } catch (e) {
+            postError('Memory Books check failed: ' + e);
+            return false;
+        }
+    }
+
+    /** True when the page's open chat is character [characterId]'s chat [chatFile]. */
+    function isOpenChat(ctx, characterId, chatFile) {
+        return !!ctx && !!characterId && currentCharacterId(ctx) === characterId && currentChatFile(ctx) === chatFile;
     }
 
     const lorebookActions = {
@@ -633,6 +751,158 @@
                 select.dispatchEvent(new Event('change', { bubbles: true }));
                 const isGlobal = (wi[W.module.globalSelected] || []).indexOf(name) >= 0;
                 postResult(requestId, isGlobal === (enabled === true));
+            });
+        },
+
+        /**
+         * Ties lorebook [name] to character [characterId] as one of its Additional Lorebooks
+         * ([tied] true) or unties it, with SillyTavern's own charSetAuxWorlds. The new list is
+         * worked out from the page's current settings, never sent by the app. Never touches the
+         * card's Primary Lorebook. Answers `notFound` for a character or lorebook the page doesn't
+         * have, `failed` while the Create character form is open (the call would only change its
+         * draft) or when the list afterwards doesn't show the change. Settings save 1 s later
+         * (debounced, not awaited), as the global switch does.
+         */
+        setCharacterLorebook: function (requestId, characterId, name, tied) {
+            answer(requestId, async function () {
+                const ctx = context();
+                const wi = await worldInfo();
+                if (!ctx || ctx[S.context.menuType] === S.context.menuTypeCreate) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const known = characterList(ctx).some(function (c) { return c && c[S.character.id] === characterId; });
+                if (!known || lorebookNames(wi).indexOf(name) < 0) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                const key = charLoreKey(characterId);
+                const current = extraLorebooks(wi, key);
+                const has = current.indexOf(name) >= 0;
+                const next = tied !== true ? current.filter(function (b) { return b !== name; })
+                    : has ? current : current.concat([name]);
+                await wi[W.module.setAuxBooks](key, next);
+                // Only this book is checked: SillyTavern also trims and de-duplicates the rest of the list.
+                const ok = (extraLorebooks(wi, key).indexOf(name) >= 0) === (tied === true);
+                postResult(requestId, ok, ok ? {} : { error: 'failed' });
+                sendLorebooks(false);
+            });
+        },
+
+        /**
+         * Unties lorebook [name] as character [characterId]'s Primary Lorebook, dropping the card's
+         * embedded copy of it in the same write, as SillyTavern's own Primary dropdown does: a copy
+         * left behind would make the desktop offer to import it over the lorebook. Reads the card
+         * fresh first and answers `failed` with nothing written when its Primary is no longer [name]
+         * (`notFound` for a character the page doesn't have). After the write the card is read again
+         * and, if it is the open character, its hidden editor is refilled, so a later save from that
+         * form can't write the old values back. `ok` only once the fresh card has neither.
+         */
+        untiePrimaryLorebook: function (requestId, characterId, name) {
+            answer(requestId, async function () {
+                const ctx = context();
+                if (!ctx) {
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const card = await rereadCard(ctx, characterId);
+                if (!card) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                if (primaryLorebook(card) !== name) {
+                    // The re-read refreshed the page's copy: send the list so the app shows the new Primary.
+                    sendLorebooks(false);
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const response = await fetch(S.api.characterMerge, {
+                    method: 'POST',
+                    headers: ctx[S.context.getRequestHeaders](),
+                    body: JSON.stringify(primaryUntieBody(ctx, characterId)),
+                });
+                if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
+                // The write landed: whatever happens next, the app gets the fresh list.
+                try {
+                    const saved = await rereadCard(ctx, characterId);
+                    await refreshOpenEditor(ctx, characterId);
+                    const ok = !!saved && !primaryLorebook(saved) && cardValue(saved, W.characterBook) === undefined;
+                    postResult(requestId, ok, ok ? {} : { error: 'failed' });
+                } finally {
+                    sendLorebooks(false);
+                }
+            });
+        },
+
+        /**
+         * Posts `chatLorebook` for character [characterId]'s chat [chatFile]: its lorebook (null for
+         * none) and whether Memory Books saves memories into it. `notFound` unless that is the
+         * page's open chat.
+         */
+        requestChatLorebook: function (requestId, characterId, chatFile) {
+            Promise.resolve()
+                .then(async function () {
+                    const ctx = context();
+                    if (!isOpenChat(ctx, characterId, chatFile)) {
+                        post('chatLorebook', { requestId: requestId, ok: false, error: 'notFound' });
+                        return;
+                    }
+                    const wi = await worldInfo();
+                    const memoryBooks = await memoryBooksUsesChatLorebook(ctx);
+                    post('chatLorebook', { requestId: requestId, ok: true, name: chatLorebook(ctx, wi), memoryBooks: memoryBooks });
+                })
+                .catch(function (e) {
+                    post('chatLorebook', { requestId: requestId, ok: false, error: 'failed' });
+                    postError('Chat lorebook read failed: ' + e);
+                });
+        },
+
+        /**
+         * Sets lorebook [name] as character [characterId]'s chat [chatFile]'s lorebook (null removes
+         * it), as SillyTavern's chat lorebook popup does: the metadata key, the button's look, then
+         * saveMetadata(). That save swallows its errors, so the answer is `ok` only when the chat
+         * save request that follows answers 2xx; otherwise the old value goes back (if the chat is
+         * still open) and the answer is `failed`. `busy` while a reply generates or isn't saved
+         * (the save writes the whole chat); `notFound` unless that chat is the page's open chat;
+         * `failed` when [name] is no longer a lorebook the page has.
+         */
+        setChatLorebook: function (requestId, characterId, chatFile, name) {
+            answer(requestId, async function () {
+                if (generating || replySavePending()) {
+                    postResult(requestId, false, { error: 'busy' });
+                    return;
+                }
+                const ctx = context();
+                const wi = await worldInfo();
+                const next = typeof name === 'string' && name ? name : null;
+                if (!isOpenChat(ctx, characterId, chatFile)) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                if (next !== null && lorebookNames(wi).indexOf(next) < 0) {
+                    // The lorebook was deleted meanwhile; the list the app gets drops it.
+                    postResult(requestId, false, { error: 'failed' });
+                    return;
+                }
+                const metadata = ctx[S.context.chatMetadata];
+                const had = Object.prototype.hasOwnProperty.call(metadata, W.chatMetadataKey);
+                const previous = metadata[W.chatMetadataKey];
+                const watch = watchUpload(S.api.chatSaves[0], CHAT_SAVE_WATCH_MAX_MS);
+                if (!watch) throw new Error('No PerformanceObserver');
+                writeChatLorebook(metadata, next);
+                let saved = false;
+                try {
+                    await ctx[S.context.saveMetadata]();
+                    saved = await watch.uploaded();
+                } finally {
+                    watch.stop();
+                    if (!saved && context()[S.context.chatMetadata] === metadata) {
+                        // Back to exactly what the file still has, so the page and the file agree.
+                        if (had) metadata[W.chatMetadataKey] = previous; else delete metadata[W.chatMetadataKey];
+                        showChatLorebookButton(chatLorebook(context(), wi) !== null);
+                    }
+                }
+                postResult(requestId, saved, saved ? {} : { error: 'failed' });
             });
         },
 
@@ -1052,6 +1322,21 @@
     }
 
     /**
+     * Re-reads character [id]'s card from the server with SillyTavern's own getOneCharacter, which
+     * replaces the page's copy (the list may hold only a shallow one). Resolves the fresh card, or
+     * null when the page has no such character. getOneCharacter fails silently, so this throws when
+     * the page's entry wasn't replaced.
+     */
+    async function rereadCard(ctx, id) {
+        const before = findCharacter(ctx, id);
+        if (!before) return null;
+        await ctx[S.context.getOneCharacter](id);
+        const after = findCharacter(ctx, id);
+        if (!after || after === before) throw new Error('Card not re-read');
+        return after;
+    }
+
+    /**
      * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
      * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
      * its name, description and first message. getOneCharacter fails silently, so a read counts
@@ -1059,16 +1344,7 @@
      */
     function requestCharacterCard(requestId, id) {
         Promise.resolve()
-            .then(function () {
-                const ctx = context();
-                const before = findCharacter(ctx, id);
-                if (!before) return null;
-                return Promise.resolve(ctx[S.context.getOneCharacter](id)).then(function () {
-                    const after = findCharacter(ctx, id);
-                    if (!after || after === before) throw new Error('Card not re-read');
-                    return after;
-                });
-            })
+            .then(function () { return rereadCard(context(), id); })
             .then(function (card) {
                 if (!card) {
                     post('characterCard', { requestId: requestId, ok: false, error: 'notFound' });
@@ -1093,6 +1369,12 @@
     const AVATAR_UPLOAD_WAIT_MS = 2000;
     /** The upload watch disarms itself after this long, past the app's 20 s wait (a hung command). */
     const UPLOAD_WATCH_MAX_MS = 25000;
+    /**
+     * The chat lorebook's save watch stays armed this long: a long chat over a slow link can take a
+     * while to save, and a save it misses would put the old book back in the page while the file
+     * has the new one. Below the app's own wait for the answer.
+     */
+    const CHAT_SAVE_WATCH_MAX_MS = 55000;
 
     function isSameOriginPath(url, path) {
         try {
@@ -1108,11 +1390,12 @@
      * on resource entries, like the save watch), so the lease's fetch wrapper stays the only one.
      * `uploaded()` resolves true once that request answered 2xx, false on any other status, a
      * network error (status 0) or no entry within AVATAR_UPLOAD_WAIT_MS; `stop()` disarms it, and
-     * it disarms itself after UPLOAD_WATCH_MAX_MS. Null when the page has no PerformanceObserver.
+     * it disarms itself after [maxMs] (UPLOAD_WATCH_MAX_MS by default). Null when the page has no
+     * PerformanceObserver.
      * Fails closed: a WebView older than Chrome 109 has no `responseStatus`, so every upload
      * there counts as failed.
      */
-    function watchUpload(path) {
+    function watchUpload(path, maxMs) {
         if (typeof PerformanceObserver !== 'function') return null;
         const armedAt = performance.now();
         let status = null;
@@ -1125,7 +1408,7 @@
             });
         });
         observer.observe({ type: 'resource' });
-        const cap = setTimeout(stop, UPLOAD_WATCH_MAX_MS);
+        const cap = setTimeout(stop, maxMs || UPLOAD_WATCH_MAX_MS);
         function stop() {
             clearTimeout(cap);
             observer.disconnect();
@@ -1413,11 +1696,17 @@
     let afterGeneration = [];
     /**
      * How long after a streamed reply ends a chat switch, re-read or new chat waits at most for
-     * SillyTavern to save that reply, then goes ahead anyway (reported as an error).
+     * SillyTavern to save that reply, then goes ahead anyway (reported as an error). Only a cap:
+     * the wait normally ends when the save completes. A big chat on a slow mobile link takes
+     * 10–25 s to upload.
      */
-    const REPLY_SAVE_WAIT_MS = 3000;
+    const REPLY_SAVE_WAIT_MS = 60000;
     /** performance.now() when the stop button last hid; -Infinity until a reply ends in this page. */
     let replyEndedAt = -Infinity;
+    /** True once a chat save that started after the last reply ended has completed. */
+    let replySaveDone = false;
+    /** Disarms the last reply's save watch ([observeChatSave]), or null. */
+    let replySaveWatch = null;
     /** The reply end already reported as not saved in time. */
     let replySaveReportedFor = null;
     /** True from a reply's end until the actions queued for it ran (after its save or the wait). */
@@ -1487,22 +1776,36 @@
         if (!running) {
             generationType = null;
             replyEndedAt = performance.now();
+            watchReplySave();
             settleAfterReply();
         }
         post('generationState', { running: running });
         refreshChatDecorations();
     }
 
+    /** Arms the save watch for the reply that just ended; its first chat save ends [replySavePending]. */
+    function watchReplySave() {
+        if (replySaveWatch) replySaveWatch();
+        replySaveDone = false;
+        replySaveWatch = observeChatSave(function () {
+            replySaveDone = true;
+            replySaveWatch = null;
+        }, REPLY_SAVE_WAIT_MS);
+    }
+
     /**
      * True while the streamed reply that ended last (stop button hidden) isn't saved yet, for at
      * most REPLY_SAVE_WAIT_MS after its end. SillyTavern clears is_send_press and hides the stop
      * button before that reply's listeners and save run, so a switch, re-read or new chat in that
-     * gap replaces the chat and the reply is never written. A stream that failed saves nothing.
-     * Past the limit it reports once and answers false, so nothing waits for good.
+     * gap replaces the chat (or re-reads the file before the save lands) and the reply is lost.
+     * Ends when a chat save that started after the reply's end has completed (any status), or when
+     * SillyTavern clears its streaming processor (it does so only after awaiting that save). A
+     * stream that failed saves nothing. Past the limit it reports once and answers false, so
+     * nothing waits for good.
      */
     function replySavePending() {
         const processor = scriptExports ? scriptExports[S.streamingProcessor] : null;
-        if (generating || !processor || processor[S.streamingFailed]) return false;
+        if (generating || replySaveDone || !processor || processor[S.streamingFailed]) return false;
         if (performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS) return true;
         if (replySaveReportedFor !== replyEndedAt) {
             replySaveReportedFor = replyEndedAt;
@@ -1976,14 +2279,31 @@
     const SELECT_WAIT_MS = 5000;
     /** How often [selectById] checks whether SillyTavern would switch characters yet. */
     const SWITCH_POLL_MS = 100;
+    /** How long [openChat] waits at most for a chat load already running ([whenChatLoaded]). */
+    const CHAT_LOAD_WAIT_MS = 15000;
     /** The latest [selectById]; an older one still waiting to switch gives up. */
     let selectSerial = 0;
+    /** The latest [openChat]; an older one still waiting for a chat load gives up. */
+    let openSerial = 0;
     /**
      * True while a selectCharacterById() call runs; a second one meanwhile would start a second
      * switch. A call that never settles (a chat fetch that never answers) keeps later opens waiting
      * until it does; Chat then offers Retry, which reloads the page.
      */
     let switching = false;
+
+    /**
+     * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
+     * only for a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
+     * save's answer and SillyTavern clearing its saving flag), or it may start right now and the
+     * next check starts it. Anything else blocking it (a running reply, another save) ends the wait.
+     */
+    function switchWaitGoesOn() {
+        if (replySavePending()) return true;
+        if (!scriptExports || generating || switching || scriptExports[S.isSendPress]) return false;
+        if (!scriptExports[S.isChatSaving]) return true;
+        return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
+    }
 
     /**
      * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
@@ -2031,9 +2351,10 @@
             function onChatChanged() {
                 if (currentCharacterId(context()) === id) finish(null);
             }
+            let started = false;
             function onTimeout() {
                 // Waiting for the save of a reply that just ended: the switch gets its own time after it.
-                if (replySavePending()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                if (!started && switchWaitGoesOn()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
                 else finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
             }
             events.on(changed, onChatChanged);
@@ -2048,6 +2369,10 @@
                         finish(null);
                         return null;
                     }
+                    // The switch gets the whole limit for its CHAT_CHANGED (a chat load on a slow link).
+                    started = true;
+                    clearTimeout(timer);
+                    timer = setTimeout(onTimeout, SELECT_WAIT_MS);
                     switching = true;
                     return Promise.resolve(ctx[S.context.selectCharacterById](index, S.selectOptions))
                         .finally(function () { switching = false; });
@@ -2077,16 +2402,16 @@
      * Opens [chatFile], another chat of the open character, once SillyTavern can replace the open
      * chat without losing anything: no reply running and the last one saved ([whenSwitchAllowed];
      * opening it earlier clears the chat under the reply). Rejects if that takes longer than
-     * SELECT_WAIT_MS (re-armed while a reply's save is pending) or select [serial] is replaced
-     * (`superseded`), and never opens late: Chat covers the page meanwhile and opens again when
-     * the reply ends.
+     * SELECT_WAIT_MS (re-armed while [switchWaitGoesOn]: a reply's save pending, or the switch
+     * about to start) or select [serial] is replaced (`superseded`), and never opens late: Chat
+     * covers the page meanwhile and opens again when the reply ends.
      */
     function openOtherChat(ctx, chatFile, serial) {
         return new Promise(function (resolve, reject) {
             let done = false;
             let timer = null;
             function onTimeout() {
-                if (replySavePending()) {
+                if (switchWaitGoesOn()) {
                     timer = setTimeout(onTimeout, SELECT_WAIT_MS);
                     return;
                 }
@@ -2120,8 +2445,45 @@
         return document.querySelector(C.editTextarea) !== null;
     }
 
-    /** Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it. */
+    /**
+     * Whether SillyTavern is still loading the open character's chat: a character is selected
+     * and `chat_metadata` has no `integrity` yet (st-selectors.js `chatMetadataIntegrity`).
+     */
+    function chatLoading(ctx) {
+        const metadata = ctx[S.context.chatMetadata] || {};
+        return currentCharacterId(ctx) !== null && !metadata[S.chatMetadataIntegrity];
+    }
+
+    /**
+     * Resolves once no chat is loading (e.g. the session lease reopening the chat after a
+     * takeover), or after CHAT_LOAD_WAIT_MS (reported once; a chat whose load failed has no
+     * `integrity` either).
+     */
+    function whenChatLoaded() {
+        const started = performance.now();
+        return new Promise(function (resolve) {
+            (function check() {
+                const ctx = context();
+                if (!ctx || !chatLoading(ctx)) return resolve();
+                if (performance.now() - started >= CHAT_LOAD_WAIT_MS) {
+                    postError('Chat still loading after ' + CHAT_LOAD_WAIT_MS + ' ms; going ahead');
+                    return resolve();
+                }
+                setTimeout(check, SWITCH_POLL_MS);
+                return undefined;
+            })();
+        });
+    }
+
+    /**
+     * Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it.
+     * Starts once a chat load already running has ended, so it never overlaps one.
+     */
     async function openChat(id, chatFile, reload) {
+        const mine = ++openSerial;
+        await whenChatLoaded();
+        // A newer open arrived during the wait: only it goes on, so no extra chat load.
+        if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
         let loaded = false;
         if (currentCharacterId(context()) !== id) {
             await selectById(context(), id);
@@ -2197,12 +2559,16 @@
         return message;
     }
 
-    /** SillyTavern's own rule for a chat nobody has written in: no group, not tainted, at most the greeting. */
+    /**
+     * SillyTavern's own rule for a chat nobody has written in (no group, not tainted, just the
+     * greeting), minus a chat that is empty or still loading ([chatLoading]): a greeting saved
+     * then would replace the whole file.
+     */
     function isUntouchedChat(ctx, chat) {
         const M = S.message;
         const metadata = ctx[S.context.chatMetadata] || {};
-        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted]) return false;
-        return chat.length === 0 || (chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem]);
+        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted] || chatLoading(ctx)) return false;
+        return chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem];
     }
 
     /** A greeting's texts: its swipes, or just its text when it has none. */
@@ -2232,7 +2598,7 @@
         if (!character || character[S.character.shallow]) return null;
         const greeting = buildGreeting(ctx, character, modules[0], modules[1]);
         if (!greeting[S.message.text]) return null;
-        if (chat.length === 1 && sameGreeting(chat[0], greeting)) return null;
+        if (sameGreeting(chat[0], greeting)) return null;
         return greeting;
     }
 
@@ -2265,7 +2631,12 @@
             await ctx[S.context.clearChat]();
             await ctx[S.context.printMessages]();
             await events.emit(eventName(ctx, S.events.characterMessageRendered), messageId, G.eventType);
-            Promise.resolve(ctx[S.context.saveChat]()).catch(function (e) {
+            // A chat load (e.g. the session lease reopening the chat) may have started during the
+            // awaits above: then the chat isn't this greeting any more, and saving would replace the file.
+            const now = context();
+            const nowChat = now ? now[S.context.chat] : null;
+            if (!now || chatLoading(now) || !nowChat || nowChat.length !== 1 || nowChat[0] !== greeting) return;
+            Promise.resolve(now[S.context.saveChat]()).catch(function (e) {
                 postError('Greeting save failed: ' + e);
             });
         } catch (e) {
@@ -2590,7 +2961,9 @@
          * Deletes character [id]'s chat [chatFile] (no `.jsonl`) through SillyTavern's own code.
          * If it's the chat open in the page, the page's chat is closed first, so its messages
          * can't be saved under the character's next chat and no new greeting-only chat is made.
-         * Answered with `chatResult`: `busy` if SillyTavern wouldn't close the chat.
+         * Answered with `chatResult`: `busy` while the open chat's reply generates or isn't saved
+         * yet (its late save could bring the deleted file back), or if SillyTavern wouldn't close
+         * the chat.
          */
         deleteChat: function (requestId, id, chatFile) {
             const ctx = context();
@@ -2600,7 +2973,7 @@
                 return;
             }
             const isOpen = currentCharacterId(ctx) === id && currentChatFile(ctx) === chatFile;
-            if (isOpen && generating) {
+            if (isOpen && (generating || replySavePending())) {
                 postChatResult(requestId, false, 'busy');
                 return;
             }

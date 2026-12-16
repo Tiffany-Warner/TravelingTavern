@@ -50,6 +50,17 @@ object Routes {
         }
 
         /**
+         * One character's lorebooks (Primary and Additional), from the Lorebooks row on Edit
+         * character. The avatar file name is URL-encoded, as for [EditCharacter].
+         */
+        object CharacterLorebooks {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "character/lorebooks/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "character/lorebooks/${Uri.encode(characterId)}"
+        }
+
+        /**
          * One character's chat; [ARG_CHAT_FILE] (SillyTavern's chat file name without `.jsonl`)
          * is optional — without it SillyTavern's current chat for the character opens.
          */

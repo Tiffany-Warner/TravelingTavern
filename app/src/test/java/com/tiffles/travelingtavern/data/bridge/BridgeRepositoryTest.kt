@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -97,5 +98,17 @@ class BridgeRepositoryTest {
         assertNotNull(repository.lorebooks.value)
         assertNotNull(repository.personas.value)
         assertNotNull(repository.apiConnection.value)
+    }
+
+    @Test
+    fun `a Primary id counts only when it is also a tie`() {
+        repository.onRawMessage(
+            """{"v":1,"type":"lorebooks","items":[{"name":"Eldoria","characterIds":["Mara.png","Elias.png"],"primaryCharacterIds":["Mara.png","stray.png"]}]}"""
+        )
+
+        val book = repository.lorebooks.value!!.single()
+
+        assertEquals(listOf("Mara.png", "Elias.png"), book.characterIds)
+        assertEquals(listOf("Mara.png"), book.primaryCharacterIds)
     }
 }

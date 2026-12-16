@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.session.LeaseAction
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.coEvery
@@ -22,7 +23,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -30,8 +33,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
-/** The scrim's and the off banner's actions reach the right `__ttLease` member. */
+/**
+ * The scrim's and the off banner's actions reach the right `__ttLease` member, and claiming that
+ * lasts too long gets Refresh.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeaseRepositoryActionsTest {
 
@@ -69,6 +76,56 @@ class LeaseRepositoryActionsTest {
             """"busy":false,"connected":true,"origin":"http://192.0.2.1:8000",""" +
             """"actions":["refresh","takeOverAnyway","turnOffProtection"]}"""
     )
+
+    private fun claiming() = bridge.onRawMessage(
+        """{"v":1,"type":"leaseState","state":"parked","reason":"claiming","pageId":"t1.l1","epoch":3,""" +
+            """"busy":false,"connected":true,"origin":"http://192.0.2.1:8000","actions":[]}"""
+    )
+
+    private fun shownActions() = (store.status.value as LeaseStatus.Parked).actions
+
+    @Test
+    fun `claiming for 20 s offers Refresh, and a new claim starts the limit again`() = runTest {
+        repository()
+        runCurrent()
+
+        claiming()
+        advanceTimeBy(19.seconds)
+        runCurrent()
+        assertEquals(emptyList<LeaseAction>(), shownActions())
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(listOf(LeaseAction.Refresh), shownActions())
+        claiming()
+        assertEquals("a repeated claiming report keeps it", listOf(LeaseAction.Refresh), shownActions())
+
+        parked("held")
+        runCurrent()
+        claiming()
+        runCurrent()
+        assertEquals(emptyList<LeaseAction>(), shownActions())
+        advanceTimeBy(20.seconds)
+        runCurrent()
+        assertEquals(listOf(LeaseAction.Refresh), shownActions())
+    }
+
+    @Test
+    fun `a claim that ends in time never offers Refresh`() = runTest {
+        repository()
+        runCurrent()
+
+        claiming()
+        advanceTimeBy(2.seconds)
+        bridge.onRawMessage(
+            """{"v":1,"type":"leaseState","state":"holder","reason":null,"pageId":"t1.l1","epoch":4,""" +
+                """"busy":false,"connected":true,"origin":"http://192.0.2.1:8000"}"""
+        )
+        advanceTimeBy(30.seconds)
+        runCurrent()
+
+        assertTrue("${store.status.value}", store.status.value is LeaseStatus.Holder)
+    }
 
     @Test
     fun `Refresh taken by the page doesn't reload a second time and gets the load's time limit`() = runTest {
