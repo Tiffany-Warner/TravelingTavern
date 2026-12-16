@@ -255,6 +255,10 @@
     <string name="lorebook_delete_title">Delete %1$s?</string>
     <string name="lorebook_delete_message">This can\'t be undone.</string>
     <string name="lorebook_delete_linked">%1$s will keep a link to this name. Clear it in full SillyTavern if you plan to reuse the name.</string>
+    <plurals name="lorebook_delete_linked_primary">
+        <item quantity="one">%1$s keeps this as their Primary Lorebook. To reuse the name later, untie it first in Tied to, or later in Edit character → Lorebooks.</item>
+        <item quantity="other">%1$s keep this as their Primary Lorebook. To reuse the name later, untie it first in Tied to, or later in Edit character → Lorebooks.</item>
+    </plurals>
     <string name="lorebook_delete_action">Delete</string>
     <string name="lorebook_delete_photo">Its picture is deleted too.</string>
     <string name="lorebook_cancel">Cancel</string>
