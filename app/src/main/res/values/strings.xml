@@ -376,6 +376,8 @@
     <string name="lease_update_webview_line">Update Android System WebView to use SillyTavern here.</string>
     <string name="lease_reload_title">Reload needed</string>
     <string name="lease_reload_line">Refresh to finish taking over on this phone.</string>
+    <string name="lease_chat_not_loaded_title">This chat didn\'t load</string>
+    <string name="lease_chat_not_loaded_line">Saving now could replace the whole chat on your SillyTavern, so nothing was saved. Refresh to load it again.</string>
     <string name="lease_restart_title">Restart needed</string>
     <string name="lease_restart_line">Restart TravelingTavern to use SillyTavern here.</string>
     <string name="lease_use_here">Use here</string>
@@ -388,6 +390,7 @@
     <string name="lease_warn_take_over_line">Anything unsaved on your other device may be lost.</string>
     <string name="lease_warn_turn_off_title">Turn off protection on this phone?</string>
     <string name="lease_warn_turn_off_line">This phone can save over newer changes from your other devices.</string>
+    <string name="lease_warn_turn_off_chat_not_loaded_line">This chat didn\'t load. With protection off, SillyTavern can save just the greeting over the whole chat.</string>
     <string name="lease_warn_continue_title">Continue without protection?</string>
     <string name="lease_off_banner">Protection is off. If this keeps happening, please report it on %1$s.</string>
     <string name="lease_off_banner_link">GitHub</string>
