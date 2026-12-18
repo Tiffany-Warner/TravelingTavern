@@ -8,7 +8,7 @@ import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
-import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
+import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds

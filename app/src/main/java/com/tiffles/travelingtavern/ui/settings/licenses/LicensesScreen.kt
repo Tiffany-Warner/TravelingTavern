@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
+import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlinx.coroutines.Dispatchers

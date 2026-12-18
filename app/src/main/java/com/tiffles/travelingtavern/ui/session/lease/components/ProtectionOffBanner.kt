@@ -23,7 +23,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
+import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**

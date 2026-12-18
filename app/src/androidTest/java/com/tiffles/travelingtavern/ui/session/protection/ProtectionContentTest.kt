@@ -12,7 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
-import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
+import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
