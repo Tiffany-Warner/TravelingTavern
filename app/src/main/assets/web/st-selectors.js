@@ -109,6 +109,11 @@
              */
             constants: 'constants',
             constantsUnset: 'unset',
+            /**
+             * SillyTavern's slash command registry. `commands[name].callback(args, value)` runs a
+             * command without the parser, so `{{user}}`, quotes and pipes in its text stay as typed.
+             */
+            slashCommandParser: 'SlashCommandParser',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -492,7 +497,6 @@
              * parser, so `{{user}}` and quotes in a description stay as typed.
              */
             commands: Object.freeze({
-                parser: 'SlashCommandParser',
                 create: 'persona-create',
                 update: 'persona-update',
                 remove: 'persona-delete',
@@ -515,7 +519,6 @@
          * `slash-commands.js`). Returns the new avatar key, or '' on failure.
          */
         characterCreate: Object.freeze({
-            parser: 'SlashCommandParser',
             command: 'char-create',
             args: Object.freeze({
                 name: 'name',
@@ -539,7 +542,6 @@
          * a live page).
          */
         characterUpdate: Object.freeze({
-            parser: 'SlashCommandParser',
             command: 'char-update',
             args: Object.freeze({
                 char: 'char',
@@ -692,7 +694,7 @@
              * selected value; falls back to a text, then a fuzzy match, so the bridge checks for an exact
              * value first). Verified in 1.19.1 (`slash-commands.js`), `model` also in a live page.
              */
-            commands: Object.freeze({ parser: 'SlashCommandParser', api: 'api', apiUrl: 'api-url', model: 'model' }),
+            commands: Object.freeze({ api: 'api', apiUrl: 'api-url', model: 'model' }),
             /**
              * getContext(): SillyTavern's raw generation ({ prompt, responseLength }) for both Chat and
              * Text Completion; resolves to the reply text or throws. Test Message uses it.
@@ -712,7 +714,6 @@
              * enabled, so `profile` being registered means profiles are available.
              */
             profiles: Object.freeze({
-                parser: 'SlashCommandParser',
                 command: 'profile',
                 settings: 'connectionManager',
                 list: 'profiles',

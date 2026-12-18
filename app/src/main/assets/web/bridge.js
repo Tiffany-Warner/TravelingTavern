@@ -117,6 +117,14 @@
         return Object.prototype.hasOwnProperty.call(object, key);
     }
 
+    /** SillyTavern's slash command [name] (its `callback` runs it); throws when it isn't registered. */
+    function slashCommand(ctx, name) {
+        const parser = ctx[S.context.slashCommandParser];
+        const command = parser && parser.commands ? parser.commands[name] : null;
+        if (!command) throw new Error('No /' + name + ' command');
+        return command;
+    }
+
     /**
      * [path] as an absolute URL that changes when the card file does. The app's image cache
      * keys on the URL, and a new picture keeps the same file name. The server ignores it.
@@ -1154,8 +1162,7 @@
      * parser, so `{{user}}`, quotes and pipes in a description are saved as typed.
      */
     function personaCommand(ctx, name, args) {
-        const command = ctx[P.commands.parser].commands[name];
-        if (!command) throw new Error('Missing command ' + name);
+        const command = slashCommand(ctx, name);
         return Promise.resolve(command.callback(args, ''));
     }
 
@@ -1285,8 +1292,7 @@
             .then(function () {
                 const f = fields || {};
                 if (typeof f.name !== 'string' || !f.name.trim()) throw new Error('No name');
-                const command = context()[K.parser].commands[K.command];
-                if (!command) throw new Error('Missing command ' + K.command);
+                const command = slashCommand(context(), K.command);
                 const args = {};
                 args[K.args.name] = f.name;
                 args[K.args.description] = typeof f.description === 'string' ? f.description : '';
@@ -1441,8 +1447,7 @@
             .then(function () {
                 if (typeof id !== 'string' || !id) throw new Error('No character');
                 const f = fields || {};
-                const command = context()[K.parser].commands[K.command];
-                if (!command) throw new Error('Missing command ' + K.command);
+                const command = slashCommand(context(), K.command);
                 const args = {};
                 args[K.args.char] = id;
                 if (typeof f.description === 'string') args[K.args.description] = f.description;
@@ -3165,8 +3170,12 @@
     const CM = A.profiles;
 
     function profileState(ctx) {
-        const parser = ctx[CM.parser];
-        const available = !!(parser && parser.commands && parser.commands[CM.command]);
+        let available = true;
+        try {
+            slashCommand(ctx, CM.command);
+        } catch (e) {
+            available = false;
+        }
         const settings = (ctx[S.context.extensionSettings] || {})[CM.settings] || {};
         const list = Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
         return {
@@ -3250,13 +3259,6 @@
         return current === target.id;
     }
 
-    function apiCommand(ctx, name) {
-        const parser = ctx[A.commands.parser];
-        const command = parser && parser.commands ? parser.commands[name] : null;
-        if (!command) throw new Error('No /' + name + ' command');
-        return command;
-    }
-
     /**
      * Resolves once SillyTavern's check on [button] has finished: it started (the `disabled`
      * class, `startStatusLoading`) and stayed idle for CONNECT_SETTLE_MS, or never started within
@@ -3301,7 +3303,7 @@
     async function writeAddress(ctx, target, url) {
         if (!url || !target.rule.address) return true;
         const urlTarget = target.api === A.chatApi ? A.customApiUrlTarget : target.id;
-        const result = await apiCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
+        const result = await slashCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
         return !!result;
     }
 
@@ -3328,7 +3330,7 @@
         const button = document.querySelector(M.connectButtons[target.api]);
         const attempt = waitForAttempt(button);
         if (!isCurrentTarget(ctx, target)) {
-            await apiCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
+            await slashCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
         } else if (button && !button.classList.contains(M.connectingClass)) {
             button.click();
         }
@@ -3368,7 +3370,7 @@
         const ctx = context();
         const models = ctx ? apiModels(ctx) : null;
         if (!models || typeof value !== 'string' || !models.some(function (m) { return m.id === value; })) return false;
-        const result = await apiCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
+        const result = await slashCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
         return result === value;
     }
 
@@ -3403,10 +3405,6 @@
         return list.find(function (p) { return String(p[CM.id]) === String(id); }) || null;
     }
 
-    function profileCommand(ctx, name) {
-        return apiCommand(ctx, name);
-    }
-
     /** SillyTavern's dropdown, rebuilt as `renderConnectionProfiles` does: `<None>` first, then the profiles by name. */
     function renderProfileDropdown(ctx) {
         const select = document.querySelector(CM.dropdown);
@@ -3438,7 +3436,7 @@
     async function selectProfile(id) {
         const ctx = context();
         if (!ctx) return false;
-        const command = profileCommand(ctx, CM.command);
+        const command = slashCommand(ctx, CM.command);
         if (id === null || id === undefined) return (await command.callback({}, CM.none)) === CM.none;
         const profile = findProfile(ctx, id);
         if (!profile) return false;
@@ -3449,14 +3447,14 @@
     async function createProfile(name) {
         const ctx = context();
         if (!ctx || typeof name !== 'string' || !name.trim()) return false;
-        return !!(await profileCommand(ctx, CM.create).callback({}, name));
+        return !!(await slashCommand(ctx, CM.create).callback({}, name));
     }
 
     /** `/profile-update`: overwrites the selected profile with the current settings. */
     async function updateProfile() {
         const ctx = context();
         if (!ctx) return false;
-        return !!(await profileCommand(ctx, CM.update).callback({}, ''));
+        return !!(await slashCommand(ctx, CM.update).callback({}, ''));
     }
 
     /**
@@ -3507,7 +3505,7 @@
         const parts = [];
         for (const name of CM.suggestionCommands) {
             try {
-                parts.push(String(await apiCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
+                parts.push(String(await slashCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
             } catch (e) {
                 parts.push('');
             }
