@@ -264,6 +264,8 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
 /** The banners over the top of the page: stuck saving the last reply, then "Not connected to a model". */
 @Composable
 private fun ChatBanners(ready: ChatUiState.Ready, actions: ChatActions) {
+    // Nothing at all with no banner, so an idle Chat lays out as without banners.
+    if (!ready.replySaveStuck && ready.modelBanner == null) return
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
