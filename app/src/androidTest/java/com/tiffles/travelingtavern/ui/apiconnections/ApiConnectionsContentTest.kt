@@ -278,6 +278,23 @@ class ApiConnectionsContentTest {
     }
 
     @Test
+    fun autoConnectRowTogglesFromItsText() {
+        val changes = mutableListOf<Boolean>()
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ApiConnectionsContent(
+                    previewContent().copy(autoConnect = true),
+                    TextFieldState(),
+                    ApiConnectionsActions(onAutoConnectChange = { changes += it })
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.api_auto_connect)).performScrollTo().performClick()
+        assertEquals(listOf(false), changes)
+    }
+
+    @Test
     fun pageErrorShowsTheBannerWithRetry() {
         show(ApiConnectionsUiState.Error(PageError.Unreachable))
 
