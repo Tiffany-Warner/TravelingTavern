@@ -1,7 +1,6 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import android.util.Log
-import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.PageError
@@ -18,7 +17,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -173,34 +171,6 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
 
     private fun chatRef(characterId: String?, chatFile: String?): ChatRef? =
         if (characterId != null && chatFile != null) ChatRef(characterId, chatFile) else null
-
-    private fun LorebookDto.toDomain() = Lorebook(
-        name = name,
-        entryCount = entryCount,
-        isGlobal = global,
-        characterIds = characterIds,
-        personaNames = personaNames,
-        picture = LorebookPictureMapper.fromStored(picture),
-        // A Primary link is also a tie: only ids the tied list has count.
-        primaryCharacterIds = primaryCharacterIds.filter { it in characterIds }
-    )
-
-    private fun CharacterDto.toDomain() = CharacterSummary(
-        id = id,
-        name = name,
-        avatarUrl = avatarUrl,
-        portraitUrl = fullAvatarUrl ?: avatarUrl,
-        lastChatAt = lastChatAt?.let(Instant::ofEpochMilli),
-        hasGreeting = hasGreeting
-    )
-
-    private fun RecentChatDto.toDomain() = ChatActivity(
-        characterId = characterId,
-        chatFile = chatFile,
-        lastMessage = lastMessage,
-        lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli),
-        messageCount = messageCount
-    )
 
     private companion object {
         const val TAG = "BridgeRepository"
