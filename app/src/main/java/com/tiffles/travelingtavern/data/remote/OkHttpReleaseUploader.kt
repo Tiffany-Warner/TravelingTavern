@@ -6,7 +6,6 @@ import com.tiffles.travelingtavern.data.session.RELEASE_ATTEMPT_BUDGET
 import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.isSameServer
-import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -32,7 +31,7 @@ import javax.inject.Singleton
  * returns the session's existing token, so the page's keeps working), kept in memory only,
  * reused, fetched again once after a `403`. Never logged or stored.
  *
- * One upload attempt, CSRF fetches included, finishes within [attemptBudget]: the return path
+ * One upload attempt, CSRF fetches included, finishes within [RELEASE_ATTEMPT_BUDGET]: the return path
  * waits for an attempt in flight (LeaseLifecycle), so it must be bounded. Logs carry outcomes
  * only, never the token, cookies, the URL or the marker.
  */
@@ -40,8 +39,7 @@ import javax.inject.Singleton
 class OkHttpReleaseUploader internal constructor(
     private val client: OkHttpClient,
     private val baseUrl: suspend () -> String?,
-    private val cookies: suspend (String) -> String?,
-    private val attemptBudget: Duration = RELEASE_ATTEMPT_BUDGET
+    private val cookies: suspend (String) -> String?
 ) : ReleaseUploader {
 
     @Inject
@@ -62,7 +60,7 @@ class OkHttpReleaseUploader internal constructor(
         }
         val base = origin.trimEnd('/')
         val cookie = cookies(base + UPLOAD_PATH)
-        val deadline = System.nanoTime() + attemptBudget.inWholeNanoseconds
+        val deadline = System.nanoTime() + RELEASE_ATTEMPT_BUDGET.inWholeNanoseconds
         return withContext(Dispatchers.IO) {
             try {
                 send(base, cookie, body, deadline)

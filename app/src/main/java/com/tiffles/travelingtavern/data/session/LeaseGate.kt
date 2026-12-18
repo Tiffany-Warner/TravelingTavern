@@ -61,12 +61,12 @@ sealed interface LeaseCheck {
  * main thread ([LeaseStateStore] is written there).
  *
  * - Unprotected (no lease reports in the page) or Off (protection turned off): allowed with no check
- * - Not reported yet: waits up to [firstReportTimeout] for the page's first `leaseState`
+ * - Not reported yet: waits up to [FIRST_REPORT_TIMEOUT] for the page's first `leaseState`
  *   ([waiting] is true meanwhile for a [CommandOrigin.User] command), then checks; none →
  *   refused ([stillLoading] fires for a user command; an app command is refused quietly)
  * - Parked, version mismatch, no document start: refused up front
  * - Holder: the lease file's (`holder`, `epoch`) must equal the last `leaseState`'s (`pageId`,
- *   `epoch`); a matching read at most [reuse] old is reused. Changed, missing or unreadable →
+ *   `epoch`); a matching read at most [REUSE] old is reused. Changed, missing or unreadable →
  *   parked at once ([LeaseStateStore.onPreCheckFailed]) and [LeaseCheck.RefusedPageMustCheck].
  *   A read the server refused (401/403) reloads the page once instead ([LoginRefusalReload]),
  *   then parks as unreadable. An unreadable read for a [CommandOrigin.Return] command only refuses it
@@ -78,9 +78,7 @@ class LeaseGate internal constructor(
     private val store: LeaseStateStore,
     private val reader: LeaseFileReader,
     private val refusalReload: (status: Int) -> Boolean,
-    private val clock: () -> Long,
-    private val firstReportTimeout: Duration = FIRST_REPORT_TIMEOUT,
-    private val reuse: Duration = REUSE
+    private val clock: () -> Long
 ) {
 
     @Inject
@@ -106,10 +104,10 @@ class LeaseGate internal constructor(
         val status = awaitFirstReport(showWaiting = origin == CommandOrigin.User)
         if (status == null) {
             if (origin == CommandOrigin.User) {
-                Log.i(TAG, "Command refused: no leaseState within $firstReportTimeout")
+                Log.i(TAG, "Command refused: no leaseState within $FIRST_REPORT_TIMEOUT")
                 _stillLoading.tryEmit(Unit)
             } else {
-                Log.i(TAG, "App command refused quietly: no leaseState within $firstReportTimeout")
+                Log.i(TAG, "App command refused quietly: no leaseState within $FIRST_REPORT_TIMEOUT")
             }
             return LeaseCheck.Refused
         }
@@ -133,7 +131,7 @@ class LeaseGate internal constructor(
         if (now != LeaseStatus.NotReported) return now
         if (showWaiting) setWaiting(+1)
         try {
-            return withTimeoutOrNull(firstReportTimeout) {
+            return withTimeoutOrNull(FIRST_REPORT_TIMEOUT) {
                 store.status.first { it != LeaseStatus.NotReported }
             }
         } finally {
@@ -151,7 +149,7 @@ class LeaseGate internal constructor(
         var state = store.lastState.value ?: return LeaseCheck.Refused
         repeat(PAIR_READ_ATTEMPTS) {
             val pair = Pair(state.pageId, state.epoch)
-            lastMatch?.let { if (it.pair == pair && clock() - it.at <= reuse.inWholeMilliseconds) return LeaseCheck.Allowed }
+            lastMatch?.let { if (it.pair == pair && clock() - it.at <= REUSE.inWholeMilliseconds) return LeaseCheck.Allowed }
             val read = reader.read(state.origin)
             val current = store.lastState.value
             if (store.status.value !is LeaseStatus.Holder || current == null) return LeaseCheck.Refused
