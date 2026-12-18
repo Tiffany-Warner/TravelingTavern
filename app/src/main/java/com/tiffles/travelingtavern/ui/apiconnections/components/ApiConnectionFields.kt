@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -27,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiStatus
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsError
+import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** One choice in a dropdown: SillyTavern's id and the name it shows. */
@@ -162,22 +161,6 @@ fun ApiValueRow(label: String, value: String, modifier: Modifier = Modifier, onC
     }
 }
 
-/** SillyTavern's Auto-connect setting as a full-width switch row (the whole row toggles). */
-@Composable
-fun ApiSwitchRow(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
-
 /** The status line above Connect; "Not checked" adds the hint to use Test Message. */
 @Composable
 fun ApiStatusLine(status: ApiStatus, model: String?, connecting: Boolean, modifier: Modifier = Modifier) {
@@ -241,7 +224,7 @@ private fun ApiConnectionFieldsPreview() {
                 ApiKeyField(TextFieldState(), optional = false, savedLabel = "home", enabled = true, visible = false, onToggleVisible = {})
                 ApiKeyField(TextFieldState("typed"), optional = true, savedLabel = null, enabled = true, visible = true, onToggleVisible = {})
                 ApiValueRow("Model", "mock-model")
-                ApiSwitchRow("Auto-connect when SillyTavern starts", checked = true, enabled = true, onCheckedChange = {})
+                SwitchRow("Auto-connect when SillyTavern starts", checked = true, onCheckedChange = {})
                 ApiStatusLine(ApiStatus.NotChecked, "mock-model", connecting = false)
             }
         }

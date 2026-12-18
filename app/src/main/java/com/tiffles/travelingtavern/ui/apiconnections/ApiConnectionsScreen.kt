@@ -57,7 +57,6 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.ApiDropdownField
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiErrorBanner
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiKeyField
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiStatusLine
-import com.tiffles.travelingtavern.ui.apiconnections.components.ApiSwitchRow
 import com.tiffles.travelingtavern.ui.apiconnections.components.ApiValueRow
 import com.tiffles.travelingtavern.ui.apiconnections.components.DropdownChoice
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileActions
@@ -66,6 +65,7 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSection
 import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
+import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -293,7 +293,7 @@ private fun ConnectionForm(
             onSelect = actions.onSelectApi
         )
         SetupFields(content, keyField, actions, editable)
-        ApiSwitchRow(
+        SwitchRow(
             label = stringResource(R.string.api_auto_connect),
             checked = content.autoConnect,
             enabled = !content.generating,
