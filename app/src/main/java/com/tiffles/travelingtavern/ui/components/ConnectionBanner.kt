@@ -57,7 +57,7 @@ private fun BannerAction(
         is PageError.HttpError -> TextButton(onClick = onRetry) {
             Text(stringResource(R.string.webview_retry))
         }
-        PageError.AuthFailed, PageError.ServerNotAllowed -> TextButton(onClick = onOpenServerSettings) {
+        PageError.AuthFailed -> TextButton(onClick = onOpenServerSettings) {
             Text(stringResource(R.string.webview_server_settings))
         }
         // The sign-in page shows in full SillyTavern; signing in there loads SillyTavern for the app too.
@@ -85,7 +85,6 @@ private fun PageError.bannerText(): String = when (this) {
     PageError.AuthFailed -> stringResource(R.string.banner_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
-    PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
     PageError.SignInRequired -> stringResource(R.string.banner_sign_in)
     PageError.NotStarted -> stringResource(R.string.banner_not_started)
     PageError.SetupNeeded -> stringResource(R.string.setup_needed)

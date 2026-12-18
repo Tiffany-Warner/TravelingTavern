@@ -139,9 +139,9 @@ class PageStateTrackerTest {
     @Test
     fun `a load that fails without a callback shows its error at once`() {
         tracker.onLoadRequested()
-        tracker.onLoadFailed(PageError.ServerNotAllowed)
+        tracker.onLoadFailed(PageError.WebViewOutdated)
 
-        assertEquals(PageState.Error(PageError.ServerNotAllowed), tracker.state.value)
+        assertEquals(PageState.Error(PageError.WebViewOutdated), tracker.state.value)
     }
 
     @Test

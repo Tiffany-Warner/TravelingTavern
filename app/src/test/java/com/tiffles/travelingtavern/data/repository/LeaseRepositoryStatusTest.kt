@@ -110,7 +110,7 @@ class LeaseRepositoryStatusTest {
     fun `every other page error hides parked and restart scrims`() {
         val errors = listOf(
             PageError.AuthFailed, PageError.Unreachable, PageError.HttpError(code = 502),
-            PageError.SignInRequired, PageError.ServerNotAllowed, PageError.WebViewOutdated
+            PageError.SignInRequired, PageError.WebViewOutdated
         )
         errors.forEach { error ->
             val page = PageState.Error(error)

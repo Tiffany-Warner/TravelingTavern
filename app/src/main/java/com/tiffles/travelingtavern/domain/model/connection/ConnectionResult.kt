@@ -14,7 +14,4 @@ sealed class ConnectionResult {
      * until the wait is over.
      */
     data object TooManyAttempts : ConnectionResult()
-
-    /** This build may not connect to that server (the `leaseTest` build allows its test install only). */
-    data object ServerNotAllowed : ConnectionResult()
 }

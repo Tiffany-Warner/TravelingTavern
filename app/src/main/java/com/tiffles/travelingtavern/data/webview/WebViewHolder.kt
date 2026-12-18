@@ -22,7 +22,6 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
-import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +43,6 @@ class WebViewHolder @Inject constructor(
     private val repository: ServerConfigRepositoryImpl,
     private val bridge: BridgeInstaller,
     private val lease: LeaseStateStore,
-    private val serverPolicy: ServerPolicy,
     private val restarter: AppRestarter,
     @ApplicationScope private val scope: CoroutineScope
 ) : PageReloader {
@@ -280,10 +278,6 @@ class WebViewHolder @Inject constructor(
         if (!withoutLease && !bridge.isDocumentStartSupported) {
             Log.w(TAG, "WebView lacks document-start scripts; SillyTavern not loaded")
             onNoDocumentStart()
-            return
-        }
-        if (!serverPolicy.allows(baseUrl)) {
-            tracker.onLoadFailed(PageError.ServerNotAllowed)
             return
         }
         view.doOnNonZeroSize {
