@@ -31,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,24 +72,13 @@ import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlin.math.roundToInt
-
-/**
- * Height of the Chat screen's own top bar. The app shell moves the shared WebView down by
- * this much, so the page sits exactly below the bar.
- */
-val ChatChromeHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight
-
-/**
- * The input bar's usual height before it has been measured. The shell keeps the WebView's
- * bottom above the bar, so the page never sits under it.
- */
-val DefaultChatInputBarHeight: Dp = 120.dp
 
 /** The callbacks [ChatContent] needs, grouped so previews and tests stay readable. */
 data class ChatActions(
