@@ -70,8 +70,9 @@ sealed interface LorebookDetailUiState {
     data object LoadFailed : LorebookDetailUiState
 
     /**
-     * [characters] and [personaNames] are where it's attached (an empty persona name = the
-     * current persona). [isGlobal] already includes a switch the user just flipped. [picture] is
+     * [primaryCharacters] are the characters whose Primary Lorebook it is, as SillyTavern reports
+     * them, and [personaNames] the personas it's attached to (an empty name = the current persona):
+     * the links a delete leaves behind. [isGlobal] already includes a switch the user just flipped. [picture] is
      * its cover; [pictureCharacters] the characters a picture can come from, attached ones first.
      * [coverUrl], [coverCrop] and [coverIsPortrait] are what the cover shows, as on the Lorebooks grid (null: the book tile).
      * [ties] are the tied characters for the Tied to row, and [tieOptions] every character for the
@@ -82,7 +83,7 @@ sealed interface LorebookDetailUiState {
         val name: String,
         val entries: List<LorebookEntry>,
         val isGlobal: Boolean,
-        val characters: List<CharacterSummary>,
+        val primaryCharacters: List<CharacterSummary>,
         val personaNames: List<String>,
         val isWorking: Boolean,
         val picture: LorebookPicture? = null,
@@ -186,7 +187,7 @@ class LorebookDetailViewModel @Inject constructor(
                 name = name,
                 entries = (entries as EntriesLoad.Loaded).entries,
                 isGlobal = changes.global ?: found?.lorebook?.isGlobal ?: false,
-                characters = found?.characters.orEmpty(),
+                primaryCharacters = found?.ties.orEmpty().filter { it.isPrimary }.map { it.character },
                 personaNames = found?.lorebook?.personaNames.orEmpty(),
                 isWorking = changes.busy,
                 picture = found?.lorebook?.picture,

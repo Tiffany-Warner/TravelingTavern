@@ -64,6 +64,10 @@ class OkHttpConnectionTester @Inject constructor(
         response.isSuccessful ->
             if (looksLikeSillyTavern(response)) ConnectionResult.Success else ConnectionResult.NotSillyTavern
 
+        // SillyTavern's basic auth answers 429 to every login from an address after too many
+        // failed ones (5 a minute by default), before it checks the password.
+        response.code == HTTP_TOO_MANY_REQUESTS -> ConnectionResult.TooManyAttempts
+
         else -> ConnectionResult.NotSillyTavern
     }
 
@@ -75,6 +79,7 @@ class OkHttpConnectionTester @Inject constructor(
     private companion object {
         const val TAG = "ConnectionTester"
         val TIMEOUT = 10.seconds
+        const val HTTP_TOO_MANY_REQUESTS = 429
         const val MAX_BODY_BYTES = 64L * 1024
         val TITLE_REGEX = Regex("<title>\\s*SillyTavern\\s*</title>", RegexOption.IGNORE_CASE)
     }

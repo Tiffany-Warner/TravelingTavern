@@ -35,6 +35,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _isReady = MutableStateFlow(false)
     private val _setupNeeded = MutableStateFlow(false)
     private val _generating = MutableStateFlow(false)
+    private val _replySaveStuck = MutableStateFlow(false)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
 
     /** Every valid message, including ones handled here. One-shot events (chat changed, new message). */
@@ -67,6 +68,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
 
+    /** True while SillyTavern is stuck saving the last reply (Send and Stop hidden); false again on every reload. */
+    val replySaveStuck: StateFlow<Boolean> = _replySaveStuck.asStateFlow()
+
     /** The chat open in the page (null for none, a group chat, or not known yet); null again on every reload. */
     val openChat: StateFlow<ChatRef?> = _openChat.asStateFlow()
 
@@ -85,6 +89,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _isReady.value = false
         _setupNeeded.value = false
         _generating.value = false
+        _replySaveStuck.value = false
         _openChat.value = null
         lease.onPageStarted()
     }
@@ -118,6 +123,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Personas -> _personas.value = message.items.map { it.toDomain() }
             is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
+            is BridgeMessage.ReplySaveStuck -> _replySaveStuck.value = message.stuck
             is BridgeMessage.ChatChanged -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.ChatOpened -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.Error -> Log.w(TAG, "Bridge reported an error")
@@ -152,6 +158,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.CharacterResult -> if (ok) "characterResult ok" else "characterResult ${error.orEmpty()}"
         is BridgeMessage.CharacterCard -> if (ok) "characterCard ok" else "characterCard ${error.orEmpty()}"
         is BridgeMessage.GenerationState -> "generationState $running"
+        is BridgeMessage.ReplySaveStuck -> "replySaveStuck $stuck"
         is BridgeMessage.LeaseState -> "leaseState $state ${reason.orEmpty()}"
         is BridgeMessage.LeaseNotice -> "leaseNotice $kind"
         is BridgeMessage.ConnectResult -> "connectResult $outcome connected=$connected"

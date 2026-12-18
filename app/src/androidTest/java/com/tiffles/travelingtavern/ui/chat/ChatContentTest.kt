@@ -54,6 +54,7 @@ class ChatContentTest {
         onOpenApiConnections = { calls += "apiConnections" },
         onRetryOpen = { calls += "retryOpen" },
         onOpenFullSillyTavern = { calls += "openFull" },
+        onRefreshStuckPage = { calls += "refreshStuck" },
         onBack = { calls += "back" }
     )
 
@@ -257,8 +258,27 @@ class ChatContentTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun stuckBannerShowsAndRefreshCallsBack() {
+        show(ChatUiState.Ready(bob, replySaveStuck = true))
+
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()
+
+        assertEquals(listOf("refreshStuck"), calls)
+    }
+
+    @Test
+    fun stuckAndModelBannersShowTogether() {
+        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(), replySaveStuck = true))
+
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()
+    }
+
+    @Test
     fun noModelBannerByDefault() {
         show(ChatUiState.Ready(bob))
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertDoesNotExist()
 
         composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.chat_connect)).assertDoesNotExist()

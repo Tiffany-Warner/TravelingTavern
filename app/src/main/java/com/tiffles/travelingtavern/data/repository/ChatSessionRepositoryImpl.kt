@@ -32,6 +32,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
 ) : ChatSessionRepository {
 
     override val generating: Flow<Boolean> = bridge.generating
+    override val replySaveStuck: Flow<Boolean> = bridge.replySaveStuck
 
     override val messageTaps: Flow<TappedMessage> =
         bridge.messages.filterIsInstance<BridgeMessage.MessageTapped>().map { it.toDomain() }

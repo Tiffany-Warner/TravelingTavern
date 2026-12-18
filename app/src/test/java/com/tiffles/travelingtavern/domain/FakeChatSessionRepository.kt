@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** In-memory [ChatSessionRepository] for tests: emit page events, read back the commands. */
 class FakeChatSessionRepository : ChatSessionRepository {
     override val generating = MutableStateFlow(false)
+    override val replySaveStuck = MutableStateFlow(false)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
     override val impersonations = MutableSharedFlow<String>(extraBufferCapacity = 8)

@@ -85,6 +85,20 @@ class BridgeRepositoryTest {
     }
 
     @Test
+    fun `reply save stuck follows the page and a reload clears it`() {
+        assertFalse(repository.replySaveStuck.value)
+
+        repository.onRawMessage("""{"v":1,"type":"replySaveStuck","stuck":true}""")
+        assertTrue(repository.replySaveStuck.value)
+        repository.onRawMessage("""{"v":1,"type":"replySaveStuck","stuck":false}""")
+        assertFalse(repository.replySaveStuck.value)
+
+        repository.onRawMessage("""{"v":1,"type":"replySaveStuck","stuck":true}""")
+        repository.onPageStarted()
+        assertFalse(repository.replySaveStuck.value)
+    }
+
+    @Test
     fun `a late setupNeeded after ready is ignored`() {
         repository.onRawMessage("""{"v":1,"type":"ready"}""")
         repository.onRawMessage("""{"v":1,"type":"setupNeeded"}""")

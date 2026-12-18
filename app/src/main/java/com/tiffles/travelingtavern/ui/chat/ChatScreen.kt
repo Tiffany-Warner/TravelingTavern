@@ -69,6 +69,7 @@ import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
+import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
@@ -112,7 +113,8 @@ data class ChatActions(
     val onConnectModel: () -> Unit = {},
     val onOpenApiConnections: () -> Unit = {},
     val onRetryOpen: () -> Unit = {},
-    val onOpenFullSillyTavern: () -> Unit = {}
+    val onOpenFullSillyTavern: () -> Unit = {},
+    val onRefreshStuckPage: () -> Unit = {}
 )
 
 /**
@@ -166,7 +168,8 @@ fun ChatScreen(
             onConnectModel = viewModel::onConnectModel,
             onOpenApiConnections = onOpenApiConnections,
             onRetryOpen = viewModel::onRetryOpen,
-            onOpenFullSillyTavern = onOpenFullSillyTavern
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
+            onRefreshStuckPage = viewModel::onRefreshStuckPage
         ),
         snackbarHostState = snackbarHostState,
         modifier = modifier
@@ -220,6 +223,10 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_message_changed))
                 ChatEvent.ActionFailed ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_action_failed))
+                ChatEvent.SendBusy ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_busy))
+                ChatEvent.ReplyBusy ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_reply_busy))
                 // Its action only opens API connections, never a send.
                 ChatEvent.NotConnected ->
                     if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
@@ -252,6 +259,26 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
         duration = SnackbarDuration.Long
     )
     ReplyNotStartedNotice.TryAgain -> showSnackbar(resources.getString(R.string.chat_reply_not_started))
+}
+
+/** The banners over the top of the page: stuck saving the last reply, then "Not connected to a model". */
+@Composable
+private fun ChatBanners(ready: ChatUiState.Ready, actions: ChatActions) {
+    // Nothing at all with no banner, so an idle Chat lays out as without banners.
+    if (!ready.replySaveStuck && ready.modelBanner == null) return
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (ready.replySaveStuck) ReplySaveStuckBanner(onRefresh = actions.onRefreshStuckPage)
+        ready.modelBanner?.let { banner ->
+            ModelConnectionBanner(
+                banner = banner,
+                onConnect = actions.onConnectModel,
+                onOpenApiConnections = actions.onOpenApiConnections
+            )
+        }
+    }
 }
 
 @Composable
@@ -303,14 +330,7 @@ fun ChatContent(
                 }
                 if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
-                ready?.modelBanner?.let { banner ->
-                    ModelConnectionBanner(
-                        banner = banner,
-                        onConnect = actions.onConnectModel,
-                        onOpenApiConnections = actions.onOpenApiConnections,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
+                if (ready != null) ChatBanners(ready = ready, actions = actions)
             }
             if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
@@ -594,6 +614,21 @@ private fun ChatNotConnectedPreview() {
                 modelBanner = ModelBanner()
             ),
             input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · stuck saving a reply", showBackground = true)
+@Composable
+private fun ChatReplySaveStuckPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.Ready(
+                character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
+                replySaveStuck = true
+            ),
+            input = "Hello?",
             actions = ChatActions()
         )
     }

@@ -65,6 +65,7 @@ class LeaseGuardViewModelTest {
             LeaseStatus.Parked(ParkReason.Error) to ScrimState.Error,
             LeaseStatus.Parked(ParkReason.UnknownFormat) to ScrimState.UpdateApp,
             LeaseStatus.Parked(ParkReason.ReloadPending) to ScrimState.ReloadNeeded,
+            LeaseStatus.Parked(ParkReason.ChatNotLoaded) to ScrimState.ChatNotLoaded,
             LeaseStatus.Parked(ParkReason.Unknown("future")) to ScrimState.UnknownState
         )
         expected.forEach { (status, scrim) -> assertEquals(status.toString(), scrim, status.toScrimState()) }
@@ -80,6 +81,16 @@ class LeaseGuardViewModelTest {
         val mismatch = LeaseStatus.VersionMismatch(listOf(LeaseAction.Refresh, LeaseAction.ContinueWithoutProtection))
         repository.status.value = mismatch
         assertEquals(mismatch.actions, viewModel.uiState.value.actions)
+    }
+
+    @Test
+    fun `a chat that didn't load shows its scrim with Refresh first and no Use here`() = runTest(dispatcher) {
+        val viewModel = collecting()
+        val actions = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
+
+        repository.status.value = LeaseStatus.Parked(ParkReason.ChatNotLoaded, actions)
+
+        assertEquals(LeaseGuardUiState(scrim = ScrimState.ChatNotLoaded, actions = actions), viewModel.uiState.value)
     }
 
     @Test

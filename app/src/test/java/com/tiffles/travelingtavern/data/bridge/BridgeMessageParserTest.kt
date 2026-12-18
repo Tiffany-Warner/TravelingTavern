@@ -428,6 +428,14 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `reply save stuck`() {
+        assertEquals(BridgeMessage.ReplySaveStuck(true), parse("""{"v":1,"type":"replySaveStuck","stuck":true}"""))
+        assertEquals(BridgeMessage.ReplySaveStuck(false), parse("""{"v":1,"type":"replySaveStuck","stuck":false}"""))
+        assertNull(parse("""{"v":1,"type":"replySaveStuck"}"""))
+        assertNull(parse("""{"v":1,"type":"replySaveStuck","stuck":"yes"}"""))
+    }
+
+    @Test
     fun `message tapped with all fields, with defaults, and malformed`() {
         assertEquals(
             BridgeMessage.MessageTapped(

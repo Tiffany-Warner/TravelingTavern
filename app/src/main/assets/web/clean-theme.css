@@ -30,6 +30,7 @@
                               .mes_reasoning_actions; .mes_reasoning is the reasoning text
      #et-portal               EchoText extension's container (window, floating button, pop-ups);
                               a sibling of <body>, not inside it (verified on EchoText 1.2.6)
+     #stmb-memory-boundary-jump  Memory Books extension's jump button (verified on Memory Books 9.4.0)
    Added by bridge.js:
      --tt-*                   the app's theme colors (setTheme); body.tt-dark in dark theme
      body.tt-has-bg           SillyTavern has a chat background image
@@ -65,6 +66,12 @@ body.tt-clean #form_sheld {
    on <html> after <body>, hence `~`. The portal itself has an inline `display: block !important`,
    which a stylesheet can't override, so its children are hidden. */
 body.tt-clean ~ #et-portal > * {
+    display: none !important;
+}
+
+/* Memory Books' "Jump to first unprocessed message" button floats over the chat, and each press saves
+   its drag position in the extension's settings; hidden, it can't be pressed. */
+body.tt-clean #stmb-memory-boundary-jump {
     display: none !important;
 }
 
@@ -237,8 +244,10 @@ body.tt-clean #chat .mes_edit_buttons > :not(.mes_edit_done):not(.mes_edit_cance
     display: none !important;
 }
 
+/* SillyTavern dims these to 0.5 until hover, which a phone never has. */
 body.tt-clean #chat .mes_edit_done,
 body.tt-clean #chat .mes_edit_cancel {
+    opacity: 1;
     min-width: 48px;
     min-height: 48px;
     line-height: 48px;

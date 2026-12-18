@@ -25,14 +25,16 @@ class FullSillyTavernContentTest {
 
     private var backs = 0
     private var dismisses = 0
+    private var refreshes = 0
 
-    private fun show(showBanner: Boolean) {
+    private fun show(showBanner: Boolean, replySaveStuck: Boolean = false) {
         composeRule.setContent {
             TravelingTavernTheme {
                 FullSillyTavernContent(
-                    uiState = FullSillyTavernUiState(showBanner = showBanner),
+                    uiState = FullSillyTavernUiState(showBanner = showBanner, replySaveStuck = replySaveStuck),
                     onBack = { backs++ },
-                    onDismissBanner = { dismisses++ }
+                    onDismissBanner = { dismisses++ },
+                    onRefreshStuckPage = { refreshes++ }
                 )
             }
         }
@@ -57,9 +59,19 @@ class FullSillyTavernContentTest {
     }
 
     @Test
+    fun stuckBannerShowsAndRefreshCallsBack() {
+        show(showBanner = false, replySaveStuck = true)
+
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()
+        assertEquals(1, refreshes)
+    }
+
+    @Test
     fun laterVisitsShowNoBanner() {
         show(showBanner = false)
 
         composeRule.onNodeWithText(string(R.string.full_sillytavern_banner)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertDoesNotExist()
     }
 }

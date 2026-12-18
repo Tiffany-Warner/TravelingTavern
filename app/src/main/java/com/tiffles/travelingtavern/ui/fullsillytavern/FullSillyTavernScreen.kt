@@ -30,6 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.chat.ChatChromeHeight
+import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -49,20 +50,25 @@ fun FullSillyTavernScreen(
         uiState = uiState,
         onBack = onBack,
         onDismissBanner = viewModel::dismissBanner,
+        onRefreshStuckPage = viewModel::refreshStuckPage,
         modifier = modifier
     )
 }
 
-/** Stateless: an opaque top bar and the optional banner; everything below them is see-through. */
+/** Stateless: an opaque top bar and the optional banners; everything below them is see-through. */
 @Composable
 fun FullSillyTavernContent(
     uiState: FullSillyTavernUiState,
     onBack: () -> Unit,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRefreshStuckPage: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         FullSillyTavernTopBar(onBack = onBack)
+        if (uiState.replySaveStuck) {
+            ReplySaveStuckBanner(onRefresh = onRefreshStuckPage, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
         if (uiState.showBanner) {
             FullSillyTavernBanner(onDismiss = onDismissBanner, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
@@ -116,6 +122,14 @@ private fun FullSillyTavernBanner(onDismiss: () -> Unit, modifier: Modifier = Mo
 private fun FullSillyTavernFirstVisitPreview() {
     TravelingTavernTheme {
         FullSillyTavernContent(uiState = FullSillyTavernUiState(showBanner = true), onBack = {}, onDismissBanner = {})
+    }
+}
+
+@Preview(name = "Stuck saving a reply", showBackground = true)
+@Composable
+private fun FullSillyTavernStuckPreview() {
+    TravelingTavernTheme {
+        FullSillyTavernContent(uiState = FullSillyTavernUiState(replySaveStuck = true), onBack = {}, onDismissBanner = {})
     }
 }
 

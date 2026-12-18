@@ -171,6 +171,13 @@
         }),
         /** Swipe direction value for context.swipe.to. */
         swipeRight: 'right',
+        /**
+         * context.swipe.state() → SillyTavern's swipe state. Unless it's [swipeStateNone] (a swipe or
+         * a swipe-edit runs), sendTextareaMessage() returns without a word, before any await
+         * (script.js, verified in 1.19.1); so do swipes.
+         */
+        swipeState: 'state',
+        swipeStateNone: 'none',
 
         /** script.js export for Start new chat / Restart chat (not on getContext()). */
         scriptModulePath: '/script.js',
@@ -246,6 +253,16 @@
             editTextarea: '#curEditTextarea',
             /** Shown (inline display: flex) exactly while SillyTavern is generating. */
             stopButton: '#mes_stop',
+            /**
+             * Body attributes that hide Send (style.css `body:is([data-generating], [data-swiping]) #send_but`,
+             * verified in 1.19.1). `data-generating` comes and goes with Stop. `data-swiping` is set while a
+             * swipe waits for its generation, including the reply's chat save after Stop
+             * (onFinishStreaming → saveChatConditional, a fetch with no timeout), and removed with
+             * swipe state `none`. Either set while Stop is hidden: SillyTavern refuses Send, Regenerate
+             * and Continue silently, and only a reload ends it if the save never answers.
+             */
+            generatingAttr: 'data-generating',
+            swipingAttr: 'data-swiping',
             /** Buttons inside a message, clicked to run SillyTavern's own handlers. */
             buttons: Object.freeze({
                 edit: '.mes_edit',

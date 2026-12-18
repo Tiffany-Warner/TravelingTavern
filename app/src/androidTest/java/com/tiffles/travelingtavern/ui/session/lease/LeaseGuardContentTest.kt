@@ -228,6 +228,33 @@ class LeaseGuardContentTest {
     }
 
     @Test
+    fun chatNotLoadedShowsItsTextRefreshAndTurnOffProtection() {
+        val offered = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
+        show(LeaseGuardUiState(scrim = ScrimState.ChatNotLoaded, actions = offered))
+
+        text(R.string.lease_chat_not_loaded_title).assertIsDisplayed()
+        text(R.string.lease_chat_not_loaded_line).assertIsDisplayed()
+        text(R.string.lease_use_here).assertDoesNotExist()
+        text(R.string.lease_refresh).performClick()
+        text(R.string.lease_turn_off_protection).performClick()
+
+        assertEquals(offered, actions)
+    }
+
+    @Test
+    fun chatNotLoadedWarnsThatTheGreetingCanReplaceTheChat() {
+        val offered = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
+        show(LeaseGuardUiState(scrim = ScrimState.ChatNotLoaded, actions = offered, warning = LeaseAction.TurnOffProtection))
+
+        text(R.string.lease_warn_turn_off_title).assertIsDisplayed()
+        text(R.string.lease_warn_turn_off_chat_not_loaded_line).assertIsDisplayed()
+        text(R.string.lease_warn_turn_off_line).assertDoesNotExist()
+        text(R.string.lease_turn_off_protection).performClick()
+
+        assertEquals(1, confirms)
+    }
+
+    @Test
     fun eachButtonCallsItsAction() {
         show(LeaseGuardUiState(scrim = ScrimState.Unreadable, actions = UNREADABLE))
 

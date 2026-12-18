@@ -55,6 +55,13 @@ sealed interface ParkReason {
     data object UnknownFormat : ParkReason
     data object ReloadPending : ParkReason
 
+    /**
+     * The open chat didn't load, and the page held a chat save that would have replaced the whole
+     * chat with what's on screen (often just the greeting). Still holder in the lease file; only a
+     * reload loads the chat again.
+     */
+    data object ChatNotLoaded : ParkReason
+
     /** A reason (or state) this app version doesn't know; [value] is what the page sent. */
     data class Unknown(val value: String?) : ParkReason
 }

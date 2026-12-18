@@ -62,7 +62,7 @@ fun LeaseScrim(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (warning != null) {
-                    WarningStep(action = warning, onConfirm = onConfirmWarning, onCancel = onCancelWarning)
+                    WarningStep(state = state, action = warning, onConfirm = onConfirmWarning, onCancel = onCancelWarning)
                 } else {
                     ScrimBody(state, actions, onAction, onUpdateWebView, onContinueWithoutProtection)
                 }
@@ -123,8 +123,8 @@ private fun ActionButtons(actions: List<LeaseAction>, onAction: (LeaseAction) ->
 }
 
 @Composable
-private fun WarningStep(action: LeaseAction, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    val (title, line) = action.warningRes()
+private fun WarningStep(state: ScrimState, action: LeaseAction, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val (title, line) = action.warningRes(state)
     ScrimText(title = stringResource(title), line = stringResource(line))
     Column(
         modifier = Modifier.widthIn(max = BUTTON_COLUMN_MAX_WIDTH),
@@ -155,11 +155,16 @@ private fun LeaseAction.labelRes(): Int = when (this) {
     LeaseAction.ContinueWithoutProtection -> R.string.lease_continue_unprotected
 }
 
-/** The warning step's title and line (the desktop overlay's texts, worded for the phone). */
-private fun LeaseAction.warningRes(): Pair<Int, Int> = when (this) {
+/**
+ * The warning step's title and line (the desktop overlay's texts, worded for the phone). Turning
+ * protection off after a chat that didn't load says what's at stake there: the greeting saved over
+ * the whole chat.
+ */
+private fun LeaseAction.warningRes(state: ScrimState): Pair<Int, Int> = when (this) {
     LeaseAction.TakeOverAnyway -> R.string.lease_warn_take_over_title to R.string.lease_warn_take_over_line
     LeaseAction.ContinueWithoutProtection -> R.string.lease_warn_continue_title to R.string.lease_warn_turn_off_line
-    else -> R.string.lease_warn_turn_off_title to R.string.lease_warn_turn_off_line
+    else -> R.string.lease_warn_turn_off_title to
+        if (state == ScrimState.ChatNotLoaded) R.string.lease_warn_turn_off_chat_not_loaded_line else R.string.lease_warn_turn_off_line
 }
 
 private fun ScrimState.titleRes(): Int = when (this) {
@@ -172,6 +177,7 @@ private fun ScrimState.titleRes(): Int = when (this) {
     ScrimState.Error, ScrimState.UnknownState -> R.string.lease_error_title
     ScrimState.UpdateApp, ScrimState.UpdateWebView -> R.string.lease_update_title
     ScrimState.ReloadNeeded -> R.string.lease_reload_title
+    ScrimState.ChatNotLoaded -> R.string.lease_chat_not_loaded_title
     ScrimState.RestartNeeded -> R.string.lease_restart_title
 }
 
@@ -187,6 +193,7 @@ private fun ScrimState.lineRes(actions: List<LeaseAction>): Int = when (this) {
     ScrimState.UnknownState -> R.string.lease_unknown_line
     ScrimState.UpdateApp -> R.string.lease_update_app_line
     ScrimState.ReloadNeeded -> R.string.lease_reload_line
+    ScrimState.ChatNotLoaded -> R.string.lease_chat_not_loaded_line
     ScrimState.RestartNeeded -> R.string.lease_restart_line
     ScrimState.UpdateWebView -> R.string.lease_update_webview_line
 }

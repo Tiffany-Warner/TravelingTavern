@@ -53,7 +53,11 @@ interface LeaseRepository {
      */
     suspend fun takeOverAnyway()
 
-    /** Refresh: `__ttLease.refresh()`, or a plain page reload if the page declines or doesn't answer. */
+    /**
+     * Refresh: `__ttLease.refresh()`, or a plain page reload if the page declines or doesn't answer.
+     * SillyTavern's "Leave site?" is answered with leave until the next page load. Used by the lease
+     * scrim and by the banner for a reply stuck saving.
+     */
     suspend fun refresh()
 
     /** Turn off protection in this page (`__ttLease.turnOffProtection()`), after the warning. */
