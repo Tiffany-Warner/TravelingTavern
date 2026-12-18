@@ -255,6 +255,17 @@ class LeaseGuardContentTest {
     }
 
     @Test
+    fun unreadableShowsRefreshAsTheMainButtonAndNoUseHere() {
+        show(LeaseGuardUiState(scrim = ScrimState.Unreadable, actions = UNREADABLE))
+
+        text(R.string.lease_unreadable_title).assertIsDisplayed()
+        text(R.string.lease_use_here).assertDoesNotExist()
+        text(R.string.lease_refresh).assertIsDisplayed().performClick()
+
+        assertEquals(listOf(LeaseAction.Refresh), actions)
+    }
+
+    @Test
     fun eachButtonCallsItsAction() {
         show(LeaseGuardUiState(scrim = ScrimState.Unreadable, actions = UNREADABLE))
 
@@ -369,7 +380,8 @@ class LeaseGuardContentTest {
     private companion object {
         const val TAB = "Chats tab"
         const val FIELD = "field"
-        val UNREADABLE = listOf(LeaseAction.UseHere, LeaseAction.Refresh, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection)
+        /** What the unreadable scrim shows: Refresh first, no Use here (the ViewModel leaves it out). */
+        val UNREADABLE = listOf(LeaseAction.Refresh, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection)
         val DAMAGED = listOf(LeaseAction.TakeOverAnyway, LeaseAction.Refresh, LeaseAction.TurnOffProtection)
         val ERROR = listOf(LeaseAction.Refresh, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection)
     }
