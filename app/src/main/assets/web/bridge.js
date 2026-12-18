@@ -108,6 +108,15 @@
         return ctx[S.context.characters] || [];
     }
 
+    /** Index of the character whose avatar file is [id] in SillyTavern's list, or -1. */
+    function characterIndex(ctx, id) {
+        return characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
     /**
      * [path] as an absolute URL that changes when the card file does. The app's image cache
      * keys on the URL, and a new picture keeps the same file name. The server ignores it.
@@ -599,7 +608,7 @@
      */
     async function refreshOpenEditor(ctx, avatar) {
         try {
-            const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === avatar; });
+            const index = characterIndex(ctx, avatar);
             const open = context()[S.context.characterId];
             if (index < 0 || open === undefined || open === null || String(open) !== String(index)) return;
             const script = await scriptModule();
@@ -764,7 +773,7 @@
                     postResult(requestId, false, { error: 'failed' });
                     return;
                 }
-                const known = characterList(ctx).some(function (c) { return c && c[S.character.id] === characterId; });
+                const known = characterIndex(ctx, characterId) >= 0;
                 if (!known || lorebookNames(wi).indexOf(name) < 0) {
                     postResult(requestId, false, { error: 'notFound' });
                     return;
@@ -874,7 +883,7 @@
                     return;
                 }
                 const metadata = ctx[S.context.chatMetadata];
-                const had = Object.prototype.hasOwnProperty.call(metadata, W.chatMetadataKey);
+                const had = hasOwn(metadata, W.chatMetadataKey);
                 const previous = metadata[W.chatMetadataKey];
                 const watch = watchUpload(S.api.chatSaves[0], CHAT_SAVE_WATCH_MAX_MS);
                 if (!watch) throw new Error('No PerformanceObserver');
@@ -1124,7 +1133,7 @@
                 const ctx = context();
                 if (!ctx) return { notFound: true };
                 await syncPersonaSettings(ctx);
-                if (!Object.prototype.hasOwnProperty.call(personaNames(ctx), id)) return { notFound: true };
+                if (!hasOwn(personaNames(ctx), id)) return { notFound: true };
                 if (writes === true) lastPersonaWriteAt = Date.now();
                 return action(ctx);
             })
@@ -1303,7 +1312,8 @@
     }
 
     function findCharacter(ctx, id) {
-        return characterList(ctx).find(function (c) { return c[S.character.id] === id; });
+        const index = characterIndex(ctx, id);
+        return index < 0 ? undefined : characterList(ctx)[index];
     }
 
     /**
@@ -1479,7 +1489,7 @@
         }
         function isListed() {
             const ctx = context();
-            return !!ctx && characterList(ctx).some(function (c) { return c && c[S.character.id] === id; });
+            return !!ctx && characterIndex(ctx, id) >= 0;
         }
         if (typeof id !== 'string' || !id || !isListed()) {
             answer(false, 'notFound');
@@ -1707,6 +1717,11 @@
 
     function chatOf(ctx) {
         return ctx[S.context.chat] || [];
+    }
+
+    /** [message]'s `send_date` as the string the app keys a message on ('' when it has none). */
+    function sendDateOf(message) {
+        return String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]);
     }
 
     /** The open chat's file name (without `.jsonl`), or null. */
@@ -2109,7 +2124,7 @@
             latestActionNames(ctx, id, message).indexOf(action) < 0) return;
         post('latestActionTapped', {
             messageId: id,
-            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            sendDate: sendDateOf(message),
             action: action,
         });
     }
@@ -2179,7 +2194,7 @@
         const isHidden = !!message[S.message.isSystem];
         return {
             messageId: id,
-            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            sendDate: sendDateOf(message),
             name: String(message[S.message.name] || ''),
             isUser: isUser,
             isLatest: isLatest,
@@ -2283,7 +2298,7 @@
         if (!ctx) return { outcome: 'noContext', connected: false };
         if (isModelConnected(ctx)) return { outcome: 'alreadyConnected', connected: true };
         const api = ctx[M.mainApi];
-        const selector = Object.prototype.hasOwnProperty.call(M.connectButtons, api) ? M.connectButtons[api] : null;
+        const selector = hasOwn(M.connectButtons, api) ? M.connectButtons[api] : null;
         const button = selector ? document.querySelector(selector) : null;
         // Subscribed before the press: some sources (Custom) set their status inside the click handler.
         const connected = waitForModel(ctx);
@@ -2372,7 +2387,7 @@
     function selectById(ctx, id) {
         const serial = ++selectSerial;
         return new Promise(function (resolve, reject) {
-            const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
+            const index = characterIndex(ctx, id);
             if (index < 0) {
                 reject(new Error('Unknown character'));
                 return;
@@ -2830,12 +2845,12 @@
          */
         messageAction: function (requestId, messageId, sendDate, action, expectedId) {
             const ctx = context();
-            const run = Object.prototype.hasOwnProperty.call(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
+            const run = hasOwn(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
             const id = Number(messageId);
             const message = ctx ? chatOf(ctx)[id] : null;
             if (!run) {
                 postChatResult(requestId, false, 'failed');
-            } else if (!showsCharacter(expectedId) || !message || String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]) !== String(sendDate)) {
+            } else if (!showsCharacter(expectedId) || !message || sendDateOf(message) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
             } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating)) {
                 postChatResult(requestId, false, 'busy');
@@ -3010,12 +3025,12 @@
          */
         deleteChat: function (requestId, id, chatFile) {
             const ctx = context();
-            const index = ctx ? characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; }) : -1;
+            const index = ctx ? characterIndex(ctx, id) : -1;
             if (index < 0 || typeof chatFile !== 'string' || !chatFile) {
                 postChatResult(requestId, false, 'failed');
                 return;
             }
-            const isOpen = currentCharacterId(ctx) === id && currentChatFile(ctx) === chatFile;
+            const isOpen = isOpenChat(ctx, id, chatFile);
             if (isOpen && (generating || replySavePending())) {
                 postChatResult(requestId, false, 'busy');
                 return;
@@ -3068,10 +3083,6 @@
     function secretsApi() {
         if (!secretsModule) secretsModule = import(new URL(A.secretsModulePath, location.href).href);
         return secretsModule;
-    }
-
-    function hasOwn(object, key) {
-        return Object.prototype.hasOwnProperty.call(object, key);
     }
 
     /** A select's options as `{ id, name }`, names as SillyTavern shows them. */
