@@ -11,7 +11,7 @@ import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.bridge.mappers.toInput
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
-import com.tiffles.travelingtavern.data.webview.LoadWatchdog
+import com.tiffles.travelingtavern.data.webview.Watchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
@@ -211,6 +211,6 @@ class LorebookRepositoryImpl @Inject constructor(
          */
         val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
-        val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
+        val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT
     }
 }

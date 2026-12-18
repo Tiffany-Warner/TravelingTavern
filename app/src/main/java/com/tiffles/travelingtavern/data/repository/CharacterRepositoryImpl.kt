@@ -14,7 +14,7 @@ import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
-import com.tiffles.travelingtavern.data.webview.LoadWatchdog
+import com.tiffles.travelingtavern.data.webview.Watchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
@@ -396,7 +396,7 @@ class CharacterRepositoryImpl @Inject constructor(
         val OPEN_CHAT_TIMEOUT = 3.seconds
 
         /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */
-        val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
+        val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT
 
         /** `error` sources from `bridge.js` for opening a chat and for the recent-chats list. */
         private const val SOURCE_SELECT_CHARACTER = "selectCharacter"

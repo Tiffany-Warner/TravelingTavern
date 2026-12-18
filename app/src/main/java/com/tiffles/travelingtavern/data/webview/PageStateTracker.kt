@@ -75,7 +75,7 @@ class PageStateTracker {
         if (!failed) _state.value = PageState.Error(PageError.SignInRequired)
     }
 
-    /** The page loaded but SillyTavern never started in it ([StartWatchdog]). */
+    /** The page loaded but SillyTavern never started in it (the start [Watchdog] ran out). */
     fun onNotStarted() {
         if (_state.value == PageState.Ready) _state.value = PageState.Error(PageError.NotStarted)
     }

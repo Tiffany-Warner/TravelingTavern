@@ -51,8 +51,8 @@ class WebViewHolder @Inject constructor(
     // The WebView holds this wrapper, not an Activity, so no Activity can leak through it.
     private val contextWrapper = MutableContextWrapper(appContext)
     private val tracker = PageStateTracker()
-    private val watchdog = LoadWatchdog(scope)
-    private val readyWatchdog = StartWatchdog(scope)
+    private val watchdog = Watchdog(scope, Watchdog.LOAD_TIMEOUT)
+    private val readyWatchdog = Watchdog(scope, Watchdog.START_TIMEOUT)
     private val historyReset = HistoryReset()
 
     private val _canGoBack = MutableStateFlow(false)
@@ -93,7 +93,7 @@ class WebViewHolder @Inject constructor(
             readyWatchdog.cancel()
             startWatchdog()
         },
-        onServerAnswered = { watchdog.onServerAnswered() },
+        onServerAnswered = { watchdog.cancel() },
         onPageLoaded = { view, url ->
             bridge.injectScripts(view)
             serverBaseUrl?.let { if (isSameServer(url = url, baseUrl = it)) watchForStart() }
@@ -308,7 +308,7 @@ class WebViewHolder @Inject constructor(
     }
 
     /**
-     * SillyTavern starting late (after [StartWatchdog] ran out) clears its "didn't start" error. Its
+     * SillyTavern starting late (after [readyWatchdog] ran out) clears its "didn't start" error. Its
      * welcome popup stops this load's timer and says where to answer it; starting clears that too.
      */
     private fun observeSillyTavernStart() {
@@ -344,7 +344,7 @@ class WebViewHolder @Inject constructor(
 
     /** A page that loaded but never started SillyTavern says so instead of loading forever. */
     private fun watchForStart() {
-        readyWatchdog.onPageFinished {
+        readyWatchdog.start {
             val setupNeeded = bridge.setupNeeded.value
             // The popup is still open but the page state lost it (a second finish of the same page): show it again.
             if (setupNeeded) tracker.onSetupNeeded()
@@ -361,10 +361,10 @@ class WebViewHolder @Inject constructor(
      * changes: a page error already hides the lease scrim, and the next page start resets the lease.
      */
     private fun startWatchdog() {
-        watchdog.onLoadStarted {
+        watchdog.start {
             val giveUp = shouldGiveUp(pageState.value, reloadPending = reloadPending, progress = webView.progress)
             reloadPending = false
-            if (!giveUp) return@onLoadStarted
+            if (!giveUp) return@start
             Log.w(TAG, "Page load gave up: no answer from the server")
             webView.stopLoading()
             tracker.onLoadFailed(PageError.Unreachable)
