@@ -95,6 +95,11 @@
         return S.getContext();
     }
 
+    /** POSTs [body] as JSON to the SillyTavern endpoint [path] with SillyTavern's request headers. */
+    function postJson(ctx, path, body) {
+        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
+    }
+
     function eventName(ctx, key) {
         return ctx[S.context.eventTypes][key];
     }
@@ -187,12 +192,8 @@
     function sendRecentChats() {
         const ctx = context();
         if (!ctx) return;
-        fetch(S.api.recentChats, {
-            method: 'POST',
-            headers: ctx[S.context.getRequestHeaders](),
-            // One extra per character: the app drops untouched chats after the server's cut.
-            body: JSON.stringify({ max: S.api.recentChatsMax + characterList(ctx).length }),
-        })
+        // One extra per character: the app drops untouched chats after the server's cut.
+        postJson(ctx, S.api.recentChats, { max: S.api.recentChatsMax + characterList(ctx).length })
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
@@ -373,19 +374,11 @@
      * can't be read.
      */
     async function serverLorebookNames(ctx) {
-        const response = await fetch(S.api.settings, {
-            method: 'POST',
-            headers: ctx[S.context.getRequestHeaders](),
-            body: '{}',
-        });
+        const response = await postJson(ctx, S.api.settings, {});
         if (!response.ok) throw new Error('Lorebook list HTTP ' + response.status);
         const names = (await response.json())[S.api.settingsWorldNames];
         if (!Array.isArray(names)) throw new Error('No lorebook list in settings');
         return names;
-    }
-
-    function imageRequest(ctx, path, body) {
-        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
     }
 
     /**
@@ -395,7 +388,7 @@
     async function uploadPhoto(ctx, dataUrl) {
         const comma = typeof dataUrl === 'string' ? dataUrl.indexOf(',') : -1;
         if (comma < 0) throw new Error('Not a data URL');
-        const response = await imageRequest(ctx, S.api.imageUpload, {
+        const response = await postJson(ctx, S.api.imageUpload, {
             image: dataUrl.slice(comma + 1),
             format: S.api.imageFormat,
             filename: 'tt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
@@ -424,7 +417,7 @@
                 return wi[W.module.load](n).then(photoPathOf, function () { return path; });
             }));
             if (paths.indexOf(path) >= 0) return;
-            const response = await imageRequest(ctx, S.api.imageDelete, { path: path });
+            const response = await postJson(ctx, S.api.imageDelete, { path: path });
             if (!response.ok && response.status !== 404) postError('Photo delete HTTP ' + response.status);
         } catch (e) {
             postError('Photo delete failed: ' + e);
@@ -816,11 +809,7 @@
                     postResult(requestId, false, { error: 'failed' });
                     return;
                 }
-                const response = await fetch(S.api.characterMerge, {
-                    method: 'POST',
-                    headers: ctx[S.context.getRequestHeaders](),
-                    body: JSON.stringify(primaryUntieBody(ctx, characterId)),
-                });
+                const response = await postJson(ctx, S.api.characterMerge, primaryUntieBody(ctx, characterId));
                 if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
                 // The write landed: whatever happens next, the app gets the fresh list.
                 try {
@@ -1071,11 +1060,7 @@
         if (extensionReported) return;
         if (Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
         try {
-            const response = await fetch(S.api.settings, {
-                method: 'POST',
-                headers: ctx[S.context.getRequestHeaders](),
-                body: '{}',
-            });
+            const response = await postJson(ctx, S.api.settings, {});
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const body = await response.json();
             const saved = JSON.parse(body[S.api.settingsJson] || '{}')[S.api.settingsPowerUser];
@@ -2442,11 +2427,7 @@
         const body = {};
         body[F.avatar] = id;
         body[F.simple] = true;
-        const response = await fetch(S.characterChatsApi, {
-            method: 'POST',
-            headers: ctx[S.context.getRequestHeaders](),
-            body: JSON.stringify(body),
-        });
+        const response = await postJson(ctx, S.characterChatsApi, body);
         if (!response.ok) return false;
         const files = await response.json();
         return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
@@ -2761,7 +2742,7 @@
             postExtensionResult(requestId, false, 0, null);
             return;
         }
-        fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body || {}) })
+        postJson(ctx, path, body || {})
             .then(async function (response) {
                 if (!response.ok) {
                     postExtensionResult(requestId, false, response.status, null);
