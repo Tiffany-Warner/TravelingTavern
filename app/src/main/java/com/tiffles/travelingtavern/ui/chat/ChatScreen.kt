@@ -301,15 +301,7 @@ fun ChatContent(
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ChatTopBar(
-                character = character,
-                menuEnabled = ready?.menuEnabled == true,
-                onBack = actions.onBack,
-                onStartNewChat = actions.onStartNewChat,
-                onRestartChat = actions.onRestartChat,
-                onEditCharacter = actions.onEditCharacter,
-                onOpenLorebook = actions.onOpenLorebook
-            )
+            ChatTopBar(character = character, menuEnabled = ready?.menuEnabled == true, actions = actions)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
@@ -492,32 +484,17 @@ private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(
-    character: CharacterSummary?,
-    menuEnabled: Boolean,
-    onBack: () -> Unit,
-    onStartNewChat: () -> Unit,
-    onRestartChat: () -> Unit,
-    onEditCharacter: () -> Unit,
-    onOpenLorebook: () -> Unit
-) {
+private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actions: ChatActions) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = actions.onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
             }
         },
         title = { if (character != null) ChatTitle(character) },
         actions = {
-            ChatMenu(
-                enabled = menuEnabled,
-                editEnabled = character != null,
-                onStartNewChat = onStartNewChat,
-                onRestartChat = onRestartChat,
-                onEditCharacter = onEditCharacter,
-                onOpenLorebook = onOpenLorebook
-            )
+            ChatMenu(enabled = menuEnabled, editEnabled = character != null, actions = actions)
         }
     )
 }
@@ -541,52 +518,31 @@ private fun ChatTitle(character: CharacterSummary) {
  * the whole chat file.
  */
 @Composable
-private fun ChatMenu(
-    enabled: Boolean,
-    editEnabled: Boolean,
-    onStartNewChat: () -> Unit,
-    onRestartChat: () -> Unit,
-    onEditCharacter: () -> Unit,
-    onOpenLorebook: () -> Unit
-) {
+private fun ChatMenu(enabled: Boolean, editEnabled: Boolean, actions: ChatActions) {
     var expanded by remember { mutableStateOf(false) }
+
+    /** One item: closes the menu, then calls [onClick]. */
+    @Composable
+    fun ChatMenuItem(label: String, enabled: Boolean, onClick: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(label) },
+            enabled = enabled,
+            onClick = {
+                expanded = false
+                onClick()
+            }
+        )
+    }
+
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_start_new)) },
-                enabled = enabled,
-                onClick = {
-                    expanded = false
-                    onStartNewChat()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_restart)) },
-                enabled = enabled,
-                onClick = {
-                    expanded = false
-                    onRestartChat()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.edit_character_menu)) },
-                enabled = editEnabled,
-                onClick = {
-                    expanded = false
-                    onEditCharacter()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_lorebook_menu)) },
-                enabled = enabled,
-                onClick = {
-                    expanded = false
-                    onOpenLorebook()
-                }
-            )
+            ChatMenuItem(stringResource(R.string.chat_start_new), enabled = enabled, onClick = actions.onStartNewChat)
+            ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
+            ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
+            ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
         }
     }
 }
