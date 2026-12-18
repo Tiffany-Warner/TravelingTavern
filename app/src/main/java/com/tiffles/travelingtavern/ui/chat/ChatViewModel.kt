@@ -498,20 +498,14 @@ class ChatViewModel @Inject constructor(
         if (generating.value) return
         replyStart = ReplyStart.Regenerate
         viewModelScope.launch {
-            when (chat.regenerateReply(characterId)) {
-                is ChatActionResult.Done -> {
-                    if (restoredText != null && input == restoredText) input = ""
-                    restoredText = null
-                }
-                ChatActionResult.Stale -> {
-                    replyStart = null
-                    _events.trySend(ChatEvent.MessageChanged)
-                    chat.reloadChat()
-                }
-                ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
-                ChatActionResult.Busy -> _events.trySend(ChatEvent.ReplyBusy)
-                ChatActionResult.Failed, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
+            val result = chat.regenerateReply(characterId)
+            if (result is ChatActionResult.Done) {
+                if (restoredText != null && input == restoredText) input = ""
+                restoredText = null
+                return@launch
             }
+            if (result == ChatActionResult.Stale) replyStart = null
+            onActionResult(result, MessageAction.Regenerate)
         }
     }
 
