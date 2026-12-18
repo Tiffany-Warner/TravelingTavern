@@ -48,7 +48,7 @@
 - If `WEB_MESSAGE_LISTENER` unsupported, show error state
 - Messages: JSON with `v` and `type`, parsed (Kotlin Serialization) into sealed `BridgeMessage`. Unknown types: log and ignore, never crash
 - Kotlin→JS only via `BridgeClient` (wraps `evaluateJavascript`); no JS strings in ViewModels
-- ST/extension selectors and globals only in `assets/web/st-selectors.js`
+- ST/extension selectors and globals that JS reads only in `assets/web/st-selectors.js`; `clean-theme.css` lists its own selectors in its header. SillyTavern argument and option names in new `bridge.js` code also go in `st-selectors.js`; existing spelled-out ones move when that code is next touched
 
 ## Navigation
 - Navigation Compose; routes as `const val` strings in `ui/navigation/Routes.kt`

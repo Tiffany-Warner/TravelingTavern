@@ -1,5 +1,5 @@
-// Every SillyTavern / EchoText DOM selector and global name lives here, and
-// nowhere else, so a SillyTavern update is a one-file fix.
+// Every SillyTavern / EchoText DOM selector and global name that JS reads lives here, so a
+// SillyTavern update is a one-file fix for JS. clean-theme.css lists its own selectors in its header.
 // Verified against SillyTavern 1.19.0.
 (function () {
     'use strict';
@@ -802,31 +802,6 @@
         /** Body class that turns on clean-theme.css. */
         cleanClass: 'tt-clean',
 
-        // DOM ids used by clean-theme.css (CSS can't import names from here, so they are
-        // listed for reference; keep both files in sync):
-        //   #top-bar, #top-settings-holder        top toolbar
-        //   #left-nav-panel                       drawer: AI response configuration
-        //   #rm_api_block                         drawer: API connections
-        //   #AdvancedFormatting                   drawer: advanced formatting
-        //   #WorldInfo                            drawer: World Info
-        //   #user-settings-block                  drawer: user settings
-        //   #Backgrounds                          drawer: backgrounds
-        //   #rm_extensions_block                  drawer: extensions
-        //   #PersonaManagement                    drawer: persona management
-        //   #right-nav-panel                      drawer: character management
-        //   #extensionTopBar                      TopInfoBar extension's chat bar
-        //   #chat .drawer-opener                  in-chat shortcut buttons that open a drawer
-        //   #sheld, #chat, .mes_text              chat column, message list, message text
-        //   #form_sheld                           SillyTavern's input area (hidden: the app's bar replaces it)
-        //   #et-portal (sibling of <body>)        EchoText's window, floating button and pop-ups
-        //   .mes, .last_mes, .mes_block, .ch_name, .name_text, .timestamp, .mesIDDisplay,
-        //   .mes_timer, .tokenCounterDisplay, .mes_buttons, .mesAvatarWrapper, .mes_text
-        //                                         message markup restyled as cards
-        //   .mes_reasoning_summary, .mes_reasoning_header, .mes_reasoning_arrow, .mes_reasoning_actions,
-        //   .mes_reasoning                        reasoning bar (kept, can't open), its arrow, actions, text
-        //   .swipe_right, .swipe_left, .swipes-counter   swipe arrows and counter (.swipeRightBlock wraps the right arrow and counter)
-        //   .mes_edit_buttons, .mes_edit_done, .mes_edit_cancel   inline editor buttons
-        //   .mes[is_user="true"], .mes[is_system="true"]   user / hidden messages
-        //   #bg1                                  SillyTavern's chat background (inline background-image)
+        // The selectors clean-theme.css uses are listed in that stylesheet's header.
     });
 })();
