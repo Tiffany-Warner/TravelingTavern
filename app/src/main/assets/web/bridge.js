@@ -1770,6 +1770,7 @@
     }
 
     function onStopButtonChanged() {
+        onBusyFlagsChanged();
         const running = isStopShown();
         if (running === generating) return;
         generating = running;
@@ -1781,6 +1782,59 @@
         }
         post('generationState', { running: running });
         refreshChatDecorations();
+    }
+
+    // -- Busy and stuck: SillyTavern refuses Send, Regenerate and Continue without a word while it
+    //    generates, swipes, or a swipe waits for its reply's save (st-selectors.js, chatScreen).
+
+    /**
+     * How long Send may stay hidden with Stop hidden too (a reply's save after Stop) before the app
+     * offers Refresh. Above a big chat's save on a slow mobile link (10–25 s, REPLY_SAVE_WAIT_MS).
+     */
+    const STUCK_AFTER_MS = 30000;
+    /** The one timer for the current occurrence, or null. */
+    let stuckTimer = null;
+    /** True once `replySaveStuck` true was posted, until it's posted false. */
+    let stuck = false;
+
+    /** SillyTavern's body flags that hide Send are set. */
+    function sendHiddenByFlags() {
+        const body = document.body;
+        return !!body && (body.hasAttribute(C.generatingAttr) || body.hasAttribute(C.swipingAttr));
+    }
+
+    /**
+     * True when SillyTavern would ignore a send, regenerate or continue now: Stop shown, its
+     * generating / swiping flags set, or a swipe or swipe-edit running.
+     */
+    function isSillyTavernBusy(ctx) {
+        if (generating || isStopShown() || sendHiddenByFlags()) return true;
+        const swipe = ctx ? ctx[S.context.swipe] : null;
+        const state = swipe && typeof swipe[S.swipeState] === 'function' ? swipe[S.swipeState]() : S.swipeStateNone;
+        return state !== S.swipeStateNone;
+    }
+
+    /**
+     * Send hidden by the flags while Stop is hidden: one timer per occurrence; still so when it
+     * fires, `replySaveStuck` true. Posted false once the flags go or Stop shows again.
+     */
+    function onBusyFlagsChanged() {
+        if (!sendHiddenByFlags() || isStopShown()) {
+            if (stuckTimer !== null) clearTimeout(stuckTimer);
+            stuckTimer = null;
+            if (stuck) {
+                stuck = false;
+                post('replySaveStuck', { stuck: false });
+            }
+            return;
+        }
+        if (stuck || stuckTimer !== null) return;
+        stuckTimer = setTimeout(function () {
+            stuckTimer = null;
+            if (!sendHiddenByFlags() || isStopShown()) return;
+            stuck = true;
+            post('replySaveStuck', { stuck: true });
+        }, STUCK_AFTER_MS);
     }
 
     /** Arms the save watch for the reply that just ended; its first chat save ends [replySavePending]. */
@@ -2667,6 +2721,8 @@
         });
         const stop = document.querySelector(C.stopButton);
         if (stop) new MutationObserver(onStopButtonChanged).observe(stop, { attributes: true, attributeFilter: ['style'] });
+        new MutationObserver(onBusyFlagsChanged)
+            .observe(document.body, { attributes: true, attributeFilter: [C.generatingAttr, C.swipingAttr] });
         const chatElement = document.querySelector(S.dom.chat);
         if (chatElement) {
             new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
@@ -2681,6 +2737,7 @@
         updateBackgroundGeometry();
         rememberOpenChat(ctx);
         generating = isStopShown();
+        onBusyFlagsChanged();
         // Loaded now, so the end of the first reply can already read its save state.
         scriptModule().catch(function (e) { postError('script.js not loaded: ' + e); });
         refreshChatDecorations();
@@ -2769,7 +2826,7 @@
             const last = messages[messages.length - 1];
             if (!showsCharacter(expectedId) || !last || !last[S.message.isUser]) {
                 postChatResult(requestId, false, 'stale');
-            } else if (generating) {
+            } else if (isSillyTavernBusy(ctx)) {
                 postChatResult(requestId, false, 'busy');
             } else if (!isModelConnected(ctx)) {
                 postChatResult(requestId, false, NOT_CONNECTED);
@@ -2787,7 +2844,8 @@
         /**
          * Runs [action] on message [messageId] if it still has [sendDate] and the page shows
          * character [expectedId] (else `stale`), and answers with a `chatResult` tagged [requestId].
-         * Only copy runs during a generation.
+         * Only copy runs during a generation; regenerate and continue answer `busy` whenever
+         * SillyTavern would ignore them (isSillyTavernBusy).
          */
         messageAction: function (requestId, messageId, sendDate, action, expectedId) {
             const ctx = context();
@@ -2798,7 +2856,7 @@
                 postChatResult(requestId, false, 'failed');
             } else if (!showsCharacter(expectedId) || !message || String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
-            } else if (generating && action !== 'copy') {
+            } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating)) {
                 postChatResult(requestId, false, 'busy');
             } else if (GENERATING_ACTIONS.indexOf(action) >= 0 && !isModelConnected(ctx)) {
                 postChatResult(requestId, false, NOT_CONNECTED);
@@ -2817,7 +2875,8 @@
         /**
          * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
          * answers `chatResult` tagged [requestId]: ok once sent, `stale` (nothing sent) when the page
-         * doesn't show character [expectedId], `notConnected` (before touching the textarea) when no
+         * doesn't show character [expectedId], `busy` (before touching the textarea) while SillyTavern
+         * would ignore the click (isSillyTavernBusy), `notConnected` (before touching the textarea) when no
          * model is connected, `failed` without the textarea. A `/command` skips the connection check,
          * as in SillyTavern, which runs commands before checking.
          */
@@ -2826,6 +2885,9 @@
             const input = document.querySelector(S.dom.sendTextarea);
             if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
+            } else if (isSillyTavernBusy(context())) {
+                // SillyTavern would ignore the click and leave the text in its hidden field.
+                postChatResult(requestId, false, 'busy');
             } else if (!message.trim().startsWith('/') && !isModelConnected(context())) {
                 postChatResult(requestId, false, NOT_CONNECTED);
             } else if (!input) {

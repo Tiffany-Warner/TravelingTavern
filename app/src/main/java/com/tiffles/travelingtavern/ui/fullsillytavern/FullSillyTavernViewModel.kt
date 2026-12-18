@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.fullsillytavern
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,8 +14,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** [showBanner]: the first-visit banner ("Changes here save to your SillyTavern…"). */
-data class FullSillyTavernUiState(val showBanner: Boolean = false)
+/**
+ * [showBanner]: the first-visit banner ("Changes here save to your SillyTavern…").
+ * [replySaveStuck]: SillyTavern is stuck saving the last reply; the banner with Refresh shows.
+ */
+data class FullSillyTavernUiState(val showBanner: Boolean = false, val replySaveStuck: Boolean = false)
 
 /**
  * Full SillyTavern. Clean mode isn't switched here: the app shell turns it off while full SillyTavern is
@@ -22,7 +27,9 @@ data class FullSillyTavernUiState(val showBanner: Boolean = false)
  */
 @HiltViewModel
 class FullSillyTavernViewModel @Inject constructor(
-    private val bannerFlag: FullSillyTavernBannerFlag
+    private val bannerFlag: FullSillyTavernBannerFlag,
+    chat: ChatSessionRepository,
+    private val lease: LeaseRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FullSillyTavernUiState())
@@ -36,6 +43,14 @@ class FullSillyTavernViewModel @Inject constructor(
                 bannerFlag.markSeen()
             }
         }
+        viewModelScope.launch {
+            chat.replySaveStuck.collect { stuck -> _uiState.update { it.copy(replySaveStuck = stuck) } }
+        }
+    }
+
+    /** The stuck banner's Refresh: the same reload as the lease's Refresh, only from the user's tap. */
+    fun refreshStuckPage() {
+        viewModelScope.launch { lease.refresh() }
     }
 
     fun dismissBanner() = _uiState.update { it.copy(showBanner = false) }

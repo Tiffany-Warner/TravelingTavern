@@ -107,7 +107,8 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
 
     /**
      * The user confirmed a scrim action that reloads a parked page (Refresh, Take over anyway, Turn
-     * off protection): its stale edits may be discarded, so [isTakeoverReload] until the next page load.
+     * off protection), or Refresh on the banner for a reply stuck saving: its stale edits or stuck save
+     * may be discarded, so [isTakeoverReload] until the next page load.
      */
     fun onParkedReloadRequested() {
         appReloadRequested = true

@@ -49,6 +49,13 @@ sealed interface BridgeMessage {
     @Serializable
     data class GenerationState(val running: Boolean) : BridgeMessage
 
+    /**
+     * SillyTavern has hidden Send and Stop for longer than the bridge's bound ([stuck] true): a reply's
+     * chat save after Stop that never answers. False once it ends by itself.
+     */
+    @Serializable
+    data class ReplySaveStuck(val stuck: Boolean) : BridgeMessage
+
     /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. */
     @Serializable
     data class MessageTapped(

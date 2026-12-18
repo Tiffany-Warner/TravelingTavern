@@ -46,6 +46,7 @@ object BridgeMessageParser {
             "characterCard" -> decode(obj, BridgeMessage.CharacterCard.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())
+            "replySaveStuck" -> decode(obj, BridgeMessage.ReplySaveStuck.serializer())
             "messageTapped" -> decode(obj, BridgeMessage.MessageTapped.serializer())
             "latestActionTapped" -> decode(obj, BridgeMessage.LatestActionTapped.serializer())
                 ?.takeIf { it.action in BridgeMessage.LatestActionTapped.ACTIONS }

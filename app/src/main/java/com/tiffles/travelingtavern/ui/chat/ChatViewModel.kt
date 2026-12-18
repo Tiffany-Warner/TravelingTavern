@@ -59,7 +59,9 @@ sealed interface ChatUiState {
         /** The persona the user is chatting as, for the input bar's chip; null until known. */
         val persona: Persona? = null,
         /** "Not connected to a model" after a takeover; null when not shown. */
-        val modelBanner: ModelBanner? = null
+        val modelBanner: ModelBanner? = null,
+        /** SillyTavern is stuck saving the last reply: the banner with Refresh shows. */
+        val replySaveStuck: Boolean = false
     ) : ChatUiState {
         /** Send needs text in the message field and no reply generating. */
         fun canSend(input: String): Boolean = input.isNotBlank() && !generating
@@ -105,6 +107,12 @@ sealed interface ChatEvent {
     data class CopyText(val text: String) : ChatEvent
     data object MessageChanged : ChatEvent
     data object ActionFailed : ChatEvent
+
+    /** Send found SillyTavern still finishing the last reply: nothing was sent, the text is back. */
+    data object SendBusy : ChatEvent
+
+    /** Regenerate or Continue found SillyTavern still finishing the last reply: nothing ran. */
+    data object ReplyBusy : ChatEvent
 
     /** Send, Write for me, Regenerate or Continue found no model connected in SillyTavern: nothing ran. */
     data object NotConnected : ChatEvent
@@ -255,8 +263,12 @@ class ChatViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<ChatUiState> =
-        combine(chatState, activePersona, lease.modelBanner) { state, persona, banner ->
-            if (state is ChatUiState.Ready) state.copy(persona = persona, modelBanner = banner) else state
+        combine(chatState, activePersona, lease.modelBanner, chat.replySaveStuck) { state, persona, banner, stuck ->
+            if (state is ChatUiState.Ready) {
+                state.copy(persona = persona, modelBanner = banner, replySaveStuck = stuck)
+            } else {
+                state
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ChatUiState.Loading())
 
     init {
@@ -402,6 +414,14 @@ class ChatViewModel @Inject constructor(
 
     // -- Input bar
 
+    /**
+     * The stuck banner's Refresh: reloads the page (the lease's Refresh, a plain reload for a page
+     * that holds the lease), only from the user's tap.
+     */
+    fun onRefreshStuckPage() {
+        viewModelScope.launch { lease.refresh() }
+    }
+
     fun onInputChange(text: String) {
         input = text
     }
@@ -418,14 +438,15 @@ class ChatViewModel @Inject constructor(
             // Done, or sent with no answer in time (the message may be in the chat): the field
             // stays empty and nothing new shows.
             if (result is ChatActionResult.Done || result == ChatActionResult.TimedOut) return@launch
-            // Not connected, the page on another character, or refused by the session lease:
-            // nothing was sent, so the text comes back (only into an empty field). Never sent again
+            // Not connected, the page on another character, SillyTavern still finishing the last
+            // reply, or refused by the session lease: nothing was sent, so the text comes back (only into an empty field). Never sent again
             // by the app.
             replyStart = null
             if (input.isEmpty()) input = text
             when (result) {
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
+                ChatActionResult.Busy -> _events.trySend(ChatEvent.SendBusy)
                 else -> Unit
             }
         }
@@ -488,8 +509,8 @@ class ChatViewModel @Inject constructor(
                     chat.reloadChat()
                 }
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
-                ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
-                    _events.trySend(ChatEvent.ActionFailed)
+                ChatActionResult.Busy -> _events.trySend(ChatEvent.ReplyBusy)
+                ChatActionResult.Failed, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
             }
         }
     }
@@ -532,7 +553,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun runAction(message: TappedMessage, action: MessageAction) {
-        viewModelScope.launch { onActionResult(chat.runAction(message.messageId, message.sendDate, action, characterId)) }
+        viewModelScope.launch { onActionResult(chat.runAction(message.messageId, message.sendDate, action, characterId), action) }
     }
 
     /**
@@ -548,7 +569,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val result = chat.runAction(tap.messageId, tap.sendDate, tap.action, characterId)
-                onActionResult(result)
+                onActionResult(result, tap.action)
                 if (result is ChatActionResult.Done) {
                     withTimeoutOrNull(GENERATION_START_WAIT) { generating.first { it } }
                 }
@@ -558,7 +579,8 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private suspend fun onActionResult(result: ChatActionResult) {
+    /** Busy from Regenerate or Continue means SillyTavern is still finishing the last reply. */
+    private suspend fun onActionResult(result: ChatActionResult, action: MessageAction) {
         when (result) {
             is ChatActionResult.Done -> result.text?.let { _events.trySend(ChatEvent.CopyText(it)) }
             ChatActionResult.Stale -> {
@@ -566,8 +588,8 @@ class ChatViewModel @Inject constructor(
                 chat.reloadChat()
             }
             ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
-            ChatActionResult.Busy, ChatActionResult.Failed, ChatActionResult.TimedOut ->
-                _events.trySend(ChatEvent.ActionFailed)
+            ChatActionResult.Busy -> _events.trySend(if (action in REPLY_ACTIONS) ChatEvent.ReplyBusy else ChatEvent.ActionFailed)
+            ChatActionResult.Failed, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
         }
     }
 
@@ -607,6 +629,7 @@ class ChatViewModel @Inject constructor(
     internal companion object {
         private val STOP_TIMEOUT = 5.seconds
         val GENERATION_START_WAIT = 3.seconds
+        private val REPLY_ACTIONS = setOf(MessageAction.Regenerate, MessageAction.Continue)
         const val KEY_FOLLOWED_CHAT_FILE = "followedChatFile"
     }
 }

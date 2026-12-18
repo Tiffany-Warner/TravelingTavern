@@ -16,6 +16,12 @@ interface ChatSessionRepository {
     /** True while SillyTavern is generating (a reply or impersonate). */
     val generating: Flow<Boolean>
 
+    /**
+     * True while SillyTavern is stuck saving the last reply: Send and Stop hidden for longer than the
+     * bridge's bound. Only a page reload ends it if the save never answers.
+     */
+    val replySaveStuck: Flow<Boolean>
+
     /** Messages the user tapped in the page. */
     val messageTaps: Flow<TappedMessage>
 

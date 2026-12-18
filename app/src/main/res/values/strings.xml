@@ -71,6 +71,8 @@
     <string name="banner_auth_failed">Login failed</string>
     <string name="banner_sign_in">SillyTavern is asking you to sign in</string>
     <string name="banner_not_started">SillyTavern didn\'t start</string>
+    <string name="banner_reply_save_stuck">SillyTavern is stuck saving the last reply.</string>
+    <string name="banner_reply_save_stuck_detail">Refresh reloads the chat from your server. The stopped reply may be lost.</string>
     <string name="setup_needed">Finish setting up SillyTavern. It\'s asking for your name in full SillyTavern.</string>
 
     <string name="time_just_now">now</string>
@@ -148,6 +150,8 @@
     <string name="chat_sent_by">Sent by %1$s</string>
     <string name="chat_message_changed">This message has changed. Try again.</string>
     <string name="chat_action_failed">That didn\'t work. Try again.</string>
+    <string name="chat_send_busy">SillyTavern is still finishing the last reply. Your message wasn\'t sent.</string>
+    <string name="chat_reply_busy">SillyTavern is still finishing the last reply.</string>
     <string name="chat_action_regenerate">Regenerate</string>
     <string name="chat_action_continue">Continue</string>
     <string name="chat_action_copy">Copy</string>

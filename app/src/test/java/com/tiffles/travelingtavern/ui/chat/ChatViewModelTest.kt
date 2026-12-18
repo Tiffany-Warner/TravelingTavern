@@ -715,6 +715,35 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a send while SillyTavern is still finishing a reply keeps the text and says so`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.Busy
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.SendBusy), events)
+        assertEquals(1, chat.sendCalls)
+        assertTrue(chat.sent.isEmpty())
+    }
+
+    @Test
+    fun `a busy send never puts the text over new typing`() = runTest {
+        openReadyChat()
+        chat.sendResult = ChatActionResult.Busy
+        chat.sendSuspends = true
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        viewModel.onInputChange("Something else")
+        chat.releaseSend()
+
+        assertEquals("Something else", viewModel.input)
+    }
+
+    @Test
     fun `a not-connected send never puts the text over new typing`() = runTest {
         openReadyChat()
         chat.sendResult = ChatActionResult.NotConnected
@@ -768,6 +797,31 @@ class ChatViewModelTest {
         assertEquals(listOf(MessageAction.Regenerate, MessageAction.Continue), chat.actions.map { it.third })
         assertEquals(listOf<ChatEvent>(ChatEvent.NotConnected, ChatEvent.NotConnected), events)
         assertEquals(0, chat.reloadCalls)
+    }
+
+    @Test
+    fun `Regenerate and Continue while SillyTavern is still finishing the last reply say so`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.actionResult = ChatActionResult.Busy
+
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Continue))
+
+        assertEquals(listOf(MessageAction.Regenerate, MessageAction.Continue), chat.actions.map { it.third })
+        assertEquals(listOf<ChatEvent>(ChatEvent.ReplyBusy, ChatEvent.ReplyBusy), events)
+    }
+
+    @Test
+    fun `another message action answered busy still says it didn't work`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.actionResult = ChatActionResult.Busy
+
+        chat.messageTaps.tryEmit(tappedMessage())
+        viewModel.onMessageAction(MessageAction.Hide)
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
     }
 
     @Test
@@ -908,6 +962,29 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `the stuck banner shows in a ready chat and follows the repository`() = runTest {
+        openReadyChat()
+        assertFalse(ready().replySaveStuck)
+
+        chat.replySaveStuck.value = true
+        assertTrue(ready().replySaveStuck)
+
+        chat.replySaveStuck.value = false
+        assertFalse(ready().replySaveStuck)
+    }
+
+    @Test
+    fun `the stuck banner's Refresh reloads the page only when tapped`() = runTest {
+        openReadyChat()
+        chat.replySaveStuck.value = true
+        assertTrue(lease.leaseCalls.isEmpty())
+
+        viewModel.onRefreshStuckPage()
+
+        assertEquals(listOf("refresh"), lease.leaseCalls)
+    }
+
+    @Test
     fun `connect asks the repository`() = runTest {
         openReadyChat()
 
@@ -1042,7 +1119,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `Regenerate refused or busy says it didn't work and keeps the text`() = runTest {
+    fun `Regenerate refused says it didn't work and keeps the text`() = runTest {
         openReadyChat()
         val events = collectEvents()
         sendThatCouldNotStart()
@@ -1051,6 +1128,19 @@ class ChatViewModelTest {
         viewModel.onRegenerateReply()
 
         assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
+        assertEquals("Good morning!", viewModel.input)
+    }
+
+    @Test
+    fun `Regenerate while SillyTavern is still finishing the last reply says so and keeps the text`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        sendThatCouldNotStart()
+        chat.regenerateReplyResult = ChatActionResult.Busy
+
+        viewModel.onRegenerateReply()
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ReplyBusy), events)
         assertEquals("Good morning!", viewModel.input)
     }
 

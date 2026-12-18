@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.ui.fullsillytavern
 
 import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
+import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -9,12 +11,13 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The first-visit banner on full SillyTavern. */
+/** The first-visit banner and the stuck-saving banner on full SillyTavern. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FullSillyTavernViewModelTest {
 
@@ -26,6 +29,11 @@ class FullSillyTavernViewModelTest {
             state.value = true
         }
     }
+
+    private val chat = FakeChatSessionRepository()
+    private val lease = FakeLeaseRepository()
+
+    private fun createViewModel(flag: FullSillyTavernBannerFlag) = FullSillyTavernViewModel(flag, chat, lease)
 
     @Before
     fun setUp() {
@@ -41,7 +49,7 @@ class FullSillyTavernViewModelTest {
     fun `the first visit shows the banner and remembers it was seen`() {
         val flag = FakeBannerFlag(seen = false)
 
-        val viewModel = FullSillyTavernViewModel(flag)
+        val viewModel = createViewModel(flag)
 
         assertTrue(viewModel.uiState.value.showBanner)
         assertTrue(flag.state.value)
@@ -50,7 +58,7 @@ class FullSillyTavernViewModelTest {
     @Test
     fun `the banner stays for the whole first visit even though it's marked seen`() {
         val flag = FakeBannerFlag(seen = false)
-        val viewModel = FullSillyTavernViewModel(flag)
+        val viewModel = createViewModel(flag)
 
         flag.state.value = true
 
@@ -59,17 +67,40 @@ class FullSillyTavernViewModelTest {
 
     @Test
     fun `later visits show no banner`() {
-        val viewModel = FullSillyTavernViewModel(FakeBannerFlag(seen = true))
+        val viewModel = createViewModel(FakeBannerFlag(seen = true))
 
         assertFalse(viewModel.uiState.value.showBanner)
     }
 
     @Test
     fun `dismissing hides the banner`() {
-        val viewModel = FullSillyTavernViewModel(FakeBannerFlag(seen = false))
+        val viewModel = createViewModel(FakeBannerFlag(seen = false))
 
         viewModel.dismissBanner()
 
         assertFalse(viewModel.uiState.value.showBanner)
+    }
+
+    @Test
+    fun `the stuck banner follows the repository`() {
+        val viewModel = createViewModel(FakeBannerFlag(seen = true))
+        assertFalse(viewModel.uiState.value.replySaveStuck)
+
+        chat.replySaveStuck.value = true
+        assertTrue(viewModel.uiState.value.replySaveStuck)
+
+        chat.replySaveStuck.value = false
+        assertFalse(viewModel.uiState.value.replySaveStuck)
+    }
+
+    @Test
+    fun `the stuck banner's Refresh reloads the page only when tapped`() {
+        val viewModel = createViewModel(FakeBannerFlag(seen = true))
+        chat.replySaveStuck.value = true
+        assertTrue(lease.leaseCalls.isEmpty())
+
+        viewModel.refreshStuckPage()
+
+        assertEquals(listOf("refresh"), lease.leaseCalls)
     }
 }
