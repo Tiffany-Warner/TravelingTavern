@@ -25,11 +25,8 @@ import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -58,7 +55,6 @@ class WebViewHolder @Inject constructor(
     private val readyWatchdog = StartWatchdog(scope)
     private val historyReset = HistoryReset()
 
-    private val _pageFinished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _canGoBack = MutableStateFlow(false)
 
     private var serverBaseUrl: String? = null
@@ -107,16 +103,12 @@ class WebViewHolder @Inject constructor(
             }
             updateCanGoBack(view)
             logHistory(view)
-            _pageFinished.tryEmit(Unit)
         },
         onHistoryChanged = ::updateCanGoBack,
         onRendererGone = ::onRendererGone
     )
 
     val pageState: StateFlow<PageState> = tracker.state
-
-    /** Fires each time the main page finishes loading, after the bridge scripts are injected. */
-    val pageFinished: SharedFlow<Unit> = _pageFinished.asSharedFlow()
 
     val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
