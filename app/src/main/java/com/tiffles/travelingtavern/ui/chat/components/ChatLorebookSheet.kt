@@ -9,19 +9,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +40,12 @@ import com.tiffles.travelingtavern.ui.chat.ChatLorebookNote
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookOption
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookUiState
 import com.tiffles.travelingtavern.ui.components.LorebookRow
+import com.tiffles.travelingtavern.ui.components.SheetErrorLine
+import com.tiffles.travelingtavern.ui.components.SheetMessage
+import com.tiffles.travelingtavern.ui.components.SheetSearchField
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.entryCountLabel
+import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -65,15 +63,8 @@ fun ChatLorebookSheet(
     onDismiss: () -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    // Expanded only, as the other lorebook sheets: a half-open sheet would put the search field under the keyboard.
     // It can be closed while a change saves; the save goes on.
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        )
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         ChatLorebookContent(state = state, query = query, onQueryChange = { query = it }, onPick = onPick, onRemove = onRemove)
     }
     state.confirm?.let { ChatLorebookConfirmDialog(confirm = it, onConfirm = onConfirm, onDismiss = onCancelConfirm) }
@@ -103,10 +94,10 @@ fun ChatLorebookContent(
         if (state.error == ChatLorebookError.LoadFailed || state.error == ChatLorebookError.NotOpen) return@Column
         CurrentLorebook(state = state, onRemove = onRemove)
         SheetTitle(stringResource(if (state.current == null) R.string.chat_lorebook_choose else R.string.chat_lorebook_choose_other))
-        SearchField(query = query, onQueryChange = onQueryChange)
+        SheetSearchField(query = query, onQueryChange = onQueryChange, placeholder = stringResource(R.string.lorebooks_search))
         when {
-            state.options.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_none))
-            shown.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_no_match))
+            state.options.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_none), MessagePadding)
+            shown.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_no_match), MessagePadding)
             else -> LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                 items(shown, key = { it.card.lorebook.name }) { option ->
                     OptionRow(
@@ -135,7 +126,7 @@ fun ChatLorebookContent(
 private fun CurrentLorebook(state: ChatLorebookUiState, onRemove: () -> Unit) {
     val current = state.current
     if (current == null) {
-        SheetMessage(stringResource(R.string.chat_lorebook_none))
+        SheetMessage(stringResource(R.string.chat_lorebook_none), MessagePadding)
         return
     }
     val removeLabel = stringResource(R.string.chat_lorebook_remove_named, current.lorebook.name)
@@ -212,44 +203,21 @@ private fun SheetTitle(text: String) {
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.lorebooks_search)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        singleLine = true,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    )
-}
-
-@Composable
 private fun ErrorLine(error: ChatLorebookError) {
-    Text(
-        text = stringResource(
+    SheetErrorLine(
+        stringResource(
             when (error) {
                 ChatLorebookError.LoadFailed -> R.string.chat_lorebook_load_failed
                 ChatLorebookError.Failed -> R.string.chat_lorebook_failed
                 ChatLorebookError.Busy -> R.string.chat_lorebook_busy
                 ChatLorebookError.NotOpen -> R.string.chat_lorebook_not_open
             }
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
     )
 }
 
-@Composable
-private fun SheetMessage(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
-}
+/** Padding of this sheet's messages: 16 dp at the sides, 8 dp above and below. */
+private val MessagePadding = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 
 /** Replace warns (with the Memory Books line when it saves into the chat's lorebook); Remove confirms. */
 @Composable

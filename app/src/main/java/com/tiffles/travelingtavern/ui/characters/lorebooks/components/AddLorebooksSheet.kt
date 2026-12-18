@@ -9,19 +9,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +34,11 @@ import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
 import com.tiffles.travelingtavern.ui.characters.lorebooks.AddLorebookOption
 import com.tiffles.travelingtavern.ui.components.LorebookRow
+import com.tiffles.travelingtavern.ui.components.SheetErrorLine
+import com.tiffles.travelingtavern.ui.components.SheetMessage
+import com.tiffles.travelingtavern.ui.components.SheetSearchField
 import com.tiffles.travelingtavern.ui.components.entryCountLabel
+import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -61,11 +59,7 @@ fun AddLorebooksSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    // Expanded only, as the Tie sheet: a half-open sheet would put the search field under the keyboard.
-    ModalBottomSheet(
-        onDismissRequest = { if (!isAdding) onDismiss() },
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    ) {
+    ModalBottomSheet(onDismissRequest = { if (!isAdding) onDismiss() }, sheetState = rememberExpandedSheetState()) {
         AddLorebooksContent(
             options = options,
             query = query,
@@ -108,8 +102,8 @@ fun AddLorebooksContent(
     Column(modifier = Modifier.padding(bottom = 16.dp).imePadding()) {
         SheetHeader(query = query, onQueryChange = onQueryChange, errorMessage = errorMessage)
         when {
-            options.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_none))
-            shown.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_no_match))
+            options.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_none), Modifier.padding(16.dp))
+            shown.isEmpty() -> SheetMessage(stringResource(R.string.character_lorebooks_no_match), Modifier.padding(16.dp))
             else -> LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                 items(shown, key = { it.card.lorebook.name }) { option ->
                     val name = option.card.lorebook.name
@@ -139,33 +133,8 @@ private fun SheetHeader(query: String, onQueryChange: (String) -> Unit, errorMes
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }
     )
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.lorebooks_search)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        singleLine = true,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    )
-    if (errorMessage != null) {
-        Text(
-            text = errorMessage,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun SheetMessage(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp)
-    )
+    SheetSearchField(query = query, onQueryChange = onQueryChange, placeholder = stringResource(R.string.lorebooks_search))
+    if (errorMessage != null) SheetErrorLine(errorMessage)
 }
 
 /** Cover, name, "Primary · in the card" or the entry count, and a checkbox; the whole row is the target. */

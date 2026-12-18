@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +41,7 @@ import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.ui.chat.MessageSheet
 import com.tiffles.travelingtavern.ui.chat.formatSendDate
+import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -57,7 +57,7 @@ fun MessageActionsSheet(
     onDismiss: () -> Unit,
     onShown: (sheetTopOnScreen: Float) -> Unit = {}
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val sheetState = rememberExpandedSheetState()
     var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
     LaunchedEffect(sheetState.currentValue, sheetTop) {
         if (sheetState.currentValue == SheetValue.Expanded && !sheetTop.isNaN()) onShown(sheetTop)
