@@ -1132,6 +1132,19 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `Regenerate that timed out says it didn't work and keeps the text`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        sendThatCouldNotStart()
+        chat.regenerateReplyResult = ChatActionResult.TimedOut
+
+        viewModel.onRegenerateReply()
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
+        assertEquals("Good morning!", viewModel.input)
+    }
+
+    @Test
     fun `Regenerate while SillyTavern is still finishing the last reply says so and keeps the text`() = runTest {
         openReadyChat()
         val events = collectEvents()
