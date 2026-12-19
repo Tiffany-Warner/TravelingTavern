@@ -10,7 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
-import com.tiffles.travelingtavern.ui.components.ErrorBanner
+import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -25,7 +25,7 @@ fun ModelConnectionBanner(
     onOpenApiConnections: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    ErrorBanner(
+    InlineBanner(
         modifier = modifier,
         actions = {
             if (banner.stillNotConnected) {

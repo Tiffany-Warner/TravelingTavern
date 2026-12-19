@@ -25,7 +25,7 @@ fun ConnectionBanner(
     onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    ErrorBanner(
+    InlineBanner(
         modifier = modifier,
         actions = {
             BannerAction(
