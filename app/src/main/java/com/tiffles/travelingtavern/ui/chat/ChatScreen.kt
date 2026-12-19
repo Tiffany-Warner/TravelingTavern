@@ -63,10 +63,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
+import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
@@ -103,7 +105,8 @@ data class ChatActions(
     val onOpenApiConnections: () -> Unit = {},
     val onRetryOpen: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
-    val onRefreshStuckPage: () -> Unit = {}
+    val onRefreshStuckPage: () -> Unit = {},
+    val onOpenWaitingMemoryChat: () -> Unit = {}
 )
 
 /**
@@ -119,6 +122,7 @@ fun ChatScreen(
     onEditCharacter: (characterId: String) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     onOpenMemoryReview: () -> Unit,
+    onOpenChat: (characterId: String, chatFile: String) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     modifier: Modifier = Modifier,
@@ -128,7 +132,10 @@ fun ChatScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
+    val waitingMemory by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val chatShown = uiState is ChatUiState.Ready
+    LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
     MemoryReviewEffect(memoryReviewViewModel, onOpenMemoryReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
@@ -164,8 +171,10 @@ fun ChatScreen(
             onOpenApiConnections = onOpenApiConnections,
             onRetryOpen = viewModel::onRetryOpen,
             onOpenFullSillyTavern = onOpenFullSillyTavern,
-            onRefreshStuckPage = viewModel::onRefreshStuckPage
+            onRefreshStuckPage = viewModel::onRefreshStuckPage,
+            onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } }
         ),
+        waitingMemory = waitingMemory,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -287,11 +296,14 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
     ReplyNotStartedNotice.TryAgain -> showSnackbar(resources.getString(R.string.chat_reply_not_started))
 }
 
-/** The banners over the top of the page: stuck saving the last reply, then "Not connected to a model". */
+/**
+ * The banners over the top of the page: stuck saving the last reply, "Not connected to a model",
+ * then a memory waiting for another chat ([waitingMemory]).
+ */
 @Composable
-private fun ChatBanners(ready: ChatUiState.Ready, actions: ChatActions) {
+private fun ChatBanners(ready: ChatUiState.Ready, waitingMemory: MemoryChat?, actions: ChatActions) {
     // Nothing at all with no banner, so an idle Chat lays out as without banners.
-    if (!ready.replySaveStuck && ready.modelBanner == null) return
+    if (!ready.replySaveStuck && ready.modelBanner == null && waitingMemory == null) return
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -304,6 +316,7 @@ private fun ChatBanners(ready: ChatUiState.Ready, actions: ChatActions) {
                 onOpenApiConnections = actions.onOpenApiConnections
             )
         }
+        waitingMemory?.let { MemoryWaitingBanner(characterName = it.characterName, onOpenChat = actions.onOpenWaitingMemoryChat) }
     }
 }
 
@@ -313,6 +326,7 @@ fun ChatContent(
     input: String,
     actions: ChatActions,
     modifier: Modifier = Modifier,
+    waitingMemory: MemoryChat? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val ready = uiState as? ChatUiState.Ready
@@ -348,7 +362,7 @@ fun ChatContent(
                 }
                 if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
-                if (ready != null) ChatBanners(ready = ready, actions = actions)
+                if (ready != null) ChatBanners(ready = ready, waitingMemory = waitingMemory, actions = actions)
             }
             if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
@@ -597,6 +611,19 @@ private fun ChatNotConnectedPreview() {
             ),
             input = "",
             actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · memory waiting for another chat", showBackground = true)
+@Composable
+private fun ChatMemoryWaitingPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.Ready(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+            input = "",
+            actions = ChatActions(),
+            waitingMemory = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
         )
     }
 }

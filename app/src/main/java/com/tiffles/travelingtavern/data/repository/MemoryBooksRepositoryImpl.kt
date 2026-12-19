@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
@@ -46,6 +47,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     private val nextId = AtomicLong()
     private val nextRequestId = AtomicLong()
     private val lastClaimed = AtomicLong()
+    private val requested = AtomicLong()
 
     private val numbered: StateFlow<Numbered?> = bridge.memoryPreview
         .map { page -> page?.let { Numbered(nextId.incrementAndGet(), it) } }
@@ -56,7 +58,10 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         combine(numbered, lease.status) { current, status -> if (status is LeaseStatus.Parked) null else current?.toDomain() }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
-    override fun claimReview(id: Long): Boolean = lastClaimed.getAndUpdate { maxOf(it, id) } < id
+    override fun claimReview(id: Long): Boolean =
+        requested.compareAndSet(id, 0) or (lastClaimed.getAndUpdate { maxOf(it, id) } < id)
+
+    override fun requestReview(id: Long) = requested.set(id)
 
     override suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit> {
         val current = numbered.value?.takeIf { it.id == id && preview.value?.id == id } ?: return failure(MemoryBooksFailure.Gone)
@@ -96,7 +101,8 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             lastMessage = page.scene?.end,
             messageCount = page.scene?.count,
             profile = page.scene?.profile
-        )
+        ),
+        chat = MemoryChat(characterId = page.chat.characterId, chatFile = page.chat.chatFile, characterName = page.chat.name)
     )
 
     internal companion object {

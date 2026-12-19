@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
@@ -24,6 +25,10 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
 
     override fun claimReview(id: Long): Boolean = claimed.add(id)
 
+    override fun requestReview(id: Long) {
+        claimed.remove(id)
+    }
+
     override suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit> {
         answers += id to answer
         gate?.await()
@@ -36,5 +41,6 @@ fun memoryPreview(
     title: String = "The keeper",
     content: String = "Mara met the keeper.",
     keywords: List<String> = listOf("lighthouse"),
-    titleLocked: Boolean = false
-) = MemoryPreview(id, title, content, keywords, titleLocked, MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9))
+    titleLocked: Boolean = false,
+    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
+) = MemoryPreview(id, title, content, keywords, titleLocked, MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9), chat)

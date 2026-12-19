@@ -1,26 +1,92 @@
 package com.tiffles.travelingtavern.ui.chat
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
+import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
-/** Chat's part in Review memory: which Memory Books preview to open. */
+/**
+ * Chat's part in Review memory: which Memory Books preview to open here, and which one waits for
+ * another chat. A memory is reviewed only on the chat it is for: Memory Books marks that chat's
+ * messages as processed, so saving it from another chat would leave them unmarked.
+ */
 @HiltViewModel
 class ChatMemoryReviewViewModel @Inject constructor(
-    private val memoryBooks: MemoryBooksRepository
+    savedStateHandle: SavedStateHandle,
+    private val memoryBooks: MemoryBooksRepository,
+    chat: ChatSessionRepository
 ) : ViewModel() {
 
+    private val characterId: String? = savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID]
+    private val chatShown = MutableStateFlow(false)
+
+    /** The open preview while this screen shows its chat, with whether it is for this chat. */
+    private val placed: Flow<Placed?> = combine(memoryBooks.preview, chat.pageChat, chatShown) { preview, page, shown ->
+        if (preview == null || !shown) null else Placed(preview, isHere = isFor(preview.chat, page))
+    }.distinctUntilChanged()
+
     /**
-     * The id of each Memory Books preview open in the page. Collected only while Chat shows, so one that
-     * opens elsewhere in the app waits for Chat; open it only when [claim] says so.
+     * The id of each preview for this chat. Collected only while Chat shows, so one that opens
+     * elsewhere in the app waits for Chat; open it only when [claim] says so.
      */
-    val previews: Flow<Long> = memoryBooks.preview.mapNotNull { it?.id }.distinctUntilChanged()
+    val previews: Flow<Long> = placed.mapNotNull { it?.takeIf { place -> place.isHere }?.preview?.id }.distinctUntilChanged()
+
+    private val waitingPreview: StateFlow<MemoryPreview?> = placed
+        .map { it?.takeIf { place -> !place.isHere }?.preview }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+
+    /**
+     * The chat a preview waits for while this screen shows another one, or null. Its name is left out
+     * ("another chat") when it is this character's: their name would read as this chat.
+     */
+    val waiting: StateFlow<MemoryChat?> = waitingPreview
+        .map { preview -> preview?.chat?.let { if (it.characterId == characterId) it.copy(characterName = "") else it } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+
+    /**
+     * Open that chat: the waiting preview opens there even if it was reviewed once already (and
+     * left for full SillyTavern). Returns the chat to open, or null when nothing waits any more.
+     */
+    fun openWaiting(): MemoryChat? {
+        val preview = waitingPreview.value ?: return null
+        memoryBooks.requestReview(preview.id)
+        return preview.chat
+    }
+
+    /** The screen shows its chat ([shown]: the chat is open and ready), or stopped showing it. */
+    fun onChatShown(shown: Boolean) {
+        chatShown.value = shown
+    }
 
     /** True once per preview: Review memory opens for it now, and not again on the next return to Chat. */
     fun claim(id: Long): Boolean = memoryBooks.claimReview(id)
 
+    /** [memoryChat] is this screen's character and the chat the page has open. */
+    private fun isFor(memoryChat: MemoryChat, page: OpenChat?): Boolean =
+        memoryChat.characterId == characterId && page?.characterId == memoryChat.characterId && page.chatFile == memoryChat.chatFile
+
+    private data class Placed(val preview: MemoryPreview, val isHere: Boolean)
+
+    private companion object {
+        /** Keeps the banner's state through a rotation. */
+        val STOP_TIMEOUT = 5.seconds
+    }
 }

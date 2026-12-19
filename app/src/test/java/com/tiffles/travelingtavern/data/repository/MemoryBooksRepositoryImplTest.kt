@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
@@ -58,7 +59,8 @@ class MemoryBooksRepositoryImplTest {
     private fun preview(id: Int, title: String = "T$id") =
         bridge.onRawMessage(
             """{"v":1,"type":"memoryPreview","id":$id,"title":"$title","content":"C","keywords":["a","b"],""" +
-                """"scene":{"start":1,"end":9,"count":9,"profile":"Main"}}"""
+                """"scene":{"start":1,"end":9,"count":9,"profile":"Main"},""" +
+                """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
         )
 
     private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as MemoryBooksException).failure
@@ -73,6 +75,7 @@ class MemoryBooksRepositoryImplTest {
         assertEquals("The keeper", shown.title)
         assertEquals(listOf("a", "b"), shown.keywords)
         assertEquals(MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9, profile = "Main"), shown.scene)
+        assertEquals(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), shown.chat)
 
         bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":1}""")
         assertNull(repository.preview.value)
@@ -125,6 +128,19 @@ class MemoryBooksRepositoryImplTest {
         assertFalse(repository.claimReview(id))
         preview(2)
         assertTrue(repository.claimReview(repository.preview.value!!.id))
+    }
+
+    @Test
+    fun `a requested review is claimable once more`() = runTest {
+        val repository = repository()
+        preview(1)
+        val id = repository.preview.value!!.id
+        assertTrue(repository.claimReview(id))
+
+        repository.requestReview(id)
+
+        assertTrue(repository.claimReview(id))
+        assertFalse(repository.claimReview(id))
     }
 
     @Test

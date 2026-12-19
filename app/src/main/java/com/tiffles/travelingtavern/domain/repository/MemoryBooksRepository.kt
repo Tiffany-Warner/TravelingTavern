@@ -34,6 +34,9 @@ interface MemoryBooksRepository {
      */
     fun claimReview(id: Long): Boolean
 
+    /** The next [claimReview] for preview [id] is true again: the user asked to review it on its chat. */
+    fun requestReview(id: Long)
+
     /** Hands [answer] to Memory Books for preview [id]. Success means its button was pressed. */
     suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit>
 }

@@ -3635,8 +3635,18 @@
     // `{ actions, onReady }`: its actions join window.__ttBridge (a name this file already uses
     // keeps this file's action), and onReady(ctx) runs each time SillyTavern reports ready.
 
+    /** The chat the page has open: `{ characterId, chatFile, name }` (the character's name), or null for none. */
+    function openChatRef() {
+        const ctx = context();
+        const characterId = ctx ? currentCharacterId(ctx) : null;
+        const chatFile = ctx ? currentChatFile(ctx) : null;
+        if (!characterId || !chatFile) return null;
+        return { characterId: characterId, chatFile: chatFile, name: String(ctx[S.context.name2] || '') };
+    }
+
     const partKit = Object.freeze({
-        post: post, postError: postError, context: context, memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion,
+        post: post, postError: postError, context: context, openChat: openChatRef,
+        memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion,
     });
     const parts = startParts();
 

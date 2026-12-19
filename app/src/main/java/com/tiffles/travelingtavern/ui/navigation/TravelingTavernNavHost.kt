@@ -328,6 +328,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
             onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } },
+            onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null }
         )
@@ -443,6 +444,13 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
         )
     ) { entry ->
         LorebookEntryScreen(onBack = { navController.popIfTop(entry) })
+    }
+}
+
+/** Opens another chat in place of the one showing, so Back from it goes where Back from this one would. */
+private fun NavHostController.openChatInPlace(characterId: String, chatFile: String) {
+    navigate(Routes.FullScreen.Chat.create(characterId, chatFile)) {
+        popUpTo(Routes.FullScreen.Chat.ROUTE) { inclusive = true }
     }
 }
 

@@ -1,10 +1,11 @@
 // TravelingTavern bridge part for the Memory Books extension. Injected by the app just before
-// bridge.js, which calls the factory below once with its kit (post, postError, context,
+// bridge.js, which calls the factory below once with its kit (post, postError, context, openChat,
 // memoryBooksOn, memoryBooksVersion) and adds the returned actions to window.__ttBridge. Memory
 // Books' names come only from window.__ttSelectors.memoryBooks (st-selectors.js).
 //
 // Memory preview: while Memory Books is installed and on, posts `memoryPreview` when its preview
-// pop-up opens and `memoryPreviewClosed` when it closes; `answerMemoryPreview` fills the pop-up's
+// pop-up opens (with the chat open then: Memory Books shows a memory's preview only while the chat
+// it was made for is open) and `memoryPreviewClosed` when it closes; `answerMemoryPreview` fills the pop-up's
 // fields and presses its button, so Memory Books still does the saving, numbering and hiding.
 (function () {
     'use strict';
@@ -48,8 +49,9 @@
             if (shown) return;
             const dialog = openPreview();
             const fields = dialog && controls(dialog);
-            // Fields or buttons missing: nothing is posted, and Memory Books' own pop-up stays in the chat.
-            if (!fields) return;
+            const chat = fields ? kit.openChat() : null;
+            // Fields, buttons or the open chat missing: nothing is posted, and Memory Books' own pop-up stays in the chat.
+            if (!chat) return;
             shown = { id: ++lastId, dialog: dialog, locked: isLocked(fields.title) };
             dialog.addEventListener('close', check);
             kit.post('memoryPreview', {
@@ -59,6 +61,7 @@
                 keywords: splitKeywords(fields.keywords.value),
                 titleLocked: shown.locked,
                 scene: sceneInfo(dialog),
+                chat: chat,
             });
         }
 

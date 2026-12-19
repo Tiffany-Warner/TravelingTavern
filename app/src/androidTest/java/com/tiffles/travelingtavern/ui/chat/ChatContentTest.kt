@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
@@ -55,20 +56,27 @@ class ChatContentTest {
         onRetryOpen = { calls += "retryOpen" },
         onOpenFullSillyTavern = { calls += "openFull" },
         onRefreshStuckPage = { calls += "refreshStuck" },
+        onOpenWaitingMemoryChat = { calls += "openWaitingMemoryChat" },
         onBack = { calls += "back" }
     )
 
     private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
     private val input = mutableStateOf("")
+    private val waitingMemory = mutableStateOf<MemoryChat?>(null)
     private var shown = false
 
     /** Shows [newState]; later calls in the same test just change the state. */
-    private fun show(newState: ChatUiState.Ready, text: String = "") {
+    private fun show(newState: ChatUiState.Ready, text: String = "", waiting: MemoryChat? = null) {
         state.value = newState
         input.value = text
+        waitingMemory.value = waiting
         if (shown) return
         shown = true
-        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = state.value, input = input.value, actions = actions) } }
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatContent(uiState = state.value, input = input.value, actions = actions, waitingMemory = waitingMemory.value)
+            }
+        }
     }
 
     private fun message(isUser: Boolean, isLatest: Boolean) = TappedMessage(
@@ -265,6 +273,30 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()
 
         assertEquals(listOf("refreshStuck"), calls)
+    }
+
+    @Test
+    fun memoryWaitingBannerNamesTheChatAndOpensIt() {
+        show(ChatUiState.Ready(bob), waiting = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"))
+
+        composeRule.onNodeWithText(context.getString(R.string.memory_waiting, "Mara")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.memory_waiting_open_chat)).performClick()
+
+        assertEquals(listOf("openWaitingMemoryChat"), calls)
+    }
+
+    @Test
+    fun memoryWaitingBannerWithoutANameSaysAnotherChat() {
+        show(ChatUiState.Ready(bob), waiting = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = ""))
+
+        composeRule.onNodeWithText(string(R.string.memory_waiting_unnamed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun noMemoryWaitingBannerWithoutAWaitingMemory() {
+        show(ChatUiState.Ready(bob))
+
+        composeRule.onNodeWithText(string(R.string.memory_waiting_open_chat)).assertDoesNotExist()
     }
 
     @Test

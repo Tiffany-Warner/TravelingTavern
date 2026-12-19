@@ -305,6 +305,7 @@ sealed interface BridgeMessage {
     /**
      * Memory Books opened its memory preview in the page: what its fields hold. [id] counts previews
      * within one page load. [titleLocked]: a side prompt (tracker) preview, whose title can't change.
+     * [chat]: the chat open when it appeared, the one the memory is for.
      */
     @Serializable
     data class MemoryPreview(
@@ -313,7 +314,8 @@ sealed interface BridgeMessage {
         val content: String,
         val keywords: List<String> = emptyList(),
         val titleLocked: Boolean = false,
-        val scene: MemorySceneDto? = null
+        val scene: MemorySceneDto? = null,
+        val chat: MemoryChatDto
     ) : BridgeMessage
 
     /** Memory Books' preview [id] closed (answered in the app or the page, or closed by Memory Books). */
@@ -327,6 +329,10 @@ sealed interface BridgeMessage {
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
 }
+
+/** A memory preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
+@Serializable
+data class MemoryChatDto(val characterId: String, val chatFile: String, val name: String = "")
 
 /** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */
 @Serializable
