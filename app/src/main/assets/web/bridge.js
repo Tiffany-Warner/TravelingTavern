@@ -95,12 +95,34 @@
         return S.getContext();
     }
 
+    /** POSTs [body] as JSON to the SillyTavern endpoint [path] with SillyTavern's request headers. */
+    function postJson(ctx, path, body) {
+        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
+    }
+
     function eventName(ctx, key) {
         return ctx[S.context.eventTypes][key];
     }
 
     function characterList(ctx) {
         return ctx[S.context.characters] || [];
+    }
+
+    /** Index of the character whose avatar file is [id] in SillyTavern's list, or -1. */
+    function characterIndex(ctx, id) {
+        return characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    /** SillyTavern's slash command [name] (its `callback` runs it); throws when it isn't registered. */
+    function slashCommand(ctx, name) {
+        const parser = ctx[S.context.slashCommandParser];
+        const command = parser && parser.commands ? parser.commands[name] : null;
+        if (!command) throw new Error('No /' + name + ' command');
+        return command;
     }
 
     /**
@@ -187,12 +209,8 @@
     function sendRecentChats() {
         const ctx = context();
         if (!ctx) return;
-        fetch(S.api.recentChats, {
-            method: 'POST',
-            headers: ctx[S.context.getRequestHeaders](),
-            // One extra per character: the app drops untouched chats after the server's cut.
-            body: JSON.stringify({ max: S.api.recentChatsMax + characterList(ctx).length }),
-        })
+        // One extra per character: the app drops untouched chats after the server's cut.
+        postJson(ctx, S.api.recentChats, { max: S.api.recentChatsMax + characterList(ctx).length })
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
@@ -373,19 +391,11 @@
      * can't be read.
      */
     async function serverLorebookNames(ctx) {
-        const response = await fetch(S.api.settings, {
-            method: 'POST',
-            headers: ctx[S.context.getRequestHeaders](),
-            body: '{}',
-        });
+        const response = await postJson(ctx, S.api.settings, {});
         if (!response.ok) throw new Error('Lorebook list HTTP ' + response.status);
         const names = (await response.json())[S.api.settingsWorldNames];
         if (!Array.isArray(names)) throw new Error('No lorebook list in settings');
         return names;
-    }
-
-    function imageRequest(ctx, path, body) {
-        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
     }
 
     /**
@@ -395,7 +405,7 @@
     async function uploadPhoto(ctx, dataUrl) {
         const comma = typeof dataUrl === 'string' ? dataUrl.indexOf(',') : -1;
         if (comma < 0) throw new Error('Not a data URL');
-        const response = await imageRequest(ctx, S.api.imageUpload, {
+        const response = await postJson(ctx, S.api.imageUpload, {
             image: dataUrl.slice(comma + 1),
             format: S.api.imageFormat,
             filename: 'tt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
@@ -424,7 +434,7 @@
                 return wi[W.module.load](n).then(photoPathOf, function () { return path; });
             }));
             if (paths.indexOf(path) >= 0) return;
-            const response = await imageRequest(ctx, S.api.imageDelete, { path: path });
+            const response = await postJson(ctx, S.api.imageDelete, { path: path });
             if (!response.ok && response.status !== 404) postError('Photo delete HTTP ' + response.status);
         } catch (e) {
             postError('Photo delete failed: ' + e);
@@ -606,7 +616,7 @@
      */
     async function refreshOpenEditor(ctx, avatar) {
         try {
-            const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === avatar; });
+            const index = characterIndex(ctx, avatar);
             const open = context()[S.context.characterId];
             if (index < 0 || open === undefined || open === null || String(open) !== String(index)) return;
             const script = await scriptModule();
@@ -771,7 +781,7 @@
                     postResult(requestId, false, { error: 'failed' });
                     return;
                 }
-                const known = characterList(ctx).some(function (c) { return c && c[S.character.id] === characterId; });
+                const known = characterIndex(ctx, characterId) >= 0;
                 if (!known || lorebookNames(wi).indexOf(name) < 0) {
                     postResult(requestId, false, { error: 'notFound' });
                     return;
@@ -816,11 +826,7 @@
                     postResult(requestId, false, { error: 'failed' });
                     return;
                 }
-                const response = await fetch(S.api.characterMerge, {
-                    method: 'POST',
-                    headers: ctx[S.context.getRequestHeaders](),
-                    body: JSON.stringify(primaryUntieBody(ctx, characterId)),
-                });
+                const response = await postJson(ctx, S.api.characterMerge, primaryUntieBody(ctx, characterId));
                 if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
                 // The write landed: whatever happens next, the app gets the fresh list.
                 try {
@@ -885,7 +891,7 @@
                     return;
                 }
                 const metadata = ctx[S.context.chatMetadata];
-                const had = Object.prototype.hasOwnProperty.call(metadata, W.chatMetadataKey);
+                const had = hasOwn(metadata, W.chatMetadataKey);
                 const previous = metadata[W.chatMetadataKey];
                 const watch = watchUpload(S.api.chatSaves[0], CHAT_SAVE_WATCH_MAX_MS);
                 if (!watch) throw new Error('No PerformanceObserver');
@@ -1071,11 +1077,7 @@
         if (extensionReported) return;
         if (Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
         try {
-            const response = await fetch(S.api.settings, {
-                method: 'POST',
-                headers: ctx[S.context.getRequestHeaders](),
-                body: '{}',
-            });
+            const response = await postJson(ctx, S.api.settings, {});
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const body = await response.json();
             const saved = JSON.parse(body[S.api.settingsJson] || '{}')[S.api.settingsPowerUser];
@@ -1139,7 +1141,7 @@
                 const ctx = context();
                 if (!ctx) return { notFound: true };
                 await syncPersonaSettings(ctx);
-                if (!Object.prototype.hasOwnProperty.call(personaNames(ctx), id)) return { notFound: true };
+                if (!hasOwn(personaNames(ctx), id)) return { notFound: true };
                 if (writes === true) lastPersonaWriteAt = Date.now();
                 return action(ctx);
             })
@@ -1160,8 +1162,7 @@
      * parser, so `{{user}}`, quotes and pipes in a description are saved as typed.
      */
     function personaCommand(ctx, name, args) {
-        const command = ctx[P.commands.parser].commands[name];
-        if (!command) throw new Error('Missing command ' + name);
+        const command = slashCommand(ctx, name);
         return Promise.resolve(command.callback(args, ''));
     }
 
@@ -1291,8 +1292,7 @@
             .then(function () {
                 const f = fields || {};
                 if (typeof f.name !== 'string' || !f.name.trim()) throw new Error('No name');
-                const command = context()[K.parser].commands[K.command];
-                if (!command) throw new Error('Missing command ' + K.command);
+                const command = slashCommand(context(), K.command);
                 const args = {};
                 args[K.args.name] = f.name;
                 args[K.args.description] = typeof f.description === 'string' ? f.description : '';
@@ -1318,7 +1318,8 @@
     }
 
     function findCharacter(ctx, id) {
-        return characterList(ctx).find(function (c) { return c[S.character.id] === id; });
+        const index = characterIndex(ctx, id);
+        return index < 0 ? undefined : characterList(ctx)[index];
     }
 
     /**
@@ -1446,8 +1447,7 @@
             .then(function () {
                 if (typeof id !== 'string' || !id) throw new Error('No character');
                 const f = fields || {};
-                const command = context()[K.parser].commands[K.command];
-                if (!command) throw new Error('Missing command ' + K.command);
+                const command = slashCommand(context(), K.command);
                 const args = {};
                 args[K.args.char] = id;
                 if (typeof f.description === 'string') args[K.args.description] = f.description;
@@ -1494,7 +1494,7 @@
         }
         function isListed() {
             const ctx = context();
-            return !!ctx && characterList(ctx).some(function (c) { return c && c[S.character.id] === id; });
+            return !!ctx && characterIndex(ctx, id) >= 0;
         }
         if (typeof id !== 'string' || !id || !isListed()) {
             answer(false, 'notFound');
@@ -1722,6 +1722,11 @@
 
     function chatOf(ctx) {
         return ctx[S.context.chat] || [];
+    }
+
+    /** [message]'s `send_date` as the string the app keys a message on ('' when it has none). */
+    function sendDateOf(message) {
+        return String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]);
     }
 
     /** The open chat's file name (without `.jsonl`), or null. */
@@ -2124,7 +2129,7 @@
             latestActionNames(ctx, id, message).indexOf(action) < 0) return;
         post('latestActionTapped', {
             messageId: id,
-            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            sendDate: sendDateOf(message),
             action: action,
         });
     }
@@ -2194,7 +2199,7 @@
         const isHidden = !!message[S.message.isSystem];
         return {
             messageId: id,
-            sendDate: String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]),
+            sendDate: sendDateOf(message),
             name: String(message[S.message.name] || ''),
             isUser: isUser,
             isLatest: isLatest,
@@ -2298,7 +2303,7 @@
         if (!ctx) return { outcome: 'noContext', connected: false };
         if (isModelConnected(ctx)) return { outcome: 'alreadyConnected', connected: true };
         const api = ctx[M.mainApi];
-        const selector = Object.prototype.hasOwnProperty.call(M.connectButtons, api) ? M.connectButtons[api] : null;
+        const selector = hasOwn(M.connectButtons, api) ? M.connectButtons[api] : null;
         const button = selector ? document.querySelector(selector) : null;
         // Subscribed before the press: some sources (Custom) set their status inside the click handler.
         const connected = waitForModel(ctx);
@@ -2387,7 +2392,7 @@
     function selectById(ctx, id) {
         const serial = ++selectSerial;
         return new Promise(function (resolve, reject) {
-            const index = characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; });
+            const index = characterIndex(ctx, id);
             if (index < 0) {
                 reject(new Error('Unknown character'));
                 return;
@@ -2442,11 +2447,7 @@
         const body = {};
         body[F.avatar] = id;
         body[F.simple] = true;
-        const response = await fetch(S.characterChatsApi, {
-            method: 'POST',
-            headers: ctx[S.context.getRequestHeaders](),
-            body: JSON.stringify(body),
-        });
+        const response = await postJson(ctx, S.characterChatsApi, body);
         if (!response.ok) return false;
         const files = await response.json();
         return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
@@ -2761,7 +2762,7 @@
             postExtensionResult(requestId, false, 0, null);
             return;
         }
-        fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body || {}) })
+        postJson(ctx, path, body || {})
             .then(async function (response) {
                 if (!response.ok) {
                     postExtensionResult(requestId, false, response.status, null);
@@ -2849,12 +2850,12 @@
          */
         messageAction: function (requestId, messageId, sendDate, action, expectedId) {
             const ctx = context();
-            const run = Object.prototype.hasOwnProperty.call(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
+            const run = hasOwn(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
             const id = Number(messageId);
             const message = ctx ? chatOf(ctx)[id] : null;
             if (!run) {
                 postChatResult(requestId, false, 'failed');
-            } else if (!showsCharacter(expectedId) || !message || String(message[S.message.sendDate] == null ? '' : message[S.message.sendDate]) !== String(sendDate)) {
+            } else if (!showsCharacter(expectedId) || !message || sendDateOf(message) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
             } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating)) {
                 postChatResult(requestId, false, 'busy');
@@ -3029,12 +3030,12 @@
          */
         deleteChat: function (requestId, id, chatFile) {
             const ctx = context();
-            const index = ctx ? characterList(ctx).findIndex(function (c) { return c && c[S.character.id] === id; }) : -1;
+            const index = ctx ? characterIndex(ctx, id) : -1;
             if (index < 0 || typeof chatFile !== 'string' || !chatFile) {
                 postChatResult(requestId, false, 'failed');
                 return;
             }
-            const isOpen = currentCharacterId(ctx) === id && currentChatFile(ctx) === chatFile;
+            const isOpen = isOpenChat(ctx, id, chatFile);
             if (isOpen && (generating || replySavePending())) {
                 postChatResult(requestId, false, 'busy');
                 return;
@@ -3087,10 +3088,6 @@
     function secretsApi() {
         if (!secretsModule) secretsModule = import(new URL(A.secretsModulePath, location.href).href);
         return secretsModule;
-    }
-
-    function hasOwn(object, key) {
-        return Object.prototype.hasOwnProperty.call(object, key);
     }
 
     /** A select's options as `{ id, name }`, names as SillyTavern shows them. */
@@ -3173,8 +3170,12 @@
     const CM = A.profiles;
 
     function profileState(ctx) {
-        const parser = ctx[CM.parser];
-        const available = !!(parser && parser.commands && parser.commands[CM.command]);
+        let available = true;
+        try {
+            slashCommand(ctx, CM.command);
+        } catch (e) {
+            available = false;
+        }
         const settings = (ctx[S.context.extensionSettings] || {})[CM.settings] || {};
         const list = Array.isArray(settings[CM.list]) ? settings[CM.list] : [];
         return {
@@ -3258,13 +3259,6 @@
         return current === target.id;
     }
 
-    function apiCommand(ctx, name) {
-        const parser = ctx[A.commands.parser];
-        const command = parser && parser.commands ? parser.commands[name] : null;
-        if (!command) throw new Error('No /' + name + ' command');
-        return command;
-    }
-
     /**
      * Resolves once SillyTavern's check on [button] has finished: it started (the `disabled`
      * class, `startStatusLoading`) and stayed idle for CONNECT_SETTLE_MS, or never started within
@@ -3309,7 +3303,7 @@
     async function writeAddress(ctx, target, url) {
         if (!url || !target.rule.address) return true;
         const urlTarget = target.api === A.chatApi ? A.customApiUrlTarget : target.id;
-        const result = await apiCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
+        const result = await slashCommand(ctx, A.commands.apiUrl).callback({ api: urlTarget, connect: 'false', quiet: 'true' }, url);
         return !!result;
     }
 
@@ -3336,7 +3330,7 @@
         const button = document.querySelector(M.connectButtons[target.api]);
         const attempt = waitForAttempt(button);
         if (!isCurrentTarget(ctx, target)) {
-            await apiCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
+            await slashCommand(ctx, A.commands.api).callback({ quiet: 'true' }, target.name);
         } else if (button && !button.classList.contains(M.connectingClass)) {
             button.click();
         }
@@ -3376,7 +3370,7 @@
         const ctx = context();
         const models = ctx ? apiModels(ctx) : null;
         if (!models || typeof value !== 'string' || !models.some(function (m) { return m.id === value; })) return false;
-        const result = await apiCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
+        const result = await slashCommand(ctx, A.commands.model).callback({ quiet: 'true' }, value);
         return result === value;
     }
 
@@ -3411,10 +3405,6 @@
         return list.find(function (p) { return String(p[CM.id]) === String(id); }) || null;
     }
 
-    function profileCommand(ctx, name) {
-        return apiCommand(ctx, name);
-    }
-
     /** SillyTavern's dropdown, rebuilt as `renderConnectionProfiles` does: `<None>` first, then the profiles by name. */
     function renderProfileDropdown(ctx) {
         const select = document.querySelector(CM.dropdown);
@@ -3446,7 +3436,7 @@
     async function selectProfile(id) {
         const ctx = context();
         if (!ctx) return false;
-        const command = profileCommand(ctx, CM.command);
+        const command = slashCommand(ctx, CM.command);
         if (id === null || id === undefined) return (await command.callback({}, CM.none)) === CM.none;
         const profile = findProfile(ctx, id);
         if (!profile) return false;
@@ -3457,14 +3447,14 @@
     async function createProfile(name) {
         const ctx = context();
         if (!ctx || typeof name !== 'string' || !name.trim()) return false;
-        return !!(await profileCommand(ctx, CM.create).callback({}, name));
+        return !!(await slashCommand(ctx, CM.create).callback({}, name));
     }
 
     /** `/profile-update`: overwrites the selected profile with the current settings. */
     async function updateProfile() {
         const ctx = context();
         if (!ctx) return false;
-        return !!(await profileCommand(ctx, CM.update).callback({}, ''));
+        return !!(await slashCommand(ctx, CM.update).callback({}, ''));
     }
 
     /**
@@ -3515,7 +3505,7 @@
         const parts = [];
         for (const name of CM.suggestionCommands) {
             try {
-                parts.push(String(await apiCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
+                parts.push(String(await slashCommand(ctx, name).callback({ quiet: 'true' }, '') || ''));
             } catch (e) {
                 parts.push('');
             }

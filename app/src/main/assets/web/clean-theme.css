@@ -3,7 +3,7 @@
    this stylesheet does nothing until the app sets that class (window.__ttBridge.setClean).
    The desktop browser never loads it, and full SillyTavern (clean mode off) shows SillyTavern as is.
 
-   Selectors used (verified on SillyTavern 1.19.0; mirrored in st-selectors.js):
+   Selectors used (verified on SillyTavern 1.19.0; the only list of them):
      #top-bar                 fixed bar behind the top toolbar
      #top-settings-holder     top toolbar with the nine drawer buttons
      #left-nav-panel          drawer: AI response configuration
@@ -21,16 +21,17 @@
      #chat                    message list
      #form_sheld              SillyTavern's input area (input row, Quick Replies, delete-mode bar)
      #bg1                     SillyTavern's chat background
-     .mes[mesid][is_user][is_system][ch_name]   one message; .mesAvatarWrapper, .swipe_left,
+     .mes[is_user][is_system] one message; .mesAvatarWrapper, .swipe_left,
                               .mes_block (.ch_name, .mes_text, …), .swipeRightBlock
                               (.swipe_right, .swipes-counter)
-     .ch_name .mes_buttons, .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …)
+     .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …) inline editor buttons
      #curEditTextarea         SillyTavern's inline editor
-     .mes_reasoning_summary   the reasoning bar ("Thought for …"): .mes_reasoning_header, .mes_reasoning_arrow,
-                              .mes_reasoning_actions; .mes_reasoning is the reasoning text
+     .mes_reasoning_details   the reasoning block; .mes_reasoning_header is its bar ("Thought for …") with
+                              .mes_reasoning_arrow, .mes_reasoning_actions; .mes_reasoning is the reasoning text
      #et-portal               EchoText extension's container (window, floating button, pop-ups);
                               a sibling of <body>, not inside it (verified on EchoText 1.2.6)
      #stmb-memory-boundary-jump  Memory Books extension's jump button (verified on Memory Books 9.4.0)
+     --mainFontSize           SillyTavern's chat font size (user settings)
    Added by bridge.js:
      --tt-*                   the app's theme colors (setTheme); body.tt-dark in dark theme
      body.tt-has-bg           SillyTavern has a chat background image

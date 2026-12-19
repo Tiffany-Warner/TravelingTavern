@@ -84,6 +84,43 @@ class LeaseGuardViewModelTest {
     }
 
     @Test
+    fun `unreadable shows Refresh first and no Use here, the risk actions after it in order`() = runTest(dispatcher) {
+        val viewModel = collecting()
+
+        repository.status.value = LeaseStatus.Parked(
+            ParkReason.Unreadable,
+            listOf(LeaseAction.UseHere, LeaseAction.Refresh, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection)
+        )
+
+        assertEquals(ScrimState.Unreadable, viewModel.uiState.value.scrim)
+        assertEquals(
+            listOf(LeaseAction.Refresh, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection),
+            viewModel.uiState.value.actions
+        )
+    }
+
+    @Test
+    fun `unreadable without Refresh keeps its actions as they are`() = runTest(dispatcher) {
+        val viewModel = collecting()
+        val actions = listOf(LeaseAction.UseHere, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection)
+
+        repository.status.value = LeaseStatus.Parked(ParkReason.Unreadable, actions)
+
+        assertEquals(actions, viewModel.uiState.value.actions)
+    }
+
+    @Test
+    fun `in use keeps Use here and Refresh in the page's order`() = runTest(dispatcher) {
+        val viewModel = collecting()
+        val actions = listOf(LeaseAction.UseHere, LeaseAction.Refresh)
+
+        repository.status.value = LeaseStatus.Parked(ParkReason.Held, actions)
+
+        assertEquals(ScrimState.InUse, viewModel.uiState.value.scrim)
+        assertEquals(actions, viewModel.uiState.value.actions)
+    }
+
+    @Test
     fun `a chat that didn't load shows its scrim with Refresh first and no Use here`() = runTest(dispatcher) {
         val viewModel = collecting()
         val actions = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)

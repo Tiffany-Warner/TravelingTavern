@@ -6,12 +6,12 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
-import com.tiffles.travelingtavern.data.bridge.LorebookEntryDto
-import com.tiffles.travelingtavern.data.bridge.LorebookEntryInput
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.data.bridge.mappers.toInput
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
-import com.tiffles.travelingtavern.data.webview.LoadWatchdog
+import com.tiffles.travelingtavern.data.webview.Watchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
@@ -117,7 +117,7 @@ class LorebookRepositoryImpl @Inject constructor(
         ask(CHAT_SAVE_TIMEOUT) { client.setChatLorebook(it, characterId, chatFile, lorebook) }.toResult { }
 
     override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
-        val input = LorebookEntryInput(entry.uid, entry.title, entry.keywords, entry.content, entry.enabled)
+        val input = entry.toInput()
         val reply = request { client.saveLorebookEntry(it, lorebook, input) }
         // Only a new entry can be made twice by a retry; saving an existing one again is harmless.
         val result = if (entry.uid == null) reply.toCreateResult { it.uid }
@@ -194,14 +194,6 @@ class LorebookRepositoryImpl @Inject constructor(
         return Result.failure(LorebookException(reason))
     }
 
-    private fun LorebookEntryDto.toDomain() = LorebookEntry(
-        uid = uid,
-        title = title,
-        keywords = keys,
-        content = content,
-        enabled = enabled
-    )
-
     internal companion object {
         private const val TAG = "LorebookRepository"
         private const val EVENT_BUFFER = 8
@@ -219,6 +211,6 @@ class LorebookRepositoryImpl @Inject constructor(
          */
         val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
-        val PAGE_READY_TIMEOUT = LoadWatchdog.DEFAULT_TIMEOUT
+        val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT
     }
 }

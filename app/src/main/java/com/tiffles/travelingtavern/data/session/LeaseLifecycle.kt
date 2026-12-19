@@ -35,33 +35,33 @@ import kotlin.random.Random
  *
  * **Return** (a `false` → `true` after the first start, what [AppForegroundTracker.returns]
  * emits): no further release attempt starts; an attempt still in flight is waited for, bounded
- * by [returnWait], before `__ttLease.onForeground()`. Otherwise the page could confirm its
+ * by [RETURN_WAIT], before `__ttLease.onForeground()`. Otherwise the page could confirm its
  * pair before the marker lands, and a marker landing afterwards would make a foreground holder
  * look released, so another device could claim without a click. Then the return check: right
  * after the phone wakes, the network can take a second or two to come back, and a lease read in
  * that gap parks the page as unreadable with nothing to retry it. So the lease is read from Kotlin
- * first, each read given up after [serverReadLimit] (a dead connection fails fast), again once
- * every [serverRetry] while it is unreadable, for about [serverWait] (a read in flight can add
+ * first, each read given up after [SERVER_READ_LIMIT] (a dead connection fails fast), again once
+ * every [SERVER_RETRY] while it is unreadable, for about [SERVER_WAIT] (a read in flight can add
  * up to its own limit); any other answer, or the bound running out, goes on (a server that is
  * really down still parks, with every way out). App-started commands sent on the return wait for
  * this check ([ReturnCheck]), so their own pre-check doesn't read in the gap either. Then
  * `onForeground()`, then `setAppState(true)` as [CommandOrigin.Return]: if its pre-check still
  * finds the lease unreadable, it is refused without parking (the page's `onForeground()` decides)
  * and sent once more at the page's next holder report, while the app stays in the foreground,
- * for at most [redoWait].
+ * for at most [ReturnCheck.REDO_WAIT].
  *
  * **Reply in the background**: when a holder's reply starts (`busy` turns `true`) with the
  * app in the foreground, the reply service starts (Android 14+, [ReplyServiceController]); it
  * stops once the reply and the release that follows it are done. Going to the background during
  * a reply with the service running defers the release until the reply ends (`busy: false`, which
  * the page reports only once SillyTavern's save of the reply has completed or after its 3 s bound),
- * for at most [backgroundReplyDeadline]; then the reply is interrupted, before Chromium
+ * for at most [BACKGROUND_REPLY_DEADLINE]; then the reply is interrupted, before Chromium
  * freezes the hidden page. Without the service (Android 12–13, or it couldn't start) the reply
- * is interrupted at once. The interrupt: Stop, then one bounded wait ([interruptWait]) for
+ * is interrupted at once. The interrupt: Stop, then one bounded wait ([INTERRUPT_WAIT]) for
  * `busy: false` and the page's report that SillyTavern's save of the partial reply completed
  * (`chatSaved`), so the save lands first, then the release. At the service's time limit in the
  * background (a safety net: the deadline normally comes first), the same interrupt runs before
- * the service stops, bounded by [timeoutStop] so it fits the time Android allows.
+ * the service stops, bounded by [TIMEOUT_STOP] so it fits the time Android allows.
  *
  * Call [start] once, from `Application.onCreate`. Runs on the main thread (the app scope).
  */
@@ -76,15 +76,7 @@ class LeaseLifecycle internal constructor(
     private val returnCheck: ReturnCheck,
     private val scope: CoroutineScope,
     private val now: () -> Instant = Instant::now,
-    private val backoff: () -> Duration = { releaseBackoff() },
-    private val returnWait: Duration = RELEASE_ATTEMPT_BUDGET + RETURN_WAIT_MARGIN,
-    private val interruptWait: Duration = INTERRUPT_WAIT,
-    private val timeoutStop: Duration = TIMEOUT_STOP,
-    private val backgroundReplyDeadline: Duration = BACKGROUND_REPLY_DEADLINE,
-    private val serverWait: Duration = SERVER_WAIT,
-    private val serverRetry: Duration = SERVER_RETRY,
-    private val serverReadLimit: Duration = SERVER_READ_LIMIT,
-    private val redoWait: Duration = ReturnCheck.REDO_WAIT
+    private val backoff: () -> Duration = { releaseBackoff() }
 ) {
 
     @Inject
@@ -143,7 +135,7 @@ class LeaseLifecycle internal constructor(
     /**
      * The reply service reached its time limit (called by the service). In the foreground it just
      * stops. In the background the interrupt runs first (or a release after the reply that is still
-     * pending finishes), then the service stops, at the latest after [timeoutStop] (Android
+     * pending finishes), then the service stops, at the latest after [TIMEOUT_STOP] (Android
      * treats a service that outlives the grace period as not responding); release retries still
      * pending then go on without it.
      */
@@ -170,8 +162,8 @@ class LeaseLifecycle internal constructor(
             return
         }
         scope.launch {
-            if (withTimeoutOrNull(timeoutStop) { job.join() } == null) {
-                Log.w(TAG, "Release not finished after $timeoutStop; stopping the reply service anyway")
+            if (withTimeoutOrNull(TIMEOUT_STOP) { job.join() } == null) {
+                Log.w(TAG, "Release not finished after $TIMEOUT_STOP; stopping the reply service anyway")
             }
             stop()
         }
@@ -198,8 +190,8 @@ class LeaseLifecycle internal constructor(
             Log.i(TAG, "Background while a reply generates: it may finish under the reply service, then releases")
             releaseWhenReplyEnds = true
             replyDeadline = scope.launch {
-                delay(backgroundReplyDeadline)
-                Log.i(TAG, "Reply still running $backgroundReplyDeadline after going to the background: interrupting it")
+                delay(BACKGROUND_REPLY_DEADLINE)
+                Log.i(TAG, "Reply still running $BACKGROUND_REPLY_DEADLINE after going to the background: interrupting it")
                 releaseWhenReplyEnds = false
                 startInterrupt()
             }
@@ -267,11 +259,11 @@ class LeaseLifecycle internal constructor(
             val savesBefore = store.chatSaves.value
             client.interruptReply()
             store.onReplyInterrupted()
-            val settled = withTimeoutOrNull(interruptWait) {
+            val settled = withTimeoutOrNull(INTERRUPT_WAIT) {
                 store.status.first { !it.isReplying() }
                 store.chatSaves.first { it > savesBefore }
             } != null
-            if (!settled) Log.w(TAG, "No busy: false and chat save within $interruptWait; releasing anyway")
+            if (!settled) Log.w(TAG, "No busy: false and chat save within $INTERRUPT_WAIT; releasing anyway")
             if (returned) {
                 Log.i(TAG, "Returned during the interrupt; no release")
                 return@launch
@@ -333,10 +325,10 @@ class LeaseLifecycle internal constructor(
         appState = scope.launch {
             try {
                 if (pending != null && pending.isActive) {
-                    val finished = withTimeoutOrNull(returnWait) { pending.join() } != null
+                    val finished = withTimeoutOrNull(RETURN_WAIT) { pending.join() } != null
                     if (!finished) {
                         pending.cancel()
-                        Log.w(TAG, "Release still in flight after $returnWait; checking the lease anyway")
+                        Log.w(TAG, "Release still in flight after $RETURN_WAIT; checking the lease anyway")
                     }
                 }
                 awaitServer()
@@ -359,28 +351,28 @@ class LeaseLifecycle internal constructor(
     private suspend fun sendReturnAppState(reports: Int) {
         if (client.setAppState(true, CommandOrigin.Return)) return
         Log.i(TAG, "setAppState(true) refused on return; sending it again at the next holder report")
-        if (store.awaitHolderReport(reports, isForeground, redoWait)) {
+        if (store.awaitHolderReport(reports, isForeground, ReturnCheck.REDO_WAIT)) {
             client.setAppState(true)
         } else {
-            Log.i(TAG, "No holder report before leaving or within $redoWait; setAppState(true) not sent again")
+            Log.i(TAG, "No holder report before leaving or within ${ReturnCheck.REDO_WAIT}; setAppState(true) not sent again")
         }
     }
 
     /**
      * The return check: reads the lease while it is unreadable (no network yet), once every
-     * [serverRetry], for about [serverWait] (a read in flight can add up to [serverReadLimit]).
+     * [SERVER_RETRY], for about [SERVER_WAIT] (a read in flight can add up to [SERVER_READ_LIMIT]).
      * Stops early if the app goes back to the background (that background's release stands).
      * Nothing to read without a lease in the page (no report yet, unprotected, protection off).
      */
     private suspend fun awaitServer() {
         val origin = store.lastState.value?.origin ?: return
         if (store.status.value == LeaseStatus.Unprotected || store.status.value == LeaseStatus.Off) return
-        val answered = withTimeoutOrNull(serverWait) {
-            while (isForeground.value && reader.read(origin, serverReadLimit) == LeaseFileRead.Unreadable) {
-                delay(serverRetry)
+        val answered = withTimeoutOrNull(SERVER_WAIT) {
+            while (isForeground.value && reader.read(origin, SERVER_READ_LIMIT) == LeaseFileRead.Unreadable) {
+                delay(SERVER_RETRY)
             }
         } != null
-        if (!answered) Log.i(TAG, "Lease still unreadable after $serverWait on return; going on")
+        if (!answered) Log.i(TAG, "Lease still unreadable after $SERVER_WAIT on return; going on")
     }
 
     /** One `setAppState` at a time, in order (`true` waits for the lease pre-check; `false` isn't checked). */
@@ -397,6 +389,7 @@ class LeaseLifecycle internal constructor(
         const val HOLDER = "holder"
         const val MAX_ATTEMPTS = 3
         val RETURN_WAIT_MARGIN = 500.milliseconds
+        val RETURN_WAIT = RELEASE_ATTEMPT_BUDGET + RETURN_WAIT_MARGIN
 
         /**
          * How long a return waits for the lease to be readable again after the phone wakes. A

@@ -3,18 +3,12 @@ package com.tiffles.travelingtavern.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
-
-/** Whether full SillyTavern's first-visit banner ("Changes here save to your SillyTavern…") was shown. */
-interface FullSillyTavernBannerFlag {
-    val seen: Flow<Boolean>
-
-    suspend fun markSeen()
-}
 
 @Singleton
 class FullSillyTavernBannerStore @Inject constructor(

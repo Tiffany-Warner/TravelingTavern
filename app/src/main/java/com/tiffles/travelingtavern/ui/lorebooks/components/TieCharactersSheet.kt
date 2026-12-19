@@ -11,16 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +34,10 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.SheetErrorLine
+import com.tiffles.travelingtavern.ui.components.SheetMessage
+import com.tiffles.travelingtavern.ui.components.SheetSearchField
+import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.lorebooks.TieOption
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -58,11 +56,7 @@ fun TieCharactersSheet(
     failed: Boolean = false
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    // Expanded only, as Create lorebook's sheet: a half-open sheet would put the search field under the keyboard.
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         TieCharactersContent(
             options = options,
             query = query,
@@ -101,26 +95,11 @@ fun TieCharactersContent(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }
         )
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text(stringResource(R.string.lorebook_tie_search)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        if (failed) {
-            Text(
-                text = stringResource(R.string.lorebook_tie_failed),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-        }
+        SheetSearchField(query = query, onQueryChange = onQueryChange, placeholder = stringResource(R.string.lorebook_tie_search))
+        if (failed) SheetErrorLine(stringResource(R.string.lorebook_tie_failed))
         when {
-            options.isEmpty() -> SheetMessage(stringResource(R.string.lorebook_tie_no_characters))
-            shown.isEmpty() -> SheetMessage(stringResource(R.string.lorebook_tie_no_match))
+            options.isEmpty() -> SheetMessage(stringResource(R.string.lorebook_tie_no_characters), Modifier.padding(16.dp))
+            shown.isEmpty() -> SheetMessage(stringResource(R.string.lorebook_tie_no_match), Modifier.padding(16.dp))
             else -> LazyColumn {
                 items(shown, key = { it.character.id }) { option ->
                     TieRow(option = option, enabled = enabled, onTieChange = onTieChange)
@@ -128,16 +107,6 @@ fun TieCharactersContent(
             }
         }
     }
-}
-
-@Composable
-private fun SheetMessage(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp)
-    )
 }
 
 /** Picture, name ("Primary" under it for a Primary link) and a checkbox; the whole row is the target. */

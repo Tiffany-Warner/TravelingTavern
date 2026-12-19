@@ -46,11 +46,6 @@ jobs:
       - name: Build
         run: ./gradlew assembleDebug
 
-      # Compiles the leaseTest variant, incl. its Hilt component and single-server binding.
-      # Not packaged: that needs leaseTest.serverUrl from local.properties, which CI doesn't have.
-      - name: Compile leaseTest
-        run: ./gradlew compileLeaseTestKotlin hiltJavaCompileLeaseTest
-
       # The release build (what ships), compiled and linted on every run. Unsigned here: signing
       # reads keystore.properties, which only the release machine has.
       - name: Release build and lint

@@ -37,7 +37,4 @@ sealed interface PageError {
      * full SillyTavern shows it. Goes back to [PageState.Ready] once SillyTavern starts.
      */
     data object SetupNeeded : PageError
-
-    /** This build may not load the saved server (the `leaseTest` build allows its test install only). */
-    data object ServerNotAllowed : PageError
 }

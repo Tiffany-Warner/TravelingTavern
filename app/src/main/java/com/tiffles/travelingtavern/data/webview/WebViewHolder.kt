@@ -22,14 +22,10 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
-import com.tiffles.travelingtavern.domain.repository.ServerPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -47,18 +43,16 @@ class WebViewHolder @Inject constructor(
     private val repository: ServerConfigRepositoryImpl,
     private val bridge: BridgeInstaller,
     private val lease: LeaseStateStore,
-    private val serverPolicy: ServerPolicy,
     private val restarter: AppRestarter,
     @ApplicationScope private val scope: CoroutineScope
 ) : PageReloader {
     // The WebView holds this wrapper, not an Activity, so no Activity can leak through it.
     private val contextWrapper = MutableContextWrapper(appContext)
     private val tracker = PageStateTracker()
-    private val watchdog = LoadWatchdog(scope)
-    private val readyWatchdog = StartWatchdog(scope)
+    private val watchdog = Watchdog(scope, Watchdog.LOAD_TIMEOUT)
+    private val readyWatchdog = Watchdog(scope, Watchdog.START_TIMEOUT)
     private val historyReset = HistoryReset()
 
-    private val _pageFinished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _canGoBack = MutableStateFlow(false)
 
     private var serverBaseUrl: String? = null
@@ -97,7 +91,7 @@ class WebViewHolder @Inject constructor(
             readyWatchdog.cancel()
             startWatchdog()
         },
-        onServerAnswered = { watchdog.onServerAnswered() },
+        onServerAnswered = { watchdog.cancel() },
         onPageLoaded = { view, url ->
             bridge.injectScripts(view)
             serverBaseUrl?.let { if (isSameServer(url = url, baseUrl = it)) watchForStart() }
@@ -107,16 +101,12 @@ class WebViewHolder @Inject constructor(
             }
             updateCanGoBack(view)
             logHistory(view)
-            _pageFinished.tryEmit(Unit)
         },
         onHistoryChanged = ::updateCanGoBack,
         onRendererGone = ::onRendererGone
     )
 
     val pageState: StateFlow<PageState> = tracker.state
-
-    /** Fires each time the main page finishes loading, after the bridge scripts are injected. */
-    val pageFinished: SharedFlow<Unit> = _pageFinished.asSharedFlow()
 
     val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
@@ -290,10 +280,6 @@ class WebViewHolder @Inject constructor(
             onNoDocumentStart()
             return
         }
-        if (!serverPolicy.allows(baseUrl)) {
-            tracker.onLoadFailed(PageError.ServerNotAllowed)
-            return
-        }
         view.doOnNonZeroSize {
             // The listener and the lease only take effect on the next navigation, so register them first.
             bridge.registerListener(view, origin = baseUrl)
@@ -316,7 +302,7 @@ class WebViewHolder @Inject constructor(
     }
 
     /**
-     * SillyTavern starting late (after [StartWatchdog] ran out) clears its "didn't start" error. Its
+     * SillyTavern starting late (after [readyWatchdog] ran out) clears its "didn't start" error. Its
      * welcome popup stops this load's timer and says where to answer it; starting clears that too.
      */
     private fun observeSillyTavernStart() {
@@ -352,7 +338,7 @@ class WebViewHolder @Inject constructor(
 
     /** A page that loaded but never started SillyTavern says so instead of loading forever. */
     private fun watchForStart() {
-        readyWatchdog.onPageFinished {
+        readyWatchdog.start {
             val setupNeeded = bridge.setupNeeded.value
             // The popup is still open but the page state lost it (a second finish of the same page): show it again.
             if (setupNeeded) tracker.onSetupNeeded()
@@ -369,10 +355,10 @@ class WebViewHolder @Inject constructor(
      * changes: a page error already hides the lease scrim, and the next page start resets the lease.
      */
     private fun startWatchdog() {
-        watchdog.onLoadStarted {
+        watchdog.start {
             val giveUp = shouldGiveUp(pageState.value, reloadPending = reloadPending, progress = webView.progress)
             reloadPending = false
-            if (!giveUp) return@onLoadStarted
+            if (!giveUp) return@start
             Log.w(TAG, "Page load gave up: no answer from the server")
             webView.stopLoading()
             tracker.onLoadFailed(PageError.Unreachable)

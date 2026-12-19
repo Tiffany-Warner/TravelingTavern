@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.ui.fullsillytavern
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel

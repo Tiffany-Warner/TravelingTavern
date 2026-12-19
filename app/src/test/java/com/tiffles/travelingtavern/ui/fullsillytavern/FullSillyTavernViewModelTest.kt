@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.ui.fullsillytavern
 
-import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import kotlinx.coroutines.Dispatchers

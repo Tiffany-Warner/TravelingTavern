@@ -82,15 +82,7 @@ class LeaseLifecycleTest {
         returnCheck = returnCheck,
         scope = backgroundScope,
         now = { Instant.parse("2026-11-21T10:00:00.123456Z") },
-        backoff = { (100 + backoffs.size * 50).milliseconds.also { backoffs += it } },
-        returnWait = 5_500.milliseconds,
-        interruptWait = 3.seconds,
-        timeoutStop = 8_500.milliseconds,
-        backgroundReplyDeadline = 45.seconds,
-        serverWait = 30.seconds,
-        serverRetry = 1.seconds,
-        serverReadLimit = 2.seconds,
-        redoWait = 60.seconds
+        backoff = { (100 + backoffs.size * 50).milliseconds.also { backoffs += it } }
     ).also { it.start(); runCurrent() }
 
     private fun report(state: String = "holder", reason: String? = null, epoch: Long? = 4L, busy: Boolean = false) =

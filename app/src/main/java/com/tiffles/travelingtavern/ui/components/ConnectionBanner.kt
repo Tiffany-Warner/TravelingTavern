@@ -1,20 +1,14 @@
 package com.tiffles.travelingtavern.ui.components
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -31,22 +25,9 @@ fun ConnectionBanner(
     onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = error.bannerText(),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp)
-            )
+    ErrorBanner(
+        modifier = modifier,
+        actions = {
             BannerAction(
                 error = error,
                 onRetry = onRetry,
@@ -54,6 +35,8 @@ fun ConnectionBanner(
                 onOpenFullSillyTavern = onOpenFullSillyTavern
             )
         }
+    ) {
+        Text(text = error.bannerText(), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -74,7 +57,7 @@ private fun BannerAction(
         is PageError.HttpError -> TextButton(onClick = onRetry) {
             Text(stringResource(R.string.webview_retry))
         }
-        PageError.AuthFailed, PageError.ServerNotAllowed -> TextButton(onClick = onOpenServerSettings) {
+        PageError.AuthFailed -> TextButton(onClick = onOpenServerSettings) {
             Text(stringResource(R.string.webview_server_settings))
         }
         // The sign-in page shows in full SillyTavern; signing in there loads SillyTavern for the app too.
@@ -102,7 +85,6 @@ private fun PageError.bannerText(): String = when (this) {
     PageError.AuthFailed -> stringResource(R.string.banner_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
-    PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
     PageError.SignInRequired -> stringResource(R.string.banner_sign_in)
     PageError.NotStarted -> stringResource(R.string.banner_not_started)
     PageError.SetupNeeded -> stringResource(R.string.setup_needed)

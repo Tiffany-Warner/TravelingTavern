@@ -108,11 +108,8 @@ private fun ErrorActions(
             }
         }
         else -> {
-            // Retrying a refused server loads the same refused server.
-            if (error != PageError.ServerNotAllowed) {
-                Button(onClick = onRetry) {
-                    Text(stringResource(R.string.webview_retry))
-                }
+            Button(onClick = onRetry) {
+                Text(stringResource(R.string.webview_retry))
             }
             TextButton(onClick = onOpenServerSettings) {
                 Text(stringResource(R.string.webview_server_settings))
@@ -127,7 +124,6 @@ private fun PageError.message(): String = when (this) {
     PageError.AuthFailed -> stringResource(R.string.webview_error_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
-    PageError.ServerNotAllowed -> stringResource(R.string.server_not_allowed)
     PageError.SignInRequired -> stringResource(R.string.webview_error_sign_in)
     PageError.NotStarted -> stringResource(R.string.webview_error_not_started)
     PageError.SetupNeeded -> stringResource(R.string.setup_needed)

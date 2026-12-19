@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.session.ExtensionOutcome
-import com.tiffles.travelingtavern.domain.model.session.ProjectLinks
+import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionDialog
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionWork
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme

@@ -1,5 +1,21 @@
 package com.tiffles.travelingtavern.ui.navigation
 
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Height of the Chat screen's own top bar. The app shell moves the shared WebView down by
+ * this much, so the page sits exactly below the bar.
+ */
+val ChatChromeHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight
+
+/**
+ * The input bar's usual height before it has been measured. The shell keeps the WebView's
+ * bottom above the bar, so the page never sits under it.
+ */
+val DefaultChatInputBarHeight: Dp = 120.dp
+
 /**
  * How the shared SillyTavern WebView is shown on a destination. [revealed]: not covered by a
  * native screen. [clean]: the clean theme is on (off only on full SillyTavern). [aboveInputBar]:

@@ -4,65 +4,33 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class StartWatchdogTest {
+class WatchdogRulesTest {
 
-    private fun TestScope.watchdog() = StartWatchdog(scope = backgroundScope, timeout = 30.seconds)
+    // -- shouldGiveUp
 
     @Test
-    fun `runs out 30 s after the page finished`() = runTest {
-        var timeouts = 0
-        val watchdog = watchdog()
-
-        watchdog.onPageFinished { timeouts++ }
-        advanceTimeBy(29_999L)
-        runCurrent()
-        assertEquals(0, timeouts)
-
-        advanceTimeBy(2L)
-        runCurrent()
-        assertEquals(1, timeouts)
+    fun `a load still loading is given up on`() {
+        assertTrue(shouldGiveUp(PageState.Loading, reloadPending = false, progress = 10))
     }
 
     @Test
-    fun `the next page start cancels it`() = runTest {
-        var timeouts = 0
-        val watchdog = watchdog()
-
-        watchdog.onPageFinished { timeouts++ }
-        advanceTimeBy(20_000L)
-        watchdog.cancel()
-        advanceTimeBy(60_000L)
-        runCurrent()
-
-        assertEquals(0, timeouts)
+    fun `a reload that never started is given up on, whatever the state still shows`() {
+        assertTrue(shouldGiveUp(PageState.Ready, reloadPending = true, progress = 10))
+        assertTrue(shouldGiveUp(PageState.Error(PageError.Unreachable), reloadPending = true, progress = 10))
     }
 
     @Test
-    fun `one timer per load, counted from the last finish`() = runTest {
-        var timeouts = 0
-        val watchdog = watchdog()
-
-        watchdog.onPageFinished { timeouts++ }
-        advanceTimeBy(20_000L)
-        watchdog.onPageFinished { timeouts++ }
-        advanceTimeBy(20_000L)
-        runCurrent()
-        assertEquals(0, timeouts)
-
-        advanceTimeBy(10_001L)
-        runCurrent()
-        assertEquals(1, timeouts)
+    fun `a reload the page cancelled, a ready page and an ended load are left alone`() {
+        assertFalse(shouldGiveUp(PageState.Ready, reloadPending = true, progress = 100))
+        assertFalse(shouldGiveUp(PageState.Ready, reloadPending = false, progress = 10))
+        assertFalse(shouldGiveUp(PageState.Error(PageError.Unreachable), reloadPending = false, progress = 10))
     }
+
+    // -- isNotStarted
 
     @Test
     fun `a loaded page without ready did not start`() {

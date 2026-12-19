@@ -133,15 +133,30 @@ class LeaseGuardViewModel @Inject constructor(
 }
 
 internal fun leaseGuardUiState(status: LeaseStatus, unprotected: Boolean, waiting: Boolean, warning: LeaseAction?) =
-    LeaseGuardUiState(
-        scrim = status.toScrimState(),
-        actions = status.scrimActions(),
-        warning = warning,
-        // Off says it all; the "Not protected" line would only repeat it.
-        unprotected = unprotected && status != LeaseStatus.Off,
-        protectionOff = status == LeaseStatus.Off,
-        waiting = waiting
-    )
+    status.toScrimState().let { scrim ->
+        LeaseGuardUiState(
+            scrim = scrim,
+            actions = shownActions(scrim, status.scrimActions()),
+            warning = warning,
+            // Off says it all; the "Not protected" line would only repeat it.
+            unprotected = unprotected && status != LeaseStatus.Off,
+            protectionOff = status == LeaseStatus.Off,
+            waiting = waiting
+        )
+    }
+
+/**
+ * The scrim's buttons for [scrim], primary first. On [ScrimState.Unreadable], where Use here and
+ * Refresh both only try again, Refresh comes first and Use here is left out, but only when Refresh
+ * is offered, so the scrim never loses its way out. The other actions keep their order. Every
+ * other state shows [actions] as they are.
+ */
+internal fun shownActions(scrim: ScrimState?, actions: List<LeaseAction>): List<LeaseAction> =
+    if (scrim == ScrimState.Unreadable && LeaseAction.Refresh in actions) {
+        listOf(LeaseAction.Refresh) + actions.filter { it != LeaseAction.Refresh && it != LeaseAction.UseHere }
+    } else {
+        actions
+    }
 
 /** Holder, not yet reported, unprotected and protection off: no scrim. */
 internal fun LeaseStatus.toScrimState(): ScrimState? = when (this) {
