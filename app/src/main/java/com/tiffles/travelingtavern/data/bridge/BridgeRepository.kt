@@ -146,7 +146,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
-            BridgeMessage.MemoryRetryEnded, is BridgeMessage.MemoryPreviewResult -> Unit
+            is BridgeMessage.MemoryPreviewResult -> Unit
         }
         _messages.tryEmit(message)
     }

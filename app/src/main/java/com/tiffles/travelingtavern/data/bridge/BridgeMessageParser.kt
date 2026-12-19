@@ -64,7 +64,6 @@ object BridgeMessageParser {
             "apiModels" -> decode(obj, BridgeMessage.ApiModels.serializer())
             "memoryPreview" -> decode(obj, BridgeMessage.MemoryPreview.serializer())
             "memoryPreviewClosed" -> decode(obj, BridgeMessage.MemoryPreviewClosed.serializer())
-            "memoryRetryEnded" -> BridgeMessage.MemoryRetryEnded
             "memoryPreviewResult" -> decode(obj, BridgeMessage.MemoryPreviewResult.serializer())
             else -> BridgeMessage.Unknown(type)
         }

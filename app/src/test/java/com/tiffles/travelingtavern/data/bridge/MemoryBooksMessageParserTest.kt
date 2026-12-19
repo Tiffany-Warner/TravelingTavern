@@ -51,9 +51,8 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `closed, retry ended and the answer`() {
+    fun `closed and the answer`() {
         assertEquals(BridgeMessage.MemoryPreviewClosed(4), BridgeMessageParser.parse("""{"v":1,"type":"memoryPreviewClosed","id":4}"""))
-        assertEquals(BridgeMessage.MemoryRetryEnded, BridgeMessageParser.parse("""{"v":1,"type":"memoryRetryEnded"}"""))
         assertEquals(
             BridgeMessage.MemoryPreviewResult("mb1", ok = false, error = "gone"),
             BridgeMessageParser.parse("""{"v":1,"type":"memoryPreviewResult","requestId":"mb1","ok":false,"error":"gone"}""")

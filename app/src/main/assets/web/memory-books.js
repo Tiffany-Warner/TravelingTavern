@@ -15,18 +15,10 @@
         const S = window.__ttSelectors;
         const MB = S.memoryBooks;
         const P = MB.preview;
-        /**
-         * How often, and how long at most, a Try again is watched for Memory Books ending it without a new
-         * preview. The same 5 minutes the app waits before it gives up on its own.
-         */
-        const RETRY_POLL_MS = 1000;
-        const RETRY_WATCH_MAX_MS = 5 * 60 * 1000;
-
         let observer = null;
         let lastId = 0;
-        /** The preview the app was told about: `{ id, dialog, locked, retried }`, or null. */
+        /** The preview the app was told about: `{ id, dialog, locked }`, or null. */
         let shown = null;
-        let retryTimer = null;
 
         function onReady() {
             if (observer) return;
@@ -58,8 +50,7 @@
             const fields = dialog && controls(dialog);
             // Fields or buttons missing: nothing is posted, and Memory Books' own pop-up stays in the chat.
             if (!fields) return;
-            stopRetryWatch();
-            shown = { id: ++lastId, dialog: dialog, locked: isLocked(fields.title), retried: false };
+            shown = { id: ++lastId, dialog: dialog, locked: isLocked(fields.title) };
             dialog.addEventListener('close', check);
             kit.post('memoryPreview', {
                 id: shown.id,
@@ -76,7 +67,6 @@
             shown = null;
             closed.dialog.removeEventListener('close', check);
             kit.post('memoryPreviewClosed', { id: closed.id });
-            if (closed.retried && !closed.locked) watchRetry();
         }
 
         function openPreview() {
@@ -87,14 +77,13 @@
             return null;
         }
 
-        /** The preview's three fields and three buttons, or null when any is missing. */
+        /** The preview's three fields and the two buttons the app presses, or null when any is missing. */
         function controls(dialog) {
             const found = {
                 title: dialog.querySelector(P.title),
                 content: dialog.querySelector(P.content),
                 keywords: dialog.querySelector(P.keywords),
                 save: dialog.querySelector(P.save),
-                retry: dialog.querySelector(P.retry),
                 cancel: dialog.querySelector(P.cancel),
             };
             return Object.keys(found).every(function (key) { return !!found[key]; }) ? found : null;
@@ -131,56 +120,6 @@
             return text === '?' ? 0 : Number(text);
         }
 
-        /**
-         * After a Try again on a memory preview: posts `memoryRetryEnded` once Memory Books has stopped
-         * working without a new preview (an error, or its retry limit). Nothing when its state can't be
-         * read: the app then relies on its own limit.
-         */
-        function watchRetry() {
-            stopRetryWatch();
-            const startedAt = Date.now();
-            processingFlag().then(function (isProcessing) {
-                if (!isProcessing || shown) return;
-                const tick = function () {
-                    retryTimer = null;
-                    if (shown || Date.now() - startedAt > RETRY_WATCH_MAX_MS) return;
-                    if (!isProcessing()) {
-                        kit.post('memoryRetryEnded');
-                        return;
-                    }
-                    retryTimer = setTimeout(tick, RETRY_POLL_MS);
-                };
-                retryTimer = setTimeout(tick, RETRY_POLL_MS);
-            });
-        }
-
-        function stopRetryWatch() {
-            if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = null;
-        }
-
-        /**
-         * Memory Books' `isMemoryProcessing`, from the module SillyTavern loaded, or null. Imported only
-         * from the URL of a module script already on the page: any other URL would run a second copy.
-         */
-        async function processingFlag() {
-            try {
-                const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
-                const found = extensions[MB.findExtension](MB.folder);
-                const manifest = found && typeof extensions[MB.getManifest] === 'function' ? extensions[MB.getManifest](MB.folder) : null;
-                if (!manifest || typeof manifest.js !== 'string') return null;
-                const url = new URL(MB.scriptRoot + found.name + '/' + manifest.js, location.href).href;
-                const scripts = document.querySelectorAll('script[type="module"]');
-                const loaded = Array.prototype.some.call(scripts, function (script) { return script.src === url; });
-                if (!loaded) return null;
-                const module = await import(url);
-                return typeof module[MB.isProcessing] === 'function' ? module[MB.isProcessing] : null;
-            } catch (e) {
-                kit.postError('Memory Books state check failed: ' + e);
-                return null;
-            }
-        }
-
         function setValue(field, value) {
             field.value = value;
             field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -189,7 +128,7 @@
         /**
          * Answers preview [id] the way the user's tap in the pop-up would: `save` writes [title] (unless
          * locked), [content] and [keywords] (joined with ", ") into its fields and presses Edit & Save;
-         * `retry` presses Retry Generation; `discard` presses Cancel. Answers `memoryPreviewResult`
+         * `discard` presses Cancel. Answers `memoryPreviewResult`
          * tagged [requestId]: ok, or `gone` when that preview isn't open any more.
          */
         function answerMemoryPreview(requestId, id, action, title, content, keywords) {
@@ -205,9 +144,6 @@
                     setValue(fields.content, String(content));
                     setValue(fields.keywords, (Array.isArray(keywords) ? keywords : []).map(String).join(', '));
                     fields.save.click();
-                } else if (action === 'retry') {
-                    current.retried = true;
-                    fields.retry.click();
                 } else if (action === 'discard') {
                     fields.cancel.click();
                 } else {

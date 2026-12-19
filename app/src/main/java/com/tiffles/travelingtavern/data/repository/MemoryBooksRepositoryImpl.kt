@@ -16,11 +16,9 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -58,8 +56,6 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         combine(numbered, lease.status) { current, status -> if (status is LeaseStatus.Parked) null else current?.toDomain() }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
-    override val retryEnded: Flow<Unit> = bridge.messages.filter { it == BridgeMessage.MemoryRetryEnded }.map { }
-
     override fun claimReview(id: Long): Boolean = lastClaimed.getAndUpdate { maxOf(it, id) } < id
 
     override suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit> {
@@ -84,7 +80,6 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     private suspend fun send(requestId: String, pageId: Int, answer: MemoryPreviewAnswer): Boolean = when (answer) {
         is MemoryPreviewAnswer.Save ->
             client.answerMemoryPreview(requestId, pageId, ACTION_SAVE, answer.title, answer.content, answer.keywords)
-        MemoryPreviewAnswer.TryAgain -> client.answerMemoryPreview(requestId, pageId, ACTION_RETRY, "", "", emptyList())
         MemoryPreviewAnswer.Discard -> client.answerMemoryPreview(requestId, pageId, ACTION_DISCARD, "", "", emptyList())
     }
 
@@ -107,7 +102,6 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     internal companion object {
         private const val TAG = "MemoryBooksRepository"
         private const val ACTION_SAVE = "save"
-        private const val ACTION_RETRY = "retry"
         private const val ACTION_DISCARD = "discard"
         private const val ERROR_GONE = "gone"
         val ACTION_TIMEOUT = 10.seconds

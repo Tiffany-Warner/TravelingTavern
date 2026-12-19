@@ -10,10 +10,7 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,17 +21,14 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** What Review memory is waiting for after a tap. */
-enum class ReviewBusy { Saving, TryingAgain, Discarding }
+enum class ReviewBusy { Saving, Discarding }
 
 /** How Review memory ended: [Done] says nothing; the others tell Chat why nothing was saved. */
 enum class ReviewMemoryEnd {
     Done,
 
     /** The preview went away without the app's answer (SillyTavern reloaded, Memory Books closed it, the page parked). */
-    NotSaved,
-
-    /** Memory Books ended a Try again without a new version. */
-    NoNewVersion
+    NotSaved
 }
 
 sealed interface ReviewMemoryUiState {
@@ -62,7 +56,8 @@ sealed interface ReviewMemoryUiState {
 
 /**
  * Review memory: the user's edits of Memory Books' open preview, handed back to Memory Books with
- * one of its own buttons (Save, Try again, Discard). Nothing is ever sent without a tap.
+ * one of its own buttons (Save or Discard). Nothing is ever sent without a tap. There is no Try
+ * again: Memory Books runs memories as jobs, and there its Retry Generation fails the job.
  */
 @HiltViewModel
 class ReviewMemoryViewModel @Inject constructor(
@@ -83,11 +78,9 @@ class ReviewMemoryViewModel @Inject constructor(
     val actionFailed: Flow<Unit> = _actionFailed.receiveAsFlow()
 
     private var hasEnded = false
-    private var retryLimit: Job? = null
 
     init {
         viewModelScope.launch { repository.preview.collect(::onPreview) }
-        viewModelScope.launch { repository.retryEnded.collect { if (busy() == ReviewBusy.TryingAgain) end(ReviewMemoryEnd.NoNewVersion) } }
     }
 
     fun onTitleChange(title: String) = edit { if (it.titleLocked) it else it.copy(title = title) }
@@ -116,22 +109,11 @@ class ReviewMemoryViewModel @Inject constructor(
         send(state, ReviewBusy.Saving, answer) { end(ReviewMemoryEnd.Done) }
     }
 
-    /** Memory Books makes a new version; the screen waits for its new preview. */
-    fun tryAgain() {
-        val state = reviewing() ?: return
-        if (state.busy != null) return
-        send(state, ReviewBusy.TryingAgain, MemoryPreviewAnswer.TryAgain) { startRetryLimit() }
-    }
-
-    /**
-     * Discard or Back. Asks first, unless nothing is waiting to be saved: during Try again the
-     * old version is gone already, so the screen just closes (a new version opens from Chat again).
-     */
+    /** Discard or Back: asks first. */
     fun back() {
         val state = _uiState.value
         when {
             state !is ReviewMemoryUiState.Reviewing -> end(ReviewMemoryEnd.Done)
-            state.busy == ReviewBusy.TryingAgain -> end(ReviewMemoryEnd.Done)
             state.busy != null -> Unit
             else -> _uiState.value = state.copy(showDiscard = true)
         }
@@ -174,19 +156,15 @@ class ReviewMemoryViewModel @Inject constructor(
         if (hasEnded) return
         val state = _uiState.value
         when {
-            preview == null -> when ((state as? ReviewMemoryUiState.Reviewing)?.busy) {
-                // The old version closes before the new one comes; a Save or Discard on its way ends with its
-                // own answer, which tells a pressed button from a preview that went away first.
-                ReviewBusy.TryingAgain, ReviewBusy.Saving, ReviewBusy.Discarding -> Unit
-                null -> end(ReviewMemoryEnd.NotSaved)
-            }
+            // A Save or Discard on its way ends with its own answer, which tells a pressed button from a
+            // preview that went away first.
+            preview == null -> if ((state as? ReviewMemoryUiState.Reviewing)?.busy == null) end(ReviewMemoryEnd.NotSaved)
             state !is ReviewMemoryUiState.Reviewing || preview.id != state.previewId -> show(preview)
         }
     }
 
-    /** A new preview (the first, Try again's new version, or one Memory Books put in its place) replaces the form. */
+    /** A new preview (the first, or one Memory Books put in its place) replaces the form. */
     private fun show(preview: MemoryPreview) {
-        retryLimit?.cancel()
         repository.claimReview(preview.id)
         _uiState.value = ReviewMemoryUiState.Reviewing(
             previewId = preview.id,
@@ -198,15 +176,6 @@ class ReviewMemoryViewModel @Inject constructor(
         )
     }
 
-    /** Ends a Try again that never brings a new version: the page can't tell for tracker previews. */
-    private fun startRetryLimit() {
-        retryLimit?.cancel()
-        retryLimit = viewModelScope.launch {
-            delay(RETRY_LIMIT)
-            if (busy() == ReviewBusy.TryingAgain) end(ReviewMemoryEnd.NoNewVersion)
-        }
-    }
-
     /** Leaves the screen once. A Back after that (the first close didn't happen) still leaves. */
     private fun end(how: ReviewMemoryEnd) {
         if (hasEnded) {
@@ -214,20 +183,12 @@ class ReviewMemoryViewModel @Inject constructor(
             return
         }
         hasEnded = true
-        retryLimit?.cancel()
         _uiState.value = ReviewMemoryUiState.Waiting
         _ended.trySend(how)
     }
 
     private fun reviewing(): ReviewMemoryUiState.Reviewing? = _uiState.value as? ReviewMemoryUiState.Reviewing
 
-    private fun busy(): ReviewBusy? = reviewing()?.busy
-
     private fun edit(change: (ReviewMemoryUiState.Reviewing) -> ReviewMemoryUiState.Reviewing) =
         _uiState.update { if (it is ReviewMemoryUiState.Reviewing && it.busy == null) change(it) else it }
-
-    internal companion object {
-        /** How long a Try again waits for a new version when Memory Books can't say it gave up. */
-        val RETRY_LIMIT = 5.minutes
-    }
 }

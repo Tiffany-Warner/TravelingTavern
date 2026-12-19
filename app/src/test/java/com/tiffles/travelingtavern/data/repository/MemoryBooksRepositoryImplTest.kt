@@ -19,7 +19,6 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.plus
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -142,7 +141,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `retry and discard press their buttons`() = runTest {
+    fun `discard presses Cancel`() = runTest {
         val repository = repository()
         preview(2)
         val id = repository.preview.value!!.id
@@ -151,10 +150,8 @@ class MemoryBooksRepositoryImplTest {
             true
         }
 
-        repository.answer(id, MemoryPreviewAnswer.TryAgain)
         repository.answer(id, MemoryPreviewAnswer.Discard)
 
-        coVerify { client.answerMemoryPreview(any(), 2, "retry", any(), any(), any()) }
         coVerify { client.answerMemoryPreview(any(), 2, "discard", any(), any(), any()) }
     }
 
@@ -167,26 +164,15 @@ class MemoryBooksRepositoryImplTest {
             bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}","ok":false,"error":"gone"}""")
             true
         }
-        coEvery { client.answerMemoryPreview(any(), any(), "retry", any(), any(), any()) } returns false
         coEvery { client.answerMemoryPreview(any(), any(), "save", any(), any(), any()) } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
             true
         }
 
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id, MemoryPreviewAnswer.Discard)))
-        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.answer(id, MemoryPreviewAnswer.TryAgain)))
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.answer(id, MemoryPreviewAnswer.Save("T", "C", emptyList()))))
+        coEvery { client.answerMemoryPreview(any(), any(), "save", any(), any(), any()) } returns false
         assertEquals(MemoryBooksFailure.Failed, failureOf(repository.answer(id, MemoryPreviewAnswer.Save("T", "C", emptyList()))))
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id + 1, MemoryPreviewAnswer.Discard)))
-    }
-
-    @Test
-    fun `retry ended reaches listeners`() = runTest {
-        val repository = repository()
-        var ended = 0
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.retryEnded.collect { ended++ } }
-
-        bridge.onRawMessage("""{"v":1,"type":"memoryRetryEnded"}""")
-
-        assertEquals(1, ended)
     }
 }

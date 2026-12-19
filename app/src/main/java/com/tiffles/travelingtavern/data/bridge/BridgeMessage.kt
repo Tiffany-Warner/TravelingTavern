@@ -320,9 +320,6 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryPreviewClosed(val id: Int) : BridgeMessage
 
-    /** After a Try again: Memory Books stopped without a new preview (an error, or its retry limit). */
-    data object MemoryRetryEnded : BridgeMessage
-
     /** The answer to `answerMemoryPreview`, tagged [requestId]. [error] is `gone` or `failed`. */
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage

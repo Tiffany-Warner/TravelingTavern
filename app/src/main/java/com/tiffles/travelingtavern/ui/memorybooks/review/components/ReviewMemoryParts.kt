@@ -18,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -102,13 +101,12 @@ private fun ReviewMemoryMenu(onOpenFullSillyTavern: () -> Unit) {
     }
 }
 
-/** Discard (text), Try again (outlined), Save (filled), at the bottom above the keyboard. */
+/** Discard (text) and Save (filled), at the bottom above the keyboard. */
 @Composable
 fun ReviewMemoryButtons(
     canSave: Boolean,
     enabled: Boolean,
     onDiscard: () -> Unit,
-    onTryAgain: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -117,7 +115,6 @@ fun ReviewMemoryButtons(
         modifier = modifier.fillMaxWidth().imePadding().padding(16.dp)
     ) {
         TextButton(onClick = onDiscard, enabled = enabled) { Text(stringResource(R.string.memory_review_discard)) }
-        OutlinedButton(onClick = onTryAgain, enabled = enabled) { Text(stringResource(R.string.memory_review_try_again)) }
         Button(onClick = onSave, enabled = canSave, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.memory_review_save)) }
     }
 }
@@ -141,6 +138,6 @@ private fun ReviewMemoryTopBarPreview() {
 @Composable
 private fun ReviewMemoryButtonsPreview() {
     TravelingTavernTheme {
-        ReviewMemoryButtons(canSave = true, enabled = true, onDiscard = {}, onTryAgain = {}, onSave = {})
+        ReviewMemoryButtons(canSave = true, enabled = true, onDiscard = {}, onSave = {})
     }
 }

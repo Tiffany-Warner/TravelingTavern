@@ -33,9 +33,6 @@ sealed interface MemoryPreviewAnswer {
         override fun toString() = "Save(title=${title.length}, content=${content.length}, keywords=${keywords.size})"
     }
 
-    /** Retry Generation: Memory Books makes a new version and shows a new preview. */
-    data object TryAgain : MemoryPreviewAnswer
-
     /** Cancel: nothing is saved and the messages stay unprocessed. */
     data object Discard : MemoryPreviewAnswer
 }

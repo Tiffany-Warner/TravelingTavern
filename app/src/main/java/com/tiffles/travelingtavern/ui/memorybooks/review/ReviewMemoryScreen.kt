@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -23,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -49,7 +46,6 @@ data class ReviewMemoryActions(
     val onContentChange: (String) -> Unit = {},
     val keywordEvents: KeywordEvents = KeywordEvents(onType = { line, _ -> line }, onCommit = {}, onRemove = {}, onEdit = {}),
     val onSave: () -> Unit = {},
-    val onTryAgain: () -> Unit = {},
     val onDiscard: () -> Unit = {},
     val onConfirmDiscard: () -> Unit = {},
     val onKeepReviewing: () -> Unit = {},
@@ -90,7 +86,6 @@ fun ReviewMemoryScreen(
                     onEdit = viewModel::editKeyword
                 ),
                 onSave = viewModel::save,
-                onTryAgain = viewModel::tryAgain,
                 onDiscard = viewModel::back,
                 onConfirmDiscard = viewModel::discard,
                 onKeepReviewing = viewModel::keepReviewing,
@@ -125,7 +120,6 @@ fun ReviewMemoryContent(
                     canSave = reviewing.canSave,
                     enabled = reviewing.busy == null,
                     onDiscard = actions.onDiscard,
-                    onTryAgain = actions.onTryAgain,
                     onSave = actions.onSave
                 )
             }
@@ -133,11 +127,7 @@ fun ReviewMemoryContent(
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            when {
-                reviewing == null -> Unit
-                reviewing.busy == ReviewBusy.TryingAgain -> TryingAgain()
-                else -> ReviewFields(reviewing, actions)
-            }
+            if (reviewing != null) ReviewFields(reviewing, actions)
         }
     }
     if (reviewing?.showDiscard == true) {
@@ -147,22 +137,6 @@ fun ReviewMemoryContent(
             confirmLabel = stringResource(R.string.memory_review_discard),
             onConfirm = actions.onConfirmDiscard,
             onDismiss = actions.onKeepReviewing
-        )
-    }
-}
-
-@Composable
-private fun TryingAgain() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CircularProgressIndicator()
-        Text(
-            text = stringResource(R.string.memory_review_trying_again),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -240,12 +214,6 @@ private fun ReviewMemoryTrackerPreview() {
             actions = ReviewMemoryActions()
         )
     }
-}
-
-@Preview(name = "Trying again", showBackground = true, widthDp = 390, heightDp = 844)
-@Composable
-private fun ReviewMemoryTryingAgainPreview() {
-    TravelingTavernTheme { ReviewMemoryContent(uiState = previewState.copy(busy = ReviewBusy.TryingAgain), actions = ReviewMemoryActions()) }
 }
 
 @Preview(name = "Discard dialog", showBackground = true, widthDp = 390, heightDp = 844)

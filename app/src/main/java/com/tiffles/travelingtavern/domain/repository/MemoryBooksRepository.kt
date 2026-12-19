@@ -2,7 +2,6 @@ package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Why answering a memory preview failed. */
@@ -28,9 +27,6 @@ interface MemoryBooksRepository {
      * the session lease. A new preview replaces the old one.
      */
     val preview: StateFlow<MemoryPreview?>
-
-    /** Emits when Memory Books ended a Try again without a new preview (an error, or its retry limit). */
-    val retryEnded: Flow<Unit>
 
     /**
      * True the first time it is called for preview [id], false after: Review memory opens once per

@@ -205,7 +205,6 @@ private fun MemoryReviewEndNotice(reviewEnd: ReviewMemoryEnd?, snackbarHostState
     LaunchedEffect(reviewEnd) {
         val message = when (reviewEnd) {
             ReviewMemoryEnd.NotSaved -> R.string.memory_review_not_saved
-            ReviewMemoryEnd.NoNewVersion -> R.string.memory_review_no_new_version
             ReviewMemoryEnd.Done, null -> null
         }
         if (message != null) snackbarHostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Long)

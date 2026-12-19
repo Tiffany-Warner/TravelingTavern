@@ -558,13 +558,10 @@
     <string name="memory_review_field_title">Title</string>
     <string name="memory_review_field_memory">Memory</string>
     <string name="memory_review_save">Save</string>
-    <string name="memory_review_try_again">Try again</string>
     <string name="memory_review_discard">Discard</string>
-    <string name="memory_review_trying_again">Making a new version…</string>
     <string name="memory_review_open_full">Open in full SillyTavern</string>
     <string name="memory_review_discard_title">Discard this memory?</string>
     <string name="memory_review_discard_message">It won\'t be saved, and these messages stay unprocessed.</string>
     <string name="memory_review_failed">Couldn\'t reach SillyTavern. Try again.</string>
     <string name="memory_review_not_saved">This memory wasn\'t saved: SillyTavern reloaded or closed it. Make a memory to try again.</string>
-    <string name="memory_review_no_new_version">Memory Books didn\'t make a new version, so nothing was saved. Make a memory to try again.</string>
 </resources>

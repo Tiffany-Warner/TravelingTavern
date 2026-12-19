@@ -11,9 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -160,64 +158,13 @@ class ReviewMemoryViewModelTest {
     }
 
     @Test
-    fun `try again waits through the close, then shows the new version`() = runTest(dispatcher) {
-        val (vm, ended) = open()
-        vm.onContentChange("Edited")
-
-        vm.tryAgain()
-        assertEquals(ReviewBusy.TryingAgain, vm.reviewing.busy)
-        repository.preview.value = null
-        assertEquals(ReviewBusy.TryingAgain, vm.reviewing.busy)
-        repository.preview.value = memoryPreview(id = 2, content = "Second version")
-
-        assertEquals(2L, vm.reviewing.previewId)
-        assertEquals("Second version", vm.reviewing.content)
-        assertEquals(null, vm.reviewing.busy)
-        assertTrue(2L in repository.claimed)
-        assertTrue(ended.isEmpty())
-    }
-
-    @Test
-    fun `try again that Memory Books ends without a new version`() = runTest(dispatcher) {
-        val (vm, ended) = open()
-        vm.tryAgain()
-        repository.preview.value = null
-
-        repository.retryEnded.emit(Unit)
-
-        assertEquals(listOf(ReviewMemoryEnd.NoNewVersion), ended)
-    }
-
-    @Test
-    fun `try again gives up after its limit`() = runTest(dispatcher) {
-        val (vm, ended) = open()
-        vm.tryAgain()
-        repository.preview.value = null
-
-        advanceTimeBy(ReviewMemoryViewModel.RETRY_LIMIT)
-        runCurrent()
-
-        assertEquals(listOf(ReviewMemoryEnd.NoNewVersion), ended)
-    }
-
-    @Test
-    fun `back during try again just leaves`() = runTest(dispatcher) {
-        val (vm, ended) = open()
-        vm.tryAgain()
-
-        vm.back()
-
-        assertEquals(listOf(ReviewMemoryEnd.Done), ended)
-    }
-
-    @Test
     fun `buttons wait while an answer is on its way`() = runTest(dispatcher) {
         val (vm, _) = open()
         repository.gate = CompletableDeferred()
 
         vm.save()
-        vm.tryAgain()
         vm.back()
+        vm.discard()
 
         assertEquals(1, repository.answers.size)
         assertFalse(vm.reviewing.showDiscard)

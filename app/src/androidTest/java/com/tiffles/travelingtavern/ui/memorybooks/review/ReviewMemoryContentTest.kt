@@ -47,7 +47,6 @@ class ReviewMemoryContentTest {
                 uiState = uiState,
                 actions = ReviewMemoryActions(
                     onSave = { calls += "save" },
-                    onTryAgain = { calls += "tryAgain" },
                     onDiscard = { calls += "discard" },
                     onConfirmDiscard = { calls += "confirmDiscard" },
                     onKeepReviewing = { calls += "keep" },
@@ -76,10 +75,9 @@ class ReviewMemoryContentTest {
         show(state)
 
         composeRule.onNodeWithText(text(R.string.memory_review_save)).performClick()
-        composeRule.onNodeWithText(text(R.string.memory_review_try_again)).performClick()
         composeRule.onNodeWithText(text(R.string.memory_review_discard)).performClick()
 
-        assertEquals(listOf("save", "tryAgain", "discard"), calls)
+        assertEquals(listOf("save", "discard"), calls)
     }
 
     @Test
@@ -96,7 +94,7 @@ class ReviewMemoryContentTest {
         show(state.copy(content = " "))
 
         composeRule.onNodeWithText(text(R.string.memory_review_save)).assertIsNotEnabled()
-        composeRule.onNodeWithText(text(R.string.memory_review_try_again)).assertIsEnabled()
+        composeRule.onNodeWithText(text(R.string.memory_review_discard)).assertIsEnabled()
     }
 
     @Test
@@ -122,12 +120,10 @@ class ReviewMemoryContentTest {
     }
 
     @Test
-    fun tryingAgainShowsProgressAndTurnsTheButtonsOff() {
-        show(state.copy(busy = ReviewBusy.TryingAgain))
+    fun savingTurnsTheButtonsOff() {
+        show(state.copy(busy = ReviewBusy.Saving))
 
-        composeRule.onNodeWithText(text(R.string.memory_review_trying_again)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.memory_review_save)).assertIsNotEnabled()
-        composeRule.onNodeWithText(text(R.string.memory_review_try_again)).assertIsNotEnabled()
         composeRule.onNodeWithText(text(R.string.memory_review_discard)).assertIsNotEnabled()
     }
 }
