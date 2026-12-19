@@ -102,9 +102,10 @@ class ReviewMemoryContentTest {
         show(state.copy(title = "Relationship tracker", titleLocked = true))
 
         composeRule.onNodeWithText(context.getString(R.string.memory_review_tracker_title, "Relationship tracker")).assertIsDisplayed()
-        composeRule.onNode(hasSetTextAction() and hasText("Relationship tracker")).performTextReplacement("Other")
+        // Read-only: Compose gives the field no text input action.
+        composeRule.onNode(hasSetTextAction() and hasText("Relationship tracker")).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.memory_review_field_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.entry_keywords)).assertDoesNotExist()
-        assertEquals(emptyList<String>(), calls)
     }
 
     @Test
