@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.ui.lorebooks
+package com.tiffles.travelingtavern.ui.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,8 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookKeywords
-import com.tiffles.travelingtavern.ui.lorebooks.components.KeywordChipsField
+import com.tiffles.travelingtavern.domain.model.LorebookKeywords
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule

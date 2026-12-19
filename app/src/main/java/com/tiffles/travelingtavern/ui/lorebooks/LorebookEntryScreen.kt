@@ -56,7 +56,8 @@ import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.LongTextField
-import com.tiffles.travelingtavern.ui.lorebooks.components.KeywordChipsField
+import com.tiffles.travelingtavern.ui.components.KeywordChipsField
+import com.tiffles.travelingtavern.ui.components.KeywordEvents
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -180,14 +181,6 @@ fun LorebookEntryContent(
         )
     }
 }
-
-/** What the keyword field reports, handled by the ViewModel (see [KeywordChipsField]). */
-class KeywordEvents(
-    val onType: (line: String, pasted: Boolean) -> String,
-    val onCommit: () -> Unit,
-    val onRemove: (String) -> Unit,
-    val onEdit: (String) -> Unit
-)
 
 @Composable
 private fun EntryOverflowMenu(onDeleteClick: () -> Unit) {

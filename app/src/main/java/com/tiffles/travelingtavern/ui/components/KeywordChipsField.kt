@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.ui.lorebooks.components
+package com.tiffles.travelingtavern.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.foundation.border
@@ -131,6 +131,14 @@ fun KeywordChipsField(
         )
     }
 }
+
+/** What the keyword field reports, handled by the ViewModel (see [KeywordChipsField] and [KeywordDraft]). */
+class KeywordEvents(
+    val onType: (line: String, pasted: Boolean) -> String,
+    val onCommit: () -> Unit,
+    val onRemove: (String) -> Unit,
+    val onEdit: (String) -> Unit
+)
 
 /** The outlined box around the chips and the line; accent and thicker while the line has focus. */
 @Composable

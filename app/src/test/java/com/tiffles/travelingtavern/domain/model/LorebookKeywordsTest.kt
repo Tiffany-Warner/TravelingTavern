@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.domain.model.lorebooks
+package com.tiffles.travelingtavern.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.domain.model.lorebooks
+package com.tiffles.travelingtavern.domain.model
 
 /**
  * How SillyTavern splits typed lorebook keywords, so a keyword list typed on the phone gives the same
