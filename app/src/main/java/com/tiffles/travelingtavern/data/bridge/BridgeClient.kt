@@ -359,6 +359,31 @@ class BridgeClient @Inject constructor(
     suspend fun setDefaultPersona(requestId: String, avatarId: String, isDefault: Boolean) =
         run(BridgeScript.call("setDefaultPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), JsonPrimitive(isDefault)))
 
+    /**
+     * Answers Memory Books' preview [previewId] as a tap in its pop-up would: [action] `save` (with
+     * [title], [content] and [keywords]), `retry` or `discard`. Answered by `memoryPreviewResult` tagged
+     * [requestId]. User origin (the lease is checked first): Save writes a lorebook entry and Try
+     * again starts a generation.
+     */
+    suspend fun answerMemoryPreview(
+        requestId: String,
+        previewId: Int,
+        action: String,
+        title: String,
+        content: String,
+        keywords: List<String>
+    ) = run(
+        BridgeScript.call(
+            "answerMemoryPreview",
+            JsonPrimitive(requestId),
+            JsonPrimitive(previewId),
+            JsonPrimitive(action),
+            JsonPrimitive(title),
+            JsonPrimitive(content),
+            JsonArray(keywords.map(::JsonPrimitive))
+        )
+    )
+
     /** App-started: counted while the user types. */
     suspend fun countTokens(requestId: String, text: String) =
         run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)), CommandOrigin.App)

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,6 +36,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _generating = MutableStateFlow(false)
     private val _replySaveStuck = MutableStateFlow(false)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
+    private val _memoryPreview = MutableStateFlow<BridgeMessage.MemoryPreview?>(null)
 
     /** Every valid message, including ones handled here. One-shot events (chat changed, new message). */
     val messages: SharedFlow<BridgeMessage> = _messages.asSharedFlow()
@@ -72,6 +74,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** The chat open in the page (null for none, a group chat, or not known yet); null again on every reload. */
     val openChat: StateFlow<ChatRef?> = _openChat.asStateFlow()
 
+    /** Memory Books' preview open in the page (null for none); null again on every reload. */
+    val memoryPreview: StateFlow<BridgeMessage.MemoryPreview?> = _memoryPreview.asStateFlow()
+
     /** Raw JSON from the page. Invalid input is logged and dropped. */
     fun onRawMessage(raw: String) {
         val message = BridgeMessageParser.parse(raw)
@@ -89,6 +94,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _generating.value = false
         _replySaveStuck.value = false
         _openChat.value = null
+        _memoryPreview.value = null
         lease.onPageStarted()
     }
 
@@ -125,6 +131,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ChatChanged -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.ChatOpened -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.Error -> Log.w(TAG, "Bridge reported an error")
+            is BridgeMessage.MemoryPreview -> _memoryPreview.value = message
+            is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
             is BridgeMessage.LeaseState -> lease.onLeaseState(message)
             is BridgeMessage.LeaseInfo -> lease.onLeaseInfo(message)
             BridgeMessage.ChatSaved -> lease.onChatSaved()
@@ -137,7 +145,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
-            is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady -> Unit
+            is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
+            BridgeMessage.MemoryRetryEnded, is BridgeMessage.MemoryPreviewResult -> Unit
         }
         _messages.tryEmit(message)
     }
@@ -166,6 +175,10 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.ApiConnectResult -> "apiConnectResult $outcome connected=$connected"
         is BridgeMessage.ApiResult -> "apiResult ok=$ok"
         is BridgeMessage.ApiModels -> "apiModels ok=$ok (${models.size})"
+        // No titles, text or keywords.
+        is BridgeMessage.MemoryPreview -> "memoryPreview $id locked=$titleLocked"
+        is BridgeMessage.MemoryPreviewClosed -> "memoryPreviewClosed $id"
+        is BridgeMessage.MemoryPreviewResult -> if (ok) "memoryPreviewResult ok" else "memoryPreviewResult ${error.orEmpty()}"
         else -> this::class.simpleName.orEmpty()
     }
 

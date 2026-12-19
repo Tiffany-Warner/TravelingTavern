@@ -649,6 +649,22 @@
         jq()(W.chatLorebookButton).toggleClass(W.chatLorebookSetClass, isSet);
     }
 
+    /** True when Memory Books is installed and turned on. Rejects when SillyTavern's extension list can't be read. */
+    async function memoryBooksOn() {
+        const MB = S.memoryBooks;
+        const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
+        const found = extensions[MB.findExtension](MB.folder);
+        return !!found && found.enabled === true;
+    }
+
+    /** The installed Memory Books' manifest version, or '' when it can't be read. */
+    async function memoryBooksVersion() {
+        const MB = S.memoryBooks;
+        const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
+        const manifest = typeof extensions[MB.getManifest] === 'function' ? extensions[MB.getManifest](MB.folder) : null;
+        return manifest && typeof manifest.version === 'string' ? manifest.version : '';
+    }
+
     /**
      * True when Memory Books is installed, turned on and in Automatic mode, the mode that saves
      * memories into the chat's lorebook. False if SillyTavern's extension list can't be read.
@@ -656,9 +672,7 @@
     async function memoryBooksUsesChatLorebook(ctx) {
         const MB = S.memoryBooks;
         try {
-            const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
-            const found = extensions[MB.findExtension](MB.folder);
-            if (!found || found.enabled !== true) return false;
+            if (!(await memoryBooksOn())) return false;
             const own = (ctx[S.context.extensionSettings] || {})[MB.settingsKey];
             const settings = own ? own[MB.moduleSettings] : null;
             return !(settings && settings[MB.manualMode] === true);
@@ -1614,6 +1628,7 @@
             post('ready');
             sendLists();
             sendApiConnection();
+            readyParts(ctx);
         });
     }
 
@@ -3615,7 +3630,45 @@
         },
     };
 
-    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, apiConnectionActions, {
+    // ---- Parts: other bridge scripts (memory-books.js), injected before this one, each push a
+    // factory to window.__ttBridgeParts. Each is called once with the kit and returns
+    // `{ actions, onReady }`: its actions join window.__ttBridge (a name this file already uses
+    // keeps this file's action), and onReady(ctx) runs each time SillyTavern reports ready.
+
+    const partKit = Object.freeze({
+        post: post, postError: postError, context: context, memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion,
+    });
+    const parts = startParts();
+
+    function startParts() {
+        const factories = Array.isArray(window.__ttBridgeParts) ? window.__ttBridgeParts : [];
+        delete window.__ttBridgeParts;
+        return factories.map(function (factory) {
+            try {
+                return factory(partKit) || {};
+            } catch (e) {
+                postError('Bridge part failed: ' + e);
+                return {};
+            }
+        });
+    }
+
+    function partActions() {
+        return Object.assign.apply(null, [{}].concat(parts.map(function (part) { return part.actions || {}; })));
+    }
+
+    function readyParts(ctx) {
+        parts.forEach(function (part) {
+            if (typeof part.onReady !== 'function') return;
+            try {
+                part.onReady(ctx);
+            } catch (e) {
+                postError('Bridge part failed: ' + e);
+            }
+        });
+    }
+
+    window.__ttBridge = Object.freeze(Object.assign(partActions(), lorebookActions, personaActions, chatActions, apiConnectionActions, {
         requestCharacters: function (fromServer) {
             sendCharacters(fromServer === true);
         },

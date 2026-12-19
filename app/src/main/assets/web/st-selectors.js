@@ -448,14 +448,50 @@
          * with `enabled: false`. In Automatic mode it saves memories into the chat's lorebook; in
          * Manual mode (`extensionSettings[settingsKey].moduleSettings.manualModeEnabled`) into a
          * book picked in its own settings.
+         *
+         * Its script is one bundled module (`manifest.js`), which SillyTavern loads from
+         * `scriptRoot + <findExtension's name> + '/' + manifest.js`. Imported from exactly that URL
+         * it is the same, already running module; its export `isMemoryProcessing()` is true from
+         * the start of a memory until it is saved or dropped, Try again included (not for side
+         * prompts). Any other URL would start a second Memory Books.
+         *
+         * `preview`: its memory preview, a SillyTavern Popup (`<dialog>`, appended to the body)
+         * that it marks with the class `stmb-popup`. Memory Books reads the three fields' `.value`
+         * once the pop-up closes, trims them, refuses an empty title or content, and splits the
+         * keywords on commas. A side prompt (tracker) preview is the same pop-up with the title
+         * `readonly disabled`, and keeps only the content. Buttons by their result, never by label
+         * (labels are translated), inside the Popup's `.popup-controls` row: Edit & Save `1`, Retry
+         * Generation `1004` (POPUP_RESULT.CUSTOM4), Cancel `0`. Outside that row the Popup has two
+         * more result controls: its hidden `.popup-input` (`1`, answers on submit only) and the close
+         * ✕ (`0`).
+         *
+         * `sceneLines`: "Messages: 120-160 (41 total)" (a 0 reads "?") and "Profile: Name", with
+         * translated labels. `previewVersions`: the manifest versions (a version, or a major.minor
+         * for its patches) whose preview is the one described here; the app leaves any other
+         * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
+         * Checked with Memory Books 9.4.0 on SillyTavern 1.19.1.
          */
         memoryBooks: Object.freeze({
             extensionsModulePath: '/scripts/extensions.js',
             findExtension: 'findExtension',
+            getManifest: 'getExtensionManifest',
+            scriptRoot: '/scripts/extensions/',
+            isProcessing: 'isMemoryProcessing',
+            previewVersions: Object.freeze(['9.4', '9.5', '9.6']),
             folder: 'SillyTavern-MemoryBooks',
             settingsKey: 'STMemoryBooks',
             moduleSettings: 'moduleSettings',
             manualMode: 'manualModeEnabled',
+            preview: Object.freeze({
+                popup: 'dialog.stmb-popup',
+                title: '#stmb-preview-title',
+                content: '#stmb-preview-content',
+                keywords: '#stmb-preview-keywords',
+                sceneLines: '.stmb-box .fontsize90p',
+                save: '.popup-controls [data-result="1"]',
+                retry: '.popup-controls [data-result="1004"]',
+                cancel: '.popup-controls [data-result="0"]',
+            }),
         }),
 
         /** power_user (getContext().powerUserSettings) fields for persona lorebooks. */

@@ -72,6 +72,7 @@ import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -117,14 +118,20 @@ fun ChatScreen(
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onOpenMemoryReview: () -> Unit,
+    reviewEnd: ReviewMemoryEnd?,
+    onReviewEndShown: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
-    lorebookViewModel: ChatLorebookViewModel = hiltViewModel()
+    lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
+    memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
+    MemoryReviewEffect(memoryReviewViewModel, onOpenMemoryReview)
+    MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
     LifecycleStartEffect(viewModel) {
         viewModel.onScreenVisible(true)
         onStopOrDispose { viewModel.onScreenVisible(false) }
@@ -171,6 +178,38 @@ fun ChatScreen(
             onCancelConfirm = lorebookViewModel::cancelConfirm,
             onDismiss = lorebookViewModel::dismiss
         )
+    }
+}
+
+/**
+ * Opens Review memory for each Memory Books preview, once, and only while this screen is on view
+ * (STARTED): a preview that opens elsewhere in the app waits for the return to Chat.
+ */
+@Composable
+private fun MemoryReviewEffect(viewModel: ChatMemoryReviewViewModel, onOpenMemoryReview: () -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val openReview by rememberUpdatedState(onOpenMemoryReview)
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.previews.collect { id -> if (viewModel.claim(id)) openReview() }
+        }
+    }
+}
+
+/** Says why a memory wasn't saved when Review memory ended without saving it ([reviewEnd], until shown). */
+@Composable
+private fun MemoryReviewEndNotice(reviewEnd: ReviewMemoryEnd?, snackbarHostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val shown by rememberUpdatedState(onShown)
+    // Cleared only once shown: clearing first would restart this effect and cancel its snackbar.
+    LaunchedEffect(reviewEnd) {
+        val message = when (reviewEnd) {
+            ReviewMemoryEnd.NotSaved -> R.string.memory_review_not_saved
+            ReviewMemoryEnd.NoNewVersion -> R.string.memory_review_no_new_version
+            ReviewMemoryEnd.Done, null -> null
+        }
+        if (message != null) snackbarHostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Long)
+        if (reviewEnd != null) shown()
     }
 }
 

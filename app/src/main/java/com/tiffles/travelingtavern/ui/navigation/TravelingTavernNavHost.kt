@@ -60,6 +60,8 @@ import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScr
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryScreen
 import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
@@ -68,8 +70,8 @@ import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
- * destinations (Connect, Chat, full SillyTavern, Licenses, lorebook detail and entry, Personas and the
- * persona editor) that hide the bar. The bar also hides while
+ * destinations (Connect, Chat, Review memory, full SillyTavern, Licenses, lorebook detail and entry,
+ * Personas and the persona editor) that hide the bar. The bar also hides while
  * the keyboard is open.
  *
  * The one SillyTavern WebView lives here, behind everything, attached for the whole session
@@ -313,14 +315,31 @@ private fun NavGraphBuilder.fullScreenDestinations(
             }
         ),
         deepLinks = listOf(navDeepLink { uriPattern = Routes.FullScreen.Chat.DEEP_LINK })
-    ) {
+    ) { entry ->
+        // How Review memory ended, left in this entry's handle by closeReviewMemory.
+        val reviewEnd by entry.savedStateHandle
+            .getStateFlow<ReviewMemoryEnd?>(Routes.FullScreen.REVIEW_MEMORY_END, null)
+            .collectAsStateWithLifecycle()
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } },
+            reviewEnd = reviewEnd,
+            onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null }
+        )
+    }
+    coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
+        ReviewMemoryScreen(
+            onEnded = { end -> navController.closeReviewMemory(entry, end) },
+            // Memory Books' own pop-up still waits in the page there.
+            onOpenFullSillyTavern = {
+                navController.closeReviewMemory(entry, ReviewMemoryEnd.Done)
+                navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN)
+            }
         )
     }
     // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).
@@ -425,6 +444,16 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
     ) { entry ->
         LorebookEntryScreen(onBack = { navController.popIfTop(entry) })
     }
+}
+
+/**
+ * Leaves Review memory ([entry], if still on top) and tells the screen under it (Chat) how it ended,
+ * through that screen's SavedStateHandle.
+ */
+private fun NavHostController.closeReviewMemory(entry: NavBackStackEntry, end: ReviewMemoryEnd) {
+    if (currentBackStackEntry?.id != entry.id) return
+    previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.REVIEW_MEMORY_END, end)
+    popBackStack()
 }
 
 /**

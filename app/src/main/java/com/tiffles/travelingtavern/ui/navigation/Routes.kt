@@ -34,6 +34,18 @@ object Routes {
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
+        /**
+         * Review memory, opened over Chat when Memory Books shows its memory preview. Memory Books
+         * shows one preview at a time, so no ID travels: the screen reviews the one open now.
+         */
+        const val REVIEW_MEMORY = "memory/review"
+
+        /**
+         * Key in the opening screen's SavedStateHandle for how Review memory ended
+         * (a `ReviewMemoryEnd`), so Chat can say why a memory wasn't saved.
+         */
+        const val REVIEW_MEMORY_END = "reviewMemoryEnd"
+
         /** Create a character, from the + on Characters. */
         const val CREATE_CHARACTER = "character/new"
 
