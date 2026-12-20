@@ -71,6 +71,7 @@ object BridgeMessageParser {
             "memoryBookChanged" -> decode(obj, BridgeMessage.MemoryBookChanged.serializer())
             "memoryBook" -> decode(obj, BridgeMessage.MemoryBook.serializer())
             "messagePicked" -> decode(obj, BridgeMessage.MessagePicked.serializer())
+            "chatDisplay" -> decode(obj, BridgeMessage.ChatDisplay.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

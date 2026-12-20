@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
@@ -65,6 +66,20 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     override suspend fun makeMemory(first: Int?, last: Int?): Result<Unit> {
         made += first to last
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
+
+    /** Memory Books' chat display settings as saved; every save is kept in [savedDisplays]. */
+    var display = MemoryBooksDisplay(line = true, jumpButton = true, clipButton = true)
+    val savedDisplays = mutableListOf<MemoryBooksDisplay>()
+
+    override suspend fun display(): Result<MemoryBooksDisplay> =
+        failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(display)
+
+    override suspend fun setDisplay(display: MemoryBooksDisplay): Result<MemoryBooksDisplay> {
+        failure?.let { return Result.failure(MemoryBooksException(it)) }
+        savedDisplays += display
+        this.display = display
+        return Result.success(display)
     }
 
     override val pickedMessages = MutableSharedFlow<Int>(extraBufferCapacity = 8)

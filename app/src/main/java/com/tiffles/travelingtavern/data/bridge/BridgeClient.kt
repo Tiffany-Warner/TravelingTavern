@@ -397,6 +397,19 @@ class BridgeClient @Inject constructor(
     suspend fun retryMemoryJob(requestId: String, jobId: String) =
         run(BridgeScript.call("retryMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
 
+    /** Reads Memory Books' chat display settings; answered by `chatDisplay` tagged [requestId]. App origin. */
+    suspend fun requestChatDisplay(requestId: String) =
+        run(BridgeScript.call("requestChatDisplay", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves Memory Books' chat display settings in SillyTavern's settings (the desktop gets them too):
+     * the [line] where memories end, the [jumpButton] and the [clipButton]. Answered by `chatDisplay`
+     * tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun setChatDisplay(requestId: String, line: Boolean, jumpButton: Boolean, clipButton: Boolean) = run(
+        BridgeScript.call("setChatDisplay", JsonPrimitive(requestId), JsonPrimitive(line), JsonPrimitive(jumpButton), JsonPrimitive(clipButton))
+    )
+
     /**
      * Starts choosing messages: taps on the chat's messages come as `messagePicked` instead of
      * opening anything, and the range's ends are tagged [firstLabel] / [lastLabel]. DOM only.

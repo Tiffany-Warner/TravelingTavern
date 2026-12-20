@@ -17,6 +17,9 @@
 // Memory Books' entries in it, `requestMemories` with one book's entries. `makeMemory` runs
 // Memory Books' own command for the next memory or for chosen messages (always a user's tap).
 //
+// Chat display: `requestChatDisplay` / `setChatDisplay` read and save Memory Books' line where
+// memories end, its jump button and its Clip button, saved with SillyTavern's settings save.
+//
 // Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
 // instead of SillyTavern's or the app's own tap), `showPicked` marks the range with `tt-` classes,
 // and `stopPicking` removes every mark. Nothing in SillyTavern changes.
@@ -518,6 +521,59 @@
             }
         }
 
+        // ---- Chat display
+
+        function moduleSettings(ctx) {
+            const all = ctx && ctx[S.context.extensionSettings] ? ctx[S.context.extensionSettings][MB.settingsKey] : null;
+            return all ? all[MB.moduleSettings] : null;
+        }
+
+        /** Memory Books' display settings as the app shows them: line, jump button, Clip button. */
+        function displayOf(module) {
+            const modes = MB.boundaryModes;
+            const raw = module[MB.boundaryMode];
+            const known = Object.keys(modes).some(function (k) { return modes[k] === raw; });
+            const mode = known ? raw : modes.both;
+            return {
+                line: mode === modes.divider || mode === modes.both,
+                jumpButton: mode === modes.button || mode === modes.both,
+                clipButton: module[MB.clipButton] !== false,
+            };
+        }
+
+        function postDisplay(requestId, module) {
+            kit.post('chatDisplay', Object.assign({ requestId: requestId, ok: true }, displayOf(module)));
+        }
+
+        /** Answers `chatDisplay` tagged [requestId]: Memory Books' display settings, `ok` false without them. */
+        function requestChatDisplay(requestId) {
+            const module = moduleSettings(kit.context());
+            if (module) postDisplay(requestId, module);
+            else kit.post('chatDisplay', { requestId: requestId, ok: false });
+        }
+
+        /**
+         * Saves the display settings the way Memory Books' panel does: [line] and [jumpButton] as its
+         * boundary mode, [clipButton] as is, then SillyTavern's settings save. Its line and button
+         * redraw at the next chat change; the Clip button turns on at the next reload. Answers like
+         * `requestChatDisplay`.
+         */
+        function setChatDisplay(requestId, line, jumpButton, clipButton) {
+            try {
+                const ctx = kit.context();
+                const module = moduleSettings(ctx);
+                if (!module) throw new Error('No Memory Books settings');
+                const modes = MB.boundaryModes;
+                module[MB.boundaryMode] = line && jumpButton ? modes.both : line ? modes.divider : jumpButton ? modes.button : modes.off;
+                module[MB.clipButton] = !!clipButton;
+                ctx[S.context.saveSettingsDebounced]();
+                postDisplay(requestId, module);
+            } catch (e) {
+                kit.postError('setChatDisplay failed: ' + e, 'setChatDisplay');
+                kit.post('chatDisplay', { requestId: requestId, ok: false });
+            }
+        }
+
         // ---- Choosing messages
 
         const K = MB.picking;
@@ -588,6 +644,8 @@
 
         return {
             actions: {
+                requestChatDisplay: requestChatDisplay,
+                setChatDisplay: setChatDisplay,
                 startPicking: startPicking,
                 showPicked: showPicked,
                 stopPicking: stopPicking,

@@ -337,6 +337,19 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /**
+     * The answer to `requestChatDisplay` / `setChatDisplay`, tagged [requestId]: Memory Books' line
+     * where memories end, its jump button and its Clip button. [ok] false: no Memory Books settings.
+     */
+    @Serializable
+    data class ChatDisplay(
+        val requestId: String,
+        val ok: Boolean,
+        val line: Boolean = false,
+        val jumpButton: Boolean = false,
+        val clipButton: Boolean = false
+    ) : BridgeMessage
+
     /** While the app is choosing messages, the user tapped message [id] in the chat. */
     @Serializable
     data class MessagePicked(val id: Int) : BridgeMessage

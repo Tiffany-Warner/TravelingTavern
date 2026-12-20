@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.bridge.MemoryChatDto
 import com.tiffles.travelingtavern.data.bridge.MemoryJobDto
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
@@ -116,6 +117,25 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             it is BridgeMessage.MemoryJobResult && it.requestId == requestId
         } as? BridgeMessage.MemoryJobResult
         return outcome("Make a memory", ok = reply?.ok, error = reply?.error)
+    }
+
+    override suspend fun display(): Result<MemoryBooksDisplay> =
+        readDisplay { requestId -> client.requestChatDisplay(requestId) }
+
+    override suspend fun setDisplay(display: MemoryBooksDisplay): Result<MemoryBooksDisplay> =
+        readDisplay { requestId -> client.setChatDisplay(requestId, display.line, display.jumpButton, display.clipButton) }
+
+    private suspend fun readDisplay(send: suspend (requestId: String) -> Boolean): Result<MemoryBooksDisplay> {
+        val requestId = "mbd${nextRequestId.incrementAndGet()}"
+        val reply = awaitReply({ send(requestId) }) {
+            it is BridgeMessage.ChatDisplay && it.requestId == requestId
+        } as? BridgeMessage.ChatDisplay
+        return if (reply?.ok == true) {
+            Result.success(MemoryBooksDisplay(line = reply.line, jumpButton = reply.jumpButton, clipButton = reply.clipButton))
+        } else {
+            Log.w(TAG, "Chat display ${if (reply == null) "got no answer" else "failed"}")
+            Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        }
     }
 
     override val pickedMessages: Flow<Int> =

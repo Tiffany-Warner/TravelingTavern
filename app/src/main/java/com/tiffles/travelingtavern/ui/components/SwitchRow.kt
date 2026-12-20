@@ -20,8 +20,9 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * A full-width row with a label and a switch, at least 56 dp tall. The whole row toggles (one tap
- * target that TalkBack reads with its label), so the switch itself takes no clicks.
+ * A full-width row with a label (and an optional [supporting] line under it) and a switch, at least
+ * 56 dp tall. The whole row toggles (one tap target that TalkBack reads with its label), so the
+ * switch itself takes no clicks.
  */
 @Composable
 fun SwitchRow(
@@ -29,7 +30,8 @@ fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    supporting: String? = null
 ) {
     Row(
         modifier = modifier
@@ -39,7 +41,12 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            supporting?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

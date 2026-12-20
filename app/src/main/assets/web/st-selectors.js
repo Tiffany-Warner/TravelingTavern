@@ -479,6 +479,14 @@
             /** moduleSettings: previews on; a scene may overlap an earlier memory (else `/scenememory` refuses). */
             previews: 'showMemoryPreviews',
             allowOverlap: 'allowSceneOverlap',
+            /**
+             * moduleSettings: where memories end in the chat, `boundaryMode` one of `boundaryModes`
+             * (anything else, or none, reads as `both`); the Clip button on text selection
+             * (`clipButton`, on unless false). Its panel saves both with saveSettingsDebounced.
+             */
+            boundaryMode: 'memoryBoundaryMode',
+            boundaryModes: Object.freeze({ off: '', divider: 'divider', button: 'button', both: 'both' }),
+            clipButton: 'showFloatingClipButton',
             /** Its settings' profiles (each with a `name`) and the default profile's index. */
             profiles: 'profiles',
             defaultProfile: 'defaultProfile',

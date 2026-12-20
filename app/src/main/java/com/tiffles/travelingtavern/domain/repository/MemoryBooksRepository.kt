@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
@@ -72,6 +73,12 @@ interface MemoryBooksRepository {
      * user tap. Success means Memory Books took the command; its job (or its own pop-up) follows.
      */
     suspend fun makeMemory(first: Int? = null, last: Int? = null): Result<Unit>
+
+    /** Memory Books' chat display settings. */
+    suspend fun display(): Result<MemoryBooksDisplay>
+
+    /** Saves Memory Books' chat display settings in SillyTavern; the result is what is saved now. */
+    suspend fun setDisplay(display: MemoryBooksDisplay): Result<MemoryBooksDisplay>
 
     /** While choosing messages: the id of each message the user taps in the chat. */
     val pickedMessages: Flow<Int>

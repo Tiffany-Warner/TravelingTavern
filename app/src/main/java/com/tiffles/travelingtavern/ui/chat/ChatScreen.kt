@@ -67,6 +67,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.ui.chat.components.ChatDisplaySheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
@@ -122,7 +123,8 @@ data class ChatActions(
     val onStartPicking: () -> Unit = {},
     val onStopPicking: () -> Unit = {},
     val onClearPick: () -> Unit = {},
-    val onMakePickedMemory: () -> Unit = {}
+    val onMakePickedMemory: () -> Unit = {},
+    val onOpenChatDisplay: () -> Unit = {}
 )
 
 /**
@@ -149,13 +151,15 @@ fun ChatScreen(
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
     memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
-    pickViewModel: ChatPickViewModel = hiltViewModel()
+    pickViewModel: ChatPickViewModel = hiltViewModel(),
+    displayViewModel: ChatDisplayViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val waitingMemory by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
+    val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
     LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
@@ -176,6 +180,7 @@ fun ChatScreen(
     val lastLabel = stringResource(R.string.choose_messages_last)
     val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
     ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
+    if (chatDisplay.open) ChatDisplaySheet(state = chatDisplay, onSet = displayViewModel::set, onDismiss = displayViewModel::dismiss)
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -207,7 +212,8 @@ fun ChatScreen(
             onStartPicking = { beginPicking() },
             onStopPicking = pickViewModel::stop,
             onClearPick = pickViewModel::clear,
-            onMakePickedMemory = pickViewModel::makeMemory
+            onMakePickedMemory = pickViewModel::makeMemory,
+            onOpenChatDisplay = displayViewModel::open
         ),
         picking = picking,
         memoryBooksOn = memoryJobs.memoryBooksOn,
@@ -670,6 +676,7 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
             if (state.memoryBooksOn) {
                 ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
                 ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
+                ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
             }
         }
     }
