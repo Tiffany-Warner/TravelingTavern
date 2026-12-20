@@ -405,8 +405,8 @@
         /**
          * The Memory Book of character [characterId]'s chat [chatFile], which must be the open chat
          * (`notOpen` otherwise): its name (null when none), the mode, the boundary, the chat's length,
-         * whether Memory Books is making a memory, its previews and overlap settings, the default
-         * profile's name and the book's Memory Books entries.
+         * whether Memory Books is making a memory, its previews and overlap settings, the name
+         * of the profile the chat's memories use and the book's Memory Books entries.
          */
         function requestMemoryBook(requestId, characterId, chatFile) {
             answerBook(requestId, 'requestMemoryBook', async function () {
@@ -420,8 +420,7 @@
                 const manual = settings[MB.manualMode] === true;
                 const name = manual ? manualBook(own, mine, characterId) : (metadata[W.chatMetadataKey] || null);
                 const data = typeof name === 'string' && name ? await kit.readLorebook(name) : null;
-                const profiles = Array.isArray(own[MB.profiles]) ? own[MB.profiles] : [];
-                const profile = profiles[own[MB.defaultProfile]];
+                const profile = chatProfile(own, mine);
                 return {
                     ok: true,
                     book: data ? name : null,
@@ -435,6 +434,21 @@
                     entries: data ? memoryEntries(data) : [],
                 };
             });
+        }
+
+        /**
+         * The profile the open chat's memories use, as Memory Books resolves it: the chat's own pick
+         * ([mine]'s profile key) when that profile still exists, else the default, else the first.
+         */
+        function chatProfile(own, mine) {
+            const profiles = Array.isArray(own[MB.profiles]) ? own[MB.profiles] : [];
+            const key = mine[MB.chatProfileKey];
+            const picked = typeof key === 'string' && key.trim()
+                ? profiles.find(function (p) { return p && p[MB.profileKey] === key; })
+                : null;
+            if (picked) return picked;
+            const index = own[MB.defaultProfile];
+            return Number.isInteger(index) && index >= 0 && index < profiles.length ? profiles[index] : profiles[0];
         }
 
         /** Lorebook [name]'s Memory Books entries (`notFound` when it is gone). */

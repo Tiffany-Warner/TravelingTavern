@@ -442,8 +442,8 @@
         }),
 
         /**
-         * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 on SillyTavern
-         * 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
+         * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 and 9.6.1 on
+         * SillyTavern 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
          * `third-party/` prefix) gives `{ enabled: true }`; a disabled extension stays in the list
          * with `enabled: false`. In Automatic mode it saves memories into the chat's lorebook; in
          * Manual mode (`extensionSettings[settingsKey].moduleSettings.manualModeEnabled`) into a
@@ -465,7 +465,7 @@
          * translated labels. `previewVersions`: the manifest versions (a version, or a major.minor
          * for its patches) whose preview is the one described here; the app leaves any other
          * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
-         * Checked with Memory Books 9.4.0 on SillyTavern 1.19.1.
+         * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1.
          */
         memoryBooks: Object.freeze({
             extensionsModulePath: '/scripts/extensions.js',
@@ -487,9 +487,17 @@
             boundaryMode: 'memoryBoundaryMode',
             boundaryModes: Object.freeze({ off: '', divider: 'divider', button: 'button', both: 'both' }),
             clipButton: 'showFloatingClipButton',
-            /** Its settings' profiles (each with a `name`) and the default profile's index. */
+            /**
+             * Its settings' profiles (each with a `name` and a `profileKey`) and the default
+             * profile's index. A chat may pick its own profile (from 9.6): its key in
+             * `chatMetadata[chatMetadataKey][chatProfileKey]`. A memory uses that profile, or the
+             * default when the chat has none or its profile is gone (Memory Books 9.6.1's
+             * `resolveProfileIndex`; an invalid default reads as the first profile).
+             */
             profiles: 'profiles',
             defaultProfile: 'defaultProfile',
+            profileKey: 'profileKey',
+            chatProfileKey: 'memoryProfileKey',
             /**
              * Manual mode's book: a character lock (`characterMemoryBookLocks[avatar].lorebookName`)
              * wins over the chat's own pick (`chatMetadata[chatMetadataKey].manualLorebook`). In
@@ -569,7 +577,7 @@
              * Retry for a failed memory job: Retry All (`retryAll`); other kinds: `retry`. A running
              * job stopped with Cancel shows as failed, its error ending in `cancelReason` (the abort
              * reason, not translated).
-             * `versions`: as `previewVersions`. Checked with Memory Books 9.4.0 (unchanged through 9.6.1).
+             * `versions`: as `previewVersions`. Checked with Memory Books 9.4.0 and 9.6.1.
              */
             jobs: Object.freeze({
                 versions: Object.freeze(['9.4', '9.5', '9.6']),

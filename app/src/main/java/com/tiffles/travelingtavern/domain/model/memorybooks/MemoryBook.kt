@@ -6,7 +6,8 @@ package com.tiffles.travelingtavern.domain.model.memorybooks
  * chat's lorebook. [boundary]: the last message id in a memory (null: none yet); [messageCount]:
  * messages in the chat. [processing]: Memory Books is making a memory for the open chat.
  * [previews]: it shows each memory for review first; [overlapAllowed]: it makes a memory that
- * overlaps an earlier one. [profile]: its default profile's name. [entries]: its entries in the book.
+ * overlaps an earlier one. [profile]: the name of the profile this chat's memories use (the
+ * chat's own pick, else the default). [entries]: its entries in the book.
  */
 data class MemoryBook(
     val name: String?,

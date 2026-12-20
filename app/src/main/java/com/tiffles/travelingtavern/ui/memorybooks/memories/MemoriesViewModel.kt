@@ -49,7 +49,7 @@ enum class MakeMemoryBlock {
 
 /**
  * The Make a memory button: off with [block], else it makes a memory from message [from] to the
- * newest with Memory Books' default profile [profile]. [working]: the tap is being handed over.
+ * newest with the chat's Memory Books profile [profile]. [working]: the tap is being handed over.
  */
 data class MakeMemoryState(val block: MakeMemoryBlock?, val from: Int, val profile: String?, val working: Boolean = false) {
     val enabled: Boolean get() = block == null && !working
