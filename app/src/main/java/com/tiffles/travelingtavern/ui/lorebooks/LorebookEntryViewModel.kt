@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
+import com.tiffles.travelingtavern.ui.components.EntryForm
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,18 +30,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-/**
- * The editable fields, as typed. [keywords] are the finished keywords (the chips), exactly as loaded
- * or added; [keywordLine] is the text still being typed after them, saved as keywords too.
- */
-data class EntryForm(
-    val title: String = "",
-    val keywords: List<String> = emptyList(),
-    val keywordLine: String = "",
-    val content: String = "",
-    val enabled: Boolean = true
-)
 
 sealed interface LorebookEntryUiState {
     data object Loading : LorebookEntryUiState

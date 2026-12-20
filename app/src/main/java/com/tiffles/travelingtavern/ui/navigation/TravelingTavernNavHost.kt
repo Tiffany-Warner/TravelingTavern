@@ -53,6 +53,7 @@ import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
+import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
@@ -354,9 +355,18 @@ private fun NavGraphBuilder.fullScreenDestinations(
     ) { entry ->
         MemoriesScreen(
             onBack = { navController.popIfTop(entry) },
-            onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.LorebookEntry.create(book, uid)) },
+            onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.MemoryEditor.create(book, uid)) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.MemoryEditor.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MemoryEditor.ARG_BOOK) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MemoryEditor.ARG_UID) { type = NavType.IntType }
+        )
+    ) { entry ->
+        MemoryEditorScreen(onBack = { navController.popIfTop(entry) })
     }
     // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).
     composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }

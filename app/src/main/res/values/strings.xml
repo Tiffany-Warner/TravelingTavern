@@ -592,6 +592,14 @@
     <string name="memories_tier_legend">Legend</string>
     <string name="memories_tier_series">Series</string>
     <string name="memories_tier_epic">Epic</string>
+    <string name="memory_editor_title">Edit memory</string>
+    <string name="memory_editor_enabled">On (the AI can use this memory)</string>
+    <string name="memory_editor_not_found">This memory isn\'t in the book any more.</string>
+    <string name="memory_editor_load_failed">Couldn\'t load this memory.</string>
+    <string name="memory_editor_delete">Delete</string>
+    <string name="memory_editor_delete_title">Delete this memory?</string>
+    <string name="memory_editor_delete_warning">This deletes it from the lorebook on your SillyTavern.</string>
+    <string name="memory_editor_delete_message">Memory Books won\'t make this memory again, and its messages stay hidden from the AI if Memory Books hid them.</string>
     <string name="memory_jobs_icon">Memory jobs: %1$d</string>
     <string name="memory_jobs_title">Memory jobs</string>
     <string name="memory_jobs_subtitle">Memory Books\' jobs for this chat, and memories waiting for review.</string>
