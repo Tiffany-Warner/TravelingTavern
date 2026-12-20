@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.lorebooks
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
@@ -33,6 +34,7 @@ import org.junit.Test
 class LorebookEntryViewModelTest {
 
     private val repository = FakeLorebookRepository()
+    private val page = FakePageRepository()
     private val dispatcher = StandardTestDispatcher()
 
     private val regexEntry = entry(uid = 4, title = "Wood", keywords = listOf("/a,b/", "wood"), content = "Trees")
@@ -55,7 +57,8 @@ class LorebookEntryViewModelTest {
         GetLorebookEntriesUseCase(repository),
         SaveLorebookEntryUseCase(repository),
         DeleteLorebookEntryUseCase(repository),
-        repository
+        repository,
+        page
     )
 
     private val LorebookEntryViewModel.editing get() = uiState.value as LorebookEntryUiState.Editing
@@ -273,7 +276,7 @@ class LorebookEntryViewModelTest {
         assertEquals(LorebookEntryUiState.LoadFailed, vm.uiState.value)
         repository.failure = null
 
-        repository.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
         advanceUntilIdle()
 
         assertEquals("Wood", vm.editing.form.title)
@@ -286,7 +289,7 @@ class LorebookEntryViewModelTest {
         vm.update(vm.editing.form.copy(content = "Typed on the phone"))
         val reads = repository.entriesCalls
 
-        repository.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
         advanceUntilIdle()
 
         assertEquals(reads, repository.entriesCalls)
@@ -300,7 +303,7 @@ class LorebookEntryViewModelTest {
         advanceUntilIdle()
         val reads = repository.entriesCalls
 
-        repository.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
         advanceUntilIdle()
 
         assertEquals(reads, repository.entriesCalls)

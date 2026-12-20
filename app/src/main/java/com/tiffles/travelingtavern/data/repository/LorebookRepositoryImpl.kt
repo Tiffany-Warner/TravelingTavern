@@ -11,7 +11,6 @@ import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.bridge.mappers.toInput
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
-import com.tiffles.travelingtavern.data.webview.Watchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
@@ -28,10 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -67,20 +63,6 @@ class LorebookRepositoryImpl @Inject constructor(
     }
 
     override fun retry() = holder.retry()
-
-    override val pageReady: Flow<Unit> = bridge.messages.filter { it is BridgeMessage.Ready }.map { }
-
-    /**
-     * Listens for the new page's ready before reloading, so a ready from the page being replaced
-     * (the bridge's ready flag stays true until the reload starts) is never taken for it.
-     */
-    override suspend fun reloadPage(): Boolean {
-        val ready = withTimeoutOrNull(PAGE_READY_TIMEOUT) {
-            bridge.messages.onSubscription { holder.retry() }.first { it is BridgeMessage.Ready }
-        }
-        if (ready == null) Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT after a reload")
-        return ready != null
-    }
 
     override suspend fun entries(name: String): Result<List<LorebookEntry>> =
         when (val answer = ask { client.requestLorebook(it, name) }) {
@@ -211,6 +193,5 @@ class LorebookRepositoryImpl @Inject constructor(
          */
         val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
-        val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT
     }
 }

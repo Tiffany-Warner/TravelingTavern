@@ -19,7 +19,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -63,8 +62,6 @@ class LorebookRepositoryImplTest {
         bridge.onRawMessage(json)
         return true
     }
-
-    private val readyMessage = """{"v":1,"type":"ready"}"""
 
     private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as LorebookException).failure
 
@@ -243,45 +240,6 @@ class LorebookRepositoryImplTest {
         advanceTimeBy(LorebookRepositoryImpl.PHOTO_TIMEOUT)
 
         assertEquals(LorebookFailure.Failed, failureOf(result.await()))
-    }
-
-    @Test
-    fun `reloadPage waits for the new page's ready, not the old page's`() = runTest {
-        answer(readyMessage)
-        assertTrue("the old page is still ready", bridge.isReady.value)
-
-        val reloaded = async { repository.reloadPage() }
-        runCurrent()
-
-        verify(exactly = 1) { holder.retry() }
-        assertTrue(reloaded.isActive)
-
-        answer(readyMessage)
-        assertTrue(reloaded.await())
-    }
-
-    @Test
-    fun `reloadPage with no ready page within the bound is false`() = runTest {
-        val reloaded = async { repository.reloadPage() }
-
-        advanceTimeBy(LorebookRepositoryImpl.PAGE_READY_TIMEOUT + 1.milliseconds)
-
-        assertEquals(false, reloaded.await())
-    }
-
-    @Test
-    fun `pageReady emits on every ready, nothing for other messages`() = runTest {
-        val seen = mutableListOf<Unit>()
-        val job = launch { repository.pageReady.collect { seen += it } }
-        runCurrent()
-
-        answer(readyMessage)
-        answer("""{"v":1,"type":"lorebooks","items":[]}""")
-        answer(readyMessage)
-        runCurrent()
-
-        assertEquals(2, seen.size)
-        job.cancel()
     }
 
     @Test

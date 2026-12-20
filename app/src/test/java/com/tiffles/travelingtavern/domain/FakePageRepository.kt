@@ -1,0 +1,22 @@
+package com.tiffles.travelingtavern.domain
+
+import com.tiffles.travelingtavern.domain.repository.PageRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
+
+/** In-memory [PageRepository] for tests. */
+class FakePageRepository : PageRepository {
+    override val pageReady = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** When set, [reloadPage] suspends until it completes with whether the new page got ready. */
+    var reloadGate: CompletableDeferred<Boolean>? = null
+    var reloadPageCalls = 0
+
+    /** Like the real one: a page that got ready also emits [pageReady]. */
+    override suspend fun reloadPage(): Boolean {
+        reloadPageCalls++
+        val ready = reloadGate?.await() ?: true
+        if (ready) pageReady.emit(Unit)
+        return ready
+    }
+}

@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
@@ -78,7 +79,8 @@ class LorebookEntryViewModel @Inject constructor(
     private val getEntries: GetLorebookEntriesUseCase,
     private val saveEntry: SaveLorebookEntryUseCase,
     private val deleteEntry: DeleteLorebookEntryUseCase,
-    private val repository: LorebookRepository
+    private val repository: LorebookRepository,
+    private val page: PageRepository
 ) : ViewModel() {
 
     val lorebook: String = checkNotNull(savedStateHandle[Routes.FullScreen.LorebookEntry.ARG_NAME])
@@ -109,7 +111,7 @@ class LorebookEntryViewModel @Inject constructor(
             // ready, such as after Use here. Only from the error: never while editing, so typing
             // is never replaced.
             viewModelScope.launch {
-                repository.pageReady.collect { if (_uiState.value is LorebookEntryUiState.LoadFailed) load(uid) }
+                page.pageReady.collect { if (_uiState.value is LorebookEntryUiState.LoadFailed) load(uid) }
             }
         }
         countTokensWhileEditing()

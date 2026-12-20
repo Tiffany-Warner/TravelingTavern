@@ -14,6 +14,7 @@ import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookUseCase
 import com.tiffles.travelingtavern.domain.usecase.characters.GetCharacterLibraryUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
@@ -108,7 +109,8 @@ class LorebookDetailViewModel @Inject constructor(
     private val setPicture: SetLorebookPictureUseCase,
     private val setPhoto: SetLorebookPhotoUseCase,
     getCharacterLibrary: GetCharacterLibraryUseCase,
-    private val repository: LorebookRepository
+    private val repository: LorebookRepository,
+    private val page: PageRepository
 ) : ViewModel() {
 
     val name: String = checkNotNull(savedStateHandle[Routes.FullScreen.LorebookDetail.ARG_NAME])
@@ -217,7 +219,7 @@ class LorebookDetailViewModel @Inject constructor(
         // A fresh page (Use here, a takeover, Refresh, Retry) may hold newer entries, or be the
         // first page that can answer at all. Loaded entries stay if only this re-read fails.
         viewModelScope.launch {
-            repository.pageReady.collect { reload(keepLoadedOnFailure = true) }
+            page.pageReady.collect { reload(keepLoadedOnFailure = true) }
         }
     }
 
@@ -252,7 +254,7 @@ class LorebookDetailViewModel @Inject constructor(
         loadJob?.cancel()
         load.value = EntriesLoad.Loading
         retryJob = viewModelScope.launch {
-            if (!repository.reloadPage() && load.value is EntriesLoad.Loading) {
+            if (!page.reloadPage() && load.value is EntriesLoad.Loading) {
                 load.value = EntriesLoad.Failed(LorebookFailure.Failed)
             }
         }

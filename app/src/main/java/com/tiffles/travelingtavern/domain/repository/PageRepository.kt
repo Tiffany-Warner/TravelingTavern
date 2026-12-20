@@ -1,0 +1,19 @@
+package com.tiffles.travelingtavern.domain.repository
+
+import kotlinx.coroutines.flow.Flow
+
+/** The SillyTavern page itself: when a fresh page is ready, and reloading it. */
+interface PageRepository {
+    /**
+     * Emits each time a freshly loaded SillyTavern page reports it is ready (after a reload, Use
+     * here or a takeover). An event, never the current state: a page that is about to be replaced
+     * doesn't count.
+     */
+    val pageReady: Flow<Unit>
+
+    /**
+     * Reloads the SillyTavern page and waits for the new page to be ready, at most the page-ready
+     * bound. False if it wasn't ready in time (server unreachable, page parked or stuck).
+     */
+    suspend fun reloadPage(): Boolean
+}
