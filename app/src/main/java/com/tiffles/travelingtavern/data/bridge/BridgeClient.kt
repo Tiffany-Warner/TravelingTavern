@@ -361,9 +361,8 @@ class BridgeClient @Inject constructor(
 
     /**
      * Answers Memory Books' preview [previewId] as a tap in its pop-up would: [action] `save` (with
-     * [title], [content] and [keywords]), `retry` or `discard`. Answered by `memoryPreviewResult` tagged
-     * [requestId]. User origin (the lease is checked first): Save writes a lorebook entry and Try
-     * again starts a generation.
+     * [title], [content] and [keywords]) or `discard`. Answered by `memoryPreviewResult` tagged
+     * [requestId]. User origin (the lease is checked first): Save writes a lorebook entry.
      */
     suspend fun answerMemoryPreview(
         requestId: String,
