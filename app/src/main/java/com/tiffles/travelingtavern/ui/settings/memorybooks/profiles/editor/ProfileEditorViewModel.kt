@@ -122,6 +122,9 @@ class ProfileEditorViewModel @Inject constructor(
     private val index: Int = checkNotNull(savedStateHandle[Routes.FullScreen.MemoryBooksProfile.ARG_INDEX])
     private val key: String = checkNotNull(savedStateHandle[Routes.FullScreen.MemoryBooksProfile.ARG_KEY])
 
+    /** Memory Books' profiles when the editor opened: a new profile is one whose key isn't among them. */
+    private var profilesAtOpen: List<MemoryBooksProfile> = emptyList()
+
     private val _uiState = MutableStateFlow<ProfileEditorUiState>(ProfileEditorUiState.Loading)
     val uiState: StateFlow<ProfileEditorUiState> = _uiState.asStateFlow()
 
@@ -141,6 +144,7 @@ class ProfileEditorViewModel @Inject constructor(
                 _uiState.value = ProfileEditorUiState.LoadFailed
                 return@launch
             }
+            profilesAtOpen = setup.profiles
             val prompts = repository.prompts().getOrNull()
             val source = setup.profiles.firstOrNull { it.index == index && it.key == key }
             _uiState.value = source?.let { editingState(mode, it, setup, prompts) } ?: ProfileEditorUiState.Gone
@@ -149,7 +153,7 @@ class ProfileEditorViewModel @Inject constructor(
 
     /** The temperature keeps one decimal, as the slider shows it. */
     fun update(draft: ProfileDraft) =
-        updateEditing { it.copy(draft = draft.copy(temperature = round(draft.temperature * 10) / 10.0)) }
+        updateEditing { it.copy(draft = draft.copy(temperature = tenths(draft.temperature))) }
 
     fun openPicker(picker: ProfileEditorPicker) = updateEditing { it.copy(picker = picker) }
 
@@ -203,14 +207,16 @@ class ProfileEditorViewModel @Inject constructor(
     }
 
     /**
-     * A new profile whose answer didn't come may still have been saved by the page: when Memory Books
-     * now has a profile with its name (free when the editor opened), it counts as saved, so a second
-     * Save can't make a copy of it.
+     * A new profile whose answer didn't come may still have been saved by the page. It counts as saved
+     * when Memory Books now has a profile with a key it didn't have when the editor opened, named as the
+     * page names it ([name] made unique), so a second Save can't make a copy of it.
      */
     private suspend fun Result<Unit>.recoverIfSaved(name: String?): Result<Unit> {
         val failure = exceptionOrNull() as? MemoryBooksException ?: return this
         if (failure.failure != MemoryBooksFailure.Failed || name == null) return this
-        val saved = repository.setup().getOrNull()?.profiles?.any { it.name == name } == true
+        val known = profilesAtOpen.map { it.key }.toSet()
+        val expected = ProfileRules.newName(name, profilesAtOpen)
+        val saved = repository.setup().getOrNull()?.profiles?.any { it.key !in known && it.name == expected } == true
         return if (saved) Result.success(Unit) else this
     }
 
@@ -255,7 +261,7 @@ internal fun editingState(
         name = name,
         connection = source.connection,
         model = source.model.orEmpty(),
-        temperature = source.temperature ?: ProfileEditorViewModel.DEFAULT_TEMPERATURE,
+        temperature = tenths(source.temperature ?: ProfileEditorViewModel.DEFAULT_TEMPERATURE),
         prompt = source.prompt,
         makeDefault = isDefault
     )
@@ -316,3 +322,9 @@ internal fun ProfileEditorUiState.Editing.fieldsToSave(): ProfileFields {
 }
 
 private const val TEMPERATURE_EPSILON = 0.001
+
+/**
+ * [value] to one decimal, as the slider shows it. The editor starts from the rounded value too, so
+ * a desktop temperature like 0.75 isn't sent as 0.8 unless the user moves the slider.
+ */
+internal fun tenths(value: Double): Double = round(value * 10) / 10.0

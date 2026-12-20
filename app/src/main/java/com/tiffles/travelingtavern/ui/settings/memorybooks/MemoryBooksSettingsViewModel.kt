@@ -11,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
@@ -62,7 +63,7 @@ class MemoryBooksSettingsViewModel @Inject constructor(
     init {
         // Read on open and again each time Memory Books comes back (a page reload may bring changes).
         viewModelScope.launch {
-            memoryBooks.available.filter { it }.collect { retry() }
+            memoryBooks.available.filter { it }.collect { if (pending.get() == 0) retry() }
         }
     }
 
@@ -71,8 +72,12 @@ class MemoryBooksSettingsViewModel @Inject constructor(
         load()
     }
 
+    private var loading: Job? = null
+
+    /** Reads the settings; a newer read replaces one still running. */
     private fun load() {
-        viewModelScope.launch {
+        loading?.cancel()
+        loading = viewModelScope.launch {
             state.value = repository.setup().fold(
                 onSuccess = { MemoryBooksSettingsUiState.Ready(it) },
                 onFailure = { MemoryBooksSettingsUiState.LoadFailed }

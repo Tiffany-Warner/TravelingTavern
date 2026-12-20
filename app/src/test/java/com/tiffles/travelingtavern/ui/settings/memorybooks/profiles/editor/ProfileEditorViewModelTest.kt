@@ -192,4 +192,28 @@ class ProfileEditorViewModelTest {
         assertEquals("gone-prompt", vm.editing().promptChoices.last().key)
         assertEquals(1.3, vm.editing().draft.temperature, 0.0001)
     }
+
+    @Test
+    fun `a desktop temperature isn't sent when only the name changes`() = runTest(dispatcher) {
+        repository.current = repository.current.copy(
+            profiles = repository.current.profiles.map { if (it.index == 1) it.copy(temperature = 0.75) else it }
+        )
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.update(vm.editing().draft.copy(name = "Renamed"))
+        assertEquals(ProfileFields(name = "Renamed"), vm.editing().fieldsToSave())
+    }
+
+    @Test
+    fun `a refused new profile named like an existing one still fails`() = runTest(dispatcher) {
+        val vm = viewModel(mode = Route.MODE_NEW)
+        advanceUntilIdle()
+        vm.update(vm.editing().draft.copy(name = "Main"))
+        repository.failNext = MemoryBooksFailure.Failed
+        vm.save()
+        val event = async { vm.events.first() }
+        advanceUntilIdle()
+        assertEquals(ProfileEditorEvent.Failed, event.await())
+        assertEquals(3, repository.current.profiles.size)
+    }
 }
