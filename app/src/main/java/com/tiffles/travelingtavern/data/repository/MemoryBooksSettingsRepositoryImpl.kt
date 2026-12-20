@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingCh
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -35,7 +36,8 @@ import javax.inject.Singleton
 @Singleton
 class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
-    private val client: BridgeClient
+    private val client: BridgeClient,
+    private val reloader: PromptReloader
 ) : MemoryBooksSettingsRepository {
 
     private val nextRequestId = AtomicLong()
@@ -43,6 +45,7 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     override val latest: StateFlow<MemoryBooksSetup?> = _latest.asStateFlow()
     private val _latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
     override val latestPrompts: StateFlow<MemoryPromptList?> = _latestPrompts.asStateFlow()
+    override val promptReload: StateFlow<PromptReload> = reloader.state
 
     override suspend fun setup(): Result<MemoryBooksSetup> =
         exchange("Memory Books settings read") { client.requestMemoryBooksSettings(it) }.map { it.toDomain() }
@@ -72,29 +75,35 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         exchange("Memory Books profile delete") { client.deleteMemoryBooksProfile(it, profile.index, profile.key) }.map { it.toDomain() }
 
     override suspend fun prompts(): Result<MemoryPromptList> =
-        promptExchange("Memory prompts read", ACTION_TIMEOUT) { client.requestMemoryPrompts(it) }.map { it.toList() }
+        promptExchange("Memory prompts read", ACTION_TIMEOUT, write = false) { client.requestMemoryPrompts(it) }.map { it.toList() }
 
     override suspend fun savePrompt(key: String, name: String, text: String): Result<MemoryPromptList> =
-        promptExchange("Memory prompt save", PROMPT_WRITE_TIMEOUT) { client.saveMemoryPrompt(it, key, name, text) }.map { it.toList() }
+        promptExchange("Memory prompt save", PROMPT_WRITE_TIMEOUT, write = true) { client.saveMemoryPrompt(it, key, name, text) }.map { it.toList() }
 
     override suspend fun copyPrompt(key: String, name: String): Result<CopiedPrompt> =
-        promptExchange("Memory prompt copy", PROMPT_WRITE_TIMEOUT) { client.copyMemoryPrompt(it, key, name) }.mapCatching { answer ->
+        promptExchange("Memory prompt copy", PROMPT_WRITE_TIMEOUT, write = true) { client.copyMemoryPrompt(it, key, name) }.mapCatching { answer ->
             CopiedPrompt(answer.created ?: throw MemoryBooksException(MemoryBooksFailure.Failed), answer.toList())
         }
 
     override suspend fun deletePrompt(key: String): Result<MemoryPromptList> =
-        promptExchange("Memory prompt delete", PROMPT_WRITE_TIMEOUT) { client.deleteMemoryPrompt(it, key) }.map { it.toList() }
+        promptExchange("Memory prompt delete", PROMPT_WRITE_TIMEOUT, write = true) { client.deleteMemoryPrompt(it, key) }.map { it.toList() }
 
-    /** Sends one prompt command and waits for its `memoryPrompts` answer, at most [timeout]. */
+    /**
+     * Sends one prompt command and waits for its `memoryPrompts` answer, at most [timeout]. After a
+     * [write] that wrote the file, or got no answer (it may have), the page reloads once it is safe.
+     */
     private suspend fun promptExchange(
         what: String,
         timeout: Duration,
+        write: Boolean,
         send: suspend (requestId: String) -> Boolean
     ): Result<BridgeMessage.MemoryPrompts> {
         val requestId = "mbp${nextRequestId.incrementAndGet()}"
-        val reply = awaitReply({ send(requestId) }, timeout) {
+        var sent = false
+        val reply = awaitReply({ send(requestId).also { sent = it } }, timeout) {
             it is BridgeMessage.MemoryPrompts && it.requestId == requestId
         } as? BridgeMessage.MemoryPrompts
+        if (write && (reply?.written == true || (reply == null && sent))) reloader.request()
         if (reply?.ok == true) return Result.success(reply)
         Log.w(TAG, "$what failed: ${reply?.error ?: "no answer"}")
         val failure = when (reply?.error) {

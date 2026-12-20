@@ -14,6 +14,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceTimeBy
@@ -33,7 +34,8 @@ class MemoryBooksSettingsRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
-    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client)
+    private val reloader: PromptReloader = mockk(relaxed = true)
+    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client, reloader)
 
     @Before
     fun setUp() {
@@ -173,5 +175,37 @@ class MemoryBooksSettingsRepositoryImplTest {
         assertFalse(result.isCompleted)
         advanceTimeBy(2.seconds)
         assertEquals(MemoryBooksFailure.Failed, failureOf(result.await()))
+    }
+
+    @Test
+    fun `a written prompt and a write without an answer ask for the reload, a read or a refused write doesn't`() = runTest {
+        coEvery { client.requestMemoryPrompts(any()) } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"prompts":[]""")
+            true
+        }
+        repository.prompts()
+        coEvery { client.saveMemoryPrompt(any(), "mine", "N", "T") } answers {
+            answerPrompts(firstArg(), """"ok":false,"error":"unreadable"""")
+            true
+        }
+        repository.savePrompt("mine", "N", "T")
+        verify(exactly = 0) { reloader.request() }
+
+        coEvery { client.saveMemoryPrompt(any(), "mine", "N", "T") } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"written":true,"prompts":[]""")
+            true
+        }
+        repository.savePrompt("mine", "N", "T")
+        verify(exactly = 1) { reloader.request() }
+
+        coEvery { client.deleteMemoryPrompt(any(), "mine") } returns true
+        val noAnswer = async { repository.deletePrompt("mine") }
+        advanceTimeBy(21.seconds)
+        noAnswer.await()
+        verify(exactly = 2) { reloader.request() }
+
+        coEvery { client.deleteMemoryPrompt(any(), "mine") } returns false
+        repository.deletePrompt("mine")
+        verify(exactly = 2) { reloader.request() }
     }
 }

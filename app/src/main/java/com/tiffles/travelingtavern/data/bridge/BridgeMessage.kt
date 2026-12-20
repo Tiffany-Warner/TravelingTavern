@@ -389,6 +389,17 @@ sealed interface BridgeMessage {
         val prompts: List<MemoryPromptDto> = emptyList()
     ) : BridgeMessage
 
+    /** The answer to `awaitReloadable` [requestId]: reloading the page now would lose nothing. */
+    @Serializable
+    data class Reloadable(val requestId: String) : BridgeMessage
+
+    /**
+     * `awaitReloadable` [requestId] is still waiting, for [reason]: `reply` (a reply or chat save),
+     * `edit` (a message open in the editor) or `memory` (Memory Books making a memory).
+     */
+    @Serializable
+    data class ReloadWaiting(val requestId: String, val reason: String) : BridgeMessage
+
     /** While the app is choosing messages, the user tapped message [id] in the chat. */
     @Serializable
     data class MessagePicked(val id: Int) : BridgeMessage

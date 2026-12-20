@@ -433,6 +433,14 @@ class BridgeClient @Inject constructor(
     suspend fun copyMemoryPrompt(requestId: String, key: String, name: String) =
         run(BridgeScript.call("copyMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name)))
 
+    /**
+     * Asks the page to answer `reloadable` tagged [requestId] once reloading it would lose nothing
+     * (no reply or chat save, no message being edited, Memory Books not making a memory), with
+     * `reloadWaiting` meanwhile. Changes nothing. App origin.
+     */
+    suspend fun awaitReloadable(requestId: String) =
+        run(BridgeScript.call("awaitReloadable", JsonPrimitive(requestId)), CommandOrigin.App)
+
     /** Removes summary prompt [key] from the prompt file. Answered by `memoryPrompts`. User origin. */
     suspend fun deleteMemoryPrompt(requestId: String, key: String) =
         run(BridgeScript.call("deleteMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key)))

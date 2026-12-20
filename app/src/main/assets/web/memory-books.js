@@ -32,6 +32,9 @@
 // it back whole; a file they can't read or don't recognise is never written. Memory Books keeps its
 // own copy until the page reloads, which the app does after a write.
 //
+// Busy check: `busy()` (Memory Books making a memory) and `onChange(fn)` (its next jobs change or
+// lorebook save) let bridge.js hold a page reload until the memory is done.
+//
 // Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
 // instead of SillyTavern's or the app's own tap), `showPicked` marks the range with `tt-` classes,
 // and `stopPicking` removes every mark. Nothing in SillyTavern changes.
@@ -198,6 +201,31 @@
         let jobsHooked = false;
         let jobLabels = null;
         let lastJobs = null;
+        /** The open chat's jobs as last read from the drawer. */
+        let currentJobs = [];
+        /** Callbacks waiting for Memory Books' next jobs or lorebook change (a page reload waits on them). */
+        let busyWaiters = [];
+
+        function wakeBusyWaiters() {
+            const waiting = busyWaiters;
+            busyWaiters = [];
+            waiting.forEach(function (fn) {
+                try {
+                    fn();
+                } catch (e) {
+                    kit.postError('Busy check failed: ' + e);
+                }
+            });
+        }
+
+        /**
+         * True while Memory Books is making a memory: a job of the open chat making, waiting or in
+         * review, or its own `isMemoryProcessing()` (its direct path, without jobs).
+         */
+        async function memoryBusy() {
+            const active = currentJobs.some(function (job) { return ACTIVE_JOB_STATES.indexOf(job.state) >= 0; });
+            return active || await isProcessing();
+        }
 
         /** Follows the Jobs drawer while Memory Books is on and a checked version; again after each chat change. */
         function startJobs(ctx) {
@@ -279,7 +307,9 @@
             });
             if (key === lastJobs) return;
             lastJobs = key;
+            currentJobs = jobs;
             kit.post('memoryJobs', { chat: shownChat, jobs: jobs });
+            wakeBusyWaiters();
         }
 
         function readJobs(rows) {
@@ -401,6 +431,7 @@
                 timer = setTimeout(function () {
                     changed.forEach(function (book) { kit.post('memoryBookChanged', { name: book }); });
                     changed.clear();
+                    wakeBusyWaiters();
                 }, 1000);
             });
         }
@@ -1268,6 +1299,9 @@
                 requestMemories: requestMemories,
             },
             onReady: onReady,
+            busy: memoryBusy,
+            /** Calls [fn] once, at Memory Books' next jobs change or lorebook save. */
+            onChange: function (fn) { busyWaiters.push(fn); },
         };
     });
 })();

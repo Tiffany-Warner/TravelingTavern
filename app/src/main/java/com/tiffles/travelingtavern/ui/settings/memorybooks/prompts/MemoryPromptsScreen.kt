@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -40,14 +41,16 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
-import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptConfirmDialog
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptRow
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.StartFromSheet
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.UsePromptSheet
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.promptReloadLine
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The prompt list's taps, grouped so previews and tests stay readable. */
@@ -74,6 +77,7 @@ fun MemoryPromptsScreen(
     viewModel: MemoryPromptsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reload by viewModel.reload.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val failed = stringResource(R.string.mb_prompts_action_failed)
     val newName = stringResource(R.string.mb_prompts_new_name)
@@ -87,6 +91,7 @@ fun MemoryPromptsScreen(
     }
     MemoryPromptsContent(
         uiState = uiState,
+        reload = reload,
         actions = PromptsActions(
             onBack = onBack,
             onRetry = viewModel::retry,
@@ -110,6 +115,7 @@ fun MemoryPromptsContent(
     uiState: PromptsUiState,
     actions: PromptsActions,
     modifier: Modifier = Modifier,
+    reload: PromptReload = PromptReload.Idle,
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val ready = uiState as? PromptsUiState.Ready
@@ -134,7 +140,7 @@ fun MemoryPromptsContent(
                 }
             )
         },
-        bottomBar = { ready?.takeIf { it.list.writable && it.startFrom.isNotEmpty() }?.let { NewPromptBar(it.working, actions.onNew) } },
+        bottomBar = { ready?.let { BottomBar(it, reload, actions.onNew) } },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -187,14 +193,29 @@ private fun PromptList(state: PromptsUiState.Ready, actions: PromptsActions) {
     }
 }
 
-/** One filled New prompt button: a new prompt starts as a copy of one the user picks. */
+/**
+ * Where the reload after a save stands (while it waits), then one filled New prompt button: a new
+ * prompt starts as a copy of one the user picks.
+ */
 @Composable
-private fun NewPromptBar(working: Boolean, onNew: () -> Unit) {
-    Button(
-        onClick = onNew,
-        enabled = !working,
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)
-    ) { Text(stringResource(R.string.mb_prompts_new)) }
+private fun BottomBar(state: PromptsUiState.Ready, reload: PromptReload, onNew: () -> Unit) {
+    val line = promptReloadLine(reload)
+    val canAdd = state.list.writable && state.startFrom.isNotEmpty()
+    if (line == null && !canAdd) return
+    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        line?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            )
+        }
+        if (canAdd) {
+            Button(onClick = onNew, enabled = !state.working, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mb_prompts_new)) }
+        }
+    }
 }
 
 @Composable

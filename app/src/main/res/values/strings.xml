@@ -838,4 +838,9 @@
     <string name="mb_prompt_json_confirm">Save anyway</string>
     <string name="mb_prompt_more">More</string>
     <string name="mb_prompt_load_failed">Couldn\'t read this prompt.</string>
+    <string name="mb_prompt_reload_reloading">Saved. SillyTavern is reloading…</string>
+    <string name="mb_prompt_reload_reply">Saved. SillyTavern reloads when the reply finishes.</string>
+    <string name="mb_prompt_reload_memory">Saved. SillyTavern reloads when the memory is done.</string>
+    <string name="mb_prompt_reload_edit">Saved. SillyTavern reloads when you finish editing the message.</string>
+    <string name="mb_prompt_reload_next_load">Saved. SillyTavern uses it the next time it loads.</string>
 </resources>

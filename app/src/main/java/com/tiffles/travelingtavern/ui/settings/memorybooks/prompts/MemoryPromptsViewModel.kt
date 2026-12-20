@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
@@ -96,6 +97,9 @@ class MemoryPromptsViewModel @Inject constructor(
     private val profiles = MutableStateFlow<List<MemoryBooksProfile>>(emptyList())
     private val _events = Channel<PromptsEvent>(Channel.BUFFERED)
     val events: Flow<PromptsEvent> = _events.receiveAsFlow()
+
+    /** The page reload after a prompt save, shown under the list until it is done. */
+    val reload: StateFlow<PromptReload> = repository.promptReload
 
     val uiState: StateFlow<PromptsUiState> =
         combine(memoryBooks.available, repository.latestPrompts, local, profiles) { on, list, state, editable ->

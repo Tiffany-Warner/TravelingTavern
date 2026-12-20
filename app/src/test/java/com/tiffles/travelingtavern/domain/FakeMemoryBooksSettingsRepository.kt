@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetup()) : MemoryBooksSettingsRepository {
     override val latest = MutableStateFlow<MemoryBooksSetup?>(null)
     override val latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
+    override val promptReload = MutableStateFlow<PromptReload>(PromptReload.Idle)
     val changes = mutableListOf<MemoryBooksSettingChange>()
     val saved = mutableListOf<Triple<ProfileRef, ProfileFields, Boolean>>()
     val created = mutableListOf<Triple<ProfileRef, ProfileFields, Boolean>>()

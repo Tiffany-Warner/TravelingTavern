@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
@@ -35,10 +37,11 @@ class MemoryPromptsContentTest {
     private var retries = 0
     private var fullTaps = 0
 
-    private fun show(state: PromptsUiState) = composeRule.setContent {
+    private fun show(state: PromptsUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
             MemoryPromptsContent(
                 uiState = state,
+                reload = reload,
                 actions = PromptsActions(
                     onRetry = { retries++ },
                     onOpen = { opened += it },
@@ -145,5 +148,18 @@ class MemoryPromptsContentTest {
         show(PromptsUiState.LoadFailed)
         composeRule.onNodeWithText(text(R.string.mb_settings_retry)).performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun aWaitingReloadShowsAboveNewPrompt() {
+        show(ready(), PromptReload.Waiting(PromptReloadWait.Edit))
+        composeRule.onNodeWithText(text(R.string.mb_prompt_reload_edit)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_new)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aParkedPageSaysTheTextIsUsedAtItsNextLoad() {
+        show(ready(), PromptReload.NextLoad)
+        composeRule.onNodeWithText(text(R.string.mb_prompt_reload_next_load)).assertIsDisplayed()
     }
 }

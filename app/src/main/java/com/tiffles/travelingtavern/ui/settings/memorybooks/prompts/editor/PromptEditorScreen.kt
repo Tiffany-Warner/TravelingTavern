@@ -45,6 +45,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.LongTextField
@@ -55,6 +57,7 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptAction
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptConfirmDialog
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptMenu
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.UsePromptSheet
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.promptReloadLine
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.usedByLine
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.previewPrompts
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -87,6 +90,7 @@ fun PromptEditorScreen(
     viewModel: PromptEditorViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reload by viewModel.reload.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val failed = stringResource(R.string.mb_prompts_action_failed)
     val unreadable = stringResource(R.string.mb_prompts_unreadable)
@@ -105,6 +109,7 @@ fun PromptEditorScreen(
     }
     PromptEditorContent(
         uiState = uiState,
+        reload = reload,
         actions = PromptEditorActions(
             onBack = viewModel::back,
             onRetry = viewModel::retry,
@@ -133,6 +138,7 @@ fun PromptEditorContent(
     uiState: PromptEditorUiState,
     actions: PromptEditorActions,
     modifier: Modifier = Modifier,
+    reload: PromptReload = PromptReload.Idle,
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val editing = uiState as? PromptEditorUiState.Editing
@@ -158,7 +164,7 @@ fun PromptEditorContent(
                 actions = { editing?.let { PromptMenu(name = null, actions = it.actions, enabled = !it.working, onAction = actions.onAction) } }
             )
         },
-        bottomBar = { editing?.let { SaveBar(it, actions.onSave) } },
+        bottomBar = { editing?.let { SaveBar(it, reload, actions.onSave) } },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -239,13 +245,17 @@ private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Save, with one line under it: what saving does, or that it went through. */
+/** Save, with one line under it: what saving does, or that it went through and where the reload stands. */
 @Composable
-private fun SaveBar(state: PromptEditorUiState.Editing, onSave: () -> Unit) {
+private fun SaveBar(state: PromptEditorUiState.Editing, reload: PromptReload, onSave: () -> Unit) {
+    val line = when {
+        !state.saved -> stringResource(R.string.mb_prompt_save_note)
+        else -> promptReloadLine(reload) ?: stringResource(R.string.mb_prompt_saved)
+    }
     Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
         Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mb_prompt_save)) }
         Text(
-            stringResource(if (state.saved) R.string.mb_prompt_saved else R.string.mb_prompt_save_note),
+            line,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -289,6 +299,14 @@ internal fun previewEditing(builtin: Boolean = false, writable: Boolean = true):
 @Composable
 private fun PromptEditorPreview() {
     TravelingTavernTheme { PromptEditorContent(previewEditing(), PromptEditorActions()) }
+}
+
+@Preview(name = "Prompt editor · saved, waiting", showBackground = true)
+@Composable
+private fun PromptEditorWaitingPreview() {
+    TravelingTavernTheme {
+        PromptEditorContent(previewEditing().copy(saved = true), PromptEditorActions(), reload = PromptReload.Waiting(PromptReloadWait.Reply))
+    }
 }
 
 @Preview(name = "Prompt editor · built-in", showBackground = true)

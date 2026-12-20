@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptRules
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
@@ -99,6 +100,9 @@ class PromptEditorViewModel @Inject constructor(
 
     private val _events = Channel<PromptEditorEvent>(Channel.BUFFERED)
     val events: Flow<PromptEditorEvent> = _events.receiveAsFlow()
+
+    /** The page reload after a save: the line under Save follows it. */
+    val reload: StateFlow<PromptReload> = repository.promptReload
 
     init {
         load()

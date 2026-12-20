@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -31,10 +33,11 @@ class PromptEditorContentTest {
     private var copies = 0
     private var discards = 0
 
-    private fun show(state: PromptEditorUiState) = composeRule.setContent {
+    private fun show(state: PromptEditorUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
             PromptEditorContent(
                 uiState = state,
+                reload = reload,
                 actions = PromptEditorActions(
                     onSave = { saves++ },
                     onSaveAnyway = { savesAnyway++ },
@@ -123,5 +126,17 @@ class PromptEditorContentTest {
     fun unreadableOffersFullSillyTavern() {
         show(PromptEditorUiState.Unreadable)
         composeRule.onNodeWithText(text(R.string.mb_prompts_unreadable)).assertIsDisplayed()
+    }
+
+    @Test
+    fun afterASaveTheLineSaysWhatTheReloadWaitsFor() {
+        show(previewEditing().copy(saved = true), PromptReload.Waiting(PromptReloadWait.Reply))
+        composeRule.onNodeWithText(text(R.string.mb_prompt_reload_reply)).assertIsDisplayed()
+    }
+
+    @Test
+    fun beforeASaveTheLineSaysSavingReloads_evenWhileAnEarlierReloadWaits() {
+        show(previewEditing(), PromptReload.Waiting(PromptReloadWait.Memory))
+        composeRule.onNodeWithText(text(R.string.mb_prompt_save_note)).assertIsDisplayed()
     }
 }

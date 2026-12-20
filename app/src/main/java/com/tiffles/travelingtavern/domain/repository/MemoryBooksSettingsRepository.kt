@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingCh
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,12 @@ interface MemoryBooksSettingsRepository {
 
     /** The prompts last read or written (null before the first read). */
     val latestPrompts: StateFlow<MemoryPromptList?>
+
+    /**
+     * The page reload after a prompt write: Memory Books reads the new text only after it. It waits
+     * until nothing would be lost (a reply, a memory, a review, a chat save, a message edit).
+     */
+    val promptReload: StateFlow<PromptReload>
 
     suspend fun setup(): Result<MemoryBooksSetup>
 
