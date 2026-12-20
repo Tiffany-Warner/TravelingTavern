@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.res.Resources
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -67,6 +69,9 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
+import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
+import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesHint
+import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
@@ -113,7 +118,11 @@ data class ChatActions(
     val onRefreshStuckPage: () -> Unit = {},
     val onOpenWaitingMemoryChat: () -> Unit = {},
     val onCloseJobNotice: (jobId: String) -> Unit = {},
-    val onOpenMemories: () -> Unit = {}
+    val onOpenMemories: () -> Unit = {},
+    val onStartPicking: () -> Unit = {},
+    val onStopPicking: () -> Unit = {},
+    val onClearPick: () -> Unit = {},
+    val onMakePickedMemory: () -> Unit = {}
 )
 
 /**
@@ -133,16 +142,20 @@ fun ChatScreen(
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
+    startPicking: Boolean,
+    onStartPickingTaken: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
-    memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel()
+    memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
+    pickViewModel: ChatPickViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val waitingMemory by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
+    val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
     LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
@@ -157,6 +170,12 @@ fun ChatScreen(
     // opened by link). Registered first so the page's own Back, while it has history, wins.
     BackHandler(onBack = onBack)
     WebViewBackHandler()
+    // Registered last, so while choosing messages Back ends that first.
+    BackHandler(enabled = picking != null, onBack = pickViewModel::stop)
+    val firstLabel = stringResource(R.string.choose_messages_first)
+    val lastLabel = stringResource(R.string.choose_messages_last)
+    val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
+    ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -184,8 +203,13 @@ fun ChatScreen(
             onRefreshStuckPage = viewModel::onRefreshStuckPage,
             onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
             onCloseJobNotice = memoryJobsViewModel::dismissNotice,
-            onOpenMemories = { viewModel.followedChatFile?.let { onOpenMemories(viewModel.characterId, it) } }
+            onOpenMemories = { viewModel.followedChatFile?.let { onOpenMemories(viewModel.characterId, it) } },
+            onStartPicking = { beginPicking() },
+            onStopPicking = pickViewModel::stop,
+            onClearPick = pickViewModel::clear,
+            onMakePickedMemory = pickViewModel::makeMemory
         ),
+        picking = picking,
         memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingMemory = waitingMemory,
         jobNotice = memoryJobs.notice,
@@ -204,6 +228,30 @@ fun ChatScreen(
             onCancelConfirm = lorebookViewModel::cancelConfirm,
             onDismiss = lorebookViewModel::dismiss
         )
+    }
+}
+
+/**
+ * Choosing messages: starts it when Memories asked for it ([start], once the chat shows), says why
+ * it couldn't start or make the memory, and ends it when Chat goes away (not on a rotation).
+ */
+@Composable
+private fun ChooseMessagesEffects(viewModel: ChatPickViewModel, snackbarHostState: SnackbarHostState, start: Boolean, onStart: () -> Unit) {
+    val resources = LocalResources.current
+    val activity = LocalActivity.current
+    val begin by rememberUpdatedState(onStart)
+    LaunchedEffect(start) { if (start) begin() }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                ChatPickEvent.LoadFailed -> R.string.choose_messages_load_failed
+                ChatPickEvent.MakeFailed -> R.string.memories_make_failed
+            }
+            snackbarHostState.showSnackbar(resources.getString(message))
+        }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.stop() }
     }
 }
 
@@ -332,6 +380,7 @@ fun ChatContent(
     waitingMemory: MemoryChat? = null,
     jobNotice: MemoryJobNotice? = null,
     memoryBooksOn: Boolean = false,
+    picking: ChatPickUiState? = null,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -347,12 +396,16 @@ fun ChatContent(
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ChatTopBar(
-                character = character,
-                menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
-                actions = actions,
-                extraAction = topBarAction
-            )
+            if (picking != null) {
+                ChooseMessagesTopBar(onClose = actions.onStopPicking)
+            } else {
+                ChatTopBar(
+                    character = character,
+                    menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
+                    actions = actions,
+                    extraAction = topBarAction
+                )
+            }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
@@ -373,9 +426,21 @@ fun ChatContent(
                 }
                 if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
-                if (ready != null) ChatBanners(ready = ready, waitingMemory = waitingMemory, jobNotice = jobNotice, actions = actions)
+                if (ready != null && picking != null) {
+                    ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                } else if (ready != null) {
+                    ChatBanners(ready = ready, waitingMemory = waitingMemory, jobNotice = jobNotice, actions = actions)
+                }
             }
-            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
+            if (picking != null) {
+                val density = LocalDensity.current
+                ChooseMessagesBar(
+                    state = picking,
+                    onClear = actions.onClearPick,
+                    onMakeMemory = actions.onMakePickedMemory,
+                    modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
+                )
+            } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
             }
         }
@@ -604,6 +669,7 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
             ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
             if (state.memoryBooksOn) {
                 ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
+                ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
             }
         }
     }

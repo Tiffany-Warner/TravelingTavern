@@ -73,6 +73,18 @@ interface MemoryBooksRepository {
      */
     suspend fun makeMemory(first: Int? = null, last: Int? = null): Result<Unit>
 
+    /** While choosing messages: the id of each message the user taps in the chat. */
+    val pickedMessages: Flow<Int>
+
+    /** Starts choosing messages in the chat page; the range's ends get the tags [firstLabel] and [lastLabel]. */
+    suspend fun startPicking(firstLabel: String, lastLabel: String)
+
+    /** Shows messages [first]–[last] as chosen (either may be null) and [faded] ranges as already in a memory. */
+    suspend fun showPicked(first: Int?, last: Int?, faded: List<IntRange>)
+
+    /** Ends choosing messages and removes every mark from the chat. */
+    suspend fun stopPicking()
+
     /** True while Memory Books is installed and on (false until the page has said so, and after a reload). */
     val available: StateFlow<Boolean>
 

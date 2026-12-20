@@ -337,6 +337,10 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /** While the app is choosing messages, the user tapped message [id] in the chat. */
+    @Serializable
+    data class MessagePicked(val id: Int) : BridgeMessage
+
     /** Whether Memory Books is installed and turned on, sent each time SillyTavern is ready. */
     @Serializable
     data class MemoryBooksState(val on: Boolean = false) : BridgeMessage

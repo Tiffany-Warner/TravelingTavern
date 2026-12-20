@@ -67,6 +67,27 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
     }
 
+    override val pickedMessages = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+
+    /** The page's picking state: null when not picking, else the last marks shown. */
+    var pickingLabels: Pair<String, String>? = null
+    var shownPick: Triple<Int?, Int?, List<IntRange>>? = null
+    var pickingStopped = 0
+
+    override suspend fun startPicking(firstLabel: String, lastLabel: String) {
+        pickingLabels = firstLabel to lastLabel
+    }
+
+    override suspend fun showPicked(first: Int?, last: Int?, faded: List<IntRange>) {
+        shownPick = Triple(first, last, faded)
+    }
+
+    override suspend fun stopPicking() {
+        pickingLabels = null
+        shownPick = null
+        pickingStopped++
+    }
+
     override val available = MutableStateFlow(true)
     override val bookChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
 

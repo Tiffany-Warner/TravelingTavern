@@ -70,6 +70,7 @@ object BridgeMessageParser {
             "memoryBooksState" -> decode(obj, BridgeMessage.MemoryBooksState.serializer())
             "memoryBookChanged" -> decode(obj, BridgeMessage.MemoryBookChanged.serializer())
             "memoryBook" -> decode(obj, BridgeMessage.MemoryBook.serializer())
+            "messagePicked" -> decode(obj, BridgeMessage.MessagePicked.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

@@ -16,6 +16,10 @@
 // after a lorebook save; `requestMemoryBook` answers with the open chat's book, its boundary and
 // Memory Books' entries in it, `requestMemories` with one book's entries. `makeMemory` runs
 // Memory Books' own command for the next memory or for chosen messages (always a user's tap).
+//
+// Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
+// instead of SillyTavern's or the app's own tap), `showPicked` marks the range with `tt-` classes,
+// and `stopPicking` removes every mark. Nothing in SillyTavern changes.
 (function () {
     'use strict';
     if (window.__ttBridge) return;
@@ -514,8 +518,79 @@
             }
         }
 
+        // ---- Choosing messages
+
+        const K = MB.picking;
+        let picking = null;
+
+        /** Takes taps on the chat's messages for the app; [firstLabel] / [lastLabel] tag the range's ends. */
+        function startPicking(firstLabel, lastLabel) {
+            stopPicking();
+            const onTap = function (event) {
+                const target = event.target;
+                const message = target && typeof target.closest === 'function' ? target.closest(K.message) : null;
+                if (!message || !message.closest(K.chat)) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const id = Number(message.getAttribute(K.idAttr));
+                if (Number.isInteger(id)) kit.post('messagePicked', { id: id });
+            };
+            picking = { onTap: onTap, labels: [String(firstLabel), String(lastLabel)], shown: null, observer: null };
+            document.addEventListener('click', onTap, true);
+            document.body.classList.add(K.mode);
+            // Messages SillyTavern draws while picking (more loaded, a new one) get their marks too.
+            const chat = document.querySelector(K.chat);
+            if (chat && typeof MutationObserver === 'function') {
+                picking.observer = new MutationObserver(function () { if (picking && picking.shown) mark(picking.shown); });
+                picking.observer.observe(chat, { childList: true });
+            }
+        }
+
+        /**
+         * Marks messages [first]–[last] (either may be null): the ends with their tag, those between
+         * highlighted, and every message inside one of [faded] (`[start, end]` pairs) faded.
+         */
+        function showPicked(first, last, faded) {
+            if (!picking) return;
+            picking.shown = { first: first, last: last, faded: Array.isArray(faded) ? faded : [] };
+            mark(picking.shown);
+        }
+
+        function mark(shown) {
+            document.querySelectorAll(K.chat + ' ' + K.message).forEach(function (element) {
+                const id = Number(element.getAttribute(K.idAttr));
+                const isFirst = id === shown.first;
+                const isLast = id === shown.last && shown.last !== shown.first;
+                element.classList.toggle(K.first, isFirst);
+                element.classList.toggle(K.last, isLast);
+                element.classList.toggle(K.between, shown.first !== null && shown.last !== null && id > shown.first && id < shown.last);
+                element.classList.toggle(K.faded, shown.faded.some(function (range) { return id >= range[0] && id <= range[1]; }));
+                const card = element.querySelector(K.card);
+                if (!card) return;
+                if (isFirst || isLast) card.setAttribute(K.label, picking.labels[isFirst ? 0 : 1]);
+                else card.removeAttribute(K.label);
+            });
+        }
+
+        /** Ends picking: SillyTavern's own taps come back and every mark goes. */
+        function stopPicking() {
+            if (picking) {
+                document.removeEventListener('click', picking.onTap, true);
+                if (picking.observer) picking.observer.disconnect();
+                picking = null;
+            }
+            document.body.classList.remove(K.mode);
+            [K.first, K.last, K.between, K.faded].forEach(function (name) {
+                document.querySelectorAll('.' + name).forEach(function (element) { element.classList.remove(name); });
+            });
+            document.querySelectorAll('[' + K.label + ']').forEach(function (element) { element.removeAttribute(K.label); });
+        }
+
         return {
             actions: {
+                startPicking: startPicking,
+                showPicked: showPicked,
+                stopPicking: stopPicking,
                 makeMemory: makeMemory,
                 answerMemoryPreview: answerMemoryPreview,
                 cancelMemoryJob: cancelMemoryJob,

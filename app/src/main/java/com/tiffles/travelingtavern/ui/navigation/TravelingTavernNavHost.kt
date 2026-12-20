@@ -322,6 +322,10 @@ private fun NavGraphBuilder.fullScreenDestinations(
         val reviewEnd by entry.savedStateHandle
             .getStateFlow<ReviewMemoryEnd?>(Routes.FullScreen.REVIEW_MEMORY_END, null)
             .collectAsStateWithLifecycle()
+        // Choose messages on Memories: set in this entry's handle on the way back.
+        val startPicking by entry.savedStateHandle
+            .getStateFlow(Routes.FullScreen.START_PICKING, false)
+            .collectAsStateWithLifecycle()
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
@@ -333,7 +337,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             reviewEnd = reviewEnd,
-            onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null }
+            onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
+            startPicking = startPicking,
+            onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false }
         )
     }
     coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
@@ -357,7 +363,11 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onBack = { navController.popIfTop(entry) },
             onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.MemoryEditor.create(book, uid)) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
-            onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } }
+            onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } },
+            onChooseMessages = {
+                navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
+                navController.popIfTop(entry)
+            }
         )
     }
     coveringComposable(

@@ -505,6 +505,24 @@
              * a job and return.
              */
             commands: Object.freeze({ next: 'nextmemory', scene: 'scenememory' }),
+            /**
+             * The app's message picker for a memory from chosen messages: a tap on a message in the
+             * chat list (`chat`, messages `message` with their id in `idAttr`) is the app's while
+             * `mode` is on the body, and the `tt-` classes mark the picked range (styles in
+             * clean-theme.css). `label`, on the message's card (`card`), holds the First / Last tag's text.
+             */
+            picking: Object.freeze({
+                chat: '#chat',
+                message: '.mes',
+                card: '.mes_block',
+                idAttr: 'mesid',
+                mode: 'tt-picking',
+                first: 'tt-pick-first',
+                last: 'tt-pick-last',
+                between: 'tt-pick-between',
+                faded: 'tt-pick-faded',
+                label: 'data-tt-pick-label',
+            }),
             /** SillyTavern's event after a lorebook save (name, data); Memory Books saves memories with it. */
             bookChanged: 'WORLDINFO_UPDATED',
             bundleScript: 'script[src*="/third-party/SillyTavern-MemoryBooks/"]',

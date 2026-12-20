@@ -46,6 +46,9 @@ object Routes {
          */
         const val REVIEW_MEMORY_END = "reviewMemoryEnd"
 
+        /** Key in Chat's SavedStateHandle: Memories asked Chat to start choosing messages for a memory. */
+        const val START_PICKING = "startPicking"
+
         /** A chat's Memories, from Chat's ⋮: character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object Memories {
             const val ARG_CHARACTER_ID = "characterId"

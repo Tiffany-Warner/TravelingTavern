@@ -398,6 +398,26 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("retryMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
 
     /**
+     * Starts choosing messages: taps on the chat's messages come as `messagePicked` instead of
+     * opening anything, and the range's ends are tagged [firstLabel] / [lastLabel]. DOM only.
+     */
+    suspend fun startPicking(firstLabel: String, lastLabel: String) =
+        runUnchecked(BridgeScript.call("startPicking", JsonPrimitive(firstLabel), JsonPrimitive(lastLabel)))
+
+    /** Marks messages [first]–[last] (either may be null) and fades every message inside one of [faded]. DOM only. */
+    suspend fun showPicked(first: Int?, last: Int?, faded: List<IntRange>) = runUnchecked(
+        BridgeScript.call(
+            "showPicked",
+            first?.let(::JsonPrimitive) ?: JsonNull,
+            last?.let(::JsonPrimitive) ?: JsonNull,
+            JsonArray(faded.map { JsonArray(listOf(JsonPrimitive(it.first), JsonPrimitive(it.last))) })
+        )
+    )
+
+    /** Ends choosing messages: every mark goes and SillyTavern's own taps come back. DOM only. */
+    suspend fun stopPicking() = runUnchecked(BridgeScript.call("stopPicking"))
+
+    /**
      * Runs Memory Books' own command for a new memory: messages [first]–[last] (`/scenememory`) when
      * both are given, else from the last memory to the newest message (`/nextmemory`). It makes a
      * memory with the connected model, so only from a user tap. Answered by `memoryJobResult` tagged

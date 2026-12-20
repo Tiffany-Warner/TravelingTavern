@@ -118,6 +118,21 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         return outcome("Make a memory", ok = reply?.ok, error = reply?.error)
     }
 
+    override val pickedMessages: Flow<Int> =
+        bridge.messages.filterIsInstance<BridgeMessage.MessagePicked>().map { it.id }
+
+    override suspend fun startPicking(firstLabel: String, lastLabel: String) {
+        client.startPicking(firstLabel, lastLabel)
+    }
+
+    override suspend fun showPicked(first: Int?, last: Int?, faded: List<IntRange>) {
+        client.showPicked(first, last, faded)
+    }
+
+    override suspend fun stopPicking() {
+        client.stopPicking()
+    }
+
     override val available: StateFlow<Boolean> = bridge.memoryBooksOn
 
     override val bookChanged: Flow<String> =

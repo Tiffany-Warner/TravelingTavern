@@ -23,6 +23,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -68,7 +69,8 @@ data class MemoriesActions(
     val onOpenMemory: (book: String, uid: Int) -> Unit = { _, _ -> },
     val onChooseLorebook: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
-    val onMakeMemory: () -> Unit = {}
+    val onMakeMemory: () -> Unit = {},
+    val onChooseMessages: () -> Unit = {}
 )
 
 /**
@@ -82,6 +84,7 @@ fun MemoriesScreen(
     onOpenMemory: (book: String, uid: Int) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     onOpenMemoryReview: () -> Unit,
+    onChooseMessages: () -> Unit,
     viewModel: MemoriesViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
@@ -110,7 +113,8 @@ fun MemoriesScreen(
             onOpenMemory = onOpenMemory,
             onChooseLorebook = { lorebookViewModel.open(viewModel.chatFile) },
             onOpenFullSillyTavern = onOpenFullSillyTavern,
-            onMakeMemory = viewModel::makeMemory
+            onMakeMemory = viewModel::makeMemory,
+            onChooseMessages = onChooseMessages
         ),
         snackbar = snackbar
     )
@@ -150,7 +154,7 @@ fun MemoriesContent(
                 }
             )
         },
-        bottomBar = { (uiState as? MemoriesUiState.Ready)?.let { MakeMemoryBar(it.make, actions.onMakeMemory) } },
+        bottomBar = { (uiState as? MemoriesUiState.Ready)?.let { MakeMemoryBar(it.make, actions.onMakeMemory, actions.onChooseMessages) } },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -261,9 +265,12 @@ private fun KindChips(state: MemoriesUiState.Ready, onSelect: (MemoryKind) -> Un
     }
 }
 
-/** One filled Make a memory button and the line under it: what it covers, or why it is off. */
+/**
+ * One filled Make a memory button and the line under it (what it covers, or why it is off), and
+ * Choose messages, which goes back to the chat to pick the messages there.
+ */
 @Composable
-private fun MakeMemoryBar(make: MakeMemoryState, onMakeMemory: () -> Unit) {
+private fun MakeMemoryBar(make: MakeMemoryState, onMakeMemory: () -> Unit, onChooseMessages: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
@@ -272,6 +279,9 @@ private fun MakeMemoryBar(make: MakeMemoryState, onMakeMemory: () -> Unit) {
         ) {
             Button(onClick = onMakeMemory, enabled = make.enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.memories_make))
+            }
+            OutlinedButton(onClick = onChooseMessages, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.choose_messages_button))
             }
             Text(
                 text = makeLine(make),
