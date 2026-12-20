@@ -43,7 +43,7 @@ class MemoryBooksSettingsMapperTest {
     }
 
     @Test
-    fun `a value of the wrong type or out of Memory Books' limits reads as null`() {
+    fun `a value of the wrong type or out of Memory Books' limits reads as null, an unknown count as messages`() {
         val raw = """{"v":1,"type":"memoryBooksSettings","requestId":"s1","ok":true,"checked":false,""" +
             """"settings":{"reviewMemories":"true","autoMemories":1,"autoCount":"words","autoMessages":4,"autoTokens":"8000",""" +
             """"hide":"some","keepVisible":51,"earlierMemories":2.5,"maxLength":-1}}"""
@@ -51,7 +51,7 @@ class MemoryBooksSettingsMapperTest {
 
         assertEquals(
             MemoryBooksSettings(
-                writable = false, reviewMemories = null, autoMemories = null, autoCount = null, autoMessages = null,
+                writable = false, reviewMemories = null, autoMemories = null, autoCount = AutoMemoryCount.Messages, autoMessages = null,
                 autoTokens = null, reviewSummaries = null, hide = null, keepVisible = null, earlierMemories = null, maxLength = null
             ),
             settings
@@ -133,5 +133,17 @@ class MemoryBooksSettingsMapperTest {
         assertEquals(buildJsonObject { put("api", "custom") }, ProfileFields(connection = ProfileConnection.Custom).toPage())
         assertEquals(buildJsonObject { }, ProfileFields(connection = ProfileConnection.OwnKey).toPage())
         assertEquals(buildJsonObject { }, ProfileFields(connection = ProfileConnection.Unknown).toPage())
+    }
+
+    @Test
+    fun `a settings answer with profiles of the wrong type is dropped, not a crash`() {
+        val raw = """{"v":1,"type":"memoryBooksSettings","requestId":"s1","ok":true,"profiles":"none"}"""
+        assertNull(BridgeMessageParser.parse(raw))
+    }
+
+    @Test
+    fun `a prompts answer with a malformed item is dropped, not a crash`() {
+        val raw = """{"v":1,"type":"memoryPrompts","requestId":"p1","ok":true,"prompts":[{"key":1}]}"""
+        assertNull(BridgeMessageParser.parse(raw))
     }
 }

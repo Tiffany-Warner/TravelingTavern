@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,7 +60,10 @@ class MemoryBooksSettingsViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, MemoryBooksSettingsUiState.Loading)
 
     init {
-        load()
+        // Read on open and again each time Memory Books comes back (a page reload may bring changes).
+        viewModelScope.launch {
+            memoryBooks.available.filter { it }.collect { retry() }
+        }
     }
 
     fun retry() {

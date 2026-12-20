@@ -45,12 +45,19 @@ sealed interface ProfilesUiState {
     }
 }
 
-/** Make default unless it is the default; Duplicate always; Delete by Memory Books' rules. */
+/**
+ * Make default unless it is the default; Duplicate always; Delete by Memory Books' rules. None for a
+ * profile without a key: every change checks the key, so the page would refuse them all.
+ */
 internal fun profileActions(profile: MemoryBooksProfile, setup: MemoryBooksSetup): List<ProfileAction> = buildList {
+    if (!profile.canOpen) return@buildList
     if (!setup.isDefault(profile)) add(ProfileAction.MakeDefault)
     add(ProfileAction.Duplicate)
     if (ProfileRules.canDelete(profile, setup.profiles)) add(ProfileAction.Delete)
 }
+
+/** The editor finds a profile by its index and key; one without a key (Memory Books adds keys on load) can't open. */
+internal val MemoryBooksProfile.canOpen: Boolean get() = key.isNotEmpty()
 
 /**
  * Settings → Memory Books → Profiles: Memory Books' profiles, the default marked. Make default and

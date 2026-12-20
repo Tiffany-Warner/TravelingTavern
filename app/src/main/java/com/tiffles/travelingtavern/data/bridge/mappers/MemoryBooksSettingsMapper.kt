@@ -49,11 +49,8 @@ private fun settingsOf(raw: JsonObject, writable: Boolean) = MemoryBooksSettings
     writable = writable,
     reviewMemories = raw.flag("reviewMemories"),
     autoMemories = raw.flag("autoMemories"),
-    autoCount = when (raw.text("autoCount")) {
-        MemoryBooksValues.COUNT_MESSAGES -> AutoMemoryCount.Messages
-        MemoryBooksValues.COUNT_TOKENS -> AutoMemoryCount.Tokens
-        else -> null
-    },
+    // Memory Books counts messages unless the mode is "tokens" (a missing or unknown mode too).
+    autoCount = if (raw.text("autoCount") == MemoryBooksValues.COUNT_TOKENS) AutoMemoryCount.Tokens else AutoMemoryCount.Messages,
     autoMessages = raw.number("autoMessages", MemoryBooksLimits.AUTO_MESSAGES),
     autoTokens = raw.number("autoTokens", MemoryBooksLimits.AUTO_TOKENS),
     reviewSummaries = raw.flag("reviewSummaries"),

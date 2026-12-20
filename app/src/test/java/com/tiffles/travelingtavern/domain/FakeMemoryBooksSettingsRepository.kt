@@ -33,6 +33,9 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
     var failNext: MemoryBooksFailure? = null
     var failReads = false
 
+    /** The next write saves, then answers Failed (as an answer that didn't come in time). */
+    var saveThenFail = false
+
     /** While set, writes wait for it: a test can see what shows before SillyTavern answers. */
     var writeGate: CompletableDeferred<Unit>? = null
     var promptList: Result<List<MemoryPrompt>> = Result.success(listOf(MemoryPrompt("summary", "Summary"), MemoryPrompt("minimal", "Minimal")))
@@ -93,6 +96,10 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
             return Result.failure(MemoryBooksException(it))
         }
         current = change(current)
+        if (saveThenFail) {
+            saveThenFail = false
+            return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        }
         return ok(current)
     }
 

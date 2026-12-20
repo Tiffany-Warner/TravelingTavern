@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.round
 
 /** Editing a profile, or a new one copied from it (New profile from the default, Duplicate from any). */
 enum class ProfileEditorMode { Edit, New, Duplicate }
@@ -82,6 +83,22 @@ sealed interface ProfileEditorUiState {
 
         /** Model and temperature belong to the connection; SillyTavern's own has them in SillyTavern. */
         val showsModel: Boolean get() = draft.connection != ProfileConnection.SameAsSillyTavern
+
+        /**
+         * Same as SillyTavern and Memory Books' providers. Custom only for a profile that has it already:
+         * a new Custom connection needs an address, set in full SillyTavern (as Full Manual, never offered).
+         */
+        val connectionChoices: List<ProfileConnection>
+            get() = listOf(ProfileConnection.SameAsSillyTavern) + providers +
+                listOf(ProfileConnection.Custom).filter { it == original.connection }
+
+        /** The prompt file's prompts; the profile's own key too (named by its key) when the file doesn't list it. */
+        val promptChoices: List<MemoryPrompt>
+            get() {
+                val listed = prompts.orEmpty()
+                val missing = draft.prompt?.takeIf { key -> key.isNotEmpty() && listed.none { it.key == key } }
+                return listed + listOfNotNull(missing?.let { MemoryPrompt(it, it) })
+            }
     }
 }
 
@@ -130,7 +147,9 @@ class ProfileEditorViewModel @Inject constructor(
         }
     }
 
-    fun update(draft: ProfileDraft) = updateEditing { it.copy(draft = draft) }
+    /** The temperature keeps one decimal, as the slider shows it. */
+    fun update(draft: ProfileDraft) =
+        updateEditing { it.copy(draft = draft.copy(temperature = round(draft.temperature * 10) / 10.0)) }
 
     fun openPicker(picker: ProfileEditorPicker) = updateEditing { it.copy(picker = picker) }
 
@@ -149,6 +168,7 @@ class ProfileEditorViewModel @Inject constructor(
                     else repository.saveProfile(state.source.ref, fields, makeDefault).map { }
                 ProfileEditorMode.New, ProfileEditorMode.Duplicate ->
                     repository.createProfile(state.source.ref, fields, state.draft.makeDefault).map { }
+                        .recoverIfSaved(fields.name)
             }
             finish(result)
         }
@@ -180,6 +200,18 @@ class ProfileEditorViewModel @Inject constructor(
     fun discard() {
         updateEditing { it.copy(showDiscard = false) }
         _events.trySend(ProfileEditorEvent.Done)
+    }
+
+    /**
+     * A new profile whose answer didn't come may still have been saved by the page: when Memory Books
+     * now has a profile with its name (free when the editor opened), it counts as saved, so a second
+     * Save can't make a copy of it.
+     */
+    private suspend fun Result<Unit>.recoverIfSaved(name: String?): Result<Unit> {
+        val failure = exceptionOrNull() as? MemoryBooksException ?: return this
+        if (failure.failure != MemoryBooksFailure.Failed || name == null) return this
+        val saved = repository.setup().getOrNull()?.profiles?.any { it.name == name } == true
+        return if (saved) Result.success(Unit) else this
     }
 
     private suspend fun finish(result: Result<Unit>) {

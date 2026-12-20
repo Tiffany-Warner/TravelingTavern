@@ -65,6 +65,18 @@ class MemoryBooksSettingsViewModelTest {
     }
 
     @Test
+    fun `when Memory Books comes back the settings are read again`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        advanceUntilIdle()
+        repository.current = repository.current.copy(settings = repository.current.settings.copy(keepVisible = 7))
+        memoryBooks.available.value = true
+        advanceUntilIdle()
+        assertEquals(7, vm.ready().setup.settings.keepVisible)
+    }
+
+    @Test
     fun `each control saves its own change at once`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()

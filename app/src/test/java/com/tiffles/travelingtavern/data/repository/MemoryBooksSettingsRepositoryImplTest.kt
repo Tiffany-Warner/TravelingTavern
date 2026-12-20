@@ -1,0 +1,126 @@
+package com.tiffles.travelingtavern.data.repository
+
+import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
+import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
+import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MemoryBooksSettingsRepositoryImplTest {
+
+    private val bridge = BridgeRepository(LeaseStateStore())
+    private val client: BridgeClient = mockk(relaxed = true)
+    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client)
+
+    @Before
+    fun setUp() {
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } returns 0
+        every { Log.w(any<String>(), any<String>()) } returns 0
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Log::class)
+    }
+
+    private fun settingsAnswer(requestId: String, ok: Boolean = true, error: String? = null, created: Int? = null) =
+        """{"v":1,"type":"memoryBooksSettings","requestId":"$requestId","ok":$ok,"checked":true,""" +
+            (error?.let { """"error":"$it",""" } ?: "") + (created?.let { """"created":$it,""" } ?: "") +
+            """"settings":{"keepVisible":3},"profiles":[{"index":0,"key":"k0","name":"Main","api":"current_st"}],"defaultProfile":0}"""
+
+    /** The page answers each settings command with [answer] for its request id. */
+    private fun pageAnswers(answer: (String) -> String) {
+        val reply: (String) -> Boolean = { id -> bridge.onRawMessage(answer(id)); true }
+        coEvery { client.requestMemoryBooksSettings(any()) } answers { reply(firstArg()) }
+        coEvery { client.setMemoryBooksSetting(any(), any(), any()) } answers { reply(firstArg()) }
+        coEvery { client.createMemoryBooksProfile(any(), any(), any(), any(), any()) } answers { reply(firstArg()) }
+        coEvery { client.deleteMemoryBooksProfile(any(), any(), any()) } answers { reply(firstArg()) }
+    }
+
+    private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as MemoryBooksException).failure
+
+    @Test
+    fun `an answer is read and kept as the latest`() = runTest {
+        pageAnswers { settingsAnswer(it) }
+        val setup = repository.setup().getOrThrow()
+        assertEquals(3, setup.settings.keepVisible)
+        assertEquals(setup, repository.latest.value)
+    }
+
+    @Test
+    fun `a refused change keeps the latest as it was`() = runTest {
+        pageAnswers { settingsAnswer(it, ok = false, error = "readOnly") }
+        val result = repository.set(MemoryBooksSettingChange.KeepVisible(4))
+        assertEquals(MemoryBooksFailure.Failed, failureOf(result))
+        assertNull(repository.latest.value)
+    }
+
+    @Test
+    fun `a profile that moved answers gone`() = runTest {
+        pageAnswers { settingsAnswer(it, ok = false, error = "gone") }
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.deleteProfile(ProfileRef(1, "k1"))))
+    }
+
+    @Test
+    fun `a new profile without its index in the answer fails`() = runTest {
+        pageAnswers { settingsAnswer(it) }
+        val result = repository.createProfile(ProfileRef(0, "k0"), ProfileFields(name = "New"), makeDefault = false)
+        assertEquals(MemoryBooksFailure.Failed, failureOf(result))
+
+        pageAnswers { settingsAnswer(it, created = 1) }
+        assertEquals(1, repository.createProfile(ProfileRef(0, "k0"), ProfileFields(name = "New"), makeDefault = false).getOrThrow().index)
+    }
+
+    @Test
+    fun `a command the lease refuses fails at once`() = runTest {
+        coEvery { client.requestMemoryBooksSettings(any()) } returns false
+        val started = testScheduler.currentTime
+        assertTrue(repository.setup().isFailure)
+        assertEquals(started, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `no answer fails after the timeout`() = runTest {
+        coEvery { client.requestMemoryBooksSettings(any()) } returns true
+        val result = async { repository.setup() }
+        advanceTimeBy(9.seconds)
+        runCurrent()
+        assertFalse(result.isCompleted)
+        advanceTimeBy(2.seconds)
+        assertEquals(MemoryBooksFailure.Failed, failureOf(result.await()))
+    }
+
+    @Test
+    fun `a prompts answer that isn't ok fails`() = runTest {
+        coEvery { client.requestMemoryPrompts(any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryPrompts","requestId":"${firstArg<String>()}","ok":false,"prompts":[]}""")
+            true
+        }
+        assertTrue(repository.prompts().isFailure)
+    }
+}

@@ -109,4 +109,10 @@ class MemoryBooksProfilesViewModelTest {
         advanceUntilIdle()
         assertEquals(ProfilesUiState.Off, vm.uiState.value)
     }
+
+    @Test
+    fun `a profile without a key offers nothing`() {
+        val setup = com.tiffles.travelingtavern.domain.fakeSetup()
+        assertEquals(emptyList<ProfileAction>(), profileActions(setup.profiles[2].copy(key = ""), setup))
+    }
 }

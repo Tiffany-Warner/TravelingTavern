@@ -156,7 +156,7 @@ private fun ProfileList(state: ProfilesUiState.Ready, actions: ProfilesActions) 
                 isDefault = state.setup.isDefault(profile),
                 promptNames = state.promptNames,
                 actions = state.actionsFor(profile),
-                enabled = !state.working,
+                enabled = !state.working && profile.canOpen,
                 onOpen = { actions.onOpen(profile.ref) },
                 onAction = { action ->
                     when (action) {
@@ -181,7 +181,7 @@ private fun ProfileList(state: ProfilesUiState.Ready, actions: ProfilesActions) 
 /** One filled New profile button: a new profile starts as a copy of the default. */
 @Composable
 private fun NewProfileBar(state: ProfilesUiState.Ready, onNew: (ProfileRef) -> Unit) {
-    val source = state.setup.defaultProfile ?: return
+    val source = state.setup.defaultProfile?.takeIf { it.canOpen } ?: return
     Button(
         onClick = { onNew(source.ref) },
         enabled = !state.working,

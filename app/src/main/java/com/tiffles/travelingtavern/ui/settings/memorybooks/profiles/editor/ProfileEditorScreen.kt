@@ -66,7 +66,6 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.components.connection
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.promptName
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
-import kotlin.math.round
 
 /** The profile editor's taps, grouped so previews and tests stay readable. */
 data class ProfileEditorActions(
@@ -249,7 +248,7 @@ private fun ModelFields(state: ProfileEditorUiState.Editing, actions: ProfileEdi
         }
         Slider(
             value = draft.temperature.toFloat(),
-            onValueChange = { actions.onChange(draft.copy(temperature = round(it * 10) / 10.0)) },
+            onValueChange = { actions.onChange(draft.copy(temperature = it.toDouble())) },
             valueRange = MemoryBooksLimits.TEMPERATURE.start.toFloat()..MemoryBooksLimits.TEMPERATURE.endInclusive.toFloat(),
             steps = TEMPERATURE_STEPS,
             enabled = enabled,
@@ -323,7 +322,7 @@ private fun EditorDialogs(state: ProfileEditorUiState.Editing, actions: ProfileE
     when (state.picker) {
         ProfileEditorPicker.Connection -> ChoiceSheet(
             title = stringResource(R.string.mb_profile_connection),
-            choices = connectionChoices(state.providers, state.original.connection),
+            choices = state.connectionChoices.map { Choice(it, connectionName(it)) },
             selected = state.draft.connection,
             onPick = {
                 actions.onChange(state.draft.copy(connection = it))
@@ -333,7 +332,7 @@ private fun EditorDialogs(state: ProfileEditorUiState.Editing, actions: ProfileE
         )
         ProfileEditorPicker.Prompt -> ChoiceSheet(
             title = stringResource(R.string.mb_profile_prompt),
-            choices = promptChoices(state.prompts.orEmpty(), state.draft.prompt),
+            choices = state.promptChoices.map { Choice(it.key, it.name) },
             selected = state.draft.prompt,
             onPick = {
                 actions.onChange(state.draft.copy(prompt = it))
@@ -361,24 +360,6 @@ private fun EditorDialogs(state: ProfileEditorUiState.Editing, actions: ProfileE
             isWorking = state.isWorking
         )
     }
-}
-
-/**
- * Same as SillyTavern and Memory Books' providers. Custom only for a profile that has it already: a
- * new Custom connection needs an address, set in full SillyTavern (as Full Manual, never offered).
- */
-@Composable
-private fun connectionChoices(providers: List<ProfileConnection.Provider>, current: ProfileConnection): List<Choice<ProfileConnection>> {
-    val custom = listOf(ProfileConnection.Custom).filter { it == current }
-    return (listOf(ProfileConnection.SameAsSillyTavern) + providers + custom).map { Choice(it, connectionName(it)) }
-}
-
-/** The prompt file's prompts; the profile's own key too when the file doesn't list it. */
-@Composable
-private fun promptChoices(prompts: List<MemoryPrompt>, current: String?): List<Choice<String>> {
-    val listed = prompts.map { Choice(it.key, it.name) }
-    val missing = current?.takeIf { key -> key.isNotEmpty() && prompts.none { it.key == key } }
-    return listed + listOfNotNull(missing?.let { Choice(it, it) })
 }
 
 @Preview(name = "Profile editor · light", showBackground = true)

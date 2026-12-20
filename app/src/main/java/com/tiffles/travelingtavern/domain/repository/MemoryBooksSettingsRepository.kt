@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
  * settings and SillyTavern's settings save (the desktop gets every change too). Each change answers
  * with everything read again. A failure carries a [MemoryBooksException]: [MemoryBooksFailure.Gone]
  * when the profile moved or went since it was read, else [MemoryBooksFailure.Failed].
+ *
+ * Separate from [MemoryBooksRepository], which covers a chat's book, memories and jobs: these are
+ * Memory Books' extension-wide settings, used only by the Settings screens.
  */
 interface MemoryBooksSettingsRepository {
 

@@ -171,4 +171,25 @@ class ProfileEditorViewModelTest {
         assertEquals(ProfileEditorEvent.Gone, event.await())
         assertFalse(vm.editing().isWorking)
     }
+
+    @Test
+    fun `a new profile whose answer didn't come but was saved counts as saved`() = runTest(dispatcher) {
+        val vm = viewModel(mode = Route.MODE_NEW)
+        advanceUntilIdle()
+        repository.saveThenFail = true
+        vm.save()
+        val event = async { vm.events.first() }
+        advanceUntilIdle()
+        assertEquals(ProfileEditorEvent.Done, event.await())
+    }
+
+    @Test
+    fun `the pickers offer Custom only when it's set, and the profile's own prompt`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(ProfileConnection.Custom in vm.editing().connectionChoices)
+        vm.update(vm.editing().draft.copy(prompt = "gone-prompt", temperature = 1.26))
+        assertEquals("gone-prompt", vm.editing().promptChoices.last().key)
+        assertEquals(1.3, vm.editing().draft.temperature, 0.0001)
+    }
 }
