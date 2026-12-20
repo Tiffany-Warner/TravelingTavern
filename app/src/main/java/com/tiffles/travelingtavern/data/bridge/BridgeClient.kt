@@ -397,6 +397,17 @@ class BridgeClient @Inject constructor(
     suspend fun retryMemoryJob(requestId: String, jobId: String) =
         run(BridgeScript.call("retryMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
 
+    /**
+     * Reads character [characterId]'s chat [chatFile]'s Memory Book (it must be the page's open chat).
+     * Answered by `memoryBook` tagged [requestId]. App origin: a read.
+     */
+    suspend fun requestMemoryBook(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestMemoryBook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)), CommandOrigin.App)
+
+    /** Reads lorebook [book]'s Memory Books entries. Answered by `memoryBook` tagged [requestId]. App origin: a read. */
+    suspend fun requestMemories(requestId: String, book: String) =
+        run(BridgeScript.call("requestMemories", JsonPrimitive(requestId), JsonPrimitive(book)), CommandOrigin.App)
+
     /** App-started: counted while the user types. */
     suspend fun countTokens(requestId: String, text: String) =
         run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)), CommandOrigin.App)

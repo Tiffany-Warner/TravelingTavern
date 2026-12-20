@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
@@ -265,5 +266,54 @@ class MemoryBooksRepositoryImplTest {
         val repository = repository()
         repository.dismissJobNotice("a")
         assertEquals(setOf("a"), repository.dismissedJobNotices.value)
+    }
+
+    @Test
+    fun `the memory book is mapped, entries of unknown kinds left out, titles split`() = runTest {
+        val repository = repository()
+        coEvery { client.requestMemoryBook(any(), "Mara.png", "Mara - 1") } coAnswers {
+            bridge.onRawMessage(
+                """{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":true,"book":"Harbor","boundary":15,"messageCount":20,""" +
+                    """"entries":[{"uid":3,"title":"004 - Sea","kind":"memory","start":14,"end":15,"chatId":"Mara - 1"},""" +
+                    """{"uid":4,"title":"x","kind":"someday"},{"uid":5,"title":"[ARC 001] - Arc","kind":"summary","tier":1}]}"""
+            )
+            true
+        }
+
+        val book = repository.memoryBook("Mara.png", "Mara - 1").getOrThrow()
+
+        assertEquals("Harbor", book.name)
+        assertEquals(4, book.newMessages)
+        assertEquals(listOf(3, 5), book.entries.map { it.uid })
+        assertEquals(4, book.entries[0].title.number)
+        assertEquals("Sea", book.entries[0].title.text)
+        assertEquals(MemoryKind.Summary, book.entries[1].kind)
+    }
+
+    @Test
+    fun `a memory book read that isn't the open chat, a missing book and no answer`() = runTest {
+        val repository = repository()
+        coEvery { client.requestMemoryBook(any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":false,"error":"notOpen"}""")
+            true
+        }
+        coEvery { client.requestMemories(any(), "Gone") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+            true
+        }
+        coEvery { client.requestMemories(any(), "Refused") } returns false
+
+        assertEquals(MemoryBooksFailure.NotOpen, failureOf(repository.memoryBook("Mara.png", "Mara - 1")))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.memories("Gone")))
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.memories("Refused")))
+    }
+
+    @Test
+    fun `Memory Books on is what the page last said, off after a reload`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":true}""")
+        assertTrue(repository.available.value)
+        bridge.onPageStarted()
+        assertFalse(repository.available.value)
     }
 }

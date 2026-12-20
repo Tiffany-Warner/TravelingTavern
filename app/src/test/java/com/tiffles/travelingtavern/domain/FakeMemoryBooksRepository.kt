@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
@@ -11,6 +13,7 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -54,6 +57,25 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     override suspend fun retryJob(id: String): Result<Unit> {
         retried += id
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
+
+    override val available = MutableStateFlow(true)
+    override val bookChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** What [memoryBook] answers; [bookFailure] wins when set. Counts reads in [bookReads]. */
+    var book: MemoryBook? = null
+    var bookFailure: MemoryBooksFailure? = null
+    var bookReads = 0
+
+    override suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook> {
+        bookReads++
+        bookFailure?.let { return Result.failure(MemoryBooksException(it)) }
+        return book?.let { Result.success(it) } ?: Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+    }
+
+    override suspend fun memories(book: String): Result<List<MemoryEntry>> {
+        bookFailure?.let { return Result.failure(MemoryBooksException(it)) }
+        return Result.success(this.book?.entries.orEmpty())
     }
 }
 

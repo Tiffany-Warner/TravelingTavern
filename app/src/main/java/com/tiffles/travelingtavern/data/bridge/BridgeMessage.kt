@@ -337,6 +337,35 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /** Whether Memory Books is installed and turned on, sent each time SillyTavern is ready. */
+    @Serializable
+    data class MemoryBooksState(val on: Boolean = false) : BridgeMessage
+
+    /** Lorebook [name] was saved (by Memory Books, the app or full SillyTavern). */
+    @Serializable
+    data class MemoryBookChanged(val name: String) : BridgeMessage
+
+    /**
+     * The answer to `requestMemoryBook` / `requestMemories`, tagged [requestId]. [error]: `notOpen`
+     * (that chat isn't open in the page), `notFound` (no such lorebook) or `failed`. `requestMemories`
+     * fills only [book] and [entries].
+     */
+    @Serializable
+    data class MemoryBook(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val book: String? = null,
+        val manual: Boolean = false,
+        val boundary: Int? = null,
+        val messageCount: Int = 0,
+        val processing: Boolean = false,
+        val previews: Boolean = false,
+        val overlapAllowed: Boolean = false,
+        val profile: String? = null,
+        val entries: List<MemoryEntryDto> = emptyList()
+    ) : BridgeMessage
+
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
 }
@@ -360,6 +389,24 @@ data class MemoryJobDto(
     val end: Int? = null,
     val elapsed: Long? = null,
     val error: String? = null
+)
+
+/**
+ * One Memory Books entry: [kind] `memory`, `summary`, `tracker` or `clip`. [start] / [end] (message
+ * ids) and [chatId] (the chat file) only on memories; [tier] only on summaries.
+ */
+@Serializable
+data class MemoryEntryDto(
+    val uid: Int,
+    val title: String = "",
+    val keys: List<String> = emptyList(),
+    val content: String = "",
+    val disabled: Boolean = false,
+    val kind: String,
+    val start: Int? = null,
+    val end: Int? = null,
+    val chatId: String? = null,
+    val tier: Int? = null
 )
 
 /** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */

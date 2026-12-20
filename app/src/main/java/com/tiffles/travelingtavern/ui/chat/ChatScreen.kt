@@ -111,7 +111,8 @@ data class ChatActions(
     val onOpenFullSillyTavern: () -> Unit = {},
     val onRefreshStuckPage: () -> Unit = {},
     val onOpenWaitingMemoryChat: () -> Unit = {},
-    val onCloseJobNotice: (jobId: String) -> Unit = {}
+    val onCloseJobNotice: (jobId: String) -> Unit = {},
+    val onOpenMemories: () -> Unit = {}
 )
 
 /**
@@ -128,6 +129,7 @@ fun ChatScreen(
     onOpenFullSillyTavern: () -> Unit,
     onOpenMemoryReview: () -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
+    onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     modifier: Modifier = Modifier,
@@ -180,8 +182,10 @@ fun ChatScreen(
             onOpenFullSillyTavern = onOpenFullSillyTavern,
             onRefreshStuckPage = viewModel::onRefreshStuckPage,
             onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
-            onCloseJobNotice = memoryJobsViewModel::dismissNotice
+            onCloseJobNotice = memoryJobsViewModel::dismissNotice,
+            onOpenMemories = { viewModel.followedChatFile?.let { onOpenMemories(viewModel.characterId, it) } }
         ),
+        memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingMemory = waitingMemory,
         jobNotice = memoryJobs.notice,
         topBarAction = {
@@ -341,6 +345,7 @@ fun ChatContent(
     modifier: Modifier = Modifier,
     waitingMemory: MemoryChat? = null,
     jobNotice: MemoryJobNotice? = null,
+    memoryBooksOn: Boolean = false,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -356,7 +361,12 @@ fun ChatContent(
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ChatTopBar(character = character, menuEnabled = ready?.menuEnabled == true, actions = actions, extraAction = topBarAction)
+            ChatTopBar(
+                character = character,
+                menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
+                actions = actions,
+                extraAction = topBarAction
+            )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
@@ -539,7 +549,7 @@ private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actions: ChatActions, extraAction: @Composable () -> Unit) {
+private fun ChatTopBar(character: CharacterSummary?, menu: ChatMenuState, actions: ChatActions, extraAction: @Composable () -> Unit) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
@@ -550,7 +560,7 @@ private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actio
         title = { if (character != null) ChatTitle(character) },
         actions = {
             extraAction()
-            ChatMenu(enabled = menuEnabled, editEnabled = character != null, actions = actions)
+            ChatMenu(state = menu, editEnabled = character != null, actions = actions)
         }
     )
 }
@@ -573,8 +583,15 @@ private fun ChatTitle(character: CharacterSummary) {
  * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
  * the whole chat file.
  */
+/**
+ * What Chat's ⋮ offers: [enabled] for the items that save the chat (they wait for a reply);
+ * [chatShown] for reads of the open chat; [memoryBooksOn] adds Memory Books' items.
+ */
+private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val memoryBooksOn: Boolean)
+
 @Composable
-private fun ChatMenu(enabled: Boolean, editEnabled: Boolean, actions: ChatActions) {
+private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
+    val enabled = state.enabled
     var expanded by remember { mutableStateOf(false) }
 
     /** One item: closes the menu, then calls [onClick]. */
@@ -599,6 +616,9 @@ private fun ChatMenu(enabled: Boolean, editEnabled: Boolean, actions: ChatAction
             ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
             ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
             ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
+            if (state.memoryBooksOn) {
+                ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
+            }
         }
     }
 }

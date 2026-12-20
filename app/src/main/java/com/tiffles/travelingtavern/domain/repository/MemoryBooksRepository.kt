@@ -1,8 +1,11 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Why answering a memory preview failed. */
@@ -11,7 +14,10 @@ enum class MemoryBooksFailure {
     Gone,
 
     /** Not sent (the session lease refused it), SillyTavern reported an error, or no answer in time. */
-    Failed
+    Failed,
+
+    /** That chat isn't the one the page has open, so its Memory Book can't be read. */
+    NotOpen
 }
 
 /** Carries a [MemoryBooksFailure] inside a [Result]. */
@@ -59,4 +65,19 @@ interface MemoryBooksRepository {
 
     /** Presses Memory Books' Retry for failed job [id]: it makes the memory again. Only from a user tap. */
     suspend fun retryJob(id: String): Result<Unit>
+
+    /** True while Memory Books is installed and on (false until the page has said so, and after a reload). */
+    val available: StateFlow<Boolean>
+
+    /** Emits a lorebook's name after it was saved, by Memory Books, the app or full SillyTavern. */
+    val bookChanged: Flow<String>
+
+    /**
+     * Character [characterId]'s chat [chatFile]'s Memory Book, read fresh. [MemoryBooksFailure.NotOpen]:
+     * that chat isn't the page's open chat.
+     */
+    suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook>
+
+    /** Memory Books' entries in lorebook [book], read fresh. [MemoryBooksFailure.Gone]: no such lorebook. */
+    suspend fun memories(book: String): Result<List<MemoryEntry>>
 }

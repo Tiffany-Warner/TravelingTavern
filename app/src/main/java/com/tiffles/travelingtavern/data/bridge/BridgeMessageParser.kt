@@ -67,6 +67,9 @@ object BridgeMessageParser {
             "memoryPreviewResult" -> decode(obj, BridgeMessage.MemoryPreviewResult.serializer())
             "memoryJobs" -> decode(obj, BridgeMessage.MemoryJobs.serializer())
             "memoryJobResult" -> decode(obj, BridgeMessage.MemoryJobResult.serializer())
+            "memoryBooksState" -> decode(obj, BridgeMessage.MemoryBooksState.serializer())
+            "memoryBookChanged" -> decode(obj, BridgeMessage.MemoryBookChanged.serializer())
+            "memoryBook" -> decode(obj, BridgeMessage.MemoryBook.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

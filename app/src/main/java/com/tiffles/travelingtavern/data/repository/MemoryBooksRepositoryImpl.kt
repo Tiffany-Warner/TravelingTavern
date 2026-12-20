@@ -9,6 +9,9 @@ import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.data.bridge.MemoryChatDto
 import com.tiffles.travelingtavern.data.bridge.MemoryJobDto
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
@@ -23,11 +26,13 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -105,6 +110,33 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         return outcome("Memory job action", ok = reply?.ok, error = reply?.error)
     }
 
+    override val available: StateFlow<Boolean> = bridge.memoryBooksOn
+
+    override val bookChanged: Flow<String> =
+        bridge.messages.filterIsInstance<BridgeMessage.MemoryBookChanged>().map { it.name }
+
+    override suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook> =
+        readBook { requestId -> client.requestMemoryBook(requestId, characterId, chatFile) }.map { it.toDomain() }
+
+    override suspend fun memories(book: String): Result<List<MemoryEntry>> =
+        readBook { requestId -> client.requestMemories(requestId, book) }.map { answer -> answer.entries.mapNotNull { it.toDomain() } }
+
+    private suspend fun readBook(send: suspend (requestId: String) -> Boolean): Result<BridgeMessage.MemoryBook> {
+        val requestId = "mbb${nextRequestId.incrementAndGet()}"
+        val reply = awaitReply({ send(requestId) }) {
+            it is BridgeMessage.MemoryBook && it.requestId == requestId
+        } as? BridgeMessage.MemoryBook
+        return when {
+            reply?.ok == true -> Result.success(reply)
+            reply?.error == ERROR_NOT_OPEN -> Result.failure(MemoryBooksException(MemoryBooksFailure.NotOpen))
+            reply?.error == ERROR_NOT_FOUND -> Result.failure(MemoryBooksException(MemoryBooksFailure.Gone))
+            else -> {
+                Log.w(TAG, "Memory Book read failed: ${reply?.error ?: "no answer"}")
+                Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+            }
+        }
+    }
+
     /** Sends a command once the page is ready and waits for its answer; null when none came in time. */
     private suspend fun awaitReply(send: suspend () -> Boolean, matches: (BridgeMessage) -> Boolean): BridgeMessage? =
         withTimeoutOrNull(ACTION_TIMEOUT) {
@@ -170,6 +202,8 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         private const val ACTION_SAVE = "save"
         private const val ACTION_DISCARD = "discard"
         private const val ERROR_GONE = "gone"
+        private const val ERROR_NOT_OPEN = "notOpen"
+        private const val ERROR_NOT_FOUND = "notFound"
         private const val STATE_MAKING = "making"
         private const val STATE_WAITING = "waiting"
         private const val STATE_FAILED = "failed"

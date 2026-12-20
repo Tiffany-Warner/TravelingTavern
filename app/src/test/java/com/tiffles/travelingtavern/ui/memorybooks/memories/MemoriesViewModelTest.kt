@@ -1,0 +1,123 @@
+package com.tiffles.travelingtavern.ui.memorybooks.memories
+
+import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.memoryJob
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MemoriesViewModelTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val repository = FakeMemoryBooksRepository()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = MemoriesViewModel(
+        SavedStateHandle(mapOf(Routes.FullScreen.Memories.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.Memories.ARG_CHAT_FILE to "Mara - 1")),
+        repository
+    )
+
+    private fun memory(uid: Int, number: Int, chat: String? = "Mara - 1", start: Int = 0, end: Int = 5) =
+        MemoryEntry(uid, MemoryKind.Memory, MemoryTitle("%03d - ".format(number), "M$number", "", number), "C", emptyList(), true, start, end, chat)
+
+    private fun entry(uid: Int, kind: MemoryKind) = MemoryEntry(uid, kind, MemoryTitle("", "E$uid", "", null), "C", emptyList(), true)
+
+    private fun book(entries: List<MemoryEntry>, name: String? = "Harbor", boundary: Int? = 29, count: Int = 32, manual: Boolean = false) =
+        MemoryBook(name, manual, boundary, count, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries)
+
+    @Test
+    fun `memories newest first, other chats' memories left out, coverage from this chat's`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1, start = 0), memory(2, 3, start = 10), memory(3, 2, chat = "Pip - 1", start = 6)))
+
+        val state = viewModel().uiState.value as MemoriesUiState.Ready
+
+        assertEquals(listOf(2, 1), state.cards.map { it.uid })
+        assertEquals(listOf(MemoryKind.Memory), state.kinds)
+        assertEquals(MemoryCoverage(first = 0, last = 29, newSince = 2), state.coverage)
+    }
+
+    @Test
+    fun `kinds in a fixed order for the chips, and picking one filters`() = runTest(dispatcher) {
+        repository.book = book(listOf(entry(9, MemoryKind.Clip), memory(1, 1), entry(8, MemoryKind.Summary)))
+        val vm = viewModel()
+
+        val state = vm.uiState.value as MemoriesUiState.Ready
+        assertEquals(listOf(MemoryKind.Memory, MemoryKind.Summary, MemoryKind.Clip), state.kinds)
+        assertEquals(MemoryKind.Memory, state.selected)
+
+        vm.selectKind(MemoryKind.Clip)
+        assertEquals(listOf(9), (vm.uiState.value as MemoriesUiState.Ready).cards.map { it.uid })
+    }
+
+    @Test
+    fun `no memories yet has no coverage`() = runTest(dispatcher) {
+        repository.book = book(emptyList(), boundary = null)
+
+        val state = viewModel().uiState.value as MemoriesUiState.Ready
+        assertNull(state.coverage)
+        assertTrue(state.cards.isEmpty())
+    }
+
+    @Test
+    fun `no book, in Automatic and Manual mode`() = runTest(dispatcher) {
+        repository.book = book(emptyList(), name = null)
+        assertEquals(MemoriesUiState.NoBook(manual = false), viewModel().uiState.value)
+
+        repository.book = book(emptyList(), name = null, manual = true)
+        assertEquals(MemoriesUiState.NoBook(manual = true), viewModel().uiState.value)
+    }
+
+    @Test
+    fun `a failed read offers Retry, a failed re-read keeps the list`() = runTest(dispatcher) {
+        repository.bookFailure = MemoryBooksFailure.NotOpen
+        val vm = viewModel()
+        assertEquals(MemoriesUiState.Failed, vm.uiState.value)
+
+        repository.bookFailure = null
+        repository.book = book(listOf(memory(1, 1)))
+        vm.retry()
+        assertTrue(vm.uiState.value is MemoriesUiState.Ready)
+
+        repository.bookFailure = MemoryBooksFailure.Failed
+        vm.refresh()
+        assertTrue(vm.uiState.value is MemoriesUiState.Ready)
+    }
+
+    @Test
+    fun `reads again when its book is saved or a job ends, not for other books`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        viewModel()
+        val reads = repository.bookReads
+
+        repository.bookChanged.emit("Other book")
+        assertEquals(reads, repository.bookReads)
+        repository.bookChanged.emit("Harbor")
+        assertEquals(reads + 1, repository.bookReads)
+
+        repository.jobs.value = listOf(memoryJob(id = "a"))
+        repository.jobs.value = emptyList()
+        assertEquals(reads + 3, repository.bookReads)
+    }
+}

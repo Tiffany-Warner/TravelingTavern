@@ -52,6 +52,7 @@ import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
@@ -329,6 +330,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
             onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } },
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
+            onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null }
         )
@@ -341,6 +343,19 @@ private fun NavGraphBuilder.fullScreenDestinations(
                 navController.closeReviewMemory(entry, ReviewMemoryEnd.Done)
                 navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN)
             }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.Memories.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.Memories.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.Memories.ARG_CHAT_FILE) { type = NavType.StringType }
+        )
+    ) { entry ->
+        MemoriesScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.LorebookEntry.create(book, uid)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
     // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).

@@ -49,8 +49,10 @@ data class MemoryJobNotice(
  * The memory jobs icon, its sheet and Chat's notice. [rows]: making, ready to review, waiting,
  * failed. [count] is the icon's number; [failedOnly]: every row is a failed job (the icon then
  * shows in the error color). [confirmCancel]: the job whose Cancel waits for its confirmation.
+ * [memoryBooksOn]: Memory Books is installed and on, so Chat offers its menu items.
  */
 data class MemoryJobsUiState(
+    val memoryBooksOn: Boolean = false,
     val rows: List<MemoryJobRow> = emptyList(),
     val notice: MemoryJobNotice? = null,
     val sheetOpen: Boolean = false,
@@ -77,10 +79,10 @@ class MemoryJobsViewModel @Inject constructor(
     private val local = MutableStateFlow(MemoryJobsUiState())
 
     val uiState: StateFlow<MemoryJobsUiState> =
-        combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, local) { jobs, preview, dismissed, state ->
+        combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, memoryBooks.available, local) { jobs, preview, dismissed, on, state ->
             // A Cancel waiting for its confirmation is dropped once its job has finished.
             val confirm = state.confirmCancel?.takeIf { id -> jobs.any { it.id == id && it.state != MemoryJobState.Failed } }
-            state.copy(rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
+            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MemoryJobsUiState())
 
     fun openSheet() = local.update { it.copy(sheetOpen = true, actionFailed = false) }

@@ -476,6 +476,47 @@
             settingsKey: 'STMemoryBooks',
             moduleSettings: 'moduleSettings',
             manualMode: 'manualModeEnabled',
+            /** moduleSettings: previews on; a scene may overlap an earlier memory (else `/scenememory` refuses). */
+            previews: 'showMemoryPreviews',
+            allowOverlap: 'allowSceneOverlap',
+            /** Its settings' profiles (each with a `name`) and the default profile's index. */
+            profiles: 'profiles',
+            defaultProfile: 'defaultProfile',
+            /**
+             * Manual mode's book: a character lock (`characterMemoryBookLocks[avatar].lorebookName`)
+             * wins over the chat's own pick (`chatMetadata[chatMetadataKey].manualLorebook`). In
+             * Automatic mode the book is the chat's lorebook. `boundary`: the last message id in a
+             * memory (missing when none).
+             */
+            locks: 'characterMemoryBookLocks',
+            lockLorebook: 'lorebookName',
+            chatMetadataKey: 'STMemoryBooks',
+            manualLorebook: 'manualLorebook',
+            boundary: 'highestMemoryProcessed',
+            /**
+             * Its loaded bundle (a module script under this folder; importing that exact URL gives the
+             * running module) exports `isMemoryProcessing()`: making a memory directly, or an active
+             * job of the open chat.
+             */
+            /** SillyTavern's event after a lorebook save (name, data); Memory Books saves memories with it. */
+            bookChanged: 'WORLDINFO_UPDATED',
+            bundleScript: 'script[src*="/third-party/SillyTavern-MemoryBooks/"]',
+            processing: 'isMemoryProcessing',
+            /**
+             * Fields on the entries it saves. Memories: `memory`, `start` / `end` (message ids) and
+             * `chatId` (the chat file name). Summaries: `memory`, `summary`, `tier` (no chat or range).
+             * Trackers and clips: only their title suffix.
+             */
+            entry: Object.freeze({
+                memory: 'stmemorybooks',
+                summary: 'stmbSummary',
+                tier: 'stmbSummaryTier',
+                start: 'STMB_start',
+                end: 'STMB_end',
+                chatId: 'STMB_chatId',
+                trackerSuffix: ' (STMB SidePrompt)',
+                clipSuffix: ' [STMB Clip]',
+            }),
             preview: Object.freeze({
                 popup: 'dialog.stmb-popup',
                 title: '#stmb-preview-title',

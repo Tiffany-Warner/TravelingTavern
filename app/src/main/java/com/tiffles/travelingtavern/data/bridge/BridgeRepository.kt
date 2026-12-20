@@ -38,6 +38,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _memoryPreview = MutableStateFlow<BridgeMessage.MemoryPreview?>(null)
     private val _memoryJobs = MutableStateFlow<BridgeMessage.MemoryJobs?>(null)
+    private val _memoryBooksOn = MutableStateFlow(false)
 
     /** Every valid message, including ones handled here. One-shot events (chat changed, new message). */
     val messages: SharedFlow<BridgeMessage> = _messages.asSharedFlow()
@@ -81,6 +82,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** Memory Books' jobs for the page's open chat, as last reported (null for none yet); null again on every reload. */
     val memoryJobs: StateFlow<BridgeMessage.MemoryJobs?> = _memoryJobs.asStateFlow()
 
+    /** True while Memory Books is installed and on, as the page last said; false again on every reload. */
+    val memoryBooksOn: StateFlow<Boolean> = _memoryBooksOn.asStateFlow()
+
     /** Raw JSON from the page. Invalid input is logged and dropped. */
     fun onRawMessage(raw: String) {
         val message = BridgeMessageParser.parse(raw)
@@ -100,6 +104,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _openChat.value = null
         _memoryPreview.value = null
         _memoryJobs.value = null
+        _memoryBooksOn.value = false
         lease.onPageStarted()
     }
 
@@ -139,6 +144,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.MemoryPreview -> _memoryPreview.value = message
             is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
             is BridgeMessage.MemoryJobs -> _memoryJobs.value = message
+            is BridgeMessage.MemoryBooksState -> _memoryBooksOn.value = message.on
             is BridgeMessage.LeaseState -> lease.onLeaseState(message)
             is BridgeMessage.LeaseInfo -> lease.onLeaseInfo(message)
             BridgeMessage.ChatSaved -> lease.onChatSaved()
@@ -152,7 +158,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
-            is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult -> Unit
+            is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult,
+            is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook -> Unit
         }
         _messages.tryEmit(message)
     }
@@ -187,6 +194,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.MemoryPreviewResult -> if (ok) "memoryPreviewResult ok" else "memoryPreviewResult ${error.orEmpty()}"
         is BridgeMessage.MemoryJobs -> "memoryJobs (${jobs.size})"
         is BridgeMessage.MemoryJobResult -> if (ok) "memoryJobResult ok" else "memoryJobResult ${error.orEmpty()}"
+        is BridgeMessage.MemoryBooksState -> "memoryBooksState $on"
+        is BridgeMessage.MemoryBookChanged -> "memoryBookChanged"
+        is BridgeMessage.MemoryBook -> if (ok) "memoryBook ok (${entries.size})" else "memoryBook ${error.orEmpty()}"
         else -> this::class.simpleName.orEmpty()
     }
 

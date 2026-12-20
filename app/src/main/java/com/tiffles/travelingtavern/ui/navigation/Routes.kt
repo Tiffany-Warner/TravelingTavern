@@ -46,6 +46,24 @@ object Routes {
          */
         const val REVIEW_MEMORY_END = "reviewMemoryEnd"
 
+        /** A chat's Memories, from Chat's ⋮: character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        object Memories {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "memories/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+
+            fun create(characterId: String, chatFile: String): String = "memories/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
+        /** One Memory Books entry [ARG_UID] in lorebook [ARG_BOOK], from Memories. */
+        object MemoryEditor {
+            const val ARG_BOOK = "book"
+            const val ARG_UID = "uid"
+            const val ROUTE = "memory/edit/{$ARG_BOOK}/{$ARG_UID}"
+
+            fun create(book: String, uid: Int): String = "memory/edit/${Uri.encode(book)}/$uid"
+        }
+
         /** Create a character, from the + on Characters. */
         const val CREATE_CHARACTER = "character/new"
 

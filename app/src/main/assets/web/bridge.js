@@ -3635,6 +3635,13 @@
     // `{ actions, onReady }`: its actions join window.__ttBridge (a name this file already uses
     // keeps this file's action), and onReady(ctx) runs each time SillyTavern reports ready.
 
+    /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. */
+    async function readLorebookFresh(name) {
+        const wi = await worldInfo();
+        evict(wi, [name]);
+        return loadForEdit(wi, name);
+    }
+
     /** SillyTavern's `translate(text, key)`: [text] in the page's language (itself when not translated). */
     function translateText(text, key) {
         return i18nApi().then(function (module) { return String(module[A.translate](text, key)); });
@@ -3652,6 +3659,7 @@
     const partKit = Object.freeze({
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
+        readLorebook: readLorebookFresh,
     });
     const parts = startParts();
 

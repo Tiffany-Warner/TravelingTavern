@@ -11,6 +11,10 @@
 // Memory jobs: Memory Books' Jobs drawer lists the open chat's jobs. Each change other than the
 // elapsed time is posted as `memoryJobs` with that chat; `cancelMemoryJob` and `retryMemoryJob`
 // press the drawer's own buttons.
+//
+// Memory Book: posts `memoryBooksState` (on or off) when SillyTavern is ready and `memoryBookChanged`
+// after a lorebook save; `requestMemoryBook` answers with the open chat's book, its boundary and
+// Memory Books' entries in it, `requestMemories` with one book's entries.
 (function () {
     'use strict';
     if (window.__ttBridge) return;
@@ -26,6 +30,7 @@
         let shown = null;
 
         function onReady(ctx) {
+            reportState(ctx);
             startJobs(ctx);
             if (observer) return;
             Promise.all([kit.memoryBooksOn(), checkedVersion(MB.previewVersions)]).then(function (results) {
@@ -345,8 +350,154 @@
             pressJobButton('retryMemoryJob', requestId, jobId, [J.retryAll, J.retry]);
         }
 
+        // ---- Memory Book
+
+        const E = MB.entry;
+        const W = S.worldInfo;
+        let bookHooked = false;
+
+        /** Tells the app whether Memory Books is on, and from then on which books change. */
+        function reportState(ctx) {
+            kit.memoryBooksOn().then(function (on) {
+                kit.post('memoryBooksState', { on: on === true });
+                if (on === true) hookBookChanges(ctx);
+            }, function () {
+                kit.post('memoryBooksState', { on: false });
+            });
+        }
+
+        /** Posts `memoryBookChanged` for each lorebook saved, once a second's worth of saves has settled. */
+        function hookBookChanges(ctx) {
+            const events = ctx ? ctx[S.context.eventSource] : null;
+            if (bookHooked || !events || typeof events.on !== 'function') return;
+            bookHooked = true;
+            const changed = new Set();
+            let timer = null;
+            events.on(ctx[S.context.eventTypes][MB.bookChanged], function (name) {
+                if (typeof name === 'string' && name) changed.add(name);
+                clearTimeout(timer);
+                // Memory Books moves the chat's boundary just after its save; wait for that too.
+                timer = setTimeout(function () {
+                    changed.forEach(function (book) { kit.post('memoryBookChanged', { name: book }); });
+                    changed.clear();
+                }, 1000);
+            });
+        }
+
+        /** Runs [read] and posts its result as `memoryBook` tagged [requestId]; `failed` when it throws. */
+        function answerBook(requestId, name, read) {
+            read().then(function (result) {
+                kit.post('memoryBook', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                kit.postError(name + ' failed: ' + e, name);
+                kit.post('memoryBook', { requestId: requestId, ok: false, error: 'failed' });
+            });
+        }
+
+        /**
+         * The Memory Book of character [characterId]'s chat [chatFile], which must be the open chat
+         * (`notOpen` otherwise): its name (null when none), the mode, the boundary, the chat's length,
+         * whether Memory Books is making a memory, its previews and overlap settings, the default
+         * profile's name and the book's Memory Books entries.
+         */
+        function requestMemoryBook(requestId, characterId, chatFile) {
+            answerBook(requestId, 'requestMemoryBook', async function () {
+                const chat = kit.openChat();
+                if (!chat || chat.characterId !== characterId || chat.chatFile !== chatFile) return { ok: false, error: 'notOpen' };
+                const ctx = kit.context();
+                const own = (ctx[S.context.extensionSettings] || {})[MB.settingsKey] || {};
+                const settings = own[MB.moduleSettings] || {};
+                const metadata = ctx[S.context.chatMetadata] || {};
+                const mine = metadata[MB.chatMetadataKey] || {};
+                const manual = settings[MB.manualMode] === true;
+                const name = manual ? manualBook(own, mine, characterId) : (metadata[W.chatMetadataKey] || null);
+                const data = typeof name === 'string' && name ? await kit.readLorebook(name) : null;
+                const profiles = Array.isArray(own[MB.profiles]) ? own[MB.profiles] : [];
+                const profile = profiles[own[MB.defaultProfile]];
+                return {
+                    ok: true,
+                    book: data ? name : null,
+                    manual: manual,
+                    boundary: Number.isInteger(mine[MB.boundary]) ? mine[MB.boundary] : null,
+                    messageCount: (ctx[S.context.chat] || []).length,
+                    processing: await isProcessing(),
+                    previews: settings[MB.previews] === true,
+                    overlapAllowed: settings[MB.allowOverlap] === true,
+                    profile: profile && typeof profile.name === 'string' ? profile.name : null,
+                    entries: data ? memoryEntries(data) : [],
+                };
+            });
+        }
+
+        /** Lorebook [name]'s Memory Books entries (`notFound` when it is gone). */
+        function requestMemories(requestId, name) {
+            answerBook(requestId, 'requestMemories', async function () {
+                const data = await kit.readLorebook(name);
+                return data ? { ok: true, book: name, entries: memoryEntries(data) } : { ok: false, error: 'notFound' };
+            });
+        }
+
+        /** Manual mode's book: the character's lock wins over the chat's own pick. */
+        function manualBook(own, mine, characterId) {
+            const lock = (own[MB.locks] || {})[characterId];
+            const locked = lock && typeof lock[MB.lockLorebook] === 'string' ? lock[MB.lockLorebook] : '';
+            return locked || (typeof mine[MB.manualLorebook] === 'string' ? mine[MB.manualLorebook] : null);
+        }
+
+        /** Memory Books' own `isMemoryProcessing()`, from its running bundle; false when that can't be read. */
+        async function isProcessing() {
+            const script = document.querySelector(MB.bundleScript);
+            if (!script || !script.src) return false;
+            try {
+                const module = await import(script.src);
+                return typeof module[MB.processing] === 'function' && module[MB.processing]() === true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        /**
+         * Memory Books' entries in lorebook [data]: `{ uid, title, keys, content, disabled, kind,
+         * start?, end?, chatId?, tier? }`, kind memory, summary, tracker or clip. Other entries are left out.
+         */
+        function memoryEntries(data) {
+            const F = W.entry;
+            return Object.values(data[W.entries] || {}).map(function (entry) {
+                const title = String(entry[F.title] || '');
+                const kind = entryKind(entry, title);
+                if (!kind) return null;
+                const item = {
+                    uid: Number(entry[F.uid]),
+                    title: title,
+                    keys: Array.isArray(entry[F.keys]) ? entry[F.keys].map(String) : [],
+                    content: String(entry[F.content] || ''),
+                    disabled: entry[F.disabled] === true,
+                    kind: kind,
+                };
+                if (Number.isInteger(entry[E.start])) item.start = entry[E.start];
+                if (Number.isInteger(entry[E.end])) item.end = entry[E.end];
+                if (typeof entry[E.chatId] === 'string' && entry[E.chatId]) item.chatId = entry[E.chatId];
+                if (Number.isInteger(entry[E.tier])) item.tier = entry[E.tier];
+                return item;
+            }).filter(function (item) { return item !== null && Number.isInteger(item.uid); });
+        }
+
+        function entryKind(entry, title) {
+            if (entry[E.summary] === true) return 'summary';
+            if (entry[E.memory] === true) return 'memory';
+            if (title.endsWith(E.trackerSuffix)) return 'tracker';
+            if (title.endsWith(E.clipSuffix)) return 'clip';
+            return null;
+        }
+
         return {
-            actions: { answerMemoryPreview: answerMemoryPreview, cancelMemoryJob: cancelMemoryJob, retryMemoryJob: retryMemoryJob },
+            actions: {
+                answerMemoryPreview: answerMemoryPreview,
+                cancelMemoryJob: cancelMemoryJob,
+                retryMemoryJob: retryMemoryJob,
+                requestMemoryBook: requestMemoryBook,
+                requestMemories: requestMemories,
+            },
             onReady: onReady,
         };
     });
