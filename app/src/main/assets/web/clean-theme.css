@@ -30,7 +30,6 @@
                               .mes_reasoning_arrow, .mes_reasoning_actions; .mes_reasoning is the reasoning text
      #et-portal               EchoText extension's container (window, floating button, pop-ups);
                               a sibling of <body>, not inside it (verified on EchoText 1.2.6)
-     #stmb-memory-boundary-jump  Memory Books extension's jump button (verified on Memory Books 9.4.0)
      .mes_buttons, .extraMesButtons (.mes_stmb_start, .mes_stmb_end), .swipes-counter  a message's own buttons
                               (SillyTavern's, and Memory Books' scene arrows, verified on 9.4.0)
      .stmb_memory_boundary_divider  Memory Books' line where memories end
@@ -73,12 +72,6 @@ body.tt-clean #form_sheld {
    on <html> after <body>, hence `~`. The portal itself has an inline `display: block !important`,
    which a stylesheet can't override, so its children are hidden. */
 body.tt-clean ~ #et-portal > * {
-    display: none !important;
-}
-
-/* Memory Books' "Jump to first unprocessed message" button floats over the chat, and each press saves
-   its drag position in the extension's settings; hidden, it can't be pressed. */
-body.tt-clean #stmb-memory-boundary-jump {
     display: none !important;
 }
 
