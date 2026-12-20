@@ -323,7 +323,7 @@ private fun EditorDialogs(state: ProfileEditorUiState.Editing, actions: ProfileE
     when (state.picker) {
         ProfileEditorPicker.Connection -> ChoiceSheet(
             title = stringResource(R.string.mb_profile_connection),
-            choices = connectionChoices(state.providers),
+            choices = connectionChoices(state.providers, state.original.connection),
             selected = state.draft.connection,
             onPick = {
                 actions.onChange(state.draft.copy(connection = it))
@@ -363,10 +363,15 @@ private fun EditorDialogs(state: ProfileEditorUiState.Editing, actions: ProfileE
     }
 }
 
-/** Same as SillyTavern, Memory Books' providers, then Custom; never Full Manual (it needs an address and key). */
+/**
+ * Same as SillyTavern and Memory Books' providers. Custom only for a profile that has it already: a
+ * new Custom connection needs an address, set in full SillyTavern (as Full Manual, never offered).
+ */
 @Composable
-private fun connectionChoices(providers: List<ProfileConnection.Provider>): List<Choice<ProfileConnection>> =
-    (listOf(ProfileConnection.SameAsSillyTavern) + providers + ProfileConnection.Custom).map { Choice(it, connectionName(it)) }
+private fun connectionChoices(providers: List<ProfileConnection.Provider>, current: ProfileConnection): List<Choice<ProfileConnection>> {
+    val custom = listOf(ProfileConnection.Custom).filter { it == current }
+    return (listOf(ProfileConnection.SameAsSillyTavern) + providers + custom).map { Choice(it, connectionName(it)) }
+}
 
 /** The prompt file's prompts; the profile's own key too when the file doesn't list it. */
 @Composable
