@@ -414,9 +414,28 @@ class BridgeClient @Inject constructor(
     suspend fun requestMemoryBooksSettings(requestId: String) =
         run(BridgeScript.call("requestMemoryBooksSettings", JsonPrimitive(requestId)), CommandOrigin.App)
 
-    /** Reads Memory Books' summary prompt names; answered by `memoryPrompts` tagged [requestId]. App origin. */
+    /** Reads Memory Books' summary prompts (names, texts, users); answered by `memoryPrompts` tagged [requestId]. App origin. */
     suspend fun requestMemoryPrompts(requestId: String) =
         run(BridgeScript.call("requestMemoryPrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves summary prompt [key]'s [name] and [text] into Memory Books' prompt file, read fresh just
+     * before. Answered by `memoryPrompts` tagged [requestId]. User origin.
+     */
+    suspend fun saveMemoryPrompt(requestId: String, key: String, name: String, text: String) = run(
+        BridgeScript.call("saveMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(text))
+    )
+
+    /**
+     * A new summary prompt with prompt [key]'s text, named [name] (Memory Books' "(Copy)" name when
+     * empty). Answered by `memoryPrompts` with `created`, its key. User origin.
+     */
+    suspend fun copyMemoryPrompt(requestId: String, key: String, name: String) =
+        run(BridgeScript.call("copyMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name)))
+
+    /** Removes summary prompt [key] from the prompt file. Answered by `memoryPrompts`. User origin. */
+    suspend fun deleteMemoryPrompt(requestId: String, key: String) =
+        run(BridgeScript.call("deleteMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key)))
 
     /**
      * Saves Memory Books' phone setting [name] (the app's name for it) as [value], in SillyTavern's

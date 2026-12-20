@@ -580,6 +580,45 @@
              */
             promptsFile: '/user/files/stmb-summary-prompts.json',
             /**
+             * Writing the prompt file (checked in 9.6.1, unchanged since 9.4). Memory Books saves it
+             * whole through SillyTavern's file upload (`uploadPath`, body `{ name: fileName, data }`,
+             * the UTF-8 JSON in base64, indented by 2). It replaces the whole file with its built-ins
+             * when its read fails or the file isn't `version` with an `overrides` object whose every
+             * entry has a non-empty string `text` and, if any, a string `name`. It reads the file
+             * lazily (its settings, its prompt manager or a memory) and keeps it until the page
+             * reloads. A built-in without an entry uses its own bundled text, which the page can't
+             * read, under its translated name (`builtins`: key → [English name, translation key]).
+             * Its Duplicate names the copy `name + copySuffix`; a new key is the name's slug (lower
+             * case, runs of anything but a–z and 0–9 as one '-', at most `slugMax` characters) with
+             * -2, -3 … while an entry or a built-in has it. Deleting a built-in's entry brings back
+             * its original text.
+             */
+            prompts: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                fileName: 'stmb-summary-prompts.json',
+                uploadPath: '/api/files/upload',
+                version: 1,
+                overrides: 'overrides',
+                name: 'displayName',
+                text: 'prompt',
+                created: 'createdAt',
+                updated: 'updatedAt',
+                copySuffix: ' (Copy)',
+                slugMax: 50,
+                builtins: Object.freeze({
+                    summary: Object.freeze(['Summary - Detailed beat-by-beat summaries in narrative prose', 'STMemoryBooks_DisplayName_summary']),
+                    group: Object.freeze(['Group - Shared group memory with clear attribution', 'STMemoryBooks_DisplayName_group']),
+                    char: Object.freeze(['Character - Targeted character memory', 'STMemoryBooks_DisplayName_char']),
+                    summarize: Object.freeze(['Summarize - Bullet-point format', 'STMemoryBooks_DisplayName_summarize']),
+                    synopsis: Object.freeze(['Synopsis - Long and comprehensive (beats, interactions, details) with headings', 'STMemoryBooks_DisplayName_synopsis']),
+                    sumup: Object.freeze(['Sum Up - Concise story beats in narrative prose', 'STMemoryBooks_DisplayName_sumup']),
+                    minimal: Object.freeze(['Minimal - Brief 1-2 sentence summary', 'STMemoryBooks_DisplayName_minimal']),
+                    northgate: Object.freeze(['Northgate - Intended for creative writing. By Northgate on ST Discord', 'STMemoryBooks_DisplayName_northgate']),
+                    aelemar: Object.freeze(['Aelemar - Focuses on plot points and character memories. By Aelemar on ST Discord', 'STMemoryBooks_DisplayName_aelemar']),
+                    comprehensive: Object.freeze(['Comprehensive - Synopsis plus improved keywords extraction', 'STMemoryBooks_DisplayName_comprehensive']),
+                }),
+            }),
+            /**
              * Manual mode's book: a character lock (`characterMemoryBookLocks[avatar].lorebookName`)
              * wins over the chat's own pick (`chatMetadata[chatMetadataKey].manualLorebook`). In
              * Automatic mode the book is the chat's lorebook. `boundary`: the last message id in a

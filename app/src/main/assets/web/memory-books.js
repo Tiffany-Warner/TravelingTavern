@@ -24,8 +24,13 @@
 // settings the app's Memory Books screen shows, the profiles (never an endpoint or API key) and the
 // default; `setMemoryBooksSetting` and the profile actions (save, create, make default, delete)
 // change Memory Books' own settings object by its own rules and save it with SillyTavern's settings
-// save, as its panel does, then answer the same way. `requestMemoryPrompts` answers `memoryPrompts`
-// with the summary prompts' names, read from Memory Books' prompt file.
+// save, as its panel does, then answer the same way.
+//
+// Summary prompts: `requestMemoryPrompts` answers `memoryPrompts` with Memory Books' summary prompts
+// (name, text, the profiles using each), read fresh from its prompt file. `saveMemoryPrompt`,
+// `copyMemoryPrompt` and `deleteMemoryPrompt` each read the file fresh, change one prompt and write
+// it back whole; a file they can't read or don't recognise is never written. Memory Books keeps its
+// own copy until the page reloads, which the app does after a write.
 //
 // Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
 // instead of SillyTavern's or the app's own tap), `showPicked` marks the range with `tt-` classes,
@@ -968,37 +973,206 @@
             });
         }
 
+        // ---- Summary prompts
+
+        const PR = MB.prompts;
+        /** Prompt writes run one at a time, each on its own fresh read. */
+        let promptWrites = Promise.resolve();
+
+        function isPlainObject(value) {
+            return !!value && typeof value === 'object' && !Array.isArray(value);
+        }
+
         /**
-         * Answers `memoryPrompts` tagged [requestId]: Memory Books' summary prompts (`key`, `name`)
-         * from its prompt file, read fresh, newest first as Memory Books lists them; `ok` false when
-         * the file can't be read or isn't its shape.
+         * True when [doc] is the shape Memory Books keeps. Anything else Memory Books itself would
+         * replace with its built-ins, so the app never writes it back.
          */
-        function requestMemoryPrompts(requestId) {
-            readPrompts().then(function (prompts) {
-                kit.post('memoryPrompts', { requestId: requestId, ok: prompts !== null, prompts: prompts || [] });
-            }, function (e) {
-                kit.postError('requestMemoryPrompts failed: ' + e, 'requestMemoryPrompts');
-                kit.post('memoryPrompts', { requestId: requestId, ok: false, prompts: [] });
+        function validPromptFile(doc) {
+            if (!isPlainObject(doc) || doc.version !== PR.version || !isPlainObject(doc[PR.overrides])) return false;
+            const entries = doc[PR.overrides];
+            return Object.keys(entries).every(function (key) {
+                const item = entries[key];
+                return isPlainObject(item) && typeof item[PR.text] === 'string' && item[PR.text].trim() !== ''
+                    && (item[PR.name] === undefined || typeof item[PR.name] === 'string');
             });
         }
 
-        async function readPrompts() {
-            const response = await fetch(MB.promptsFile, { method: 'GET', cache: 'no-store', headers: kit.context()[S.context.getRequestHeaders]() });
-            if (!response.ok) return null;
-            let data;
+        /** Memory Books' prompt file read fresh from the server, or null when it can't be read or isn't its shape. */
+        async function readPromptFile() {
+            let response;
             try {
-                data = JSON.parse(await response.text());
+                response = await fetch(MB.promptsFile, { method: 'GET', cache: 'no-store', headers: kit.context()[S.context.getRequestHeaders]() });
             } catch (e) {
                 return null;
             }
-            if (!data || typeof data.version !== 'number' || !data.overrides || typeof data.overrides !== 'object') return null;
-            return Object.keys(data.overrides).map(function (key) {
-                const item = data.overrides[key] || {};
-                const name = typeof item.displayName === 'string' && item.displayName.trim() ? item.displayName : key;
-                return { key: key, name: name, created: Date.parse(item.createdAt) || 0 };
+            if (!response.ok) return null;
+            let doc;
+            try {
+                doc = JSON.parse(await response.text());
+            } catch (e) {
+                return null;
+            }
+            return validPromptFile(doc) ? doc : null;
+        }
+
+        /** Saves [doc] whole as Memory Books does (indented JSON, base64, SillyTavern's file upload); true when the server took it. */
+        async function uploadPromptFile(doc) {
+            const bytes = new TextEncoder().encode(JSON.stringify(doc, null, 2));
+            let binary = '';
+            bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+            const response = await fetch(PR.uploadPath, {
+                method: 'POST',
+                headers: kit.context()[S.context.getRequestHeaders](),
+                body: JSON.stringify({ name: PR.fileName, data: btoa(binary) }),
+            });
+            return response.ok;
+        }
+
+        /** Profile names per prompt key: a profile uses its `preset`, unless an old custom prompt of its own wins. */
+        async function promptUsers() {
+            const own = ownSettings(kit.context());
+            const users = {};
+            if (!own) return users;
+            const builtinName = await kit.translate(F.builtinName[0], F.builtinName[1]);
+            profileList(own).forEach(function (p) {
+                if (!p || typeof p !== 'object') return;
+                const legacy = typeof p[F.legacyPrompt] === 'string' && p[F.legacyPrompt].trim() !== '';
+                const key = p[F.prompt];
+                if (legacy || typeof key !== 'string' || key === '') return;
+                (users[key] = users[key] || []).push(p[F.builtin] === true ? builtinName : String(p[F.name] || ''));
+            });
+            return users;
+        }
+
+        /**
+         * The prompts as Memory Books lists them: the file's entries, newest first, each with its
+         * `text`, then every built-in without an entry (no `text`: the page can't read it). Each
+         * says whether it is a `builtin` and which profiles use it (`usedBy`).
+         */
+        async function promptsView(doc) {
+            const users = await promptUsers();
+            const entries = doc[PR.overrides];
+            const out = Object.keys(entries).map(function (key) {
+                const item = entries[key];
+                const named = typeof item[PR.name] === 'string' && item[PR.name].trim() !== '';
+                return { key: key, item: item, named: named, created: Date.parse(item[PR.created]) || 0 };
             }).sort(function (a, b) {
                 return b.created - a.created;
-            }).map(function (p) { return { key: p.key, name: p.name }; });
+            });
+            const view = [];
+            for (const p of out) {
+                const builtin = hasOwn(PR.builtins, p.key);
+                const name = p.named ? p.item[PR.name] : builtin ? await kit.translate(PR.builtins[p.key][0], PR.builtins[p.key][1]) : p.key;
+                view.push({ key: p.key, name: name, text: p.item[PR.text], builtin: builtin, usedBy: users[p.key] || [] });
+            }
+            for (const key of Object.keys(PR.builtins)) {
+                if (hasOwn(entries, key)) continue;
+                const name = await kit.translate(PR.builtins[key][0], PR.builtins[key][1]);
+                view.push({ key: key, name: name, builtin: true, usedBy: users[key] || [] });
+            }
+            return view;
+        }
+
+        /** Runs [work] and posts its result as `memoryPrompts` tagged [requestId]; `failed` when it throws. */
+        function answerPrompts(requestId, name, work) {
+            Promise.resolve().then(work).then(function (result) {
+                kit.post('memoryPrompts', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                kit.postError(name + ' failed: ' + e, name);
+                kit.post('memoryPrompts', { requestId: requestId, ok: false, error: 'failed' });
+            });
+        }
+
+        /**
+         * Answers `memoryPrompts` tagged [requestId]: every prompt with its text and users, read
+         * fresh; `unreadable` when the file can't be read or isn't Memory Books' shape.
+         */
+        function requestMemoryPrompts(requestId) {
+            answerPrompts(requestId, 'requestMemoryPrompts', async function () {
+                const doc = await readPromptFile();
+                if (!doc) return { ok: false, error: 'unreadable' };
+                return { ok: true, checked: await checkedVersion(PR.versions), prompts: await promptsView(doc) };
+            });
+        }
+
+        /**
+         * Changes the prompt file with [change], on the file read fresh just before, and writes it
+         * back whole: every other entry and field stays exactly as read. [change] gets the entries
+         * and the time now, and answers an error name or an object added to the answer. Nothing is
+         * written when the version wasn't checked (`unchecked`), the file can't be read or isn't
+         * Memory Books' shape (`unreadable`: a failed read never becomes a fresh file), or [change]
+         * refuses. A written file answers `written` (Memory Books' copy in this page is now old).
+         */
+        function writePrompts(requestId, name, change) {
+            answerPrompts(requestId, name, function () {
+                const run = promptWrites.then(async function () {
+                    if (!(await checkedVersion(PR.versions))) return { ok: false, error: 'unchecked' };
+                    const doc = await readPromptFile();
+                    if (!doc) return { ok: false, error: 'unreadable' };
+                    const result = change(doc[PR.overrides], new Date().toISOString());
+                    if (typeof result === 'string') return { ok: false, error: result };
+                    if (!(await uploadPromptFile(doc))) return { ok: false, error: 'failed' };
+                    return Object.assign({ ok: true, checked: true, written: true, prompts: await promptsView(doc) }, result || {});
+                });
+                promptWrites = run.catch(function () {});
+                return run;
+            });
+        }
+
+        /** [value] trimmed when it is a string with more than spaces, else null. */
+        function filled(value) {
+            return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+        }
+
+        /** A key for [name] as Memory Books makes one, not used by an entry or a built-in. */
+        function newPromptKey(name, entries) {
+            const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substring(0, PR.slugMax) || 'prompt';
+            let key = base;
+            for (let n = 2; hasOwn(entries, key) || hasOwn(PR.builtins, key); n++) key = base + '-' + n;
+            return key;
+        }
+
+        /** Saves prompt [key]'s [name] and [text] (both trimmed, neither empty: `invalid`); `gone` when it has no entry. */
+        function saveMemoryPrompt(requestId, key, name, text) {
+            writePrompts(requestId, 'saveMemoryPrompt', function (entries, now) {
+                const newName = filled(name);
+                const newText = filled(text);
+                if (!newName || !newText) return 'invalid';
+                if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
+                entries[key][PR.text] = newText;
+                entries[key][PR.name] = newName;
+                entries[key][PR.updated] = now;
+                return null;
+            });
+        }
+
+        /**
+         * A new prompt with the text of prompt [key], named [name] (Memory Books' copy name when
+         * [name] is empty), under a new key; answers with `created`, its key.
+         */
+        function copyMemoryPrompt(requestId, key, name) {
+            writePrompts(requestId, 'copyMemoryPrompt', function (entries, now) {
+                if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
+                const source = entries[key];
+                const sourceName = typeof source[PR.name] === 'string' && source[PR.name].trim() ? source[PR.name] : key;
+                const newName = filled(name) || sourceName + PR.copySuffix;
+                const newKey = newPromptKey(newName, entries);
+                const copy = {};
+                copy[PR.name] = newName;
+                copy[PR.text] = source[PR.text];
+                copy[PR.created] = now;
+                entries[newKey] = copy;
+                return { created: newKey };
+            });
+        }
+
+        /** Removes prompt [key]'s entry (a built-in then has its original text again); `gone` when it has none. */
+        function deleteMemoryPrompt(requestId, key) {
+            writePrompts(requestId, 'deleteMemoryPrompt', function (entries) {
+                if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
+                delete entries[key];
+                return null;
+            });
         }
 
         // ---- Choosing messages
@@ -1080,6 +1254,9 @@
                 setDefaultMemoryBooksProfile: setDefaultMemoryBooksProfile,
                 deleteMemoryBooksProfile: deleteMemoryBooksProfile,
                 requestMemoryPrompts: requestMemoryPrompts,
+                saveMemoryPrompt: saveMemoryPrompt,
+                copyMemoryPrompt: copyMemoryPrompt,
+                deleteMemoryPrompt: deleteMemoryPrompt,
                 startPicking: startPicking,
                 showPicked: showPicked,
                 stopPicking: stopPicking,

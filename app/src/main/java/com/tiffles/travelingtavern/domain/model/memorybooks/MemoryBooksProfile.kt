@@ -66,9 +66,6 @@ data class ProfileFields(
     val prompt: String? = null
 )
 
-/** One of Memory Books' summary prompts: its [key] (what a profile stores) and its [name]. */
-data class MemoryPrompt(val key: String, val name: String)
-
 /** A new profile Memory Books now holds at [index], with everything read again in [setup]. */
 data class CreatedProfile(val setup: MemoryBooksSetup, val index: Int)
 

@@ -99,7 +99,7 @@ private fun connectionOf(api: String, providers: List<ProfileConnection.Provider
     else -> providers.firstOrNull { it.id == api } ?: ProfileConnection.Unknown
 }
 
-internal fun MemoryPromptDto.toDomain() = MemoryPrompt(key = key, name = name)
+internal fun MemoryPromptDto.toDomain() = MemoryPrompt(key = key, name = name, text = text, builtin = builtin, usedBy = usedBy)
 
 /** The page's name for the changed setting and its value. */
 internal fun MemoryBooksSettingChange.toPage(): Pair<String, JsonPrimitive> = when (this) {

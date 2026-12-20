@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.AutoMemoryCount
 import com.tiffles.travelingtavern.domain.model.memorybooks.HideAfterMemory
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettings
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
@@ -97,6 +98,31 @@ class MemoryBooksSettingsMapperTest {
         val raw = """{"v":1,"type":"memoryPrompts","requestId":"p1","ok":true,"prompts":[{"key":"summary","name":"Summary"}]}"""
         val prompts = BridgeMessageParser.parse(raw) as BridgeMessage.MemoryPrompts
         assertEquals(listOf("summary" to "Summary"), prompts.prompts.map { it.toDomain() }.map { it.key to it.name })
+    }
+
+    @Test
+    fun `memory prompts parse with text, built-in mark, users and the write fields`() {
+        val raw = """{"v":1,"type":"memoryPrompts","requestId":"p2","ok":true,"checked":true,"written":true,"created":"mine-2",""" +
+            """"prompts":[{"key":"mine","name":"Mine","text":"Write JSON","builtin":false,"usedBy":["Main","Side"]},""" +
+            """{"key":"minimal","name":"Minimal","builtin":true,"usedBy":[],"later":"ignored"}]}"""
+        val answer = BridgeMessageParser.parse(raw) as BridgeMessage.MemoryPrompts
+
+        assertEquals(listOf(true, true), listOf(answer.checked, answer.written))
+        assertEquals("mine-2", answer.created)
+        assertEquals(
+            listOf(
+                MemoryPrompt("mine", "Mine", "Write JSON", builtin = false, usedBy = listOf("Main", "Side")),
+                MemoryPrompt("minimal", "Minimal", text = null, builtin = true)
+            ),
+            answer.prompts.map { it.toDomain() }
+        )
+        assertEquals(listOf(true, false), answer.prompts.map { it.toDomain().inFile })
+    }
+
+    @Test
+    fun `a failed prompts answer carries its error`() {
+        val answer = BridgeMessageParser.parse("""{"v":1,"type":"memoryPrompts","requestId":"p3","ok":false,"error":"unreadable"}""")
+        assertEquals(BridgeMessage.MemoryPrompts(requestId = "p3", ok = false, error = "unreadable"), answer)
     }
 
     @Test

@@ -371,9 +371,23 @@ sealed interface BridgeMessage {
         val created: Int? = null
     ) : BridgeMessage
 
-    /** The answer to `requestMemoryPrompts`, tagged [requestId]. [ok] false: the prompt file can't be read. */
+    /**
+     * The answer to a summary prompt read or write, tagged [requestId]. [error] when not [ok]:
+     * `unreadable` (the file can't be read or isn't Memory Books' shape; nothing written),
+     * `unchecked`, `invalid`, `gone`, `failed`. [checked]: writes allowed on this Memory Books
+     * version. [written]: the file was written (Memory Books' copy in the page is now old).
+     * [created]: the new prompt's key.
+     */
     @Serializable
-    data class MemoryPrompts(val requestId: String, val ok: Boolean, val prompts: List<MemoryPromptDto> = emptyList()) : BridgeMessage
+    data class MemoryPrompts(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val checked: Boolean = false,
+        val written: Boolean = false,
+        val created: String? = null,
+        val prompts: List<MemoryPromptDto> = emptyList()
+    ) : BridgeMessage
 
     /** While the app is choosing messages, the user tapped message [id] in the chat. */
     @Serializable
@@ -588,6 +602,15 @@ data class MemoryBooksProfileDto(
 @Serializable
 data class ProfileProviderDto(val api: String, val name: String)
 
-/** One summary prompt in Memory Books' prompt file. */
+/**
+ * One summary prompt: an entry of Memory Books' prompt file with its [text], or a built-in without
+ * an entry (no [text]: only Memory Books has it). [usedBy]: the names of the profiles using it.
+ */
 @Serializable
-data class MemoryPromptDto(val key: String, val name: String)
+data class MemoryPromptDto(
+    val key: String,
+    val name: String,
+    val text: String? = null,
+    val builtin: Boolean = false,
+    val usedBy: List<String> = emptyList()
+)
