@@ -1,9 +1,13 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
 
-/** The SillyTavern page itself: when a fresh page is ready, and reloading it. */
+/** The SillyTavern page itself: its load state, when a fresh page is ready, and reloading it. */
 interface PageRepository {
+    /** The page's load state: loading, ready, or an error page (unreachable, login failed…). */
+    val pageState: Flow<PageState>
+
     /**
      * Emits each time a freshly loaded SillyTavern page reports it is ready (after a reload, Use
      * here or a takeover). An event, never the current state: a page that is about to be replaced

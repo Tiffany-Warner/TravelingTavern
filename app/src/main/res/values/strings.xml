@@ -794,7 +794,7 @@
         <item quantity="one">Used by %1$d profile</item>
         <item quantity="other">Used by %1$d profiles</item>
     </plurals>
-    <string name="mb_prompts_builtin_unchanged">Built-in, unchanged · Edit it in full SillyTavern</string>
+    <string name="mb_prompts_builtin_unchanged">Open full SillyTavern to edit or copy this prompt.</string>
     <string name="mb_prompts_more">More for %1$s</string>
     <string name="mb_prompts_duplicate">Duplicate</string>
     <string name="mb_prompts_use_in_profile">Use in a profile</string>

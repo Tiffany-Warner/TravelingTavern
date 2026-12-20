@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.data.repository
 
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
@@ -158,15 +160,31 @@ class PromptReloaderTest {
     }
 
     @Test
-    fun `a parked page isn't reloaded`() = runTest {
+    fun `a parked page isn't reloaded and the line clears, Use here reloads it`() = runTest {
         lease.onLeaseState(
             BridgeMessage.LeaseState(state = "parked", reason = "other", pageId = "t1.l1", epoch = 3L, busy = false, connected = true, origin = "http://192.0.2.1:8000")
         )
         val reloader = reloader()
         reloader.request()
         settle()
-        assertEquals(PromptReload.NextLoad, reloader.state.value)
+        assertEquals(PromptReload.Idle, reloader.state.value)
         assertEquals(0, page.reloadPageCalls)
+    }
+
+    @Test
+    fun `a reload that ends on an error page clears the line, Retry reloads it`() = runTest {
+        val gate = CompletableDeferred<Boolean>()
+        page.reloadGate = gate
+        val reloader = reloader()
+        reloader.request()
+        settle()
+        bridge.onPageStarted()
+        gate.complete(false)
+        runCurrent()
+        assertEquals(PromptReload.NextLoad, reloader.state.value)
+        page.pageState.value = PageState.Error(PageError.Unreachable)
+        runCurrent()
+        assertEquals(PromptReload.Idle, reloader.state.value)
     }
 
     @Test

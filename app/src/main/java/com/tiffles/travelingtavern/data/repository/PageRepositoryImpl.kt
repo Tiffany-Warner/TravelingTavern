@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.webview.Watchdog
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
@@ -21,6 +22,8 @@ class PageRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val holder: WebViewHolder
 ) : PageRepository {
+
+    override val pageState: Flow<PageState> = holder.pageState
 
     override val pageReady: Flow<Unit> = bridge.messages.filter { it is BridgeMessage.Ready }.map { }
 

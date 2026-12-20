@@ -1,11 +1,14 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** In-memory [PageRepository] for tests. */
 class FakePageRepository : PageRepository {
+    override val pageState = MutableStateFlow<PageState>(PageState.Ready)
     override val pageReady = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     /** When set, [reloadPage] suspends until it completes with whether the new page got ready. */

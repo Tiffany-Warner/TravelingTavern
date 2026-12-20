@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
@@ -144,13 +145,16 @@ class PromptReloader @Inject constructor(
     }
 
     /**
-     * The page isn't usable now (loading, parked, unreachable): once it is ready and holds the lease
-     * again it has loaded afresh (Use here and a takeover reload it too), so Memory Books reads the
-     * new text. A state, not an event, so a page that got ready meanwhile isn't missed.
+     * The page isn't usable now: shows the next-load line while it is still loading, and clears it
+     * once the page is ready and holds the lease (it has loaded afresh), ends parked or shows an
+     * error page. Use here and Retry reload the page, so Memory Books reads the new text then.
+     * States, not events, so a change that came meanwhile isn't missed; no timer of its own.
      */
     private suspend fun waitForNextLoad() {
         show(PromptReload.NextLoad)
-        appBlockers().first { it != PromptReload.NextLoad }
+        combine(appBlockers(), lease.status, page.pageState) { blocker, status, pageState ->
+            blocker != PromptReload.NextLoad || status is LeaseStatus.Parked || pageState is PageState.Error
+        }.first { it }
         show(PromptReload.Idle)
     }
 
