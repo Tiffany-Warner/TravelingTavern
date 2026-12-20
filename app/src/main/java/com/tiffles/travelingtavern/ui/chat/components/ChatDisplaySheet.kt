@@ -22,7 +22,7 @@ import com.tiffles.travelingtavern.ui.chat.DisplaySwitch
 import com.tiffles.travelingtavern.ui.components.SheetErrorLine
 import com.tiffles.travelingtavern.ui.components.SheetMessage
 import com.tiffles.travelingtavern.ui.components.SwitchRow
-import com.tiffles.travelingtavern.ui.settings.components.SettingsGroupHeader
+import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Chat → ⋮ → Chat display: switches saved in SillyTavern, so they change the desktop's chat too. */

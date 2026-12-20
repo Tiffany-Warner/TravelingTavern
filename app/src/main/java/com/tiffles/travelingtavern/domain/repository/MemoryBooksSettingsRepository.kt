@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Memory Books' settings and profiles, read and changed in the page through Memory Books' own
@@ -14,6 +15,9 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
  * when the profile moved or went since it was read, else [MemoryBooksFailure.Failed].
  */
 interface MemoryBooksSettingsRepository {
+
+    /** The last setup read or saved (null before the first read), so every screen shows the same. */
+    val latest: StateFlow<MemoryBooksSetup?>
 
     suspend fun setup(): Result<MemoryBooksSetup>
 

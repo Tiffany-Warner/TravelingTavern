@@ -66,6 +66,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryScreen
 import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
@@ -291,6 +292,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
+                onOpenMemoryBooks = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_SETTINGS) },
                 onOpenFullSillyTavern = openFullSillyTavern,
                 onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )
@@ -383,6 +385,12 @@ private fun NavGraphBuilder.fullScreenDestinations(
     composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_SETTINGS) { entry ->
+        MemoryBooksSettingsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
     coveringComposable(Routes.FullScreen.API_CONNECTIONS) { entry ->
         ApiConnectionsScreen(
             onClose = { navController.popIfTop(entry) },

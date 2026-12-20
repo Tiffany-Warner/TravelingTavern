@@ -34,6 +34,9 @@ object Routes {
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
+        /** Memory Books' phone settings, from its Settings row. */
+        const val MEMORY_BOOKS_SETTINGS = "settings/memory-books"
+
         /**
          * Review memory, opened over Chat when Memory Books shows its memory preview. Memory Books
          * shows one preview at a time, so no ID travels: the screen reviews the one open now.

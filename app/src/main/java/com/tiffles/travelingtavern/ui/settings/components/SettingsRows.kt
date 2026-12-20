@@ -22,12 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import com.tiffles.travelingtavern.ui.theme.extendedColors
 
@@ -36,23 +35,6 @@ import com.tiffles.travelingtavern.ui.theme.extendedColors
  * only signal: Ok a check, Off a bar, Problem an exclamation mark. Red only for [Problem].
  */
 enum class RowStatusIcon { Ok, Off, Problem }
-
-/**
- * A group's header above its rows: `labelLarge` in the secondary color, marked as a
- * heading so TalkBack can jump between groups. [first] leaves out the space above.
- */
-@Composable
-fun SettingsGroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = if (first) 0.dp else 16.dp, bottom = 8.dp)
-            .semantics { heading() }
-    )
-}
 
 /**
  * One Settings row: a 24dp icon, the name and one status line. The whole row (at least

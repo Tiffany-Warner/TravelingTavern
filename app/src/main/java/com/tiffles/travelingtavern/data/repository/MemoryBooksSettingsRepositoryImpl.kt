@@ -17,6 +17,9 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
@@ -34,6 +37,8 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
 ) : MemoryBooksSettingsRepository {
 
     private val nextRequestId = AtomicLong()
+    private val _latest = MutableStateFlow<MemoryBooksSetup?>(null)
+    override val latest: StateFlow<MemoryBooksSetup?> = _latest.asStateFlow()
 
     override suspend fun setup(): Result<MemoryBooksSetup> =
         exchange("Memory Books settings read") { client.requestMemoryBooksSettings(it) }.map { it.toDomain() }
@@ -85,7 +90,7 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
             it is BridgeMessage.MemoryBooksSettings && it.requestId == requestId
         } as? BridgeMessage.MemoryBooksSettings
         return when {
-            reply?.ok == true -> Result.success(reply)
+            reply?.ok == true -> Result.success(reply).also { _latest.value = reply.toDomain() }
             reply?.error == ERROR_GONE -> Result.failure(MemoryBooksException(MemoryBooksFailure.Gone))
             else -> {
                 Log.w(TAG, "$what failed: ${reply?.error ?: "no answer"}")

@@ -668,4 +668,63 @@
     <string name="memory_job_notice_range">Messages %1$d–%2$d. You can keep chatting.</string>
     <string name="memory_job_notice_body">You can keep chatting.</string>
     <string name="memory_job_notice_close">Close notice</string>
+    <string name="settings_group_memories">Memories</string>
+    <string name="settings_memory_books">Memory Books</string>
+    <string name="settings_memory_books_default">Default profile: %1$s</string>
+    <string name="settings_memory_books_unreadable">Couldn\'t read its settings</string>
+    <string name="mb_settings_title">Memory Books</string>
+    <string name="mb_settings_subtitle">Saved in SillyTavern, used on every device</string>
+    <string name="mb_settings_load_failed">Couldn\'t read Memory Books\' settings.</string>
+    <string name="mb_settings_retry">Retry</string>
+    <string name="mb_settings_save_failed">Couldn\'t save that change, so it was put back.</string>
+    <string name="mb_settings_off">Memory Books is off or not installed on your SillyTavern.</string>
+    <string name="mb_settings_open_full">Open full SillyTavern</string>
+    <string name="mb_settings_unchecked">This Memory Books version wasn\'t checked with the app. Change its settings in full SillyTavern.</string>
+    <string name="mb_settings_in_full">Set in full SillyTavern</string>
+    <string name="mb_settings_group_making">Making memories</string>
+    <string name="mb_settings_group_hiding">Hiding old messages</string>
+    <string name="mb_settings_group_quality">Quality</string>
+    <string name="mb_settings_review_memories">Review memories before saving</string>
+    <string name="mb_settings_review_memories_detail">Read and edit each one first</string>
+    <string name="mb_settings_auto">Make memories automatically</string>
+    <string name="mb_settings_auto_detail">Uses your model without a tap</string>
+    <string name="mb_settings_how_often">How often</string>
+    <plurals name="mb_settings_every_messages">
+        <item quantity="one">Every %1$s message</item>
+        <item quantity="other">Every %1$s messages</item>
+    </plurals>
+    <plurals name="mb_settings_every_tokens">
+        <item quantity="one">Every %1$s token</item>
+        <item quantity="other">Every %1$s tokens</item>
+    </plurals>
+    <string name="mb_settings_count_messages">Messages</string>
+    <string name="mb_settings_count_tokens">Tokens</string>
+    <string name="mb_settings_review_summaries">Review summaries before saving</string>
+    <string name="mb_settings_review_summaries_detail">Arc, Chapter and longer summaries</string>
+    <string name="mb_settings_hide">After a memory, hide</string>
+    <string name="mb_settings_hide_nothing">Nothing</string>
+    <string name="mb_settings_hide_all">Everything up to the last memory</string>
+    <string name="mb_settings_hide_last">Only that memory\'s messages</string>
+    <string name="mb_settings_keep_visible">Keep newest visible</string>
+    <string name="mb_settings_keep_visible_none">None</string>
+    <plurals name="mb_settings_messages">
+        <item quantity="one">%1$s message</item>
+        <item quantity="other">%1$s messages</item>
+    </plurals>
+    <string name="mb_settings_earlier">Earlier memories to include</string>
+    <string name="mb_settings_earlier_none">None</string>
+    <plurals name="mb_settings_memories">
+        <item quantity="one">%1$s memory</item>
+        <item quantity="other">%1$s memories</item>
+    </plurals>
+    <string name="mb_settings_max_length">Max memory length</string>
+    <string name="mb_settings_max_length_hint">Raise this if memories fail or get cut off</string>
+    <string name="mb_settings_max_length_sillytavern">SillyTavern\'s setting</string>
+    <plurals name="mb_settings_tokens">
+        <item quantity="one">%1$s token</item>
+        <item quantity="other">%1$s tokens</item>
+    </plurals>
+    <string name="mb_settings_value_and_hint">%1$s · %2$s</string>
+    <string name="mb_settings_more">More settings in full SillyTavern</string>
+    <string name="mb_settings_more_detail">Consolidation, Clips, rollback, groups…</string>
 </resources>

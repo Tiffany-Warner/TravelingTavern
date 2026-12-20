@@ -1,0 +1,67 @@
+package com.tiffles.travelingtavern.ui.settings
+
+import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
+import com.tiffles.travelingtavern.domain.FakeLeaseRepository
+import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.FakePersonaRepository
+import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsMemoryBooksRowTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val memoryBooks = FakeMemoryBooksRepository()
+    private val settings = FakeMemoryBooksSettingsRepository()
+    private val serverConfig: ServerConfigRepository = mockk { every { observe() } returns flowOf(null) }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = SettingsViewModel(
+        serverConfig, FakePersonaRepository(), FakeLeaseRepository(), FakeApiConnectionRepository(), memoryBooks, settings
+    )
+
+    @Test
+    fun `the row names the default profile while Memory Books is on, and hides when it is off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(MemoryBooksRow.Named("Main"), vm.uiState.value.memoryBooks)
+
+        settings.makeDefault(settings.current.profiles[0].ref)
+        advanceUntilIdle()
+        assertEquals(MemoryBooksRow.Named("Current SillyTavern Settings"), vm.uiState.value.memoryBooks)
+
+        memoryBooks.available.value = false
+        advanceUntilIdle()
+        assertEquals(MemoryBooksRow.Hidden, vm.uiState.value.memoryBooks)
+    }
+
+    @Test
+    fun `settings that can't be read say so`() = runTest(dispatcher) {
+        settings.failReads = true
+        val vm = viewModel()
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(MemoryBooksRow.Unreadable, vm.uiState.value.memoryBooks)
+    }
+}
