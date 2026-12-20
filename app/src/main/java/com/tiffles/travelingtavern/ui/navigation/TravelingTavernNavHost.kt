@@ -67,6 +67,9 @@ import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryScreen
 import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.MemoryBooksProfilesScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
@@ -388,6 +391,27 @@ private fun NavGraphBuilder.fullScreenDestinations(
     coveringComposable(Routes.FullScreen.MEMORY_BOOKS_SETTINGS) { entry ->
         MemoryBooksSettingsScreen(
             onBack = { navController.popIfTop(entry) },
+            onOpenProfiles = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROFILES) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_PROFILES) { entry ->
+        MemoryBooksProfilesScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { mode, profile -> navController.navigate(Routes.FullScreen.MemoryBooksProfile.create(mode.route, profile.index, profile.key)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.MemoryBooksProfile.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_MODE) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_INDEX) { type = NavType.IntType },
+            navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_KEY) { type = NavType.StringType }
+        )
+    ) { entry ->
+        ProfileEditorScreen(
+            onBack = { navController.popIfTop(entry) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
@@ -522,6 +546,14 @@ internal fun NavHostController.popIfTop(entry: NavBackStackEntry) {
  * A destination drawn over the WebView: an opaque surface that also consumes touches, so
  * nothing reaches the page underneath.
  */
+/** The profile editor's mode as its route spells it. */
+private val ProfileEditorMode.route: String
+    get() = when (this) {
+        ProfileEditorMode.Edit -> Routes.FullScreen.MemoryBooksProfile.MODE_EDIT
+        ProfileEditorMode.New -> Routes.FullScreen.MemoryBooksProfile.MODE_NEW
+        ProfileEditorMode.Duplicate -> Routes.FullScreen.MemoryBooksProfile.MODE_DUPLICATE
+    }
+
 private fun NavGraphBuilder.coveringComposable(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),

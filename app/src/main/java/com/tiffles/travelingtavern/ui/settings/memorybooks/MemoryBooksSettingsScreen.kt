@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -39,6 +40,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingCh
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettings
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
+import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
 import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
@@ -65,13 +67,15 @@ data class MemoryBooksSettingsActions(
     val onSet: (MemoryBooksSettingChange) -> Unit = {},
     val onOpenPicker: (MemoryBooksPicker) -> Unit = {},
     val onClosePicker: () -> Unit = {},
+    val onOpenProfiles: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
 )
 
-/** Settings → Memory Books: the settings most likely to need changing on a phone. */
+/** Settings → Memory Books: the settings most likely to need changing on a phone, and Profiles. */
 @Composable
 fun MemoryBooksSettingsScreen(
     onBack: () -> Unit,
+    onOpenProfiles: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     viewModel: MemoryBooksSettingsViewModel = hiltViewModel()
 ) {
@@ -84,6 +88,7 @@ fun MemoryBooksSettingsScreen(
             onSet = viewModel::set,
             onOpenPicker = viewModel::openPicker,
             onClosePicker = viewModel::closePicker,
+            onOpenProfiles = onOpenProfiles,
             onOpenFullSillyTavern = onOpenFullSillyTavern
         )
     )
@@ -147,6 +152,13 @@ private fun Ready(state: MemoryBooksSettingsUiState.Ready, actions: MemoryBooksS
         MakingGroup(settings, actions)
         HidingGroup(settings, actions)
         QualityGroup(settings, actions)
+        SettingsGroupHeader(stringResource(R.string.mb_settings_group_setup))
+        ValueRow(
+            title = stringResource(R.string.mb_settings_profiles),
+            value = profilesStatus(state.setup),
+            onClick = actions.onOpenProfiles,
+            enabled = settings.writable
+        )
         ValueRow(
             title = stringResource(R.string.mb_settings_more),
             value = stringResource(R.string.mb_settings_more_detail),
@@ -252,6 +264,12 @@ private fun SettingValue(title: String, value: String?, writable: Boolean, onCli
 }
 
 @Composable
+private fun profilesStatus(setup: MemoryBooksSetup): String {
+    val name = setup.defaultProfile?.name.orEmpty()
+    return pluralStringResource(R.plurals.mb_settings_profiles_status, setup.profiles.size, setup.profiles.size, name)
+}
+
+@Composable
 private fun PickerSheet(picker: MemoryBooksPicker, settings: MemoryBooksSettings, actions: MemoryBooksSettingsActions) {
     when (picker) {
         MemoryBooksPicker.HowOften -> HowOftenSheet(settings, actions)
@@ -319,7 +337,8 @@ internal fun previewSetup(settings: MemoryBooksSettings = previewSettings()) = M
     settings = settings,
     profiles = listOf(
         MemoryBooksProfile(0, "k0", "Current SillyTavern Settings", ProfileConnection.SameAsSillyTavern, null, null, "summary", true, false, null),
-        MemoryBooksProfile(1, "k1", "Main", ProfileConnection.Provider("openrouter", "OpenRouter"), "deepseek-chat", 0.7, "comprehensive", false, false, null)
+        MemoryBooksProfile(1, "k1", "Main", ProfileConnection.Provider("openrouter", "OpenRouter"), "deepseek-chat", 0.7, "comprehensive", false, false, null),
+        MemoryBooksProfile(2, "k2", "Own server", ProfileConnection.OwnKey, null, null, "summary", false, false, ProfileLock.OwnKey)
     ),
     defaultIndex = 1,
     providers = listOf(ProfileConnection.Provider("openrouter", "OpenRouter"))

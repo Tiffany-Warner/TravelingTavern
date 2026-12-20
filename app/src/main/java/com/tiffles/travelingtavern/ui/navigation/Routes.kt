@@ -37,6 +37,27 @@ object Routes {
         /** Memory Books' phone settings, from its Settings row. */
         const val MEMORY_BOOKS_SETTINGS = "settings/memory-books"
 
+        /** Memory Books' profiles, from its settings screen. */
+        const val MEMORY_BOOKS_PROFILES = "settings/memory-books/profiles"
+
+        /**
+         * The profile editor: profile [ARG_INDEX] in Memory Books' list while it has key [ARG_KEY]
+         * (URL-encoded). [ARG_MODE] [MODE_EDIT] edits it; [MODE_NEW] and [MODE_DUPLICATE] start a new
+         * profile copied from it, saved only on Save.
+         */
+        object MemoryBooksProfile {
+            const val ARG_INDEX = "index"
+            const val ARG_KEY = "key"
+            const val ARG_MODE = "mode"
+            const val MODE_EDIT = "edit"
+            const val MODE_NEW = "new"
+            const val MODE_DUPLICATE = "duplicate"
+            const val ROUTE = "settings/memory-books/profile/{$ARG_MODE}/{$ARG_INDEX}/{$ARG_KEY}"
+
+            fun create(mode: String, index: Int, key: String): String =
+                "settings/memory-books/profile/$mode/$index/${Uri.encode(key)}"
+        }
+
         /**
          * Review memory, opened over Chat when Memory Books shows its memory preview. Memory Books
          * shows one preview at a time, so no ID travels: the screen reviews the one open now.

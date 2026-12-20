@@ -74,7 +74,13 @@ data class CreatedProfile(val setup: MemoryBooksSetup, val index: Int)
 
 /** Memory Books' own rules for its profiles, as its profile manager applies them. */
 object ProfileRules {
+    /** A new profile's name (saved in SillyTavern), before [newName] makes it unique. */
+    const val NEW_NAME = "New profile"
+
     private val FORBIDDEN_IN_NAME = Regex("""[<>:"/\\|?*]""")
+
+    /** A duplicate's name, before [newName] makes it unique. */
+    fun copyName(name: String): String = "$name (copy)"
 
     /** The built-in profile and the last profile can't be deleted. */
     fun canDelete(profile: MemoryBooksProfile, profiles: List<MemoryBooksProfile>): Boolean =
