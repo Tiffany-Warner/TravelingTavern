@@ -102,8 +102,10 @@ class MemoryPromptsViewModel @Inject constructor(
     val reload: StateFlow<PromptReload> = repository.promptReload
 
     val uiState: StateFlow<PromptsUiState> =
-        combine(memoryBooks.available, repository.latestPrompts, local, profiles) { on, list, state, editable ->
+        combine(memoryBooks.available, repository.latestPrompts, local, profiles, reload) { on, list, state, editable, reloading ->
             when {
+                // The page reload after a save drops Memory Books for a moment; it isn't off.
+                !on && reloading.reloadingPage() -> PromptsUiState.Loading
                 !on -> PromptsUiState.Off
                 state.load == Load.Failed -> PromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> PromptsUiState.Unreadable
@@ -187,3 +189,6 @@ class MemoryPromptsViewModel @Inject constructor(
 }
 
 internal fun Result<*>.failure(): MemoryBooksFailure? = (exceptionOrNull() as? MemoryBooksException)?.failure
+
+private fun PromptReload.reloadingPage(): Boolean =
+    this == PromptReload.Reloading || this == PromptReload.NextLoad

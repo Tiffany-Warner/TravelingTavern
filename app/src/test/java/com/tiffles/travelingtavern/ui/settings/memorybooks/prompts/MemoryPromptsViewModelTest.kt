@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
@@ -93,6 +94,19 @@ class MemoryPromptsViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
         memoryBooks.available.value = false
+        advanceUntilIdle()
+        assertEquals(PromptsUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `the page reload after a save shows Loading, not Off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.promptReload.value = PromptReload.Reloading
+        memoryBooks.available.value = false
+        advanceUntilIdle()
+        assertEquals(PromptsUiState.Loading, vm.uiState.value)
+        repository.promptReload.value = PromptReload.Idle
         advanceUntilIdle()
         assertEquals(PromptsUiState.Off, vm.uiState.value)
     }

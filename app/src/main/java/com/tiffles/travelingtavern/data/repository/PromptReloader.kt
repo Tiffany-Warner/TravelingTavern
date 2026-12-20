@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.repository
 
+import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
@@ -69,26 +70,28 @@ class PromptReloader @Inject constructor(
 
     /** A prompt was (or may have been) written: reload the page once nothing would be lost. */
     fun request() {
-        if (_state.value == PromptReload.Idle) _state.value = PromptReload.Pending
+        // A reload already running started before this write; the request makes another one after it.
+        if (_state.value != PromptReload.Reloading) show(PromptReload.Pending)
         requests.trySend(Unit)
     }
 
     private suspend fun reloadWhenSafe() {
         while (true) {
-            val blocker = appBlockers().onEach { it?.let { reload -> _state.value = reload } }
+            val blocker = appBlockers().onEach { it?.let(::show) }
                 .first { it == null || it == PromptReload.NextLoad }
             if (blocker == PromptReload.NextLoad) return waitForNextLoad()
             when (pageCheck()) {
                 PageCheck.Reloadable -> Unit
                 PageCheck.Blocked -> continue
-                PageCheck.FreshPage -> return done()
+                PageCheck.FreshPage -> return show(PromptReload.Idle)
                 PageCheck.NotSent -> return waitForNextLoad()
             }
             if (appBlockers().first() != null) continue
             // A save that came in before the reload starts is covered by it.
             requests.tryReceive()
-            _state.value = PromptReload.Reloading
-            _state.value = if (page.reloadPage()) PromptReload.Idle else PromptReload.NextLoad
+            show(PromptReload.Reloading)
+            // A slow load past the page-ready bound still reads the new text once it is ready.
+            if (page.reloadPage()) show(PromptReload.Idle) else waitForNextLoad()
             return
         }
     }
@@ -123,7 +126,7 @@ class PromptReloader @Inject constructor(
                 when {
                     message is BridgeMessage.Reloadable && message.requestId == id -> result.complete(PageCheck.Reloadable)
                     message is BridgeMessage.ReloadWaiting && message.requestId == id ->
-                        waitReason(message.reason)?.let { _state.value = PromptReload.Waiting(it) }
+                        waitReason(message.reason)?.let { show(PromptReload.Waiting(it)) }
                     message is BridgeMessage.Ready -> result.complete(PageCheck.FreshPage)
                 }
             }
@@ -136,17 +139,24 @@ class PromptReloader @Inject constructor(
         result.await().also {
             listen.cancel()
             watch.cancel()
+            Log.d(TAG, "Page check: $it")
         }
     }
 
+    /**
+     * The page isn't usable now (loading, parked, unreachable): once it is ready and holds the lease
+     * again it has loaded afresh (Use here and a takeover reload it too), so Memory Books reads the
+     * new text. A state, not an event, so a page that got ready meanwhile isn't missed.
+     */
     private suspend fun waitForNextLoad() {
-        _state.value = PromptReload.NextLoad
-        page.pageReady.first()
-        done()
+        show(PromptReload.NextLoad)
+        appBlockers().first { it != PromptReload.NextLoad }
+        show(PromptReload.Idle)
     }
 
-    private fun done() {
-        _state.value = PromptReload.Idle
+    private fun show(reload: PromptReload) {
+        if (_state.value != reload) Log.d(TAG, "Prompt reload: $reload")
+        _state.value = reload
     }
 
     private fun waitReason(reason: String): PromptReloadWait? = when (reason) {
@@ -157,6 +167,8 @@ class PromptReloader @Inject constructor(
     }
 
     internal companion object {
+        private const val TAG = "PromptReloader"
+
         /** How long a save waits for another before the reload: a few quick saves make one reload. */
         val SETTLE = 2.seconds
     }

@@ -150,7 +150,7 @@ class PromptReloaderTest {
         reloader.request()
         settle()
         assertEquals(PromptReload.NextLoad, reloader.state.value)
-        page.pageReady.emit(Unit)
+        ready()
         runCurrent()
         assertEquals(PromptReload.Idle, reloader.state.value)
         assertEquals(0, page.reloadPageCalls)
@@ -182,11 +182,35 @@ class PromptReloaderTest {
     }
 
     @Test
-    fun `a reload that doesn't finish leaves the new text for the next load`() = runTest {
-        page.reloadGate = CompletableDeferred(false)
+    fun `a reload past the page-ready bound ends when the slow page is ready`() = runTest {
+        val gate = CompletableDeferred<Boolean>()
+        page.reloadGate = gate
+        val reloader = reloader()
+        reloader.request()
+        settle()
+        assertEquals(PromptReload.Reloading, reloader.state.value)
+        bridge.onPageStarted()
+        gate.complete(false)
+        runCurrent()
+        assertEquals(PromptReload.NextLoad, reloader.state.value)
+        ready()
+        runCurrent()
+        assertEquals(PromptReload.Idle, reloader.state.value)
+        assertEquals(1, page.reloadPageCalls)
+    }
+
+    @Test
+    fun `a save after an unfinished reload shows Pending again and reloads again`() = runTest {
+        bridge.onPageStarted()
         val reloader = reloader()
         reloader.request()
         settle()
         assertEquals(PromptReload.NextLoad, reloader.state.value)
+        ready()
+        runCurrent()
+        reloader.request()
+        assertEquals(PromptReload.Pending, reloader.state.value)
+        settle()
+        assertEquals(1, page.reloadPageCalls)
     }
 }
