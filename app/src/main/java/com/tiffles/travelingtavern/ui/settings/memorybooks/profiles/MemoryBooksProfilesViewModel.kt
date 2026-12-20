@@ -103,7 +103,7 @@ class MemoryBooksProfilesViewModel @Inject constructor(
         local.update { it.copy(loading = true, failed = false) }
         viewModelScope.launch {
             val read = repository.setup()
-            promptNames.value = repository.prompts().getOrNull()?.associate { it.key to it.name }.orEmpty()
+            promptNames.value = repository.prompts().getOrNull()?.prompts?.associate { it.key to it.name }.orEmpty()
             local.update { it.copy(loading = false, failed = read.isFailure) }
         }
     }

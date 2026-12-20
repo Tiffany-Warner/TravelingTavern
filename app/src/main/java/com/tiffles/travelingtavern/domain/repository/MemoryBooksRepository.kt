@@ -18,7 +18,10 @@ enum class MemoryBooksFailure {
     Failed,
 
     /** That chat isn't the one the page has open, so its Memory Book can't be read. */
-    NotOpen
+    NotOpen,
+
+    /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
+    Unreadable
 }
 
 /** Carries a [MemoryBooksFailure] inside a [Result]. */

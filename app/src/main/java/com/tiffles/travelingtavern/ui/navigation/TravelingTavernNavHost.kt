@@ -68,6 +68,8 @@ import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.MemoryBooksProfilesScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.MemoryPromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
@@ -392,6 +394,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
         MemoryBooksSettingsScreen(
             onBack = { navController.popIfTop(entry) },
             onOpenProfiles = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROFILES) },
+            onOpenPrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROMPTS) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
@@ -412,6 +415,33 @@ private fun NavGraphBuilder.fullScreenDestinations(
     ) { entry ->
         ProfileEditorScreen(
             onBack = { navController.popIfTop(entry) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_PROMPTS) { entry ->
+        MemoryPromptsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { key, isNew -> navController.navigate(Routes.FullScreen.MemoryPrompt.create(key, isNew)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.MemoryPrompt.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MemoryPrompt.ARG_NEW) { type = NavType.BoolType },
+            navArgument(Routes.FullScreen.MemoryPrompt.ARG_KEY) { type = NavType.StringType }
+        )
+    ) { entry ->
+        PromptEditorScreen(
+            onBack = { navController.popIfTop(entry) },
+            // The copy's editor takes this one's place, so Back returns to the list.
+            onOpenCopy = { key ->
+                if (navController.currentBackStackEntry == entry) {
+                    navController.navigate(Routes.FullScreen.MemoryPrompt.create(key, isNew = true)) {
+                        popUpTo(entry.destination.id) { inclusive = true }
+                    }
+                }
+            },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }

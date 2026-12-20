@@ -18,3 +18,21 @@ data class MemoryPrompt(
     /** In Memory Books' prompt file, with text the app can show and change. */
     val inFile: Boolean get() = text != null
 }
+
+/** Memory Books' summary prompts, read fresh. [writable]: the app may change them (a Memory Books version it was checked with). */
+data class MemoryPromptList(val prompts: List<MemoryPrompt>, val writable: Boolean)
+
+/** A prompt made by a copy: its [key], with every prompt read again in [list]. */
+data class CopiedPrompt(val key: String, val list: MemoryPromptList)
+
+/** What Memory Books needs from a summary prompt's text. */
+object MemoryPromptRules {
+    /** The JSON fields Memory Books reads from a memory's reply. */
+    val REPLY_FIELDS = listOf("title", "content", "keywords")
+
+    /** False when [text] doesn't mention every field of the reply format (any case), so memories may fail. */
+    fun mentionsReplyFormat(text: String): Boolean = REPLY_FIELDS.all { text.contains(it, ignoreCase = true) }
+
+    /** The first line with more than spaces, trimmed; empty for none. */
+    fun firstLine(text: String): String = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+}

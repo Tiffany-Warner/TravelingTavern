@@ -145,7 +145,7 @@ class ProfileEditorViewModel @Inject constructor(
                 return@launch
             }
             profilesAtOpen = setup.profiles
-            val prompts = repository.prompts().getOrNull()
+            val prompts = repository.prompts().getOrNull()?.prompts
             val source = setup.profiles.firstOrNull { it.index == index && it.key == key }
             _uiState.value = source?.let { editingState(mode, it, setup, prompts) } ?: ProfileEditorUiState.Gone
         }

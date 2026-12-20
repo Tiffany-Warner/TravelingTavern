@@ -58,6 +58,21 @@ object Routes {
                 "settings/memory-books/profile/$mode/$index/${Uri.encode(key)}"
         }
 
+        /** Memory Books' summary prompts, from its settings screen. */
+        const val MEMORY_BOOKS_PROMPTS = "settings/memory-books/prompts"
+
+        /**
+         * The prompt editor for summary prompt [ARG_KEY] (URL-encoded). [ARG_NEW] true: a prompt the
+         * user just made (New prompt, Duplicate, Make a copy), which offers Use in a profile once saved.
+         */
+        object MemoryPrompt {
+            const val ARG_KEY = "key"
+            const val ARG_NEW = "new"
+            const val ROUTE = "settings/memory-books/prompt/{$ARG_NEW}/{$ARG_KEY}"
+
+            fun create(key: String, isNew: Boolean): String = "settings/memory-books/prompt/$isNew/${Uri.encode(key)}"
+        }
+
         /**
          * Review memory, opened over Chat when Memory Books shows its memory preview. Memory Books
          * shows one preview at a time, so no ID travels: the screen reviews the one open now.

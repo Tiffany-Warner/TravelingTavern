@@ -68,14 +68,16 @@ data class MemoryBooksSettingsActions(
     val onOpenPicker: (MemoryBooksPicker) -> Unit = {},
     val onClosePicker: () -> Unit = {},
     val onOpenProfiles: () -> Unit = {},
+    val onOpenPrompts: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
 )
 
-/** Settings → Memory Books: the settings most likely to need changing on a phone, and Profiles. */
+/** Settings → Memory Books: the settings most likely to need changing on a phone, Profiles and Memory prompts. */
 @Composable
 fun MemoryBooksSettingsScreen(
     onBack: () -> Unit,
     onOpenProfiles: () -> Unit,
+    onOpenPrompts: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     viewModel: MemoryBooksSettingsViewModel = hiltViewModel()
 ) {
@@ -89,6 +91,7 @@ fun MemoryBooksSettingsScreen(
             onOpenPicker = viewModel::openPicker,
             onClosePicker = viewModel::closePicker,
             onOpenProfiles = onOpenProfiles,
+            onOpenPrompts = onOpenPrompts,
             onOpenFullSillyTavern = onOpenFullSillyTavern
         )
     )
@@ -158,6 +161,12 @@ private fun Ready(state: MemoryBooksSettingsUiState.Ready, actions: MemoryBooksS
             value = profilesStatus(state.setup),
             onClick = actions.onOpenProfiles,
             enabled = settings.writable
+        )
+        ValueRow(
+            title = stringResource(R.string.mb_settings_prompts),
+            value = state.promptCount?.let { pluralStringResource(R.plurals.mb_settings_prompts_status, it, it) }
+                ?: stringResource(R.string.mb_settings_prompts_status_unknown),
+            onClick = actions.onOpenPrompts
         )
         ValueRow(
             title = stringResource(R.string.mb_settings_more),

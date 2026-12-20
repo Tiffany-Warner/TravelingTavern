@@ -33,11 +33,15 @@ sealed interface MemoryBooksSettingsUiState {
 
     data object LoadFailed : MemoryBooksSettingsUiState
 
-    /** [picker]: the choice sheet open, if any. [saveFailed]: the last change didn't save and was put back. */
+    /**
+     * [picker]: the choice sheet open, if any. [saveFailed]: the last change didn't save and was put
+     * back. [promptCount]: how many memory prompts Memory Books has (null until read).
+     */
     data class Ready(
         val setup: MemoryBooksSetup,
         val picker: MemoryBooksPicker? = null,
-        val saveFailed: Boolean = false
+        val saveFailed: Boolean = false,
+        val promptCount: Int? = null
     ) : MemoryBooksSettingsUiState
 }
 
@@ -57,7 +61,13 @@ class MemoryBooksSettingsViewModel @Inject constructor(
     private val pending = AtomicInteger()
 
     val uiState: StateFlow<MemoryBooksSettingsUiState> =
-        combine(memoryBooks.available, state) { on, current -> if (on) current else MemoryBooksSettingsUiState.Off }
+        combine(memoryBooks.available, state, repository.latestPrompts) { on, current, prompts ->
+            when {
+                !on -> MemoryBooksSettingsUiState.Off
+                current is MemoryBooksSettingsUiState.Ready -> current.copy(promptCount = prompts?.prompts?.size)
+                else -> current
+            }
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, MemoryBooksSettingsUiState.Loading)
 
     init {
@@ -82,6 +92,8 @@ class MemoryBooksSettingsViewModel @Inject constructor(
                 onSuccess = { MemoryBooksSettingsUiState.Ready(it) },
                 onFailure = { MemoryBooksSettingsUiState.LoadFailed }
             )
+            // Only for the Memory prompts row's count: the row opens the list either way.
+            repository.prompts()
         }
     }
 

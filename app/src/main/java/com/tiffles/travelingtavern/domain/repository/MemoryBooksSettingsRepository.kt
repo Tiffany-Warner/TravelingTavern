@@ -3,7 +3,8 @@ package com.tiffles.travelingtavern.domain.repository
 import com.tiffles.travelingtavern.domain.model.memorybooks.CreatedProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,9 @@ interface MemoryBooksSettingsRepository {
     /** The last setup read or saved (null before the first read), so every screen shows the same. */
     val latest: StateFlow<MemoryBooksSetup?>
 
+    /** The prompts last read or written (null before the first read). */
+    val latestPrompts: StateFlow<MemoryPromptList?>
+
     suspend fun setup(): Result<MemoryBooksSetup>
 
     /** Saves one phone setting. */
@@ -38,6 +42,22 @@ interface MemoryBooksSettingsRepository {
     /** Deletes [profile] by Memory Books' rules (never the built-in or the last profile). */
     suspend fun deleteProfile(profile: ProfileRef): Result<MemoryBooksSetup>
 
-    /** Memory Books' summary prompts, read fresh from its prompt file. */
-    suspend fun prompts(): Result<List<MemoryPrompt>>
+    /**
+     * Memory Books' summary prompts, read fresh from its prompt file. [MemoryBooksFailure.Unreadable]
+     * when the file can't be read or isn't Memory Books' shape.
+     */
+    suspend fun prompts(): Result<MemoryPromptList>
+
+    /**
+     * Saves prompt [key]'s [name] and [text] (neither empty), on the prompt file read fresh just
+     * before; every other prompt and field stays as read. [MemoryBooksFailure.Gone] when the prompt
+     * has no entry any more; [MemoryBooksFailure.Unreadable] when the file can't be read (nothing written).
+     */
+    suspend fun savePrompt(key: String, name: String, text: String): Result<MemoryPromptList>
+
+    /** A new prompt with prompt [key]'s text, named [name] (Memory Books' "(Copy)" name when empty). */
+    suspend fun copyPrompt(key: String, name: String = ""): Result<CopiedPrompt>
+
+    /** Removes prompt [key]'s entry: a custom prompt goes; a built-in gets its original text back. */
+    suspend fun deletePrompt(key: String): Result<MemoryPromptList>
 }

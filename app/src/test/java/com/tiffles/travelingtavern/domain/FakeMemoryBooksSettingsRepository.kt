@@ -7,7 +7,9 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettings
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
+import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetup()) : MemoryBooksSettingsRepository {
     override val latest = MutableStateFlow<MemoryBooksSetup?>(null)
+    override val latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
     val changes = mutableListOf<MemoryBooksSettingChange>()
     val saved = mutableListOf<Triple<ProfileRef, ProfileFields, Boolean>>()
     val created = mutableListOf<Triple<ProfileRef, ProfileFields, Boolean>>()
@@ -38,7 +41,18 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
 
     /** While set, writes wait for it: a test can see what shows before SillyTavern answers. */
     var writeGate: CompletableDeferred<Unit>? = null
-    var promptList: Result<List<MemoryPrompt>> = Result.success(listOf(MemoryPrompt("summary", "Summary"), MemoryPrompt("minimal", "Minimal")))
+    /** The prompt file as the fake keeps it; [promptsWritable]: the version allows writes. */
+    var prompts: MutableList<MemoryPrompt> = mutableListOf(
+        MemoryPrompt("summary", "Summary", "Summary text with title, content and keywords", builtin = true, usedBy = listOf("Current SillyTavern Settings")),
+        MemoryPrompt("minimal", "Minimal", "Minimal text with title, content and keywords", builtin = true)
+    )
+    var promptsWritable = true
+
+    /** When set, prompt reads fail with this. */
+    var failPromptReads: MemoryBooksFailure? = null
+    val savedPrompts = mutableListOf<Triple<String, String, String>>()
+    val copiedPrompts = mutableListOf<Pair<String, String>>()
+    val deletedPrompts = mutableListOf<String>()
 
     override suspend fun setup(): Result<MemoryBooksSetup> =
         if (failReads) Result.failure(MemoryBooksException(MemoryBooksFailure.Failed)) else ok(current)
@@ -87,7 +101,55 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
         }
     }
 
-    override suspend fun prompts(): Result<List<MemoryPrompt>> = promptList
+    override suspend fun prompts(): Result<MemoryPromptList> =
+        failPromptReads?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(promptList())
+
+    override suspend fun savePrompt(key: String, name: String, text: String): Result<MemoryPromptList> {
+        savedPrompts += Triple(key, name, text)
+        return promptWrite {
+            val i = prompts.indexOfFirst { it.key == key && it.inFile }
+            if (i < 0) return@promptWrite MemoryBooksFailure.Gone
+            prompts[i] = prompts[i].copy(name = name.trim(), text = text.trim())
+            null
+        }.map { promptList() }
+    }
+
+    /** As the page: the copy's key is its name in lower case with '-' for anything else, -2 … while taken. */
+    override suspend fun copyPrompt(key: String, name: String): Result<CopiedPrompt> {
+        copiedPrompts += key to name
+        var newKey = ""
+        return promptWrite {
+            val source = prompts.firstOrNull { it.key == key && it.inFile } ?: return@promptWrite MemoryBooksFailure.Gone
+            val newName = name.ifBlank { source.name + " (Copy)" }
+            val base = newName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            newKey = base
+            var n = 2
+            while (prompts.any { it.key == newKey }) newKey = "$base-${n++}"
+            prompts.add(0, MemoryPrompt(newKey, newName, source.text))
+            null
+        }.map { CopiedPrompt(newKey, promptList()) }
+    }
+
+    override suspend fun deletePrompt(key: String): Result<MemoryPromptList> {
+        deletedPrompts += key
+        return promptWrite {
+            val i = prompts.indexOfFirst { it.key == key && it.inFile }
+            if (i < 0) return@promptWrite MemoryBooksFailure.Gone
+            if (prompts[i].builtin) prompts[i] = prompts[i].copy(text = null) else prompts.removeAt(i)
+            null
+        }.map { promptList() }
+    }
+
+    private fun promptList() = MemoryPromptList(prompts.toList(), promptsWritable).also { latestPrompts.value = it }
+
+    private suspend fun promptWrite(change: () -> MemoryBooksFailure?): Result<Unit> {
+        writeGate?.await()
+        failNext?.let {
+            failNext = null
+            return Result.failure(MemoryBooksException(it))
+        }
+        return change()?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
 
     private suspend fun write(change: (MemoryBooksSetup) -> MemoryBooksSetup): Result<MemoryBooksSetup> {
         writeGate?.await()

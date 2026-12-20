@@ -33,6 +33,7 @@ class MemoryBooksSettingsContentTest {
     private val pickers = mutableListOf<MemoryBooksPicker>()
     private var retries = 0
     private var fullSillyTavern = 0
+    private var promptTaps = 0
 
     private fun text(id: Int) = context.getString(id)
 
@@ -44,6 +45,7 @@ class MemoryBooksSettingsContentTest {
                     onRetry = { retries++ },
                     onSet = { changes += it },
                     onOpenPicker = { pickers += it },
+                    onOpenPrompts = { promptTaps++ },
                     onOpenFullSillyTavern = { fullSillyTavern++ }
                 )
             )
@@ -144,5 +146,14 @@ class MemoryBooksSettingsContentTest {
         composeRule.onNodeWithText(text(R.string.mb_settings_off)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_open_full)).performClick()
         assertEquals(1, fullSillyTavern)
+    }
+
+    @Test
+    fun memoryPromptsRowShowsTheCount_andOpensThePrompts() {
+        show(MemoryBooksSettingsUiState.Ready(previewSetup(), promptCount = 11))
+        composeRule.onNodeWithText(context.resources.getQuantityString(R.plurals.mb_settings_prompts_status, 11, 11))
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_settings_prompts)).performClick()
+        assertEquals(1, promptTaps)
     }
 }

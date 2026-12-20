@@ -1,0 +1,149 @@
+package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MemoryPromptsContentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+
+    private val list = previewPrompts()
+    private val archivist = list.prompts[0]
+    private val opened = mutableListOf<MemoryPrompt>()
+    private val picked = mutableListOf<Pair<MemoryPrompt, PromptAction>>()
+    private var newTaps = 0
+    private var confirmed = 0
+    private var retries = 0
+    private var fullTaps = 0
+
+    private fun show(state: PromptsUiState) = composeRule.setContent {
+        TravelingTavernTheme {
+            MemoryPromptsContent(
+                uiState = state,
+                actions = PromptsActions(
+                    onRetry = { retries++ },
+                    onOpen = { opened += it },
+                    onAction = { prompt, action -> picked += prompt to action },
+                    onNew = { newTaps++ },
+                    onConfirm = { confirmed++ },
+                    onOpenFullSillyTavern = { fullTaps++ }
+                )
+            )
+        }
+    }
+
+    private fun ready() = PromptsUiState.Ready(list, previewSetup().profiles)
+
+    @Test
+    fun eachRowShowsItsFirstLineAndUsers_aBuiltinWithoutTextSaysSo() {
+        show(ready())
+        composeRule.onNodeWithText("Archivist").assertIsDisplayed()
+        composeRule.onNodeWithText("You are a careful archivist.").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_used_by_one, "Main")).assertIsDisplayed()
+        composeRule.onNodeWithText(context.resources.getQuantityString(R.plurals.mb_prompts_used_by_many, 2, 2)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_builtin_unchanged)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTapOpensThePrompt_aBuiltinWithoutTextDoesNotOpen() {
+        show(ready())
+        composeRule.onNodeWithText("Archivist").performClick()
+        composeRule.onNodeWithText("Minimal").performClick()
+        assertEquals(listOf(archivist), opened)
+    }
+
+    @Test
+    fun theMenuOffersDuplicateUseAndDelete() {
+        show(ready())
+        composeRule.onNodeWithContentDescription(text(R.string.mb_prompts_more, "Archivist")).performClick()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_use_in_profile)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_duplicate)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_delete)).performClick()
+        assertEquals(listOf(archivist to PromptAction.Delete), picked)
+    }
+
+    @Test
+    fun anEditedBuiltinOffersResetToOriginal() {
+        show(ready())
+        composeRule.onNodeWithContentDescription(text(R.string.mb_prompts_more, "Summary")).performClick()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_reset)).performClick()
+        assertEquals(listOf(list.prompts[1] to PromptAction.Reset), picked)
+    }
+
+    @Test
+    fun newPromptIsTheOneFilledButton() {
+        show(ready())
+        composeRule.onNodeWithText(text(R.string.mb_prompts_new)).performClick()
+        assertEquals(1, newTaps)
+    }
+
+    @Test
+    fun anUncheckedVersionSaysSo_withoutNewPrompt() {
+        show(PromptsUiState.Ready(previewPrompts(writable = false)))
+        composeRule.onNodeWithText(text(R.string.mb_prompts_unchecked)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_new)).assertDoesNotExist()
+    }
+
+    @Test
+    fun deletingAUsedPromptNamesTheProfileThatFallsBack() {
+        show(ready().copy(confirm = PromptConfirm.Delete(archivist)))
+        composeRule.onNodeWithText(text(R.string.mb_prompts_delete_used_one, "Main")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_delete_confirm)).performClick()
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun deletingAnUnusedPromptSaysNoProfileUsesIt() {
+        show(ready().copy(confirm = PromptConfirm.Delete(archivist.copy(usedBy = emptyList()))))
+        composeRule.onNodeWithText(text(R.string.mb_prompts_delete_unused)).assertIsDisplayed()
+    }
+
+    @Test
+    fun resetAsksWithAPlainConfirm() {
+        show(ready().copy(confirm = PromptConfirm.Reset(list.prompts[1])))
+        composeRule.onNodeWithText(text(R.string.mb_prompts_reset_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_reset_confirm)).performClick()
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun whileWorkingTheMenusAreOff() {
+        show(ready().copy(working = true))
+        composeRule.onNodeWithContentDescription(text(R.string.mb_prompts_more, "Archivist")).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_new)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun unreadableOffersFullSillyTavern() {
+        show(PromptsUiState.Unreadable)
+        composeRule.onNodeWithText(text(R.string.mb_prompts_unreadable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_settings_open_full)).performClick()
+        assertEquals(1, fullTaps)
+    }
+
+    @Test
+    fun loadFailedOffersRetry() {
+        show(PromptsUiState.LoadFailed)
+        composeRule.onNodeWithText(text(R.string.mb_settings_retry)).performClick()
+        assertEquals(1, retries)
+    }
+}

@@ -1,0 +1,219 @@
+package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor
+
+import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptAction
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptConfirm
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PromptEditorViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val good = "Write it. Return JSON with title, content and keywords."
+    private val repository = FakeMemoryBooksSettingsRepository().apply {
+        prompts.add(0, MemoryPrompt("mine", "Mine", good, usedBy = listOf("Main")))
+        prompts.add(MemoryPrompt("sumup", "Sum Up", builtin = true))
+    }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel(key: String = "mine", isNew: Boolean = false) = PromptEditorViewModel(
+        SavedStateHandle(mapOf(Routes.FullScreen.MemoryPrompt.ARG_KEY to key, Routes.FullScreen.MemoryPrompt.ARG_NEW to isNew)),
+        repository
+    )
+
+    private fun PromptEditorViewModel.editing() = uiState.value as PromptEditorUiState.Editing
+
+    @Test
+    fun `opens with the prompt's name and text, Save waits for a change`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals("Mine" to good, vm.editing().name to vm.editing().text)
+        assertFalse(vm.editing().canSave)
+        vm.updateText("$good More.")
+        assertTrue(vm.editing().hasChanges)
+        assertTrue(vm.editing().canSave)
+    }
+
+    @Test
+    fun `an empty name or text can't be saved`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.updateName("  ")
+        assertFalse(vm.editing().canSave)
+        vm.updateName("Mine 2")
+        vm.updateText(" \n ")
+        assertFalse(vm.editing().canSave)
+    }
+
+    @Test
+    fun `a built-in without text, a missing key and an unreadable file`() = runTest(dispatcher) {
+        val builtin = viewModel("sumup")
+        val missing = viewModel("nope")
+        advanceUntilIdle()
+        assertEquals(PromptEditorUiState.Gone, builtin.uiState.value)
+        assertEquals(PromptEditorUiState.Gone, missing.uiState.value)
+
+        repository.failPromptReads = MemoryBooksFailure.Unreadable
+        val unreadable = viewModel()
+        advanceUntilIdle()
+        assertEquals(PromptEditorUiState.Unreadable, unreadable.uiState.value)
+    }
+
+    @Test
+    fun `Save writes the name and text and shows Saved until the next change`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.updateName("Archivist")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf(Triple("mine", "Archivist", good)), repository.savedPrompts)
+        assertTrue(vm.editing().saved)
+        assertFalse(vm.editing().hasChanges)
+        assertFalse(vm.editing().useSheet)
+        vm.updateText("x$good")
+        assertFalse(vm.editing().saved)
+    }
+
+    @Test
+    fun `the JSON warning shows only when title, content or keywords is missing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.updateText("Write a short memory with a title and content.")
+        vm.save()
+        assertTrue(vm.editing().confirmJson)
+        assertTrue(repository.savedPrompts.isEmpty())
+        vm.cancelJson()
+        assertFalse(vm.editing().confirmJson)
+
+        vm.save()
+        vm.saveNow()
+        advanceUntilIdle()
+        assertEquals(1, repository.savedPrompts.size)
+        assertFalse(vm.editing().confirmJson)
+
+        vm.updateText(good + " Again.")
+        vm.save()
+        assertFalse(vm.editing().confirmJson)
+        advanceUntilIdle()
+        assertEquals(2, repository.savedPrompts.size)
+    }
+
+    @Test
+    fun `a new prompt offers Use in a profile once, after its first save`() = runTest(dispatcher) {
+        val vm = viewModel(isNew = true)
+        advanceUntilIdle()
+        vm.updateName("Archivist")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.editing().useSheet)
+        vm.closeUseSheet()
+        vm.updateName("Archivist 2")
+        vm.save()
+        advanceUntilIdle()
+        assertFalse(vm.editing().useSheet)
+    }
+
+    @Test
+    fun `Use in a profile saves the profile's prompt and updates who uses it`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        val main = vm.editing().profiles.first { it.name == "Main" }
+        vm.useIn(main)
+        advanceUntilIdle()
+        assertEquals(listOf(Triple(main.ref, ProfileFields(prompt = "mine"), false)), repository.saved)
+    }
+
+    @Test
+    fun `Back with changes asks, Discard leaves, without changes it leaves at once`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        val done = backgroundScope.async { vm.events.first() }
+        vm.updateText("changed")
+        vm.back()
+        assertTrue(vm.editing().showDiscard)
+        vm.keepEditing()
+        assertFalse(vm.editing().showDiscard)
+        vm.discard()
+        assertEquals(PromptEditorEvent.Done, done.await())
+    }
+
+    @Test
+    fun `Delete asks first and closes the editor, a built-in gets Reset`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onAction(PromptAction.Delete)
+        assertTrue(vm.editing().confirm is PromptConfirm.Delete)
+        val done = backgroundScope.async { vm.events.first() }
+        vm.confirm()
+        advanceUntilIdle()
+        assertEquals(listOf("mine"), repository.deletedPrompts)
+        assertEquals(PromptEditorEvent.Done, done.await())
+
+        val summary = viewModel("summary")
+        advanceUntilIdle()
+        assertEquals(listOf(PromptAction.Duplicate, PromptAction.UseInProfile, PromptAction.Reset), summary.editing().actions)
+    }
+
+    @Test
+    fun `Make a copy takes unsaved changes into the copy and opens it, the built-in stays`() = runTest(dispatcher) {
+        val vm = viewModel("summary")
+        advanceUntilIdle()
+        val original = vm.editing().text
+        vm.updateText("My version with title, content and keywords")
+        val opened = backgroundScope.async { vm.events.first() }
+        vm.makeCopy()
+        advanceUntilIdle()
+        assertEquals(PromptEditorEvent.OpenCopy("summary-copy"), opened.await())
+        assertEquals(listOf("summary" to ""), repository.copiedPrompts)
+        assertEquals(listOf(Triple("summary-copy", "Summary (Copy)", "My version with title, content and keywords")), repository.savedPrompts)
+        assertEquals(original, repository.prompts.first { it.key == "summary" }.text)
+    }
+
+    @Test
+    fun `a save the page refuses as gone says so and keeps the typing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.updateText("$good More.")
+        val event = backgroundScope.async { vm.events.first() }
+        repository.failNext = MemoryBooksFailure.Gone
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(PromptEditorEvent.Gone, event.await())
+        assertEquals("$good More.", vm.editing().text)
+        assertFalse(vm.editing().working)
+    }
+
+    @Test
+    fun `a version the app wasn't checked with can't save`() = runTest(dispatcher) {
+        repository.promptsWritable = false
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.updateText("$good More.")
+        assertFalse(vm.editing().canSave)
+        assertEquals(listOf(PromptAction.UseInProfile), vm.editing().actions)
+    }
+}

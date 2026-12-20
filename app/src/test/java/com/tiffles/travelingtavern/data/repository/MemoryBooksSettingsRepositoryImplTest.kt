@@ -123,4 +123,55 @@ class MemoryBooksSettingsRepositoryImplTest {
         }
         assertTrue(repository.prompts().isFailure)
     }
+
+    private fun answerPrompts(id: String, body: String) {
+        bridge.onRawMessage("""{"v":1,"type":"memoryPrompts","requestId":"$id",$body}""")
+    }
+
+    @Test
+    fun `prompts come with their text, users and whether the version allows writes`() = runTest {
+        coEvery { client.requestMemoryPrompts(any()) } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":false,"prompts":[{"key":"mine","name":"Mine","text":"t","usedBy":["Main"]}]""")
+            true
+        }
+        val list = repository.prompts().getOrThrow()
+        assertEquals(false, list.writable)
+        assertEquals(listOf("Main"), list.prompts.single().usedBy)
+    }
+
+    @Test
+    fun `a prompt answer's error becomes Unreadable, Gone or Failed`() = runTest {
+        for ((error, failure) in listOf("unreadable" to MemoryBooksFailure.Unreadable, "gone" to MemoryBooksFailure.Gone, "unchecked" to MemoryBooksFailure.Failed)) {
+            coEvery { client.saveMemoryPrompt(any(), "mine", "N", "T") } answers {
+                answerPrompts(firstArg(), """"ok":false,"error":"$error"""")
+                true
+            }
+            assertEquals(failure, failureOf(repository.savePrompt("mine", "N", "T")))
+        }
+    }
+
+    @Test
+    fun `a copy answers the new key, and one without a key fails`() = runTest {
+        coEvery { client.copyMemoryPrompt(any(), "mine", "") } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"written":true,"created":"mine-copy","prompts":[]""")
+            true
+        }
+        assertEquals("mine-copy", repository.copyPrompt("mine").getOrThrow().key)
+        coEvery { client.copyMemoryPrompt(any(), "mine", "") } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"written":true,"prompts":[]""")
+            true
+        }
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.copyPrompt("mine")))
+    }
+
+    @Test
+    fun `a prompt write waits longer than a read for its answer`() = runTest {
+        coEvery { client.deleteMemoryPrompt(any(), "mine") } returns true
+        val result = async { repository.deletePrompt("mine") }
+        advanceTimeBy(19.seconds)
+        runCurrent()
+        assertFalse(result.isCompleted)
+        advanceTimeBy(2.seconds)
+        assertEquals(MemoryBooksFailure.Failed, failureOf(result.await()))
+    }
 }
