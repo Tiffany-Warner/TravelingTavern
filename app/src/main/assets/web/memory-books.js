@@ -266,6 +266,7 @@
             }
             const chat = kit.openChat();
             const jobs = jobsRows && chat ? readJobs(jobsRows) : [];
+            settleScene(jobs).catch(function (e) { kit.postError('Scene clear failed: ' + e, 'clearScene'); });
             const shownChat = jobs.length ? chat : null;
             const key = JSON.stringify({
                 chat: shownChat,
@@ -535,7 +536,7 @@
                 const before = scene ? sceneRange() : null;
                 const chatId = scene ? currentChatId() : null;
                 Promise.resolve(command.callback({}, scene ? start + '-' + end : '')).then(function () {
-                    if (scene) return clearOwnScene(start, end, before, chatId);
+                    if (scene) return sceneMade(start, end, before, chatId);
                 }).catch(function (e) {
                     kit.postError('makeMemory failed: ' + e, 'makeMemory');
                 });
@@ -559,27 +560,60 @@
             return ctx && typeof ctx[S.context.getCurrentChatId] === 'function' ? ctx[S.context.getCurrentChatId]() : null;
         }
 
+        /** The scene range Choose messages set, kept until the chat's jobs end: `{ start, end, chatId }`. */
+        let pendingScene = null;
+
+        /** Job states (as `readJob` names them) of a memory that isn't over yet. */
+        const ACTIVE_JOB_STATES = ['making', 'waiting', 'review'];
+
         /**
-         * After a memory made with `/scenememory start-end` (Choose messages): once the chat's jobs
-         * have ended (saved, discarded, stopped or failed; a job keeps its own copy of the range),
-         * clears the range with Memory Books' own marker buttons, as its "Clear scene after memory"
-         * would. Only a range the app set: the same chat, the range still [start]-[end], and not
-         * already that range before the command ([before]). A message that isn't shown is left.
+         * After a memory made with `/scenememory start-end` (Choose messages). Memory Books keeps the
+         * range, and its automatic memories refuse to run while it overlaps. With nothing queued or
+         * running the memory is over (made directly, or refused), so it is cleared now; else it is
+         * cleared once the Jobs drawer shows no making, waiting or review job (a job keeps its own copy
+         * of the range). Never a range that was already set before the command ([before]).
          */
-        async function clearOwnScene(start, end, before, chatId) {
+        async function sceneMade(start, end, before, chatId) {
             if (before && before.start === start && before.end === end) return;
-            const G = MB.scene;
-            const deadline = Date.now() + G.jobsWaitMs;
-            while (await isProcessing()) {
-                if (Date.now() > deadline || currentChatId() !== chatId) return;
-                await new Promise(function (resolve) { setTimeout(resolve, G.pollMs); });
+            const scene = { start: start, end: end, chatId: chatId };
+            if (await isProcessing()) {
+                pendingScene = scene;
+            } else {
+                clearOwnScene(scene);
             }
+        }
+
+        /**
+         * On each drawer change, from the jobs watcher: clears the pending range once no job of the
+         * chat is making, waiting or in review. Memory Books redraws the drawer a moment after it
+         * queues a job, so its own `isMemoryProcessing()` confirms first.
+         */
+        async function settleScene(jobs) {
+            const scene = pendingScene;
+            if (!scene) return;
+            if (currentChatId() !== scene.chatId) {
+                pendingScene = null;
+                return;
+            }
+            const active = jobs.some(function (job) { return ACTIVE_JOB_STATES.indexOf(job.state) >= 0; });
+            if (active || await isProcessing() || pendingScene !== scene) return;
+            pendingScene = null;
+            clearOwnScene(scene);
+        }
+
+        /**
+         * Clears [scene] with Memory Books' own marker buttons, as its "Clear scene after memory"
+         * would: only in the same chat and while the range is still the one the app set. A message
+         * that isn't shown is left.
+         */
+        function clearOwnScene(scene) {
+            const G = MB.scene;
             const now = sceneRange();
-            if (currentChatId() !== chatId || now.start !== start || now.end !== end) return;
-            const startButton = markerButton(start, G.startButton);
-            const endButton = markerButton(end, G.endButton);
+            if (currentChatId() !== scene.chatId || now.start !== scene.start || now.end !== scene.end) return;
+            const startButton = markerButton(scene.start, G.startButton);
+            const endButton = markerButton(scene.end, G.endButton);
             if (!startButton || !endButton) {
-                kit.postError('Scene ' + start + '-' + end + ' not cleared: its messages are not shown', 'clearScene');
+                kit.postError('Scene ' + scene.start + '-' + scene.end + ' not cleared: its messages are not shown', 'clearScene');
                 return;
             }
             startButton.click();
