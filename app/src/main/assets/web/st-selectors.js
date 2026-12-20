@@ -485,6 +485,43 @@
                 save: '.popup-controls [data-result="1"]',
                 cancel: '.popup-controls [data-result="0"]',
             }),
+            /**
+             * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory
+             * Books makes memories directly, with no jobs). The drawer lists only the open chat's
+             * jobs and redraws its rows every second. Each row: a tone class, the title (`strong`),
+             * a status label, detail, meta lines (lorebook, range, elapsed "42s" / "1m 5s") and an
+             * error line; buttons carry `data-action` and `data-job-id`. Labels are translated with
+             * SillyTavern's `translate(fallback, key)`, so the page compares with the same call. Tones: running (queued and every active state), awaiting
+             * (needs review / awaiting approval), failed (failed, blocked, canceled), completed.
+             * Retry for a failed memory job: Retry All (`retryAll`); other kinds: `retry`. A running
+             * job stopped with Cancel shows as failed, its error ending in `cancelReason` (the abort
+             * reason, not translated).
+             * `versions`: as `previewVersions`. Checked with Memory Books 9.4.0 (unchanged through 9.6.1).
+             */
+            jobs: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                rows: '#stmb-jobs-rows',
+                row: '.stmb-jobs-row',
+                title: 'strong',
+                status: '.stmb-jobs-row-status',
+                meta: '.stmb-jobs-row-meta',
+                error: '.stmb-jobs-row-error',
+                jobId: '[data-job-id]',
+                toneRunning: 'stmb-jobs-tone-running',
+                toneAwaiting: 'stmb-jobs-tone-awaiting',
+                toneFailed: 'stmb-jobs-tone-failed',
+                cancel: 'cancel-job',
+                retryAll: 'retry-all',
+                retry: 'retry-job',
+                cancelReason: 'stmb-job-cancel',
+                /** [fallback, key] pairs, as Memory Books passes them. */
+                labels: Object.freeze({
+                    queued: Object.freeze(['Queued', 'STMemoryBooks_Jobs_Queued']),
+                    canceled: Object.freeze(['Canceled', 'STMemoryBooks_Jobs_Canceled']),
+                    memory: Object.freeze(['Memory', 'STMemoryBooks_Jobs_Memory']),
+                    range: Object.freeze(['Messages — Start: {{start}} · End: {{end}}', 'STMemoryBooks_Jobs_MessageRange']),
+                }),
+            }),
         }),
 
         /** power_user (getContext().powerUserSettings) fields for persona lorebooks. */

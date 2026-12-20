@@ -68,4 +68,42 @@ class MemoryBooksMessageParserTest {
         )
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"memoryPreviewClosed"}"""))
     }
+
+    @Test
+    fun `memory jobs with every field, unknown fields ignored`() {
+        val raw = """{"v":1,"type":"memoryJobs","chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"},""" +
+            """"jobs":[{"id":"stmb-job-1","state":"making","kind":"memory","title":"Memory","start":14,"end":15,"elapsed":42,"future":1},""" +
+            """{"id":"stmb-job-2","state":"failed","kind":"other","title":"Arc","error":"No answer"}]}"""
+
+        assertEquals(
+            BridgeMessage.MemoryJobs(
+                chat = MemoryChatDto("Mara.png", "Mara - 1", "Mara"),
+                jobs = listOf(
+                    MemoryJobDto(id = "stmb-job-1", state = "making", kind = "memory", title = "Memory", start = 14, end = 15, elapsed = 42),
+                    MemoryJobDto(id = "stmb-job-2", state = "failed", kind = "other", title = "Arc", error = "No answer")
+                )
+            ),
+            BridgeMessageParser.parse(raw)
+        )
+    }
+
+    @Test
+    fun `memory jobs without a chat or jobs take their defaults, an unknown state still parses`() {
+        assertEquals(BridgeMessage.MemoryJobs(), BridgeMessageParser.parse("""{"v":1,"type":"memoryJobs"}"""))
+        val raw = """{"v":1,"type":"memoryJobs","chat":null,"jobs":[{"id":"j","state":"someday"}]}"""
+        assertEquals(BridgeMessage.MemoryJobs(chat = null, jobs = listOf(MemoryJobDto(id = "j", state = "someday"))), BridgeMessageParser.parse(raw))
+    }
+
+    @Test
+    fun `a memory job without an id is malformed`() {
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"memoryJobs","jobs":[{"state":"making"}]}"""))
+    }
+
+    @Test
+    fun `a memory job result`() {
+        assertEquals(
+            BridgeMessage.MemoryJobResult(requestId = "mbj1", ok = false, error = "gone"),
+            BridgeMessageParser.parse("""{"v":1,"type":"memoryJobResult","requestId":"mbj1","ok":false,"error":"gone"}""")
+        )
+    }
 }

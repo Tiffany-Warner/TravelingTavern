@@ -326,6 +326,17 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /**
+     * Memory Books' jobs for the page's open chat [chat] (null when there are none), as its Jobs
+     * drawer lists them. Sent again whenever the list changes in anything but the elapsed times.
+     */
+    @Serializable
+    data class MemoryJobs(val chat: MemoryChatDto? = null, val jobs: List<MemoryJobDto> = emptyList()) : BridgeMessage
+
+    /** The answer to `cancelMemoryJob` / `retryMemoryJob`, tagged [requestId]. [error] is `gone` or `failed`. */
+    @Serializable
+    data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
 }
@@ -333,6 +344,23 @@ sealed interface BridgeMessage {
 /** A memory preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
 @Serializable
 data class MemoryChatDto(val characterId: String, val chatFile: String, val name: String = "")
+
+/**
+ * One Memory Books job. [state]: `making`, `waiting`, `review` or `failed` (anything else is
+ * ignored). [kind]: `memory`, or `other` (a summary or side prompt, named by [title]). Messages
+ * [start]–[end] when the drawer shows them; [elapsed] seconds since it started.
+ */
+@Serializable
+data class MemoryJobDto(
+    val id: String,
+    val state: String,
+    val kind: String = "",
+    val title: String = "",
+    val start: Int? = null,
+    val end: Int? = null,
+    val elapsed: Long? = null,
+    val error: String? = null
+)
 
 /** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */
 @Serializable

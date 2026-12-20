@@ -1,12 +1,13 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import kotlinx.coroutines.flow.StateFlow
 
 /** Why answering a memory preview failed. */
 enum class MemoryBooksFailure {
-    /** The preview isn't open in the page any more (answered there, closed by Memory Books, or reloaded). */
+    /** The preview isn't open in the page any more (answered there, closed by Memory Books, or reloaded), or the job has no such button any more. */
     Gone,
 
     /** Not sent (the session lease refused it), SillyTavern reported an error, or no answer in time. */
@@ -39,4 +40,23 @@ interface MemoryBooksRepository {
 
     /** Hands [answer] to Memory Books for preview [id]. Success means its button was pressed. */
     suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit>
+
+    /**
+     * Memory Books' jobs for the chat the page has open, in its drawer's order; empty when there are
+     * none, before the page reports them, after a reload, or while parked. Memory Books lists only
+     * the open chat's jobs, so another chat's jobs show again once that chat is open.
+     */
+    val jobs: StateFlow<List<MemoryJob>>
+
+    /** Jobs whose "making a memory" notice the user closed (this app session). */
+    val dismissedJobNotices: StateFlow<Set<String>>
+
+    /** Closes the notice for job [id]. */
+    fun dismissJobNotice(id: String)
+
+    /** Presses Memory Books' Cancel for job [id]: it stops, and nothing is saved. */
+    suspend fun cancelJob(id: String): Result<Unit>
+
+    /** Presses Memory Books' Retry for failed job [id]: it makes the memory again. Only from a user tap. */
+    suspend fun retryJob(id: String): Result<Unit>
 }

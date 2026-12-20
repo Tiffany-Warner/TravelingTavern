@@ -1,12 +1,16 @@
 // TravelingTavern bridge part for the Memory Books extension. Injected by the app just before
 // bridge.js, which calls the factory below once with its kit (post, postError, context, openChat,
-// memoryBooksOn, memoryBooksVersion) and adds the returned actions to window.__ttBridge. Memory
+// memoryBooksOn, memoryBooksVersion, translate) and adds the returned actions to window.__ttBridge. Memory
 // Books' names come only from window.__ttSelectors.memoryBooks (st-selectors.js).
 //
 // Memory preview: while Memory Books is installed and on, posts `memoryPreview` when its preview
 // pop-up opens (with the chat open then: Memory Books shows a memory's preview only while the chat
 // it was made for is open) and `memoryPreviewClosed` when it closes; `answerMemoryPreview` fills the pop-up's
 // fields and presses its button, so Memory Books still does the saving, numbering and hiding.
+//
+// Memory jobs: Memory Books' Jobs drawer lists the open chat's jobs. Each change other than the
+// elapsed time is posted as `memoryJobs` with that chat; `cancelMemoryJob` and `retryMemoryJob`
+// press the drawer's own buttons.
 (function () {
     'use strict';
     if (window.__ttBridge) return;
@@ -21,9 +25,10 @@
         /** The preview the app was told about: `{ id, dialog, locked }`, or null. */
         let shown = null;
 
-        function onReady() {
+        function onReady(ctx) {
+            startJobs(ctx);
             if (observer) return;
-            Promise.all([kit.memoryBooksOn(), checkedVersion()]).then(function (results) {
+            Promise.all([kit.memoryBooksOn(), checkedVersion(MB.previewVersions)]).then(function (results) {
                 if (!results[0] || !results[1] || observer || !document.body || typeof MutationObserver !== 'function') return;
                 // Pop-ups are appended to the body itself; a closing one fires `close` (see show()).
                 observer = new MutationObserver(check);
@@ -35,12 +40,12 @@
         }
 
         /**
-         * True when the installed Memory Books is a version whose preview was checked. Any other version
-         * keeps its own pop-up in the chat: the app never drives a pop-up it doesn't know.
+         * True when the installed Memory Books is one of [versions] (a version, or a major.minor for its
+         * patches). Any other version keeps its own UI: the app never drives what it doesn't know.
          */
-        async function checkedVersion() {
+        async function checkedVersion(versions) {
             const version = await kit.memoryBooksVersion();
-            return MB.previewVersions.some(function (prefix) { return version === prefix || version.indexOf(prefix + '.') === 0; });
+            return versions.some(function (prefix) { return version === prefix || version.indexOf(prefix + '.') === 0; });
         }
 
         /** Reports the shown preview closing, then a newly open one. One at a time: the next waits for this one to close. */
@@ -159,8 +164,189 @@
             }
         }
 
+        // ---- Memory jobs
+
+        const J = MB.jobs;
+        let jobsRows = null;
+        let jobsObserver = null;
+        let drawerFinder = null;
+        let jobsHooked = false;
+        let jobLabels = null;
+        let lastJobs = null;
+
+        /** Follows the Jobs drawer while Memory Books is on and a checked version; again after each chat change. */
+        function startJobs(ctx) {
+            Promise.all([kit.memoryBooksOn(), checkedVersion(J.versions)]).then(async function (results) {
+                if (!results[0] || !results[1] || typeof MutationObserver !== 'function') return;
+                if (!jobLabels) jobLabels = await loadJobLabels();
+                const events = ctx ? ctx[S.context.eventSource] : null;
+                if (!jobsHooked && events && typeof events.on === 'function') {
+                    jobsHooked = true;
+                    // Memory Books redraws its drawer on the same event; read it once that has run.
+                    events.on(ctx[S.context.eventTypes][S.events.chatChanged], function () { setTimeout(attachJobs, 0); });
+                }
+                attachJobs();
+            }).catch(function (e) {
+                kit.postError('Memory jobs check failed: ' + e);
+            });
+        }
+
+        /** Memory Books' own labels in the page's language, through SillyTavern's `translate`. */
+        async function loadJobLabels() {
+            const t = function (pair) { return kit.translate(pair[0], pair[1]); };
+            const L = J.labels;
+            const found = await Promise.all([t(L.queued), t(L.canceled), t(L.memory), t(L.range)]);
+            return { queued: found[0], canceled: found[1], memory: found[2], range: rangePattern(found[3]) };
+        }
+
+        /** The range line as a pattern: the template with its `{{start}}` and `{{end}}` as numbers. */
+        function rangePattern(template) {
+            const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp('^' + escaped.replace('\\{\\{start\\}\\}', '(\\d+)').replace('\\{\\{end\\}\\}', '(\\d+)') + '$');
+        }
+
+        /**
+         * Watches the drawer's rows. Memory Books makes the drawer during its own start, after
+         * SillyTavern reports ready, so while it is missing the page is watched until it appears.
+         */
+        function attachJobs() {
+            const rows = document.querySelector(J.rows);
+            if (rows !== jobsRows) {
+                if (jobsObserver) jobsObserver.disconnect();
+                jobsObserver = null;
+                jobsRows = rows;
+                if (rows) {
+                    jobsObserver = new MutationObserver(reportJobs);
+                    jobsObserver.observe(rows, { childList: true, subtree: true });
+                }
+            }
+            watchForDrawer(!rows);
+            reportJobs();
+        }
+
+        /** While [missing], waits for the drawer to appear anywhere in the page; stops once it has. */
+        function watchForDrawer(missing) {
+            if (!missing) {
+                if (drawerFinder) drawerFinder.disconnect();
+                drawerFinder = null;
+                return;
+            }
+            if (drawerFinder || !document.body) return;
+            drawerFinder = new MutationObserver(function () {
+                if (document.querySelector(J.rows)) attachJobs();
+            });
+            drawerFinder.observe(document.body, { childList: true, subtree: true });
+        }
+
+        /** Posts `memoryJobs` when the list changed in anything but the elapsed times. */
+        function reportJobs() {
+            if (jobsRows && !jobsRows.isConnected) {
+                attachJobs();
+                return;
+            }
+            const chat = kit.openChat();
+            const jobs = jobsRows && chat ? readJobs(jobsRows) : [];
+            const shownChat = jobs.length ? chat : null;
+            const key = JSON.stringify({
+                chat: shownChat,
+                jobs: jobs.map(function (job) { return Object.assign({}, job, { elapsed: undefined }); }),
+            });
+            if (key === lastJobs) return;
+            lastJobs = key;
+            kit.post('memoryJobs', { chat: shownChat, jobs: jobs });
+        }
+
+        function readJobs(rows) {
+            const jobs = [];
+            rows.querySelectorAll(J.row).forEach(function (row) {
+                const job = readJob(row);
+                if (job) jobs.push(job);
+            });
+            return jobs;
+        }
+
+        /**
+         * One row as `{ id, state, kind, title, start?, end?, elapsed?, error? }`, or null for a
+         * completed or canceled job (also one stopped with Cancel, which Memory Books shows as failed),
+         * or a row without a job id. State: making, waiting, review, failed.
+         */
+        function readJob(row) {
+            const state = jobState(row);
+            const holder = row.matches(J.jobId) ? row : row.querySelector(J.jobId);
+            if (!state || !holder) return null;
+            const title = textOf(row.querySelector(J.title));
+            const job = { id: holder.getAttribute('data-job-id'), state: state, kind: title === jobLabels.memory ? 'memory' : 'other', title: title };
+            row.querySelectorAll(J.meta).forEach(function (meta) {
+                const line = textOf(meta);
+                const range = jobLabels.range.exec(line);
+                const elapsed = /^(?:(\d+)m )?(\d+)s$/.exec(line);
+                if (range) {
+                    job.start = Number(range[1]);
+                    job.end = Number(range[2]);
+                } else if (elapsed) {
+                    job.elapsed = Number(elapsed[1] || 0) * 60 + Number(elapsed[2]);
+                }
+            });
+            const error = textOf(row.querySelector(J.error));
+            if (error) job.error = error;
+            return job;
+        }
+
+        function jobState(row) {
+            const status = textOf(row.querySelector(J.status));
+            if (row.classList.contains(J.toneRunning)) return status === jobLabels.queued ? 'waiting' : 'making';
+            if (row.classList.contains(J.toneAwaiting)) return 'review';
+            if (row.classList.contains(J.toneFailed)) {
+                const canceled = status === jobLabels.canceled || textOf(row.querySelector(J.error)).indexOf(J.cancelReason) >= 0;
+                return canceled ? null : 'failed';
+            }
+            return null;
+        }
+
+        function textOf(element) {
+            return element ? String(element.textContent || '').trim() : '';
+        }
+
+        /**
+         * Presses the drawer's first button among [actions] for job [jobId], as a tap there would.
+         * Answers `memoryJobResult` tagged [requestId]: ok, or `gone` when that job has no such button
+         * any more (it finished, or its chat isn't open).
+         */
+        function pressJobButton(name, requestId, jobId, actions) {
+            const rows = document.querySelector(J.rows);
+            let button = null;
+            actions.some(function (action) {
+                const buttons = rows ? rows.querySelectorAll('[data-action="' + action + '"]') : [];
+                for (let i = 0; i < buttons.length && !button; i++) {
+                    if (buttons[i].getAttribute('data-job-id') === String(jobId)) button = buttons[i];
+                }
+                return !!button;
+            });
+            if (!button) {
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'gone' });
+                return;
+            }
+            try {
+                button.click();
+                kit.post('memoryJobResult', { requestId: requestId, ok: true });
+            } catch (e) {
+                kit.postError(name + ' failed: ' + e, name);
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'failed' });
+            }
+        }
+
+        /** Memory Books' Cancel for job [jobId]: it stops the job and saves nothing. */
+        function cancelMemoryJob(requestId, jobId) {
+            pressJobButton('cancelMemoryJob', requestId, jobId, [J.cancel]);
+        }
+
+        /** Memory Books' Retry for failed job [jobId]: Retry All for a memory job, Retry for other kinds. */
+        function retryMemoryJob(requestId, jobId) {
+            pressJobButton('retryMemoryJob', requestId, jobId, [J.retryAll, J.retry]);
+        }
+
         return {
-            actions: { answerMemoryPreview: answerMemoryPreview },
+            actions: { answerMemoryPreview: answerMemoryPreview, cancelMemoryJob: cancelMemoryJob, retryMemoryJob: retryMemoryJob },
             onReady: onReady,
         };
     });

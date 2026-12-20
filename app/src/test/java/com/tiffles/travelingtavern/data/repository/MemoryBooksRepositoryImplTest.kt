@@ -6,6 +6,8 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
@@ -27,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -190,5 +193,77 @@ class MemoryBooksRepositoryImplTest {
         coEvery { client.answerMemoryPreview(any(), any(), "save", any(), any(), any()) } returns false
         assertEquals(MemoryBooksFailure.Failed, failureOf(repository.answer(id, MemoryPreviewAnswer.Save("T", "C", emptyList()))))
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id + 1, MemoryPreviewAnswer.Discard)))
+    }
+
+    private fun jobs(vararg rows: String) = bridge.onRawMessage(
+        """{"v":1,"type":"memoryJobs","chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"},""" +
+            """"jobs":[${rows.joinToString(",")}]}"""
+    )
+
+    @Test
+    fun `jobs are mapped with their chat, ready-for-review and unknown states are left out`() = runTest {
+        val repository = repository()
+        assertTrue(repository.jobs.value.isEmpty())
+
+        jobs(
+            """{"id":"a","state":"making","kind":"memory","title":"Memory","start":14,"end":15,"elapsed":42}""",
+            """{"id":"b","state":"waiting","kind":"other","title":"Arc"}""",
+            """{"id":"c","state":"failed","kind":"memory","title":"Memory","error":"No answer"}""",
+            """{"id":"d","state":"review","kind":"memory"}""",
+            """{"id":"e","state":"someday","kind":"memory"}"""
+        )
+
+        val list = repository.jobs.value
+        assertEquals(listOf("a", "b", "c"), list.map { it.id })
+        assertEquals(listOf(MemoryJobState.Making, MemoryJobState.Waiting, MemoryJobState.Failed), list.map { it.state })
+        assertEquals(MemoryJobKind.Other, list[1].kind)
+        assertEquals(14, list[0].firstMessage)
+        assertEquals(15, list[0].lastMessage)
+        assertNotNull(list[0].started)
+        assertNull(list[1].started)
+        assertEquals("No answer", list[2].error)
+        assertEquals(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), list[0].chat)
+    }
+
+    @Test
+    fun `jobs are cleared by a page load, and empty while parked`() = runTest {
+        val repository = repository()
+        jobs("""{"id":"a","state":"making"}""")
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+        assertTrue(repository.jobs.value.isEmpty())
+
+        leaseStatus.value = LeaseStatus.Holder(busy = false, connected = true)
+        assertEquals(1, repository.jobs.value.size)
+        bridge.onPageStarted()
+        assertTrue(repository.jobs.value.isEmpty())
+    }
+
+    @Test
+    fun `cancel and retry press the job's button, gone, failed and unknown jobs`() = runTest {
+        val repository = repository()
+        jobs("""{"id":"a","state":"making"}""", """{"id":"b","state":"failed"}""")
+        coEvery { client.cancelMemoryJob(any(), "a") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryJobResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        coEvery { client.retryMemoryJob(any(), "b") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryJobResult","requestId":"${firstArg<String>()}","ok":false,"error":"gone"}""")
+            true
+        }
+
+        assertTrue(repository.cancelJob("a").isSuccess)
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.retryJob("b")))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.cancelJob("zzz")))
+        coVerify(exactly = 0) { client.cancelMemoryJob(any(), "zzz") }
+
+        coEvery { client.cancelMemoryJob(any(), "a") } returns false
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.cancelJob("a")))
+    }
+
+    @Test
+    fun `a closed notice stays closed`() = runTest {
+        val repository = repository()
+        repository.dismissJobNotice("a")
+        assertEquals(setOf("a"), repository.dismissedJobNotices.value)
     }
 }

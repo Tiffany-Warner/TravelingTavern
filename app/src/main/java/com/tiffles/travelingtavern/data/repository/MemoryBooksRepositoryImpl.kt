@@ -7,7 +7,12 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.data.bridge.MemoryChatDto
+import com.tiffles.travelingtavern.data.bridge.MemoryJobDto
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
@@ -16,13 +21,17 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -31,7 +40,8 @@ import javax.inject.Singleton
 /**
  * [MemoryBooksRepository] backed by the JS bridge (`memory-books.js`). The page numbers its previews
  * per load; each one the page reports gets an app-wide id here, so a preview after a reload is never
- * taken for one from before it.
+ * taken for one from before it. Jobs come from Memory Books' Jobs drawer, which lists only the open
+ * chat's jobs; a job's start is worked out once from the elapsed time the page reports.
  */
 @Singleton
 class MemoryBooksRepositoryImpl @Inject constructor(
@@ -66,19 +76,48 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     override suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit> {
         val current = numbered.value?.takeIf { it.id == id && preview.value?.id == id } ?: return failure(MemoryBooksFailure.Gone)
         val requestId = "mb${nextRequestId.incrementAndGet()}"
-        val reply = withTimeoutOrNull(ACTION_TIMEOUT) {
-            bridge.isReady.first { it }
-            bridge.messages.sendAndAwait({ send(requestId, current.page.id, answer) }) {
-                it is BridgeMessage.MemoryPreviewResult && it.requestId == requestId
-            }
+        val reply = awaitReply({ send(requestId, current.page.id, answer) }) {
+            it is BridgeMessage.MemoryPreviewResult && it.requestId == requestId
         } as? BridgeMessage.MemoryPreviewResult
-        return when {
-            reply?.ok == true -> Result.success(Unit)
-            reply?.error == ERROR_GONE -> failure(MemoryBooksFailure.Gone)
-            else -> {
-                Log.w(TAG, "Memory preview answer failed: ${reply?.error ?: "no answer"}")
-                failure(MemoryBooksFailure.Failed)
-            }
+        return outcome("Memory preview answer", ok = reply?.ok, error = reply?.error)
+    }
+
+    override val jobs: StateFlow<List<MemoryJob>> =
+        combine(bridge.memoryJobs, lease.status) { page, status ->
+            if (status is LeaseStatus.Parked || page?.chat == null) emptyList() else page.jobs.mapNotNull { it.toDomain(page.chat) }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    private val _dismissedJobNotices = MutableStateFlow<Set<String>>(emptySet())
+    override val dismissedJobNotices: StateFlow<Set<String>> = _dismissedJobNotices.asStateFlow()
+
+    override fun dismissJobNotice(id: String) = _dismissedJobNotices.update { it + id }
+
+    override suspend fun cancelJob(id: String): Result<Unit> = pressJobButton(id) { requestId -> client.cancelMemoryJob(requestId, id) }
+
+    override suspend fun retryJob(id: String): Result<Unit> = pressJobButton(id) { requestId -> client.retryMemoryJob(requestId, id) }
+
+    private suspend fun pressJobButton(id: String, send: suspend (requestId: String) -> Boolean): Result<Unit> {
+        if (jobs.value.none { it.id == id }) return failure(MemoryBooksFailure.Gone)
+        val requestId = "mbj${nextRequestId.incrementAndGet()}"
+        val reply = awaitReply({ send(requestId) }) {
+            it is BridgeMessage.MemoryJobResult && it.requestId == requestId
+        } as? BridgeMessage.MemoryJobResult
+        return outcome("Memory job action", ok = reply?.ok, error = reply?.error)
+    }
+
+    /** Sends a command once the page is ready and waits for its answer; null when none came in time. */
+    private suspend fun awaitReply(send: suspend () -> Boolean, matches: (BridgeMessage) -> Boolean): BridgeMessage? =
+        withTimeoutOrNull(ACTION_TIMEOUT) {
+            bridge.isReady.first { it }
+            bridge.messages.sendAndAwait(send, matches)
+        }
+
+    private fun outcome(what: String, ok: Boolean?, error: String?): Result<Unit> = when {
+        ok == true -> Result.success(Unit)
+        error == ERROR_GONE -> failure(MemoryBooksFailure.Gone)
+        else -> {
+            Log.w(TAG, "$what failed: ${error ?: "no answer"}")
+            failure(MemoryBooksFailure.Failed)
         }
     }
 
@@ -105,11 +144,36 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         chat = MemoryChat(characterId = page.chat.characterId, chatFile = page.chat.chatFile, characterName = page.chat.name)
     )
 
+    /** Null for a state this app doesn't show (ready for review: that is the preview) or doesn't know. */
+    private fun MemoryJobDto.toDomain(chat: MemoryChatDto): MemoryJob? {
+        val jobState = when (state) {
+            STATE_MAKING -> MemoryJobState.Making
+            STATE_WAITING -> MemoryJobState.Waiting
+            STATE_FAILED -> MemoryJobState.Failed
+            else -> return null
+        }
+        return MemoryJob(
+            id = id,
+            state = jobState,
+            kind = if (kind == KIND_MEMORY) MemoryJobKind.Memory else MemoryJobKind.Other,
+            title = title,
+            firstMessage = start,
+            lastMessage = end,
+            started = elapsed?.let { TimeSource.Monotonic.markNow() - it.seconds },
+            error = error?.takeIf { it.isNotBlank() },
+            chat = MemoryChat(characterId = chat.characterId, chatFile = chat.chatFile, characterName = chat.name)
+        )
+    }
+
     internal companion object {
         private const val TAG = "MemoryBooksRepository"
         private const val ACTION_SAVE = "save"
         private const val ACTION_DISCARD = "discard"
         private const val ERROR_GONE = "gone"
+        private const val STATE_MAKING = "making"
+        private const val STATE_WAITING = "waiting"
+        private const val STATE_FAILED = "failed"
+        private const val KIND_MEMORY = "memory"
         val ACTION_TIMEOUT = 10.seconds
     }
 }

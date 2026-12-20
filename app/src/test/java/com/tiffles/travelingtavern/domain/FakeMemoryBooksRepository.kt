@@ -1,6 +1,9 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
@@ -9,8 +12,9 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
-/** An in-memory [MemoryBooksRepository]: tests set [preview] and decide each answer's [result]. */
+/** An in-memory [MemoryBooksRepository]: tests set [preview] and [jobs], and decide each answer's result ([failure]). */
 class FakeMemoryBooksRepository : MemoryBooksRepository {
     override val preview = MutableStateFlow<MemoryPreview?>(null)
 
@@ -34,7 +38,33 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         gate?.await()
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
     }
+
+    override val jobs = MutableStateFlow<List<MemoryJob>>(emptyList())
+    override val dismissedJobNotices = MutableStateFlow<Set<String>>(emptySet())
+    val canceled = mutableListOf<String>()
+    val retried = mutableListOf<String>()
+
+    override fun dismissJobNotice(id: String) = dismissedJobNotices.update { it + id }
+
+    override suspend fun cancelJob(id: String): Result<Unit> {
+        canceled += id
+        return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
+
+    override suspend fun retryJob(id: String): Result<Unit> {
+        retried += id
+        return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
 }
+
+fun memoryJob(
+    id: String = "job-1",
+    state: MemoryJobState = MemoryJobState.Making,
+    kind: MemoryJobKind = MemoryJobKind.Memory,
+    title: String = "Memory",
+    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
+    error: String? = null
+) = MemoryJob(id, state, kind, title, firstMessage = 14, lastMessage = 15, started = null, error = error, chat = chat)
 
 fun memoryPreview(
     id: Long = 1,

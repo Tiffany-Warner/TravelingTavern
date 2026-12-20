@@ -1,0 +1,155 @@
+package com.tiffles.travelingtavern.ui.memorybooks.jobs
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** One row of the Memory jobs sheet. */
+sealed interface MemoryJobRow {
+    /** A job of the page's open chat, from Memory Books' drawer. */
+    data class Job(val job: MemoryJob) : MemoryJobRow
+
+    /** A memory waiting for review on [chat] (Memory Books' preview [previewId]). */
+    data class Review(val previewId: Long, val chat: MemoryChat) : MemoryJobRow
+}
+
+/**
+ * "Making a memory" in Chat for job [jobId], messages [firstMessage]–[lastMessage]. [isHere]: for
+ * the chat Chat shows; else for [characterName]'s chat ("" when unknown: "another chat").
+ */
+data class MemoryJobNotice(
+    val jobId: String,
+    val isHere: Boolean,
+    val characterName: String,
+    val firstMessage: Int?,
+    val lastMessage: Int?
+)
+
+/**
+ * The memory jobs icon, its sheet and Chat's notice. [rows]: making, ready to review, waiting,
+ * failed. [count] is the icon's number; [failedOnly]: every row is a failed job (the icon then
+ * shows in the error color). [confirmCancel]: the job whose Cancel waits for its confirmation.
+ */
+data class MemoryJobsUiState(
+    val rows: List<MemoryJobRow> = emptyList(),
+    val notice: MemoryJobNotice? = null,
+    val sheetOpen: Boolean = false,
+    val confirmCancel: String? = null,
+    val actionFailed: Boolean = false
+) {
+    val count: Int get() = rows.size
+    val failedOnly: Boolean get() = rows.isNotEmpty() && rows.all { it is MemoryJobRow.Job && it.job.state == MemoryJobState.Failed }
+}
+
+/**
+ * Memory Books' jobs for Chat's and the Chats tab's top bars. Memory Books lists only the page's
+ * open chat's jobs; a memory waiting for review in any chat is added from its open preview. Cancel
+ * asks first; Retry makes the memory again, so it only ever follows a tap.
+ */
+@HiltViewModel
+class MemoryJobsViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val memoryBooks: MemoryBooksRepository
+) : ViewModel() {
+
+    /** Chat's character; null on the Chats tab, which shows no notice. */
+    private val characterId: String? = savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID]
+    private val local = MutableStateFlow(MemoryJobsUiState())
+
+    val uiState: StateFlow<MemoryJobsUiState> =
+        combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, local) { jobs, preview, dismissed, state ->
+            // A Cancel waiting for its confirmation is dropped once its job has finished.
+            val confirm = state.confirmCancel?.takeIf { id -> jobs.any { it.id == id && it.state != MemoryJobState.Failed } }
+            state.copy(rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MemoryJobsUiState())
+
+    fun openSheet() = local.update { it.copy(sheetOpen = true, actionFailed = false) }
+
+    fun dismissSheet() = local.update { it.copy(sheetOpen = false, confirmCancel = null, actionFailed = false) }
+
+    fun dismissNotice(jobId: String) = memoryBooks.dismissJobNotice(jobId)
+
+    fun requestCancel(jobId: String) = local.update { it.copy(confirmCancel = jobId, actionFailed = false) }
+
+    fun cancelConfirm() = local.update { it.copy(confirmCancel = null) }
+
+    /** Stops the job waiting for its confirmation. A job that finished meanwhile needs nothing. */
+    fun confirmCancel() {
+        // The shown state: it has dropped a Cancel whose job finished meanwhile.
+        val jobId = uiState.value.confirmCancel
+        local.update { it.copy(confirmCancel = null) }
+        if (jobId == null) return
+        viewModelScope.launch { report(memoryBooks.cancelJob(jobId)) }
+    }
+
+    /** Memory Books' Retry for failed job [jobId]: the user's tap makes the memory again. */
+    fun retry(jobId: String) {
+        local.update { it.copy(actionFailed = false) }
+        viewModelScope.launch { report(memoryBooks.retryJob(jobId)) }
+    }
+
+    /**
+     * Open chat on a Ready to review row: the review opens there even if it was left once before.
+     * Returns the chat to open, or null when that memory isn't waiting any more.
+     */
+    fun openReview(previewId: Long): MemoryChat? {
+        val preview = memoryBooks.preview.value?.takeIf { it.id == previewId } ?: return null
+        memoryBooks.requestReview(preview.id)
+        local.update { it.copy(sheetOpen = false) }
+        return preview.chat
+    }
+
+    private fun report(result: Result<Unit>) {
+        val failure = (result.exceptionOrNull() as? MemoryBooksException)?.failure
+        if (result.isFailure && failure != MemoryBooksFailure.Gone) local.update { it.copy(actionFailed = true) }
+    }
+
+    private fun rows(jobs: List<MemoryJob>, preview: MemoryPreview?): List<MemoryJobRow> {
+        val byState = jobs.groupBy { it.state }
+        fun of(state: MemoryJobState) = byState[state].orEmpty().map { MemoryJobRow.Job(it) }
+        return of(MemoryJobState.Making) +
+            listOfNotNull(preview?.let { MemoryJobRow.Review(it.id, it.chat) }) +
+            of(MemoryJobState.Waiting) +
+            of(MemoryJobState.Failed)
+    }
+
+    /** The first memory being made or waiting whose notice is still open; only in Chat. */
+    private fun notice(jobs: List<MemoryJob>, dismissed: Set<String>): MemoryJobNotice? {
+        if (characterId == null) return null
+        val job = jobs.firstOrNull {
+            it.kind == MemoryJobKind.Memory && it.state != MemoryJobState.Failed && it.id !in dismissed
+        } ?: return null
+        return MemoryJobNotice(
+            jobId = job.id,
+            isHere = job.chat.characterId == characterId,
+            characterName = job.chat.characterName,
+            firstMessage = job.firstMessage,
+            lastMessage = job.lastMessage
+        )
+    }
+
+    private companion object {
+        /** Keeps the state through a rotation. */
+        val STOP_TIMEOUT = 5.seconds
+    }
+}

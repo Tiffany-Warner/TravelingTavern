@@ -383,6 +383,20 @@ class BridgeClient @Inject constructor(
         )
     )
 
+    /**
+     * Presses Memory Books' Cancel for job [jobId] in its Jobs drawer. Answered by `memoryJobResult`
+     * tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun cancelMemoryJob(requestId: String, jobId: String) =
+        run(BridgeScript.call("cancelMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
+
+    /**
+     * Presses Memory Books' Retry for failed job [jobId] (Retry All for a memory job): it makes the
+     * memory again, so only from a user tap. Answered by `memoryJobResult` tagged [requestId].
+     */
+    suspend fun retryMemoryJob(requestId: String, jobId: String) =
+        run(BridgeScript.call("retryMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
+
     /** App-started: counted while the user types. */
     suspend fun countTokens(requestId: String, text: String) =
         run(BridgeScript.call("countTokens", JsonPrimitive(requestId), JsonPrimitive(text)), CommandOrigin.App)

@@ -74,6 +74,10 @@ import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsAction
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsViewModel
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNoticeBanner
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
@@ -106,7 +110,8 @@ data class ChatActions(
     val onRetryOpen: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
     val onRefreshStuckPage: () -> Unit = {},
-    val onOpenWaitingMemoryChat: () -> Unit = {}
+    val onOpenWaitingMemoryChat: () -> Unit = {},
+    val onCloseJobNotice: (jobId: String) -> Unit = {}
 )
 
 /**
@@ -128,11 +133,13 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
-    memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
+    memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
+    memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val waitingMemory by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
+    val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
     LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
@@ -172,9 +179,14 @@ fun ChatScreen(
             onRetryOpen = viewModel::onRetryOpen,
             onOpenFullSillyTavern = onOpenFullSillyTavern,
             onRefreshStuckPage = viewModel::onRefreshStuckPage,
-            onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } }
+            onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
+            onCloseJobNotice = memoryJobsViewModel::dismissNotice
         ),
         waitingMemory = waitingMemory,
+        jobNotice = memoryJobs.notice,
+        topBarAction = {
+            MemoryJobsAction(onOpenChat = onOpenChat, onOpenFullSillyTavern = onOpenFullSillyTavern, viewModel = memoryJobsViewModel)
+        },
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -298,12 +310,12 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
 
 /**
  * The banners over the top of the page: stuck saving the last reply, "Not connected to a model",
- * then a memory waiting for another chat ([waitingMemory]).
+ * a memory waiting for another chat ([waitingMemory]), then Memory Books making a memory ([jobNotice]).
  */
 @Composable
-private fun ChatBanners(ready: ChatUiState.Ready, waitingMemory: MemoryChat?, actions: ChatActions) {
+private fun ChatBanners(ready: ChatUiState.Ready, waitingMemory: MemoryChat?, jobNotice: MemoryJobNotice?, actions: ChatActions) {
     // Nothing at all with no banner, so an idle Chat lays out as without banners.
-    if (!ready.replySaveStuck && ready.modelBanner == null && waitingMemory == null) return
+    if (!ready.replySaveStuck && ready.modelBanner == null && waitingMemory == null && jobNotice == null) return
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -317,6 +329,7 @@ private fun ChatBanners(ready: ChatUiState.Ready, waitingMemory: MemoryChat?, ac
             )
         }
         waitingMemory?.let { MemoryWaitingBanner(characterName = it.characterName, onOpenChat = actions.onOpenWaitingMemoryChat) }
+        jobNotice?.let { MemoryJobNoticeBanner(notice = it, onClose = { actions.onCloseJobNotice(it.jobId) }) }
     }
 }
 
@@ -327,6 +340,8 @@ fun ChatContent(
     actions: ChatActions,
     modifier: Modifier = Modifier,
     waitingMemory: MemoryChat? = null,
+    jobNotice: MemoryJobNotice? = null,
+    topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val ready = uiState as? ChatUiState.Ready
@@ -341,7 +356,7 @@ fun ChatContent(
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ChatTopBar(character = character, menuEnabled = ready?.menuEnabled == true, actions = actions)
+            ChatTopBar(character = character, menuEnabled = ready?.menuEnabled == true, actions = actions, extraAction = topBarAction)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
@@ -362,7 +377,7 @@ fun ChatContent(
                 }
                 if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
-                if (ready != null) ChatBanners(ready = ready, waitingMemory = waitingMemory, actions = actions)
+                if (ready != null) ChatBanners(ready = ready, waitingMemory = waitingMemory, jobNotice = jobNotice, actions = actions)
             }
             if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
@@ -524,7 +539,7 @@ private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actions: ChatActions) {
+private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actions: ChatActions, extraAction: @Composable () -> Unit) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
@@ -534,6 +549,7 @@ private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actio
         },
         title = { if (character != null) ChatTitle(character) },
         actions = {
+            extraAction()
             ChatMenu(enabled = menuEnabled, editEnabled = character != null, actions = actions)
         }
     )
