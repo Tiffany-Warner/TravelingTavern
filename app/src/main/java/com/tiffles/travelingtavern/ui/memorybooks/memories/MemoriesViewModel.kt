@@ -156,6 +156,7 @@ class MemoriesViewModel @Inject constructor(
         val state = uiState.value as? MemoriesUiState.Ready ?: return
         if (!state.make.enabled) return
         making.value = true
+        val before = memoryBooks.jobs.value.map { it.id }.toSet()
         viewModelScope.launch {
             val result = memoryBooks.makeMemory()
             if (result.isSuccess) {
@@ -163,7 +164,10 @@ class MemoriesViewModel @Inject constructor(
                 // Memory Books doesn't refuse a second /nextmemory while a job runs: stay off until
                 // its job shows (or the book changes), with a bound.
                 withTimeoutOrNull(JOB_SHOW_LIMIT) {
-                    merge<Any>(memoryBooks.jobs.filter { jobs -> jobs.any { it.chat.chatFile == chatFile } }, memoryBooks.bookChanged).first()
+                    val newJob = memoryBooks.jobs.filter { jobs ->
+                        jobs.any { it.id !in before && it.state != MemoryJobState.Failed && it.chat.chatFile == chatFile }
+                    }
+                    merge<Any>(newJob, memoryBooks.bookChanged).first()
                 }
                 making.value = false
             } else {

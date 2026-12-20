@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -180,6 +181,30 @@ class MemoryJobsViewModelTest {
         assertTrue("f" in vm.uiState.value.retrying)
 
         repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Making))
+        assertTrue(vm.uiState.value.retrying.isEmpty())
+    }
+
+    @Test
+    fun `a retry that fails again can be retried`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+        vm.retry("f")
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Making))
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+
+        assertTrue(vm.uiState.value.retrying.isEmpty())
+        vm.retry("f")
+        assertEquals(listOf("f", "f"), repository.retried)
+    }
+
+    @Test
+    fun `a row that never moves on frees Retry after a while`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+        vm.retry("f")
+        assertTrue("f" in vm.uiState.value.retrying)
+
+        advanceTimeBy(6_000)
         assertTrue(vm.uiState.value.retrying.isEmpty())
     }
 }

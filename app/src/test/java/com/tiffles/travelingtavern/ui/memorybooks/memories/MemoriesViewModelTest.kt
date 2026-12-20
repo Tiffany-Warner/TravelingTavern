@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.memoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
@@ -202,6 +203,20 @@ class MemoriesViewModelTest {
         assertEquals(1, repository.made.size)
 
         repository.jobs.value = listOf(memoryJob(chat = MemoryChat("Mara.png", "Mara - 1", "Mara")))
+        assertFalse(vm.make().working)
+    }
+
+    @Test
+    fun `a failed job already listed doesn't end the wait after Make a memory`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        repository.jobs.value = listOf(memoryJob(id = "old", state = MemoryJobState.Failed, chat = MemoryChat("Mara.png", "Mara - 1", "Mara")))
+        val vm = viewModel()
+
+        vm.makeMemory()
+        repository.jobs.value = repository.jobs.value.toList()
+        assertTrue(vm.make().working)
+
+        repository.jobs.value = repository.jobs.value + memoryJob(id = "new", chat = MemoryChat("Mara.png", "Mara - 1", "Mara"))
         assertFalse(vm.make().working)
     }
 }

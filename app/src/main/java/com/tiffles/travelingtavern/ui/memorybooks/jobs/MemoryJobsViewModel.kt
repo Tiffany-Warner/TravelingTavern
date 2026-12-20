@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -84,10 +85,20 @@ class MemoryJobsViewModel @Inject constructor(
         combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, memoryBooks.available, local) { jobs, preview, dismissed, on, state ->
             // A Cancel waiting for its confirmation is dropped once its job has finished.
             val confirm = state.confirmCancel?.takeIf { id -> jobs.any { it.id == id && it.state != MemoryJobState.Failed } }
-            // A retry counts as running until Memory Books' row leaves Failed (it redraws once a second).
-            val retrying = state.retrying.filterTo(mutableSetOf()) { id -> jobs.any { it.id == id && it.state == MemoryJobState.Failed } }
-            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm, retrying = retrying)
+            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MemoryJobsUiState())
+
+    init {
+        // A retry counts as on its way until Memory Books' row has moved on (left Failed or gone; it
+        // redraws once a second). Seen once is enough: a retry that fails again can be retried.
+        viewModelScope.launch {
+            memoryBooks.jobs.collect { jobs ->
+                local.update { state ->
+                    state.copy(retrying = state.retrying.filterTo(mutableSetOf()) { id -> jobs.any { it.id == id && it.state == MemoryJobState.Failed } })
+                }
+            }
+        }
+    }
 
     fun openSheet() = local.update { it.copy(sheetOpen = true, actionFailed = false) }
 
@@ -114,8 +125,10 @@ class MemoryJobsViewModel @Inject constructor(
         local.update { it.copy(actionFailed = false, retrying = it.retrying + jobId) }
         viewModelScope.launch {
             val result = memoryBooks.retryJob(jobId)
-            if (result.isFailure) local.update { it.copy(retrying = it.retrying - jobId) }
             report(result)
+            // A row that never moves on doesn't keep Retry off for good.
+            if (result.isSuccess) delay(RETRY_SETTLE)
+            local.update { it.copy(retrying = it.retrying - jobId) }
         }
     }
 
@@ -162,5 +175,8 @@ class MemoryJobsViewModel @Inject constructor(
     private companion object {
         /** Keeps the state through a rotation. */
         val STOP_TIMEOUT = 5.seconds
+
+        /** How long a sent Retry keeps its button off if Memory Books' row never moves on. */
+        val RETRY_SETTLE = 5.seconds
     }
 }
