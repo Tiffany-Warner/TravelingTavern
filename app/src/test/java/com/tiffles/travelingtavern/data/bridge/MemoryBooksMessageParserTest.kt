@@ -128,4 +128,21 @@ class MemoryBooksMessageParserTest {
             BridgeMessageParser.parse("""{"v":1,"type":"memoryBook","requestId":"mbb2","ok":false,"error":"notOpen"}""")
         )
     }
+
+    @Test
+    fun `a picked message, and one without a whole-number id is malformed`() {
+        assertEquals(BridgeMessage.MessagePicked(12), BridgeMessageParser.parse("""{"v":1,"type":"messagePicked","id":12}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"messagePicked"}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"messagePicked","id":"x"}"""))
+    }
+
+    @Test
+    fun `chat display answers, and one without its request id is malformed`() {
+        assertEquals(
+            BridgeMessage.ChatDisplay("d1", ok = true, line = true, jumpButton = false, clipButton = true),
+            BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","requestId":"d1","ok":true,"line":true,"jumpButton":false,"clipButton":true}""")
+        )
+        assertEquals(BridgeMessage.ChatDisplay("d2", ok = false), BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","requestId":"d2","ok":false}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","ok":true}"""))
+    }
 }

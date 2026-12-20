@@ -4,16 +4,16 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
-import com.tiffles.travelingtavern.data.bridge.sendAndAwait
-import com.tiffles.travelingtavern.data.session.LeaseStateStore
-import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.data.bridge.MemoryChatDto
 import com.tiffles.travelingtavern.data.bridge.MemoryJobDto
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -54,7 +55,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
     lease: LeaseStateStore,
-    @ApplicationScope scope: CoroutineScope
+    @ApplicationScope private val scope: CoroutineScope
 ) : MemoryBooksRepository {
 
     /** A preview as the page reported it, with its app-wide [id]. */
@@ -149,8 +150,9 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         client.showPicked(first, last, faded)
     }
 
-    override suspend fun stopPicking() {
-        client.stopPicking()
+    // On the app's scope: it must reach the page even when the screen that asked is going away.
+    override fun stopPicking() {
+        scope.launch { client.stopPicking() }
     }
 
     override val available: StateFlow<Boolean> = bridge.memoryBooksOn

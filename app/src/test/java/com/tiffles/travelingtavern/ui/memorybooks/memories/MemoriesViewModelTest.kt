@@ -190,4 +190,18 @@ class MemoriesViewModelTest {
         assertEquals(listOf(MemoriesEvent.MakeFailed), events)
         assertTrue(vm.make().enabled)
     }
+
+    @Test
+    fun `Make a memory stays off until Memory Books' job shows`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+
+        vm.makeMemory()
+        assertTrue(vm.make().working)
+        vm.makeMemory()
+        assertEquals(1, repository.made.size)
+
+        repository.jobs.value = listOf(memoryJob(chat = MemoryChat("Mara.png", "Mara - 1", "Mara")))
+        assertFalse(vm.make().working)
+    }
 }

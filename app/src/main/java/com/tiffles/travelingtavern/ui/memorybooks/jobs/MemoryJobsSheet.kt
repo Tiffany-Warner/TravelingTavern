@@ -102,7 +102,7 @@ fun MemoryJobsSheetContent(state: MemoryJobsUiState, actions: MemoryJobsSheetAct
         if (state.rows.isEmpty()) SheetMessage(stringResource(R.string.memory_jobs_empty), modifier = Modifier.padding(16.dp))
         state.rows.forEach { row ->
             when (row) {
-                is MemoryJobRow.Job -> JobRow(row.job, actions)
+                is MemoryJobRow.Job -> JobRow(row.job, retrying = row.job.id in state.retrying, actions = actions)
                 is MemoryJobRow.Review -> ReviewRow(row, actions)
             }
         }
@@ -110,7 +110,7 @@ fun MemoryJobsSheetContent(state: MemoryJobsUiState, actions: MemoryJobsSheetAct
 }
 
 @Composable
-private fun JobRow(job: MemoryJob, actions: MemoryJobsSheetActions) {
+private fun JobRow(job: MemoryJob, retrying: Boolean, actions: MemoryJobsSheetActions) {
     val elapsed = rememberElapsed(job.started.takeIf { job.state == MemoryJobState.Making })
     RowLayout(
         state = stateLabel(job.state),
@@ -123,7 +123,7 @@ private fun JobRow(job: MemoryJob, actions: MemoryJobsSheetActions) {
             MemoryJobState.Making -> OutlinedButton(onClick = { actions.onCancel(job.id) }) { Text(stringResource(R.string.memory_jobs_cancel)) }
             MemoryJobState.Waiting -> Unit
             MemoryJobState.Failed -> {
-                OutlinedButton(onClick = { actions.onRetry(job.id) }) { Text(stringResource(R.string.memory_jobs_retry)) }
+                OutlinedButton(onClick = { actions.onRetry(job.id) }, enabled = !retrying) { Text(stringResource(R.string.memory_jobs_retry)) }
                 FailedJobMenu(onOpenFullSillyTavern = actions.onOpenFullSillyTavern)
             }
         }

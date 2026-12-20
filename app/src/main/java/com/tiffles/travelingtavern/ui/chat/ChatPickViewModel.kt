@@ -77,11 +77,12 @@ class ChatPickViewModel @Inject constructor(
     private val picking = MutableStateFlow<Picking?>(null)
     private var chatFile: String? = null
     private var tapsJob: Job? = null
+    private var startJob: Job? = null
 
     val uiState: StateFlow<ChatPickUiState?> =
         combine(picking, chat.generating, memoryBooks.jobs) { state, generating, jobs ->
             state ?: return@combine null
-            val running = jobs.any { it.state != MemoryJobState.Failed && it.chat.chatFile == chatFile }
+            val running = state.processing || jobs.any { it.state != MemoryJobState.Failed && it.chat.chatFile == chatFile }
             val block = when {
                 generating -> MakeMemoryBlock.ReplyRunning
                 running -> MakeMemoryBlock.MemoryRunning
@@ -102,15 +103,15 @@ class ChatPickViewModel @Inject constructor(
     val events: Flow<ChatPickEvent> = _events.receiveAsFlow()
 
     init {
-        // A page reload drops the page's marks and taps: picking ends with it.
-        viewModelScope.launch { memoryBooks.available.filter { !it }.collect { picking.value = null } }
+        // A page reload drops the page's marks and taps: picking ends with it (nothing to tell the page).
+        viewModelScope.launch { memoryBooks.available.filter { !it }.collect { end() } }
     }
 
     /** Starts choosing messages in chat [file], with the First / Last tags' texts. */
     fun start(file: String, firstLabel: String, lastLabel: String) {
-        if (picking.value != null) return
+        if (picking.value != null || startJob?.isActive == true) return
         chatFile = file
-        viewModelScope.launch {
+        startJob = viewModelScope.launch {
             val book = memoryBooks.memoryBook(characterId, file).getOrNull()
             if (book == null) {
                 _events.send(ChatPickEvent.LoadFailed)
@@ -122,7 +123,7 @@ class ChatPickViewModel @Inject constructor(
                 val to = entry.lastMessage
                 if (from != null && to != null) Memorized(from..to, entry.title.number) else null
             }
-            picking.value = Picking(memories = memories, overlapAllowed = book.overlapAllowed, profile = book.profile)
+            picking.value = Picking(memories = memories, overlapAllowed = book.overlapAllowed, profile = book.profile, processing = book.processing)
             memoryBooks.startPicking(firstLabel, lastLabel)
             memoryBooks.showPicked(null, null, memories.map { it.range })
             tapsJob = launch { memoryBooks.pickedMessages.collect(::onTap) }
@@ -149,13 +150,24 @@ class ChatPickViewModel @Inject constructor(
         }
     }
 
-    /** Ends picking (X, Back, leaving Chat): every mark goes from the chat. Nothing is made. */
+    /** Ends picking (X, Back, leaving Chat), also one still starting: every mark goes from the chat. Nothing is made. */
     fun stop() {
-        if (picking.value == null && tapsJob == null) return
+        val starting = startJob?.isActive == true
+        if (picking.value == null && tapsJob == null && !starting) return
+        end()
+        memoryBooks.stopPicking()
+    }
+
+    override fun onCleared() {
+        if (picking.value != null) memoryBooks.stopPicking()
+    }
+
+    private fun end() {
+        startJob?.cancel()
+        startJob = null
         picking.value = null
         tapsJob?.cancel()
         tapsJob = null
-        viewModelScope.launch { memoryBooks.stopPicking() }
     }
 
     private fun onTap(id: Int) {
@@ -177,6 +189,7 @@ class ChatPickViewModel @Inject constructor(
         val memories: List<Memorized>,
         val overlapAllowed: Boolean,
         val profile: String?,
+        val processing: Boolean = false,
         val first: Int? = null,
         val last: Int? = null,
         val working: Boolean = false

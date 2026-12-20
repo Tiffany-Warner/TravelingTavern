@@ -636,16 +636,16 @@ private fun ChatTitle(character: CharacterSummary) {
 }
 
 /**
- * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, Edit
- * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
- * the whole chat file.
- */
-/**
  * What Chat's ⋮ offers: [enabled] for the items that save the chat (they wait for a reply);
  * [chatShown] for reads of the open chat; [memoryBooksOn] adds Memory Books' items.
  */
 private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val memoryBooksOn: Boolean)
 
+/**
+ * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, Edit
+ * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
+ * the whole chat file. With Memory Books: Memories, Make a memory from messages and Chat display.
+ */
 @Composable
 private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
     val enabled = state.enabled

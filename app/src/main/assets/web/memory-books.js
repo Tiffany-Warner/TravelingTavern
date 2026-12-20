@@ -288,11 +288,11 @@
             const holder = row.matches(J.jobId) ? row : row.querySelector(J.jobId);
             if (!state || !holder) return null;
             const title = textOf(row.querySelector(J.title));
-            const job = { id: holder.getAttribute('data-job-id'), state: state, kind: title === jobLabels.memory ? 'memory' : 'other', title: title };
+            const job = { id: holder.getAttribute(J.jobIdAttr), state: state, kind: title === jobLabels.memory ? 'memory' : 'other', title: title };
             row.querySelectorAll(J.meta).forEach(function (meta) {
                 const line = textOf(meta);
                 const range = jobLabels.range.exec(line);
-                const elapsed = /^(?:(\d+)m )?(\d+)s$/.exec(line);
+                const elapsed = J.elapsed.exec(line);
                 if (range) {
                     job.start = Number(range[1]);
                     job.end = Number(range[2]);
@@ -329,9 +329,9 @@
             const rows = document.querySelector(J.rows);
             let button = null;
             actions.some(function (action) {
-                const buttons = rows ? rows.querySelectorAll('[data-action="' + action + '"]') : [];
+                const buttons = rows ? rows.querySelectorAll('[' + J.actionAttr + '="' + action + '"]') : [];
                 for (let i = 0; i < buttons.length && !button; i++) {
-                    if (buttons[i].getAttribute('data-job-id') === String(jobId)) button = buttons[i];
+                    if (buttons[i].getAttribute(J.jobIdAttr) === String(jobId)) button = buttons[i];
                 }
                 return !!button;
             });
@@ -584,11 +584,11 @@
             stopPicking();
             const onTap = function (event) {
                 const target = event.target;
-                const message = target && typeof target.closest === 'function' ? target.closest(K.message) : null;
+                const message = target && typeof target.closest === 'function' ? target.closest(S.chatScreen.message) : null;
                 if (!message || !message.closest(K.chat)) return;
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                const id = Number(message.getAttribute(K.idAttr));
+                const id = Number(message.getAttribute(S.chatScreen.messageIdAttr));
                 if (Number.isInteger(id)) kit.post('messagePicked', { id: id });
             };
             picking = { onTap: onTap, labels: [String(firstLabel), String(lastLabel)], shown: null, observer: null };
@@ -613,8 +613,8 @@
         }
 
         function mark(shown) {
-            document.querySelectorAll(K.chat + ' ' + K.message).forEach(function (element) {
-                const id = Number(element.getAttribute(K.idAttr));
+            document.querySelectorAll(K.chat + ' ' + S.chatScreen.message).forEach(function (element) {
+                const id = Number(element.getAttribute(S.chatScreen.messageIdAttr));
                 const isFirst = id === shown.first;
                 const isLast = id === shown.last && shown.last !== shown.first;
                 element.classList.toggle(K.first, isFirst);

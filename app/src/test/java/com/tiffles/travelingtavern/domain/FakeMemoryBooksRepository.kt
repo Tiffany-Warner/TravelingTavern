@@ -97,7 +97,7 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         shownPick = Triple(first, last, faded)
     }
 
-    override suspend fun stopPicking() {
+    override fun stopPicking() {
         pickingLabels = null
         shownPick = null
         pickingStopped++
@@ -111,8 +111,12 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     var bookFailure: MemoryBooksFailure? = null
     var bookReads = 0
 
+    /** Runs before each [memoryBook] answer: lets a test hold a read open. */
+    var beforeBookRead: suspend () -> Unit = {}
+
     override suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook> {
         bookReads++
+        beforeBookRead()
         bookFailure?.let { return Result.failure(MemoryBooksException(it)) }
         return book?.let { Result.success(it) } ?: Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
     }

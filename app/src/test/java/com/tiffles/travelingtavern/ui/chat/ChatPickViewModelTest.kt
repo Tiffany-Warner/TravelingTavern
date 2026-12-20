@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,5 +167,42 @@ class ChatPickViewModelTest {
         assertNull(vm.uiState.value)
         assertNull(repository.pickingLabels)
         assertEquals(listOf(ChatPickEvent.LoadFailed), events)
+    }
+
+    @Test
+    fun `after a reload and a new start, one tap sets only the first message`() = runTest(dispatcher) {
+        val (vm, _) = started()
+        repository.available.value = false
+        repository.available.value = true
+        vm.start("Mara - 1", "First", "Last")
+
+        repository.pickedMessages.emit(11)
+
+        assertEquals(11, vm.state().first)
+        assertNull(vm.state().last)
+    }
+
+    @Test
+    fun `stop while the book is still loading starts nothing in the page, and a second start waits`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        repository.beforeBookRead = { gate.await() }
+        val vm = ChatPickViewModel(SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to "Mara.png")), repository, chat)
+        vm.start("Mara - 1", "First", "Last")
+        vm.start("Mara - 1", "First", "Last")
+        assertEquals(1, repository.bookReads)
+
+        vm.stop()
+        gate.complete(Unit)
+
+        assertNull(vm.uiState.value)
+        assertNull(repository.pickingLabels)
+        assertEquals(1, repository.pickingStopped)
+    }
+
+    @Test
+    fun `Memory Books making a memory directly turns Make memory off`() = runTest(dispatcher) {
+        repository.book = repository.book!!.copy(processing = true)
+        val (vm, _) = started()
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.state().block)
     }
 }

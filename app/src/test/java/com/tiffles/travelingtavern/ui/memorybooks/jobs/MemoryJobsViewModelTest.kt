@@ -168,4 +168,18 @@ class MemoryJobsViewModelTest {
         repository.preview.value = null
         assertNull(vm.openReview(3))
     }
+
+    @Test
+    fun `a second Retry tap waits until Memory Books' row has moved on`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+
+        vm.retry("f")
+        vm.retry("f")
+        assertEquals(listOf("f"), repository.retried)
+        assertTrue("f" in vm.uiState.value.retrying)
+
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Making))
+        assertTrue(vm.uiState.value.retrying.isEmpty())
+    }
 }

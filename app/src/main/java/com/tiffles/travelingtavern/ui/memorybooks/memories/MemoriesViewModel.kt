@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -22,10 +23,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the status line says: messages [first]–[last] are in memories, [newSince] came after. */
 data class MemoryCoverage(val first: Int, val last: Int, val newSince: Int)
@@ -153,10 +158,16 @@ class MemoriesViewModel @Inject constructor(
         making.value = true
         viewModelScope.launch {
             val result = memoryBooks.makeMemory()
-            making.value = false
             if (result.isSuccess) {
                 if (!state.book.previews) awaitedAfter = memoriesOfThisChat(state.book)
+                // Memory Books doesn't refuse a second /nextmemory while a job runs: stay off until
+                // its job shows (or the book changes), with a bound.
+                withTimeoutOrNull(JOB_SHOW_LIMIT) {
+                    merge<Any>(memoryBooks.jobs.filter { jobs -> jobs.any { it.chat.chatFile == chatFile } }, memoryBooks.bookChanged).first()
+                }
+                making.value = false
             } else {
+                making.value = false
                 _events.send(MemoriesEvent.MakeFailed)
             }
         }
@@ -214,6 +225,10 @@ class MemoriesViewModel @Inject constructor(
         val boundary = book.boundary ?: return null
         val first = entries.filter { it.kind == MemoryKind.Memory }.mapNotNull { it.firstMessage }.minOrNull() ?: 0
         return MemoryCoverage(first = first, last = boundary, newSince = book.newMessages)
+    }
+
+    private companion object {
+        val JOB_SHOW_LIMIT = 10.seconds
     }
 
     private sealed interface Loaded {

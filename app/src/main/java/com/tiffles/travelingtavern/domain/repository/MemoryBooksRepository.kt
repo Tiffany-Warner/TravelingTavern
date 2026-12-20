@@ -89,8 +89,8 @@ interface MemoryBooksRepository {
     /** Shows messages [first]–[last] as chosen (either may be null) and [faded] ranges as already in a memory. */
     suspend fun showPicked(first: Int?, last: Int?, faded: List<IntRange>)
 
-    /** Ends choosing messages and removes every mark from the chat. */
-    suspend fun stopPicking()
+    /** Ends choosing messages and removes every mark from the chat; sent even if the caller goes away. */
+    fun stopPicking()
 
     /** True while Memory Books is installed and on (false until the page has said so, and after a reload). */
     val available: StateFlow<Boolean>

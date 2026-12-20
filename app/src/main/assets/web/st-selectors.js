@@ -502,11 +502,6 @@
             manualLorebook: 'manualLorebook',
             boundary: 'highestMemoryProcessed',
             /**
-             * Its loaded bundle (a module script under this folder; importing that exact URL gives the
-             * running module) exports `isMemoryProcessing()`: making a memory directly, or an active
-             * job of the open chat.
-             */
-            /**
              * Its slash commands: `next` makes a memory from the message after the boundary to the
              * newest (no arguments); `scene` takes "start-end" (message ids) and refuses a scene
              * that overlaps an earlier memory unless `allowOverlap` is on. With jobs on, both queue
@@ -514,16 +509,15 @@
              */
             commands: Object.freeze({ next: 'nextmemory', scene: 'scenememory' }),
             /**
-             * The app's message picker for a memory from chosen messages: a tap on a message in the
-             * chat list (`chat`, messages `message` with their id in `idAttr`) is the app's while
-             * `mode` is on the body, and the `tt-` classes mark the picked range (styles in
-             * clean-theme.css). `label`, on the message's card (`card`), holds the First / Last tag's text.
+             * The app's message picker for a memory from chosen messages: a tap on a message
+             * (`chatScreen.message`, its id in `chatScreen.messageIdAttr`) in the chat list (`chat`)
+             * is the app's while `mode` is on the body, and the `tt-` classes (the app's own names)
+             * mark the picked range (styles in clean-theme.css). `label`, on the message's card
+             * (`card`), holds the First / Last tag's text.
              */
             picking: Object.freeze({
                 chat: '#chat',
-                message: '.mes',
                 card: '.mes_block',
-                idAttr: 'mesid',
                 mode: 'tt-picking',
                 first: 'tt-pick-first',
                 last: 'tt-pick-last',
@@ -533,6 +527,11 @@
             }),
             /** SillyTavern's event after a lorebook save (name, data); Memory Books saves memories with it. */
             bookChanged: 'WORLDINFO_UPDATED',
+            /**
+             * Its loaded bundle (a module script under this folder; importing that exact URL gives the
+             * running module) exports `isMemoryProcessing()`: making a memory directly, or an active
+             * job of the open chat.
+             */
             bundleScript: 'script[src*="/third-party/SillyTavern-MemoryBooks/"]',
             processing: 'isMemoryProcessing',
             /**
@@ -581,6 +580,10 @@
                 meta: '.stmb-jobs-row-meta',
                 error: '.stmb-jobs-row-error',
                 jobId: '[data-job-id]',
+                jobIdAttr: 'data-job-id',
+                actionAttr: 'data-action',
+                /** A meta line with the elapsed time: "42s" or "1m 5s" (minutes, seconds). */
+                elapsed: /^(?:(\d+)m )?(\d+)s$/,
                 toneRunning: 'stmb-jobs-tone-running',
                 toneAwaiting: 'stmb-jobs-tone-awaiting',
                 toneFailed: 'stmb-jobs-tone-failed',

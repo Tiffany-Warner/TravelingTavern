@@ -49,7 +49,8 @@ data class MemoryJobNotice(
  * The memory jobs icon, its sheet and Chat's notice. [rows]: making, ready to review, waiting,
  * failed. [count] is the icon's number; [failedOnly]: every row is a failed job (the icon then
  * shows in the error color). [confirmCancel]: the job whose Cancel waits for its confirmation.
- * [memoryBooksOn]: Memory Books is installed and on, so Chat offers its menu items.
+ * [memoryBooksOn]: Memory Books is installed and on, so Chat offers its menu items. [retrying]:
+ * failed jobs whose Retry is on its way (their Retry is off).
  */
 data class MemoryJobsUiState(
     val memoryBooksOn: Boolean = false,
@@ -57,7 +58,8 @@ data class MemoryJobsUiState(
     val notice: MemoryJobNotice? = null,
     val sheetOpen: Boolean = false,
     val confirmCancel: String? = null,
-    val actionFailed: Boolean = false
+    val actionFailed: Boolean = false,
+    val retrying: Set<String> = emptySet()
 ) {
     val count: Int get() = rows.size
     val failedOnly: Boolean get() = rows.isNotEmpty() && rows.all { it is MemoryJobRow.Job && it.job.state == MemoryJobState.Failed }
@@ -82,7 +84,9 @@ class MemoryJobsViewModel @Inject constructor(
         combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, memoryBooks.available, local) { jobs, preview, dismissed, on, state ->
             // A Cancel waiting for its confirmation is dropped once its job has finished.
             val confirm = state.confirmCancel?.takeIf { id -> jobs.any { it.id == id && it.state != MemoryJobState.Failed } }
-            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
+            // A retry counts as running until Memory Books' row leaves Failed (it redraws once a second).
+            val retrying = state.retrying.filterTo(mutableSetOf()) { id -> jobs.any { it.id == id && it.state == MemoryJobState.Failed } }
+            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm, retrying = retrying)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MemoryJobsUiState())
 
     fun openSheet() = local.update { it.copy(sheetOpen = true, actionFailed = false) }
@@ -106,8 +110,13 @@ class MemoryJobsViewModel @Inject constructor(
 
     /** Memory Books' Retry for failed job [jobId]: the user's tap makes the memory again. */
     fun retry(jobId: String) {
-        local.update { it.copy(actionFailed = false) }
-        viewModelScope.launch { report(memoryBooks.retryJob(jobId)) }
+        if (jobId in uiState.value.retrying) return
+        local.update { it.copy(actionFailed = false, retrying = it.retrying + jobId) }
+        viewModelScope.launch {
+            val result = memoryBooks.retryJob(jobId)
+            if (result.isFailure) local.update { it.copy(retrying = it.retrying - jobId) }
+            report(result)
+        }
     }
 
     /**
