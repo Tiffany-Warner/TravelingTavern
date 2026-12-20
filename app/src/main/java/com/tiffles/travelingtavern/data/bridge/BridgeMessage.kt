@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.session.toLeaseStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** A message posted by `bridge.js`. Data-layer only — never handed to the UI. */
 sealed interface BridgeMessage {
@@ -350,6 +351,30 @@ sealed interface BridgeMessage {
         val clipButton: Boolean = false
     ) : BridgeMessage
 
+    /**
+     * The answer to `requestMemoryBooksSettings` and to each settings or profile change, tagged
+     * [requestId]: Memory Books' settings the phone shows (by the app's names, kept as stored: the
+     * app checks each value), its profiles and the default's index. [checked]: a Memory Books
+     * version the app was checked with. [created]: a new profile's index. [error]: `notFound`
+     * (no Memory Books settings), `unchecked`, `gone`, `readOnly`, `invalid`, `notAllowed` or `failed`.
+     */
+    @Serializable
+    data class MemoryBooksSettings(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val checked: Boolean = false,
+        val settings: JsonObject = JsonObject(emptyMap()),
+        val profiles: List<MemoryBooksProfileDto> = emptyList(),
+        val defaultProfile: Int = 0,
+        val providers: List<ProfileProviderDto> = emptyList(),
+        val created: Int? = null
+    ) : BridgeMessage
+
+    /** The answer to `requestMemoryPrompts`, tagged [requestId]. [ok] false: the prompt file can't be read. */
+    @Serializable
+    data class MemoryPrompts(val requestId: String, val ok: Boolean, val prompts: List<MemoryPromptDto> = emptyList()) : BridgeMessage
+
     /** While the app is choosing messages, the user tapped message [id] in the chat. */
     @Serializable
     data class MessagePicked(val id: Int) : BridgeMessage
@@ -539,3 +564,30 @@ data class ApiModelDto(val id: String, val name: String = "")
 /** A Connection Manager profile: SillyTavern's [id] and its [name]. */
 @Serializable
 data class ConnectionProfileDto(val id: String, val name: String)
+
+/**
+ * One Memory Books profile at [index] in its list, never with an address or API key. [api]: its
+ * connection, Memory Books' own value. [readOnly]: `ownKey`, `boundConnection` or `unknown`, null
+ * when the app may edit it. [legacyPrompt]: an old custom prompt wins over [prompt].
+ */
+@Serializable
+data class MemoryBooksProfileDto(
+    val index: Int,
+    val key: String = "",
+    val name: String = "",
+    val api: String = "",
+    val builtin: Boolean = false,
+    val legacyPrompt: Boolean = false,
+    val readOnly: String? = null,
+    val model: String? = null,
+    val temperature: Double? = null,
+    val prompt: String? = null
+)
+
+/** One of Memory Books' named providers: its own value [api] and its [name]. */
+@Serializable
+data class ProfileProviderDto(val api: String, val name: String)
+
+/** One summary prompt in Memory Books' prompt file. */
+@Serializable
+data class MemoryPromptDto(val key: String, val name: String)

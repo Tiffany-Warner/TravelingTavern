@@ -159,7 +159,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
             is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult,
-            is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook, is BridgeMessage.MessagePicked, is BridgeMessage.ChatDisplay -> Unit
+            is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook, is BridgeMessage.MessagePicked, is BridgeMessage.ChatDisplay,
+            is BridgeMessage.MemoryBooksSettings, is BridgeMessage.MemoryPrompts -> Unit
         }
         _messages.tryEmit(message)
     }
@@ -198,6 +199,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.MemoryBookChanged -> "memoryBookChanged"
         is BridgeMessage.MessagePicked -> "messagePicked"
         is BridgeMessage.ChatDisplay -> "chatDisplay${if (ok) "" else " failed"}"
+        // No names, models or prompts.
+        is BridgeMessage.MemoryBooksSettings -> if (ok) "memoryBooksSettings ok (${profiles.size})" else "memoryBooksSettings ${error.orEmpty()}"
+        is BridgeMessage.MemoryPrompts -> "memoryPrompts ok=$ok (${prompts.size})"
         is BridgeMessage.MemoryBook -> if (ok) "memoryBook ok (${entries.size})" else "memoryBook ${error.orEmpty()}"
         else -> this::class.simpleName.orEmpty()
     }

@@ -20,6 +20,7 @@ import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
@@ -40,6 +41,7 @@ import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import dagger.Binds
@@ -75,6 +77,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindMemoryBooksRepository(impl: MemoryBooksRepositoryImpl): MemoryBooksRepository
+
+    @Binds
+    abstract fun bindMemoryBooksSettingsRepository(impl: MemoryBooksSettingsRepositoryImpl): MemoryBooksSettingsRepository
 
     @Binds
     abstract fun bindPersonaRepository(impl: PersonaRepositoryImpl): PersonaRepository

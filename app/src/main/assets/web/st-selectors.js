@@ -499,6 +499,87 @@
             profileKey: 'profileKey',
             chatProfileKey: 'memoryProfileKey',
             /**
+             * The settings the app's Memory Books screen shows, in moduleSettings, by the app's own
+             * name. Memory Books reads them live; its panel saves each with saveSettingsDebounced.
+             * Limits are its panel's: messages 5–200, tokens 1–1,000,000, kept visible 0–50, earlier
+             * memories 0–7, max length 0 or more (0: SillyTavern's own). `autoCount` is `messages`
+             * or `tokens` (anything else reads as messages). `hide` is one of `hideModes`; without it
+             * the old switches `hideLegacyAll` / `hideLegacyLast` decide, and a write removes them,
+             * as its panel does. `versions`: as `previewVersions`.
+             */
+            settings: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                keys: Object.freeze({
+                    reviewMemories: 'showMemoryPreviews',
+                    autoMemories: 'autoSummaryEnabled',
+                    autoCount: 'autoSummaryTriggerMode',
+                    autoMessages: 'autoSummaryInterval',
+                    autoTokens: 'autoSummaryTokenThreshold',
+                    reviewSummaries: 'showConsolidationPreviews',
+                    hide: 'autoHideMode',
+                    keepVisible: 'unhiddenEntriesCount',
+                    earlierMemories: 'defaultMemoryCount',
+                    maxLength: 'maxTokens',
+                }),
+                switches: Object.freeze(['reviewMemories', 'autoMemories', 'reviewSummaries']),
+                numbers: Object.freeze({
+                    autoMessages: Object.freeze([5, 200]),
+                    autoTokens: Object.freeze([1, 1000000]),
+                    keepVisible: Object.freeze([0, 50]),
+                    earlierMemories: Object.freeze([0, 7]),
+                    maxLength: Object.freeze([0, Number.MAX_SAFE_INTEGER]),
+                }),
+                autoCounts: Object.freeze({ messages: 'messages', tokens: 'tokens' }),
+                hideModes: Object.freeze({ none: 'none', all: 'all', last: 'last' }),
+                hideLegacyAll: 'autoHideAllMessages',
+                hideLegacyLast: 'autoHideLastMemory',
+            }),
+            /**
+             * A profile's fields. `connection`: `api` (one of `providers`, `sameAsSillyTavern`,
+             * `custom` or `ownKey`), `model`, `temperature` (`temperatureRange`), `boundProfile` (a
+             * Custom connection bound to a SillyTavern connection profile), and for `ownKey` (Full Manual
+             * Configuration) its own endpoint and API key, which the app never reads. `prompt`: the
+             * summary prompt's key; `legacyPrompt`: old custom prompt text, which wins over it.
+             * `builtin`: the one "Current SillyTavern Settings" profile, whose name and connection
+             * Memory Books puts back on every save (`builtinName`: its translated name). A new key
+             * is `keyPrefix` + Date.now() in base 36 + '-' + 8 random base-36 characters; a new name
+             * drops `nameForbidden` and gets " (1)", " (2)" … when taken (its generateSafeProfileName).
+             */
+            profile: Object.freeze({
+                name: 'name',
+                connection: 'connection',
+                api: 'api',
+                model: 'model',
+                temperature: 'temperature',
+                boundProfile: 'connectionProfileId',
+                prompt: 'preset',
+                legacyPrompt: 'prompt',
+                builtin: 'isBuiltinCurrentST',
+                builtinName: Object.freeze(['Current SillyTavern Settings', 'STMemoryBooks_Profile_CurrentST']),
+                sameAsSillyTavern: 'current_st',
+                custom: 'custom',
+                ownKey: 'full-manual',
+                keyPrefix: 'profile-',
+                nameForbidden: /[<>:"/\\|?*]/g,
+                modelForbidden: /[<>]/g,
+                temperatureRange: Object.freeze([0, 2]),
+            }),
+            /** Its profile editor's provider list ([api, name]), between Same as SillyTavern and Custom. */
+            providers: Object.freeze([
+                ['ai21', 'AI21'], ['aimlapi', 'AI/ML API'], ['claude', 'Anthropic/Claude'], ['azure_openai', 'Azure OpenAI'],
+                ['chutes', 'Chutes'], ['cohere', 'Cohere'], ['cometapi', 'Comet API'], ['deepseek', 'DeepSeek'],
+                ['electronhub', 'Electron Hub'], ['fireworks', 'Fireworks'], ['makersuite', 'Google AI Studio'], ['groq', 'Groq'],
+                ['mistralai', 'MistralAI'], ['moonshot', 'Moonshot'], ['nanogpt', 'NanoGPT'], ['openai', 'OpenAI'],
+                ['openrouter', 'OpenRouter'], ['perplexity', 'Perplexity'], ['pollinations', 'Pollinations'],
+                ['siliconflow', 'SiliconFlow'], ['vertexai', 'Vertex AI'], ['xai', 'xAI'], ['zai', 'Z.AI'],
+            ].map(Object.freeze)),
+            /**
+             * Its summary prompts: a SillyTavern user file, `{ version: 1, overrides: { key: {
+             * displayName, prompt, createdAt } } }`, with every built-in after its first run. Memory
+             * Books caches it per page load, so the app reads it from the server itself (no-store).
+             */
+            promptsFile: '/user/files/stmb-summary-prompts.json',
+            /**
              * Manual mode's book: a character lock (`characterMemoryBookLocks[avatar].lorebookName`)
              * wins over the chat's own pick (`chatMetadata[chatMetadataKey].manualLorebook`). In
              * Automatic mode the book is the chat's lorebook. `boundary`: the last message id in a

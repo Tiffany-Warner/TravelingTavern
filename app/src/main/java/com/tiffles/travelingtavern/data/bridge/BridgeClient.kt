@@ -410,6 +410,46 @@ class BridgeClient @Inject constructor(
         BridgeScript.call("setChatDisplay", JsonPrimitive(requestId), JsonPrimitive(line), JsonPrimitive(jumpButton), JsonPrimitive(clipButton))
     )
 
+    /** Reads Memory Books' phone settings and profiles; answered by `memoryBooksSettings` tagged [requestId]. App origin. */
+    suspend fun requestMemoryBooksSettings(requestId: String) =
+        run(BridgeScript.call("requestMemoryBooksSettings", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Reads Memory Books' summary prompt names; answered by `memoryPrompts` tagged [requestId]. App origin. */
+    suspend fun requestMemoryPrompts(requestId: String) =
+        run(BridgeScript.call("requestMemoryPrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves Memory Books' phone setting [name] (the app's name for it) as [value], in SillyTavern's
+     * settings. Answered by `memoryBooksSettings` tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun setMemoryBooksSetting(requestId: String, name: String, value: JsonPrimitive) =
+        run(BridgeScript.call("setMemoryBooksSetting", JsonPrimitive(requestId), JsonPrimitive(name), value))
+
+    /**
+     * Saves [fields] into Memory Books' profile [index] (only while it has key [key]); [makeDefault]
+     * also makes it the default. Answered by `memoryBooksSettings`. User origin.
+     */
+    suspend fun saveMemoryBooksProfile(requestId: String, index: Int, key: String, fields: JsonObject, makeDefault: Boolean) = run(
+        BridgeScript.call(
+            "saveMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key), fields, JsonPrimitive(makeDefault)
+        )
+    )
+
+    /** A new Memory Books profile copied from profile [index] / [key], then [fields]. Answered by `memoryBooksSettings` with `created`. User origin. */
+    suspend fun createMemoryBooksProfile(requestId: String, index: Int, key: String, fields: JsonObject, makeDefault: Boolean) = run(
+        BridgeScript.call(
+            "createMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key), fields, JsonPrimitive(makeDefault)
+        )
+    )
+
+    /** Makes Memory Books' profile [index] / [key] the default. Answered by `memoryBooksSettings`. User origin. */
+    suspend fun setDefaultMemoryBooksProfile(requestId: String, index: Int, key: String) =
+        run(BridgeScript.call("setDefaultMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key)))
+
+    /** Deletes Memory Books' profile [index] / [key] by its own rules. Answered by `memoryBooksSettings`. User origin. */
+    suspend fun deleteMemoryBooksProfile(requestId: String, index: Int, key: String) =
+        run(BridgeScript.call("deleteMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key)))
+
     /**
      * Starts choosing messages: taps on the chat's messages come as `messagePicked` instead of
      * opening anything, and the range's ends are tagged [firstLabel] / [lastLabel]. DOM only.

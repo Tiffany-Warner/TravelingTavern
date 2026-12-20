@@ -20,6 +20,13 @@
 // Chat display: `requestChatDisplay` / `setChatDisplay` read and save Memory Books' line where
 // memories end, its jump button and its Clip button, saved with SillyTavern's settings save.
 //
+// Settings and profiles: `requestMemoryBooksSettings` answers `memoryBooksSettings` with the
+// settings the app's Memory Books screen shows, the profiles (never an endpoint or API key) and the
+// default; `setMemoryBooksSetting` and the profile actions (save, create, make default, delete)
+// change Memory Books' own settings object by its own rules and save it with SillyTavern's settings
+// save, as its panel does, then answer the same way. `requestMemoryPrompts` answers `memoryPrompts`
+// with the summary prompts' names, read from Memory Books' prompt file.
+//
 // Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
 // instead of SillyTavern's or the app's own tap), `showPicked` marks the range with `tt-` classes,
 // and `stopPicking` removes every mark. Nothing in SillyTavern changes.
@@ -588,6 +595,326 @@
             }
         }
 
+        // ---- Settings and profiles
+
+        const G = MB.settings;
+        const F = MB.profile;
+        const PROFILE_FIELDS = ['name', 'api', 'model', 'temperature', 'prompt'];
+
+        function hasOwn(object, name) {
+            return Object.prototype.hasOwnProperty.call(object, name);
+        }
+
+        function ownSettings(ctx) {
+            const all = ctx ? ctx[S.context.extensionSettings] : null;
+            const own = all ? all[MB.settingsKey] : null;
+            return own && typeof own === 'object' && own[MB.moduleSettings] && typeof own[MB.moduleSettings] === 'object' ? own : null;
+        }
+
+        function profileList(own) {
+            if (!Array.isArray(own[MB.profiles])) own[MB.profiles] = [];
+            return own[MB.profiles];
+        }
+
+        function connectionOf(profile) {
+            const c = profile[F.connection];
+            return c && typeof c === 'object' ? c : {};
+        }
+
+        /**
+         * The phone settings by the app's names, as stored: the app checks each value's type and
+         * limits itself. `hide` without its own value reads the old switches, as Memory Books does.
+         */
+        function phoneSettings(module) {
+            const out = {};
+            Object.keys(G.keys).forEach(function (name) {
+                if (module[G.keys[name]] !== undefined) out[name] = module[G.keys[name]];
+            });
+            if (!module[G.keys.hide]) {
+                out.hide = module[G.hideLegacyAll] ? G.hideModes.all : module[G.hideLegacyLast] ? G.hideModes.last : G.hideModes.none;
+            }
+            return out;
+        }
+
+        function knownApi(api) {
+            return api === F.sameAsSillyTavern || api === F.custom || MB.providers.some(function (p) { return p[0] === api; });
+        }
+
+        /**
+         * Why the app may not edit [profile]: `ownKey` (its own endpoint and API key), `boundConnection`
+         * (a Custom connection bound to a SillyTavern connection profile), `unknown` (no key or name,
+         * or a connection the app doesn't know), or null.
+         */
+        function readOnlyReason(profile) {
+            const c = connectionOf(profile);
+            if (typeof profile[MB.profileKey] !== 'string' || !profile[MB.profileKey] || typeof profile[F.name] !== 'string') return 'unknown';
+            if (c[F.api] === F.ownKey) return 'ownKey';
+            if (c[F.api] === F.custom && typeof c[F.boundProfile] === 'string' && c[F.boundProfile].trim()) return 'boundConnection';
+            return knownApi(c[F.api]) ? null : 'unknown';
+        }
+
+        /** The profiles as the app shows them, with their index: never an endpoint or API key. */
+        async function profilesView(own) {
+            const builtinName = await kit.translate(F.builtinName[0], F.builtinName[1]);
+            const out = [];
+            profileList(own).forEach(function (p, index) {
+                if (!p || typeof p !== 'object') return;
+                const c = connectionOf(p);
+                const item = {
+                    index: index,
+                    key: typeof p[MB.profileKey] === 'string' ? p[MB.profileKey] : '',
+                    name: p[F.builtin] === true ? builtinName : String(p[F.name] || ''),
+                    api: typeof c[F.api] === 'string' ? c[F.api] : '',
+                    builtin: p[F.builtin] === true,
+                    legacyPrompt: typeof p[F.legacyPrompt] === 'string' && p[F.legacyPrompt].trim() !== '',
+                    readOnly: readOnlyReason(p),
+                };
+                if (typeof c[F.model] === 'string') item.model = c[F.model];
+                if (typeof c[F.temperature] === 'number') item.temperature = c[F.temperature];
+                if (typeof p[F.prompt] === 'string') item.prompt = p[F.prompt];
+                out.push(item);
+            });
+            return out;
+        }
+
+        /** Everything the Memory Books screens show, plus [extra]; `notFound` without Memory Books' settings. */
+        async function settingsState(extra) {
+            const own = ownSettings(kit.context());
+            if (!own) return { ok: false, error: 'notFound' };
+            return Object.assign({
+                ok: true,
+                checked: await checkedVersion(G.versions),
+                settings: phoneSettings(own[MB.moduleSettings]),
+                profiles: await profilesView(own),
+                defaultProfile: Number.isInteger(own[MB.defaultProfile]) ? own[MB.defaultProfile] : 0,
+                providers: MB.providers.map(function (p) { return { api: p[0], name: p[1] }; }),
+            }, extra || {});
+        }
+
+        /** Runs [read] and posts its result as `memoryBooksSettings` tagged [requestId]; `failed` when it throws. */
+        function answerSettings(requestId, name, read) {
+            Promise.resolve().then(read).then(function (result) {
+                kit.post('memoryBooksSettings', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                kit.postError(name + ' failed: ' + e, name);
+                kit.post('memoryBooksSettings', { requestId: requestId, ok: false, error: 'failed' });
+            });
+        }
+
+        /** Answers `memoryBooksSettings`: the phone settings, the profiles, the default and the provider list. */
+        function requestMemoryBooksSettings(requestId) {
+            answerSettings(requestId, 'requestMemoryBooksSettings', function () { return settingsState(); });
+        }
+
+        /**
+         * Changes Memory Books' settings with [change] (on its settings object, the one its panel
+         * changes), then SillyTavern's settings save, as its panel saves. [change] answers an error
+         * name, or an object added to the answer. Refused (`unchecked`) on a version the app wasn't
+         * checked with. Answers `memoryBooksSettings` with everything read again.
+         */
+        function writeSettings(requestId, name, change) {
+            answerSettings(requestId, name, async function () {
+                const ctx = kit.context();
+                if (!ownSettings(ctx)) return { ok: false, error: 'notFound' };
+                if (!(await checkedVersion(G.versions))) return { ok: false, error: 'unchecked' };
+                const own = ownSettings(ctx);
+                const result = own ? change(own, own[MB.moduleSettings]) : 'notFound';
+                if (typeof result === 'string') return { ok: false, error: result };
+                ctx[S.context.saveSettingsDebounced]();
+                return settingsState(result);
+            });
+        }
+
+        function validSetting(name, value) {
+            if (G.switches.indexOf(name) >= 0) return typeof value === 'boolean';
+            if (hasOwn(G.numbers, name)) return Number.isInteger(value) && value >= G.numbers[name][0] && value <= G.numbers[name][1];
+            if (name === 'autoCount') return Object.values(G.autoCounts).indexOf(value) >= 0;
+            if (name === 'hide') return Object.values(G.hideModes).indexOf(value) >= 0;
+            return false;
+        }
+
+        /** Saves phone setting [name] (the app's name) as [value]; `invalid` for an unknown name or a value out of its limits. */
+        function setMemoryBooksSetting(requestId, name, value) {
+            writeSettings(requestId, 'setMemoryBooksSetting', function (own, module) {
+                if (!hasOwn(G.keys, name) || !validSetting(name, value)) return 'invalid';
+                module[G.keys[name]] = value;
+                if (name === 'hide') {
+                    delete module[G.hideLegacyAll];
+                    delete module[G.hideLegacyLast];
+                }
+                return null;
+            });
+        }
+
+        /** Profile [index] while it still has key [key] (the app's copy may be stale), else null. */
+        function profileAt(own, index, key) {
+            const p = Number.isInteger(index) ? profileList(own)[index] : null;
+            return p && typeof p === 'object' && typeof key === 'string' && key !== '' && p[MB.profileKey] === key ? p : null;
+        }
+
+        /** The fields the app may change on [profile]: none when read-only, only the prompt on the built-in one. */
+        function editableFields(profile) {
+            if (readOnlyReason(profile)) return [];
+            const fields = profile[F.builtin] === true ? ['prompt'] : PROFILE_FIELDS.slice();
+            const legacy = typeof profile[F.legacyPrompt] === 'string' && profile[F.legacyPrompt].trim() !== '';
+            return legacy ? fields.filter(function (f) { return f !== 'prompt'; }) : fields;
+        }
+
+        function validField(name, value) {
+            switch (name) {
+                case 'name': return typeof value === 'string' && value.trim() !== '';
+                case 'api': return typeof value === 'string' && value !== F.ownKey && knownApi(value);
+                case 'model': return typeof value === 'string';
+                case 'temperature': return typeof value === 'number' && value >= F.temperatureRange[0] && value <= F.temperatureRange[1];
+                case 'prompt': return typeof value === 'string';
+                default: return false;
+            }
+        }
+
+        /**
+         * Puts the shown [fields] (any of name, api, model, temperature, prompt) into [profile];
+         * every other field stays exactly as it was. `readOnly` when one isn't in [allowed],
+         * `invalid` when one can't be saved; nothing changes then.
+         */
+        function applyFields(profile, fields, allowed) {
+            const f = fields && typeof fields === 'object' ? fields : {};
+            const given = PROFILE_FIELDS.filter(function (name) { return f[name] !== undefined; });
+            if (Object.keys(f).some(function (name) { return PROFILE_FIELDS.indexOf(name) < 0; })) return 'invalid';
+            if (given.some(function (name) { return allowed.indexOf(name) < 0; })) return 'readOnly';
+            if (!given.every(function (name) { return validField(name, f[name]); })) return 'invalid';
+            if (!profile[F.connection] || typeof profile[F.connection] !== 'object') profile[F.connection] = {};
+            const c = profile[F.connection];
+            if (f.name !== undefined) profile[F.name] = f.name.trim();
+            if (f.api !== undefined) {
+                c[F.api] = f.api;
+                if (f.api !== F.custom) delete c[F.boundProfile];
+            }
+            if (f.model !== undefined) {
+                const model = f.model.replace(F.modelForbidden, '').trim();
+                if (model) c[F.model] = model;
+                else delete c[F.model];
+            }
+            if (f.temperature !== undefined) c[F.temperature] = f.temperature;
+            if (f.prompt !== undefined) profile[F.prompt] = f.prompt;
+            return null;
+        }
+
+        /** A key like the ones Memory Books makes, not used by any profile in [list]. */
+        function newProfileKey(list) {
+            let key;
+            do {
+                key = F.keyPrefix + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+            } while (list.some(function (p) { return p && p[MB.profileKey] === key; }));
+            return key;
+        }
+
+        /** [name] as Memory Books makes a new profile's name: forbidden characters dropped, " (1)" … when taken. */
+        function safeProfileName(name, list) {
+            const taken = list.map(function (p) { return p ? p[F.name] : null; });
+            const base = String(name || '').replace(F.nameForbidden, '').trim() || 'New Profile';
+            let final = base;
+            for (let n = 1; taken.indexOf(final) >= 0; n++) final = base + ' (' + n + ')';
+            return final;
+        }
+
+        /**
+         * Saves the shown [fields] of profile [index] (key [key]): every field the app doesn't show
+         * stays. [makeDefault] also makes it the default. `gone` when the profile moved or went.
+         */
+        function saveMemoryBooksProfile(requestId, index, key, fields, makeDefault) {
+            writeSettings(requestId, 'saveMemoryBooksProfile', function (own) {
+                const profile = profileAt(own, index, key);
+                if (!profile) return 'gone';
+                const error = applyFields(profile, fields, editableFields(profile));
+                if (error) return error;
+                if (makeDefault === true) own[MB.defaultProfile] = index;
+                return null;
+            });
+        }
+
+        /**
+         * A new profile copied from profile [index] (key [key]) with every field, a new key and
+         * without the built-in mark, then the shown [fields] (only the name when the source is
+         * read-only). Its name is made unique as Memory Books makes one. Answers with `created`, its index.
+         */
+        function createMemoryBooksProfile(requestId, index, key, fields, makeDefault) {
+            writeSettings(requestId, 'createMemoryBooksProfile', function (own) {
+                const source = profileAt(own, index, key);
+                if (!source) return 'gone';
+                const list = profileList(own);
+                const copy = JSON.parse(JSON.stringify(source));
+                delete copy[F.builtin];
+                copy[MB.profileKey] = newProfileKey(list);
+                const allowed = readOnlyReason(source) ? ['name'] : editableFields(copy);
+                const error = applyFields(copy, fields, allowed);
+                if (error) return error;
+                copy[F.name] = safeProfileName(copy[F.name], list);
+                list.push(copy);
+                if (makeDefault === true) own[MB.defaultProfile] = list.length - 1;
+                return { created: list.length - 1 };
+            });
+        }
+
+        /** Makes profile [index] (key [key]) the default, as Memory Books' Set as Default does. */
+        function setDefaultMemoryBooksProfile(requestId, index, key) {
+            writeSettings(requestId, 'setDefaultMemoryBooksProfile', function (own) {
+                if (!profileAt(own, index, key)) return 'gone';
+                own[MB.defaultProfile] = index;
+                return null;
+            });
+        }
+
+        /**
+         * Deletes profile [index] (key [key]) by Memory Books' rules: never the last profile or the
+         * built-in one (`notAllowed`); the default moves to the first profile when it was this one,
+         * and down one when it came after it. A chat that picked it falls back to the default.
+         */
+        function deleteMemoryBooksProfile(requestId, index, key) {
+            writeSettings(requestId, 'deleteMemoryBooksProfile', function (own) {
+                const profile = profileAt(own, index, key);
+                if (!profile) return 'gone';
+                const list = profileList(own);
+                if (list.length <= 1 || profile[F.builtin] === true) return 'notAllowed';
+                list.splice(index, 1);
+                if (own[MB.defaultProfile] === index) own[MB.defaultProfile] = 0;
+                else if (own[MB.defaultProfile] > index) own[MB.defaultProfile] -= 1;
+                return null;
+            });
+        }
+
+        /**
+         * Answers `memoryPrompts` tagged [requestId]: Memory Books' summary prompts (`key`, `name`)
+         * from its prompt file, read fresh, newest first as Memory Books lists them; `ok` false when
+         * the file can't be read or isn't its shape.
+         */
+        function requestMemoryPrompts(requestId) {
+            readPrompts().then(function (prompts) {
+                kit.post('memoryPrompts', { requestId: requestId, ok: prompts !== null, prompts: prompts || [] });
+            }, function (e) {
+                kit.postError('requestMemoryPrompts failed: ' + e, 'requestMemoryPrompts');
+                kit.post('memoryPrompts', { requestId: requestId, ok: false, prompts: [] });
+            });
+        }
+
+        async function readPrompts() {
+            const response = await fetch(MB.promptsFile, { method: 'GET', cache: 'no-store', headers: kit.context()[S.context.getRequestHeaders]() });
+            if (!response.ok) return null;
+            let data;
+            try {
+                data = JSON.parse(await response.text());
+            } catch (e) {
+                return null;
+            }
+            if (!data || typeof data.version !== 'number' || !data.overrides || typeof data.overrides !== 'object') return null;
+            return Object.keys(data.overrides).map(function (key) {
+                const item = data.overrides[key] || {};
+                const name = typeof item.displayName === 'string' && item.displayName.trim() ? item.displayName : key;
+                return { key: key, name: name, created: Date.parse(item.createdAt) || 0 };
+            }).sort(function (a, b) {
+                return b.created - a.created;
+            }).map(function (p) { return { key: p.key, name: p.name }; });
+        }
+
         // ---- Choosing messages
 
         const K = MB.picking;
@@ -660,6 +987,13 @@
             actions: {
                 requestChatDisplay: requestChatDisplay,
                 setChatDisplay: setChatDisplay,
+                requestMemoryBooksSettings: requestMemoryBooksSettings,
+                setMemoryBooksSetting: setMemoryBooksSetting,
+                saveMemoryBooksProfile: saveMemoryBooksProfile,
+                createMemoryBooksProfile: createMemoryBooksProfile,
+                setDefaultMemoryBooksProfile: setDefaultMemoryBooksProfile,
+                deleteMemoryBooksProfile: deleteMemoryBooksProfile,
+                requestMemoryPrompts: requestMemoryPrompts,
                 startPicking: startPicking,
                 showPicked: showPicked,
                 stopPicking: stopPicking,
