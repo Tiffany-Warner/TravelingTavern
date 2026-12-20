@@ -532,7 +532,11 @@
                 const name = scene ? MB.commands.scene : MB.commands.next;
                 const command = parser && parser.commands ? parser.commands[name] : null;
                 if (!command || typeof command.callback !== 'function') throw new Error('No /' + name + ' command');
-                Promise.resolve(command.callback({}, scene ? start + '-' + end : '')).catch(function (e) {
+                const before = scene ? sceneRange() : null;
+                const chatId = scene ? currentChatId() : null;
+                Promise.resolve(command.callback({}, scene ? start + '-' + end : '')).then(function () {
+                    if (scene) return clearOwnScene(start, end, before, chatId);
+                }).catch(function (e) {
                     kit.postError('makeMemory failed: ' + e, 'makeMemory');
                 });
                 kit.post('memoryJobResult', { requestId: requestId, ok: true });
@@ -540,6 +544,54 @@
                 kit.postError('makeMemory failed: ' + e, 'makeMemory');
                 kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'failed' });
             }
+        }
+
+        /** The open chat's scene range as Memory Books keeps it: `{ start, end }`, null parts when unset. */
+        function sceneRange() {
+            const ctx = kit.context();
+            const meta = ctx && ctx[S.context.chatMetadata] ? ctx[S.context.chatMetadata][MB.chatMetadataKey] : null;
+            const value = function (v) { return Number.isInteger(v) ? v : null; };
+            return { start: value(meta && meta[MB.scene.start]), end: value(meta && meta[MB.scene.end]) };
+        }
+
+        function currentChatId() {
+            const ctx = kit.context();
+            return ctx && typeof ctx[S.context.getCurrentChatId] === 'function' ? ctx[S.context.getCurrentChatId]() : null;
+        }
+
+        /**
+         * After a memory made with `/scenememory start-end` (Choose messages): once the chat's jobs
+         * have ended (saved, discarded, stopped or failed; a job keeps its own copy of the range),
+         * clears the range with Memory Books' own marker buttons, as its "Clear scene after memory"
+         * would. Only a range the app set: the same chat, the range still [start]-[end], and not
+         * already that range before the command ([before]). A message that isn't shown is left.
+         */
+        async function clearOwnScene(start, end, before, chatId) {
+            if (before && before.start === start && before.end === end) return;
+            const G = MB.scene;
+            const deadline = Date.now() + G.jobsWaitMs;
+            while (await isProcessing()) {
+                if (Date.now() > deadline || currentChatId() !== chatId) return;
+                await new Promise(function (resolve) { setTimeout(resolve, G.pollMs); });
+            }
+            const now = sceneRange();
+            if (currentChatId() !== chatId || now.start !== start || now.end !== end) return;
+            const startButton = markerButton(start, G.startButton);
+            const endButton = markerButton(end, G.endButton);
+            if (!startButton || !endButton) {
+                kit.postError('Scene ' + start + '-' + end + ' not cleared: its messages are not shown', 'clearScene');
+                return;
+            }
+            startButton.click();
+            if (endButton.classList.contains(G.markerOn)) endButton.click();
+        }
+
+        /** Memory Books' marker [button] on message [id] while it is on; null otherwise. */
+        function markerButton(id, button) {
+            const C = S.chatScreen;
+            const message = document.querySelector(MB.picking.chat + ' ' + C.message + '[' + C.messageIdAttr + '="' + id + '"]');
+            const found = message ? message.querySelector(button) : null;
+            return found && found.classList.contains(MB.scene.markerOn) ? found : null;
         }
 
         // ---- Chat display

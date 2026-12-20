@@ -598,6 +598,23 @@
              */
             commands: Object.freeze({ next: 'nextmemory', scene: 'scenememory' }),
             /**
+             * The scene range `/scenememory` marks, in `chatMetadata[chatMetadataKey]` (message ids).
+             * Memory Books keeps it after the memory (unless "Clear scene after memory"), and its
+             * automatic memories refuse to run while it overlaps an earlier memory. It reads the range
+             * from its own in-memory copy too, so only its own buttons clear it: each message's
+             * `startButton` / `endButton` toggles that marker off when it has `markerOn` (checked in
+             * 9.6.1). `jobsWait`: how long the app waits for the chat's jobs to end before it gives up.
+             */
+            scene: Object.freeze({
+                start: 'sceneStart',
+                end: 'sceneEnd',
+                startButton: '.mes_stmb_start',
+                endButton: '.mes_stmb_end',
+                markerOn: 'on',
+                jobsWaitMs: 60 * 60 * 1000,
+                pollMs: 2000,
+            }),
+            /**
              * The app's message picker for a memory from chosen messages: a tap on a message
              * (`chatScreen.message`, its id in `chatScreen.messageIdAttr`) in the chat list (`chat`)
              * is the app's while `mode` is on the body, and the `tt-` classes (the app's own names)
