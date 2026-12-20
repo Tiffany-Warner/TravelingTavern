@@ -4,19 +4,27 @@ import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.memoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
+import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.Dispatchers
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,6 +35,8 @@ class MemoriesViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val repository = FakeMemoryBooksRepository()
+    private val generating = MutableStateFlow(false)
+    private val chat: ChatSessionRepository = mockk { every { generating } returns this@MemoriesViewModelTest.generating }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -36,7 +46,8 @@ class MemoriesViewModelTest {
 
     private fun viewModel() = MemoriesViewModel(
         SavedStateHandle(mapOf(Routes.FullScreen.Memories.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.Memories.ARG_CHAT_FILE to "Mara - 1")),
-        repository
+        repository,
+        chat
     )
 
     private fun memory(uid: Int, number: Int, chat: String? = "Mara - 1", start: Int = 0, end: Int = 5) =
@@ -119,5 +130,64 @@ class MemoriesViewModelTest {
         repository.jobs.value = listOf(memoryJob(id = "a"))
         repository.jobs.value = emptyList()
         assertEquals(reads + 3, repository.bookReads)
+    }
+
+    private fun TestScope.events(vm: MemoriesViewModel): MutableList<MemoriesEvent> {
+        val events = mutableListOf<MemoriesEvent>()
+        backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
+        return events
+    }
+
+    private fun MemoriesViewModel.make() = (uiState.value as MemoriesUiState.Ready).make
+
+    @Test
+    fun `Make a memory covers from after the boundary, and is off with a reason`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        assertEquals(MakeMemoryState(block = null, from = 30, profile = "Main"), vm.make())
+
+        generating.value = true
+        assertEquals(MakeMemoryBlock.ReplyRunning, vm.make().block)
+        generating.value = false
+
+        repository.jobs.value = listOf(memoryJob(chat = MemoryChat("Mara.png", "Mara - 1", "Mara")))
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.jobs.value = emptyList()
+
+        repository.book = book(listOf(memory(1, 1)), boundary = 31, count = 32)
+        vm.refresh()
+        assertEquals(MakeMemoryBlock.NothingNew, vm.make().block)
+        assertFalse(vm.make().enabled)
+        vm.makeMemory()
+        assertTrue(repository.made.isEmpty())
+    }
+
+    @Test
+    fun `Make a memory with previews off says Memory saved once the new memory is in the book`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        val events = events(vm)
+
+        vm.makeMemory()
+        assertEquals(listOf<Pair<Int?, Int?>>(null to null), repository.made)
+        repository.bookChanged.emit("Harbor")
+        assertTrue(events.isEmpty())
+
+        repository.book = book(listOf(memory(1, 1), memory(2, 2)), boundary = 31)
+        repository.bookChanged.emit("Harbor")
+        assertEquals(listOf(MemoriesEvent.MemorySaved), events)
+    }
+
+    @Test
+    fun `Make a memory that Memory Books didn't take says so`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        val events = events(vm)
+        repository.failure = MemoryBooksFailure.Failed
+
+        vm.makeMemory()
+
+        assertEquals(listOf(MemoriesEvent.MakeFailed), events)
+        assertTrue(vm.make().enabled)
     }
 }

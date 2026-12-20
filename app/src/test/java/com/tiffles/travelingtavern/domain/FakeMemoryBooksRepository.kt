@@ -59,6 +59,14 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
     }
 
+    /** Each Make a memory: its first and last message (null for "from the last memory"). */
+    val made = mutableListOf<Pair<Int?, Int?>>()
+
+    override suspend fun makeMemory(first: Int?, last: Int?): Result<Unit> {
+        made += first to last
+        return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
+
     override val available = MutableStateFlow(true)
     override val bookChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
 

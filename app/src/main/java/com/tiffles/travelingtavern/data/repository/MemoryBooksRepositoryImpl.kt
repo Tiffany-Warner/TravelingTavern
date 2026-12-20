@@ -110,6 +110,14 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         return outcome("Memory job action", ok = reply?.ok, error = reply?.error)
     }
 
+    override suspend fun makeMemory(first: Int?, last: Int?): Result<Unit> {
+        val requestId = "mbm${nextRequestId.incrementAndGet()}"
+        val reply = awaitReply({ client.makeMemory(requestId, first, last) }) {
+            it is BridgeMessage.MemoryJobResult && it.requestId == requestId
+        } as? BridgeMessage.MemoryJobResult
+        return outcome("Make a memory", ok = reply?.ok, error = reply?.error)
+    }
+
     override val available: StateFlow<Boolean> = bridge.memoryBooksOn
 
     override val bookChanged: Flow<String> =

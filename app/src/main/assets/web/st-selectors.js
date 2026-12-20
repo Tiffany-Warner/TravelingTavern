@@ -498,6 +498,13 @@
              * running module) exports `isMemoryProcessing()`: making a memory directly, or an active
              * job of the open chat.
              */
+            /**
+             * Its slash commands: `next` makes a memory from the message after the boundary to the
+             * newest (no arguments); `scene` takes "start-end" (message ids) and refuses a scene
+             * that overlaps an earlier memory unless `allowOverlap` is on. With jobs on, both queue
+             * a job and return.
+             */
+            commands: Object.freeze({ next: 'nextmemory', scene: 'scenememory' }),
             /** SillyTavern's event after a lorebook save (name, data); Memory Books saves memories with it. */
             bookChanged: 'WORLDINFO_UPDATED',
             bundleScript: 'script[src*="/third-party/SillyTavern-MemoryBooks/"]',

@@ -592,6 +592,14 @@
     <string name="memories_tier_legend">Legend</string>
     <string name="memories_tier_series">Series</string>
     <string name="memories_tier_epic">Epic</string>
+    <string name="memories_make">Make a memory</string>
+    <string name="memories_make_from">From message %1$d to the newest</string>
+    <string name="memories_make_from_profile">From message %1$d to the newest · Profile: %2$s</string>
+    <string name="memories_make_reply_running">Wait for the reply to finish.</string>
+    <string name="memories_make_memory_running">Memory Books is making a memory for this chat.</string>
+    <string name="memories_make_nothing_new">No new messages since the last memory.</string>
+    <string name="memories_saved">Memory saved</string>
+    <string name="memories_make_failed">Memory Books didn\'t start the memory. Try again.</string>
     <string name="memory_editor_title">Edit memory</string>
     <string name="memory_editor_enabled">On (the AI can use this memory)</string>
     <string name="memory_editor_not_found">This memory isn\'t in the book any more.</string>

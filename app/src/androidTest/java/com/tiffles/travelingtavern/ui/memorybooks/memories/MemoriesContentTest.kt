@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -46,7 +47,8 @@ class MemoriesContentTest {
                     onSelectKind = { calls += "kind $it" },
                     onOpenMemory = { book, uid -> calls += "open $book $uid" },
                     onChooseLorebook = { calls += "choose" },
-                    onOpenFullSillyTavern = { calls += "full" }
+                    onOpenFullSillyTavern = { calls += "full" },
+                    onMakeMemory = { calls += "make" }
                 )
             )
         }
@@ -104,5 +106,31 @@ class MemoriesContentTest {
         composeRule.onNodeWithText(context.getString(R.string.memories_load_failed)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.lorebook_retry)).performClick()
         assertEquals(listOf("retry"), calls)
+    }
+
+    private fun ready(make: MakeMemoryState) =
+        MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), MemoryCoverage(1, 160, 38), make)
+
+    @Test
+    fun makeAMemorySaysWhatItCovers_andTaps() {
+        show(ready(MakeMemoryState(block = null, from = 161, profile = "Main")))
+
+        composeRule.onNodeWithText(context.getString(R.string.memories_make_from_profile, 161, "Main")).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memories_make)).performClick()
+        assertEquals(listOf("make"), calls)
+    }
+
+    @Test
+    fun makeAMemoryIsOffWithItsReason() {
+        show(ready(MakeMemoryState(block = MakeMemoryBlock.MemoryRunning, from = 161, profile = "Main")))
+
+        composeRule.onNodeWithText(context.getString(R.string.memories_make)).assertIsNotEnabled()
+        composeRule.onNodeWithText(context.getString(R.string.memories_make_memory_running)).assertIsDisplayed()
+    }
+
+    @Test
+    fun makeAMemoryWithNothingNewOrDuringAReply() {
+        show(ready(MakeMemoryState(block = MakeMemoryBlock.NothingNew, from = 161, profile = null)))
+        composeRule.onNodeWithText(context.getString(R.string.memories_make_nothing_new)).assertIsDisplayed()
     }
 }

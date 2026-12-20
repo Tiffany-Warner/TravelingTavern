@@ -12,8 +12,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -396,6 +396,21 @@ class BridgeClient @Inject constructor(
      */
     suspend fun retryMemoryJob(requestId: String, jobId: String) =
         run(BridgeScript.call("retryMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
+
+    /**
+     * Runs Memory Books' own command for a new memory: messages [first]–[last] (`/scenememory`) when
+     * both are given, else from the last memory to the newest message (`/nextmemory`). It makes a
+     * memory with the connected model, so only from a user tap. Answered by `memoryJobResult` tagged
+     * [requestId] once started. User origin (the lease is checked first).
+     */
+    suspend fun makeMemory(requestId: String, first: Int?, last: Int?) = run(
+        BridgeScript.call(
+            "makeMemory",
+            JsonPrimitive(requestId),
+            first?.let(::JsonPrimitive) ?: JsonNull,
+            last?.let(::JsonPrimitive) ?: JsonNull
+        )
+    )
 
     /**
      * Reads character [characterId]'s chat [chatFile]'s Memory Book (it must be the page's open chat).

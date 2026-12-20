@@ -66,6 +66,13 @@ interface MemoryBooksRepository {
     /** Presses Memory Books' Retry for failed job [id]: it makes the memory again. Only from a user tap. */
     suspend fun retryJob(id: String): Result<Unit>
 
+    /**
+     * Starts a memory with Memory Books' own command: messages [first]–[last] when both are given,
+     * else from the last memory to the newest message. It uses the connected model, so only from a
+     * user tap. Success means Memory Books took the command; its job (or its own pop-up) follows.
+     */
+    suspend fun makeMemory(first: Int? = null, last: Int? = null): Result<Unit>
+
     /** True while Memory Books is installed and on (false until the page has said so, and after a reload). */
     val available: StateFlow<Boolean>
 

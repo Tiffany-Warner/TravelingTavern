@@ -333,7 +333,7 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryJobs(val chat: MemoryChatDto? = null, val jobs: List<MemoryJobDto> = emptyList()) : BridgeMessage
 
-    /** The answer to `cancelMemoryJob` / `retryMemoryJob`, tagged [requestId]. [error] is `gone` or `failed`. */
+    /** The answer to `cancelMemoryJob` / `retryMemoryJob` / `makeMemory`, tagged [requestId]. [error] is `gone` or `failed`. */
     @Serializable
     data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 

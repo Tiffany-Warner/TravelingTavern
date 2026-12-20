@@ -14,7 +14,8 @@
 //
 // Memory Book: posts `memoryBooksState` (on or off) when SillyTavern is ready and `memoryBookChanged`
 // after a lorebook save; `requestMemoryBook` answers with the open chat's book, its boundary and
-// Memory Books' entries in it, `requestMemories` with one book's entries.
+// Memory Books' entries in it, `requestMemories` with one book's entries. `makeMemory` runs
+// Memory Books' own command for the next memory or for chosen messages (always a user's tap).
 (function () {
     'use strict';
     if (window.__ttBridge) return;
@@ -490,8 +491,32 @@
             return null;
         }
 
+        /**
+         * Memory Books' `/scenememory start-end` when [start] and [end] are both message ids, else
+         * `/nextmemory`. Answers `memoryJobResult` tagged [requestId] once the command has started:
+         * Memory Books may still show its own pop-up in the page (no book, a long scene) before its
+         * job starts. `failed` when the command isn't there or throws at once.
+         */
+        function makeMemory(requestId, start, end) {
+            try {
+                const parser = kit.context()[S.context.slashCommandParser];
+                const scene = Number.isInteger(start) && Number.isInteger(end);
+                const name = scene ? MB.commands.scene : MB.commands.next;
+                const command = parser && parser.commands ? parser.commands[name] : null;
+                if (!command || typeof command.callback !== 'function') throw new Error('No /' + name + ' command');
+                Promise.resolve(command.callback({}, scene ? start + '-' + end : '')).catch(function (e) {
+                    kit.postError('makeMemory failed: ' + e, 'makeMemory');
+                });
+                kit.post('memoryJobResult', { requestId: requestId, ok: true });
+            } catch (e) {
+                kit.postError('makeMemory failed: ' + e, 'makeMemory');
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'failed' });
+            }
+        }
+
         return {
             actions: {
+                makeMemory: makeMemory,
                 answerMemoryPreview: answerMemoryPreview,
                 cancelMemoryJob: cancelMemoryJob,
                 retryMemoryJob: retryMemoryJob,

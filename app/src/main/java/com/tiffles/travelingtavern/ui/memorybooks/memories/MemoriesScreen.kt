@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -22,17 +24,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,10 +52,12 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookViewModel
+import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.memorybooks.memories.components.MemoryCard
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The Memories screen's taps, grouped so previews and tests stay readable. */
@@ -57,23 +67,40 @@ data class MemoriesActions(
     val onSelectKind: (MemoryKind) -> Unit = {},
     val onOpenMemory: (book: String, uid: Int) -> Unit = { _, _ -> },
     val onChooseLorebook: () -> Unit = {},
-    val onOpenFullSillyTavern: () -> Unit = {}
+    val onOpenFullSillyTavern: () -> Unit = {},
+    val onMakeMemory: () -> Unit = {}
 )
 
 /**
  * A chat's Memories, over Chat. With no Memory Book yet, Choose a lorebook opens the chat's
  * lorebook sheet (the same one as Chat's ⋮ → Lorebook); in Manual mode Memory Books picks the book.
+ * A memory preview for this chat opens Review memory here too, as it does over Chat.
  */
 @Composable
 fun MemoriesScreen(
     onBack: () -> Unit,
     onOpenMemory: (book: String, uid: Int) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onOpenMemoryReview: () -> Unit,
     viewModel: MemoriesViewModel = hiltViewModel(),
-    lorebookViewModel: ChatLorebookViewModel = hiltViewModel()
+    lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
+    memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(memoryReviewViewModel) { memoryReviewViewModel.onChatShown(true) }
+    MemoryReviewEffect(memoryReviewViewModel, onOpenMemoryReview)
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                MemoriesEvent.MemorySaved -> R.string.memories_saved
+                MemoriesEvent.MakeFailed -> R.string.memories_make_failed
+            }
+            snackbar.showSnackbar(resources.getString(message))
+        }
+    }
     MemoriesContent(
         uiState = uiState,
         actions = MemoriesActions(
@@ -82,8 +109,10 @@ fun MemoriesScreen(
             onSelectKind = viewModel::selectKind,
             onOpenMemory = onOpenMemory,
             onChooseLorebook = { lorebookViewModel.open(viewModel.chatFile) },
-            onOpenFullSillyTavern = onOpenFullSillyTavern
-        )
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
+            onMakeMemory = viewModel::makeMemory
+        ),
+        snackbar = snackbar
     )
     if (lorebookState.isOpen) {
         ChatLorebookSheet(
@@ -107,7 +136,7 @@ fun MemoriesContent(
     uiState: MemoriesUiState,
     actions: MemoriesActions,
     modifier: Modifier = Modifier,
-    bottomBar: @Composable () -> Unit = {}
+    snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -121,7 +150,8 @@ fun MemoriesContent(
                 }
             )
         },
-        bottomBar = bottomBar
+        bottomBar = { (uiState as? MemoriesUiState.Ready)?.let { MakeMemoryBar(it.make, actions.onMakeMemory) } },
+        snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (uiState) {
@@ -229,6 +259,37 @@ private fun KindChips(state: MemoriesUiState.Ready, onSelect: (MemoryKind) -> Un
             FilterChip(selected = kind == state.selected, onClick = { onSelect(kind) }, label = { Text(stringResource(kind.label())) })
         }
     }
+}
+
+/** One filled Make a memory button and the line under it: what it covers, or why it is off. */
+@Composable
+private fun MakeMemoryBar(make: MakeMemoryState, onMakeMemory: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Button(onClick = onMakeMemory, enabled = make.enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.memories_make))
+            }
+            Text(
+                text = makeLine(make),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun makeLine(make: MakeMemoryState): String = when (make.block) {
+    MakeMemoryBlock.ReplyRunning -> stringResource(R.string.memories_make_reply_running)
+    MakeMemoryBlock.MemoryRunning -> stringResource(R.string.memories_make_memory_running)
+    MakeMemoryBlock.NothingNew -> stringResource(R.string.memories_make_nothing_new)
+    null -> make.profile?.let { stringResource(R.string.memories_make_from_profile, make.from, it) }
+        ?: stringResource(R.string.memories_make_from, make.from)
 }
 
 private fun MemoryKind.label(): Int = when (this) {

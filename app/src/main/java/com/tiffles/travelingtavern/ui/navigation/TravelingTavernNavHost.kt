@@ -356,7 +356,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
         MemoriesScreen(
             onBack = { navController.popIfTop(entry) },
             onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.MemoryEditor.create(book, uid)) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } }
         )
     }
     coveringComposable(

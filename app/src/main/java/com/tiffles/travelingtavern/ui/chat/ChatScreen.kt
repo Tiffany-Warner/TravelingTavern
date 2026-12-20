@@ -78,6 +78,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsAction
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsViewModel
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNoticeBanner
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
@@ -203,21 +204,6 @@ fun ChatScreen(
             onCancelConfirm = lorebookViewModel::cancelConfirm,
             onDismiss = lorebookViewModel::dismiss
         )
-    }
-}
-
-/**
- * Opens Review memory for each Memory Books preview, once, and only while this screen is on view
- * (STARTED): a preview that opens elsewhere in the app waits for the return to Chat.
- */
-@Composable
-private fun MemoryReviewEffect(viewModel: ChatMemoryReviewViewModel, onOpenMemoryReview: () -> Unit) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val openReview by rememberUpdatedState(onOpenMemoryReview)
-    LaunchedEffect(viewModel, lifecycleOwner) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.previews.collect { id -> if (viewModel.claim(id)) openReview() }
-        }
     }
 }
 
