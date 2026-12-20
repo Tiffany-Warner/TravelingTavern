@@ -87,7 +87,8 @@ class ProfileEditorContentTest {
     fun theBuiltInProfile_locksNameAndConnection_withNoDelete() {
         val index = setup.profiles.indexOfFirst { it.builtin }
         show(editing(ProfileEditorMode.Edit, index))
-        composeRule.onNode(hasSetTextAction() and hasText(setup.profiles[index].name)).assertIsNotEnabled()
+        // A disabled text field has no SetText action; its text is still its EditableText.
+        composeRule.onNodeWithText(setup.profiles[index].name).assertIsNotEnabled()
         composeRule.onNodeWithText(text(R.string.mb_profile_connection)).assertIsNotEnabled()
         composeRule.onNodeWithText(text(R.string.mb_profile_prompt)).assertIsEnabled()
         composeRule.onNodeWithText(text(R.string.mb_profile_builtin)).performScrollTo().assertIsDisplayed()
@@ -114,7 +115,9 @@ class ProfileEditorContentTest {
     @Test
     fun aNewProfile_canSaveAtOnce() {
         show(editing(ProfileEditorMode.New, editableIndex()))
-        composeRule.onNodeWithText(text(R.string.mb_profile_new_title)).assertIsDisplayed()
+        // The title, and the name field filled with the same words.
+        composeRule.onNode(hasText(text(R.string.mb_profile_new_title)) and !hasSetTextAction()).assertIsDisplayed()
+        composeRule.onNode(hasText(text(R.string.mb_profile_new_title)) and hasSetTextAction()).assertIsEnabled()
         composeRule.onNodeWithText(text(R.string.mb_profile_save)).assertIsEnabled()
     }
 
