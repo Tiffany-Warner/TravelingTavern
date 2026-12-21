@@ -107,7 +107,7 @@ fun ReviewMemoryContent(
         modifier = modifier.fillMaxSize(),
         topBar = {
             ReviewMemoryTopBar(
-                heading = if (reviewing?.titleLocked == true) stringResource(R.string.memory_review_tracker_title, reviewing.title)
+                heading = if (reviewing?.titleLocked == true) stringResource(R.string.memory_review_tracker_title, reviewing.trackerName ?: reviewing.title)
                 else stringResource(R.string.memory_review_title),
                 scene = reviewing?.scene,
                 onBack = actions.onBack,
@@ -131,9 +131,11 @@ fun ReviewMemoryContent(
         }
     }
     if (reviewing?.showDiscard == true) {
+        // A tracker's memory is already saved: discarding it drops only the tracker's update.
+        val tracker = reviewing.titleLocked
         ConfirmDialog(
-            title = stringResource(R.string.memory_review_discard_title),
-            message = stringResource(R.string.memory_review_discard_message),
+            title = stringResource(if (tracker) R.string.memory_review_tracker_discard_title else R.string.memory_review_discard_title),
+            message = stringResource(if (tracker) R.string.memory_review_tracker_discard_message else R.string.memory_review_discard_message),
             confirmLabel = stringResource(R.string.memory_review_discard),
             onConfirm = actions.onConfirmDiscard,
             onDismiss = actions.onKeepReviewing
@@ -210,7 +212,13 @@ private fun ReviewMemoryPreview() {
 private fun ReviewMemoryTrackerPreview() {
     TravelingTavernTheme {
         ReviewMemoryContent(
-            uiState = previewState.copy(title = "Relationship tracker", titleLocked = true, keywords = KeywordDraft()),
+            uiState = previewState.copy(
+                title = "Relationship tracker (STMB SidePrompt)",
+                trackerName = "Relationship tracker",
+                titleLocked = true,
+                keywords = KeywordDraft(),
+                scene = previewState.scene.copy(profile = null)
+            ),
             actions = ReviewMemoryActions()
         )
     }

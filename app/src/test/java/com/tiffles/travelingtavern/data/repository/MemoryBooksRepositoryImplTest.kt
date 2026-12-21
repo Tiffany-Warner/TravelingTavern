@@ -86,6 +86,22 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
+    fun `a tracker preview keeps its name, and a memory preview has none`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage(
+            """{"v":1,"type":"memoryPreview","id":1,"title":"Assess (STMB SidePrompt)","content":"C","titleLocked":true,""" +
+                """"trackerName":"Assess","chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+        )
+        assertEquals("Assess", repository.preview.value!!.trackerName)
+
+        bridge.onRawMessage(
+            """{"v":1,"type":"memoryPreview","id":2,"title":"T","content":"C","trackerName":"Assess",""" +
+                """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+        )
+        assertNull(repository.preview.value!!.trackerName)
+    }
+
+    @Test
     fun `a new preview replaces the old, and a close of the old one leaves the new`() = runTest {
         val repository = repository()
         preview(1)

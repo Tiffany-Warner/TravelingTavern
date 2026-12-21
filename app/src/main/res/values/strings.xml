@@ -562,6 +562,8 @@
     <string name="memory_review_open_full">Open in full SillyTavern</string>
     <string name="memory_review_discard_title">Discard this memory?</string>
     <string name="memory_review_discard_message">It won\'t be saved, and these messages stay unprocessed.</string>
+    <string name="memory_review_tracker_discard_title">Discard this tracker update?</string>
+    <string name="memory_review_tracker_discard_message">It won\'t be saved.</string>
     <string name="memory_review_failed">Couldn\'t reach SillyTavern. Try again.</string>
     <string name="memory_review_not_saved">This memory wasn\'t saved: SillyTavern reloaded or closed it. Make a memory to try again.</string>
     <string name="memory_waiting">A memory for %1$s is waiting</string>

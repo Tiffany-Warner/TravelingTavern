@@ -37,7 +37,8 @@ sealed interface ReviewMemoryUiState {
 
     /**
      * Memory Books' preview [previewId] with the user's edits. [titleLocked]: a tracker preview, whose
-     * title is the tracker's name and can't change. [showDiscard]: Discard or Back asked first.
+     * title is the tracker's name and can't change; [trackerName] is that name as the heading shows
+     * it. [showDiscard]: Discard or Back asked first.
      */
     data class Reviewing(
         val previewId: Long,
@@ -46,6 +47,7 @@ sealed interface ReviewMemoryUiState {
         val keywords: KeywordDraft,
         val titleLocked: Boolean,
         val scene: MemoryScene,
+        val trackerName: String? = null,
         val busy: ReviewBusy? = null,
         val showDiscard: Boolean = false
     ) : ReviewMemoryUiState {
@@ -172,7 +174,8 @@ class ReviewMemoryViewModel @Inject constructor(
             content = preview.content,
             keywords = KeywordDraft(keywords = preview.keywords),
             titleLocked = preview.titleLocked,
-            scene = preview.scene
+            scene = preview.scene,
+            trackerName = preview.trackerName
         )
     }
 

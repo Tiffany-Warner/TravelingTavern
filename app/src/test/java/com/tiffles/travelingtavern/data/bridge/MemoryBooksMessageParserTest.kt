@@ -40,13 +40,14 @@ class MemoryBooksMessageParserTest {
 
     @Test
     fun `a locked title and a scene the page could only half read`() {
-        val raw = """{"v":1,"type":"memoryPreview","id":2,"title":"Relationship tracker","content":"C","titleLocked":true,"scene":{"profile":"SidePrompt"},""" +
-            """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+        val raw = """{"v":1,"type":"memoryPreview","id":2,"title":"Assess (STMB SidePrompt)","content":"C","titleLocked":true,""" +
+            """"trackerName":"Assess","scene":{"start":70},"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
 
         val message = BridgeMessageParser.parse(raw) as BridgeMessage.MemoryPreview
 
         assertTrue(message.titleLocked)
-        assertEquals(MemorySceneDto(profile = "SidePrompt"), message.scene)
+        assertEquals("Assess", message.trackerName)
+        assertEquals(MemorySceneDto(start = 70), message.scene)
     }
 
     @Test

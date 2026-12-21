@@ -99,13 +99,22 @@ class ReviewMemoryContentTest {
 
     @Test
     fun aTrackerShowsItsNameAsHeadingWithTheTitleReadOnlyAndNoKeywords() {
-        show(state.copy(title = "Relationship tracker", titleLocked = true))
+        show(state.copy(title = "Relationship tracker (STMB SidePrompt)", trackerName = "Relationship tracker", titleLocked = true))
 
         composeRule.onNodeWithText(context.getString(R.string.memory_review_tracker_title, "Relationship tracker")).assertIsDisplayed()
         // Read-only: Compose gives the field no text input action.
-        composeRule.onNode(hasSetTextAction() and hasText("Relationship tracker")).assertDoesNotExist()
+        composeRule.onNode(hasSetTextAction() and hasText("Relationship tracker (STMB SidePrompt)")).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.memory_review_field_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.entry_keywords)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTrackersDiscardDialogSaysOnlyTheUpdateIsLost() {
+        show(state.copy(title = "Assess (STMB SidePrompt)", trackerName = "Assess", titleLocked = true, showDiscard = true))
+
+        composeRule.onNodeWithText(text(R.string.memory_review_tracker_discard_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.memory_review_tracker_discard_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.memory_review_discard_message)).assertDoesNotExist()
     }
 
     @Test

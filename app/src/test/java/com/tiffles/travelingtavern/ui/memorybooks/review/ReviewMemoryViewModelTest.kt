@@ -91,11 +91,12 @@ class ReviewMemoryViewModelTest {
 
     @Test
     fun `a locked title can't be edited`() = runTest(dispatcher) {
-        val (vm, _) = open(memoryPreview(title = "Relationship tracker", titleLocked = true))
+        val (vm, _) = open(memoryPreview(title = "Relationship tracker (STMB SidePrompt)", titleLocked = true, trackerName = "Relationship tracker"))
 
         vm.onTitleChange("Other")
 
-        assertEquals("Relationship tracker", vm.reviewing.title)
+        assertEquals("Relationship tracker (STMB SidePrompt)", vm.reviewing.title)
+        assertEquals("Relationship tracker", vm.reviewing.trackerName)
     }
 
     @Test

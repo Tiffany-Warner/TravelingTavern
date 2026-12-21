@@ -212,6 +212,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         content = page.content,
         keywords = page.keywords,
         titleLocked = page.titleLocked,
+        trackerName = page.trackerName?.takeIf { page.titleLocked && it.isNotBlank() },
         scene = MemoryScene(
             firstMessage = page.scene?.start,
             lastMessage = page.scene?.end,

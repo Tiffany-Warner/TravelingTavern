@@ -142,5 +142,6 @@ fun memoryPreview(
     content: String = "Mara met the keeper.",
     keywords: List<String> = listOf("lighthouse"),
     titleLocked: Boolean = false,
-    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
-) = MemoryPreview(id, title, content, keywords, titleLocked, MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9), chat)
+    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
+    trackerName: String? = null
+) = MemoryPreview(id, title, content, keywords, titleLocked, MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9), chat, trackerName)

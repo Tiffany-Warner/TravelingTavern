@@ -315,6 +315,7 @@ sealed interface BridgeMessage {
         val content: String,
         val keywords: List<String> = emptyList(),
         val titleLocked: Boolean = false,
+        val trackerName: String? = null,
         val scene: MemorySceneDto? = null,
         val chat: MemoryChatDto
     ) : BridgeMessage

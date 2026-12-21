@@ -89,15 +89,17 @@
             if (!chat) return;
             shown = { id: ++lastId, dialog: dialog, locked: isLocked(fields.title) };
             dialog.addEventListener('close', check);
-            kit.post('memoryPreview', {
+            const preview = {
                 id: shown.id,
                 title: fields.title.value,
                 content: fields.content.value,
                 keywords: splitKeywords(fields.keywords.value),
                 titleLocked: shown.locked,
-                scene: sceneInfo(dialog),
+                scene: sceneInfo(dialog, shown.locked),
                 chat: chat,
-            });
+            };
+            if (shown.locked) preview.trackerName = trackerName(fields.title.value);
+            kit.post('memoryPreview', preview);
         }
 
         function closeShown() {
@@ -140,7 +142,18 @@
          * The scene box's message range and profile; a part that doesn't read as expected is left out.
          * Memory Books checks that the three numbers are numbers, and its template shows a 0 as "?".
          */
-        function sceneInfo(dialog) {
+        /** A tracker's name from its locked title: Memory Books' side prompt suffix dropped. */
+        function trackerName(title) {
+            const text = String(title || '');
+            const suffix = MB.entry.trackerSuffix;
+            return text.endsWith(suffix) ? text.slice(0, -suffix.length).trim() : text;
+        }
+
+        /**
+         * The scene box's range and profile. A side prompt (tracker) preview, [locked], shows a fixed
+         * placeholder as its profile, so none is given for it.
+         */
+        function sceneInfo(dialog, locked) {
             const lines = dialog.querySelectorAll(P.sceneLines);
             const info = {};
             const range = lines[0] ? /(\d+|\?)\s*-\s*(\d+|\?)\s*\((\d+|\?)/.exec(lines[0].textContent || '') : null;
@@ -150,7 +163,7 @@
                 info.count = sceneNumber(range[3]);
             }
             const profile = lines[1] ? /:\s*(.+)$/.exec((lines[1].textContent || '').trim()) : null;
-            if (profile && profile[1].trim()) info.profile = profile[1].trim();
+            if (!locked && profile && profile[1].trim()) info.profile = profile[1].trim();
             return info;
         }
 
