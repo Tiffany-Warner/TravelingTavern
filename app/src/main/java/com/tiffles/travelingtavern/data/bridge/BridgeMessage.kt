@@ -376,7 +376,8 @@ sealed interface BridgeMessage {
      * `unreadable` (the file can't be read or isn't Memory Books' shape; nothing written),
      * `unchecked`, `invalid`, `gone`, `failed`. [checked]: writes allowed on this Memory Books
      * version. [written]: the file was written (Memory Books' copy in the page is now old).
-     * [created]: the new prompt's key.
+     * [created]: the new prompt's key. [file]: the whole prompt file as read (or as written), for
+     * the phone's copy; never logged.
      */
     @Serializable
     data class MemoryPrompts(
@@ -386,7 +387,8 @@ sealed interface BridgeMessage {
         val checked: Boolean = false,
         val written: Boolean = false,
         val created: String? = null,
-        val prompts: List<MemoryPromptDto> = emptyList()
+        val prompts: List<MemoryPromptDto> = emptyList(),
+        val file: JsonObject? = null
     ) : BridgeMessage
 
     /** The answer to `awaitReloadable` [requestId]: reloading the page now would lose nothing. */

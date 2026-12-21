@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,9 @@ interface MemoryBooksSettingsRepository {
      * until nothing would be lost (a reply, a memory, a review, a chat save, a message edit).
      */
     val promptReload: StateFlow<PromptReload>
+
+    /** Set while the prompt file last read looks like Memory Books reset it and lost prompts. */
+    val promptReset: StateFlow<PromptResetNotice?>
 
     suspend fun setup(): Result<MemoryBooksSetup>
 
@@ -67,4 +71,10 @@ interface MemoryBooksSettingsRepository {
 
     /** Removes prompt [key]'s entry: a custom prompt goes; a built-in gets its original text back. */
     suspend fun deletePrompt(key: String): Result<MemoryPromptList>
+
+    /** Writes the phone's copy of the prompt file back over a reset one. */
+    suspend fun restorePrompts(): Result<MemoryPromptList>
+
+    /** Keeps the reset prompt file: it becomes the phone's copy. */
+    suspend fun dismissPromptReset()
 }

@@ -22,6 +22,9 @@ data class MemoryPrompt(
 /** Memory Books' summary prompts, read fresh. [writable]: the app may change them (a Memory Books version it was checked with). */
 data class MemoryPromptList(val prompts: List<MemoryPrompt>, val writable: Boolean)
 
+/** Memory Books reset its prompt file and lost prompts; the phone has a copy taken at [takenAt]. */
+data class PromptResetNotice(val takenAt: java.time.Instant)
+
 /** A prompt made by a copy: its [key], with every prompt read again in [list]. */
 data class CopiedPrompt(val key: String, val list: MemoryPromptList)
 

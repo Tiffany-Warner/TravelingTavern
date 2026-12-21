@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.AutoMemoryCount
 import com.tiffles.travelingtavern.domain.model.memorybooks.CreatedProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.HideAfterMemory
@@ -30,6 +31,9 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
     override val latest = MutableStateFlow<MemoryBooksSetup?>(null)
     override val latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
     override val promptReload = MutableStateFlow<PromptReload>(PromptReload.Idle)
+    override val promptReset = MutableStateFlow<PromptResetNotice?>(null)
+    var restoreCalls = 0
+    var dismissCalls = 0
     val changes = mutableListOf<MemoryBooksSettingChange>()
     val saved = mutableListOf<Triple<ProfileRef, ProfileFields, Boolean>>()
     val created = mutableListOf<Triple<ProfileRef, ProfileFields, Boolean>>()
@@ -140,6 +144,16 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
             if (prompts[i].builtin) prompts[i] = prompts[i].copy(text = null) else prompts.removeAt(i)
             null
         }.map { promptList() }
+    }
+
+    override suspend fun restorePrompts(): Result<MemoryPromptList> {
+        restoreCalls++
+        return promptWrite { promptReset.value = null; null }.map { promptList() }
+    }
+
+    override suspend fun dismissPromptReset() {
+        dismissCalls++
+        promptReset.value = null
     }
 
     private fun promptList() = MemoryPromptList(prompts.toList(), promptsWritable).also { latestPrompts.value = it }

@@ -1,5 +1,10 @@
 package com.tiffles.travelingtavern.data.repository
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import io.mockk.coVerify
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
@@ -34,8 +39,10 @@ class MemoryBooksSettingsRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
-    private val reloader: PromptReloader = mockk(relaxed = true)
-    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client, reloader)
+    private val reloadState = MutableStateFlow<PromptReload>(PromptReload.Idle)
+    private val reloader: PromptReloader = mockk(relaxed = true) { every { state } returns reloadState }
+    private val backup: PromptBackupKeeper = mockk(relaxed = true)
+    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client, reloader, backup)
 
     @Before
     fun setUp() {
@@ -139,6 +146,46 @@ class MemoryBooksSettingsRepositoryImplTest {
         val list = repository.prompts().getOrThrow()
         assertEquals(false, list.writable)
         assertEquals(listOf("Main"), list.prompts.single().usedBy)
+    }
+
+    @Test
+    fun `an answer's file goes to the phone's copy with the built-in keys`() = runTest {
+        coEvery { client.requestMemoryPrompts(any()) } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"file":{"version":1,"overrides":{}},""" +
+                """"prompts":[{"key":"mine","name":"Mine","text":"t"},{"key":"summary","name":"Summary","builtin":true}]""")
+            true
+        }
+        repository.prompts().getOrThrow()
+        coVerify { backup.onFile(JsonObject(mapOf("version" to JsonPrimitive(1), "overrides" to JsonObject(emptyMap()))), setOf("summary")) }
+    }
+
+    @Test
+    fun `Restore writes the phone's copy, and fails without one`() = runTest {
+        val copy = JsonObject(mapOf("version" to JsonPrimitive(1)))
+        coEvery { backup.stored() } returns null
+        assertTrue(repository.restorePrompts().isFailure)
+        coEvery { backup.stored() } returns copy
+        coEvery { client.restoreMemoryPrompts(any(), any()) } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"written":true,"prompts":[]""")
+            true
+        }
+        assertTrue(repository.restorePrompts().isSuccess)
+        coVerify { client.restoreMemoryPrompts(any(), copy) }
+        coVerify { reloader.request() }
+    }
+
+    @Test
+    fun `a command waits for a prompt reload that is about to start or running`() = runTest {
+        reloadState.value = PromptReload.Pending
+        coEvery { client.requestMemoryPrompts(any()) } answers {
+            answerPrompts(firstArg(), """"ok":true,"checked":true,"prompts":[]""")
+            true
+        }
+        val read = async { repository.prompts() }
+        runCurrent()
+        coVerify(exactly = 0) { client.requestMemoryPrompts(any()) }
+        reloadState.value = PromptReload.Idle
+        assertTrue(read.await().isSuccess)
     }
 
     @Test

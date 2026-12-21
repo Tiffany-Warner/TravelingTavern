@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -37,7 +38,8 @@ import javax.inject.Singleton
 class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
-    private val reloader: PromptReloader
+    private val reloader: PromptReloader,
+    private val backup: PromptBackupKeeper
 ) : MemoryBooksSettingsRepository {
 
     private val nextRequestId = AtomicLong()
@@ -46,6 +48,7 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     private val _latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
     override val latestPrompts: StateFlow<MemoryPromptList?> = _latestPrompts.asStateFlow()
     override val promptReload: StateFlow<PromptReload> = reloader.state
+    override val promptReset: StateFlow<PromptResetNotice?> = backup.reset
 
     override suspend fun setup(): Result<MemoryBooksSetup> =
         exchange("Memory Books settings read") { client.requestMemoryBooksSettings(it) }.map { it.toDomain() }
@@ -88,6 +91,15 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     override suspend fun deletePrompt(key: String): Result<MemoryPromptList> =
         promptExchange("Memory prompt delete", PROMPT_WRITE_TIMEOUT, write = true) { client.deleteMemoryPrompt(it, key) }.map { it.toList() }
 
+    override suspend fun restorePrompts(): Result<MemoryPromptList> {
+        val stored = backup.stored() ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        return promptExchange("Memory prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
+            client.restoreMemoryPrompts(it, stored)
+        }.map { it.toList() }
+    }
+
+    override suspend fun dismissPromptReset() = backup.dismiss()
+
     /**
      * Sends one prompt command and waits for its `memoryPrompts` answer, at most [timeout]. After a
      * [write] that wrote the file, or got no answer (it may have), the page reloads once it is safe.
@@ -114,8 +126,11 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         return Result.failure(MemoryBooksException(failure))
     }
 
-    private fun BridgeMessage.MemoryPrompts.toList() =
-        MemoryPromptList(prompts.map { it.toDomain() }, writable = checked).also { _latestPrompts.value = it }
+    /** The answer's prompts, kept as the latest; its file goes to the phone's copy (or raises a reset). */
+    private suspend fun BridgeMessage.MemoryPrompts.toList(): MemoryPromptList {
+        file?.let { backup.onFile(it, prompts.filter { p -> p.builtin }.map { p -> p.key }.toSet()) }
+        return MemoryPromptList(prompts.map { it.toDomain() }, writable = checked).also { _latestPrompts.value = it }
+    }
 
     /** Sends one settings command and waits for its `memoryBooksSettings` answer. */
     private suspend fun exchange(
@@ -137,15 +152,23 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     }
 
     /** Sends a command once the page is ready and waits for its answer; null when none came in time. */
+    /**
+     * Sends once no prompt reload is about to start or running (the reload would cut the command
+     * off), at most [RELOAD_WAIT], then waits for the answer, at most [timeout].
+     */
     private suspend fun awaitReply(
         send: suspend () -> Boolean,
         timeout: Duration = ACTION_TIMEOUT,
         matches: (BridgeMessage) -> Boolean
-    ): BridgeMessage? =
-        withTimeoutOrNull(timeout) {
+    ): BridgeMessage? {
+        withTimeoutOrNull(RELOAD_WAIT) {
+            reloader.state.first { it == PromptReload.Idle || it is PromptReload.Waiting }
+        }
+        return withTimeoutOrNull(timeout) {
             bridge.isReady.first { it }
             bridge.messages.sendAndAwait(send, matches)
         }
+    }
 
     private companion object {
         const val TAG = "MemoryBooksSettings"
@@ -155,5 +178,8 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
 
         /** A prompt write reads the file, then uploads it whole: two server round trips. */
         val PROMPT_WRITE_TIMEOUT = 20.seconds
+
+        /** The longest a command waits for a prompt reload: the reload's page-ready bound and a slow load after it. */
+        val RELOAD_WAIT = 45.seconds
     }
 }

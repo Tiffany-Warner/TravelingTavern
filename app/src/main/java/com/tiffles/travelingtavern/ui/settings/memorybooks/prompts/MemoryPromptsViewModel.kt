@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
@@ -53,13 +54,19 @@ sealed interface PromptsUiState {
     /** Memory Books' prompt file can't be read or isn't its shape: edit in full SillyTavern. */
     data object Unreadable : PromptsUiState
 
-    /** [profiles]: the profiles whose prompt the app may set. [working]: a change is being saved. */
+    /**
+     * [profiles]: the profiles whose prompt the app may set. [working]: a change is being saved.
+     * [reset]: Memory Books reset its prompts and the phone has a copy; [confirmRestore]: its
+     * Restore asks first.
+     */
     data class Ready(
         val list: MemoryPromptList,
         val profiles: List<MemoryBooksProfile> = emptyList(),
         val sheet: PromptsSheet? = null,
         val confirm: PromptConfirm? = null,
-        val working: Boolean = false
+        val working: Boolean = false,
+        val reset: PromptResetNotice? = null,
+        val confirmRestore: Boolean = false
     ) : PromptsUiState {
         fun actionsFor(prompt: MemoryPrompt): List<PromptAction> = promptActions(prompt, list.writable)
 
@@ -90,7 +97,8 @@ class MemoryPromptsViewModel @Inject constructor(
         val load: Load = Load.Loading,
         val sheet: PromptsSheet? = null,
         val confirm: PromptConfirm? = null,
-        val working: Boolean = false
+        val working: Boolean = false,
+        val confirmRestore: Boolean = false
     )
 
     private val local = MutableStateFlow(Local())
@@ -102,7 +110,7 @@ class MemoryPromptsViewModel @Inject constructor(
     val reload: StateFlow<PromptReload> = repository.promptReload
 
     val uiState: StateFlow<PromptsUiState> =
-        combine(memoryBooks.available, repository.latestPrompts, local, profiles, reload) { on, list, state, editable, reloading ->
+        combine(memoryBooks.available, repository.latestPrompts, local.combine(repository.promptReset, ::Pair), profiles, reload) { on, list, (state, reset), editable, reloading ->
             when {
                 // The page reload after a save drops Memory Books for a moment; it isn't off.
                 !on && reloading.reloadingPage() -> PromptsUiState.Loading
@@ -110,7 +118,7 @@ class MemoryPromptsViewModel @Inject constructor(
                 state.load == Load.Failed -> PromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> PromptsUiState.Unreadable
                 state.load == Load.Loading || list == null -> PromptsUiState.Loading
-                else -> PromptsUiState.Ready(list, editable, state.sheet, state.confirm, state.working)
+                else -> PromptsUiState.Ready(list, editable, state.sheet, state.confirm, state.working, reset, state.confirmRestore && reset != null)
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, PromptsUiState.Loading)
 
@@ -162,6 +170,19 @@ class MemoryPromptsViewModel @Inject constructor(
     fun confirm() {
         val confirm = local.value.confirm ?: return
         change { repository.deletePrompt(confirm.prompt.key).also { local.update { it.copy(confirm = null) } } }
+    }
+
+    /** Restore on the reset banner: asks first. */
+    fun askRestore() = local.update { it.copy(confirmRestore = true) }
+
+    fun cancelRestore() = local.update { it.copy(confirmRestore = false) }
+
+    /** Writes the phone's copy back over the reset file; the page then reloads as after any save. */
+    fun restore() = change { repository.restorePrompts().also { local.update { it.copy(confirmRestore = false) } } }
+
+    /** Keeps the reset file: it becomes the phone's copy and the banner goes. */
+    fun dismissReset() {
+        viewModelScope.launch { repository.dismissPromptReset() }
     }
 
     /** Sets [profile]'s prompt to [prompt], through the profile save (every other field stays). */

@@ -42,6 +42,12 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
@@ -65,7 +71,11 @@ data class PromptsActions(
     val onCloseSheet: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onCancelConfirm: () -> Unit = {},
-    val onOpenFullSillyTavern: () -> Unit = {}
+    val onOpenFullSillyTavern: () -> Unit = {},
+    val onRestore: () -> Unit = {},
+    val onConfirmRestore: () -> Unit = {},
+    val onCancelRestore: () -> Unit = {},
+    val onDismissReset: () -> Unit = {}
 )
 
 /** Settings → Memory Books → Memory prompts. Opening one, New prompt and Duplicate open the prompt editor. */
@@ -103,7 +113,11 @@ fun MemoryPromptsScreen(
             onCloseSheet = viewModel::closeSheet,
             onConfirm = viewModel::confirm,
             onCancelConfirm = viewModel::cancelConfirm,
-            onOpenFullSillyTavern = onOpenFullSillyTavern
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
+            onRestore = viewModel::askRestore,
+            onConfirmRestore = viewModel::restore,
+            onCancelRestore = viewModel::cancelRestore,
+            onDismissReset = viewModel::dismissReset
         ),
         snackbar = snackbar
     )
@@ -174,6 +188,11 @@ private fun PromptList(state: PromptsUiState.Ready, actions: PromptsActions) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        state.reset?.let { reset ->
+            item(key = "reset") {
+                ResetBanner(reset, canRestore = state.list.writable && !state.working, onRestore = actions.onRestore, onDismiss = actions.onDismissReset)
+            }
+        }
         if (!state.list.writable) {
             item(key = "unchecked") {
                 InlineBanner(tone = BannerTone.Neutral, actions = {
@@ -231,6 +250,28 @@ private fun Overlays(state: PromptsUiState.Ready, actions: PromptsActions) {
         null -> Unit
     }
     state.confirm?.let { PromptConfirmDialog(it, state.working, actions.onConfirm, actions.onCancelConfirm) }
+    if (state.confirmRestore) {
+        ConfirmDialog(
+            title = stringResource(R.string.mb_prompts_restore_title),
+            message = stringResource(R.string.mb_prompts_restore_message),
+            confirmLabel = stringResource(R.string.mb_prompts_restore),
+            onConfirm = actions.onConfirmRestore,
+            onDismiss = actions.onCancelRestore
+        )
+    }
+}
+
+/** Memory Books reset its prompts: the phone's copy can be written back (Restore) or let go (Dismiss). */
+@Composable
+private fun ResetBanner(reset: PromptResetNotice, canRestore: Boolean, onRestore: () -> Unit, onDismiss: () -> Unit) {
+    val taken = remember(reset) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .format(reset.takenAt.atZone(ZoneId.systemDefault()))
+    }
+    InlineBanner(tone = BannerTone.Neutral, actions = {
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.mb_prompts_reset_dismiss)) }
+        TextButton(onClick = onRestore, enabled = canRestore) { Text(stringResource(R.string.mb_prompts_restore)) }
+    }) { Text(stringResource(R.string.mb_prompts_reset_banner, taken), style = MaterialTheme.typography.bodyMedium) }
 }
 
 internal fun previewPrompts(writable: Boolean = true) = MemoryPromptList(
@@ -254,6 +295,14 @@ private fun MemoryPromptsPreview() {
 private fun MemoryPromptsDeletePreview() {
     val list = previewPrompts()
     TravelingTavernTheme { MemoryPromptsContent(PromptsUiState.Ready(list, confirm = PromptConfirm.Delete(list.prompts[0])), PromptsActions()) }
+}
+
+@Preview(name = "Memory prompts · reset", showBackground = true)
+@Composable
+private fun MemoryPromptsResetPreview() {
+    TravelingTavernTheme {
+        MemoryPromptsContent(PromptsUiState.Ready(previewPrompts(), reset = PromptResetNotice(Instant.parse("2026-12-20T15:30:00Z"))), PromptsActions())
+    }
 }
 
 @Preview(name = "Memory prompts · unreadable", showBackground = true)

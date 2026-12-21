@@ -441,6 +441,13 @@ class BridgeClient @Inject constructor(
     suspend fun awaitReloadable(requestId: String) =
         run(BridgeScript.call("awaitReloadable", JsonPrimitive(requestId)), CommandOrigin.App)
 
+    /**
+     * Replaces every summary prompt with those of [file] (the phone's copy of the prompt file).
+     * Answered by `memoryPrompts`. User origin.
+     */
+    suspend fun restoreMemoryPrompts(requestId: String, file: JsonObject) =
+        run(BridgeScript.call("restoreMemoryPrompts", JsonPrimitive(requestId), file))
+
     /** Removes summary prompt [key] from the prompt file. Answered by `memoryPrompts`. User origin. */
     suspend fun deleteMemoryPrompt(requestId: String, key: String) =
         run(BridgeScript.call("deleteMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key)))

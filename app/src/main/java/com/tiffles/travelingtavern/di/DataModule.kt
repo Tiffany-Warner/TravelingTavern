@@ -29,6 +29,8 @@ import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
 import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
+import com.tiffles.travelingtavern.data.settings.PromptBackupStore
+import com.tiffles.travelingtavern.data.settings.PromptBackups
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
@@ -100,6 +102,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository
+
+    @Binds
+    abstract fun bindPromptBackups(impl: PromptBackupStore): PromptBackups
 
     @Binds
     abstract fun bindLeaseRepository(impl: LeaseRepositoryImpl): LeaseRepository

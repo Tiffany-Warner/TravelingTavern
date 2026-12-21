@@ -1,5 +1,10 @@
 package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
+import java.time.Instant
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,6 +41,9 @@ class MemoryPromptsContentTest {
     private var confirmed = 0
     private var retries = 0
     private var fullTaps = 0
+    private var restoreTaps = 0
+    private var dismissTaps = 0
+    private var confirmedRestores = 0
 
     private fun show(state: PromptsUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
@@ -48,7 +56,10 @@ class MemoryPromptsContentTest {
                     onAction = { prompt, action -> picked += prompt to action },
                     onNew = { newTaps++ },
                     onConfirm = { confirmed++ },
-                    onOpenFullSillyTavern = { fullTaps++ }
+                    onOpenFullSillyTavern = { fullTaps++ },
+                    onRestore = { restoreTaps++ },
+                    onDismissReset = { dismissTaps++ },
+                    onConfirmRestore = { confirmedRestores++ }
                 )
             )
         }
@@ -161,5 +172,31 @@ class MemoryPromptsContentTest {
     fun aParkedPageSaysTheTextIsUsedAtItsNextLoad() {
         show(ready(), PromptReload.NextLoad)
         composeRule.onNodeWithText(text(R.string.mb_prompt_reload_next_load)).assertIsDisplayed()
+    }
+
+    private val notice = PromptResetNotice(Instant.parse("2026-12-19T09:00:00Z"))
+
+    @Test
+    fun aResetShowsTheBanner_RestoreAndDismissReachTheirCallbacks() {
+        show(ready().copy(reset = notice))
+        composeRule.onNodeWithText("Memory Books reset its prompts.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).performClick()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_reset_dismiss)).performClick()
+        assertEquals(1, restoreTaps)
+        assertEquals(1, dismissTaps)
+    }
+
+    @Test
+    fun aVersionTheAppMayNotWriteKeepsRestoreOff() {
+        show(PromptsUiState.Ready(previewPrompts(writable = false), reset = notice))
+        composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theRestoreConfirmSaysWhatHappens_itsRestoreConfirms() {
+        show(ready().copy(reset = notice, confirmRestore = true))
+        composeRule.onNodeWithText(text(R.string.mb_prompts_restore_message)).assertIsDisplayed()
+        composeRule.onNode(hasText(text(R.string.mb_prompts_restore)) and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(1, confirmedRestores)
     }
 }

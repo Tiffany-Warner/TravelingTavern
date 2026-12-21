@@ -29,8 +29,10 @@
 // Summary prompts: `requestMemoryPrompts` answers `memoryPrompts` with Memory Books' summary prompts
 // (name, text, the profiles using each), read fresh from its prompt file. `saveMemoryPrompt`,
 // `copyMemoryPrompt` and `deleteMemoryPrompt` each read the file fresh, change one prompt and write
-// it back whole; a file they can't read or don't recognise is never written. Memory Books keeps its
-// own copy until the page reloads, which the app does after a write.
+// it back whole; a file they can't read or don't recognise is never written. Every answer also carries
+// the whole file as read, for the app's copy on the phone; `restoreMemoryPrompts` writes such a copy
+// back the same way. Memory Books keeps its own copy until the page reloads, which the app does after
+// a write.
 //
 // Busy check: `busy()` (Memory Books making a memory) and `onChange(fn)` (its next jobs change or
 // lorebook save) let bridge.js hold a page reload until the memory is done.
@@ -1116,13 +1118,14 @@
 
         /**
          * Answers `memoryPrompts` tagged [requestId]: every prompt with its text and users, read
-         * fresh; `unreadable` when the file can't be read or isn't Memory Books' shape.
+         * fresh, and the whole file as read (`file`, the app's copy on the phone); `unreadable` when
+         * the file can't be read or isn't Memory Books' shape.
          */
         function requestMemoryPrompts(requestId) {
             answerPrompts(requestId, 'requestMemoryPrompts', async function () {
                 const doc = await readPromptFile();
                 if (!doc) return { ok: false, error: 'unreadable' };
-                return { ok: true, checked: await checkedVersion(PR.versions), prompts: await promptsView(doc) };
+                return { ok: true, checked: await checkedVersion(PR.versions), prompts: await promptsView(doc), file: doc };
             });
         }
 
@@ -1143,7 +1146,7 @@
                     const result = change(doc[PR.overrides], new Date().toISOString());
                     if (typeof result === 'string') return { ok: false, error: result };
                     if (!(await uploadPromptFile(doc))) return { ok: false, error: 'failed' };
-                    return Object.assign({ ok: true, checked: true, written: true, prompts: await promptsView(doc) }, result || {});
+                    return Object.assign({ ok: true, checked: true, written: true, prompts: await promptsView(doc), file: doc }, result || {});
                 });
                 promptWrites = run.catch(function () {});
                 return run;
@@ -1202,6 +1205,21 @@
             writePrompts(requestId, 'deleteMemoryPrompt', function (entries) {
                 if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
                 delete entries[key];
+                return null;
+            });
+        }
+
+        /**
+         * Replaces every prompt in the file with those of [file] (the app's copy, a whole prompt
+         * file), on the file read fresh, through the same checks and upload as every write;
+         * `invalid` when [file] isn't Memory Books' shape.
+         */
+        function restoreMemoryPrompts(requestId, file) {
+            writePrompts(requestId, 'restoreMemoryPrompts', function (entries) {
+                if (!validPromptFile(file)) return 'invalid';
+                const saved = file[PR.overrides];
+                Object.keys(entries).forEach(function (key) { delete entries[key]; });
+                Object.keys(saved).forEach(function (key) { entries[key] = saved[key]; });
                 return null;
             });
         }
@@ -1288,6 +1306,7 @@
                 saveMemoryPrompt: saveMemoryPrompt,
                 copyMemoryPrompt: copyMemoryPrompt,
                 deleteMemoryPrompt: deleteMemoryPrompt,
+                restoreMemoryPrompts: restoreMemoryPrompts,
                 startPicking: startPicking,
                 showPicked: showPicked,
                 stopPicking: stopPicking,

@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
+import java.time.Instant
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
@@ -96,6 +98,37 @@ class MemoryPromptsViewModelTest {
         memoryBooks.available.value = false
         advanceUntilIdle()
         assertEquals(PromptsUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `a reset shows its notice, Restore asks first and then restores`() = runTest(dispatcher) {
+        val notice = PromptResetNotice(Instant.parse("2026-12-19T09:00:00Z"))
+        repository.promptReset.value = notice
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(notice, (vm.uiState.value as PromptsUiState.Ready).reset)
+        vm.askRestore()
+        advanceUntilIdle()
+        assertTrue((vm.uiState.value as PromptsUiState.Ready).confirmRestore)
+        assertEquals(0, repository.restoreCalls)
+        vm.restore()
+        advanceUntilIdle()
+        val state = vm.uiState.value as PromptsUiState.Ready
+        assertEquals(1, repository.restoreCalls)
+        assertEquals(null, state.reset)
+        assertEquals(false, state.confirmRestore)
+    }
+
+    @Test
+    fun `Dismiss keeps the reset file and hides the notice`() = runTest(dispatcher) {
+        repository.promptReset.value = PromptResetNotice(Instant.parse("2026-12-19T09:00:00Z"))
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.dismissReset()
+        advanceUntilIdle()
+        assertEquals(1, repository.dismissCalls)
+        assertEquals(0, repository.restoreCalls)
+        assertEquals(null, (vm.uiState.value as PromptsUiState.Ready).reset)
     }
 
     @Test
