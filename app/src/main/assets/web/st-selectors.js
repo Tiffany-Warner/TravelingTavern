@@ -114,6 +114,12 @@
              * command without the parser, so `{{user}}`, quotes and pipes in its text stay as typed.
              */
             slashCommandParser: 'SlashCommandParser',
+            /**
+             * (text, macros) replaces SillyTavern's macros in text, plus the extra `macros` given
+             * (`{ name: value }`). Memory Books runs a side prompt's text through it with no extra
+             * macros to find custom ones: any `{{…}}` left over (checked in 1.19.1, Memory Books 9.6.1).
+             */
+            substituteParamsExtended: 'substituteParamsExtended',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -617,6 +623,73 @@
                     aelemar: Object.freeze(['Aelemar - Focuses on plot points and character memories. By Aelemar on ST Discord', 'STMemoryBooks_DisplayName_aelemar']),
                     comprehensive: Object.freeze(['Comprehensive - Synopsis plus improved keywords extraction', 'STMemoryBooks_DisplayName_comprehensive']),
                 }),
+            }),
+            /**
+             * Its side prompts (checked in 9.6.1): a SillyTavern user file read and written like the
+             * summary prompts (`file` / `fileName`, the same upload). `{ version: 2, prompts: { key:
+             * { key, name, enabled, prompt, responseFormat, settings, triggers, specialKind?,
+             * createdAt, updatedAt } }, sets: { key: { key, name, items: [{ id, promptKey, label?,
+             * runtimeMacros? }] } } }`. Every built-in is in the file. Memory Books replaces the whole
+             * file with its built-ins and no sets when its read fails or the file fails its check:
+             * each prompt's `key` equals its map key, a non-empty string `name`, a boolean `enabled`,
+             * a string `prompt`, `settings` and `triggers` objects (`interval` with `visibleMessages`
+             * ≥ 1, `afterMemory` with a boolean `enabled`, `commands` an array of non-empty strings,
+             * each optional), and sets of that shape. It caches the file per page load, like the
+             * summary prompts.
+             *
+             * A side prompt runs by itself when it is `enabled` and has `afterMemory.enabled` (after
+             * each memory) or `interval.visibleMessages` (every N visible messages), and its Prompt,
+             * Response format and lorebook title override (`settings.lorebook.titleOverride`) leave no
+             * custom macro (`macro`: a `{{…}}` SillyTavern doesn't replace). A chat's or the default
+             * side prompt set limits those runs to the set's prompts. `manual` in `commands`: it can
+             * be run by hand, on or off. `specialKey` (`special` set): Memory Assistance, which Memory
+             * Books keeps off and sets up itself. Its editor refuses lorebook entry keywords
+             * (`settings.lorebook.keywords`) with a custom macro the Prompt and Response format don't
+             * have. `on` / `off`: its slash commands that turn one prompt (or `all`) on or off by name
+             * (exact name, key or name slug first, then looser matches; the slug as `safeSlug`:
+             * lower case, runs of anything but a–z and 0–9 as one '-', at most `slugMax`, else
+             * `slugFallback`) and save only `enabled` and `updated`, from its cached copy.
+             * `builtins`: the keys of its own side prompts.
+             */
+            sidePrompts: Object.freeze({
+                versions: Object.freeze(['9.6']),
+                file: '/user/files/stmb-side-prompts.json',
+                fileName: 'stmb-side-prompts.json',
+                uploadPath: '/api/files/upload',
+                version: 2,
+                prompts: 'prompts',
+                sets: 'sets',
+                key: 'key',
+                name: 'name',
+                enabled: 'enabled',
+                text: 'prompt',
+                format: 'responseFormat',
+                settings: 'settings',
+                triggers: 'triggers',
+                special: 'specialKind',
+                specialKey: 'clip-review',
+                created: 'createdAt',
+                updated: 'updatedAt',
+                afterMemory: 'onAfterMemory',
+                interval: 'onInterval',
+                visibleMessages: 'visibleMessages',
+                commands: 'commands',
+                manual: 'sideprompt',
+                lorebook: 'lorebook',
+                titleOverride: 'entryTitleOverride',
+                keywords: 'entryKeywords',
+                setItems: 'items',
+                itemId: 'id',
+                itemPrompt: 'promptKey',
+                itemLabel: 'label',
+                itemMacros: 'runtimeMacros',
+                macro: '\\{\\{[^{}]+\\}\\}',
+                slugMax: 50,
+                slugFallback: 'sideprompt',
+                on: 'sideprompt-on',
+                off: 'sideprompt-off',
+                all: 'all',
+                builtins: Object.freeze(['plotpoints', 'status', 'cast', 'assess', 'clip-review']),
             }),
             /**
              * Manual mode's book: a character lock (`characterMemoryBookLocks[avatar].lorebookName`)

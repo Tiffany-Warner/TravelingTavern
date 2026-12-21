@@ -34,6 +34,13 @@
 // back the same way. Memory Books keeps its own copy until the page reloads, which the app does after
 // a write.
 //
+// Side prompts: `requestSidePrompts` answers `sidePrompts` with Memory Books' side prompts (name,
+// texts, on or off, when each runs) and whether its file has sets. `saveSidePrompt` changes one
+// prompt's name and texts, `setSidePromptEnabled` turns one on or off (with Memory Books' own command
+// when nothing is waiting for a reload, which needs no reload) and `restoreSidePrompts` writes the
+// app's copy back, all on the file read fresh, as for the summary prompts. Memory Assistance is
+// never written.
+//
 // Busy check: `busy()` (Memory Books making a memory) and `onChange(fn)` (its next jobs change or
 // lorebook save) let bridge.js hold a page reload until the memory is done.
 //
@@ -1019,15 +1026,125 @@
             });
         }
 
-        // ---- Summary prompts
-
-        const PR = MB.prompts;
-        /** Prompt writes run one at a time, each on its own fresh read. */
-        let promptWrites = Promise.resolve();
+        // ---- Prompt files (summary prompts, side prompts)
 
         function isPlainObject(value) {
             return !!value && typeof value === 'object' && !Array.isArray(value);
         }
+
+        /** [value] trimmed when it is a string with more than spaces, else null. */
+        function filled(value) {
+            return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+        }
+
+        /**
+         * One of Memory Books' prompt files. [spec]: `path` (read), `fileName` and `uploadPath`
+         * (write), `valid(doc)` (Memory Books' shape), `versions` (the Memory Books versions the app
+         * may write it on), `type` (the message every answer is posted as) and `view(doc)` (async:
+         * the answer's fields for a file). Writes run one at a time, each on its own fresh read.
+         */
+        function promptFile(spec) {
+            let writes = Promise.resolve();
+
+            /** The file read fresh from the server, or null when it can't be read or isn't Memory Books' shape. */
+            async function read() {
+                let response;
+                try {
+                    response = await fetch(spec.path, { method: 'GET', cache: 'no-store', headers: kit.context()[S.context.getRequestHeaders]() });
+                } catch (e) {
+                    return null;
+                }
+                if (!response.ok) return null;
+                let doc;
+                try {
+                    doc = JSON.parse(await response.text());
+                } catch (e) {
+                    return null;
+                }
+                return spec.valid(doc) ? doc : null;
+            }
+
+            /** Saves [doc] whole as Memory Books does (indented JSON, base64, SillyTavern's file upload); true when the server took it. */
+            async function upload(doc) {
+                const bytes = new TextEncoder().encode(JSON.stringify(doc, null, 2));
+                let binary = '';
+                bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+                const response = await fetch(spec.uploadPath, {
+                    method: 'POST',
+                    headers: kit.context()[S.context.getRequestHeaders](),
+                    body: JSON.stringify({ name: spec.fileName, data: btoa(binary) }),
+                });
+                return response.ok;
+            }
+
+            /** Runs [work] and posts its result tagged [requestId]; `failed` when it throws. */
+            function answer(requestId, name, work) {
+                Promise.resolve().then(work).then(function (result) {
+                    kit.post(spec.type, Object.assign({ requestId: requestId }, result));
+                }, function (e) {
+                    kit.postError(name + ' failed: ' + e, name);
+                    kit.post(spec.type, { requestId: requestId, ok: false, error: 'failed' });
+                });
+            }
+
+            /**
+             * Answers with the file read fresh (`file`, the app's copy on the phone) and its view;
+             * `unreadable` when it can't be read or isn't Memory Books' shape.
+             */
+            function request(requestId, name) {
+                answer(requestId, name, async function () {
+                    const doc = await read();
+                    if (!doc) return { ok: false, error: 'unreadable' };
+                    return Object.assign({ ok: true, checked: await checkedVersion(spec.versions), file: doc }, await spec.view(doc));
+                });
+            }
+
+            /**
+             * Changes the file with [change] (async allowed), on the file read fresh just before, and
+             * writes it back whole: everything else stays exactly as read. Nothing is written when
+             * the version wasn't checked (`unchecked`), the file can't be read or isn't Memory Books'
+             * shape (`unreadable`: a failed read never becomes a fresh file), or [change] refuses.
+             * [change] gets the file, the time now and a copy of the file as read, and answers:
+             * an error name; an object with `error` (refused, its other fields posted too); `{
+             * unchanged: true }` (nothing to write); `{ file }` (it wrote the file another way and
+             * read it back); else null or fields added to the answer, and the file is uploaded. A
+             * written file answers `written` (Memory Books' copy in this page is now old). Every
+             * answer that went through has the file as it is now (`file`) and as read before the
+             * change (`before`).
+             */
+            function write(requestId, name, change) {
+                answer(requestId, name, function () {
+                    const run = writes.then(async function () {
+                        if (!(await checkedVersion(spec.versions))) return { ok: false, error: 'unchecked' };
+                        const doc = await read();
+                        if (!doc) return { ok: false, error: 'unreadable' };
+                        // The file as read, before the change: the app checks it for a reset.
+                        const before = JSON.parse(JSON.stringify(doc));
+                        const result = await change(doc, new Date().toISOString(), JSON.parse(JSON.stringify(doc)));
+                        if (typeof result === 'string') return { ok: false, error: result };
+                        if (result && result.error) return Object.assign({ ok: false }, result);
+                        let file = doc;
+                        let written = false;
+                        if (result && result.file) {
+                            file = result.file;
+                        } else if (!(result && result.unchanged)) {
+                            if (!(await upload(doc))) return { ok: false, error: 'failed' };
+                            written = true;
+                        }
+                        const added = result && !result.file && !result.unchanged ? result : {};
+                        return Object.assign({ ok: true, checked: true, written: written, file: file, before: before }, await spec.view(file), added);
+                    });
+                    writes = run.catch(function () {});
+                    return run;
+                });
+            }
+
+            return { read: read, request: request, write: write };
+        }
+
+        // ---- Summary prompts
+
+        const PR = MB.prompts;
 
         /**
          * True when [doc] is the shape Memory Books keeps. Anything else Memory Books itself would
@@ -1041,37 +1158,6 @@
                 return isPlainObject(item) && typeof item[PR.text] === 'string' && item[PR.text].trim() !== ''
                     && (item[PR.name] === undefined || typeof item[PR.name] === 'string');
             });
-        }
-
-        /** Memory Books' prompt file read fresh from the server, or null when it can't be read or isn't its shape. */
-        async function readPromptFile() {
-            let response;
-            try {
-                response = await fetch(MB.promptsFile, { method: 'GET', cache: 'no-store', headers: kit.context()[S.context.getRequestHeaders]() });
-            } catch (e) {
-                return null;
-            }
-            if (!response.ok) return null;
-            let doc;
-            try {
-                doc = JSON.parse(await response.text());
-            } catch (e) {
-                return null;
-            }
-            return validPromptFile(doc) ? doc : null;
-        }
-
-        /** Saves [doc] whole as Memory Books does (indented JSON, base64, SillyTavern's file upload); true when the server took it. */
-        async function uploadPromptFile(doc) {
-            const bytes = new TextEncoder().encode(JSON.stringify(doc, null, 2));
-            let binary = '';
-            bytes.forEach(function (b) { binary += String.fromCharCode(b); });
-            const response = await fetch(PR.uploadPath, {
-                method: 'POST',
-                headers: kit.context()[S.context.getRequestHeaders](),
-                body: JSON.stringify({ name: PR.fileName, data: btoa(binary) }),
-            });
-            return response.ok;
         }
 
         /** Profile names per prompt key: a profile uses its `preset`, unless an old custom prompt of its own wins. */
@@ -1119,15 +1205,16 @@
             return view;
         }
 
-        /** Runs [work] and posts its result as `memoryPrompts` tagged [requestId]; `failed` when it throws. */
-        function answerPrompts(requestId, name, work) {
-            Promise.resolve().then(work).then(function (result) {
-                kit.post('memoryPrompts', Object.assign({ requestId: requestId }, result));
-            }, function (e) {
-                kit.postError(name + ' failed: ' + e, name);
-                kit.post('memoryPrompts', { requestId: requestId, ok: false, error: 'failed' });
-            });
-        }
+        /** Memory Books' summary prompt file; every answer is `memoryPrompts`. */
+        const summaryFile = promptFile({
+            path: MB.promptsFile,
+            fileName: PR.fileName,
+            uploadPath: PR.uploadPath,
+            versions: PR.versions,
+            valid: validPromptFile,
+            type: 'memoryPrompts',
+            view: async function (doc) { return { prompts: await promptsView(doc) }; },
+        });
 
         /**
          * Answers `memoryPrompts` tagged [requestId]: every prompt with its text and users, read
@@ -1135,43 +1222,12 @@
          * the file can't be read or isn't Memory Books' shape.
          */
         function requestMemoryPrompts(requestId) {
-            answerPrompts(requestId, 'requestMemoryPrompts', async function () {
-                const doc = await readPromptFile();
-                if (!doc) return { ok: false, error: 'unreadable' };
-                return { ok: true, checked: await checkedVersion(PR.versions), prompts: await promptsView(doc), file: doc };
-            });
+            summaryFile.request(requestId, 'requestMemoryPrompts');
         }
 
-        /**
-         * Changes the prompt file with [change], on the file read fresh just before, and writes it
-         * back whole: every other entry and field stays exactly as read. [change] gets the entries
-         * and the time now, and answers an error name or an object added to the answer. Nothing is
-         * written when the version wasn't checked (`unchecked`), the file can't be read or isn't
-         * Memory Books' shape (`unreadable`: a failed read never becomes a fresh file), or [change]
-         * refuses. A written file answers `written` (Memory Books' copy in this page is now old),
-         * with the file as written (`file`) and as read before the change (`before`).
-         */
+        /** A summary prompt write: [change] gets the file's entries and the time now (see `promptFile`). */
         function writePrompts(requestId, name, change) {
-            answerPrompts(requestId, name, function () {
-                const run = promptWrites.then(async function () {
-                    if (!(await checkedVersion(PR.versions))) return { ok: false, error: 'unchecked' };
-                    const doc = await readPromptFile();
-                    if (!doc) return { ok: false, error: 'unreadable' };
-                    // The file as read, before the change: the app checks it for a reset (MB54).
-                    const before = JSON.parse(JSON.stringify(doc));
-                    const result = change(doc[PR.overrides], new Date().toISOString());
-                    if (typeof result === 'string') return { ok: false, error: result };
-                    if (!(await uploadPromptFile(doc))) return { ok: false, error: 'failed' };
-                    return Object.assign({ ok: true, checked: true, written: true, prompts: await promptsView(doc), file: doc, before: before }, result || {});
-                });
-                promptWrites = run.catch(function () {});
-                return run;
-            });
-        }
-
-        /** [value] trimmed when it is a string with more than spaces, else null. */
-        function filled(value) {
-            return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+            summaryFile.write(requestId, name, function (doc, now) { return change(doc[PR.overrides], now); });
         }
 
         /** A key for [name] as Memory Books makes one, not used by an entry or a built-in. */
@@ -1245,6 +1301,311 @@
                 const saved = file[PR.overrides];
                 Object.keys(entries).forEach(function (key) { delete entries[key]; });
                 Object.keys(saved).forEach(function (key) { entries[key] = saved[key]; });
+                return null;
+            });
+        }
+
+        // ---- Side prompts
+
+        const SP = MB.sidePrompts;
+        const MACRO = new RegExp(SP.macro, 'g');
+
+        function nonEmptyString(value) {
+            return typeof value === 'string' && value.trim() !== '';
+        }
+
+        /**
+         * True when [doc] passes Memory Books' own check of its side prompts file, and the app's
+         * stricter one (`version` exactly 2, objects never arrays, strings where it reads text).
+         * Anything else Memory Books itself would replace with its built-ins, so the app never
+         * writes it back.
+         */
+        function validSideFile(doc) {
+            if (!isPlainObject(doc) || doc.version !== SP.version || !isPlainObject(doc[SP.prompts])) return false;
+            const prompts = doc[SP.prompts];
+            if (!Object.keys(prompts).every(function (key) { return validSidePrompt(key, prompts[key]); })) return false;
+            const sets = doc[SP.sets];
+            if (sets === undefined) return true;
+            return isPlainObject(sets) && Object.keys(sets).every(function (key) { return validSet(key, sets[key]); });
+        }
+
+        function validSidePrompt(key, p) {
+            if (!isPlainObject(p) || p[SP.key] !== key || !nonEmptyString(p[SP.name])) return false;
+            if (typeof p[SP.enabled] !== 'boolean' || typeof p[SP.text] !== 'string') return false;
+            if (p[SP.format] !== undefined && typeof p[SP.format] !== 'string') return false;
+            if (p[SP.special] != null && typeof p[SP.special] !== 'string') return false;
+            if ([SP.created, SP.updated].some(function (f) { return p[f] !== undefined && typeof p[f] !== 'string'; })) return false;
+            if (!isPlainObject(p[SP.settings]) || !isPlainObject(p[SP.triggers])) return false;
+            const t = p[SP.triggers];
+            if (t[SP.interval] != null && !(isPlainObject(t[SP.interval]) && Number(t[SP.interval][SP.visibleMessages]) >= 1)) return false;
+            if (t[SP.afterMemory] != null && !(isPlainObject(t[SP.afterMemory]) && typeof t[SP.afterMemory][SP.enabled] === 'boolean')) return false;
+            return t[SP.commands] == null || (Array.isArray(t[SP.commands]) && t[SP.commands].every(nonEmptyString));
+        }
+
+        function validSet(key, set) {
+            if (!isPlainObject(set) || set[SP.key] !== key || !nonEmptyString(set[SP.name]) || !Array.isArray(set[SP.setItems])) return false;
+            return set[SP.setItems].every(function (item) {
+                if (!isPlainObject(item) || !nonEmptyString(item[SP.itemId]) || !nonEmptyString(item[SP.itemPrompt])) return false;
+                if (item[SP.itemLabel] != null && typeof item[SP.itemLabel] !== 'string') return false;
+                const macros = item[SP.itemMacros];
+                if (macros == null) return true;
+                return isPlainObject(macros) && Object.keys(macros).every(function (token) {
+                    return token.startsWith('{{') && token.endsWith('}}') && typeof macros[token] === 'string';
+                });
+            });
+        }
+
+        /** Memory Assistance: Memory Books keeps it off and sets it up itself; the app never writes it. */
+        function isSpecial(p) {
+            return p[SP.key] === SP.specialKey || p[SP.special] != null;
+        }
+
+        function lorebookOf(p) {
+            const lorebook = p[SP.settings][SP.lorebook];
+            return isPlainObject(lorebook) ? lorebook : {};
+        }
+
+        function formatOf(p) {
+            return typeof p[SP.format] === 'string' ? p[SP.format] : '';
+        }
+
+        /**
+         * The custom macros (each `{{…}}` SillyTavern doesn't replace) left in [texts], found as
+         * Memory Books finds them; null when SillyTavern's macro replacement isn't there.
+         */
+        function customMacros(texts) {
+            const ctx = kit.context();
+            const substitute = ctx && ctx[S.context.substituteParamsExtended];
+            if (typeof substitute !== 'function') return null;
+            const found = [];
+            texts.forEach(function (text) {
+                (String(substitute(String(text || ''), {})).match(MACRO) || []).forEach(function (token) {
+                    if (found.indexOf(token) < 0) found.push(token);
+                });
+            });
+            return found;
+        }
+
+        /** What Memory Books checks for custom macros: the Prompt, the Response format and the lorebook title override. */
+        function macroTexts(p, text, format) {
+            return [text, format, lorebookOf(p)[SP.titleOverride]];
+        }
+
+        /** The triggers that make [p] run by itself, as its file has them (before the custom macro rule). */
+        function automaticTriggers(p) {
+            const t = p[SP.triggers];
+            const after = t[SP.afterMemory];
+            const every = t[SP.interval];
+            return {
+                afterMemory: isPlainObject(after) && after[SP.enabled] === true,
+                interval: isPlainObject(every) && Number(every[SP.visibleMessages]) >= 1 ? Math.floor(Number(every[SP.visibleMessages])) : null,
+            };
+        }
+
+        /**
+         * One side prompt for the app. `runs`: when Memory Books runs it: `afterMemory` and
+         * `interval` (every N messages) only when no custom macro stops them, `manual` when it can
+         * be run by hand. Memory Assistance is `special` and has no `runs`. `builtin`: one of Memory
+         * Books' own side prompts.
+         */
+        function sidePromptView(p) {
+            const view = {
+                key: p[SP.key], name: p[SP.name], enabled: p[SP.enabled], prompt: p[SP.text], responseFormat: formatOf(p),
+                builtin: SP.builtins.indexOf(p[SP.key]) >= 0,
+            };
+            if (isSpecial(p)) return Object.assign(view, { special: true });
+            const auto = automaticTriggers(p);
+            const macros = customMacros(macroTexts(p, p[SP.text], formatOf(p))) || [];
+            const commands = p[SP.triggers][SP.commands];
+            const manual = Array.isArray(commands) && commands.some(function (c) { return String(c).toLowerCase() === SP.manual; });
+            const blocked = macros.length > 0;
+            view.runs = { afterMemory: auto.afterMemory && !blocked, interval: blocked ? null : auto.interval, manual: manual };
+            return view;
+        }
+
+        /** The side prompts in the file's order, and whether it has any side prompt set. */
+        function sideView(doc) {
+            const prompts = doc[SP.prompts];
+            const sets = doc[SP.sets];
+            return {
+                prompts: Object.keys(prompts).map(function (key) { return sidePromptView(prompts[key]); }),
+                hasSets: isPlainObject(sets) && Object.keys(sets).length > 0,
+            };
+        }
+
+        /** Memory Books' side prompt file; every answer is `sidePrompts`. */
+        const sideFile = promptFile({
+            path: SP.file,
+            fileName: SP.fileName,
+            uploadPath: SP.uploadPath,
+            versions: SP.versions,
+            valid: validSideFile,
+            type: 'sidePrompts',
+            view: async function (doc) { return sideView(doc); },
+        });
+
+        /**
+         * Answers `sidePrompts` tagged [requestId]: every side prompt (name, texts, on or off, when
+         * it runs), whether the file has sets, and the whole file as read (`file`, the app's copy on
+         * the phone); `unreadable` when it can't be read or isn't Memory Books' shape.
+         */
+        function requestSidePrompts(requestId) {
+            sideFile.request(requestId, 'requestSidePrompts');
+        }
+
+        /**
+         * Custom macros in the lorebook entry keywords that neither [text] nor [format] has: Memory
+         * Books' editor refuses those. Null when SillyTavern's macro replacement isn't there.
+         */
+        function strayKeywordMacros(p, text, format) {
+            const keywords = String(lorebookOf(p)[SP.keywords] || '').trim();
+            const tokens = keywords.match(MACRO) || [];
+            const own = (text.match(MACRO) || []).concat(format.match(MACRO) || []);
+            const stray = [];
+            for (const token of tokens) {
+                if (own.indexOf(token) >= 0 || stray.indexOf(token) >= 0) continue;
+                const left = customMacros([token]);
+                if (left === null) return null;
+                if (left.indexOf(token) >= 0) stray.push(token);
+            }
+            return stray;
+        }
+
+        /**
+         * Saves side prompt [key]'s [name], [text] (both trimmed, neither empty: `invalid`) and
+         * [format] (trimmed, may be empty), and its `updated` time; every other field, prompt and set
+         * stays as read. `gone` when it has no entry; `notAllowed` for Memory Assistance. With
+         * [loadedText] (and [loadedName], [loadedFormat]: the prompt as the editor opened it),
+         * `changed` when the entry no longer has them. Refused as `macro` (with `macros`) when the
+         * prompt runs by itself and a custom macro would be left, and as `keywordMacro` when its
+         * lorebook entry keywords use a custom macro the new texts no longer have.
+         */
+        function saveSidePrompt(requestId, key, name, text, format, loadedName, loadedText, loadedFormat) {
+            sideFile.write(requestId, 'saveSidePrompt', function (doc, now) {
+                const prompts = doc[SP.prompts];
+                const newName = filled(name);
+                const newText = filled(text);
+                if (!newName || !newText || typeof format !== 'string') return 'invalid';
+                if (typeof key !== 'string' || !hasOwn(prompts, key)) return 'gone';
+                const entry = prompts[key];
+                if (isSpecial(entry)) return 'notAllowed';
+                if (typeof loadedText === 'string'
+                    && (entry[SP.name] !== loadedName || entry[SP.text] !== loadedText || formatOf(entry) !== loadedFormat)) {
+                    return 'changed';
+                }
+                const newFormat = format.trim();
+                const macros = customMacros(macroTexts(entry, newText, newFormat));
+                const stray = strayKeywordMacros(entry, newText, newFormat);
+                if (macros === null || stray === null) return 'failed';
+                const auto = automaticTriggers(entry);
+                if (macros.length > 0 && (auto.afterMemory || auto.interval !== null)) return { error: 'macro', macros: macros };
+                if (stray.length > 0) return { error: 'keywordMacro', macros: stray };
+                entry[SP.name] = newName;
+                entry[SP.text] = newText;
+                entry[SP.format] = newFormat;
+                entry[SP.updated] = now;
+                return null;
+            });
+        }
+
+        /** Memory Books' slug of a name (its `safeSlug`). */
+        function sideSlug(text) {
+            return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substring(0, SP.slugMax) || SP.slugFallback;
+        }
+
+        /**
+         * True when Memory Books' on / off command, given [key], finds exactly that prompt: its first
+         * pass matches a prompt whose name or key equals the text, or whose name has its slug.
+         */
+        function onlyMatch(prompts, key) {
+            const target = key.toLowerCase();
+            if (key !== key.trim() || target === SP.all) return false;
+            const slug = sideSlug(key);
+            const matches = Object.keys(prompts).filter(function (k) {
+                const name = String(prompts[k][SP.name] || '');
+                return name.toLowerCase() === target || String(prompts[k][SP.key] || '').toLowerCase() === target || sideSlug(name) === slug;
+            });
+            return matches.length === 1 && matches[0] === key;
+        }
+
+        /** [value] as JSON with every object's keys sorted, so two files compare by content, not key order. */
+        function canonical(value) {
+            if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+            if (isPlainObject(value)) {
+                return '{' + Object.keys(value).sort().map(function (k) { return JSON.stringify(k) + ':' + canonical(value[k]); }).join(',') + '}';
+            }
+            return JSON.stringify(value);
+        }
+
+        /** True when [after] differs from [before] only in prompt [key]'s `enabled` (now [enabled]) and `updated` time. */
+        function onlySwitchChanged(before, after, key, enabled) {
+            const was = JSON.parse(JSON.stringify(before));
+            const now = after[SP.prompts] && after[SP.prompts][key];
+            if (!now || now[SP.enabled] !== enabled || typeof now[SP.updated] !== 'string') return false;
+            was[SP.prompts][key][SP.enabled] = enabled;
+            was[SP.prompts][key][SP.updated] = now[SP.updated];
+            return canonical(was) === canonical(after);
+        }
+
+        /**
+         * Turns prompt [key] on or off with Memory Books' own command, which also updates its copy
+         * in the page (no reload needed), then reads the file back. Null when the command isn't
+         * there (the caller writes the file instead); `failed` when the file then differs from
+         * [before] by more than that switch (Memory Books saved from an older copy).
+         */
+        async function switchWithCommand(before, key, enabled) {
+            const parser = kit.context()[S.context.slashCommandParser];
+            const command = parser && parser.commands ? parser.commands[enabled ? SP.on : SP.off] : null;
+            if (!command || typeof command.callback !== 'function') return null;
+            await command.callback({}, key);
+            const after = await sideFile.read();
+            if (!after || !onlySwitchChanged(before, after, key, enabled)) {
+                kit.postError('setSidePromptEnabled: the file changed beyond the switch', 'setSidePromptEnabled');
+                return 'failed';
+            }
+            return { file: after };
+        }
+
+        /**
+         * Turns side prompt [key] on or off, only one that runs by itself (`notAllowed` for others
+         * and Memory Assistance). With [useCommand] (no prompt reload pending) and when Memory Books'
+         * command finds exactly this prompt by its key, through that command; else by writing
+         * `enabled` and the `updated` time on the file read fresh, like every write.
+         */
+        function setSidePromptEnabled(requestId, key, enabled, useCommand) {
+            sideFile.write(requestId, 'setSidePromptEnabled', async function (doc, now, before) {
+                const prompts = doc[SP.prompts];
+                if (typeof enabled !== 'boolean') return 'invalid';
+                if (typeof key !== 'string' || !hasOwn(prompts, key)) return 'gone';
+                const entry = prompts[key];
+                const view = sidePromptView(entry);
+                if (view.special || !(view.runs.afterMemory || view.runs.interval !== null)) return 'notAllowed';
+                if (entry[SP.enabled] === enabled) return { unchanged: true };
+                if (useCommand === true && onlyMatch(prompts, key)) {
+                    const done = await switchWithCommand(before, key, enabled);
+                    if (done) return done;
+                }
+                entry[SP.enabled] = enabled;
+                entry[SP.updated] = now;
+                return null;
+            });
+        }
+
+        /**
+         * Replaces every side prompt and set with those of [file] (the app's copy, a whole side
+         * prompt file), on the file read fresh, through the same checks and upload as every write;
+         * Memory Assistance stays as the file has it now. `invalid` when [file] isn't Memory Books' shape.
+         */
+        function restoreSidePrompts(requestId, file) {
+            sideFile.write(requestId, 'restoreSidePrompts', function (doc) {
+                if (!validSideFile(file)) return 'invalid';
+                const current = doc[SP.prompts];
+                const prompts = JSON.parse(JSON.stringify(file[SP.prompts]));
+                Object.keys(prompts).forEach(function (k) { if (isSpecial(prompts[k])) delete prompts[k]; });
+                Object.keys(current).forEach(function (k) { if (isSpecial(current[k])) prompts[k] = current[k]; });
+                doc[SP.prompts] = prompts;
+                if (file[SP.sets] === undefined) delete doc[SP.sets];
+                else doc[SP.sets] = JSON.parse(JSON.stringify(file[SP.sets]));
                 return null;
             });
         }
@@ -1332,6 +1693,10 @@
                 copyMemoryPrompt: copyMemoryPrompt,
                 deleteMemoryPrompt: deleteMemoryPrompt,
                 restoreMemoryPrompts: restoreMemoryPrompts,
+                requestSidePrompts: requestSidePrompts,
+                saveSidePrompt: saveSidePrompt,
+                setSidePromptEnabled: setSidePromptEnabled,
+                restoreSidePrompts: restoreSidePrompts,
                 startPicking: startPicking,
                 showPicked: showPicked,
                 stopPicking: stopPicking,
