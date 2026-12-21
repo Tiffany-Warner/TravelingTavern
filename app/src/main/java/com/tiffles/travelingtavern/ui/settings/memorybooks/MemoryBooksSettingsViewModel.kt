@@ -36,12 +36,14 @@ sealed interface MemoryBooksSettingsUiState {
     /**
      * [picker]: the choice sheet open, if any. [saveFailed]: the last change didn't save and was put
      * back. [promptCount]: how many memory prompts Memory Books has (null until read).
+     * [sidePromptsOn]: how many side prompts that run by themselves are on (null until read).
      */
     data class Ready(
         val setup: MemoryBooksSetup,
         val picker: MemoryBooksPicker? = null,
         val saveFailed: Boolean = false,
-        val promptCount: Int? = null
+        val promptCount: Int? = null,
+        val sidePromptsOn: Int? = null
     ) : MemoryBooksSettingsUiState
 }
 
@@ -61,10 +63,13 @@ class MemoryBooksSettingsViewModel @Inject constructor(
     private val pending = AtomicInteger()
 
     val uiState: StateFlow<MemoryBooksSettingsUiState> =
-        combine(memoryBooks.available, state, repository.latestPrompts) { on, current, prompts ->
+        combine(memoryBooks.available, state, repository.latestPrompts, repository.latestSidePrompts) { on, current, prompts, sides ->
             when {
                 !on -> MemoryBooksSettingsUiState.Off
-                current is MemoryBooksSettingsUiState.Ready -> current.copy(promptCount = prompts?.prompts?.size)
+                current is MemoryBooksSettingsUiState.Ready -> current.copy(
+                    promptCount = prompts?.prompts?.size,
+                    sidePromptsOn = sides?.prompts?.count { it.canSwitch && it.enabled }
+                )
                 else -> current
             }
         }
@@ -92,8 +97,9 @@ class MemoryBooksSettingsViewModel @Inject constructor(
                 onSuccess = { MemoryBooksSettingsUiState.Ready(it) },
                 onFailure = { MemoryBooksSettingsUiState.LoadFailed }
             )
-            // Only for the Memory prompts row's count: the row opens the list either way.
+            // Only for the Memory prompts and Side prompts rows' counts: the rows open their lists either way.
             repository.prompts()
+            repository.sidePrompts()
         }
     }
 

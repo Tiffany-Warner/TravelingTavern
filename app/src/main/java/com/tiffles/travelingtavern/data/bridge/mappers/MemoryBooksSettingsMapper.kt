@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.bridge.mappers
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.MemoryBooksProfileDto
 import com.tiffles.travelingtavern.data.bridge.MemoryPromptDto
+import com.tiffles.travelingtavern.data.bridge.SidePromptDto
 import com.tiffles.travelingtavern.domain.model.memorybooks.AutoMemoryCount
 import com.tiffles.travelingtavern.domain.model.memorybooks.HideAfterMemory
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksLimits
@@ -14,6 +15,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptRuns
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -100,6 +103,18 @@ private fun connectionOf(api: String, providers: List<ProfileConnection.Provider
 }
 
 internal fun MemoryPromptDto.toDomain() = MemoryPrompt(key = key, name = name, text = text, builtin = builtin, usedBy = usedBy)
+
+internal fun SidePromptDto.toDomain() = SidePrompt(
+    key = key,
+    name = name,
+    enabled = enabled,
+    prompt = prompt,
+    responseFormat = responseFormat,
+    runs = runs?.let { SidePromptRuns(afterMemory = it.afterMemory, everyMessages = it.interval?.takeIf { n -> n >= 1 }, byHand = it.manual) }
+        ?: SidePromptRuns(),
+    assistance = special,
+    builtin = builtin
+)
 
 /** The page's name for the changed setting and its value. */
 internal fun MemoryBooksSettingChange.toPage(): Pair<String, JsonPrimitive> = when (this) {

@@ -24,11 +24,23 @@ enum class MemoryBooksFailure {
     Unreadable,
 
     /** The prompt was saved elsewhere since the editor opened it: nothing was written. */
-    Changed
+    Changed,
+
+    /**
+     * A side prompt that runs by itself would keep a custom macro (named in [MemoryBooksException.macros]):
+     * Memory Books then never runs it by itself. Nothing was written.
+     */
+    Macro,
+
+    /**
+     * A side prompt's lorebook entry keywords use a custom macro (named in [MemoryBooksException.macros])
+     * that its new texts no longer have: Memory Books refuses that too. Nothing was written.
+     */
+    KeywordMacro
 }
 
 /** Carries a [MemoryBooksFailure] inside a [Result]. */
-class MemoryBooksException(val failure: MemoryBooksFailure) : Exception(failure.name)
+class MemoryBooksException(val failure: MemoryBooksFailure, val macros: List<String> = emptyList()) : Exception(failure.name)
 
 /**
  * The Memory Books extension, as its page shows it. The app never makes or saves a memory itself:

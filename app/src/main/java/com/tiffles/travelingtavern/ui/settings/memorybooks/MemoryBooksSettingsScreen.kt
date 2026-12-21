@@ -69,15 +69,17 @@ data class MemoryBooksSettingsActions(
     val onClosePicker: () -> Unit = {},
     val onOpenProfiles: () -> Unit = {},
     val onOpenPrompts: () -> Unit = {},
+    val onOpenSidePrompts: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
 )
 
-/** Settings → Memory Books: the settings most likely to need changing on a phone, Profiles and Memory prompts. */
+/** Settings → Memory Books: the settings most likely to need changing on a phone, Profiles, Memory prompts and Side prompts. */
 @Composable
 fun MemoryBooksSettingsScreen(
     onBack: () -> Unit,
     onOpenProfiles: () -> Unit,
     onOpenPrompts: () -> Unit,
+    onOpenSidePrompts: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     viewModel: MemoryBooksSettingsViewModel = hiltViewModel()
 ) {
@@ -92,6 +94,7 @@ fun MemoryBooksSettingsScreen(
             onClosePicker = viewModel::closePicker,
             onOpenProfiles = onOpenProfiles,
             onOpenPrompts = onOpenPrompts,
+            onOpenSidePrompts = onOpenSidePrompts,
             onOpenFullSillyTavern = onOpenFullSillyTavern
         )
     )
@@ -167,6 +170,11 @@ private fun Ready(state: MemoryBooksSettingsUiState.Ready, actions: MemoryBooksS
             value = state.promptCount?.let { pluralStringResource(R.plurals.mb_settings_prompts_status, it, it) }
                 ?: stringResource(R.string.mb_settings_prompts_status_unknown),
             onClick = actions.onOpenPrompts
+        )
+        ValueRow(
+            title = stringResource(R.string.mb_settings_side_prompts),
+            value = sidePromptsStatus(state.sidePromptsOn),
+            onClick = actions.onOpenSidePrompts
         )
         ValueRow(
             title = stringResource(R.string.mb_settings_more),
@@ -270,6 +278,14 @@ private fun SettingValue(title: String, value: String?, writable: Boolean, onCli
         enabled = value != null && writable,
         onClick = onClick
     )
+}
+
+/** "… · 2 on", "… · all off", or the row's plain line until the side prompts are read. */
+@Composable
+private fun sidePromptsStatus(on: Int?): String = when (on) {
+    null -> stringResource(R.string.mb_settings_side_prompts_status_unknown)
+    0 -> stringResource(R.string.mb_settings_side_prompts_status_none)
+    else -> pluralStringResource(R.plurals.mb_settings_side_prompts_status, on, on)
 }
 
 @Composable

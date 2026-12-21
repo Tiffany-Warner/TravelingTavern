@@ -33,8 +33,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reloads the SillyTavern page after a memory prompt write, so Memory Books reads the new text, but
- * only when nothing would be lost: no reply running or waiting for its save, no memory being made,
+ * Reloads the SillyTavern page after a write of one of Memory Books' prompt files (summary or side
+ * prompts), so Memory Books reads the new file, but only when nothing would be lost: no reply running or waiting for its save, no memory being made,
  * no Review memory open, no chat save, no message open in SillyTavern's editor. The app's own
  * state covers the first three; the page answers for the rest (`awaitReloadable`). Each wait ends
  * on an event, never a timer of its own.

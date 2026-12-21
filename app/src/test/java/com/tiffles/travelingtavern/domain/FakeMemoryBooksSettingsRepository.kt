@@ -16,6 +16,9 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptRuns
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
@@ -32,6 +35,8 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
     override val latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
     override val promptReload = MutableStateFlow<PromptReload>(PromptReload.Idle)
     override val promptReset = MutableStateFlow<PromptResetNotice?>(null)
+    override val latestSidePrompts = MutableStateFlow<SidePromptList?>(null)
+    override val sidePromptReset = MutableStateFlow<PromptResetNotice?>(null)
     var restoreCalls = 0
     var dismissCalls = 0
     val changes = mutableListOf<MemoryBooksSettingChange>()
@@ -159,6 +164,69 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
         dismissCalls++
         promptReset.value = null
     }
+
+    /** The side prompt file as the fake keeps it; [sideWritable]: the version allows writes. */
+    var sidePrompts: MutableList<SidePrompt> = mutableListOf(
+        SidePrompt("assess", "Assess", enabled = false, prompt = "Assess text", responseFormat = "Format", runs = SidePromptRuns(afterMemory = true, byHand = true)),
+        SidePrompt("notes", "Notes", enabled = false, prompt = "Notes text", responseFormat = "", runs = SidePromptRuns(byHand = true)),
+        SidePrompt("clip-review", "Memory Assistance", enabled = false, prompt = "MA", responseFormat = "", assistance = true)
+    )
+    var sideWritable = true
+    var sideHasSets = false
+
+    /** When set, side prompt reads fail with this. */
+    var failSideReads: MemoryBooksFailure? = null
+
+    /** When set, the next side prompt save is refused for these custom macros (Macro). */
+    var refuseMacros: List<String>? = null
+    val savedSidePrompts = mutableListOf<List<String>>()
+    val switched = mutableListOf<Pair<String, Boolean>>()
+    var sideRestoreCalls = 0
+    var sideDismissCalls = 0
+
+    override suspend fun sidePrompts(): Result<SidePromptList> =
+        failSideReads?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(sideList())
+
+    /** As the page: with [loaded], refuses as Changed when the prompt's name or texts differ from it. */
+    override suspend fun saveSidePrompt(key: String, name: String, prompt: String, responseFormat: String, loaded: SidePrompt?): Result<SidePromptList> {
+        savedSidePrompts += listOf(key, name, prompt, responseFormat)
+        refuseMacros?.let {
+            refuseMacros = null
+            return Result.failure(MemoryBooksException(MemoryBooksFailure.Macro, it))
+        }
+        return promptWrite {
+            val i = sidePrompts.indexOfFirst { it.key == key }
+            if (i < 0) return@promptWrite MemoryBooksFailure.Gone
+            val now = sidePrompts[i]
+            if (loaded != null && (now.name != loaded.name || now.prompt != loaded.prompt || now.responseFormat != loaded.responseFormat)) {
+                return@promptWrite MemoryBooksFailure.Changed
+            }
+            sidePrompts[i] = now.copy(name = name.trim(), prompt = prompt.trim(), responseFormat = responseFormat.trim())
+            null
+        }.map { sideList() }
+    }
+
+    override suspend fun setSidePromptEnabled(key: String, enabled: Boolean): Result<SidePromptList> {
+        switched += key to enabled
+        return promptWrite {
+            val i = sidePrompts.indexOfFirst { it.key == key && it.canSwitch }
+            if (i < 0) return@promptWrite MemoryBooksFailure.Failed
+            sidePrompts[i] = sidePrompts[i].copy(enabled = enabled)
+            null
+        }.map { sideList() }
+    }
+
+    override suspend fun restoreSidePrompts(): Result<SidePromptList> {
+        sideRestoreCalls++
+        return promptWrite { sidePromptReset.value = null; null }.map { sideList() }
+    }
+
+    override suspend fun dismissSidePromptReset() {
+        sideDismissCalls++
+        sidePromptReset.value = null
+    }
+
+    private fun sideList() = SidePromptList(sidePrompts.toList(), sideWritable, sideHasSets).also { latestSidePrompts.value = it }
 
     private fun promptList() = MemoryPromptList(prompts.toList(), promptsWritable).also { latestPrompts.value = it }
 

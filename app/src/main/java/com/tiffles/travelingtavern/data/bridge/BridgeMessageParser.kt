@@ -74,6 +74,7 @@ object BridgeMessageParser {
             "chatDisplay" -> decode(obj, BridgeMessage.ChatDisplay.serializer())
             "memoryBooksSettings" -> decode(obj, BridgeMessage.MemoryBooksSettings.serializer())
             "memoryPrompts" -> decode(obj, BridgeMessage.MemoryPrompts.serializer())
+            "sidePrompts" -> decode(obj, BridgeMessage.SidePrompts.serializer())
             "reloadable" -> decode(obj, BridgeMessage.Reloadable.serializer())
             "reloadWaiting" -> decode(obj, BridgeMessage.ReloadWaiting.serializer())
             else -> BridgeMessage.Unknown(type)

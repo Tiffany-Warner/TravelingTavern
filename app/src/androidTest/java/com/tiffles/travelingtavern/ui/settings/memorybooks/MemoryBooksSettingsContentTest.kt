@@ -34,6 +34,7 @@ class MemoryBooksSettingsContentTest {
     private var retries = 0
     private var fullSillyTavern = 0
     private var promptTaps = 0
+    private var sideTaps = 0
 
     private fun text(id: Int) = context.getString(id)
 
@@ -46,6 +47,7 @@ class MemoryBooksSettingsContentTest {
                     onSet = { changes += it },
                     onOpenPicker = { pickers += it },
                     onOpenPrompts = { promptTaps++ },
+                    onOpenSidePrompts = { sideTaps++ },
                     onOpenFullSillyTavern = { fullSillyTavern++ }
                 )
             )
@@ -155,5 +157,20 @@ class MemoryBooksSettingsContentTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_prompts)).performClick()
         assertEquals(1, promptTaps)
+    }
+
+    @Test
+    fun sidePromptsRowShowsHowManyAreOn_andOpensTheSidePrompts() {
+        show(MemoryBooksSettingsUiState.Ready(previewSetup(), sidePromptsOn = 2))
+        composeRule.onNodeWithText(context.resources.getQuantityString(R.plurals.mb_settings_side_prompts_status, 2, 2))
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_settings_side_prompts)).performClick()
+        assertEquals(1, sideTaps)
+    }
+
+    @Test
+    fun sidePromptsRowSaysAllOff_orItsPlainLineBeforeTheRead() {
+        show(MemoryBooksSettingsUiState.Ready(previewSetup(), sidePromptsOn = 0))
+        composeRule.onNodeWithText(text(R.string.mb_settings_side_prompts_status_none)).performScrollTo().assertIsDisplayed()
     }
 }

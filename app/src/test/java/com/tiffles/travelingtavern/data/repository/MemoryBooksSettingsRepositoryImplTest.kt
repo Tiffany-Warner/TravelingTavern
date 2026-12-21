@@ -8,10 +8,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.settings.PromptFileKind
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptRuns
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import io.mockk.coEvery
@@ -156,15 +160,15 @@ class MemoryBooksSettingsRepositoryImplTest {
             true
         }
         repository.prompts().getOrThrow()
-        coVerify { backup.onFile(JsonObject(mapOf("version" to JsonPrimitive(1), "overrides" to JsonObject(emptyMap()))), setOf("summary")) }
+        coVerify { backup.onFile(PromptFileKind.Summary, JsonObject(mapOf("version" to JsonPrimitive(1), "overrides" to JsonObject(emptyMap()))), setOf("summary")) }
     }
 
     @Test
     fun `Restore writes the phone's copy, and fails without one`() = runTest {
         val copy = JsonObject(mapOf("version" to JsonPrimitive(1)))
-        coEvery { backup.stored() } returns null
+        coEvery { backup.stored(PromptFileKind.Summary) } returns null
         assertTrue(repository.restorePrompts().isFailure)
-        coEvery { backup.stored() } returns copy
+        coEvery { backup.stored(PromptFileKind.Summary) } returns copy
         coEvery { client.restoreMemoryPrompts(any(), any()) } answers {
             answerPrompts(firstArg(), """"ok":true,"checked":true,"written":true,"prompts":[]""")
             true
@@ -254,5 +258,91 @@ class MemoryBooksSettingsRepositoryImplTest {
         coEvery { client.deleteMemoryPrompt(any(), "mine") } returns false
         repository.deletePrompt("mine")
         verify(exactly = 2) { reloader.request() }
+    }
+
+    private fun answerSide(id: String, body: String) {
+        bridge.onRawMessage("""{"v":1,"type":"sidePrompts","requestId":"$id",$body}""")
+    }
+
+    private val assessJson =
+        """{"key":"assess","name":"Assess","enabled":true,"prompt":"P","responseFormat":"F","builtin":true,""" +
+            """"runs":{"afterMemory":true,"interval":null,"manual":true}}"""
+
+    @Test
+    fun `side prompts come with when they run, sets, and their file goes to the side copy`() = runTest {
+        coEvery { client.requestSidePrompts(any()) } answers {
+            answerSide(
+                firstArg(),
+                """"ok":true,"checked":true,"hasSets":true,"file":{"version":2},"prompts":[$assessJson,""" +
+                    """{"key":"weather","name":"Weather","runs":{"interval":25}},{"key":"clip-review","name":"MA","special":true,"builtin":true}]"""
+            )
+            true
+        }
+        val list = repository.sidePrompts().getOrThrow()
+        assertTrue(list.writable && list.hasSets)
+        val assess = list.prompts[0]
+        assertEquals(SidePromptRuns(afterMemory = true, byHand = true), assess.runs)
+        assertTrue(assess.canSwitch && assess.builtin)
+        assertEquals(SidePromptRuns(everyMessages = 25), list.prompts[1].runs)
+        assertTrue(list.prompts[2].assistance)
+        assertFalse(list.prompts[2].canSwitch)
+        assertEquals(list, repository.latestSidePrompts.value)
+        coVerify { backup.onFile(PromptFileKind.Side, JsonObject(mapOf("version" to JsonPrimitive(2))), setOf("assess", "clip-review"), null, false) }
+    }
+
+    @Test
+    fun `a side prompt save sends what the editor opened with, and a written save asks for the reload`() = runTest {
+        val loaded = SidePrompt("assess", "Assess", enabled = true, prompt = "P", responseFormat = "F")
+        coEvery { client.saveSidePrompt(any(), "assess", "N", "T", "R", "Assess", "P", "F") } answers {
+            answerSide(firstArg(), """"ok":true,"checked":true,"written":true,"prompts":[$assessJson]""")
+            true
+        }
+        assertTrue(repository.saveSidePrompt("assess", "N", "T", "R", loaded).isSuccess)
+        verify(exactly = 1) { reloader.request() }
+    }
+
+    @Test
+    fun `a refused side prompt save carries the macros`() = runTest {
+        for ((error, failure) in listOf("macro" to MemoryBooksFailure.Macro, "keywordMacro" to MemoryBooksFailure.KeywordMacro)) {
+            coEvery { client.saveSidePrompt(any(), "assess", "N", "T", "R", null, null, null) } answers {
+                answerSide(firstArg(), """"ok":false,"error":"$error","macros":["{{topic}}"]""")
+                true
+            }
+            val error = repository.saveSidePrompt("assess", "N", "T", "R").exceptionOrNull() as MemoryBooksException
+            assertEquals(failure, error.failure)
+            assertEquals(listOf("{{topic}}"), error.macros)
+        }
+        verify(exactly = 0) { reloader.request() }
+    }
+
+    @Test
+    fun `a switch uses Memory Books' command only while no reload waits, and the command needs no reload`() = runTest {
+        coEvery { client.setSidePromptEnabled(any(), "assess", false, any()) } answers {
+            answerSide(firstArg(), """"ok":true,"checked":true,"written":${!arg<Boolean>(3)},"prompts":[$assessJson]""")
+            true
+        }
+        assertTrue(repository.setSidePromptEnabled("assess", false).isSuccess)
+        coVerify { client.setSidePromptEnabled(any(), "assess", false, true) }
+        verify(exactly = 0) { reloader.request() }
+
+        reloadState.value = PromptReload.Waiting(PromptReloadWait.Reply)
+        assertTrue(repository.setSidePromptEnabled("assess", false).isSuccess)
+        coVerify { client.setSidePromptEnabled(any(), "assess", false, false) }
+        verify(exactly = 1) { reloader.request() }
+    }
+
+    @Test
+    fun `side Restore writes the side copy, and fails without one`() = runTest {
+        val copy = JsonObject(mapOf("version" to JsonPrimitive(2)))
+        coEvery { backup.stored(PromptFileKind.Side) } returns null
+        assertTrue(repository.restoreSidePrompts().isFailure)
+        coEvery { backup.stored(PromptFileKind.Side) } returns copy
+        coEvery { client.restoreSidePrompts(any(), any()) } answers {
+            answerSide(firstArg(), """"ok":true,"checked":true,"written":true,"file":{"version":2},"prompts":[]""")
+            true
+        }
+        assertTrue(repository.restoreSidePrompts().isSuccess)
+        coVerify { client.restoreSidePrompts(any(), copy) }
+        coVerify { backup.onFile(PromptFileKind.Side, copy, emptySet(), null, true) }
     }
 }

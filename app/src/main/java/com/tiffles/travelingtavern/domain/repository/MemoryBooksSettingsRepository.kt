@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -37,6 +39,12 @@ interface MemoryBooksSettingsRepository {
 
     /** Set while the prompt file last read looks like Memory Books reset it and lost prompts. */
     val promptReset: StateFlow<PromptResetNotice?>
+
+    /** The side prompts last read or written (null before the first read). */
+    val latestSidePrompts: StateFlow<SidePromptList?>
+
+    /** Set while the side prompt file last read looks like Memory Books reset it and lost prompts or sets. */
+    val sidePromptReset: StateFlow<PromptResetNotice?>
 
     suspend fun setup(): Result<MemoryBooksSetup>
 
@@ -83,4 +91,33 @@ interface MemoryBooksSettingsRepository {
 
     /** Keeps the reset prompt file: it becomes the phone's copy. */
     suspend fun dismissPromptReset()
+
+    /**
+     * Memory Books' side prompts, read fresh from its side prompt file. [MemoryBooksFailure.Unreadable]
+     * when the file can't be read or isn't Memory Books' shape.
+     */
+    suspend fun sidePrompts(): Result<SidePromptList>
+
+    /**
+     * Saves side prompt [key]'s [name], [prompt] (neither empty) and [responseFormat], on the file
+     * read fresh just before; every other field, prompt and set stays as read, and the page reloads
+     * afterwards as for a summary prompt. With [loaded] (the prompt as the editor opened it),
+     * [MemoryBooksFailure.Changed] when the file's entry no longer has its name or texts. Refused
+     * with [MemoryBooksFailure.Macro] or [MemoryBooksFailure.KeywordMacro] (the macros named in the
+     * exception); [MemoryBooksFailure.Gone] and [MemoryBooksFailure.Unreadable] as for summary prompts.
+     */
+    suspend fun saveSidePrompt(key: String, name: String, prompt: String, responseFormat: String, loaded: SidePrompt? = null): Result<SidePromptList>
+
+    /**
+     * Turns side prompt [key] on or off (only one that runs by itself). While no prompt reload is
+     * waiting, through Memory Books' own command, which needs no reload; otherwise a file write
+     * that joins the waiting reload.
+     */
+    suspend fun setSidePromptEnabled(key: String, enabled: Boolean): Result<SidePromptList>
+
+    /** Writes the phone's copy of the side prompt file back over a reset one. */
+    suspend fun restoreSidePrompts(): Result<SidePromptList>
+
+    /** Keeps the reset side prompt file: it becomes the phone's copy. */
+    suspend fun dismissSidePromptReset()
 }

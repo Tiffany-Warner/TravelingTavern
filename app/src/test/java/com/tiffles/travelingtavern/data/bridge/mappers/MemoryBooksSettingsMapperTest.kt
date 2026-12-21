@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptRuns
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -123,6 +125,33 @@ class MemoryBooksSettingsMapperTest {
     fun `a failed prompts answer carries its error`() {
         val answer = BridgeMessageParser.parse("""{"v":1,"type":"memoryPrompts","requestId":"p3","ok":false,"error":"unreadable"}""")
         assertEquals(BridgeMessage.MemoryPrompts(requestId = "p3", ok = false, error = "unreadable"), answer)
+    }
+
+    @Test
+    fun `side prompts parse with when they run, Memory Assistance has no runs, a bad interval is none`() {
+        val raw = """{"v":1,"type":"sidePrompts","requestId":"s1","ok":true,"checked":true,"hasSets":true,"prompts":[""" +
+            """{"key":"assess","name":"Assess","enabled":true,"prompt":"P","responseFormat":"F","builtin":true,""" +
+            """"runs":{"afterMemory":true,"interval":null,"manual":true}},""" +
+            """{"key":"weather","name":"Weather","runs":{"interval":0},"later":"ignored"},""" +
+            """{"key":"clip-review","name":"Memory Assistance","special":true}]}"""
+        val answer = BridgeMessageParser.parse(raw) as BridgeMessage.SidePrompts
+
+        assertEquals(true, answer.hasSets)
+        assertEquals(
+            listOf(
+                SidePrompt("assess", "Assess", enabled = true, prompt = "P", responseFormat = "F", runs = SidePromptRuns(afterMemory = true, byHand = true), builtin = true),
+                SidePrompt("weather", "Weather", enabled = false, prompt = "", responseFormat = ""),
+                SidePrompt("clip-review", "Memory Assistance", enabled = false, prompt = "", responseFormat = "", assistance = true)
+            ),
+            answer.prompts.map { it.toDomain() }
+        )
+    }
+
+    @Test
+    fun `a refused side prompt answer carries its error and macros, one without a request id is dropped`() {
+        val answer = BridgeMessageParser.parse("""{"v":1,"type":"sidePrompts","requestId":"s2","ok":false,"error":"macro","macros":["{{topic}}"]}""")
+        assertEquals(BridgeMessage.SidePrompts(requestId = "s2", ok = false, error = "macro", macros = listOf("{{topic}}")), answer)
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"sidePrompts","ok":true}"""))
     }
 
     @Test

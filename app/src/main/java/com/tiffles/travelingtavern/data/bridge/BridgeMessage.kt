@@ -382,16 +382,38 @@ sealed interface BridgeMessage {
      */
     @Serializable
     data class MemoryPrompts(
-        val requestId: String,
-        val ok: Boolean,
-        val error: String? = null,
-        val checked: Boolean = false,
-        val written: Boolean = false,
+        override val requestId: String,
+        override val ok: Boolean,
+        override val error: String? = null,
+        override val checked: Boolean = false,
+        override val written: Boolean = false,
         val created: String? = null,
         val prompts: List<MemoryPromptDto> = emptyList(),
-        val file: JsonObject? = null,
-        val before: JsonObject? = null
-    ) : BridgeMessage
+        override val file: JsonObject? = null,
+        override val before: JsonObject? = null
+    ) : BridgeMessage, PromptFileAnswer
+
+    /**
+     * The answer to a side prompt read or write, tagged [requestId]. [error] when not [ok]:
+     * `unreadable`, `unchecked`, `invalid`, `gone`, `notAllowed` (Memory Assistance, or a switch on
+     * a prompt that doesn't run by itself), `changed`, `macro` / `keywordMacro` (with [macros], the
+     * custom macros that refused the save), `failed`. [written]: the app wrote the file (Memory
+     * Books' copy in the page is now old); a switch made with Memory Books' own command isn't.
+     * [hasSets]: the file has a side prompt set. [file] / [before]: as for [MemoryPrompts].
+     */
+    @Serializable
+    data class SidePrompts(
+        override val requestId: String,
+        override val ok: Boolean,
+        override val error: String? = null,
+        override val checked: Boolean = false,
+        override val written: Boolean = false,
+        val prompts: List<SidePromptDto> = emptyList(),
+        val hasSets: Boolean = false,
+        val macros: List<String> = emptyList(),
+        override val file: JsonObject? = null,
+        override val before: JsonObject? = null
+    ) : BridgeMessage, PromptFileAnswer
 
     /** The answer to `awaitReloadable` [requestId]: reloading the page now would lose nothing. */
     @Serializable
@@ -613,6 +635,40 @@ data class MemoryBooksProfileDto(
     val temperature: Double? = null,
     val prompt: String? = null
 )
+
+/** What every answer about one of Memory Books' prompt files carries (see [BridgeMessage.MemoryPrompts]). */
+interface PromptFileAnswer {
+    val requestId: String
+    val ok: Boolean
+    val error: String?
+    val checked: Boolean
+    val written: Boolean
+    val file: JsonObject?
+    val before: JsonObject?
+}
+
+/**
+ * One side prompt as Memory Books' file has it. [runs]: when Memory Books runs it (none for
+ * Memory Assistance, which is [special]).
+ */
+@Serializable
+data class SidePromptDto(
+    val key: String,
+    val name: String,
+    val enabled: Boolean = false,
+    val prompt: String = "",
+    val responseFormat: String = "",
+    val builtin: Boolean = false,
+    val special: Boolean = false,
+    val runs: SidePromptRunsDto? = null
+)
+
+/**
+ * When Memory Books runs a side prompt: [afterMemory], every [interval] messages (null for none),
+ * and by hand ([manual]). The automatic ones are left out when a custom macro stops them.
+ */
+@Serializable
+data class SidePromptRunsDto(val afterMemory: Boolean = false, val interval: Int? = null, val manual: Boolean = false)
 
 /** One of Memory Books' named providers: its own value [api] and its [name]. */
 @Serializable

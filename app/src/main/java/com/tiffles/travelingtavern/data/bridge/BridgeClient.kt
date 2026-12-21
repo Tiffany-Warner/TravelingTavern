@@ -463,6 +463,45 @@ class BridgeClient @Inject constructor(
     suspend fun deleteMemoryPrompt(requestId: String, key: String) =
         run(BridgeScript.call("deleteMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key)))
 
+    /** Reads Memory Books' side prompts; answered by `sidePrompts` tagged [requestId]. App origin. */
+    suspend fun requestSidePrompts(requestId: String) =
+        run(BridgeScript.call("requestSidePrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves side prompt [key]'s [name], [prompt] and [responseFormat] into Memory Books' side
+     * prompt file, read fresh just before; with [loadedPrompt] (and [loadedName], [loadedFormat]: the
+     * prompt as the editor opened it), refused as `changed` when the entry no longer has them.
+     * Answered by `sidePrompts` tagged [requestId]. User origin.
+     */
+    suspend fun saveSidePrompt(
+        requestId: String,
+        key: String,
+        name: String,
+        prompt: String,
+        responseFormat: String,
+        loadedName: String? = null,
+        loadedPrompt: String? = null,
+        loadedFormat: String? = null
+    ) = run(
+        BridgeScript.call(
+            "saveSidePrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(prompt),
+            JsonPrimitive(responseFormat), JsonPrimitive(loadedName), JsonPrimitive(loadedPrompt), JsonPrimitive(loadedFormat)
+        )
+    )
+
+    /**
+     * Turns side prompt [key] on or off. With [useCommand] (no prompt reload waiting), through
+     * Memory Books' own command when it finds exactly that prompt, which needs no reload; else a
+     * file write. Answered by `sidePrompts` tagged [requestId]. User origin.
+     */
+    suspend fun setSidePromptEnabled(requestId: String, key: String, enabled: Boolean, useCommand: Boolean) = run(
+        BridgeScript.call("setSidePromptEnabled", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(enabled), JsonPrimitive(useCommand))
+    )
+
+    /** Replaces every side prompt and set with those of [file] (the phone's copy). Answered by `sidePrompts`. User origin. */
+    suspend fun restoreSidePrompts(requestId: String, file: JsonObject) =
+        run(BridgeScript.call("restoreSidePrompts", JsonPrimitive(requestId), file))
+
     /**
      * Saves Memory Books' phone setting [name] (the app's name for it) as [value], in SillyTavern's
      * settings. Answered by `memoryBooksSettings` tagged [requestId]. User origin (the lease is checked first).

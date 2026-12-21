@@ -854,4 +854,37 @@
     <string name="mb_prompt_reload_memory">Saved. SillyTavern reloads when the memory is done.</string>
     <string name="mb_prompt_reload_edit">Saved. SillyTavern reloads when you finish editing the message.</string>
     <string name="mb_prompt_reload_next_load">Saved. SillyTavern uses it the next time it loads.</string>
+    <string name="mb_settings_side_prompts">Side prompts</string>
+    <string name="mb_settings_side_prompts_status_unknown">Notes Memory Books keeps beside your memories</string>
+    <plurals name="mb_settings_side_prompts_status">
+        <item quantity="one">Notes Memory Books keeps beside your memories · %1$d on</item>
+        <item quantity="other">Notes Memory Books keeps beside your memories · %1$d on</item>
+    </plurals>
+    <string name="mb_settings_side_prompts_status_none">Notes Memory Books keeps beside your memories · all off</string>
+    <string name="mb_side_title">Side prompts</string>
+    <string name="mb_side_subtitle">Notes Memory Books keeps beside your memories</string>
+    <string name="mb_side_runs_after_memory">After each memory</string>
+    <plurals name="mb_side_runs_every">
+        <item quantity="one">After every message</item>
+        <item quantity="other">Every %1$d messages</item>
+    </plurals>
+    <string name="mb_side_runs_by_hand">Only when you run it.</string>
+    <string name="mb_side_runs_never">Not set to run. Set it up in full SillyTavern.</string>
+    <string name="mb_side_runs_separator">" · "</string>
+    <string name="mb_side_assistance">Set up in full SillyTavern.</string>
+    <string name="mb_side_sets_note">When a side prompt set is in use, only that set\'s side prompts run on their own.</string>
+    <string name="mb_side_switch">Turn %1$s on or off</string>
+    <string name="mb_side_load_failed">Couldn\'t read Memory Books\' side prompts.</string>
+    <string name="mb_side_unreadable">Can\'t read Memory Books\' side prompts. Edit them in full SillyTavern.</string>
+    <string name="mb_side_unchecked">The app isn\'t checked with this Memory Books version yet. Edit side prompts in full SillyTavern.</string>
+    <string name="mb_side_gone">This side prompt changed in SillyTavern. Go back and open it again.</string>
+    <string name="mb_side_reset_banner">Memory Books reset its side prompts. Your phone has a copy from %1$s.</string>
+    <string name="mb_side_restore_title">Restore side prompts?</string>
+    <string name="mb_side_restore_message">This replaces the side prompts and sets in SillyTavern with the phone\'s copy.</string>
+    <string name="mb_side_edit_title">Edit side prompt</string>
+    <string name="mb_side_response_format">Response format</string>
+    <string name="mb_side_elsewhere">Triggers, the lorebook entry and sets are set up in full SillyTavern.</string>
+    <string name="mb_side_macro">%1$s isn\'t one of SillyTavern\'s macros, so Memory Books would never run this side prompt by itself. Remove it here, or change its triggers in full SillyTavern.</string>
+    <string name="mb_side_keyword_macro">The lorebook entry\'s keywords use %1$s, which this text no longer has. Change the keywords in full SillyTavern first.</string>
+    <string name="mb_side_macro_separator">", "</string>
 </resources>

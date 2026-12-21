@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -56,8 +52,8 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptAction
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptConfirmDialog
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptMenu
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptSaveBar
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.UsePromptSheet
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.promptReloadLine
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.usedByLine
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.previewPrompts
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -168,7 +164,7 @@ fun PromptEditorContent(
                 actions = { editing?.let { PromptMenu(name = null, actions = it.actions, enabled = !it.working, onAction = actions.onAction) } }
             )
         },
-        bottomBar = { editing?.let { SaveBar(it, reload, actions.onSave) } },
+        bottomBar = { editing?.let { PromptSaveBar(it.canSave, it.saved, reload, actions.onSave) } },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -247,25 +243,6 @@ private fun BuiltinNote(enabled: Boolean, onMakeCopy: () -> Unit) {
 @Composable
 private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** Save, with one line under it: what saving does, or that it went through and where the reload stands. */
-@Composable
-private fun SaveBar(state: PromptEditorUiState.Editing, reload: PromptReload, onSave: () -> Unit) {
-    val line = when {
-        !state.saved -> stringResource(R.string.mb_prompt_save_note)
-        else -> promptReloadLine(reload) ?: stringResource(R.string.mb_prompt_saved)
-    }
-    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
-        Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mb_prompt_save)) }
-        Text(
-            line,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-        )
-    }
 }
 
 @Composable

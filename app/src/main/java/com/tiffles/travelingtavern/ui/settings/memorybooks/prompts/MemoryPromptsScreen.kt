@@ -45,14 +45,12 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptConfirmDialog
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptResetBanner
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.PromptRow
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.StartFromSheet
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.components.UsePromptSheet
@@ -190,7 +188,13 @@ private fun PromptList(state: PromptsUiState.Ready, actions: PromptsActions) {
     ) {
         state.reset?.let { reset ->
             item(key = "reset") {
-                ResetBanner(reset, canRestore = state.list.writable && !state.working, onRestore = actions.onRestore, onDismiss = actions.onDismissReset)
+                PromptResetBanner(
+                    reset,
+                    R.string.mb_prompts_reset_banner,
+                    canRestore = state.list.writable && !state.working,
+                    onRestore = actions.onRestore,
+                    onDismiss = actions.onDismissReset
+                )
             }
         }
         if (!state.list.writable) {
@@ -259,19 +263,6 @@ private fun Overlays(state: PromptsUiState.Ready, actions: PromptsActions) {
             onDismiss = actions.onCancelRestore
         )
     }
-}
-
-/** Memory Books reset its prompts: the phone's copy can be written back (Restore) or let go (Dismiss). */
-@Composable
-private fun ResetBanner(reset: PromptResetNotice, canRestore: Boolean, onRestore: () -> Unit, onDismiss: () -> Unit) {
-    val taken = remember(reset) {
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            .format(reset.takenAt.atZone(ZoneId.systemDefault()))
-    }
-    InlineBanner(tone = BannerTone.Neutral, actions = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.mb_prompts_reset_dismiss)) }
-        TextButton(onClick = onRestore, enabled = canRestore) { Text(stringResource(R.string.mb_prompts_restore)) }
-    }) { Text(stringResource(R.string.mb_prompts_reset_banner, taken), style = MaterialTheme.typography.bodyMedium) }
 }
 
 internal fun previewPrompts(writable: Boolean = true) = MemoryPromptList(

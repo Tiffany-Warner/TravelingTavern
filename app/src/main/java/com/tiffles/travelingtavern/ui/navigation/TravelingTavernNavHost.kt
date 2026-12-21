@@ -69,6 +69,8 @@ import com.tiffles.travelingtavern.ui.settings.SettingsScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.MemoryBooksProfilesScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.MemoryPromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.SidePromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.SidePromptEditorScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
@@ -395,6 +397,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onBack = { navController.popIfTop(entry) },
             onOpenProfiles = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROFILES) },
             onOpenPrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROMPTS) },
+            onOpenSidePrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_SIDE_PROMPTS) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
@@ -442,6 +445,22 @@ private fun NavGraphBuilder.fullScreenDestinations(
                     }
                 }
             },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_SIDE_PROMPTS) { entry ->
+        SidePromptsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { key -> navController.navigate(Routes.FullScreen.SidePrompt.create(key)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.SidePrompt.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.SidePrompt.ARG_KEY) { type = NavType.StringType })
+    ) { entry ->
+        SidePromptEditorScreen(
+            onBack = { navController.popIfTop(entry) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }

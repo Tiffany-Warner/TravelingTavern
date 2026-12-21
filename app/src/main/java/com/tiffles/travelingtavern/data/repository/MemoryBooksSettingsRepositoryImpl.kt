@@ -4,9 +4,11 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.PromptFileAnswer
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.bridge.mappers.toPage
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.data.settings.PromptFileKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.CreatedProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
@@ -17,6 +19,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
@@ -33,7 +37,7 @@ import javax.inject.Singleton
 
 /**
  * [MemoryBooksSettingsRepository] backed by the JS bridge (`memory-books.js`): every read and change
- * answers with Memory Books' settings and profiles read again from the page.
+ * answers with Memory Books' settings and profiles, or one of its prompt files, read again from the page.
  */
 @Singleton
 class MemoryBooksSettingsRepositoryImpl @Inject constructor(
@@ -49,7 +53,10 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     private val _latestPrompts = MutableStateFlow<MemoryPromptList?>(null)
     override val latestPrompts: StateFlow<MemoryPromptList?> = _latestPrompts.asStateFlow()
     override val promptReload: StateFlow<PromptReload> = reloader.state
-    override val promptReset: StateFlow<PromptResetNotice?> = backup.reset
+    override val promptReset: StateFlow<PromptResetNotice?> = backup.reset(PromptFileKind.Summary)
+    private val _latestSidePrompts = MutableStateFlow<SidePromptList?>(null)
+    override val latestSidePrompts: StateFlow<SidePromptList?> = _latestSidePrompts.asStateFlow()
+    override val sidePromptReset: StateFlow<PromptResetNotice?> = backup.reset(PromptFileKind.Side)
 
     override suspend fun setup(): Result<MemoryBooksSetup> =
         exchange("Memory Books settings read") { client.requestMemoryBooksSettings(it) }.map { it.toDomain() }
@@ -95,29 +102,75 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         promptExchange("Memory prompt delete", PROMPT_WRITE_TIMEOUT, write = true) { client.deleteMemoryPrompt(it, key) }.map { it.toList() }
 
     override suspend fun restorePrompts(): Result<MemoryPromptList> {
-        val stored = backup.stored() ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        val stored = backup.stored(PromptFileKind.Summary) ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
         return promptExchange("Memory prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
             client.restoreMemoryPrompts(it, stored)
         }.map { it.toList(restored = true) }
     }
 
-    override suspend fun dismissPromptReset() = backup.dismiss()
+    override suspend fun dismissPromptReset() = backup.dismiss(PromptFileKind.Summary)
 
-    /**
-     * Sends one prompt command and waits for its `memoryPrompts` answer, at most [timeout]. After a
-     * [write] that wrote the file, or got no answer (it may have), the page reloads once it is safe.
-     */
+    override suspend fun sidePrompts(): Result<SidePromptList> =
+        sideExchange("Side prompts read", ACTION_TIMEOUT, write = false) { client.requestSidePrompts(it) }.map { it.toList() }
+
+    override suspend fun saveSidePrompt(
+        key: String,
+        name: String,
+        prompt: String,
+        responseFormat: String,
+        loaded: SidePrompt?
+    ): Result<SidePromptList> =
+        sideExchange("Side prompt save", PROMPT_WRITE_TIMEOUT, write = true) {
+            client.saveSidePrompt(it, key, name, prompt, responseFormat, loaded?.name, loaded?.prompt, loaded?.responseFormat)
+        }.map { it.toList() }
+
+    override suspend fun setSidePromptEnabled(key: String, enabled: Boolean): Result<SidePromptList> =
+        sideExchange("Side prompt switch", PROMPT_WRITE_TIMEOUT, write = true) {
+            // Memory Books' own command saves from its copy in the page, which is older than the file
+            // while a reload is still to come; then the switch is a file write that joins that reload.
+            client.setSidePromptEnabled(it, key, enabled, useCommand = reloader.state.value == PromptReload.Idle)
+        }.map { it.toList() }
+
+    override suspend fun restoreSidePrompts(): Result<SidePromptList> {
+        val stored = backup.stored(PromptFileKind.Side) ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        return sideExchange("Side prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
+            client.restoreSidePrompts(it, stored)
+        }.map { it.toList(restored = true) }
+    }
+
+    override suspend fun dismissSidePromptReset() = backup.dismiss(PromptFileKind.Side)
+
     private suspend fun promptExchange(
         what: String,
         timeout: Duration,
         write: Boolean,
         send: suspend (requestId: String) -> Boolean
-    ): Result<BridgeMessage.MemoryPrompts> {
+    ): Result<BridgeMessage.MemoryPrompts> = fileExchange(what, timeout, write, send) { it as? BridgeMessage.MemoryPrompts }
+
+    private suspend fun sideExchange(
+        what: String,
+        timeout: Duration,
+        write: Boolean,
+        send: suspend (requestId: String) -> Boolean
+    ): Result<BridgeMessage.SidePrompts> = fileExchange(what, timeout, write, send) { it as? BridgeMessage.SidePrompts }
+
+    /**
+     * Sends one prompt file command and waits for its answer ([answerOf] picks the answer's type), at
+     * most [timeout]. After a [write] that wrote the file, or got no answer (it may have), the page
+     * reloads once it is safe. A refused side prompt save carries the macros that refused it.
+     */
+    private suspend fun <T : PromptFileAnswer> fileExchange(
+        what: String,
+        timeout: Duration,
+        write: Boolean,
+        send: suspend (requestId: String) -> Boolean,
+        answerOf: (BridgeMessage) -> T?
+    ): Result<T> {
         val requestId = "mbp${nextRequestId.incrementAndGet()}"
         var sent = false
         val reply = awaitReply({ send(requestId).also { sent = it } }, timeout) {
-            it is BridgeMessage.MemoryPrompts && it.requestId == requestId
-        } as? BridgeMessage.MemoryPrompts
+            answerOf(it)?.requestId == requestId
+        }?.let(answerOf)
         if (write && (reply?.written == true || (reply == null && sent))) reloader.request()
         if (reply?.ok == true) return Result.success(reply)
         Log.w(TAG, "$what failed: ${reply?.error ?: "no answer"}")
@@ -125,15 +178,23 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
             ERROR_GONE -> MemoryBooksFailure.Gone
             ERROR_UNREADABLE -> MemoryBooksFailure.Unreadable
             ERROR_CHANGED -> MemoryBooksFailure.Changed
+            ERROR_MACRO -> MemoryBooksFailure.Macro
+            ERROR_KEYWORD_MACRO -> MemoryBooksFailure.KeywordMacro
             else -> MemoryBooksFailure.Failed
         }
-        return Result.failure(MemoryBooksException(failure))
+        return Result.failure(MemoryBooksException(failure, (reply as? BridgeMessage.SidePrompts)?.macros.orEmpty()))
     }
 
     /** The answer's prompts, kept as the latest; its file goes to the phone's copy (or raises a reset). */
     private suspend fun BridgeMessage.MemoryPrompts.toList(restored: Boolean = false): MemoryPromptList {
-        file?.let { backup.onFile(it, prompts.filter { p -> p.builtin }.map { p -> p.key }.toSet(), before, restored) }
+        file?.let { backup.onFile(PromptFileKind.Summary, it, prompts.filter { p -> p.builtin }.map { p -> p.key }.toSet(), before, restored) }
         return MemoryPromptList(prompts.map { it.toDomain() }, writable = checked).also { _latestPrompts.value = it }
+    }
+
+    /** As [MemoryPrompts.toList], for the side prompt file. */
+    private suspend fun BridgeMessage.SidePrompts.toList(restored: Boolean = false): SidePromptList {
+        file?.let { backup.onFile(PromptFileKind.Side, it, prompts.filter { p -> p.builtin }.map { p -> p.key }.toSet(), before, restored) }
+        return SidePromptList(prompts.map { it.toDomain() }, writable = checked, hasSets = hasSets).also { _latestSidePrompts.value = it }
     }
 
     /** Sends one settings command and waits for its `memoryBooksSettings` answer. */
@@ -179,6 +240,8 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         const val ERROR_GONE = "gone"
         const val ERROR_UNREADABLE = "unreadable"
         const val ERROR_CHANGED = "changed"
+        const val ERROR_MACRO = "macro"
+        const val ERROR_KEYWORD_MACRO = "keywordMacro"
         val ACTION_TIMEOUT = 10.seconds
 
         /** A prompt write reads the file, then uploads it whole: two server round trips. */

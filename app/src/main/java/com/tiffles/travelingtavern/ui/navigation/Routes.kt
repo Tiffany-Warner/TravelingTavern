@@ -73,6 +73,17 @@ object Routes {
             fun create(key: String, isNew: Boolean): String = "settings/memory-books/prompt/$isNew/${Uri.encode(key)}"
         }
 
+        /** Memory Books' side prompts, from its settings screen. */
+        const val MEMORY_BOOKS_SIDE_PROMPTS = "settings/memory-books/side-prompts"
+
+        /** The side prompt editor for side prompt [ARG_KEY] (URL-encoded). */
+        object SidePrompt {
+            const val ARG_KEY = "key"
+            const val ROUTE = "settings/memory-books/side-prompt/{$ARG_KEY}"
+
+            fun create(key: String): String = "settings/memory-books/side-prompt/${Uri.encode(key)}"
+        }
+
         /**
          * Review memory, opened over Chat when Memory Books shows its memory preview. Memory Books
          * shows one preview at a time, so no ID travels: the screen reviews the one open now.

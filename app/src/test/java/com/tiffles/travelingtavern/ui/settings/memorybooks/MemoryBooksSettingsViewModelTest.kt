@@ -56,6 +56,19 @@ class MemoryBooksSettingsViewModelTest {
     }
 
     @Test
+    fun `the Side prompts row counts only side prompts that run by themselves and are on`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(0, vm.ready().sidePromptsOn)
+
+        repository.sidePrompts.replaceAll { it.copy(enabled = true) }
+        repository.sidePrompts()
+        advanceUntilIdle()
+        // Notes runs only by hand and Memory Assistance is never counted: only Assess.
+        assertEquals(1, vm.ready().sidePromptsOn)
+    }
+
+    @Test
     fun `Memory Books turned off shows Off`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
