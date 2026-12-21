@@ -41,7 +41,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, Review memory, Memories and the memory editor, Memory Books settings, its Profiles and the profile editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, Review memory, Memories and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -85,6 +85,7 @@ Where each core feature lives in the app:
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |
 | Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Memory Books (1.2.0, only while it's on), Overwrite protection, Open full SillyTavern; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
 | Memory Books settings | Settings tab → Memory Books (shown while Memory Books is on, 1.2.0): the phone-sized settings; Setup → Profiles (new, duplicate, make default, delete after the red dialog) and the profile editor. Everything else stays in full SillyTavern |
+| Memory prompts | Settings tab → Memory Books → Memory prompts (1.2.0): Memory Books' summary prompts; New prompt (a copy of one you pick), the prompt editor, Duplicate, Use in a profile, Delete or Reset to original; saving reloads SillyTavern once nothing would be lost. A banner offers Restore from the phone's copy when Memory Books has reset its prompts |
 | Choose and connect a model | Settings tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
 | Choose a vibe | Chat → Vibe chip next to the Persona chip → Vibes screen (Phase 2) |
 | Connection status | Nothing when connected; a banner only when disconnected |
