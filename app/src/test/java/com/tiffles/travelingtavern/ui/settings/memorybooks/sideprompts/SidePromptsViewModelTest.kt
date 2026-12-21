@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts
 
+import com.tiffles.travelingtavern.domain.FakePageRepository
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
@@ -38,7 +41,9 @@ class SidePromptsViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = SidePromptsViewModel(repository, memoryBooks)
+    private val page = FakePageRepository()
+
+    private fun viewModel() = SidePromptsViewModel(repository, memoryBooks, page)
 
     private fun SidePromptsViewModel.ready() = uiState.value as SidePromptsUiState.Ready
 
@@ -133,6 +138,19 @@ class SidePromptsViewModelTest {
         memoryBooks.availability.value = MemoryBooksAvailability.Off
         advanceUntilIdle()
         assertEquals(SidePromptsUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `an error page shows the server error with Retry instead of Loading`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        memoryBooks.availability.value = MemoryBooksAvailability.Checking
+        page.pageState.value = PageState.Error(PageError.Unreachable)
+        advanceUntilIdle()
+        assertEquals(SidePromptsUiState.ServerError(PageError.Unreachable), vm.uiState.value)
+        vm.retryPage()
+        assertEquals(1, page.retryCalls)
     }
 
     @Test

@@ -39,6 +39,8 @@ class PageRepositoryImpl @Inject constructor(
         return ready != null
     }
 
+    override fun retry() = holder.retry()
+
     internal companion object {
         private const val TAG = "PageRepository"
         val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT

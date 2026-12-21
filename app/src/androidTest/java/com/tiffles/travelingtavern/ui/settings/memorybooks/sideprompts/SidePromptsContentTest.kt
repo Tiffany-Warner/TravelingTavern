@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
@@ -42,6 +43,7 @@ class SidePromptsContentTest {
     private var restoreTaps = 0
     private var dismissTaps = 0
     private var confirmedRestores = 0
+    private var pageRetries = 0
 
     private fun show(state: SidePromptsUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
@@ -50,6 +52,7 @@ class SidePromptsContentTest {
                 reload = reload,
                 actions = SidePromptsActions(
                     onRetry = { retries++ },
+                    onRetryPage = { pageRetries++ },
                     onOpen = { opened += it.key },
                     onSwitch = { prompt: SidePrompt, on: Boolean -> switched += prompt.key to on },
                     onOpenFullSillyTavern = { fullTaps++ },
@@ -133,6 +136,15 @@ class SidePromptsContentTest {
         composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).performClick()
         composeRule.onNodeWithText(text(R.string.mb_prompts_reset_dismiss)).performClick()
         assertEquals(listOf(1, 1), listOf(restoreTaps, dismissTaps))
+    }
+
+    @Test
+    fun anErrorPageShowsTheServerBanner_RetryReloadsThePage() {
+        show(SidePromptsUiState.ServerError(PageError.Unreachable))
+        composeRule.onNodeWithText(text(R.string.banner_unreachable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.webview_retry)).performClick()
+        assertEquals(1, pageRetries)
+        assertEquals(0, retries)
     }
 
     @Test

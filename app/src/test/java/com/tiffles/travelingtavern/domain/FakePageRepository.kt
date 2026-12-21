@@ -14,6 +14,11 @@ class FakePageRepository : PageRepository {
     /** When set, [reloadPage] suspends until it completes with whether the new page got ready. */
     var reloadGate: CompletableDeferred<Boolean>? = null
     var reloadPageCalls = 0
+    var retryCalls = 0
+
+    override fun retry() {
+        retryCalls++
+    }
 
     /** Like the real one: a page that got ready also emits [pageReady]. */
     override suspend fun reloadPage(): Boolean {

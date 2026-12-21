@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import java.time.Instant
 import androidx.compose.ui.test.assertIsDisplayed
@@ -44,6 +45,8 @@ class MemoryPromptsContentTest {
     private var restoreTaps = 0
     private var dismissTaps = 0
     private var confirmedRestores = 0
+    private var pageRetries = 0
+    private var serverTaps = 0
 
     private fun show(state: PromptsUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
@@ -52,6 +55,8 @@ class MemoryPromptsContentTest {
                 reload = reload,
                 actions = PromptsActions(
                     onRetry = { retries++ },
+                    onRetryPage = { pageRetries++ },
+                    onOpenServerSettings = { serverTaps++ },
                     onOpen = { opened += it },
                     onAction = { prompt, action -> picked += prompt to action },
                     onNew = { newTaps++ },
@@ -66,6 +71,15 @@ class MemoryPromptsContentTest {
     }
 
     private fun ready() = PromptsUiState.Ready(list, previewSetup().profiles)
+
+    @Test
+    fun anErrorPageShowsTheServerBanner_RetryReloadsThePage() {
+        show(PromptsUiState.ServerError(PageError.Unreachable))
+        composeRule.onNodeWithText(context.getString(R.string.banner_unreachable)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.webview_retry)).performClick()
+        assertEquals(1, pageRetries)
+        assertEquals(0, retries)
+    }
 
     @Test
     fun eachRowShowsItsFirstLineAndUsers_aBuiltinWithoutTextSaysSo() {

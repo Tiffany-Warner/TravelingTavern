@@ -20,4 +20,7 @@ interface PageRepository {
      * bound. False if it wasn't ready in time (server unreachable, page parked or stuck).
      */
     suspend fun reloadPage(): Boolean
+
+    /** Reloads the SillyTavern page after an error page (Retry); doesn't wait for it. */
+    fun retry()
 }

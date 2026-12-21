@@ -46,6 +46,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import java.time.Instant
 import com.tiffles.travelingtavern.ui.components.BannerTone
+import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
@@ -61,6 +62,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 data class PromptsActions(
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onRetryPage: () -> Unit = {},
+    val onOpenServerSettings: () -> Unit = {},
     val onOpen: (MemoryPrompt) -> Unit = {},
     val onAction: (MemoryPrompt, PromptAction) -> Unit = { _, _ -> },
     val onNew: () -> Unit = {},
@@ -82,6 +85,7 @@ fun MemoryPromptsScreen(
     onBack: () -> Unit,
     onOpenEditor: (key: String, isNew: Boolean) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onOpenServerSettings: () -> Unit,
     viewModel: MemoryPromptsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -103,6 +107,8 @@ fun MemoryPromptsScreen(
         actions = PromptsActions(
             onBack = onBack,
             onRetry = viewModel::retry,
+            onRetryPage = viewModel::retryPage,
+            onOpenServerSettings = onOpenServerSettings,
             onOpen = { onOpenEditor(it.key, false) },
             onAction = viewModel::onAction,
             onNew = viewModel::openStartFrom,
@@ -158,6 +164,13 @@ fun MemoryPromptsContent(
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (uiState) {
                 PromptsUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                is PromptsUiState.ServerError -> ConnectionBanner(
+                    error = uiState.error,
+                    onRetry = actions.onRetryPage,
+                    onOpenServerSettings = actions.onOpenServerSettings,
+                    onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                    modifier = Modifier.padding(16.dp)
+                )
                 PromptsUiState.LoadFailed -> InlineBanner(
                     modifier = Modifier.padding(16.dp),
                     actions = { TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.mb_settings_retry)) } }

@@ -2,6 +2,8 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
@@ -9,7 +11,9 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PageSide
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.failure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -32,6 +36,9 @@ sealed interface SidePromptsEvent {
 
 sealed interface SidePromptsUiState {
     data object Loading : SidePromptsUiState
+
+    /** The SillyTavern page is on an error page (unreachable, login failed…): the usual banner with Retry. */
+    data class ServerError(val error: PageError) : SidePromptsUiState
 
     /** Memory Books is off or not installed. */
     data object Off : SidePromptsUiState
@@ -70,7 +77,8 @@ sealed interface SidePromptsUiState {
 @HiltViewModel
 class SidePromptsViewModel @Inject constructor(
     private val repository: MemoryBooksSettingsRepository,
-    memoryBooks: MemoryBooksRepository
+    memoryBooks: MemoryBooksRepository,
+    private val page: PageRepository
 ) : ViewModel() {
 
     private enum class Load { Loading, Failed, Unreadable, Done }
@@ -90,10 +98,11 @@ class SidePromptsViewModel @Inject constructor(
     val reload: StateFlow<PromptReload> = repository.promptReload
 
     val uiState: StateFlow<SidePromptsUiState> =
-        combine(memoryBooks.available, repository.latestSidePrompts, local, repository.sidePromptReset, reload.combine(memoryBooks.availability, ::Pair)) { on, list, state, reset, (reloading, availability) ->
+        combine(memoryBooks.available, repository.latestSidePrompts, local, repository.sidePromptReset, combine(reload, memoryBooks.availability, page.pageState, ::PageSide)) { on, list, state, reset, side ->
             when {
+                side.page is PageState.Error -> SidePromptsUiState.ServerError(side.page.error)
                 // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
-                !on && (reloading == PromptReload.Reloading || reloading == PromptReload.NextLoad || availability == MemoryBooksAvailability.Checking) -> SidePromptsUiState.Loading
+                !on && (side.reloading == PromptReload.Reloading || side.reloading == PromptReload.NextLoad || side.availability == MemoryBooksAvailability.Checking) -> SidePromptsUiState.Loading
                 !on -> SidePromptsUiState.Off
                 state.load == Load.Failed -> SidePromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> SidePromptsUiState.Unreadable
@@ -108,6 +117,9 @@ class SidePromptsViewModel @Inject constructor(
     }
 
     fun retry() = load()
+
+    /** Reloads the SillyTavern page from the error banner. */
+    fun retryPage() = page.retry()
 
     private fun load() {
         local.update { it.copy(load = Load.Loading) }
