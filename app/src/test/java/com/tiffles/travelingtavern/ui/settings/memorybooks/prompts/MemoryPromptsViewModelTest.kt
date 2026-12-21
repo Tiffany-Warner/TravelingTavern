@@ -206,6 +206,18 @@ class MemoryPromptsViewModelTest {
     }
 
     @Test
+    fun `a change refused because the file broke shows the can't-read screen`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.failNext = MemoryBooksFailure.Unreadable
+        repository.failPromptReads = MemoryBooksFailure.Unreadable
+        vm.onAction(vm.prompt("mine"), PromptAction.Delete)
+        vm.confirm()
+        advanceUntilIdle()
+        assertEquals(PromptsUiState.Unreadable, vm.uiState.value)
+    }
+
+    @Test
     fun `Use in a profile saves only that profile's prompt`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
