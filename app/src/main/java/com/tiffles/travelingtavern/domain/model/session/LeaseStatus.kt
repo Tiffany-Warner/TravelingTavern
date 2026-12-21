@@ -14,9 +14,15 @@ sealed interface LeaseStatus {
 
     /**
      * Another page holds the lease, this page is taking over, or something went wrong. Requests are
-     * held. [actions]: the ways out to show, primary first, so the user is never stuck.
+     * held. [actions]: the ways out to show, primary first, so the user is never stuck. [busy]: the
+     * page still reports a reply generating, as it can while parked as [ParkReason.FileNotLoaded]
+     * (still holder in the lease file, its chat save passes).
      */
-    data class Parked(val reason: ParkReason, val actions: List<LeaseAction> = emptyList()) : LeaseStatus
+    data class Parked(
+        val reason: ParkReason,
+        val actions: List<LeaseAction> = emptyList(),
+        val busy: Boolean = false
+    ) : LeaseStatus
 
     /**
      * Protection is off in this page (the user's Turn off protection): the lease stands down,

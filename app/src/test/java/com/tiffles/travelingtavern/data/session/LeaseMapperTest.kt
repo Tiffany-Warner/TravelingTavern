@@ -14,13 +14,13 @@ import org.junit.Test
 /** `leaseState` → [LeaseStatus] with its ways out (never stuck). */
 class LeaseMapperTest {
 
-    private fun state(state: String, reason: String? = null, actions: List<String>? = emptyList()) =
+    private fun state(state: String, reason: String? = null, actions: List<String>? = emptyList(), busy: Boolean = false) =
         BridgeMessage.LeaseState(
             state = state,
             reason = reason,
             pageId = if (state == "off") null else "t1.l1",
             epoch = null,
-            busy = false,
+            busy = busy,
             connected = false,
             origin = "http://192.0.2.1:8000",
             actions = actions
@@ -54,6 +54,13 @@ class LeaseMapperTest {
         val status = state("parked", "fileNotLoaded", listOf("refresh", "turnOffProtection")).toLeaseStatus()
 
         assertEquals(LeaseStatus.Parked(ParkReason.FileNotLoaded, listOf(Refresh, TurnOffProtection)), status)
+    }
+
+    @Test
+    fun `a parked page keeps the busy it reports`() {
+        val status = state("parked", "fileNotLoaded", listOf("refresh", "turnOffProtection"), busy = true).toLeaseStatus()
+
+        assertEquals(LeaseStatus.Parked(ParkReason.FileNotLoaded, listOf(Refresh, TurnOffProtection), busy = true), status)
     }
 
     @Test

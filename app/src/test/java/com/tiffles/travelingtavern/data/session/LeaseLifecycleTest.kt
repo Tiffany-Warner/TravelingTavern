@@ -98,6 +98,9 @@ class LeaseLifecycleTest {
             )
         )
 
+    /** The page parks as `fileNotLoaded`, still holder in the lease file; [busy] as it reports. */
+    private fun fileNotLoaded(busy: Boolean) = report(state = "parked", reason = "fileNotLoaded", busy = busy)
+
     /** Started, then to the background. */
     private fun TestScope.goBackground() {
         foreground.value = true
@@ -933,6 +936,62 @@ class LeaseLifecycleTest {
 
         assertEquals(1, replyService.stops)
         assertTrue(uploader.calls.isEmpty())
+    }
+
+    @Test
+    fun `a file that didn't load during a reply keeps the service until the reply ends`() = runTest {
+        // The page stays holder in the lease file and its chat save passes, so the reply goes on.
+        replyInForeground()
+        fileNotLoaded(busy = true)
+        runCurrent()
+        assertEquals(0, replyService.stops)
+
+        fileNotLoaded(busy = false)
+        runCurrent()
+
+        assertEquals(1, replyService.stops)
+        assertTrue(uploader.calls.isEmpty())
+    }
+
+    @Test
+    fun `in the background a reply behind a file that didn't load finishes under the service`() = runTest {
+        replyInForeground()
+        fileNotLoaded(busy = true)
+        runCurrent()
+        toBackground()
+        coVerify(exactly = 0) { client.interruptReply() }
+
+        fileNotLoaded(busy = false)
+        runCurrent()
+
+        // Its release finds the page isn't holder, so nothing is uploaded and the service stops.
+        coVerify(exactly = 0) { client.interruptReply() }
+        assertEquals(1, replyService.stops)
+        assertTrue(uploader.calls.isEmpty())
+    }
+
+    @Test
+    fun `a reply behind a file that didn't load is interrupted at the background deadline`() = runTest {
+        replyInForeground()
+        fileNotLoaded(busy = true)
+        runCurrent()
+        toBackground()
+
+        advanceTimeBy(45_001)
+        runCurrent()
+
+        coVerify(exactly = 1) { client.interruptReply() }
+    }
+
+    @Test
+    fun `without the service, a reply behind a file that didn't load is interrupted in the background`() = runTest {
+        replyService.supported = false
+        replyInForeground()
+        fileNotLoaded(busy = true)
+        runCurrent()
+        toBackground()
+
+        coVerify(exactly = 1) { client.interruptReply() }
     }
 
     @Test
