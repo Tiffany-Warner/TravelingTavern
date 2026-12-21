@@ -32,6 +32,8 @@ class PromptEditorContentTest {
     private var savesAnyway = 0
     private var copies = 0
     private var discards = 0
+    private var overwrites = 0
+    private var overwriteCancels = 0
 
     private fun show(state: PromptEditorUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
@@ -42,7 +44,9 @@ class PromptEditorContentTest {
                     onSave = { saves++ },
                     onSaveAnyway = { savesAnyway++ },
                     onMakeCopy = { copies++ },
-                    onDiscard = { discards++ }
+                    onDiscard = { discards++ },
+                    onOverwrite = { overwrites++ },
+                    onCancelOverwrite = { overwriteCancels++ }
                 )
             )
         }
@@ -138,5 +142,13 @@ class PromptEditorContentTest {
     fun beforeASaveTheLineSaysSavingReloads_evenWhileAnEarlierReloadWaits() {
         show(previewEditing(), PromptReload.Waiting(PromptReloadWait.Memory))
         composeRule.onNodeWithText(text(R.string.mb_prompt_save_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aPromptSavedElsewhereAsksFirst_SaveMineAndCancelReachTheirCallbacks() {
+        show(previewEditing().copy(confirmOverwrite = true))
+        composeRule.onNodeWithText(text(R.string.mb_prompt_changed_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompt_changed_confirm)).performClick()
+        assertEquals(1, overwrites)
     }
 }

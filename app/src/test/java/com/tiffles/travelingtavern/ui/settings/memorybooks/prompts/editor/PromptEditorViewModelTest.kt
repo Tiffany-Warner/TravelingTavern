@@ -179,6 +179,28 @@ class PromptEditorViewModelTest {
     }
 
     @Test
+    fun `a prompt saved elsewhere since it opened asks before Save replaces it`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        val i = repository.prompts.indexOfFirst { it.key == "mine" }
+        repository.prompts[i] = repository.prompts[i].copy(text = "Desktop text")
+        vm.updateName("Archivist")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.editing().confirmOverwrite)
+        assertEquals("Desktop text", repository.prompts.first { it.key == "mine" }.text)
+        vm.cancelOverwrite()
+        assertFalse(vm.editing().confirmOverwrite)
+        assertEquals("Desktop text", repository.prompts.first { it.key == "mine" }.text)
+        vm.save()
+        advanceUntilIdle()
+        vm.overwrite()
+        advanceUntilIdle()
+        assertEquals(good, repository.prompts.first { it.key == "mine" }.text)
+        assertTrue(vm.editing().saved)
+    }
+
+    @Test
     fun `Make a copy takes unsaved changes into the copy and opens it, the built-in stays`() = runTest(dispatcher) {
         val vm = viewModel("summary")
         advanceUntilIdle()
@@ -189,7 +211,9 @@ class PromptEditorViewModelTest {
         advanceUntilIdle()
         assertEquals(PromptEditorEvent.OpenCopy("summary-copy"), opened.await())
         assertEquals(listOf("summary" to ""), repository.copiedPrompts)
-        assertEquals(listOf(Triple("summary-copy", "Summary (Copy)", "My version with title, content and keywords")), repository.savedPrompts)
+        assertEquals(listOf<String?>("My version with title, content and keywords"), repository.copiedTexts)
+        assertTrue("one write: the copy carries the text", repository.savedPrompts.isEmpty())
+        assertEquals("My version with title, content and keywords", repository.prompts.first { it.key == "summary-copy" }.text)
         assertEquals(original, repository.prompts.first { it.key == "summary" }.text)
     }
 

@@ -832,6 +832,9 @@
     <string name="mb_prompt_text">Prompt</string>
     <string name="mb_prompt_reply_hint">Keep the reply format at the end: Memory Books needs JSON with title, content and keywords.</string>
     <string name="mb_prompt_builtin">Built-in prompt. Memory Books\' Recreate Built-in Prompts (full SillyTavern) resets it to the original text. Make a copy to keep your changes.</string>
+    <string name="mb_prompt_changed_title">Changed in SillyTavern</string>
+    <string name="mb_prompt_changed_message">This prompt was saved somewhere else since you opened it. Saving replaces that version with yours.</string>
+    <string name="mb_prompt_changed_confirm">Save mine</string>
     <string name="mb_prompt_make_copy">Make a copy</string>
     <string name="mb_prompt_text_empty">Memory Books needs a prompt.</string>
     <string name="mb_prompt_save">Save</string>

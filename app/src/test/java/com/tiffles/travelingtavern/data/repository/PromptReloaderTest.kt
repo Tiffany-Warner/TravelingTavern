@@ -231,4 +231,34 @@ class PromptReloaderTest {
         settle()
         assertEquals(1, page.reloadPageCalls)
     }
+
+    @Test
+    fun `a second save while the reload waits for a reply keeps showing that wait`() = runTest {
+        generating(true)
+        val reloader = reloader()
+        reloader.request()
+        settle()
+        reloader.request()
+        assertEquals(PromptReload.Waiting(PromptReloadWait.Reply), reloader.state.value)
+    }
+
+    @Test
+    fun `a page whose own check failed isn't reloaded and the line clears`() = runTest {
+        pageAnswers = false
+        pageWaits = listOf("failed")
+        val reloader = reloader()
+        reloader.request()
+        settle()
+        assertEquals(PromptReload.Idle, reloader.state.value)
+        assertEquals(0, page.reloadPageCalls)
+    }
+
+    @Test
+    fun `an unknown wait reason is ignored and the answer still reloads`() = runTest {
+        pageWaits = listOf("something-new")
+        val reloader = reloader()
+        reloader.request()
+        settle()
+        assertEquals(1, page.reloadPageCalls)
+    }
 }

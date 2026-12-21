@@ -21,7 +21,10 @@ enum class MemoryBooksFailure {
     NotOpen,
 
     /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
-    Unreadable
+    Unreadable,
+
+    /** The prompt was saved elsewhere since the editor opened it: nothing was written. */
+    Changed
 }
 
 /** Carries a [MemoryBooksFailure] inside a [Result]. */

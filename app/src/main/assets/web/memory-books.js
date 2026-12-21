@@ -1135,7 +1135,8 @@
          * and the time now, and answers an error name or an object added to the answer. Nothing is
          * written when the version wasn't checked (`unchecked`), the file can't be read or isn't
          * Memory Books' shape (`unreadable`: a failed read never becomes a fresh file), or [change]
-         * refuses. A written file answers `written` (Memory Books' copy in this page is now old).
+         * refuses. A written file answers `written` (Memory Books' copy in this page is now old),
+         * with the file as written (`file`) and as read before the change (`before`).
          */
         function writePrompts(requestId, name, change) {
             answerPrompts(requestId, name, function () {
@@ -1143,10 +1144,12 @@
                     if (!(await checkedVersion(PR.versions))) return { ok: false, error: 'unchecked' };
                     const doc = await readPromptFile();
                     if (!doc) return { ok: false, error: 'unreadable' };
+                    // The file as read, before the change: the app checks it for a reset (MB54).
+                    const before = JSON.parse(JSON.stringify(doc));
                     const result = change(doc[PR.overrides], new Date().toISOString());
                     if (typeof result === 'string') return { ok: false, error: result };
                     if (!(await uploadPromptFile(doc))) return { ok: false, error: 'failed' };
-                    return Object.assign({ ok: true, checked: true, written: true, prompts: await promptsView(doc), file: doc }, result || {});
+                    return Object.assign({ ok: true, checked: true, written: true, prompts: await promptsView(doc), file: doc, before: before }, result || {});
                 });
                 promptWrites = run.catch(function () {});
                 return run;
@@ -1166,13 +1169,22 @@
             return key;
         }
 
-        /** Saves prompt [key]'s [name] and [text] (both trimmed, neither empty: `invalid`); `gone` when it has no entry. */
-        function saveMemoryPrompt(requestId, key, name, text) {
+        /**
+         * Saves prompt [key]'s [name] and [text] (both trimmed, neither empty: `invalid`); `gone` when
+         * it has no entry. With [loadedText] (the text the editor opened with, and [loadedName] its
+         * name), `changed` when the file's entry no longer has them: saved elsewhere since.
+         */
+        function saveMemoryPrompt(requestId, key, name, text, loadedText, loadedName) {
             writePrompts(requestId, 'saveMemoryPrompt', function (entries, now) {
                 const newName = filled(name);
                 const newText = filled(text);
                 if (!newName || !newText) return 'invalid';
                 if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
+                const entry = entries[key];
+                if (typeof loadedText === 'string' && (entry[PR.text] !== loadedText
+                    || (typeof entry[PR.name] === 'string' && typeof loadedName === 'string' && entry[PR.name] !== loadedName))) {
+                    return 'changed';
+                }
                 entries[key][PR.text] = newText;
                 entries[key][PR.name] = newName;
                 entries[key][PR.updated] = now;
@@ -1181,10 +1193,10 @@
         }
 
         /**
-         * A new prompt with the text of prompt [key], named [name] (Memory Books' copy name when
-         * [name] is empty), under a new key; answers with `created`, its key.
+         * A new prompt with the text of prompt [key] (or [text], when filled), named [name] (Memory
+         * Books' copy name when [name] is empty), under a new key; answers with `created`, its key.
          */
-        function copyMemoryPrompt(requestId, key, name) {
+        function copyMemoryPrompt(requestId, key, name, text) {
             writePrompts(requestId, 'copyMemoryPrompt', function (entries, now) {
                 if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
                 const source = entries[key];
@@ -1193,7 +1205,7 @@
                 const newKey = newPromptKey(newName, entries);
                 const copy = {};
                 copy[PR.name] = newName;
-                copy[PR.text] = source[PR.text];
+                copy[PR.text] = filled(text) || source[PR.text];
                 copy[PR.created] = now;
                 entries[newKey] = copy;
                 return { created: newKey };

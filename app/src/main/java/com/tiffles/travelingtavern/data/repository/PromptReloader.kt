@@ -72,7 +72,9 @@ class PromptReloader @Inject constructor(
     /** A prompt was (or may have been) written: reload the page once nothing would be lost. */
     fun request() {
         // A reload already running started before this write; the request makes another one after it.
-        if (_state.value != PromptReload.Reloading) show(PromptReload.Pending)
+        // A wait already shown stays: its reason holds this write too.
+        val now = _state.value
+        if (now != PromptReload.Reloading && now !is PromptReload.Waiting) show(PromptReload.Pending)
         requests.trySend(Unit)
     }
 
@@ -126,6 +128,8 @@ class PromptReloader @Inject constructor(
             bridge.messages.collect { message ->
                 when {
                     message is BridgeMessage.Reloadable && message.requestId == id -> result.complete(PageCheck.Reloadable)
+                    message is BridgeMessage.ReloadWaiting && message.requestId == id && message.reason == REASON_FAILED ->
+                        result.complete(PageCheck.NotSent)
                     message is BridgeMessage.ReloadWaiting && message.requestId == id ->
                         waitReason(message.reason)?.let { show(PromptReload.Waiting(it)) }
                     message is BridgeMessage.Ready -> result.complete(PageCheck.FreshPage)
@@ -172,6 +176,9 @@ class PromptReloader @Inject constructor(
 
     internal companion object {
         private const val TAG = "PromptReloader"
+
+        /** The page's own check failed: no reload, the next load reads the new text. */
+        private const val REASON_FAILED = "failed"
 
         /** How long a save waits for another before the reload: a few quick saves make one reload. */
         val SETTLE = 2.seconds

@@ -79,7 +79,9 @@ data class PromptEditorActions(
     val onCloseUse: () -> Unit = {},
     val onDiscard: () -> Unit = {},
     val onKeepEditing: () -> Unit = {},
-    val onOpenFullSillyTavern: () -> Unit = {}
+    val onOpenFullSillyTavern: () -> Unit = {},
+    val onOverwrite: () -> Unit = {},
+    val onCancelOverwrite: () -> Unit = {}
 )
 
 @Composable
@@ -126,7 +128,9 @@ fun PromptEditorScreen(
             onCloseUse = viewModel::closeUseSheet,
             onDiscard = viewModel::discard,
             onKeepEditing = viewModel::keepEditing,
-            onOpenFullSillyTavern = onOpenFullSillyTavern
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
+            onOverwrite = viewModel::overwrite,
+            onCancelOverwrite = viewModel::cancelOverwrite
         ),
         snackbar = snackbar
     )
@@ -275,6 +279,15 @@ private fun EditorDialogs(state: PromptEditorUiState.Editing, actions: PromptEdi
             confirmLabel = stringResource(R.string.mb_prompt_json_confirm),
             onConfirm = actions.onSaveAnyway,
             onDismiss = actions.onCancelJson
+        )
+    }
+    if (state.confirmOverwrite) {
+        ConfirmDialog(
+            title = stringResource(R.string.mb_prompt_changed_title),
+            message = stringResource(R.string.mb_prompt_changed_message),
+            confirmLabel = stringResource(R.string.mb_prompt_changed_confirm),
+            onConfirm = actions.onOverwrite,
+            onDismiss = actions.onCancelOverwrite
         )
     }
     if (state.showDiscard) {

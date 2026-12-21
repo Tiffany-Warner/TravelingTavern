@@ -71,7 +71,8 @@ sealed interface PromptEditorUiState {
         val showDiscard: Boolean = false,
         val confirmJson: Boolean = false,
         val confirm: PromptConfirm? = null,
-        val useSheet: Boolean = false
+        val useSheet: Boolean = false,
+        val confirmOverwrite: Boolean = false
     ) : PromptEditorUiState {
         val hasChanges: Boolean get() = name != prompt.name || text != prompt.text
         val canSave: Boolean get() = writable && !working && hasChanges && name.isNotBlank() && text.isNotBlank()
@@ -146,14 +147,31 @@ class PromptEditorViewModel @Inject constructor(
 
     fun cancelJson() = updateEditing { it.copy(confirmJson = false) }
 
-    fun saveNow() {
+    fun saveNow() = save(overwrite = false)
+
+    /** Saves over a version saved elsewhere since the editor opened, after the user said so. */
+    fun overwrite() = save(overwrite = true)
+
+    fun cancelOverwrite() = updateEditing { it.copy(confirmOverwrite = false) }
+
+    /**
+     * Saves the text, checked against the prompt as the editor opened it unless [overwrite]: a
+     * version saved elsewhere since is never replaced without the user's yes.
+     */
+    private fun save(overwrite: Boolean) {
         val state = editing() ?: return
         if (!state.canSave) return
-        _uiState.value = state.copy(working = true, confirmJson = false)
+        _uiState.value = state.copy(working = true, confirmJson = false, confirmOverwrite = false)
         viewModelScope.launch {
-            repository.savePrompt(key, state.name, state.text).fold(
+            repository.savePrompt(key, state.name, state.text, loaded = state.prompt.takeUnless { overwrite }).fold(
                 onSuccess = { list -> afterSave(list) },
-                onFailure = { failed(it) }
+                onFailure = { error ->
+                    if ((error as? MemoryBooksException)?.failure == MemoryBooksFailure.Changed) {
+                        updateEditing { it.copy(working = false, confirmOverwrite = true) }
+                    } else {
+                        failed(error)
+                    }
+                }
             )
         }
     }
@@ -182,10 +200,8 @@ class PromptEditorViewModel @Inject constructor(
         if (state.working || !state.writable) return
         _uiState.value = state.copy(working = true)
         viewModelScope.launch {
-            val copied = repository.copyPrompt(key).getOrElse { return@launch failed(it) }
-            val copy = copied.list.prompts.firstOrNull { it.key == copied.key }
-            val carry = state.text != state.prompt.text && state.text.isNotBlank() && copy != null
-            if (carry) repository.savePrompt(copied.key, copy.name, state.text).onFailure { return@launch failed(it) }
+            val carry = state.text != state.prompt.text && state.text.isNotBlank()
+            val copied = repository.copyPrompt(key, text = state.text.takeIf { carry }).getOrElse { return@launch failed(it) }
             _events.send(PromptEditorEvent.OpenCopy(copied.key))
         }
     }

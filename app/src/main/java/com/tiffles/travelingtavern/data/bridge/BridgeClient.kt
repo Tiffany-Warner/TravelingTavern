@@ -420,18 +420,29 @@ class BridgeClient @Inject constructor(
 
     /**
      * Saves summary prompt [key]'s [name] and [text] into Memory Books' prompt file, read fresh just
-     * before. Answered by `memoryPrompts` tagged [requestId]. User origin.
+     * before; with [loadedText] (and [loadedName]), refused as `changed` when the entry no longer has
+     * them. Answered by `memoryPrompts` tagged [requestId]. User origin.
      */
-    suspend fun saveMemoryPrompt(requestId: String, key: String, name: String, text: String) = run(
-        BridgeScript.call("saveMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(text))
+    suspend fun saveMemoryPrompt(
+        requestId: String,
+        key: String,
+        name: String,
+        text: String,
+        loadedText: String? = null,
+        loadedName: String? = null
+    ) = run(
+        BridgeScript.call(
+            "saveMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(text),
+            JsonPrimitive(loadedText), JsonPrimitive(loadedName)
+        )
     )
 
     /**
-     * A new summary prompt with prompt [key]'s text, named [name] (Memory Books' "(Copy)" name when
-     * empty). Answered by `memoryPrompts` with `created`, its key. User origin.
+     * A new summary prompt with prompt [key]'s text (or [text], when filled), named [name] (Memory
+     * Books' "(Copy)" name when empty). Answered by `memoryPrompts` with `created`, its key. User origin.
      */
-    suspend fun copyMemoryPrompt(requestId: String, key: String, name: String) =
-        run(BridgeScript.call("copyMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name)))
+    suspend fun copyMemoryPrompt(requestId: String, key: String, name: String, text: String? = null) =
+        run(BridgeScript.call("copyMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(text)))
 
     /**
      * Asks the page to answer `reloadable` tagged [requestId] once reloading it would lose nothing

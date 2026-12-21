@@ -3756,6 +3756,8 @@
                     part.onChange(check);
                 }, function (e) {
                     postError('Reload check failed: ' + e, 'awaitReloadable');
+                    // Answer anyway, so the app stops waiting: the new text is then read at the next load.
+                    post('reloadWaiting', { requestId: requestId, reason: 'failed' });
                 });
             }
         }

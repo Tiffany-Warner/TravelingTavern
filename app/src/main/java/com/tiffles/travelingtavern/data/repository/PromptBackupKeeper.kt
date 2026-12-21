@@ -17,8 +17,10 @@ import javax.inject.Singleton
 
 /**
  * Keeps the phone's copy of Memory Books' prompt file up to date and spots a reset. Every file the
- * app reads (and every file its own writes leave) goes through [onFile]: a reset ([PromptResetCheck])
- * raises [reset] and never replaces the copy; any other file becomes the copy, with the time.
+ * app reads (and every file its own writes leave) goes through [onFile]. The file as read is checked
+ * (for a write, the file before its change: an edit made on a reset file doesn't hide the reset): a
+ * reset ([PromptResetCheck]) raises [reset] and never replaces the copy; any other file becomes the
+ * copy, with the time. Only Restore and Dismiss end a reset.
  */
 @Singleton
 class PromptBackupKeeper internal constructor(
@@ -37,18 +39,24 @@ class PromptBackupKeeper internal constructor(
     /** The file of the last read, kept for [dismiss]. */
     private var lastFile: JsonObject? = null
 
-    /** Checks [file] (read from the page, or left by the app's write) against the copy, then keeps it or raises [reset]. */
-    suspend fun onFile(file: JsonObject, builtinKeys: Set<String>) = lock.withLock {
-        val server = server() ?: return@withLock
-        lastFile = file
-        val stored = backups.read(server)
-        if (stored != null && PromptResetCheck.isReset(file, stored.file, builtinKeys)) {
-            _reset.value = PromptResetNotice(stored.takenAt)
-        } else {
-            backups.write(server, StoredPrompts(file, clock.instant()))
-            _reset.value = null
+    /**
+     * Checks a file from the page against the copy, then keeps it or raises [reset]. [file]: as read,
+     * or as the app's write left it; [before]: for a write, the file as read before the change.
+     * [restored]: the answer to Restore, which always becomes the copy.
+     */
+    suspend fun onFile(file: JsonObject, builtinKeys: Set<String>, before: JsonObject? = null, restored: Boolean = false) =
+        lock.withLock {
+            val server = server() ?: return@withLock
+            lastFile = file
+            val stored = backups.read(server)
+            val wasReset = !restored && stored != null && PromptResetCheck.isReset(before ?: file, stored.file, builtinKeys)
+            if (wasReset && stored != null) {
+                _reset.value = PromptResetNotice(stored.takenAt)
+            } else {
+                backups.write(server, StoredPrompts(file, clock.instant()))
+                _reset.value = null
+            }
         }
-    }
 
     /** The copy to write back on Restore, or null when there is none. */
     suspend fun stored(): JsonObject? = lock.withLock { server()?.let { backups.read(it)?.file } }

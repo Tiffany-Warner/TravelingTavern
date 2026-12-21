@@ -76,4 +76,33 @@ class PromptBackupKeeperTest {
         assertEquals(edited, backups.copies["http://192.0.2.1:8000"]?.file)
         assertEquals(wiped, backups.copies["http://192.0.2.2:8000"]?.file)
     }
+
+    @Test
+    fun `a write after a reset keeps the copy`() = runTest {
+        val taken = Instant.parse("2026-12-19T09:00:00Z")
+        backups.copies["http://192.0.2.1:8000"] = StoredPrompts(edited, taken)
+        keeper.onFile(wiped, builtins)
+        val afterEdit = file("""{"version":1,"overrides":{"summary":{"prompt":"S2","createdAt":"2026-12-20T15:00:00Z","updatedAt":"2026-12-20T15:05:00Z"}}}""")
+        keeper.onFile(afterEdit, builtins, before = wiped)
+        assertEquals(PromptResetNotice(taken), keeper.reset.value)
+        assertEquals(edited, backups.copies["http://192.0.2.1:8000"]?.file)
+    }
+
+    @Test
+    fun `an edit made on a reset file the app hadn't read yet raises the notice`() = runTest {
+        backups.copies["http://192.0.2.1:8000"] = StoredPrompts(edited, Instant.parse("2026-12-19T09:00:00Z"))
+        val afterEdit = file("""{"version":1,"overrides":{"summary":{"prompt":"S2","createdAt":"2026-12-20T15:00:00Z","updatedAt":"2026-12-20T15:05:00Z"}}}""")
+        keeper.onFile(afterEdit, builtins, before = wiped)
+        assertEquals(edited, backups.copies["http://192.0.2.1:8000"]?.file)
+        assertEquals(PromptResetNotice(Instant.parse("2026-12-19T09:00:00Z")), keeper.reset.value)
+    }
+
+    @Test
+    fun `the Restore answer becomes the copy and ends the notice`() = runTest {
+        backups.copies["http://192.0.2.1:8000"] = StoredPrompts(edited, Instant.parse("2026-12-19T09:00:00Z"))
+        keeper.onFile(wiped, builtins)
+        keeper.onFile(edited, builtins, before = wiped, restored = true)
+        assertNull(keeper.reset.value)
+        assertEquals(StoredPrompts(edited, now), backups.copies["http://192.0.2.1:8000"])
+    }
 }

@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.CreatedProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
@@ -80,11 +81,13 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     override suspend fun prompts(): Result<MemoryPromptList> =
         promptExchange("Memory prompts read", ACTION_TIMEOUT, write = false) { client.requestMemoryPrompts(it) }.map { it.toList() }
 
-    override suspend fun savePrompt(key: String, name: String, text: String): Result<MemoryPromptList> =
-        promptExchange("Memory prompt save", PROMPT_WRITE_TIMEOUT, write = true) { client.saveMemoryPrompt(it, key, name, text) }.map { it.toList() }
+    override suspend fun savePrompt(key: String, name: String, text: String, loaded: MemoryPrompt?): Result<MemoryPromptList> =
+        promptExchange("Memory prompt save", PROMPT_WRITE_TIMEOUT, write = true) {
+            client.saveMemoryPrompt(it, key, name, text, loaded?.text, loaded?.name)
+        }.map { it.toList() }
 
-    override suspend fun copyPrompt(key: String, name: String): Result<CopiedPrompt> =
-        promptExchange("Memory prompt copy", PROMPT_WRITE_TIMEOUT, write = true) { client.copyMemoryPrompt(it, key, name) }.mapCatching { answer ->
+    override suspend fun copyPrompt(key: String, name: String, text: String?): Result<CopiedPrompt> =
+        promptExchange("Memory prompt copy", PROMPT_WRITE_TIMEOUT, write = true) { client.copyMemoryPrompt(it, key, name, text) }.mapCatching { answer ->
             CopiedPrompt(answer.created ?: throw MemoryBooksException(MemoryBooksFailure.Failed), answer.toList())
         }
 
@@ -95,7 +98,7 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         val stored = backup.stored() ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
         return promptExchange("Memory prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
             client.restoreMemoryPrompts(it, stored)
-        }.map { it.toList() }
+        }.map { it.toList(restored = true) }
     }
 
     override suspend fun dismissPromptReset() = backup.dismiss()
@@ -121,14 +124,15 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         val failure = when (reply?.error) {
             ERROR_GONE -> MemoryBooksFailure.Gone
             ERROR_UNREADABLE -> MemoryBooksFailure.Unreadable
+            ERROR_CHANGED -> MemoryBooksFailure.Changed
             else -> MemoryBooksFailure.Failed
         }
         return Result.failure(MemoryBooksException(failure))
     }
 
     /** The answer's prompts, kept as the latest; its file goes to the phone's copy (or raises a reset). */
-    private suspend fun BridgeMessage.MemoryPrompts.toList(): MemoryPromptList {
-        file?.let { backup.onFile(it, prompts.filter { p -> p.builtin }.map { p -> p.key }.toSet()) }
+    private suspend fun BridgeMessage.MemoryPrompts.toList(restored: Boolean = false): MemoryPromptList {
+        file?.let { backup.onFile(it, prompts.filter { p -> p.builtin }.map { p -> p.key }.toSet(), before, restored) }
         return MemoryPromptList(prompts.map { it.toDomain() }, writable = checked).also { _latestPrompts.value = it }
     }
 
@@ -174,6 +178,7 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         const val TAG = "MemoryBooksSettings"
         const val ERROR_GONE = "gone"
         const val ERROR_UNREADABLE = "unreadable"
+        const val ERROR_CHANGED = "changed"
         val ACTION_TIMEOUT = 10.seconds
 
         /** A prompt write reads the file, then uploads it whole: two server round trips. */

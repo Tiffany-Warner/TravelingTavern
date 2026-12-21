@@ -58,6 +58,7 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
     var failPromptReads: MemoryBooksFailure? = null
     val savedPrompts = mutableListOf<Triple<String, String, String>>()
     val copiedPrompts = mutableListOf<Pair<String, String>>()
+    val copiedTexts = mutableListOf<String?>()
     val deletedPrompts = mutableListOf<String>()
 
     override suspend fun setup(): Result<MemoryBooksSetup> =
@@ -110,19 +111,22 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
     override suspend fun prompts(): Result<MemoryPromptList> =
         failPromptReads?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(promptList())
 
-    override suspend fun savePrompt(key: String, name: String, text: String): Result<MemoryPromptList> {
+    /** As the page: with [loaded], refuses as Changed when the prompt's text or name differs from it. */
+    override suspend fun savePrompt(key: String, name: String, text: String, loaded: MemoryPrompt?): Result<MemoryPromptList> {
         savedPrompts += Triple(key, name, text)
         return promptWrite {
             val i = prompts.indexOfFirst { it.key == key && it.inFile }
             if (i < 0) return@promptWrite MemoryBooksFailure.Gone
+            if (loaded != null && (prompts[i].text != loaded.text || prompts[i].name != loaded.name)) return@promptWrite MemoryBooksFailure.Changed
             prompts[i] = prompts[i].copy(name = name.trim(), text = text.trim())
             null
         }.map { promptList() }
     }
 
     /** As the page: the copy's key is its name in lower case with '-' for anything else, -2 … while taken. */
-    override suspend fun copyPrompt(key: String, name: String): Result<CopiedPrompt> {
+    override suspend fun copyPrompt(key: String, name: String, text: String?): Result<CopiedPrompt> {
         copiedPrompts += key to name
+        copiedTexts += text
         var newKey = ""
         return promptWrite {
             val source = prompts.firstOrNull { it.key == key && it.inFile } ?: return@promptWrite MemoryBooksFailure.Gone
@@ -131,7 +135,7 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
             newKey = base
             var n = 2
             while (prompts.any { it.key == newKey }) newKey = "$base-${n++}"
-            prompts.add(0, MemoryPrompt(newKey, newName, source.text))
+            prompts.add(0, MemoryPrompt(newKey, newName, text?.takeIf { it.isNotBlank() } ?: source.text))
             null
         }.map { CopiedPrompt(newKey, promptList()) }
     }

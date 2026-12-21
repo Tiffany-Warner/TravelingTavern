@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.CreatedProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.CopiedPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
@@ -63,11 +64,16 @@ interface MemoryBooksSettingsRepository {
      * Saves prompt [key]'s [name] and [text] (neither empty), on the prompt file read fresh just
      * before; every other prompt and field stays as read. [MemoryBooksFailure.Gone] when the prompt
      * has no entry any more; [MemoryBooksFailure.Unreadable] when the file can't be read (nothing written).
+     * With [loaded] (the prompt as the editor opened it), [MemoryBooksFailure.Changed] when the file's
+     * entry no longer has its text or name (nothing written); null saves over whatever is there.
      */
-    suspend fun savePrompt(key: String, name: String, text: String): Result<MemoryPromptList>
+    suspend fun savePrompt(key: String, name: String, text: String, loaded: MemoryPrompt? = null): Result<MemoryPromptList>
 
-    /** A new prompt with prompt [key]'s text, named [name] (Memory Books' "(Copy)" name when empty). */
-    suspend fun copyPrompt(key: String, name: String = ""): Result<CopiedPrompt>
+    /**
+     * A new prompt with prompt [key]'s text (or [text], when not blank), named [name] (Memory
+     * Books' "(Copy)" name when empty).
+     */
+    suspend fun copyPrompt(key: String, name: String = "", text: String? = null): Result<CopiedPrompt>
 
     /** Removes prompt [key]'s entry: a custom prompt goes; a built-in gets its original text back. */
     suspend fun deletePrompt(key: String): Result<MemoryPromptList>
