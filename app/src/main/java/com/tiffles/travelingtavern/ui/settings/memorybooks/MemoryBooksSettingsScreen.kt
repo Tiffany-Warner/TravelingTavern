@@ -206,7 +206,7 @@ private fun MakingGroup(settings: MemoryBooksSettings, actions: MemoryBooksSetti
     ) { actions.onSet(MemoryBooksSettingChange.ReviewMemories(it)) }
     SettingSwitch(
         label = stringResource(R.string.mb_settings_auto),
-        detail = stringResource(R.string.mb_settings_auto_detail),
+        detail = stringResource(R.string.mb_model_on_its_own),
         value = settings.autoMemories,
         writable = settings.writable
     ) { actions.onSet(MemoryBooksSettingChange.AutoMemories(it)) }

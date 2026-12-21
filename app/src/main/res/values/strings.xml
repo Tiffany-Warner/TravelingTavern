@@ -689,7 +689,8 @@
     <string name="mb_settings_review_memories">Review memories before saving</string>
     <string name="mb_settings_review_memories_detail">Read and edit each one first</string>
     <string name="mb_settings_auto">Make memories automatically</string>
-    <string name="mb_settings_auto_detail">Uses your model without a tap</string>
+    <!-- Under a setting or side prompt that makes Memory Books call the model with no tap. -->
+    <string name="mb_model_on_its_own">When on, Memory Books sends requests to the model it is set up with, on its own.</string>
     <string name="mb_settings_how_often">How often</string>
     <plurals name="mb_settings_every_messages">
         <item quantity="one">Every %1$s message</item>

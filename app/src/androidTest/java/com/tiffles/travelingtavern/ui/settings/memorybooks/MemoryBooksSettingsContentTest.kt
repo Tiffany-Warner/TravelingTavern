@@ -58,7 +58,7 @@ class MemoryBooksSettingsContentTest {
 
         composeRule.onNodeWithText(text(R.string.mb_settings_review_memories)).assertIsOn()
         composeRule.onNodeWithText(text(R.string.mb_settings_auto)).assertIsOn()
-        composeRule.onNodeWithText(text(R.string.mb_settings_auto_detail)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_model_on_its_own)).assertIsDisplayed()
         composeRule.onNodeWithText(context.resources.getQuantityString(R.plurals.mb_settings_every_messages, 50, "50")).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_review_summaries)).assertIsOff()
         composeRule.onNodeWithText(text(R.string.mb_settings_hide_all)).assertIsDisplayed()
