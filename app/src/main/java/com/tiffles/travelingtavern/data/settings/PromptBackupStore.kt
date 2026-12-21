@@ -30,7 +30,8 @@ interface PromptBackups {
 
 /**
  * [PromptBackups] as one JSON file per server in the app's private files folder, named by a hash of
- * the server address so the address itself isn't in the name. The content is never logged.
+ * the server address so the address itself isn't in the name. The content is never logged, and
+ * the folder is left out of Android backup and device transfer (`res/xml` backup rules).
  */
 @Singleton
 class PromptBackupStore @Inject constructor(
