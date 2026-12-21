@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
@@ -27,16 +28,20 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -157,6 +162,26 @@ class MemoryBooksRepositoryImpl @Inject constructor(
 
     override val available: StateFlow<Boolean> = bridge.memoryBooksOn
 
+    // Memory Books says whether it is on once SillyTavern itself is ready, a moment after the page
+    // is: until then it is Checking. One wait per ready page, never repeated; a page that never says
+    // counts as off once it is over.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val availability: StateFlow<MemoryBooksAvailability> =
+        combine(bridge.isReady, bridge.memoryBooksReported, bridge.memoryBooksOn, ::Triple)
+            .distinctUntilChanged()
+            .transformLatest { (ready, reported, on) ->
+                when {
+                    reported -> emit(if (on) MemoryBooksAvailability.On else MemoryBooksAvailability.Off)
+                    !ready -> emit(MemoryBooksAvailability.Checking)
+                    else -> {
+                        emit(MemoryBooksAvailability.Checking)
+                        delay(REPORT_WAIT)
+                        emit(MemoryBooksAvailability.Off)
+                    }
+                }
+            }
+            .stateIn(scope, SharingStarted.Eagerly, MemoryBooksAvailability.Checking)
+
     override val bookChanged: Flow<String> =
         bridge.messages.filterIsInstance<BridgeMessage.MemoryBookChanged>().map { it.name }
 
@@ -245,6 +270,12 @@ class MemoryBooksRepositoryImpl @Inject constructor(
 
     internal companion object {
         private const val TAG = "MemoryBooksRepository"
+
+        /**
+         * How long a ready page may take to say whether Memory Books is on: it says so right after
+         * SillyTavern's own start, seen at up to 3 s after the page was ready on a slow emulator.
+         */
+        val REPORT_WAIT = 10.seconds
         private const val ACTION_SAVE = "save"
         private const val ACTION_DISCARD = "discard"
         private const val ERROR_GONE = "gone"

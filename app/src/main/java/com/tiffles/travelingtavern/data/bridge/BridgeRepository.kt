@@ -39,6 +39,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _memoryPreview = MutableStateFlow<BridgeMessage.MemoryPreview?>(null)
     private val _memoryJobs = MutableStateFlow<BridgeMessage.MemoryJobs?>(null)
     private val _memoryBooksOn = MutableStateFlow(false)
+    private val _memoryBooksReported = MutableStateFlow(false)
 
     /** Every valid message, including ones handled here. One-shot events (chat changed, new message). */
     val messages: SharedFlow<BridgeMessage> = _messages.asSharedFlow()
@@ -85,6 +86,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** True while Memory Books is installed and on, as the page last said; false again on every reload. */
     val memoryBooksOn: StateFlow<Boolean> = _memoryBooksOn.asStateFlow()
 
+    /** True once this page load has said whether Memory Books is on; false again on every reload. */
+    val memoryBooksReported: StateFlow<Boolean> = _memoryBooksReported.asStateFlow()
+
     /** Raw JSON from the page. Invalid input is logged and dropped. */
     fun onRawMessage(raw: String) {
         val message = BridgeMessageParser.parse(raw)
@@ -105,6 +109,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _memoryPreview.value = null
         _memoryJobs.value = null
         _memoryBooksOn.value = false
+        _memoryBooksReported.value = false
         lease.onPageStarted()
     }
 
@@ -144,7 +149,10 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.MemoryPreview -> _memoryPreview.value = message
             is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
             is BridgeMessage.MemoryJobs -> _memoryJobs.value = message
-            is BridgeMessage.MemoryBooksState -> _memoryBooksOn.value = message.on
+            is BridgeMessage.MemoryBooksState -> {
+                _memoryBooksOn.value = message.on
+                _memoryBooksReported.value = true
+            }
             is BridgeMessage.LeaseState -> lease.onLeaseState(message)
             is BridgeMessage.LeaseInfo -> lease.onLeaseInfo(message)
             BridgeMessage.ChatSaved -> lease.onChatSaved()

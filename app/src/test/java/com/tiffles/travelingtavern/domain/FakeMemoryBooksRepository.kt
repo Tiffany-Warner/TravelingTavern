@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
@@ -104,6 +105,7 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     }
 
     override val available = MutableStateFlow(true)
+    override val availability = MutableStateFlow(MemoryBooksAvailability.On)
     override val bookChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** What [memoryBook] answers; [bookFailure] wins when set. Counts reads in [bookReads]. */

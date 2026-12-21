@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
@@ -110,10 +111,10 @@ class MemoryPromptsViewModel @Inject constructor(
     val reload: StateFlow<PromptReload> = repository.promptReload
 
     val uiState: StateFlow<PromptsUiState> =
-        combine(memoryBooks.available, repository.latestPrompts, local.combine(repository.promptReset, ::Pair), profiles, reload) { on, list, (state, reset), editable, reloading ->
+        combine(memoryBooks.available, repository.latestPrompts, local.combine(repository.promptReset, ::Pair), profiles, reload.combine(memoryBooks.availability, ::Pair)) { on, list, (state, reset), editable, (reloading, availability) ->
             when {
-                // The page reload after a save drops Memory Books for a moment; it isn't off.
-                !on && reloading.reloadingPage() -> PromptsUiState.Loading
+                // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
+                !on && (reloading.reloadingPage() || availability == MemoryBooksAvailability.Checking) -> PromptsUiState.Loading
                 !on -> PromptsUiState.Off
                 state.load == Load.Failed -> PromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> PromptsUiState.Unreadable

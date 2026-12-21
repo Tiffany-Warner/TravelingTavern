@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
@@ -23,7 +24,9 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.plus
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -68,6 +71,30 @@ class MemoryBooksRepositoryImplTest {
         )
 
     private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as MemoryBooksException).failure
+
+    @Test
+    fun `availability waits for Memory Books after a ready page, once, then says off`() = runTest {
+        val repository = repository()
+        assertEquals(MemoryBooksAvailability.Checking, repository.availability.value)
+        advanceTimeBy(MemoryBooksRepositoryImpl.REPORT_WAIT - 1.seconds)
+        assertEquals(MemoryBooksAvailability.Checking, repository.availability.value)
+        advanceTimeBy(2.seconds)
+        assertEquals(MemoryBooksAvailability.Off, repository.availability.value)
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":true}""")
+        assertEquals(MemoryBooksAvailability.On, repository.availability.value)
+    }
+
+    @Test
+    fun `availability is checking while a reloaded page isn't ready, then follows what Memory Books says`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":true}""")
+        bridge.onPageStarted()
+        advanceTimeBy(MemoryBooksRepositoryImpl.REPORT_WAIT * 3)
+        assertEquals(MemoryBooksAvailability.Checking, repository.availability.value)
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":false}""")
+        assertEquals(MemoryBooksAvailability.Off, repository.availability.value)
+    }
 
     @Test
     fun `a preview is pending until it closes, mapped with the scene`() = runTest {

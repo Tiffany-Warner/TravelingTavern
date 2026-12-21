@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
@@ -89,10 +90,10 @@ class SidePromptsViewModel @Inject constructor(
     val reload: StateFlow<PromptReload> = repository.promptReload
 
     val uiState: StateFlow<SidePromptsUiState> =
-        combine(memoryBooks.available, repository.latestSidePrompts, local, repository.sidePromptReset, reload) { on, list, state, reset, reloading ->
+        combine(memoryBooks.available, repository.latestSidePrompts, local, repository.sidePromptReset, reload.combine(memoryBooks.availability, ::Pair)) { on, list, state, reset, (reloading, availability) ->
             when {
-                // The page reload after a save drops Memory Books for a moment; it isn't off.
-                !on && (reloading == PromptReload.Reloading || reloading == PromptReload.NextLoad) -> SidePromptsUiState.Loading
+                // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
+                !on && (reloading == PromptReload.Reloading || reloading == PromptReload.NextLoad || availability == MemoryBooksAvailability.Checking) -> SidePromptsUiState.Loading
                 !on -> SidePromptsUiState.Off
                 state.load == Load.Failed -> SidePromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> SidePromptsUiState.Unreadable

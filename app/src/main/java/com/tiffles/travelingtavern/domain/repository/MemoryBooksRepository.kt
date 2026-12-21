@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
@@ -112,6 +113,12 @@ interface MemoryBooksRepository {
 
     /** True while Memory Books is installed and on (false until the page has said so, and after a reload). */
     val available: StateFlow<Boolean>
+
+    /**
+     * Like [available], but [MemoryBooksAvailability.Checking] until a ready page has said, for at
+     * most a short wait; screens that say "Memory Books is off" use it so a reload never shows that.
+     */
+    val availability: StateFlow<MemoryBooksAvailability>
 
     /** Emits a lorebook's name after it was saved, by Memory Books, the app or full SillyTavern. */
     val bookChanged: Flow<String>

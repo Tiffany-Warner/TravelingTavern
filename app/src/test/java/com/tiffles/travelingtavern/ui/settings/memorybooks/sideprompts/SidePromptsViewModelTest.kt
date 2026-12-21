@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
@@ -119,6 +120,19 @@ class SidePromptsViewModelTest {
         memoryBooks.available.value = false
         advanceUntilIdle()
         assertEquals(SidePromptsUiState.Off, failed.uiState.value)
+    }
+
+    @Test
+    fun `a page that hasn't said yet whether Memory Books is on shows Loading, not Off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        memoryBooks.availability.value = MemoryBooksAvailability.Checking
+        advanceUntilIdle()
+        assertEquals(SidePromptsUiState.Loading, vm.uiState.value)
+        memoryBooks.availability.value = MemoryBooksAvailability.Off
+        advanceUntilIdle()
+        assertEquals(SidePromptsUiState.Off, vm.uiState.value)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import java.time.Instant
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
@@ -96,6 +97,19 @@ class MemoryPromptsViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
         memoryBooks.available.value = false
+        advanceUntilIdle()
+        assertEquals(PromptsUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `a page that hasn't said yet whether Memory Books is on shows Loading, not Off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        memoryBooks.availability.value = MemoryBooksAvailability.Checking
+        advanceUntilIdle()
+        assertEquals(PromptsUiState.Loading, vm.uiState.value)
+        memoryBooks.availability.value = MemoryBooksAvailability.Off
         advanceUntilIdle()
         assertEquals(PromptsUiState.Off, vm.uiState.value)
     }
