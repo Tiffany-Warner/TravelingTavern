@@ -20,7 +20,8 @@ import javax.inject.Singleton
  * app reads (and every file its own writes leave) goes through [onFile]. The file as read is checked
  * (for a write, the file before its change: an edit made on a reset file doesn't hide the reset): a
  * reset ([PromptResetCheck]) raises [reset] and never replaces the copy; any other file becomes the
- * copy, with the time. Only Restore and Dismiss end a reset.
+ * copy, with the time. A reset found stays open, saved with the copy (so a restart keeps it), until
+ * Restore or Dismiss: meanwhile no read or write replaces the copy.
  */
 @Singleton
 class PromptBackupKeeper internal constructor(
@@ -49,12 +50,14 @@ class PromptBackupKeeper internal constructor(
             val server = server() ?: return@withLock
             lastFile = file
             val stored = backups.read(server)
-            val wasReset = !restored && stored != null && PromptResetCheck.isReset(before ?: file, stored.file, builtinKeys)
-            if (wasReset && stored != null) {
-                _reset.value = PromptResetNotice(stored.takenAt)
-            } else {
-                backups.write(server, StoredPrompts(file, clock.instant()))
-                _reset.value = null
+            when {
+                restored || stored == null -> keep(server, file)
+                stored.resetOpen -> _reset.value = PromptResetNotice(stored.takenAt)
+                PromptResetCheck.isReset(before ?: file, stored.file, builtinKeys) -> {
+                    backups.write(server, stored.copy(resetOpen = true))
+                    _reset.value = PromptResetNotice(stored.takenAt)
+                }
+                else -> keep(server, file)
             }
         }
 
@@ -64,7 +67,13 @@ class PromptBackupKeeper internal constructor(
     /** Keeps the reset file: it becomes the copy, and [reset] clears. */
     suspend fun dismiss() = lock.withLock {
         val server = server() ?: return@withLock
-        lastFile?.let { backups.write(server, StoredPrompts(it, clock.instant())) }
+        lastFile?.let { keep(server, it) }
+        _reset.value = null
+    }
+
+    /** [file] becomes the copy, taken now; no reset open. */
+    private suspend fun keep(server: String, file: JsonObject) {
+        backups.write(server, StoredPrompts(file, clock.instant()))
         _reset.value = null
     }
 

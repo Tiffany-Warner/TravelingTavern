@@ -14,8 +14,11 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The phone's copy of Memory Books' prompt file, as the app last read it, and when. */
-data class StoredPrompts(val file: JsonObject, val takenAt: Instant)
+/**
+ * The phone's copy of Memory Books' prompt file, as the app last read it, and when. [resetOpen]: a
+ * reset was found and the user hasn't chosen Restore or Dismiss yet; the copy then stays as it is.
+ */
+data class StoredPrompts(val file: JsonObject, val takenAt: Instant, val resetOpen: Boolean = false)
 
 /** The phone's copy of Memory Books' prompt file, one per server. */
 interface PromptBackups {
@@ -42,14 +45,14 @@ class PromptBackupStore @Inject constructor(
         runCatching { json.decodeFromString<Saved>(file.readText()) }
             .onFailure { Log.w(TAG, "Prompt copy unreadable: ${it.javaClass.simpleName}") }
             .getOrNull()
-            ?.let { StoredPrompts(it.file, Instant.ofEpochMilli(it.takenAt)) }
+            ?.let { StoredPrompts(it.file, Instant.ofEpochMilli(it.takenAt), it.resetOpen) }
     }
 
     override suspend fun write(server: String, prompts: StoredPrompts) = withContext(Dispatchers.IO) {
         val file = fileFor(server)
         file.parentFile?.mkdirs()
         val temp = File(file.parentFile, file.name + ".tmp")
-        temp.writeText(json.encodeToString(Saved(prompts.takenAt.toEpochMilli(), prompts.file)))
+        temp.writeText(json.encodeToString(Saved(prompts.takenAt.toEpochMilli(), prompts.file, prompts.resetOpen)))
         if (!temp.renameTo(file)) {
             file.delete()
             temp.renameTo(file)
@@ -64,7 +67,7 @@ class PromptBackupStore @Inject constructor(
     }
 
     @Serializable
-    private data class Saved(val takenAt: Long, val file: JsonObject)
+    private data class Saved(val takenAt: Long, val file: JsonObject, val resetOpen: Boolean = false)
 
     private companion object {
         const val TAG = "PromptBackupStore"

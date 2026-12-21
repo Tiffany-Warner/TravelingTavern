@@ -1182,7 +1182,7 @@
                 if (typeof key !== 'string' || !hasOwn(entries, key)) return 'gone';
                 const entry = entries[key];
                 if (typeof loadedText === 'string' && (entry[PR.text] !== loadedText
-                    || (typeof entry[PR.name] === 'string' && typeof loadedName === 'string' && entry[PR.name] !== loadedName))) {
+                    || (filled(entry[PR.name]) && typeof loadedName === 'string' && entry[PR.name] !== loadedName))) {
                     return 'changed';
                 }
                 entries[key][PR.text] = newText;

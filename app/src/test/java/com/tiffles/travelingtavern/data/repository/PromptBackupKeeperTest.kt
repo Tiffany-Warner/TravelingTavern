@@ -105,4 +105,24 @@ class PromptBackupKeeperTest {
         assertNull(keeper.reset.value)
         assertEquals(StoredPrompts(edited, now), backups.copies["http://192.0.2.1:8000"])
     }
+
+    @Test
+    fun `a plain read after a write on a reset file keeps the copy and the notice, also after a restart`() = runTest {
+        val taken = Instant.parse("2026-12-19T09:00:00Z")
+        backups.copies["http://192.0.2.1:8000"] = StoredPrompts(edited, taken)
+        keeper.onFile(wiped, builtins)
+        val afterEdit = file("""{"version":1,"overrides":{"summary":{"prompt":"S2","createdAt":"2026-12-20T15:00:00Z","updatedAt":"2026-12-20T15:05:00Z"}}}""")
+        keeper.onFile(afterEdit, builtins, before = wiped)
+        keeper.onFile(afterEdit, builtins)
+        assertEquals(PromptResetNotice(taken), keeper.reset.value)
+        assertEquals(edited, backups.copies["http://192.0.2.1:8000"]?.file)
+
+        val restarted = PromptBackupKeeper(backups, servers, Clock.fixed(now, ZoneOffset.UTC))
+        restarted.onFile(afterEdit, builtins)
+        assertEquals(PromptResetNotice(taken), restarted.reset.value)
+        assertEquals(edited, restarted.stored())
+        restarted.dismiss()
+        assertNull(restarted.reset.value)
+        assertEquals(StoredPrompts(afterEdit, now), backups.copies["http://192.0.2.1:8000"])
+    }
 }
