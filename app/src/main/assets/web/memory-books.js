@@ -1131,9 +1131,10 @@
                         if (result && result.file) {
                             file = result.file;
                         } else if (!(result && result.unchanged)) {
+                            // Marked before the upload: a failed answer may still have stored the file.
+                            uploadedThisLoad = true;
                             if (!(await upload(doc))) return { ok: false, error: 'failed' };
                             written = true;
-                            uploadedThisLoad = true;
                         }
                         const added = result && !result.file && !result.unchanged ? result : {};
                         return Object.assign({ ok: true, checked: true, written: written, file: file, before: before }, await spec.view(file), added);
