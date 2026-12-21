@@ -1045,6 +1045,9 @@
          */
         function promptFile(spec) {
             let writes = Promise.resolve();
+            // True once this page has uploaded the file: Memory Books' cached copy is then older than
+            // the file until the page reloads (a reload starts this script again).
+            let uploadedThisLoad = false;
 
             /** The file read fresh from the server, or null when it can't be read or isn't Memory Books' shape. */
             async function read() {
@@ -1130,6 +1133,7 @@
                         } else if (!(result && result.unchanged)) {
                             if (!(await upload(doc))) return { ok: false, error: 'failed' };
                             written = true;
+                            uploadedThisLoad = true;
                         }
                         const added = result && !result.file && !result.unchanged ? result : {};
                         return Object.assign({ ok: true, checked: true, written: written, file: file, before: before }, await spec.view(file), added);
@@ -1139,7 +1143,7 @@
                 });
             }
 
-            return { read: read, request: request, write: write };
+            return { read: read, request: request, write: write, uploadedThisLoad: function () { return uploadedThisLoad; } };
         }
 
         // ---- Summary prompts
@@ -1415,7 +1419,9 @@
             };
             if (isSpecial(p)) return Object.assign(view, { special: true });
             const auto = automaticTriggers(p);
-            const macros = customMacros(macroTexts(p, p[SP.text], formatOf(p))) || [];
+            // SillyTavern's macro pass runs only where it decides something (a prompt that could run by
+            // itself), since variable macros in it change the chat's variables.
+            const macros = auto.afterMemory || auto.interval !== null ? customMacros(macroTexts(p, p[SP.text], formatOf(p))) || [] : [];
             const commands = p[SP.triggers][SP.commands];
             const manual = Array.isArray(commands) && commands.some(function (c) { return String(c).toLowerCase() === SP.manual; });
             const blocked = macros.length > 0;
@@ -1568,7 +1574,8 @@
 
         /**
          * Turns side prompt [key] on or off, only one that runs by itself (`notAllowed` for others
-         * and Memory Assistance). With [useCommand] (no prompt reload pending) and when Memory Books'
+         * and Memory Assistance). With [useCommand] (no prompt reload pending), when this page hasn't
+         * written the file since it loaded (Memory Books' command saves from its cached copy) and the
          * command finds exactly this prompt by its key, through that command; else by writing
          * `enabled` and the `updated` time on the file read fresh, like every write.
          */
@@ -1581,7 +1588,7 @@
                 const view = sidePromptView(entry);
                 if (view.special || !(view.runs.afterMemory || view.runs.interval !== null)) return 'notAllowed';
                 if (entry[SP.enabled] === enabled) return { unchanged: true };
-                if (useCommand === true && onlyMatch(prompts, key)) {
+                if (useCommand === true && !sideFile.uploadedThisLoad() && onlyMatch(prompts, key)) {
                     const done = await switchWithCommand(before, key, enabled);
                     if (done) return done;
                 }
@@ -1600,9 +1607,14 @@
             sideFile.write(requestId, 'restoreSidePrompts', function (doc) {
                 if (!validSideFile(file)) return 'invalid';
                 const current = doc[SP.prompts];
-                const prompts = JSON.parse(JSON.stringify(file[SP.prompts]));
-                Object.keys(prompts).forEach(function (k) { if (isSpecial(prompts[k])) delete prompts[k]; });
-                Object.keys(current).forEach(function (k) { if (isSpecial(current[k])) prompts[k] = current[k]; });
+                const copy = JSON.parse(JSON.stringify(file[SP.prompts]));
+                const prompts = {};
+                // The copy's order; Memory Assistance keeps the file's current entry, in the copy's place for it.
+                Object.keys(copy).forEach(function (k) {
+                    if (!isSpecial(copy[k])) prompts[k] = copy[k];
+                    else if (hasOwn(current, k) && isSpecial(current[k])) prompts[k] = current[k];
+                });
+                Object.keys(current).forEach(function (k) { if (isSpecial(current[k]) && !hasOwn(prompts, k)) prompts[k] = current[k]; });
                 doc[SP.prompts] = prompts;
                 if (file[SP.sets] === undefined) delete doc[SP.sets];
                 else doc[SP.sets] = JSON.parse(JSON.stringify(file[SP.sets]));
