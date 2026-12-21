@@ -101,4 +101,21 @@ class LorebookKeywordsTest {
     fun `merge trims what it adds`() {
         assertEquals(listOf("a", "b"), LorebookKeywords.merge(listOf("a"), listOf("  b ")))
     }
+
+    @Test
+    fun `join puts the keywords on one line, comma and space between`() {
+        assertEquals("a, b, c", LorebookKeywords.join(listOf("a", "b", "c")))
+        assertEquals("", LorebookKeywords.join(emptyList()))
+    }
+
+    @Test
+    fun `split gives a joined list back`() {
+        val lists = listOf(
+            listOf("lantern", "night market", "old bridge"),
+            listOf("tide", "/a,b/", "bells"),
+            listOf("/the (old )?bridge/i", "/x, y/gi", "smugglers"),
+            listOf("/a,b/i")
+        )
+        lists.forEach { assertEquals(it, LorebookKeywords.split(LorebookKeywords.join(it))) }
+    }
 }

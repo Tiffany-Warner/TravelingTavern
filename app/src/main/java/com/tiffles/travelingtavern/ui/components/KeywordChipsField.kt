@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.components
 
+import android.content.ClipData
 import android.content.res.Configuration
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -42,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +60,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -69,7 +75,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.LorebookKeywords
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlinx.coroutines.launch
 
 /**
  * The entry editor's keywords: one field with a chip per keyword and a line for typing new ones.
@@ -79,7 +87,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * turns finished keywords into chips and returns the text that stays; the rest is taken off the
  * line's start. [line] is the line's text when the field first shows. Enter or Done calls
  * [onCommit] (or closes the keyboard when the line is empty). Tapping a chip calls [onEdit] and puts
- * its text in the line; its ✕ calls [onRemove].
+ * its text in the line; its ✕ calls [onRemove]. With any chips, a Copy button next to the label
+ * puts them on the clipboard as one line (the text in the line is not copied).
  *
  * The chips open collapsed to two rows with a "+N more" chip; [keepVisible] chips (added since the
  * screen opened) always show.
@@ -100,11 +109,7 @@ fun KeywordChipsField(
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.entry_keywords),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (focused) colors.primary else colors.onSurfaceVariant
-        )
+        KeywordsLabelRow(focused = focused, keywords = keywords)
         FieldBox(focused) {
             if (keywords.isNotEmpty()) {
                 CollapsibleChips(keywords, keepVisible, onRemove) { keyword ->
@@ -129,6 +134,38 @@ fun KeywordChipsField(
             color = colors.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
+    }
+}
+
+/**
+ * The "Keywords" label, accent while the line has focus, and with any [keywords] a Copy button at
+ * its end. The row is always 48dp tall, so the field doesn't move when the first chip comes or the
+ * last goes. Like Chat's Copy, no notice of its own: Android 13+ shows one.
+ */
+@Composable
+private fun KeywordsLabelRow(focused: Boolean, keywords: List<String>) {
+    val colors = MaterialTheme.colorScheme
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(
+            text = stringResource(R.string.entry_keywords),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (focused) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        if (keywords.isNotEmpty()) {
+            IconButton(onClick = {
+                val text = LorebookKeywords.join(keywords)
+                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text))) }
+            }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_content_copy),
+                    contentDescription = stringResource(R.string.entry_keywords_copy),
+                    tint = colors.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

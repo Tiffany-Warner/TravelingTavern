@@ -57,6 +57,14 @@ object LorebookKeywords {
     }
 
     /**
+     * [keywords] as one line, in order, joined with ", ", as SillyTavern's keyword field shows them.
+     * [split] of the line gives the list back, regex keywords with commas included (`/a,b/i` stays
+     * whole), so a copied line pastes back into the app or SillyTavern as the same keywords. Not for
+     * a plain keyword with a lone `/` (`and/or`): it holds the comma after it, as SillyTavern does.
+     */
+    fun join(keywords: List<String>): String = keywords.joinToString(", ")
+
+    /**
      * [existing] plus those of [added] that are new: empty ones and duplicates (case ignored, also
      * within [added]) are skipped.
      */

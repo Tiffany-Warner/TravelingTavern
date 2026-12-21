@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -22,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.LorebookKeywords
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,11 +42,13 @@ class KeywordChipsFieldTest {
     private var keywords by mutableStateOf(emptyList<String>())
     private var added by mutableStateOf(emptySet<String>())
     private var lineText = ""
+    private lateinit var clipboard: Clipboard
 
     /** A stand-in for the entry ViewModel's keyword handling, using the same split and merge. */
     private fun show(initial: List<String> = emptyList()) {
         keywords = initial
         composeRule.setContent {
+            clipboard = LocalClipboard.current
             TravelingTavernTheme {
                 KeywordChipsField(
                     keywords = keywords,
@@ -186,6 +191,30 @@ class KeywordChipsFieldTest {
         composeRule.onNodeWithContentDescription(removeLabel("zebra")).assertIsDisplayed()
         more().assertExists()
     }
+
+    @Test
+    fun copyShowsOnlyWithKeywords() {
+        show()
+        copy().assertDoesNotExist()
+
+        type("forest,")
+
+        copy().assertIsDisplayed()
+    }
+
+    @Test
+    fun copyPutsTheChipsOnTheClipboardButNotTheLine() {
+        show(listOf("wood", "/a,b/i", "old bridge"))
+        type("unfinished")
+
+        copy().performClick()
+        composeRule.waitForIdle()
+
+        val clip = runBlocking { clipboard.getClipEntry() }
+        assertEquals("wood, /a,b/i, old bridge", clip?.clipData?.getItemAt(0)?.text?.toString())
+    }
+
+    private fun copy() = composeRule.onNodeWithContentDescription(context.getString(R.string.entry_keywords_copy))
 
     /** The "+N more" chip, which TalkBack reads as "Show N more keywords". */
     private fun more() = composeRule.onNode(hasContentDescription("more keyword", substring = true))

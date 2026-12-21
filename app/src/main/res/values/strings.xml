@@ -300,6 +300,7 @@
     <string name="entry_keywords_hint">Type or paste one or more, then Enter. Tap a keyword to edit it.</string>
     <string name="entry_keywords_add">Add keywords, separated by commas</string>
     <string name="entry_keywords_add_label">Add keywords</string>
+    <string name="entry_keywords_copy">Copy keywords</string>
     <string name="entry_keyword_edit">Edit</string>
     <string name="entry_keyword_remove">Remove %1$s</string>
     <plurals name="entry_keywords_more">
