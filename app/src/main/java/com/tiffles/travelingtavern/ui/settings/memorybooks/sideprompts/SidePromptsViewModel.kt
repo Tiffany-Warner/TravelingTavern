@@ -112,13 +112,14 @@ class SidePromptsViewModel @Inject constructor(
         local.update { it.copy(load = Load.Loading) }
         viewModelScope.launch {
             val read = repository.sidePrompts()
-            val load = when {
-                read.isSuccess -> Load.Done
-                read.failure() == MemoryBooksFailure.Unreadable -> Load.Unreadable
-                else -> Load.Failed
-            }
-            local.update { it.copy(load = load) }
+            local.update { it.copy(load = read.toLoad()) }
         }
+    }
+
+    private fun Result<*>.toLoad(): Load = when {
+        isSuccess -> Load.Done
+        failure() == MemoryBooksFailure.Unreadable -> Load.Unreadable
+        else -> Load.Failed
     }
 
     /** Turns [prompt] on or off; only one that runs by itself, one change at a time. */
@@ -148,8 +149,12 @@ class SidePromptsViewModel @Inject constructor(
             local.update { it.copy(working = false, switching = null) }
             if (result.isFailure) {
                 // Refused or failed: the list is read again either way, so every switch shows SillyTavern's state.
-                repository.sidePrompts()
-                _events.send(SidePromptsEvent.Failed)
+                // A file that can no longer be read shows the can't-read screen instead of a notice.
+                if (repository.sidePrompts().toLoad() == Load.Unreadable) {
+                    local.update { it.copy(load = Load.Unreadable) }
+                } else {
+                    _events.send(SidePromptsEvent.Failed)
+                }
             }
         }
     }

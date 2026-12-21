@@ -94,6 +94,17 @@ class SidePromptsViewModelTest {
     }
 
     @Test
+    fun `a switch refused because the file broke shows the can't-read screen`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.failNext = MemoryBooksFailure.Unreadable
+        repository.failSideReads = MemoryBooksFailure.Unreadable
+        vm.setEnabled(vm.prompt("assess"), true)
+        advanceUntilIdle()
+        assertEquals(SidePromptsUiState.Unreadable, vm.uiState.value)
+    }
+
+    @Test
     fun `an unreadable file, a failed read and Memory Books off are their own states`() = runTest(dispatcher) {
         repository.failSideReads = MemoryBooksFailure.Unreadable
         val unreadable = viewModel()
