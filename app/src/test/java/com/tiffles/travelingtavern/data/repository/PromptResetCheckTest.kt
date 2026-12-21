@@ -61,6 +61,16 @@ class PromptResetCheckTest {
     }
 
     @Test
+    fun `a never-edited file put back from a backup over a newer copy is not a reset, though it lost a custom prompt`() {
+        val older = "2026-11-21T00:51:18.950Z"
+        val backup = file(
+            "summary" to entry("Summary", "Original summary", older),
+            "minimal" to entry("Minimal", "Original minimal", older)
+        )
+        assertFalse(PromptResetCheck.isReset(backup, stored, builtins))
+    }
+
+    @Test
     fun `a desktop delete in a file never edited is not a reset`() {
         val untouched = file(
             "my-prompt" to entry("Mine", "My text", "2026-12-05T09:00:00.000Z"),
