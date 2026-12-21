@@ -50,6 +50,13 @@ class LeaseMapperTest {
     }
 
     @Test
+    fun `a file that didn't load parks with Refresh, then Turn off protection`() {
+        val status = state("parked", "fileNotLoaded", listOf("refresh", "turnOffProtection")).toLeaseStatus()
+
+        assertEquals(LeaseStatus.Parked(ParkReason.FileNotLoaded, listOf(Refresh, TurnOffProtection)), status)
+    }
+
+    @Test
     fun `off is its own status, never holder`() {
         assertEquals(LeaseStatus.Off, state("off", actions = listOf("turnProtectionOn")).toLeaseStatus())
     }

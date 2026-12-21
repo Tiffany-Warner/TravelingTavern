@@ -31,6 +31,7 @@ enum class ScrimState {
     UpdateApp,
     ReloadNeeded,
     ChatNotLoaded,
+    FileNotLoaded,
     RestartNeeded,
     UpdateWebView
 }
@@ -184,4 +185,5 @@ private fun ParkReason.toScrimState(): ScrimState = when (this) {
     ParkReason.UnknownFormat -> ScrimState.UpdateApp
     ParkReason.ReloadPending -> ScrimState.ReloadNeeded
     ParkReason.ChatNotLoaded -> ScrimState.ChatNotLoaded
+    ParkReason.FileNotLoaded -> ScrimState.FileNotLoaded
 }

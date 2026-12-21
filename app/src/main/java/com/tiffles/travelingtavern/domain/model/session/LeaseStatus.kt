@@ -62,6 +62,13 @@ sealed interface ParkReason {
      */
     data object ChatNotLoaded : ParkReason
 
+    /**
+     * This page's read of a user file (an extension's settings or prompts) failed, and the page held
+     * the upload that would have replaced that file, usually with the extension's defaults. Still
+     * holder in the lease file; only a reload reads the file again. [ChatNotLoaded] wins when both apply.
+     */
+    data object FileNotLoaded : ParkReason
+
     /** A reason (or state) this app version doesn't know; [value] is what the page sent. */
     data class Unknown(val value: String?) : ParkReason
 }

@@ -73,6 +73,7 @@ private fun parkReason(reason: String?): ParkReason = when (reason) {
     "unknownFormat" -> ParkReason.UnknownFormat
     "reloadPending" -> ParkReason.ReloadPending
     "chatNotLoaded" -> ParkReason.ChatNotLoaded
+    "fileNotLoaded" -> ParkReason.FileNotLoaded
     else -> ParkReason.Unknown(reason)
 }
 

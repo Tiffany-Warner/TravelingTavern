@@ -255,6 +255,33 @@ class LeaseGuardContentTest {
     }
 
     @Test
+    fun fileNotLoadedShowsItsTextRefreshAndTurnOffProtection() {
+        val offered = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
+        show(LeaseGuardUiState(scrim = ScrimState.FileNotLoaded, actions = offered))
+
+        text(R.string.lease_file_not_loaded_title).assertIsDisplayed()
+        text(R.string.lease_file_not_loaded_line).assertIsDisplayed()
+        text(R.string.lease_use_here).assertDoesNotExist()
+        text(R.string.lease_refresh).performClick()
+        text(R.string.lease_turn_off_protection).performClick()
+
+        assertEquals(offered, actions)
+    }
+
+    @Test
+    fun fileNotLoadedWarnsThatDefaultsCanReplaceTheFile() {
+        val offered = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
+        show(LeaseGuardUiState(scrim = ScrimState.FileNotLoaded, actions = offered, warning = LeaseAction.TurnOffProtection))
+
+        text(R.string.lease_warn_turn_off_title).assertIsDisplayed()
+        text(R.string.lease_warn_turn_off_file_not_loaded_line).assertIsDisplayed()
+        text(R.string.lease_warn_turn_off_line).assertDoesNotExist()
+        text(R.string.lease_turn_off_protection).performClick()
+
+        assertEquals(1, confirms)
+    }
+
+    @Test
     fun unreadableShowsRefreshAsTheMainButtonAndNoUseHere() {
         show(LeaseGuardUiState(scrim = ScrimState.Unreadable, actions = UNREADABLE))
 
