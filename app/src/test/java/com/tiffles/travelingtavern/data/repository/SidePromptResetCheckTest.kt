@@ -56,6 +56,18 @@ class SidePromptResetCheckTest {
     }
 
     @Test
+    fun `a never-edited file put back over a copy with newer times is not a reset, though it lost an edit`() {
+        val neverEdited = file(prompt("plotpoints", old), prompt("assess", old), prompt("clip-review", old))
+        assertFalse(SidePromptResetCheck.isReset(neverEdited, copy, builtins))
+    }
+
+    @Test
+    fun `a reset at the same moment as the copy's newest time is not new`() {
+        val atCopyTime = file(prompt("plotpoints", "2026-12-05T10:00:00.000Z"), prompt("assess", "2026-12-05T10:00:00.000Z"))
+        assertFalse(SidePromptResetCheck.isReset(atCopyTime, copy, builtins))
+    }
+
+    @Test
     fun `a prompt or a set deleted on the desktop is not a reset`() {
         val deleted = file(prompt("plotpoints", old), prompt("assess", old, updated = "2026-12-01T10:00:00.000Z", text = "My assess", enabled = true),
             prompt("clip-review", old))

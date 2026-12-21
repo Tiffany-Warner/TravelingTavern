@@ -9,13 +9,14 @@ import java.time.Instant
 /**
  * Tells whether Memory Books reset its side prompt file: it rewrites the whole file with its
  * built-ins and no sets when it can't read the file, so every prompt then has the same `createdAt`
- * (within a second) with `updatedAt` equal to it, and those times are new. A reset counts only when
+ * (within a second) with `updatedAt` equal to it, and that time is the moment of the reset: later than
+ * every time in the phone's copy, which was taken before. A reset counts only when
  * it lost something the phone's copy has: a prompt or a set is missing, or a built-in's name, prompt,
  * response format or on/off state differs.
  *
- * The new times tell a reset from a file never edited, whose prompts also share one time with
- * `updatedAt` equal to it, and from a prompt or set deleted on the desktop: there the times stay
- * those of the phone's copy.
+ * The later time tells a reset from a file never edited (whose prompts also share one time with
+ * `updatedAt` equal to it, but an old one, also when such a file is put back), and from a prompt or
+ * set deleted on the desktop: there the times stay those of the phone's copy.
  */
 internal object SidePromptResetCheck {
     private const val PROMPTS = "prompts"
@@ -29,9 +30,10 @@ internal object SidePromptResetCheck {
     fun isReset(file: JsonObject, stored: JsonObject, builtinKeys: Set<String>): Boolean {
         val prompts = file.objects(PROMPTS) ?: return false
         val old = stored.objects(PROMPTS) ?: return false
-        if (prompts.isEmpty() || !rewrittenAtOnce(prompts)) return false
-        val rewritten = prompts.any { (key, prompt) -> old[key]?.let { time(it, CREATED) != time(prompt, CREATED) } ?: false }
-        if (!rewritten) return false
+        if (prompts.isEmpty()) return false
+        val rewrittenAt = rewrittenAtOnce(prompts) ?: return false
+        val newestKept = old.values.flatMap { listOfNotNull(time(it, CREATED), time(it, UPDATED)) }.maxOrNull()
+        if (newestKept != null && rewrittenAt <= newestKept) return false
         val promptLost = old.keys.any { it !in prompts }
         val setLost = stored.objects(SETS).orEmpty().keys.any { it !in file.objects(SETS).orEmpty() }
         val builtinChanged = old.any { (key, prompt) ->
@@ -40,13 +42,14 @@ internal object SidePromptResetCheck {
         return promptLost || setLost || builtinChanged
     }
 
-    private fun rewrittenAtOnce(prompts: Map<String, JsonObject>): Boolean {
+    /** The earliest of the prompts' shared `createdAt` when all were written at once, else null. */
+    private fun rewrittenAtOnce(prompts: Map<String, JsonObject>): Instant? {
         val times = prompts.values.map { prompt ->
-            val created = time(prompt, CREATED) ?: return false
-            if (time(prompt, UPDATED) != created) return false
+            val created = time(prompt, CREATED) ?: return null
+            if (time(prompt, UPDATED) != created) return null
             created
         }
-        return Duration.between(times.min(), times.max()) <= SAME_TIME
+        return times.min().takeIf { Duration.between(it, times.max()) <= SAME_TIME }
     }
 
     /** The objects in [field] by key; null when it isn't an object of objects. */
