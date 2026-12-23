@@ -64,11 +64,15 @@
         let lastId = 0;
         /**
          * The preview the app was told about: `{ id, dialog, chat }` with `locked` for a memory, or
-         * `tier`, `cards` and `leftOver` for summaries; null when there is none.
+         * `tier`, `saved`, `leftOver` and `cards` (as last read or written) for summaries; null when
+         * there is none.
          */
         let shown = null;
-        /** The chat of a summary review whose answer makes Memory Books write another round, or null. */
-        let nextRoundChat = null;
+        /**
+         * Set when the answer to a summary review makes Memory Books write another round: that review's
+         * `{ chat, tier }` and whether the next round must count `saved` summaries; null otherwise.
+         */
+        let nextRound = null;
 
         function onReady(ctx) {
             reportState(ctx);
@@ -98,17 +102,19 @@
         function check() {
             if (shown && !(shown.dialog.open && shown.dialog.isConnected)) closeShown();
             if (shown) return;
-            const dialog = openPreview();
-            if (!dialog) return;
-            // Fields, buttons or the chat missing: nothing is posted, and Memory Books' own pop-up stays in the chat.
-            if (dialog.querySelector(P.summaries.list)) showSummaries(dialog);
-            else showMemory(dialog);
+            // Fields, buttons or the chat missing: that one isn't posted, and Memory Books' own pop-up stays in the chat.
+            Array.from(document.querySelectorAll(P.popup)).some(function (dialog) {
+                if (!dialog.open) return false;
+                if (dialog.querySelector(P.summaries.list)) return showSummaries(dialog);
+                return !!dialog.querySelector(P.content) && showMemory(dialog);
+            });
         }
 
+        /** Posts a memory's preview; false when it can't be read. */
         function showMemory(dialog) {
             const fields = controls(dialog);
             const chat = fields ? kit.openChat() : null;
-            if (!chat) return;
+            if (!chat) return false;
             shown = { id: ++lastId, dialog: dialog, chat: chat, locked: isLocked(fields.title) };
             dialog.addEventListener('close', check);
             const preview = {
@@ -122,14 +128,17 @@
             };
             if (shown.locked) preview.trackerName = trackerName(fields.title.value);
             kit.post('memoryPreview', preview);
+            return true;
         }
 
+        /** Posts a round of summaries; false when it can't be read. */
         function showSummaries(dialog) {
             const found = readSummaries(dialog);
-            const chat = found ? summariesChat(found.tier) : null;
-            if (!chat) return;
-            nextRoundChat = null;
-            shown = { id: ++lastId, dialog: dialog, chat: chat, tier: found.tier, cards: found.cards.length, leftOver: found.leftOver };
+            const chat = found ? summariesChat(found) : null;
+            if (!chat) return false;
+            nextRound = null;
+            const cards = cardInfos(found);
+            shown = { id: ++lastId, dialog: dialog, chat: chat, tier: found.tier, saved: found.saved, leftOver: found.leftOver, cards: cards };
             dialog.addEventListener('close', check);
             watchAnswer(shown);
             kit.post('summaryPreview', {
@@ -138,10 +147,11 @@
                 choices: found.choices,
                 saved: found.saved,
                 leftOver: found.leftOver,
-                cards: found.cards.map(function (card) { return cardInfo(card, found.choices); }),
+                cards: cards,
                 chat: chat,
             });
             reportJobs();
+            return true;
         }
 
         function closeShown() {
@@ -150,14 +160,6 @@
             closed.dialog.removeEventListener('close', check);
             kit.post('memoryPreviewClosed', { id: closed.id });
             if (closed.tier) reportJobs();
-        }
-
-        function openPreview() {
-            const dialogs = document.querySelectorAll(P.popup);
-            for (let i = 0; i < dialogs.length; i++) {
-                if (dialogs[i].open && (dialogs[i].querySelector(P.content) || dialogs[i].querySelector(P.summaries.list))) return dialogs[i];
-            }
-            return null;
         }
 
         /** The preview's three fields and the two buttons the app presses, or null when any is missing. */
@@ -291,6 +293,10 @@
             return complete ? found : null;
         }
 
+        function cardInfos(found) {
+            return found.cards.map(function (card) { return cardInfo(card, found.choices); });
+        }
+
         function cardInfo(card, choices) {
             return {
                 index: card.index,
@@ -313,24 +319,31 @@
         }
 
         /**
-         * The chat a [tier] review is for. Memory Books shows the first round only while its chat is
-         * open, but a later one whichever chat is open: that one keeps the round before's chat, unless
-         * the open chat is making such a summary itself.
+         * The chat the round [found] is for. With its Jobs drawer, Memory Books shows a first round only
+         * while its chat is open, but a later one whichever chat is open: that one keeps the round
+         * before's chat, unless the open chat is making such a summary itself. A round of another tier,
+         * or one that counts nothing saved after a round that saved some, is a new consolidation (the
+         * expected round never came).
          */
-        function summariesChat(tier) {
-            const makingHere = currentJobs.some(function (job) { return job.title === tier && (job.state === 'making' || job.state === 'review'); });
-            return nextRoundChat && !makingHere ? nextRoundChat : kit.openChat();
+        function summariesChat(found) {
+            const makingHere = currentJobs.some(function (job) { return job.title === found.tier && (job.state === 'making' || job.state === 'review'); });
+            const follows = !!nextRound && nextRound.tier === found.tier && (found.saved > 0 || !nextRound.saved);
+            return follows && !makingHere ? nextRound.chat : kit.openChat();
         }
 
         /** Remembers [review]'s chat when a tap, the app's or in the pop-up itself, makes Memory Books write another round. */
         function watchAnswer(review) {
-            review.dialog.querySelector(SV.retry).addEventListener('click', function () { nextRoundChat = review.chat; });
+            review.dialog.querySelector(SV.retry).addEventListener('click', function () {
+                nextRound = { chat: review.chat, tier: review.tier, saved: review.saved > 0 };
+            });
             review.dialog.querySelector(P.save).addEventListener('click', function () {
-                const again = Array.from(review.dialog.querySelectorAll(SV.card)).some(function (card) {
+                const cards = Array.from(review.dialog.querySelectorAll(SV.card));
+                const again = cards.filter(function (card) {
                     const reject = card.querySelector(SV.reject);
                     return !!reject && reject.checked === true;
-                });
-                nextRoundChat = again || review.leftOver > 0 ? review.chat : null;
+                }).length;
+                const saved = review.saved > 0 || again < cards.length;
+                nextRound = again > 0 || review.leftOver > 0 ? { chat: review.chat, tier: review.tier, saved: saved } : null;
             });
         }
 
@@ -339,7 +352,8 @@
          * (`{ index, title, content, keywords, keep }`) into its fields and radios and presses Save;
          * `retry` presses Regenerate Batch and `discard` Cancel. Answers `memoryPreviewResult` tagged
          * [requestId]: ok, `gone` when that preview isn't open any more, or `mismatch` when the
-         * pop-up's cards aren't the ones in [cards]; nothing is written or pressed then.
+         * pop-up's cards aren't the ones in [cards], or were edited in the pop-up since the app read
+         * them (saving would replace those edits); nothing is written or pressed then.
          */
         function answerSummaryPreview(requestId, id, action, cards) {
             const current = shown && shown.id === id && shown.tier && shown.dialog.open ? shown : null;
@@ -349,12 +363,13 @@
                 const found = readSummaries(current.dialog);
                 if (!found) return refuse('mismatch');
                 if (action === 'save') {
-                    if (!sameCards(found, current.cards, cards)) return refuse('mismatch');
+                    if (!sameCards(found, current.cards.length, cards) || !untouched(found, current)) return refuse('mismatch');
                     if (!cards.every(function (card) { return String(card.title).trim() && String(card.content).trim(); })) {
                         // Memory Books would drop the whole review.
                         throw new Error('A title or summary is empty');
                     }
                     cards.forEach(function (card, i) { fillCard(found.cards[i], card, found.choices); });
+                    current.cards = cardInfos(found);
                     current.dialog.querySelector(P.save).click();
                 } else if (action === 'retry') {
                     current.dialog.querySelector(SV.retry).click();
@@ -374,6 +389,11 @@
         function sameCards(found, posted, cards) {
             return Array.isArray(cards) && cards.length === posted && found.cards.length === posted &&
                 cards.every(function (card, i) { return card.index === found.cards[i].index && (found.choices || card.keep === true); });
+        }
+
+        /** The pop-up still holds what the app last read from it or wrote to it. */
+        function untouched(found, review) {
+            return JSON.stringify(cardInfos(found)) === JSON.stringify(review.cards);
         }
 
         function fillCard(fields, card, choices) {

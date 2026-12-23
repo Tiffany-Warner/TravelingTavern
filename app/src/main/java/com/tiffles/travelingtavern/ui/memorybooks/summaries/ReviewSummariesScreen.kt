@@ -158,28 +158,29 @@ private fun SummaryCards(
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
-        if (state == null) return@Scaffold
-        Column(
-            modifier = Modifier.padding(innerPadding).fillMaxSize().verticalScroll(scroll).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (!state.choices) {
-                Text(
-                    text = stringResource(R.string.summary_review_unclear),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        if (state != null) CardList(state, actions, Modifier.padding(innerPadding).fillMaxSize().verticalScroll(scroll).padding(16.dp))
+    }
+}
+
+@Composable
+private fun CardList(state: ReviewSummariesUiState.Reviewing, actions: ReviewSummariesActions, modifier: Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (!state.choices) {
+            Text(
+                text = stringResource(R.string.summary_review_unclear),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        state.cards.forEachIndexed { position, card ->
+            key(state.previewId, card.index) {
+                SummaryReviewCard(
+                    heading = summaryHeading(state, position),
+                    card = card,
+                    choices = state.choices,
+                    enabled = !state.busy,
+                    events = actions.cardEvents(card.index)
                 )
-            }
-            state.cards.forEachIndexed { position, card ->
-                key(state.previewId, card.index) {
-                    SummaryReviewCard(
-                        heading = summaryHeading(state, position),
-                        card = card,
-                        choices = state.choices,
-                        enabled = !state.busy,
-                        events = actions.cardEvents(card.index)
-                    )
-                }
             }
         }
     }

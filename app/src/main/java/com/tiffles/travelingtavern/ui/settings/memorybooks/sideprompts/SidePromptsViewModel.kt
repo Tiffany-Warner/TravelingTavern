@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
@@ -102,7 +101,7 @@ class SidePromptsViewModel @Inject constructor(
             when {
                 side.page is PageState.Error -> SidePromptsUiState.ServerError(side.page.error)
                 // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
-                !on && (side.reloading == PromptReload.Reloading || side.reloading == PromptReload.NextLoad || side.availability == MemoryBooksAvailability.Checking) -> SidePromptsUiState.Loading
+                !on && side.mayComeBack -> SidePromptsUiState.Loading
                 !on -> SidePromptsUiState.Off
                 state.load == Load.Failed -> SidePromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> SidePromptsUiState.Unreadable

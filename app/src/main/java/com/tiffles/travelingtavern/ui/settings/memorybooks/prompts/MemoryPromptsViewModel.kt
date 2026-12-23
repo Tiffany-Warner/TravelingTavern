@@ -122,7 +122,7 @@ class MemoryPromptsViewModel @Inject constructor(
             when {
                 side.page is PageState.Error -> PromptsUiState.ServerError(side.page.error)
                 // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
-                !on && (side.reloading.reloadingPage() || side.availability == MemoryBooksAvailability.Checking) -> PromptsUiState.Loading
+                !on && side.mayComeBack -> PromptsUiState.Loading
                 !on -> PromptsUiState.Off
                 state.load == Load.Failed -> PromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> PromptsUiState.Unreadable
