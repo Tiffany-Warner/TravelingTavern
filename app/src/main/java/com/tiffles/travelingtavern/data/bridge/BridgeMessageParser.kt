@@ -63,6 +63,7 @@ object BridgeMessageParser {
             "apiResult" -> decode(obj, BridgeMessage.ApiResult.serializer())
             "apiModels" -> decode(obj, BridgeMessage.ApiModels.serializer())
             "memoryPreview" -> decode(obj, BridgeMessage.MemoryPreview.serializer())
+            "summaryPreview" -> decode(obj, BridgeMessage.SummaryPreview.serializer())
             "memoryPreviewClosed" -> decode(obj, BridgeMessage.MemoryPreviewClosed.serializer())
             "memoryPreviewResult" -> decode(obj, BridgeMessage.MemoryPreviewResult.serializer())
             "memoryJobs" -> decode(obj, BridgeMessage.MemoryJobs.serializer())

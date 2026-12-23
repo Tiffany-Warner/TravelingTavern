@@ -85,7 +85,7 @@ class MemoryJobsViewModel @Inject constructor(
         combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, memoryBooks.available, local) { jobs, preview, dismissed, on, state ->
             // A Cancel waiting for its confirmation is dropped once its job has finished.
             val confirm = state.confirmCancel?.takeIf { id -> jobs.any { it.id == id && it.state != MemoryJobState.Failed } }
-            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
+            state.copy(memoryBooksOn = on, rows = rows(jobs, preview as? MemoryPreview), notice = notice(jobs, dismissed), confirmCancel = confirm)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MemoryJobsUiState())
 
     init {

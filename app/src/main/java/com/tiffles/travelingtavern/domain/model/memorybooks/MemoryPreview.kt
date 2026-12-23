@@ -1,22 +1,21 @@
 package com.tiffles.travelingtavern.domain.model.memorybooks
 
 /**
- * A memory Memory Books made and shows for review before it saves it. [id] is the app's own, unique
- * for the whole app session (a new page load starts the page's count again). [titleLocked]: a side
- * prompt (tracker) preview; its title is the tracker's name and Memory Books keeps only the content.
+ * A memory Memory Books made and shows for review before it saves it. [titleLocked]: a side prompt
+ * (tracker) preview; its title is the tracker's name and Memory Books keeps only the content.
  * [trackerName]: on a tracker preview, its name without Memory Books' side prompt suffix.
  * [chat]: the chat it is for; Memory Books marks only that chat's messages as processed.
  */
 data class MemoryPreview(
-    val id: Long,
+    override val id: Long,
     val title: String,
     val content: String,
     val keywords: List<String>,
     val titleLocked: Boolean,
     val scene: MemoryScene,
-    val chat: MemoryChat,
+    override val chat: MemoryChat,
     val trackerName: String? = null
-)
+) : PendingReview
 
 /** The chat a memory is for: SillyTavern's keys for it and the character's [characterName] ("" when unknown). */
 data class MemoryChat(val characterId: String, val chatFile: String, val characterName: String)

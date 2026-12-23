@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -380,6 +381,31 @@ class BridgeClient @Inject constructor(
             JsonPrimitive(title),
             JsonPrimitive(content),
             JsonArray(keywords.map(::JsonPrimitive))
+        )
+    )
+
+    /**
+     * Answers Memory Books' consolidation preview [previewId] as a tap in its pop-up would: [action]
+     * `save` (with every one of [cards]), `retry` or `discard`. Answered by `memoryPreviewResult`
+     * tagged [requestId]. User origin (the lease is checked first): Save writes lorebook entries.
+     */
+    suspend fun answerSummaryPreview(requestId: String, previewId: Int, action: String, cards: List<EditedSummary>) = run(
+        BridgeScript.call(
+            "answerSummaryPreview",
+            JsonPrimitive(requestId),
+            JsonPrimitive(previewId),
+            JsonPrimitive(action),
+            JsonArray(cards.map { it.toJson() })
+        )
+    )
+
+    private fun EditedSummary.toJson() = JsonObject(
+        mapOf(
+            "index" to JsonPrimitive(index),
+            "title" to JsonPrimitive(title),
+            "content" to JsonPrimitive(content),
+            "keywords" to JsonArray(keywords.map(::JsonPrimitive)),
+            "keep" to JsonPrimitive(keep)
         )
     )
 

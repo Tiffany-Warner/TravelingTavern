@@ -8,6 +8,10 @@
 // it was made for is open) and `memoryPreviewClosed` when it closes; `answerMemoryPreview` fills the pop-up's
 // fields and presses its button, so Memory Books still does the saving, numbering and hiding.
 //
+// Summary preview: the same for its consolidation preview, posted as `summaryPreview` with one card
+// per summary and answered with `answerSummaryPreview`. Memory Books may ask the model again after
+// an answer and open the next round's pop-up, whichever chat is open by then.
+//
 // Memory jobs: Memory Books' Jobs drawer lists the open chat's jobs. Each change other than the
 // elapsed time is posted as `memoryJobs` with that chat; `cancelMemoryJob` and `retryMemoryJob`
 // press the drawer's own buttons.
@@ -58,8 +62,13 @@
         const P = MB.preview;
         let observer = null;
         let lastId = 0;
-        /** The preview the app was told about: `{ id, dialog, locked }`, or null. */
+        /**
+         * The preview the app was told about: `{ id, dialog, chat }` with `locked` for a memory, or
+         * `tier`, `cards` and `leftOver` for summaries; null when there is none.
+         */
         let shown = null;
+        /** The chat of a summary review whose answer makes Memory Books write another round, or null. */
+        let nextRoundChat = null;
 
         function onReady(ctx) {
             reportState(ctx);
@@ -90,11 +99,17 @@
             if (shown && !(shown.dialog.open && shown.dialog.isConnected)) closeShown();
             if (shown) return;
             const dialog = openPreview();
-            const fields = dialog && controls(dialog);
+            if (!dialog) return;
+            // Fields, buttons or the chat missing: nothing is posted, and Memory Books' own pop-up stays in the chat.
+            if (dialog.querySelector(P.summaries.list)) showSummaries(dialog);
+            else showMemory(dialog);
+        }
+
+        function showMemory(dialog) {
+            const fields = controls(dialog);
             const chat = fields ? kit.openChat() : null;
-            // Fields, buttons or the open chat missing: nothing is posted, and Memory Books' own pop-up stays in the chat.
             if (!chat) return;
-            shown = { id: ++lastId, dialog: dialog, locked: isLocked(fields.title) };
+            shown = { id: ++lastId, dialog: dialog, chat: chat, locked: isLocked(fields.title) };
             dialog.addEventListener('close', check);
             const preview = {
                 id: shown.id,
@@ -109,17 +124,38 @@
             kit.post('memoryPreview', preview);
         }
 
+        function showSummaries(dialog) {
+            const found = readSummaries(dialog);
+            const chat = found ? summariesChat(found.tier) : null;
+            if (!chat) return;
+            nextRoundChat = null;
+            shown = { id: ++lastId, dialog: dialog, chat: chat, tier: found.tier, cards: found.cards.length, leftOver: found.leftOver };
+            dialog.addEventListener('close', check);
+            watchAnswer(shown);
+            kit.post('summaryPreview', {
+                id: shown.id,
+                tier: found.tier,
+                choices: found.choices,
+                saved: found.saved,
+                leftOver: found.leftOver,
+                cards: found.cards.map(function (card) { return cardInfo(card, found.choices); }),
+                chat: chat,
+            });
+            reportJobs();
+        }
+
         function closeShown() {
             const closed = shown;
             shown = null;
             closed.dialog.removeEventListener('close', check);
             kit.post('memoryPreviewClosed', { id: closed.id });
+            if (closed.tier) reportJobs();
         }
 
         function openPreview() {
             const dialogs = document.querySelectorAll(P.popup);
             for (let i = 0; i < dialogs.length; i++) {
-                if (dialogs[i].open && dialogs[i].querySelector(P.content)) return dialogs[i];
+                if (dialogs[i].open && (dialogs[i].querySelector(P.content) || dialogs[i].querySelector(P.summaries.list))) return dialogs[i];
             }
             return null;
         }
@@ -190,7 +226,7 @@
          * tagged [requestId]: ok, or `gone` when that preview isn't open any more.
          */
         function answerMemoryPreview(requestId, id, action, title, content, keywords) {
-            const current = shown && shown.id === id && shown.dialog.open ? shown : null;
+            const current = shown && shown.id === id && !shown.tier && shown.dialog.open ? shown : null;
             const fields = current && controls(current.dialog);
             if (!fields) {
                 kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'gone' });
@@ -212,6 +248,142 @@
                 kit.postError('answerMemoryPreview failed: ' + e, 'answerMemoryPreview');
                 kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'failed' });
             }
+        }
+
+        // ---- Summary preview
+
+        const SV = P.summaries;
+
+        /**
+         * The consolidation pop-up as `{ tier, choices, saved, leftOver, cards }` ([cards]: each card's
+         * index, heading and controls), or null when any part isn't as expected.
+         */
+        function readSummaries(dialog) {
+            const buttons = [P.save, SV.retry, P.cancel].every(function (selector) { return !!dialog.querySelector(selector); });
+            const cards = Array.from(dialog.querySelectorAll(SV.card)).map(readCard);
+            if (!buttons || !cards.length || !cards.every(function (card) { return !!card; })) return null;
+            const list = dialog.querySelector(SV.list);
+            const saved = countIn(list.previousElementSibling);
+            const leftOver = countIn(list.nextElementSibling);
+            const unclear = !!dialog.querySelector(SV.unclear);
+            const choices = cards.every(function (card) { return !!card.accept && !!card.reject; });
+            const noChoices = cards.every(function (card) { return !card.accept && !card.reject; });
+            const tier = cards[0].heading.replace(/\s*\d+$/, '');
+            // The radios and the warning must agree: which one is there decides what Save can do.
+            if (!tier || saved === null || leftOver === null || !(unclear ? noChoices : choices)) return null;
+            return { tier: tier, choices: choices, saved: saved, leftOver: leftOver, cards: cards };
+        }
+
+        /** One card's index, heading and controls (the radios null when it has none), or null when a field is missing. */
+        function readCard(card) {
+            const index = card.getAttribute(SV.indexData);
+            const found = {
+                index: /^\d+$/.test(index || '') ? Number(index) : NaN,
+                heading: textOf(card.querySelector(SV.heading)),
+                title: card.querySelector(SV.title),
+                content: card.querySelector(SV.content),
+                keywords: card.querySelector(SV.keywords),
+                accept: card.querySelector(SV.accept),
+                reject: card.querySelector(SV.reject),
+                sources: Array.from(card.querySelectorAll(SV.source)),
+            };
+            const complete = !isNaN(found.index) && found.heading && found.title && found.content && found.keywords;
+            return complete ? found : null;
+        }
+
+        function cardInfo(card, choices) {
+            return {
+                index: card.index,
+                heading: card.heading,
+                title: card.title.value,
+                content: card.content.value,
+                keywords: splitKeywords(card.keywords.value),
+                keep: !choices || card.accept.checked === true,
+                sources: card.sources.map(function (source) {
+                    return { title: textOf(source.querySelector(SV.sourceTitle)), excerpt: textOf(source.querySelector(SV.sourceExcerpt)) };
+                }),
+            };
+        }
+
+        /** The number a count block next to the list ends in; 0 when there is no such block, null when it doesn't read as one. */
+        function countIn(block) {
+            if (!block || !block.matches(SV.count) || block.matches(SV.unclear)) return 0;
+            const number = /(\d+)$/.exec(textOf(block));
+            return number ? Number(number[1]) : null;
+        }
+
+        /**
+         * The chat a [tier] review is for. Memory Books shows the first round only while its chat is
+         * open, but a later one whichever chat is open: that one keeps the round before's chat, unless
+         * the open chat is making such a summary itself.
+         */
+        function summariesChat(tier) {
+            const makingHere = currentJobs.some(function (job) { return job.title === tier && (job.state === 'making' || job.state === 'review'); });
+            return nextRoundChat && !makingHere ? nextRoundChat : kit.openChat();
+        }
+
+        /** Remembers [review]'s chat when a tap, the app's or in the pop-up itself, makes Memory Books write another round. */
+        function watchAnswer(review) {
+            review.dialog.querySelector(SV.retry).addEventListener('click', function () { nextRoundChat = review.chat; });
+            review.dialog.querySelector(P.save).addEventListener('click', function () {
+                const again = Array.from(review.dialog.querySelectorAll(SV.card)).some(function (card) {
+                    const reject = card.querySelector(SV.reject);
+                    return !!reject && reject.checked === true;
+                });
+                nextRoundChat = again || review.leftOver > 0 ? review.chat : null;
+            });
+        }
+
+        /**
+         * Answers summary preview [id] as the user's taps in the pop-up would. `save` copies [cards]
+         * (`{ index, title, content, keywords, keep }`) into its fields and radios and presses Save;
+         * `retry` presses Regenerate Batch and `discard` Cancel. Answers `memoryPreviewResult` tagged
+         * [requestId]: ok, `gone` when that preview isn't open any more, or `mismatch` when the
+         * pop-up's cards aren't the ones in [cards]; nothing is written or pressed then.
+         */
+        function answerSummaryPreview(requestId, id, action, cards) {
+            const current = shown && shown.id === id && shown.tier && shown.dialog.open ? shown : null;
+            const refuse = function (error) { kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: error }); };
+            if (!current) return refuse('gone');
+            try {
+                const found = readSummaries(current.dialog);
+                if (!found) return refuse('mismatch');
+                if (action === 'save') {
+                    if (!sameCards(found, current.cards, cards)) return refuse('mismatch');
+                    if (!cards.every(function (card) { return String(card.title).trim() && String(card.content).trim(); })) {
+                        // Memory Books would drop the whole review.
+                        throw new Error('A title or summary is empty');
+                    }
+                    cards.forEach(function (card, i) { fillCard(found.cards[i], card, found.choices); });
+                    current.dialog.querySelector(P.save).click();
+                } else if (action === 'retry') {
+                    current.dialog.querySelector(SV.retry).click();
+                } else if (action === 'discard') {
+                    current.dialog.querySelector(P.cancel).click();
+                } else {
+                    throw new Error('Unknown action ' + action);
+                }
+                kit.post('memoryPreviewResult', { requestId: requestId, ok: true });
+            } catch (e) {
+                kit.postError('answerSummaryPreview failed: ' + e, 'answerSummaryPreview');
+                refuse('failed');
+            }
+        }
+
+        /** [cards] are [found]'s by count and index, as many as were posted, and ask for no choice the pop-up doesn't offer. */
+        function sameCards(found, posted, cards) {
+            return Array.isArray(cards) && cards.length === posted && found.cards.length === posted &&
+                cards.every(function (card, i) { return card.index === found.cards[i].index && (found.choices || card.keep === true); });
+        }
+
+        function fillCard(fields, card, choices) {
+            setValue(fields.title, String(card.title));
+            setValue(fields.content, String(card.content));
+            setValue(fields.keywords, (Array.isArray(card.keywords) ? card.keywords : []).map(String).join(', '));
+            if (!choices) return;
+            const radio = card.keep === true ? fields.accept : fields.reject;
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change', { bubbles: true }));
         }
 
         // ---- Memory jobs
@@ -320,7 +492,7 @@
                 return;
             }
             const chat = kit.openChat();
-            const jobs = jobsRows && chat ? readJobs(jobsRows) : [];
+            const jobs = jobsRows && chat ? readJobs(jobsRows).map(function (job) { return inReview(job, chat); }) : [];
             settleScene(jobs).catch(function (e) { kit.postError('Scene clear failed: ' + e, 'clearScene'); });
             const shownChat = jobs.length ? chat : null;
             const key = JSON.stringify({
@@ -332,6 +504,17 @@
             currentJobs = jobs;
             kit.post('memoryJobs', { chat: shownChat, jobs: jobs });
             wakeBusyWaiters();
+        }
+
+        /**
+         * [job] of the open [chat], as in review while its summary review is open: from the second round
+         * on Memory Books keeps calling it "Generating", and canceling it then would leave a pop-up
+         * whose Save saves nothing.
+         */
+        function inReview(job, chat) {
+            const own = shown && shown.tier && shown.tier === job.title && job.state === 'making' &&
+                shown.chat.characterId === chat.characterId && shown.chat.chatFile === chat.chatFile;
+            return own ? Object.assign({}, job, { state: 'review' }) : job;
         }
 
         function readJobs(rows) {
@@ -1715,6 +1898,7 @@
                 stopPicking: stopPicking,
                 makeMemory: makeMemory,
                 answerMemoryPreview: answerMemoryPreview,
+                answerSummaryPreview: answerSummaryPreview,
                 cancelMemoryJob: cancelMemoryJob,
                 retryMemoryJob: retryMemoryJob,
                 requestMemoryBook: requestMemoryBook,

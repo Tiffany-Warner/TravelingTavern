@@ -82,7 +82,7 @@ class ReviewMemoryViewModel @Inject constructor(
     private var hasEnded = false
 
     init {
-        viewModelScope.launch { repository.preview.collect(::onPreview) }
+        viewModelScope.launch { repository.preview.collect { onPreview(it as? MemoryPreview) } }
     }
 
     fun onTitleChange(title: String) = edit { if (it.titleLocked) it else it.copy(title = title) }

@@ -303,14 +303,18 @@ sealed interface BridgeMessage {
     @Serializable
     data class ApiResult(val requestId: String, val ok: Boolean, val name: String? = null) : BridgeMessage
 
+    /** A Memory Books preview open in the page. [id] counts previews of both kinds within one page load. */
+    sealed interface Preview : BridgeMessage {
+        val id: Int
+    }
+
     /**
-     * Memory Books opened its memory preview in the page: what its fields hold. [id] counts previews
-     * within one page load. [titleLocked]: a side prompt (tracker) preview, whose title can't change.
+     * Memory Books opened its memory preview in the page: what its fields hold. [titleLocked]: a side prompt (tracker) preview, whose title can't change.
      * [chat]: the chat open when it appeared, the one the memory is for.
      */
     @Serializable
     data class MemoryPreview(
-        val id: Int,
+        override val id: Int,
         val title: String,
         val content: String,
         val keywords: List<String> = emptyList(),
@@ -318,13 +322,29 @@ sealed interface BridgeMessage {
         val trackerName: String? = null,
         val scene: MemorySceneDto? = null,
         val chat: MemoryChatDto
-    ) : BridgeMessage
+    ) : Preview
+
+    /**
+     * Memory Books opened its consolidation preview in the page: one of [cards] per summary. [tier]:
+     * their kind ("Arc"). [choices]: each can be kept or written again. [saved]: summaries saved in
+     * earlier rounds; [leftOver]: memories no summary took. [chat]: the chat they are for.
+     */
+    @Serializable
+    data class SummaryPreview(
+        override val id: Int,
+        val tier: String,
+        val choices: Boolean,
+        val saved: Int = 0,
+        val leftOver: Int = 0,
+        val cards: List<SummaryCardDto>,
+        val chat: MemoryChatDto
+    ) : Preview
 
     /** Memory Books' preview [id] closed (answered in the app or the page, or closed by Memory Books). */
     @Serializable
     data class MemoryPreviewClosed(val id: Int) : BridgeMessage
 
-    /** The answer to `answerMemoryPreview`, tagged [requestId]. [error] is `gone` or `failed`. */
+    /** The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`, `mismatch` (summaries only) or `failed`. */
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
@@ -464,7 +484,23 @@ sealed interface BridgeMessage {
     data class Unknown(val type: String) : BridgeMessage
 }
 
-/** A memory preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
+/** One summary of a consolidation preview, its fields as the pop-up holds them and the memories it was made from. */
+@Serializable
+data class SummaryCardDto(
+    val index: Int,
+    val heading: String = "",
+    val title: String,
+    val content: String,
+    val keywords: List<String> = emptyList(),
+    val keep: Boolean = true,
+    val sources: List<SummarySourceDto> = emptyList()
+)
+
+/** A memory a summary was made from: its [title] and the first words of its text. */
+@Serializable
+data class SummarySourceDto(val title: String, val excerpt: String = "")
+
+/** A preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
 @Serializable
 data class MemoryChatDto(val characterId: String, val chatFile: String, val name: String = "")
 

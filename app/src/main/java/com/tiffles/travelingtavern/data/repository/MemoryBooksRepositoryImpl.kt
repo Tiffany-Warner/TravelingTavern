@@ -21,6 +21,10 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
@@ -64,7 +68,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
 ) : MemoryBooksRepository {
 
     /** A preview as the page reported it, with its app-wide [id]. */
-    private class Numbered(val id: Long, val page: BridgeMessage.MemoryPreview)
+    private class Numbered(val id: Long, val page: BridgeMessage.Preview)
 
     private val nextId = AtomicLong()
     private val nextRequestId = AtomicLong()
@@ -76,7 +80,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** A parked page can't answer, so its preview is gone for the app (Use here reloads the page anyway). */
-    override val preview: StateFlow<MemoryPreview?> =
+    override val preview: StateFlow<PendingReview?> =
         combine(numbered, lease.status) { current, status -> if (status is LeaseStatus.Parked) null else current?.toDomain() }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -86,12 +90,29 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     override fun requestReview(id: Long) = requested.set(id)
 
     override suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit> {
+        if (preview.value !is MemoryPreview) return failure(MemoryBooksFailure.Gone)
+        return pressPreviewButton(id) { requestId, pageId -> send(requestId, pageId, answer) }
+    }
+
+    override suspend fun answerSummaries(id: Long, answer: SummaryPreviewAnswer): Result<Unit> {
+        if (preview.value !is SummaryPreview) return failure(MemoryBooksFailure.Gone)
+        return pressPreviewButton(id) { requestId, pageId ->
+            when (answer) {
+                is SummaryPreviewAnswer.Save -> client.answerSummaryPreview(requestId, pageId, ACTION_SAVE, answer.cards)
+                SummaryPreviewAnswer.TryAgain -> client.answerSummaryPreview(requestId, pageId, ACTION_RETRY, emptyList())
+                SummaryPreviewAnswer.Discard -> client.answerSummaryPreview(requestId, pageId, ACTION_DISCARD, emptyList())
+            }
+        }
+    }
+
+    /** Sends an answer for preview [id], while it is still the open one, and waits for the page's result. */
+    private suspend fun pressPreviewButton(id: Long, send: suspend (requestId: String, pageId: Int) -> Boolean): Result<Unit> {
         val current = numbered.value?.takeIf { it.id == id && preview.value?.id == id } ?: return failure(MemoryBooksFailure.Gone)
         val requestId = "mb${nextRequestId.incrementAndGet()}"
-        val reply = awaitReply({ send(requestId, current.page.id, answer) }) {
+        val reply = awaitReply({ send(requestId, current.page.id) }) {
             it is BridgeMessage.MemoryPreviewResult && it.requestId == requestId
         } as? BridgeMessage.MemoryPreviewResult
-        return outcome("Memory preview answer", ok = reply?.ok, error = reply?.error)
+        return outcome("Preview answer", ok = reply?.ok, error = reply?.error)
     }
 
     override val jobs: StateFlow<List<MemoryJob>> =
@@ -217,6 +238,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     private fun outcome(what: String, ok: Boolean?, error: String?): Result<Unit> = when {
         ok == true -> Result.success(Unit)
         error == ERROR_GONE -> failure(MemoryBooksFailure.Gone)
+        error == ERROR_MISMATCH -> failure(MemoryBooksFailure.Changed)
         else -> {
             Log.w(TAG, "$what failed: ${error ?: "no answer"}")
             failure(MemoryBooksFailure.Failed)
@@ -231,21 +253,38 @@ class MemoryBooksRepositoryImpl @Inject constructor(
 
     private fun failure(reason: MemoryBooksFailure): Result<Unit> = Result.failure(MemoryBooksException(reason))
 
-    private fun Numbered.toDomain() = MemoryPreview(
+    private fun Numbered.toDomain(): PendingReview = when (page) {
+        is BridgeMessage.MemoryPreview -> page.toDomain(id)
+        is BridgeMessage.SummaryPreview -> page.toDomain(id)
+    }
+
+    private fun BridgeMessage.SummaryPreview.toDomain(id: Long) = SummaryPreview(
         id = id,
-        title = page.title,
-        content = page.content,
-        keywords = page.keywords,
-        titleLocked = page.titleLocked,
-        trackerName = page.trackerName?.takeIf { page.titleLocked && it.isNotBlank() },
-        scene = MemoryScene(
-            firstMessage = page.scene?.start,
-            lastMessage = page.scene?.end,
-            messageCount = page.scene?.count,
-            profile = page.scene?.profile
-        ),
-        chat = MemoryChat(characterId = page.chat.characterId, chatFile = page.chat.chatFile, characterName = page.chat.name)
+        tier = tier,
+        choices = choices,
+        saved = saved,
+        leftOver = leftOver,
+        cards = cards.map { SummaryCard(it.index, it.title, it.content, it.keywords, it.keep, sources = it.sources.map { source -> source.title }) },
+        chat = chat.toDomain()
     )
+
+    private fun BridgeMessage.MemoryPreview.toDomain(id: Long) = MemoryPreview(
+        id = id,
+        title = title,
+        content = content,
+        keywords = keywords,
+        titleLocked = titleLocked,
+        trackerName = trackerName?.takeIf { titleLocked && it.isNotBlank() },
+        scene = MemoryScene(
+            firstMessage = scene?.start,
+            lastMessage = scene?.end,
+            messageCount = scene?.count,
+            profile = scene?.profile
+        ),
+        chat = chat.toDomain()
+    )
+
+    private fun MemoryChatDto.toDomain() = MemoryChat(characterId = characterId, chatFile = chatFile, characterName = name)
 
     /** Null for a state this app doesn't show (ready for review: that is the preview) or doesn't know. */
     private fun MemoryJobDto.toDomain(chat: MemoryChatDto): MemoryJob? {
@@ -264,7 +303,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             lastMessage = end,
             started = elapsed?.let { TimeSource.Monotonic.markNow() - it.seconds },
             error = error?.takeIf { it.isNotBlank() },
-            chat = MemoryChat(characterId = chat.characterId, chatFile = chat.chatFile, characterName = chat.name)
+            chat = chat.toDomain()
         )
     }
 
@@ -278,7 +317,9 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         val REPORT_WAIT = 10.seconds
         private const val ACTION_SAVE = "save"
         private const val ACTION_DISCARD = "discard"
+        private const val ACTION_RETRY = "retry"
         private const val ERROR_GONE = "gone"
+        private const val ERROR_MISMATCH = "mismatch"
         private const val ERROR_NOT_OPEN = "notOpen"
         private const val ERROR_NOT_FOUND = "notFound"
         private const val STATE_MAKING = "making"

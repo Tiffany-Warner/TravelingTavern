@@ -40,7 +40,7 @@ class ChatMemoryReviewViewModel @Inject constructor(
 
     /** The open preview while this screen shows its chat, with whether it is for this chat. */
     private val placed: Flow<Placed?> = combine(memoryBooks.preview, chat.pageChat, chatShown) { preview, page, shown ->
-        if (preview == null || !shown) null else Placed(preview, isHere = isFor(preview.chat, page))
+        if (preview !is MemoryPreview || !shown) null else Placed(preview, isHere = isFor(preview.chat, page))
     }.distinctUntilChanged()
 
     /**

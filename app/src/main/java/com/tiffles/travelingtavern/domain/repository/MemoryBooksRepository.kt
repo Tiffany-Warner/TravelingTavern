@@ -5,8 +5,9 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailabil
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -24,7 +25,7 @@ enum class MemoryBooksFailure {
     /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
     Unreadable,
 
-    /** The prompt was saved elsewhere since the editor opened it: nothing was written. */
+    /** The prompt was saved elsewhere since the editor opened it, or the summary review's cards aren't the ones the app shows: nothing was written. */
     Changed,
 
     /**
@@ -50,13 +51,13 @@ class MemoryBooksException(val failure: MemoryBooksFailure, val macros: List<Str
 interface MemoryBooksRepository {
 
     /**
-     * The memory preview open in the page, or null: none, closed, the page reloaded, or parked by
-     * the session lease. A new preview replaces the old one.
+     * The memory or summary preview open in the page, or null: none, closed, the page reloaded, or
+     * parked by the session lease. A new preview replaces the old one.
      */
-    val preview: StateFlow<MemoryPreview?>
+    val preview: StateFlow<PendingReview?>
 
     /**
-     * True the first time it is called for preview [id], false after: Review memory opens once per
+     * True the first time it is called for preview [id], false after: its review opens once per
      * preview, not again each time Chat shows while it waits.
      */
     fun claimReview(id: Long): Boolean
@@ -64,8 +65,15 @@ interface MemoryBooksRepository {
     /** The next [claimReview] for preview [id] is true again: the user asked to review it on its chat. */
     fun requestReview(id: Long)
 
-    /** Hands [answer] to Memory Books for preview [id]. Success means its button was pressed. */
+    /** Hands [answer] to Memory Books for memory preview [id]. Success means its button was pressed. */
     suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit>
+
+    /**
+     * Hands [answer] to Memory Books for summary preview [id]. Success means its button was pressed;
+     * another round, if one follows, is a new [preview]. Save and Try again may ask the model, so
+     * only from a user tap.
+     */
+    suspend fun answerSummaries(id: Long, answer: SummaryPreviewAnswer): Result<Unit>
 
     /**
      * Memory Books' jobs for the chat the page has open, in its drawer's order; empty when there are

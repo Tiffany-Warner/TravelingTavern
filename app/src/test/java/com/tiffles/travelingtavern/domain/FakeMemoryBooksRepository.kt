@@ -11,6 +11,10 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
@@ -21,9 +25,10 @@ import kotlinx.coroutines.flow.update
 
 /** An in-memory [MemoryBooksRepository]: tests set [preview] and [jobs], and decide each answer's result ([failure]). */
 class FakeMemoryBooksRepository : MemoryBooksRepository {
-    override val preview = MutableStateFlow<MemoryPreview?>(null)
+    override val preview = MutableStateFlow<PendingReview?>(null)
 
     val answers = mutableListOf<Pair<Long, MemoryPreviewAnswer>>()
+    val summaryAnswers = mutableListOf<Pair<Long, SummaryPreviewAnswer>>()
     val claimed = mutableSetOf<Long>()
 
     /** The next answer's result; null: success. */
@@ -40,6 +45,12 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
 
     override suspend fun answer(id: Long, answer: MemoryPreviewAnswer): Result<Unit> {
         answers += id to answer
+        gate?.await()
+        return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
+
+    override suspend fun answerSummaries(id: Long, answer: SummaryPreviewAnswer): Result<Unit> {
+        summaryAnswers += id to answer
         gate?.await()
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
     }
@@ -147,3 +158,15 @@ fun memoryPreview(
     chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
     trackerName: String? = null
 ) = MemoryPreview(id, title, content, keywords, titleLocked, MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9), chat, trackerName)
+
+fun summaryCard(index: Int = 0, title: String = "Arc title $index", content: String = "Arc text $index", keywords: List<String> = listOf("harbour"), keep: Boolean = true) =
+    SummaryCard(index, title, content, keywords, keep, sources = listOf("[001] - The keeper", "[002] - A ship"))
+
+fun summaryPreview(
+    id: Long = 1,
+    choices: Boolean = true,
+    saved: Int = 0,
+    leftOver: Int = 0,
+    cards: List<SummaryCard> = listOf(summaryCard(0), summaryCard(1)),
+    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
+) = SummaryPreview(id, tier = "Arc", choices, saved, leftOver, cards, chat)

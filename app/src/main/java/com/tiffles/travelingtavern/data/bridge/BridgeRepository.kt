@@ -36,7 +36,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _generating = MutableStateFlow(false)
     private val _replySaveStuck = MutableStateFlow(false)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
-    private val _memoryPreview = MutableStateFlow<BridgeMessage.MemoryPreview?>(null)
+    private val _memoryPreview = MutableStateFlow<BridgeMessage.Preview?>(null)
     private val _memoryJobs = MutableStateFlow<BridgeMessage.MemoryJobs?>(null)
     private val _memoryBooksOn = MutableStateFlow(false)
     private val _memoryBooksReported = MutableStateFlow(false)
@@ -78,7 +78,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     val openChat: StateFlow<ChatRef?> = _openChat.asStateFlow()
 
     /** Memory Books' preview open in the page (null for none); null again on every reload. */
-    val memoryPreview: StateFlow<BridgeMessage.MemoryPreview?> = _memoryPreview.asStateFlow()
+    val memoryPreview: StateFlow<BridgeMessage.Preview?> = _memoryPreview.asStateFlow()
 
     /** Memory Books' jobs for the page's open chat, as last reported (null for none yet); null again on every reload. */
     val memoryJobs: StateFlow<BridgeMessage.MemoryJobs?> = _memoryJobs.asStateFlow()
@@ -146,7 +146,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ChatChanged -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.ChatOpened -> _openChat.value = chatRef(message.characterId, message.chatFile)
             is BridgeMessage.Error -> Log.w(TAG, "Bridge reported an error")
-            is BridgeMessage.MemoryPreview -> _memoryPreview.value = message
+            is BridgeMessage.Preview -> _memoryPreview.value = message
             is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
             is BridgeMessage.MemoryJobs -> _memoryJobs.value = message
             is BridgeMessage.MemoryBooksState -> {
@@ -200,6 +200,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.ApiModels -> "apiModels ok=$ok (${models.size})"
         // No titles, text or keywords.
         is BridgeMessage.MemoryPreview -> "memoryPreview $id locked=$titleLocked"
+        is BridgeMessage.SummaryPreview -> "summaryPreview $id choices=$choices saved=$saved leftOver=$leftOver (${cards.size})"
         is BridgeMessage.MemoryPreviewClosed -> "memoryPreviewClosed $id"
         is BridgeMessage.MemoryPreviewResult -> if (ok) "memoryPreviewResult ok" else "memoryPreviewResult ${error.orEmpty()}"
         is BridgeMessage.MemoryJobs -> "memoryJobs (${jobs.size})"

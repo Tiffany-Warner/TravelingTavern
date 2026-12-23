@@ -471,6 +471,17 @@
          * translated labels. `previewVersions`: the manifest versions (a version, or a major.minor
          * for its patches) whose preview is the one described here; the app leaves any other
          * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
+         *
+         * `summaries`: its consolidation preview, the same kind of pop-up with one `card` per summary
+         * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (translated tier, place in the
+         * round), `indexData` its `data-summary-index`. The two `choice` radios are drawn only when
+         * Memory Books can tell which memories belong to which summary; otherwise the `unclear` warning
+         * stands above the list and every card lists all the sources. A `count` block just before the
+         * list ends in the number of summaries earlier rounds saved, one just after it in the number of
+         * memories no summary took; each is drawn only above 0. Buttons: Finish Review and Save (or
+         * Save Entire Batch) `1`, Regenerate Batch `1004`, Cancel `0`. Memory Books cancels the whole
+         * review when any card's title or content is empty. Unchanged in the source from 9.4.0
+         * through 9.6.1.
          * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1.
          */
         memoryBooks: Object.freeze({
@@ -773,6 +784,23 @@
                 sceneLines: '.stmb-box .fontsize90p',
                 save: '.popup-controls [data-result="1"]',
                 cancel: '.popup-controls [data-result="0"]',
+                summaries: Object.freeze({
+                    list: '.stmb-consolidation-preview-list',
+                    card: '.stmb-consolidation-preview-card',
+                    indexData: 'data-summary-index',
+                    heading: 'h4',
+                    title: '.stmb-consolidation-preview-title',
+                    content: '.stmb-consolidation-preview-content',
+                    keywords: '.stmb-consolidation-preview-keywords',
+                    accept: 'input[type="radio"][value="accept"]',
+                    reject: 'input[type="radio"][value="reject"]',
+                    source: 'details .marginBot10',
+                    sourceTitle: 'strong',
+                    sourceExcerpt: '.fontsize90p',
+                    unclear: '.info-block.warning',
+                    count: '.info-block',
+                    retry: '.popup-controls [data-result="1004"]',
+                }),
             }),
             /**
              * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory

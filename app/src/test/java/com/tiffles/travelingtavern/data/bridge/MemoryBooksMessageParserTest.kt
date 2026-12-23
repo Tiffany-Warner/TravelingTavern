@@ -60,6 +60,40 @@ class MemoryBooksMessageParserTest {
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"memoryPreview","id":"one","title":"T","content":"C"}"""))
     }
 
+    private val summaryChat = """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}"""
+
+    @Test
+    fun `a summary preview with every field, unknown fields ignored`() {
+        val raw = """{"v":1,"type":"summaryPreview","id":4,"tier":"Arc","choices":true,"saved":2,"leftOver":1,"future":1,""" +
+            """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":false,"x":1,""" +
+            """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],$summaryChat}"""
+
+        assertEquals(
+            BridgeMessage.SummaryPreview(
+                id = 4, tier = "Arc", choices = true, saved = 2, leftOver = 1,
+                cards = listOf(
+                    SummaryCardDto(
+                        index = 0, heading = "Arc 1", title = "T", content = "C", keywords = listOf("a"), keep = false,
+                        sources = listOf(SummarySourceDto("[001] - One", "Text"))
+                    )
+                ),
+                chat = MemoryChatDto("Mara.png", "Mara - 1", "Mara")
+            ),
+            BridgeMessageParser.parse(raw)
+        )
+    }
+
+    @Test
+    fun `a summary preview without its cards, choices, tier or chat, or with a broken card, is dropped`() {
+        val cards = """"cards":[{"index":0,"title":"T","content":"C"}]"""
+        assertTrue(BridgeMessageParser.parse("""{"v":1,"type":"summaryPreview","id":1,"tier":"Arc","choices":true,$cards,$summaryChat}""") is BridgeMessage.SummaryPreview)
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"summaryPreview","id":1,"tier":"Arc","choices":true,$summaryChat}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"summaryPreview","id":1,"tier":"Arc",$cards,$summaryChat}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"summaryPreview","id":1,"choices":true,$cards,$summaryChat}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"summaryPreview","id":1,"tier":"Arc","choices":true,$cards}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"summaryPreview","id":1,"tier":"Arc","choices":true,"cards":[{"index":0,"title":"T"}],$summaryChat}"""))
+    }
+
     @Test
     fun `closed and the answer`() {
         assertEquals(BridgeMessage.MemoryPreviewClosed(4), BridgeMessageParser.parse("""{"v":1,"type":"memoryPreviewClosed","id":4}"""))

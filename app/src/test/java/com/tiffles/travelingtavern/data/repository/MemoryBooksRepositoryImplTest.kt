@@ -5,12 +5,17 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
+import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -102,7 +107,7 @@ class MemoryBooksRepositoryImplTest {
         assertNull(repository.preview.value)
 
         preview(1, title = "The keeper")
-        val shown = repository.preview.value!!
+        val shown = repository.preview.value as MemoryPreview
         assertEquals("The keeper", shown.title)
         assertEquals(listOf("a", "b"), shown.keywords)
         assertEquals(MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9, profile = "Main"), shown.scene)
@@ -119,13 +124,13 @@ class MemoryBooksRepositoryImplTest {
             """{"v":1,"type":"memoryPreview","id":1,"title":"Assess (STMB SidePrompt)","content":"C","titleLocked":true,""" +
                 """"trackerName":"Assess","chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
         )
-        assertEquals("Assess", repository.preview.value!!.trackerName)
+        assertEquals("Assess", (repository.preview.value as MemoryPreview).trackerName)
 
         bridge.onRawMessage(
             """{"v":1,"type":"memoryPreview","id":2,"title":"T","content":"C","trackerName":"Assess",""" +
                 """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
         )
-        assertNull(repository.preview.value!!.trackerName)
+        assertNull((repository.preview.value as MemoryPreview).trackerName)
     }
 
     @Test
@@ -136,7 +141,7 @@ class MemoryBooksRepositoryImplTest {
         preview(2)
         bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":1}""")
 
-        val second = repository.preview.value!!
+        val second = repository.preview.value as MemoryPreview
         assertEquals("T2", second.title)
         assertNotEquals(first, second.id)
     }
@@ -216,6 +221,67 @@ class MemoryBooksRepositoryImplTest {
         repository.answer(id, MemoryPreviewAnswer.Discard)
 
         coVerify { client.answerMemoryPreview(any(), 2, "discard", any(), any(), any()) }
+    }
+
+    private fun summaries(id: Int) = bridge.onRawMessage(
+        """{"v":1,"type":"summaryPreview","id":$id,"tier":"Arc","choices":true,"saved":1,"leftOver":2,""" +
+            """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":true,""" +
+            """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],""" +
+            """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+    )
+
+    private fun answerSummariesWith(result: String) = coEvery { client.answerSummaryPreview(any(), any(), any(), any()) } coAnswers {
+        bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}",$result}""")
+        true
+    }
+
+    @Test
+    fun `a summary preview is pending until it closes, and counts with the memory previews`() = runTest {
+        val repository = repository()
+        preview(1)
+        val before = repository.preview.value!!.id
+        summaries(2)
+
+        assertEquals(
+            SummaryPreview(
+                id = before + 1, tier = "Arc", choices = true, saved = 1, leftOver = 2,
+                cards = listOf(SummaryCard(0, "T", "C", listOf("a"), keep = true, sources = listOf("[001] - One"))),
+                chat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
+            ),
+            repository.preview.value
+        )
+        bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":2}""")
+        assertNull(repository.preview.value)
+    }
+
+    @Test
+    fun `each summary answer presses its button with the page's id`() = runTest {
+        val repository = repository()
+        summaries(7)
+        val id = repository.preview.value!!.id
+        val cards = listOf(EditedSummary(0, "New", "Text", listOf("x"), keep = false))
+        answerSummariesWith(""""ok":true""")
+
+        assertTrue(repository.answerSummaries(id, SummaryPreviewAnswer.Save(cards)).isSuccess)
+        assertTrue(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain).isSuccess)
+        assertTrue(repository.answerSummaries(id, SummaryPreviewAnswer.Discard).isSuccess)
+
+        coVerify { client.answerSummaryPreview(any(), 7, "save", cards) }
+        coVerify { client.answerSummaryPreview(any(), 7, "retry", emptyList()) }
+        coVerify { client.answerSummaryPreview(any(), 7, "discard", emptyList()) }
+    }
+
+    @Test
+    fun `cards that changed in the page, and an answer for the other kind of preview`() = runTest {
+        val repository = repository()
+        summaries(1)
+        val id = repository.preview.value!!.id
+        answerSummariesWith(""""ok":false,"error":"mismatch"""")
+
+        assertEquals(MemoryBooksFailure.Changed, failureOf(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain)))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id, MemoryPreviewAnswer.Discard)))
+        preview(2)
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answerSummaries(repository.preview.value!!.id, SummaryPreviewAnswer.Discard)))
     }
 
     @Test
