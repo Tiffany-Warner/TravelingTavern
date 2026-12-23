@@ -42,6 +42,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
 import com.tiffles.travelingtavern.ui.components.BannerTone
+import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
@@ -64,6 +65,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 data class MemoryBooksSettingsActions(
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onRetryPage: () -> Unit = {},
+    val onOpenServerSettings: () -> Unit = {},
     val onSet: (MemoryBooksSettingChange) -> Unit = {},
     val onOpenPicker: (MemoryBooksPicker) -> Unit = {},
     val onClosePicker: () -> Unit = {},
@@ -81,6 +84,7 @@ fun MemoryBooksSettingsScreen(
     onOpenPrompts: () -> Unit,
     onOpenSidePrompts: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onOpenServerSettings: () -> Unit,
     viewModel: MemoryBooksSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +93,8 @@ fun MemoryBooksSettingsScreen(
         actions = MemoryBooksSettingsActions(
             onBack = onBack,
             onRetry = viewModel::retry,
+            onRetryPage = viewModel::retryPage,
+            onOpenServerSettings = onOpenServerSettings,
             onSet = viewModel::set,
             onOpenPicker = viewModel::openPicker,
             onClosePicker = viewModel::closePicker,
@@ -128,6 +134,13 @@ fun MemoryBooksSettingsContent(uiState: MemoryBooksSettingsUiState, actions: Mem
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (uiState) {
                 MemoryBooksSettingsUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                is MemoryBooksSettingsUiState.ServerError -> ConnectionBanner(
+                    error = uiState.error,
+                    onRetry = actions.onRetryPage,
+                    onOpenServerSettings = actions.onOpenServerSettings,
+                    onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                    modifier = Modifier.padding(16.dp)
+                )
                 MemoryBooksSettingsUiState.LoadFailed -> LoadFailed(actions.onRetry)
                 MemoryBooksSettingsUiState.Off -> EmptyState(
                     message = stringResource(R.string.mb_settings_off),

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.memorybooks.AutoMemoryCount
 import com.tiffles.travelingtavern.domain.model.memorybooks.HideAfterMemory
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
@@ -32,6 +33,7 @@ class MemoryBooksSettingsContentTest {
     private val changes = mutableListOf<MemoryBooksSettingChange>()
     private val pickers = mutableListOf<MemoryBooksPicker>()
     private var retries = 0
+    private var pageRetries = 0
     private var fullSillyTavern = 0
     private var promptTaps = 0
     private var sideTaps = 0
@@ -44,6 +46,7 @@ class MemoryBooksSettingsContentTest {
                 uiState = state,
                 actions = MemoryBooksSettingsActions(
                     onRetry = { retries++ },
+                    onRetryPage = { pageRetries++ },
                     onSet = { changes += it },
                     onOpenPicker = { pickers += it },
                     onOpenPrompts = { promptTaps++ },
@@ -66,6 +69,15 @@ class MemoryBooksSettingsContentTest {
         composeRule.onNodeWithText(text(R.string.mb_settings_hide_all)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_earlier_none)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_more)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun anErrorPageShowsTheServerBanner_RetryReloadsThePage() {
+        show(MemoryBooksSettingsUiState.ServerError(PageError.Unreachable))
+        composeRule.onNodeWithText(text(R.string.banner_unreachable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.webview_retry)).performClick()
+        assertEquals(1, pageRetries)
+        assertEquals(0, retries)
     }
 
     @Test

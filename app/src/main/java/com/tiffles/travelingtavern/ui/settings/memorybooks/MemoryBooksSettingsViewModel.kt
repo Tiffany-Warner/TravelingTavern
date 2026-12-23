@@ -2,11 +2,15 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettings
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PageSide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +31,9 @@ enum class MemoryBooksPicker { HowOften, Hide, KeepVisible, EarlierMemories, Max
 
 sealed interface MemoryBooksSettingsUiState {
     data object Loading : MemoryBooksSettingsUiState
+
+    /** The SillyTavern page is on an error page (unreachable, login failed…): the usual banner with Retry. */
+    data class ServerError(val error: PageError) : MemoryBooksSettingsUiState
 
     /** Memory Books is off or not installed (or turned off while this screen was open). */
     data object Off : MemoryBooksSettingsUiState
@@ -55,7 +62,8 @@ sealed interface MemoryBooksSettingsUiState {
 @HiltViewModel
 class MemoryBooksSettingsViewModel @Inject constructor(
     private val repository: MemoryBooksSettingsRepository,
-    memoryBooks: MemoryBooksRepository
+    memoryBooks: MemoryBooksRepository,
+    private val page: PageRepository
 ) : ViewModel() {
 
     private val state = MutableStateFlow<MemoryBooksSettingsUiState>(MemoryBooksSettingsUiState.Loading)
@@ -63,8 +71,17 @@ class MemoryBooksSettingsViewModel @Inject constructor(
     private val pending = AtomicInteger()
 
     val uiState: StateFlow<MemoryBooksSettingsUiState> =
-        combine(memoryBooks.available, state, repository.latestPrompts, repository.latestSidePrompts) { on, current, prompts, sides ->
+        combine(
+            memoryBooks.available,
+            state,
+            repository.latestPrompts,
+            repository.latestSidePrompts,
+            combine(repository.promptReload, memoryBooks.availability, page.pageState, ::PageSide)
+        ) { on, current, prompts, sides, side ->
             when {
+                side.page is PageState.Error -> MemoryBooksSettingsUiState.ServerError(side.page.error)
+                // A page reload drops Memory Books for a moment; it isn't off.
+                !on && side.mayComeBack -> MemoryBooksSettingsUiState.Loading
                 !on -> MemoryBooksSettingsUiState.Off
                 current is MemoryBooksSettingsUiState.Ready -> current.copy(
                     promptCount = prompts?.prompts?.size,
@@ -86,6 +103,9 @@ class MemoryBooksSettingsViewModel @Inject constructor(
         state.value = MemoryBooksSettingsUiState.Loading
         load()
     }
+
+    /** Reloads the SillyTavern page from the error banner. */
+    fun retryPage() = page.retry()
 
     private var loading: Job? = null
 

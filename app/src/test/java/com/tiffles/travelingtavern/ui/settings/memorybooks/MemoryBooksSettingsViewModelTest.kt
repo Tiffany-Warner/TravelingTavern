@@ -2,11 +2,16 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks
 
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.fakeSettings
 import com.tiffles.travelingtavern.domain.fakeSetup
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.AutoMemoryCount
 import com.tiffles.travelingtavern.domain.model.memorybooks.HideAfterMemory
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +36,7 @@ class MemoryBooksSettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeMemoryBooksSettingsRepository()
     private val memoryBooks = FakeMemoryBooksRepository()
+    private val page = FakePageRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -38,7 +44,7 @@ class MemoryBooksSettingsViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = MemoryBooksSettingsViewModel(repository, memoryBooks)
+    private fun viewModel() = MemoryBooksSettingsViewModel(repository, memoryBooks, page)
 
     private fun MemoryBooksSettingsViewModel.ready() = uiState.value as MemoryBooksSettingsUiState.Ready
 
@@ -75,6 +81,42 @@ class MemoryBooksSettingsViewModelTest {
         memoryBooks.available.value = false
         advanceUntilIdle()
         assertEquals(MemoryBooksSettingsUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `a page reload shows Loading, and Off only once the page has had its chance to say`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        memoryBooks.availability.value = MemoryBooksAvailability.Checking
+        advanceUntilIdle()
+        assertEquals(MemoryBooksSettingsUiState.Loading, vm.uiState.value)
+        memoryBooks.availability.value = MemoryBooksAvailability.Off
+        advanceUntilIdle()
+        assertEquals(MemoryBooksSettingsUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `the page reload after a prompt save isn't Memory Books turning off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.promptReload.value = PromptReload.Reloading
+        memoryBooks.available.value = false
+        advanceUntilIdle()
+        assertEquals(MemoryBooksSettingsUiState.Loading, vm.uiState.value)
+    }
+
+    @Test
+    fun `an error page shows the server error, and its Retry reloads the page`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        memoryBooks.availability.value = MemoryBooksAvailability.Checking
+        page.pageState.value = PageState.Error(PageError.Unreachable)
+        advanceUntilIdle()
+        assertEquals(MemoryBooksSettingsUiState.ServerError(PageError.Unreachable), vm.uiState.value)
+        vm.retryPage()
+        assertEquals(1, page.retryCalls)
     }
 
     @Test

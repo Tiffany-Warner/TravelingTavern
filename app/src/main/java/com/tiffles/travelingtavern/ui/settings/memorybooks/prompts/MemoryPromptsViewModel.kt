@@ -227,7 +227,10 @@ class MemoryPromptsViewModel @Inject constructor(
 }
 
 /** What the page side of a Memory Books settings list depends on: a prompt reload, Memory Books' report, the page's load state. */
-internal data class PageSide(val reloading: PromptReload, val availability: MemoryBooksAvailability, val page: PageState)
+internal data class PageSide(val reloading: PromptReload, val availability: MemoryBooksAvailability, val page: PageState) {
+    /** Memory Books isn't there yet but may be in a moment: the page is reloading, or hasn't said (a bounded wait). */
+    val mayComeBack: Boolean get() = reloading.reloadingPage() || availability == MemoryBooksAvailability.Checking
+}
 
 internal fun Result<*>.failure(): MemoryBooksFailure? = (exceptionOrNull() as? MemoryBooksException)?.failure
 

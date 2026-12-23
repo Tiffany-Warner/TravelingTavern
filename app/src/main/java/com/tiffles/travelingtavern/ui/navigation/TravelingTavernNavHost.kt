@@ -398,7 +398,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenProfiles = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROFILES) },
             onOpenPrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROMPTS) },
             onOpenSidePrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_SIDE_PROMPTS) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
         )
     }
     coveringComposable(Routes.FullScreen.MEMORY_BOOKS_PROFILES) { entry ->
