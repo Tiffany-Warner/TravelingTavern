@@ -63,9 +63,9 @@
         let observer = null;
         let lastId = 0;
         /**
-         * The preview the app was told about: `{ id, dialog, chat }` with `locked` and `fields` (as last read or written) for a memory, or
-         * `tier`, `saved`, `leftOver` and `cards` (as last read or written) for summaries; null when
-         * there is none.
+         * The preview the app was told about: `{ id, dialog, chat }`, with `locked` and `fields` (as
+         * last read or written) for a memory, or `tier`, `saved`, `leftOver` and `cards` (as last read
+         * or written) for summaries; null when there is none.
          */
         let shown = null;
         /**
@@ -370,7 +370,7 @@
          * `retry` presses Regenerate Batch and `discard` Cancel. Answers `memoryPreviewResult` tagged
          * [requestId]: ok, `gone` when that preview isn't open any more, or `mismatch` when the
          * pop-up's cards aren't the ones in [cards], or were edited in the pop-up since the app read
-         * them (saving would replace those edits); nothing is written or pressed then.
+         * them (`save` and `retry` would lose those edits); nothing is written or pressed then.
          */
         function answerSummaryPreview(requestId, id, action, cards) {
             const current = shown && shown.id === id && shown.tier && shown.dialog.open ? shown : null;
@@ -389,6 +389,7 @@
                     current.cards = cardInfos(found);
                     current.dialog.querySelector(P.save).click();
                 } else if (action === 'retry') {
+                    if (!untouched(texts(cardInfos(found)), texts(current.cards))) return refuse('mismatch');
                     current.dialog.querySelector(SV.retry).click();
                 } else if (action === 'discard') {
                     current.dialog.querySelector(P.cancel).click();
@@ -406,6 +407,11 @@
         function sameCards(found, posted, cards) {
             return Array.isArray(cards) && cards.length === posted && found.cards.length === posted &&
                 cards.every(function (card, i) { return card.index === found.cards[i].index && (found.choices || card.keep === true); });
+        }
+
+        /** The cards' titles, texts and keywords: Keep or Write again is a choice, not an edit a retry would lose. */
+        function texts(cards) {
+            return cards.map(function (card) { return [card.title, card.content, card.keywords]; });
         }
 
         function fillCard(fields, card, choices) {
