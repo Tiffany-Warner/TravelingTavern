@@ -615,6 +615,8 @@
     <string name="summary_review_not_saved">These summaries weren\'t saved: SillyTavern reloaded or closed them. Their memories stay as they are.</string>
     <string name="memory_waiting">A memory for %1$s is waiting</string>
     <string name="memory_waiting_unnamed">A memory for another chat is waiting</string>
+    <string name="summaries_waiting">Summaries for %1$s are waiting</string>
+    <string name="summaries_waiting_unnamed">Summaries for another chat are waiting</string>
     <string name="memory_waiting_open_chat">Open that chat</string>
     <string name="memories_menu">Memories</string>
     <string name="memories_title">Memories</string>
@@ -694,7 +696,7 @@
     <string name="memory_editor_delete_message">Memory Books won\'t make this memory again, and its messages stay hidden from the AI if Memory Books hid them.</string>
     <string name="memory_jobs_icon">Memory jobs: %1$d</string>
     <string name="memory_jobs_title">Memory jobs</string>
-    <string name="memory_jobs_subtitle">Memory Books\' jobs for this chat, and memories waiting for review.</string>
+    <string name="memory_jobs_subtitle">Memory Books\' jobs for this chat, and memories and summaries waiting for review.</string>
     <string name="memory_jobs_empty">No memory jobs right now.</string>
     <string name="memory_jobs_state_making">Making</string>
     <string name="memory_jobs_state_review">Ready to review</string>

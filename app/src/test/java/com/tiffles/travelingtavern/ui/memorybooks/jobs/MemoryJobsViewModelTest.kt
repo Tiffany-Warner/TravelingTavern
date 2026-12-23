@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.memoryJob
 import com.tiffles.travelingtavern.domain.memoryPreview
+import com.tiffles.travelingtavern.domain.summaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
@@ -153,6 +154,15 @@ class MemoryJobsViewModelTest {
         vm.retry("f")
         assertTrue(vm.uiState.value.actionFailed)
         assertEquals(listOf("f", "f"), repository.retried)
+    }
+
+    @Test
+    fun `summaries waiting for review are a row with their tier`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.preview.value = summaryPreview(id = 4, chat = pip)
+
+        assertEquals(listOf(MemoryJobRow.Review(previewId = 4, chat = pip, summaryTier = "Arc")), vm.uiState.value.rows)
+        assertEquals(pip, vm.openReview(4))
     }
 
     @Test

@@ -7,7 +7,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
@@ -30,8 +31,8 @@ sealed interface MemoryJobRow {
     /** A job of the page's open chat, from Memory Books' drawer. */
     data class Job(val job: MemoryJob) : MemoryJobRow
 
-    /** A memory waiting for review on [chat] (Memory Books' preview [previewId]). */
-    data class Review(val previewId: Long, val chat: MemoryChat) : MemoryJobRow
+    /** A memory, or a round of [summaryTier] summaries ("Arc"), waiting for review on [chat] (Memory Books' preview [previewId]). */
+    data class Review(val previewId: Long, val chat: MemoryChat, val summaryTier: String? = null) : MemoryJobRow
 }
 
 /**
@@ -68,7 +69,7 @@ data class MemoryJobsUiState(
 
 /**
  * Memory Books' jobs for Chat's and the Chats tab's top bars. Memory Books lists only the page's
- * open chat's jobs; a memory waiting for review in any chat is added from its open preview. Cancel
+ * open chat's jobs; a memory or summaries waiting for review in any chat are added from the open preview. Cancel
  * asks first; Retry makes the memory again, so it only ever follows a tap.
  */
 @HiltViewModel
@@ -85,7 +86,7 @@ class MemoryJobsViewModel @Inject constructor(
         combine(memoryBooks.jobs, memoryBooks.preview, memoryBooks.dismissedJobNotices, memoryBooks.available, local) { jobs, preview, dismissed, on, state ->
             // A Cancel waiting for its confirmation is dropped once its job has finished.
             val confirm = state.confirmCancel?.takeIf { id -> jobs.any { it.id == id && it.state != MemoryJobState.Failed } }
-            state.copy(memoryBooksOn = on, rows = rows(jobs, preview as? MemoryPreview), notice = notice(jobs, dismissed), confirmCancel = confirm)
+            state.copy(memoryBooksOn = on, rows = rows(jobs, preview), notice = notice(jobs, dismissed), confirmCancel = confirm)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MemoryJobsUiState())
 
     init {
@@ -134,7 +135,7 @@ class MemoryJobsViewModel @Inject constructor(
 
     /**
      * Open chat on a Ready to review row: the review opens there even if it was left once before.
-     * Returns the chat to open, or null when that memory isn't waiting any more.
+     * Returns the chat to open, or null when that review isn't waiting any more.
      */
     fun openReview(previewId: Long): MemoryChat? {
         val preview = memoryBooks.preview.value?.takeIf { it.id == previewId } ?: return null
@@ -148,11 +149,11 @@ class MemoryJobsViewModel @Inject constructor(
         if (result.isFailure && failure != MemoryBooksFailure.Gone) local.update { it.copy(actionFailed = true) }
     }
 
-    private fun rows(jobs: List<MemoryJob>, preview: MemoryPreview?): List<MemoryJobRow> {
+    private fun rows(jobs: List<MemoryJob>, preview: PendingReview?): List<MemoryJobRow> {
         val byState = jobs.groupBy { it.state }
         fun of(state: MemoryJobState) = byState[state].orEmpty().map { MemoryJobRow.Job(it) }
         return of(MemoryJobState.Making) +
-            listOfNotNull(preview?.let { MemoryJobRow.Review(it.id, it.chat) }) +
+            listOfNotNull(preview?.let { MemoryJobRow.Review(it.id, it.chat, summaryTier = (it as? SummaryPreview)?.tier) }) +
             of(MemoryJobState.Waiting) +
             of(MemoryJobState.Failed)
     }

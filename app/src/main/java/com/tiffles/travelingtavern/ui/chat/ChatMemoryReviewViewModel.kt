@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -23,6 +24,9 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+
+/** A Memory Books review waiting on [chat]: a round of [summaries], else one memory. */
+data class WaitingReview(val chat: MemoryChat, val summaries: Boolean)
 
 /**
  * Chat's part in Review memory and Review summaries: which Memory Books preview to open here, and
@@ -56,11 +60,18 @@ class ChatMemoryReviewViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
 
     /**
-     * The chat a preview waits for while this screen shows another one, or null. Its name is left out
+     * The review that waits for its chat while this screen shows another one, or null. The chat's name is left out
      * ("another chat") when it is this character's: their name would read as this chat.
      */
-    val waiting: StateFlow<MemoryChat?> = waitingPreview
-        .map { preview -> preview?.chat?.let { if (it.characterId == characterId) it.copy(characterName = "") else it } }
+    val waiting: StateFlow<WaitingReview?> = waitingPreview
+        .map { preview ->
+            preview?.chat?.let { chat ->
+                WaitingReview(
+                    chat = if (chat.characterId == characterId) chat.copy(characterName = "") else chat,
+                    summaries = preview is SummaryPreview
+                )
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
 
     /**

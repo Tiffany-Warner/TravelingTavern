@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.chat
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.memoryPreview
+import com.tiffles.travelingtavern.domain.summaryPreview
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
@@ -43,7 +44,7 @@ class ChatMemoryReviewViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     /** Chat for Mara, showing its chat; collects what it would open and the banner's chat. */
-    private fun TestScope.chatFor(characterId: String = "Mara.png"): Triple<ChatMemoryReviewViewModel, List<Long>, () -> MemoryChat?> {
+    private fun TestScope.chatFor(characterId: String = "Mara.png"): Triple<ChatMemoryReviewViewModel, List<Long>, () -> WaitingReview?> {
         val vm = ChatMemoryReviewViewModel(SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to characterId)), repository, chat)
         val opened = mutableListOf<Long>()
         backgroundScope.launch(dispatcher) { vm.previews.collect { opened += it.id } }
@@ -79,7 +80,8 @@ class ChatMemoryReviewViewModelTest {
         repository.preview.value = memoryPreview(id = 1)
 
         assertEquals(emptyList<Long>(), opened)
-        assertEquals("Mara", waiting()?.characterName)
+        assertEquals("Mara", waiting()?.chat?.characterName)
+        assertEquals(false, waiting()?.summaries)
     }
 
     @Test
@@ -90,8 +92,21 @@ class ChatMemoryReviewViewModelTest {
         repository.preview.value = memoryPreview(id = 1)
 
         assertEquals(emptyList<Long>(), opened)
-        assertEquals("Mara - 1", waiting()?.chatFile)
-        assertEquals("", waiting()?.characterName)
+        assertEquals("Mara - 1", waiting()?.chat?.chatFile)
+        assertEquals("", waiting()?.chat?.characterName)
+    }
+
+    @Test
+    fun `summaries open on their chat too, and wait as summaries on another`() = runTest(dispatcher) {
+        val (_, opened, waiting) = chatFor()
+        repository.preview.value = summaryPreview(id = 1)
+        assertEquals(listOf(1L), opened)
+        assertNull(waiting())
+
+        repository.preview.value = summaryPreview(id = 2, chat = pip)
+
+        assertEquals(listOf(1L), opened)
+        assertEquals(WaitingReview(pip, summaries = true), waiting())
     }
 
     @Test
@@ -129,7 +144,7 @@ class ChatMemoryReviewViewModelTest {
     fun `the banner goes when the preview closes`() = runTest(dispatcher) {
         val (_, _, waiting) = chatFor()
         repository.preview.value = memoryPreview(id = 1, chat = pip)
-        assertEquals(pip, waiting())
+        assertEquals(WaitingReview(pip, summaries = false), waiting())
 
         repository.preview.value = null
 

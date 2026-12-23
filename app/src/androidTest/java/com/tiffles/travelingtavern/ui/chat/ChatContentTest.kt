@@ -62,19 +62,19 @@ class ChatContentTest {
 
     private val state = mutableStateOf<ChatUiState>(ChatUiState.Loading())
     private val input = mutableStateOf("")
-    private val waitingMemory = mutableStateOf<MemoryChat?>(null)
+    private val waitingReview = mutableStateOf<WaitingReview?>(null)
     private var shown = false
 
     /** Shows [newState]; later calls in the same test just change the state. */
-    private fun show(newState: ChatUiState.Ready, text: String = "", waiting: MemoryChat? = null) {
+    private fun show(newState: ChatUiState.Ready, text: String = "", waiting: WaitingReview? = null) {
         state.value = newState
         input.value = text
-        waitingMemory.value = waiting
+        waitingReview.value = waiting
         if (shown) return
         shown = true
         composeRule.setContent {
             TravelingTavernTheme {
-                ChatContent(uiState = state.value, input = input.value, actions = actions, waitingMemory = waitingMemory.value)
+                ChatContent(uiState = state.value, input = input.value, actions = actions, waitingReview = waitingReview.value)
             }
         }
     }
@@ -277,7 +277,7 @@ class ChatContentTest {
 
     @Test
     fun memoryWaitingBannerNamesTheChatAndOpensIt() {
-        show(ChatUiState.Ready(bob), waiting = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"))
+        show(ChatUiState.Ready(bob), waiting = WaitingReview(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), summaries = false))
 
         composeRule.onNodeWithText(context.getString(R.string.memory_waiting, "Mara")).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.memory_waiting_open_chat)).performClick()
@@ -287,9 +287,19 @@ class ChatContentTest {
 
     @Test
     fun memoryWaitingBannerWithoutANameSaysAnotherChat() {
-        show(ChatUiState.Ready(bob), waiting = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = ""))
+        show(ChatUiState.Ready(bob), waiting = WaitingReview(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = ""), summaries = false))
 
         composeRule.onNodeWithText(string(R.string.memory_waiting_unnamed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun summariesWaitingForAnotherChatSaySo() {
+        val mara = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
+        show(ChatUiState.Ready(bob), waiting = WaitingReview(mara, summaries = true))
+        composeRule.onNodeWithText(context.getString(R.string.summaries_waiting, "Mara")).assertIsDisplayed()
+
+        show(ChatUiState.Ready(bob), waiting = WaitingReview(mara.copy(characterName = ""), summaries = true))
+        composeRule.onNodeWithText(string(R.string.summaries_waiting_unnamed)).assertIsDisplayed()
     }
 
     @Test

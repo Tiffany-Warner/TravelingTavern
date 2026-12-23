@@ -83,6 +83,16 @@ class MemoryJobsContentTest {
     }
 
     @Test
+    fun summariesWaitingForReviewShowTheirTierAndOpen() {
+        showSheet(MemoryJobsUiState(rows = listOf(MemoryJobRow.Review(previewId = 4, chat = iris, summaryTier = "Chapter"))))
+
+        composeRule.onNodeWithText("Chapter").assertIsDisplayed()
+        composeRule.onAllNodesWithText(context.getString(R.string.memory_jobs_cancel)).assertCountEquals(0)
+        composeRule.onNodeWithText(context.getString(R.string.memory_jobs_open_chat)).performClick()
+        assertEquals(listOf("review 4"), calls)
+    }
+
+    @Test
     fun aWaitingJobHasNoButton() {
         showSheet(MemoryJobsUiState(rows = listOf(MemoryJobRow.Job(job("w", MemoryJobState.Waiting)))))
 

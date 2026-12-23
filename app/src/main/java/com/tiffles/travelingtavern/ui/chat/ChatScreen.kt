@@ -157,7 +157,7 @@ fun ChatScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
-    val waitingMemory by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
+    val waitingReview by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
     val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
@@ -218,7 +218,7 @@ fun ChatScreen(
         ),
         picking = picking,
         memoryBooksOn = memoryJobs.memoryBooksOn,
-        waitingMemory = waitingMemory,
+        waitingReview = waitingReview,
         jobNotice = memoryJobs.notice,
         topBarAction = {
             MemoryJobsAction(onOpenChat = onOpenChat, onOpenFullSillyTavern = onOpenFullSillyTavern, viewModel = memoryJobsViewModel)
@@ -356,12 +356,12 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
 
 /**
  * The banners over the top of the page: stuck saving the last reply, "Not connected to a model",
- * a memory waiting for another chat ([waitingMemory]), then Memory Books making a memory ([jobNotice]).
+ * a review waiting for another chat ([waitingReview]), then Memory Books making a memory ([jobNotice]).
  */
 @Composable
-private fun ChatBanners(ready: ChatUiState.Ready, waitingMemory: MemoryChat?, jobNotice: MemoryJobNotice?, actions: ChatActions) {
+private fun ChatBanners(ready: ChatUiState.Ready, waitingReview: WaitingReview?, jobNotice: MemoryJobNotice?, actions: ChatActions) {
     // Nothing at all with no banner, so an idle Chat lays out as without banners.
-    if (!ready.replySaveStuck && ready.modelBanner == null && waitingMemory == null && jobNotice == null) return
+    if (!ready.replySaveStuck && ready.modelBanner == null && waitingReview == null && jobNotice == null) return
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -374,7 +374,7 @@ private fun ChatBanners(ready: ChatUiState.Ready, waitingMemory: MemoryChat?, jo
                 onOpenApiConnections = actions.onOpenApiConnections
             )
         }
-        waitingMemory?.let { MemoryWaitingBanner(characterName = it.characterName, onOpenChat = actions.onOpenWaitingMemoryChat) }
+        waitingReview?.let { MemoryWaitingBanner(waiting = it, onOpenChat = actions.onOpenWaitingMemoryChat) }
         jobNotice?.let { MemoryJobNoticeBanner(notice = it, onClose = { actions.onCloseJobNotice(it.jobId) }) }
     }
 }
@@ -385,7 +385,7 @@ fun ChatContent(
     input: String,
     actions: ChatActions,
     modifier: Modifier = Modifier,
-    waitingMemory: MemoryChat? = null,
+    waitingReview: WaitingReview? = null,
     jobNotice: MemoryJobNotice? = null,
     memoryBooksOn: Boolean = false,
     picking: ChatPickUiState? = null,
@@ -437,7 +437,7 @@ fun ChatContent(
                 if (ready != null && picking != null) {
                     ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 } else if (ready != null) {
-                    ChatBanners(ready = ready, waitingMemory = waitingMemory, jobNotice = jobNotice, actions = actions)
+                    ChatBanners(ready = ready, waitingReview = waitingReview, jobNotice = jobNotice, actions = actions)
                 }
             }
             if (picking != null) {
@@ -720,7 +720,7 @@ private fun ChatMemoryWaitingPreview() {
             uiState = ChatUiState.Ready(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
             input = "",
             actions = ChatActions(),
-            waitingMemory = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
+            waitingReview = WaitingReview(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), summaries = false)
         )
     }
 }

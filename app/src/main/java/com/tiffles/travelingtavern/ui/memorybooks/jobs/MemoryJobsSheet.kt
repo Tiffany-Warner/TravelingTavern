@@ -136,7 +136,7 @@ private fun ReviewRow(row: MemoryJobRow.Review, actions: MemoryJobsSheetActions)
         state = stringResource(R.string.memory_jobs_state_review),
         stateColor = MaterialTheme.colorScheme.primary,
         name = chatName(row.chat),
-        detail = stringResource(R.string.memory_jobs_kind_memory),
+        detail = row.summaryTier ?: stringResource(R.string.memory_jobs_kind_memory),
         error = null
     ) {
         OutlinedButton(onClick = { actions.onOpenReview(row.previewId) }) { Text(stringResource(R.string.memory_jobs_open_chat)) }
