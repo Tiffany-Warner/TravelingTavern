@@ -344,7 +344,7 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryPreviewClosed(val id: Int) : BridgeMessage
 
-    /** The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`, `mismatch` (summaries only) or `failed`. */
+    /** The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`, `mismatch` or `failed`. */
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 

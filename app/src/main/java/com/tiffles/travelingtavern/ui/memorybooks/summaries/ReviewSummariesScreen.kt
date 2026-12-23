@@ -29,12 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.components.KeywordEvents
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.memorybooks.review.components.ReviewTopBar
+import com.tiffles.travelingtavern.ui.memorybooks.review.reviewFailureText
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.components.ReviewSummariesButtons
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.components.SummaryCardEvents
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.components.SummaryReviewCard
@@ -73,8 +73,7 @@ fun ReviewSummariesScreen(
     LaunchedEffect(viewModel) { viewModel.ended.collect { currentOnEnded(it) } }
     LaunchedEffect(viewModel) {
         viewModel.actionFailed.collect { reason ->
-            val message = if (reason == MemoryBooksFailure.Changed) R.string.summary_review_changed else R.string.memory_review_failed
-            snackbar.showSnackbar(resources.getString(message))
+            snackbar.showSnackbar(resources.getString(reviewFailureText(reason)))
         }
     }
 

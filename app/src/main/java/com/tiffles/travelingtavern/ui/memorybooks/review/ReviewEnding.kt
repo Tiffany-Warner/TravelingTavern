@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.memorybooks.review
 
+import androidx.annotation.StringRes
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -31,3 +34,8 @@ internal class ReviewEnding {
         hasEnded = true
     }
 }
+
+/** What a review screen says when an answer didn't go through. */
+@StringRes
+internal fun reviewFailureText(reason: MemoryBooksFailure): Int =
+    if (reason == MemoryBooksFailure.Changed) R.string.memory_review_changed else R.string.memory_review_failed

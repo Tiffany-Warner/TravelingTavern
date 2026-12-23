@@ -136,14 +136,16 @@ class ReviewMemoryViewModelTest {
     @Test
     fun `a failed answer keeps the edits and says so`() = runTest(dispatcher) {
         val (vm, ended) = open()
-        var failures = 0
-        backgroundScope.launch(dispatcher) { vm.actionFailed.collect { failures++ } }
+        val failures = mutableListOf<MemoryBooksFailure>()
+        backgroundScope.launch(dispatcher) { vm.actionFailed.collect { failures += it } }
         vm.onContentChange("Edited")
         repository.failure = MemoryBooksFailure.Failed
+        vm.save()
+        repository.failure = MemoryBooksFailure.Changed
 
         vm.save()
 
-        assertEquals(1, failures)
+        assertEquals(listOf(MemoryBooksFailure.Failed, MemoryBooksFailure.Changed), failures)
         assertEquals("Edited", vm.reviewing.content)
         assertEquals(null, vm.reviewing.busy)
         assertTrue(ended.isEmpty())

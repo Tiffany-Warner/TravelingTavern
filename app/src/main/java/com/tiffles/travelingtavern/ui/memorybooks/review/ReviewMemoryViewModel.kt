@@ -66,10 +66,10 @@ class ReviewMemoryViewModel @Inject constructor(
     /** One-shot: leave the screen; Chat says why when nothing was saved. */
     val ended: Flow<ReviewMemoryEnd> = ending.ended
 
-    private val _actionFailed = Channel<Unit>(Channel.BUFFERED)
+    private val _actionFailed = Channel<MemoryBooksFailure>(Channel.BUFFERED)
 
-    /** One-shot: an answer couldn't reach SillyTavern; the screen keeps its edits. */
-    val actionFailed: Flow<Unit> = _actionFailed.receiveAsFlow()
+    /** One-shot: an answer didn't go through (and why); the screen keeps its edits. */
+    val actionFailed: Flow<MemoryBooksFailure> = _actionFailed.receiveAsFlow()
 
     init {
         viewModelScope.launch { repository.preview.collect { onPreview(it as? MemoryPreview) } }
@@ -134,11 +134,12 @@ class ReviewMemoryViewModel @Inject constructor(
             repository.answer(state.previewId, answer)
                 .onSuccess { onSent() }
                 .onFailure { error ->
-                    if ((error as? MemoryBooksException)?.failure == MemoryBooksFailure.Gone) {
+                    val reason = (error as? MemoryBooksException)?.failure ?: MemoryBooksFailure.Failed
+                    if (reason == MemoryBooksFailure.Gone) {
                         onGone()
                     } else {
                         _uiState.update { if (it is ReviewMemoryUiState.Reviewing) it.copy(busy = null) else it }
-                        _actionFailed.send(Unit)
+                        _actionFailed.send(reason)
                     }
                 }
         }

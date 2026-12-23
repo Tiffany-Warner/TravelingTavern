@@ -570,6 +570,7 @@
     <string name="memory_review_tracker_discard_message">It won\'t be saved.</string>
     <string name="memory_review_failed">Couldn\'t reach SillyTavern. Try again.</string>
     <string name="memory_review_not_saved">This memory wasn\'t saved: SillyTavern reloaded or closed it. Make a memory to try again.</string>
+    <string name="memory_review_changed">This review was changed in SillyTavern. Open it in full SillyTavern.</string>
     <!-- Review summaries (Memory Books' consolidation preview) -->
     <string name="summary_review_title">Review summaries</string>
     <!-- %1$s: the kind of summary in SillyTavern's language, for example Arc -->
@@ -616,7 +617,6 @@
         <item quantity="one">The summary already saved stays.</item>
         <item quantity="other">The %d summaries already saved stay.</item>
     </plurals>
-    <string name="summary_review_changed">This review was changed in SillyTavern. Open it in full SillyTavern.</string>
     <string name="summary_review_not_saved">These summaries weren\'t saved: SillyTavern reloaded or closed them. Their memories stay as they are.</string>
     <string name="memory_waiting">A memory for %1$s is waiting</string>
     <string name="memory_waiting_unnamed">A memory for another chat is waiting</string>

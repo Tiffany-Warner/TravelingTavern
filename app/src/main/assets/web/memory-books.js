@@ -63,7 +63,7 @@
         let observer = null;
         let lastId = 0;
         /**
-         * The preview the app was told about: `{ id, dialog, chat }` with `locked` for a memory, or
+         * The preview the app was told about: `{ id, dialog, chat }` with `locked` and `fields` (as last read or written) for a memory, or
          * `tier`, `saved`, `leftOver` and `cards` (as last read or written) for summaries; null when
          * there is none.
          */
@@ -115,13 +115,14 @@
             const fields = controls(dialog);
             const chat = fields ? kit.openChat() : null;
             if (!chat) return false;
-            shown = { id: ++lastId, dialog: dialog, chat: chat, locked: isLocked(fields.title) };
+            const read = memoryFields(fields);
+            shown = { id: ++lastId, dialog: dialog, chat: chat, locked: isLocked(fields.title), fields: read };
             dialog.addEventListener('close', check);
             const preview = {
                 id: shown.id,
-                title: fields.title.value,
-                content: fields.content.value,
-                keywords: splitKeywords(fields.keywords.value),
+                title: read.title,
+                content: read.content,
+                keywords: read.keywords,
                 titleLocked: shown.locked,
                 scene: sceneInfo(dialog, shown.locked),
                 chat: chat,
@@ -172,6 +173,16 @@
                 cancel: dialog.querySelector(P.cancel),
             };
             return Object.keys(found).every(function (key) { return !!found[key]; }) ? found : null;
+        }
+
+        /** What a memory's fields hold: title, text and keywords. */
+        function memoryFields(fields) {
+            return { title: fields.title.value, content: fields.content.value, keywords: splitKeywords(fields.keywords.value) };
+        }
+
+        /** The pop-up still holds what the app last read from it or wrote to it: a save replaces no edit made there. */
+        function untouched(now, lastRead) {
+            return JSON.stringify(now) === JSON.stringify(lastRead);
         }
 
         function isLocked(title) {
@@ -225,7 +236,8 @@
          * Answers preview [id] the way the user's tap in the pop-up would: `save` writes [title] (unless
          * locked), [content] and [keywords] (joined with ", ") into its fields and presses Edit & Save;
          * `discard` presses Cancel. Answers `memoryPreviewResult`
-         * tagged [requestId]: ok, or `gone` when that preview isn't open any more.
+         * tagged [requestId]: ok, `gone` when that preview isn't open any more, or `mismatch` when a
+         * save finds its fields edited in the pop-up since the app read them; nothing is written then.
          */
         function answerMemoryPreview(requestId, id, action, title, content, keywords) {
             const current = shown && shown.id === id && !shown.tier && shown.dialog.open ? shown : null;
@@ -236,9 +248,14 @@
             }
             try {
                 if (action === 'save') {
+                    if (!untouched(memoryFields(fields), current.fields)) {
+                        kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'mismatch' });
+                        return;
+                    }
                     if (!current.locked) setValue(fields.title, String(title));
                     setValue(fields.content, String(content));
                     setValue(fields.keywords, (Array.isArray(keywords) ? keywords : []).map(String).join(', '));
+                    current.fields = memoryFields(fields);
                     fields.save.click();
                 } else if (action === 'discard') {
                     fields.cancel.click();
@@ -363,7 +380,7 @@
                 const found = readSummaries(current.dialog);
                 if (!found) return refuse('mismatch');
                 if (action === 'save') {
-                    if (!sameCards(found, current.cards.length, cards) || !untouched(found, current)) return refuse('mismatch');
+                    if (!sameCards(found, current.cards.length, cards) || !untouched(cardInfos(found), current.cards)) return refuse('mismatch');
                     if (!cards.every(function (card) { return String(card.title).trim() && String(card.content).trim(); })) {
                         // Memory Books would drop the whole review.
                         throw new Error('A title or summary is empty');
@@ -389,11 +406,6 @@
         function sameCards(found, posted, cards) {
             return Array.isArray(cards) && cards.length === posted && found.cards.length === posted &&
                 cards.every(function (card, i) { return card.index === found.cards[i].index && (found.choices || card.keep === true); });
-        }
-
-        /** The pop-up still holds what the app last read from it or wrote to it. */
-        function untouched(found, review) {
-            return JSON.stringify(cardInfos(found)) === JSON.stringify(review.cards);
         }
 
         function fillCard(fields, card, choices) {

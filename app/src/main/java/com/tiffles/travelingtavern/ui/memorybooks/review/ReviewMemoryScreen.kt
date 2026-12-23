@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
@@ -64,12 +65,12 @@ fun ReviewMemoryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val failedMessage = stringResource(R.string.memory_review_failed)
+    val resources = LocalResources.current
     val currentOnEnded by rememberUpdatedState(onEnded)
 
     BackHandler(onBack = viewModel::back)
     LaunchedEffect(viewModel) { viewModel.ended.collect { currentOnEnded(it) } }
-    LaunchedEffect(viewModel) { viewModel.actionFailed.collect { snackbar.showSnackbar(failedMessage) } }
+    LaunchedEffect(viewModel) { viewModel.actionFailed.collect { snackbar.showSnackbar(resources.getString(reviewFailureText(it))) } }
 
     ReviewMemoryContent(
         uiState = uiState,

@@ -25,7 +25,7 @@ enum class MemoryBooksFailure {
     /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
     Unreadable,
 
-    /** The prompt was saved elsewhere since the editor opened it, or the summary review's cards aren't the ones the app shows: nothing was written. */
+    /** The prompt was saved elsewhere since the editor opened it, or a review's fields were changed in Memory Books' own pop-up since the app read them: nothing was written. */
     Changed,
 
     /**
