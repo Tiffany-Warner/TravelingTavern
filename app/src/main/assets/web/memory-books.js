@@ -467,8 +467,15 @@
                 const events = ctx ? ctx[S.context.eventSource] : null;
                 if (!jobsHooked && events && typeof events.on === 'function') {
                     jobsHooked = true;
+                    loadedChatId = currentChatId();
                     // Memory Books redraws its drawer on the same event; read it once that has run.
-                    events.on(ctx[S.context.eventTypes][S.events.chatChanged], function () { setTimeout(attachJobs, 0); });
+                    events.on(ctx[S.context.eventTypes][S.events.chatChanged], function () {
+                        const chatId = currentChatId();
+                        setTimeout(function () {
+                            loadedChatId = chatId;
+                            attachJobs();
+                        }, 0);
+                    });
                 }
                 attachJobs();
             }).catch(function (e) {
@@ -839,8 +846,11 @@
             return ctx && typeof ctx[S.context.getCurrentChatId] === 'function' ? ctx[S.context.getCurrentChatId]() : null;
         }
 
-        /** The scene range Choose messages set, kept until the chat's jobs end: `{ start, end, chatId }`. */
-        let pendingScene = null;
+        /** The scene ranges Choose messages set, by chat, each kept until its chat's jobs end or the page reloads: `{ start, end, chatId }`. */
+        const pendingScenes = new Map();
+
+        /** The chat SillyTavern last finished opening; its id is current before its messages and markers are there. */
+        let loadedChatId = null;
 
         /** Job states (as `readJob` names them) of a memory that isn't over yet. */
         const ACTIVE_JOB_STATES = ['making', 'waiting', 'review'];
@@ -849,61 +859,68 @@
          * After a memory made with `/scenememory start-end` (Choose messages). Memory Books keeps the
          * range, and its automatic memories refuse to run while it overlaps. With nothing queued or
          * running the memory is over (made directly, or refused), so it is cleared now; else it is
-         * cleared once the Jobs drawer shows no making, waiting or review job (a job keeps its own copy
-         * of the range). Never a range that was already set before the command ([before]).
+         * cleared once its chat is open and the Jobs drawer shows no making, waiting or review job (a job
+         * keeps its own copy of the range). Never a range that was already set before the command
+         * ([before]).
          */
         async function sceneMade(start, end, before, chatId) {
             if (before && before.start === start && before.end === end) return;
             const scene = { start: start, end: end, chatId: chatId };
-            if (await isProcessing()) {
-                pendingScene = scene;
-            } else {
-                clearOwnScene(scene);
-            }
+            const busy = await isProcessing();
+            const away = currentChatId() !== chatId || (loadedChatId !== null && loadedChatId !== chatId);
+            if (busy || away || !clearOwnScene(scene)) pendingScenes.set(chatId, scene);
         }
 
         /**
-         * On each drawer change, from the jobs watcher: clears the pending range once no job of the
-         * chat is making, waiting or in review. Memory Books redraws the drawer a moment after it
-         * queues a job, so its own `isMemoryProcessing()` confirms first.
+         * On each drawer change and chat change, from the jobs watcher: clears the open chat's pending
+         * range once none of its jobs is making, waiting or in review. Ranges of other chats wait until
+         * their chat is open again. Memory Books redraws the drawer a moment after it queues a job, so
+         * its own `isMemoryProcessing()` confirms first.
          */
         async function settleScene(jobs) {
-            const scene = pendingScene;
-            if (!scene) return;
-            if (currentChatId() !== scene.chatId) {
-                pendingScene = null;
-                return;
-            }
+            const chatId = currentChatId();
+            const scene = pendingScenes.get(chatId);
+            if (!scene || loadedChatId !== chatId) return;
             const active = jobs.some(function (job) { return ACTIVE_JOB_STATES.indexOf(job.state) >= 0; });
-            if (active || await isProcessing() || pendingScene !== scene) return;
-            pendingScene = null;
-            clearOwnScene(scene);
+            if (active || await isProcessing()) return;
+            if (currentChatId() !== chatId || pendingScenes.get(chatId) !== scene) return;
+            if (clearOwnScene(scene)) pendingScenes.delete(chatId);
         }
 
         /**
          * Clears [scene] with Memory Books' own marker buttons, as its "Clear scene after memory"
          * would: only in the same chat and while the range is still the one the app set. A message
-         * that isn't shown is left.
+         * that isn't shown is left. False while the chat's messages are being read, or before Memory
+         * Books has marked its buttons (just after a chat opens): try again on the next drawer change.
          */
         function clearOwnScene(scene) {
             const G = MB.scene;
             const now = sceneRange();
-            if (currentChatId() !== scene.chatId || now.start !== scene.start || now.end !== scene.end) return;
-            const startButton = markerButton(scene.start, G.startButton);
-            const endButton = markerButton(scene.end, G.endButton);
-            if (!startButton || !endButton) {
+            if (currentChatId() !== scene.chatId || now.start !== scene.start || now.end !== scene.end) return true;
+            const startMessage = shownMessage(scene.start);
+            const endMessage = shownMessage(scene.end);
+            if (!startMessage && !endMessage && !document.querySelector(MB.picking.chat + ' ' + S.chatScreen.message)) return false;
+            if (!startMessage || !endMessage) {
                 kit.postError('Scene ' + scene.start + '-' + scene.end + ' not cleared: its messages are not shown', 'clearScene');
-                return;
+                return true;
             }
+            const startButton = markerButton(startMessage, G.startButton);
+            // For a one-message range Memory Books marks only the start button until that is off.
+            if (!startButton || (scene.start !== scene.end && !markerButton(endMessage, G.endButton))) return false;
             startButton.click();
-            if (endButton.classList.contains(G.markerOn)) endButton.click();
+            const endButton = markerButton(endMessage, G.endButton);
+            if (endButton) endButton.click();
+            return true;
         }
 
-        /** Memory Books' marker [button] on message [id] while it is on; null otherwise. */
-        function markerButton(id, button) {
+        function shownMessage(id) {
             const C = S.chatScreen;
-            const message = document.querySelector(MB.picking.chat + ' ' + C.message + '[' + C.messageIdAttr + '="' + id + '"]');
-            const found = message ? message.querySelector(button) : null;
+            return document.querySelector(MB.picking.chat + ' ' + C.message + '[' + C.messageIdAttr + '="' + id + '"]');
+        }
+
+        /** Memory Books' marker [button] on [message] while it is on; null otherwise. */
+        function markerButton(message, button) {
+            const found = message.querySelector(button);
             return found && found.classList.contains(MB.scene.markerOn) ? found : null;
         }
 
