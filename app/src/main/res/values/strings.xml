@@ -608,7 +608,7 @@
         <item quantity="other">They won\'t be saved. Their memories stay as they are.</item>
     </plurals>
     <plurals name="summary_review_discard_saved">
-        <item quantity="one">The %d summary already saved stays.</item>
+        <item quantity="one">The summary already saved stays.</item>
         <item quantity="other">The %d summaries already saved stay.</item>
     </plurals>
     <string name="summary_review_changed">Memory Books changed this review. Open it in full SillyTavern.</string>
