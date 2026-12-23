@@ -23,14 +23,6 @@ import javax.inject.Inject
 /** What Review memory is waiting for after a tap. */
 enum class ReviewBusy { Saving, Discarding }
 
-/** How Review memory ended: [Done] says nothing; the others tell Chat why nothing was saved. */
-enum class ReviewMemoryEnd {
-    Done,
-
-    /** The preview went away without the app's answer (SillyTavern reloaded, Memory Books closed it, the page parked). */
-    NotSaved
-}
-
 sealed interface ReviewMemoryUiState {
     /** Before the first preview is read (a moment), or after the screen has ended. */
     data object Waiting : ReviewMemoryUiState
@@ -69,17 +61,15 @@ class ReviewMemoryViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<ReviewMemoryUiState>(ReviewMemoryUiState.Waiting)
     val uiState: StateFlow<ReviewMemoryUiState> = _uiState.asStateFlow()
 
-    private val _ended = Channel<ReviewMemoryEnd>(Channel.BUFFERED)
+    private val ending = ReviewEnding()
 
     /** One-shot: leave the screen; Chat says why when nothing was saved. */
-    val ended: Flow<ReviewMemoryEnd> = _ended.receiveAsFlow()
+    val ended: Flow<ReviewMemoryEnd> = ending.ended
 
     private val _actionFailed = Channel<Unit>(Channel.BUFFERED)
 
     /** One-shot: an answer couldn't reach SillyTavern; the screen keeps its edits. */
     val actionFailed: Flow<Unit> = _actionFailed.receiveAsFlow()
-
-    private var hasEnded = false
 
     init {
         viewModelScope.launch { repository.preview.collect { onPreview(it as? MemoryPreview) } }
@@ -155,7 +145,7 @@ class ReviewMemoryViewModel @Inject constructor(
     }
 
     private fun onPreview(preview: MemoryPreview?) {
-        if (hasEnded) return
+        if (ending.hasEnded) return
         val state = _uiState.value
         when {
             // A Save or Discard on its way ends with its own answer, which tells a pressed button from a
@@ -179,15 +169,9 @@ class ReviewMemoryViewModel @Inject constructor(
         )
     }
 
-    /** Leaves the screen once. A Back after that (the first close didn't happen) still leaves. */
     private fun end(how: ReviewMemoryEnd) {
-        if (hasEnded) {
-            _ended.trySend(ReviewMemoryEnd.Done)
-            return
-        }
-        hasEnded = true
         _uiState.value = ReviewMemoryUiState.Waiting
-        _ended.trySend(how)
+        ending.end(how)
     }
 
     private fun reviewing(): ReviewMemoryUiState.Reviewing? = _uiState.value as? ReviewMemoryUiState.Reviewing

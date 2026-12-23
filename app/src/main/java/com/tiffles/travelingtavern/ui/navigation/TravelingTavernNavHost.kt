@@ -45,6 +45,9 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
 import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
@@ -54,6 +57,7 @@ import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
@@ -327,7 +331,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
         ),
         deepLinks = listOf(navDeepLink { uriPattern = Routes.FullScreen.Chat.DEEP_LINK })
     ) { entry ->
-        // How Review memory ended, left in this entry's handle by closeReviewMemory.
+        // How Review memory or Review summaries ended, left in this entry's handle by closeReviewMemory.
         val reviewEnd by entry.savedStateHandle
             .getStateFlow<ReviewMemoryEnd?>(Routes.FullScreen.REVIEW_MEMORY_END, null)
             .collectAsStateWithLifecycle()
@@ -342,7 +346,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
-            onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } },
+            onOpenReview = navController::openReview,
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             reviewEnd = reviewEnd,
@@ -353,6 +357,16 @@ private fun NavGraphBuilder.fullScreenDestinations(
     }
     coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
         ReviewMemoryScreen(
+            onEnded = { end -> navController.closeReviewMemory(entry, end) },
+            // Memory Books' own pop-up still waits in the page there.
+            onOpenFullSillyTavern = {
+                navController.closeReviewMemory(entry, ReviewMemoryEnd.Done)
+                navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN)
+            }
+        )
+    }
+    coveringComposable(Routes.FullScreen.REVIEW_SUMMARIES) { entry ->
+        ReviewSummariesScreen(
             onEnded = { end -> navController.closeReviewMemory(entry, end) },
             // Memory Books' own pop-up still waits in the page there.
             onOpenFullSillyTavern = {
@@ -372,7 +386,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onBack = { navController.popIfTop(entry) },
             onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.MemoryEditor.create(book, uid)) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
-            onOpenMemoryReview = { navController.navigate(Routes.FullScreen.REVIEW_MEMORY) { launchSingleTop = true } },
+            onOpenReview = navController::openReview,
             onChooseMessages = {
                 navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
                 navController.popIfTop(entry)
@@ -574,8 +588,17 @@ private fun NavHostController.openChatInPlace(characterId: String, chatFile: Str
     }
 }
 
+/** Opens the screen for what Memory Books shows for review: one memory, or a round of summaries. */
+private fun NavHostController.openReview(review: PendingReview) {
+    val route = when (review) {
+        is MemoryPreview -> Routes.FullScreen.REVIEW_MEMORY
+        is SummaryPreview -> Routes.FullScreen.REVIEW_SUMMARIES
+    }
+    navigate(route) { launchSingleTop = true }
+}
+
 /**
- * Leaves Review memory ([entry], if still on top) and tells the screen under it (Chat) how it ended,
+ * Leaves Review memory or Review summaries ([entry], if still on top) and tells the screen under it (Chat) how it ended,
  * through that screen's SavedStateHandle.
  */
 private fun NavHostController.closeReviewMemory(entry: NavBackStackEntry, end: ReviewMemoryEnd) {

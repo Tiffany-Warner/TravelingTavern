@@ -37,11 +37,25 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Back, the heading ("Review memory", or "Tracker: *Name*" for a tracker), the scene line and ⋮. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewMemoryTopBar(
     heading: String,
     scene: MemoryScene?,
+    onBack: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit
+) = ReviewTopBar(
+    heading = heading,
+    detail = scene?.let { sceneLine(it) },
+    onBack = onBack,
+    onOpenFullSillyTavern = onOpenFullSillyTavern
+)
+
+/** A review screen's top bar: Back, [heading], one line of [detail] under it when there is one, and ⋮. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReviewTopBar(
+    heading: String,
+    detail: String?,
     onBack: () -> Unit,
     onOpenFullSillyTavern: () -> Unit
 ) {
@@ -49,7 +63,7 @@ fun ReviewMemoryTopBar(
         title = {
             Column {
                 Text(heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                scene?.let { sceneLine(it) }?.let { line ->
+                detail?.let { line ->
                     Text(
                         text = line,
                         style = MaterialTheme.typography.bodyMedium,

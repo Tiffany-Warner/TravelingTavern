@@ -90,9 +90,12 @@ object Routes {
          */
         const val REVIEW_MEMORY = "memory/review"
 
+        /** Review summaries, the same for Memory Books' consolidation preview. */
+        const val REVIEW_SUMMARIES = "memory/review-summaries"
+
         /**
-         * Key in the opening screen's SavedStateHandle for how Review memory ended
-         * (a `ReviewMemoryEnd`), so Chat can say why a memory wasn't saved.
+         * Key in the opening screen's SavedStateHandle for how Review memory or
+         * Review summaries ended (a `ReviewMemoryEnd`), so Chat can say why nothing was saved.
          */
         const val REVIEW_MEMORY_END = "reviewMemoryEnd"
 

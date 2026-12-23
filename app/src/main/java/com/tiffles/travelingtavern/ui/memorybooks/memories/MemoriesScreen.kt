@@ -52,6 +52,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookViewModel
 import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
@@ -83,7 +84,7 @@ fun MemoriesScreen(
     onBack: () -> Unit,
     onOpenMemory: (book: String, uid: Int) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
-    onOpenMemoryReview: () -> Unit,
+    onOpenReview: (PendingReview) -> Unit,
     onChooseMessages: () -> Unit,
     viewModel: MemoriesViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
@@ -94,7 +95,7 @@ fun MemoriesScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     LaunchedEffect(memoryReviewViewModel) { memoryReviewViewModel.onChatShown(true) }
-    MemoryReviewEffect(memoryReviewViewModel, onOpenMemoryReview)
+    MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             val message = when (event) {

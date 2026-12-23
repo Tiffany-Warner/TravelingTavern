@@ -67,6 +67,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.ui.chat.components.ChatDisplaySheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
@@ -139,7 +140,7 @@ fun ChatScreen(
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
-    onOpenMemoryReview: () -> Unit,
+    onOpenReview: (PendingReview) -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
@@ -164,7 +165,7 @@ fun ChatScreen(
     val chatShown = uiState is ChatUiState.Ready
     LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
-    MemoryReviewEffect(memoryReviewViewModel, onOpenMemoryReview)
+    MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
     LifecycleStartEffect(viewModel) {
         viewModel.onScreenVisible(true)
@@ -261,7 +262,7 @@ private fun ChooseMessagesEffects(viewModel: ChatPickViewModel, snackbarHostStat
     }
 }
 
-/** Says why a memory wasn't saved when Review memory ended without saving it ([reviewEnd], until shown). */
+/** Says why nothing was saved when Review memory or Review summaries ended without the user's answer ([reviewEnd], until shown). */
 @Composable
 private fun MemoryReviewEndNotice(reviewEnd: ReviewMemoryEnd?, snackbarHostState: SnackbarHostState, onShown: () -> Unit) {
     val resources = LocalResources.current
@@ -270,6 +271,7 @@ private fun MemoryReviewEndNotice(reviewEnd: ReviewMemoryEnd?, snackbarHostState
     LaunchedEffect(reviewEnd) {
         val message = when (reviewEnd) {
             ReviewMemoryEnd.NotSaved -> R.string.memory_review_not_saved
+            ReviewMemoryEnd.SummariesNotSaved -> R.string.summary_review_not_saved
             ReviewMemoryEnd.Done, null -> null
         }
         if (message != null) snackbarHostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Long)

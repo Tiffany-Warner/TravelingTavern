@@ -570,6 +570,49 @@
     <string name="memory_review_tracker_discard_message">It won\'t be saved.</string>
     <string name="memory_review_failed">Couldn\'t reach SillyTavern. Try again.</string>
     <string name="memory_review_not_saved">This memory wasn\'t saved: SillyTavern reloaded or closed it. Make a memory to try again.</string>
+    <!-- Review summaries (Memory Books' consolidation preview) -->
+    <string name="summary_review_title">Review summaries</string>
+    <!-- %1$s: the kind of summary in SillyTavern's language, for example Arc -->
+    <string name="summary_review_heading">%1$s %2$d of %3$d</string>
+    <plurals name="summary_review_saved">
+        <item quantity="one">%d summary already saved</item>
+        <item quantity="other">%d summaries already saved</item>
+    </plurals>
+    <string name="summary_review_unclear">Memory Books can\'t tell which memories belong to which summary, so they\'re saved together.</string>
+    <string name="summary_review_keep">Keep</string>
+    <string name="summary_review_write_again">Write again</string>
+    <string name="summary_review_field_summary">Summary</string>
+    <string name="summary_review_edit_text">Edit the summary</string>
+    <string name="summary_review_title_empty">Give it a title to save</string>
+    <string name="summary_review_text_empty">The summary can\'t be empty</string>
+    <plurals name="summary_review_sources">
+        <item quantity="one">Made from %d memory</item>
+        <item quantity="other">Made from %d memories</item>
+    </plurals>
+    <string name="summary_review_show_sources">Show the memories</string>
+    <string name="summary_review_hide_sources">Hide the memories</string>
+    <string name="summary_review_save_all">Save all</string>
+    <string name="summary_review_save_again_note">Saving sends the rest back to the model to write again.</string>
+    <string name="summary_review_save_keywords_note">Saving asks the model to write the missing keywords.</string>
+    <string name="summary_review_try_again">Try again</string>
+    <plurals name="summary_review_try_again_note">
+        <item quantity="one">Sends it to the model again.</item>
+        <item quantity="other">Sends all of them to the model again.</item>
+    </plurals>
+    <plurals name="summary_review_discard_title">
+        <item quantity="one">Discard this summary?</item>
+        <item quantity="other">Discard these summaries?</item>
+    </plurals>
+    <plurals name="summary_review_discard_message">
+        <item quantity="one">It won\'t be saved. Its memories stay as they are.</item>
+        <item quantity="other">They won\'t be saved. Their memories stay as they are.</item>
+    </plurals>
+    <plurals name="summary_review_discard_saved">
+        <item quantity="one">The %d summary already saved stays.</item>
+        <item quantity="other">The %d summaries already saved stay.</item>
+    </plurals>
+    <string name="summary_review_changed">Memory Books changed this review. Open it in full SillyTavern.</string>
+    <string name="summary_review_not_saved">These summaries weren\'t saved: SillyTavern reloaded or closed them. Their memories stay as they are.</string>
     <string name="memory_waiting">A memory for %1$s is waiting</string>
     <string name="memory_waiting_unnamed">A memory for another chat is waiting</string>
     <string name="memory_waiting_open_chat">Open that chat</string>

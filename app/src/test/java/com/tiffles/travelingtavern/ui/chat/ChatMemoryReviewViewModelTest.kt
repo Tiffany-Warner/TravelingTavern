@@ -46,7 +46,7 @@ class ChatMemoryReviewViewModelTest {
     private fun TestScope.chatFor(characterId: String = "Mara.png"): Triple<ChatMemoryReviewViewModel, List<Long>, () -> MemoryChat?> {
         val vm = ChatMemoryReviewViewModel(SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to characterId)), repository, chat)
         val opened = mutableListOf<Long>()
-        backgroundScope.launch(dispatcher) { vm.previews.collect { opened += it } }
+        backgroundScope.launch(dispatcher) { vm.previews.collect { opened += it.id } }
         backgroundScope.launch(dispatcher) { vm.waiting.collect {} }
         vm.onChatShown(true)
         return Triple(vm, opened, { vm.waiting.value })
