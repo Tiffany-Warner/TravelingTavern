@@ -599,6 +599,11 @@
         <item quantity="one">Sends it to the model again.</item>
         <item quantity="other">Sends all of them to the model again.</item>
     </plurals>
+    <string name="summary_review_try_again_title">Try again?</string>
+    <plurals name="summary_review_try_again_message">
+        <item quantity="one">Your edits to this summary will be lost.</item>
+        <item quantity="other">Your edits to these summaries will be lost.</item>
+    </plurals>
     <plurals name="summary_review_discard_title">
         <item quantity="one">Discard this summary?</item>
         <item quantity="other">Discard these summaries?</item>

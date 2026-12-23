@@ -47,6 +47,7 @@ data class ReviewSummariesActions(
     val cardEvents: (index: Int) -> SummaryCardEvents = { SummaryCardEvents() },
     val onSave: () -> Unit = {},
     val onTryAgain: () -> Unit = {},
+    val onConfirmTryAgain: () -> Unit = {},
     val onConfirmDiscard: () -> Unit = {},
     val onKeepReviewing: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
@@ -86,6 +87,7 @@ fun ReviewSummariesScreen(
                 cardEvents = viewModel::eventsOf,
                 onSave = viewModel::save,
                 onTryAgain = viewModel::tryAgain,
+                onConfirmTryAgain = viewModel::confirmTryAgain,
                 onConfirmDiscard = viewModel::discard,
                 onKeepReviewing = viewModel::keepReviewing,
                 onOpenFullSillyTavern = onOpenFullSillyTavern
@@ -131,6 +133,7 @@ fun ReviewSummariesContent(
         SummaryCards(reviewing, actions, scroll, snackbar, modifier)
     }
     if (reviewing?.showDiscard == true) DiscardDialog(reviewing, actions)
+    if (reviewing?.showTryAgain == true) TryAgainDialog(reviewing, actions)
 }
 
 @Composable
@@ -203,6 +206,17 @@ private fun DiscardDialog(state: ReviewSummariesUiState.Reviewing, actions: Revi
     )
 }
 
+@Composable
+private fun TryAgainDialog(state: ReviewSummariesUiState.Reviewing, actions: ReviewSummariesActions) {
+    ConfirmDialog(
+        title = stringResource(R.string.summary_review_try_again_title),
+        message = pluralStringResource(R.plurals.summary_review_try_again_message, state.cards.size),
+        confirmLabel = stringResource(R.string.summary_review_try_again),
+        onConfirm = actions.onConfirmTryAgain,
+        onDismiss = actions.onKeepReviewing
+    )
+}
+
 private val previewState = ReviewSummariesUiState.Reviewing(
     previewId = 1,
     tier = "Arc",
@@ -255,5 +269,13 @@ private fun ReviewSummariesDiscardPreview() {
             uiState = previewState.copy(saved = 2, cards = previewState.cards.take(1), showDiscard = true),
             actions = ReviewSummariesActions()
         )
+    }
+}
+
+@Preview(name = "Try again with edits, dialog", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+private fun ReviewSummariesTryAgainPreview() {
+    TravelingTavernTheme {
+        ReviewSummariesContent(uiState = previewState.copy(showTryAgain = true), actions = ReviewSummariesActions())
     }
 }

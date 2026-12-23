@@ -66,6 +66,7 @@ class ReviewSummariesContentTest {
                     },
                     onSave = { calls += "save" },
                     onTryAgain = { calls += "tryAgain" },
+                    onConfirmTryAgain = { calls += "confirmTryAgain" },
                     onConfirmDiscard = { calls += "confirmDiscard" },
                     onKeepReviewing = { calls += "keepReviewing" }
                 )
@@ -210,6 +211,18 @@ class ReviewSummariesContentTest {
         composeRule.onNode(hasText(text(R.string.lorebook_cancel)) and hasAnyAncestor(isDialog())).performClick()
 
         assertEquals(listOf("confirmDiscard", "keepReviewing"), calls)
+    }
+
+    @Test
+    fun theTryAgainDialogAsks() {
+        show(state.copy(showTryAgain = true))
+
+        composeRule.onNodeWithText(text(R.string.summary_review_try_again_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.summary_review_try_again_message, 2)).assertIsDisplayed()
+        composeRule.onNode(hasText(text(R.string.summary_review_try_again)) and hasAnyAncestor(isDialog())).performClick()
+        composeRule.onNode(hasText(text(R.string.lorebook_cancel)) and hasAnyAncestor(isDialog())).performClick()
+
+        assertEquals(listOf("confirmTryAgain", "keepReviewing"), calls)
     }
 
     @Test

@@ -94,6 +94,45 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
+    fun `try again asks first when a title, text or keyword was edited, and Cancel keeps the edits`() = runTest(dispatcher) {
+        val edits = listOf<(ReviewSummariesViewModel) -> Unit>(
+            { it.onTitleChange(1, "Mine") },
+            { it.onContentChange(1, "Mine") },
+            { it.typeKeywords(1, "mine", pasted = false) },
+            { it.removeKeyword(1, "harbour") }
+        )
+        edits.forEachIndexed { i, edit ->
+            val (vm, ended) = open(summaryPreview(id = i + 1L))
+            edit(vm)
+            val before = vm.reviewing.cards
+
+            vm.tryAgain()
+            assertTrue(vm.reviewing.showTryAgain)
+            assertEquals(i, repository.summaryAnswers.size)
+            vm.keepReviewing()
+            assertFalse(vm.reviewing.showTryAgain)
+            assertEquals(before, vm.reviewing.cards)
+
+            vm.tryAgain()
+            vm.confirmTryAgain()
+            assertEquals(i + 1L to SummaryPreviewAnswer.TryAgain, repository.summaryAnswers.last())
+            assertEquals(listOf(ReviewMemoryEnd.Done), ended)
+        }
+    }
+
+    @Test
+    fun `try again doesn't ask for an edit that was undone or a changed choice`() = runTest(dispatcher) {
+        val (vm, _) = open()
+        vm.onTitleChange(0, "Mine")
+        vm.onTitleChange(0, "Arc title 0")
+        vm.setKeep(1, false)
+
+        vm.tryAgain()
+
+        assertEquals(listOf(1L to SummaryPreviewAnswer.TryAgain), repository.summaryAnswers)
+    }
+
+    @Test
     fun `save is off while any title or summary is blank, also on a card to write again`() = runTest(dispatcher) {
         val (vm, _) = open()
         vm.setKeep(1, false)

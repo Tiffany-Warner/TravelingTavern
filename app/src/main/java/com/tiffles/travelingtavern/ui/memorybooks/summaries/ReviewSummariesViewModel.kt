@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -47,7 +48,7 @@ sealed interface ReviewSummariesUiState {
      * kept or written again; false when only the whole round can be saved. [saved]: summaries earlier
      * rounds saved; [leftOver]: memories no summary took. [editing]: the card (by its
      * [SummaryDraft.index]) whose text is open full screen. [busy]: an answer is on its way.
-     * [showDiscard]: Discard or Back asked first.
+     * [showDiscard]: Discard or Back asked first; [showTryAgain]: Try again did, since it drops edits.
      */
     data class Reviewing(
         val previewId: Long,
@@ -58,7 +59,8 @@ sealed interface ReviewSummariesUiState {
         val cards: List<SummaryDraft>,
         val editing: Int? = null,
         val busy: Boolean = false,
-        val showDiscard: Boolean = false
+        val showDiscard: Boolean = false,
+        val showTryAgain: Boolean = false
     ) : ReviewSummariesUiState {
         /** Memory Books drops the whole review when any title or summary is empty, also one to write again. */
         val canSave: Boolean get() = !busy && cards.all { it.isComplete }
@@ -83,6 +85,9 @@ class ReviewSummariesViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<ReviewSummariesUiState>(ReviewSummariesUiState.Waiting)
     val uiState: StateFlow<ReviewSummariesUiState> = _uiState.asStateFlow()
+
+    /** The summaries as Memory Books wrote them, to tell whether the user edited any. */
+    private var original: List<SummaryCard> = emptyList()
 
     private val ending = ReviewEnding()
 
@@ -127,10 +132,16 @@ class ReviewSummariesViewModel @Inject constructor(
         send(state, SummaryPreviewAnswer.Save(state.cards.map { EditedSummary(it.index, it.title, it.content, it.keywords.committed, it.keep) }))
     }
 
-    /** The model writes the whole round again. */
+    /** Try again: asks first when it would drop edits. */
     fun tryAgain() {
         val state = reviewing()?.takeIf { !it.busy } ?: return
-        send(state, SummaryPreviewAnswer.TryAgain)
+        if (isEdited(state)) _uiState.value = state.copy(showTryAgain = true) else confirmTryAgain()
+    }
+
+    /** The model writes the whole round again. */
+    fun confirmTryAgain() {
+        val state = reviewing()?.takeIf { !it.busy } ?: return
+        send(state.copy(showTryAgain = false), SummaryPreviewAnswer.TryAgain)
     }
 
     /** Back or Discard: closes the full-screen text first, then asks before discarding. */
@@ -143,7 +154,10 @@ class ReviewSummariesViewModel @Inject constructor(
         }
     }
 
-    fun keepReviewing() = _uiState.update { if (it is ReviewSummariesUiState.Reviewing) it.copy(showDiscard = false) else it }
+    /** Cancel in either dialog. */
+    fun keepReviewing() = _uiState.update {
+        if (it is ReviewSummariesUiState.Reviewing) it.copy(showDiscard = false, showTryAgain = false) else it
+    }
 
     /** The dialog's Discard: Memory Books' Cancel, so this round isn't saved. A preview already gone is just as discarded. */
     fun discard() {
@@ -185,6 +199,7 @@ class ReviewSummariesViewModel @Inject constructor(
     /** A new preview (the first, or one Memory Books put in its place) replaces the form. */
     private fun show(preview: SummaryPreview) {
         repository.claimReview(preview.id)
+        original = preview.cards
         _uiState.value = ReviewSummariesUiState.Reviewing(
             previewId = preview.id,
             tier = preview.tier,
@@ -193,6 +208,11 @@ class ReviewSummariesViewModel @Inject constructor(
             leftOver = preview.leftOver,
             cards = preview.cards.map { SummaryDraft(it.index, it.title, it.content, KeywordDraft(keywords = it.keywords), it.keep, it.sources) }
         )
+    }
+
+    /** A title, text or keyword differs from what Memory Books wrote; Keep or Write again is a choice, not an edit. */
+    private fun isEdited(state: ReviewSummariesUiState.Reviewing): Boolean = state.cards.zip(original).any { (card, read) ->
+        card.title != read.title || card.content != read.content || card.keywords.committed != read.keywords
     }
 
     private fun end(how: ReviewMemoryEnd) {
