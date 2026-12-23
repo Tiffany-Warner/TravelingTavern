@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
@@ -212,5 +213,22 @@ class MemoryPromptsContentTest {
         composeRule.onNodeWithText(text(R.string.mb_prompts_restore_message)).assertIsDisplayed()
         composeRule.onNode(hasText(text(R.string.mb_prompts_restore)) and hasAnyAncestor(isDialog())).performClick()
         assertEquals(1, confirmedRestores)
+    }
+
+    @Test
+    fun aPromptNamedLikeTheRestoreNoticeShowsWithIt() {
+        val prompts = MemoryPromptList(listOf(MemoryPrompt("reset", "Reset", "Text")), writable = true)
+        show(PromptsUiState.Ready(prompts, reset = PromptResetNotice(Instant.parse("2026-12-20T15:30:00Z"))))
+
+        composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).assertIsDisplayed()
+        composeRule.onNodeWithText("Reset").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPromptNamedLikeTheUncheckedNoticeShowsWithIt() {
+        show(PromptsUiState.Ready(MemoryPromptList(listOf(MemoryPrompt("unchecked", "Unchecked", "Text")), writable = false)))
+
+        composeRule.onNodeWithText(text(R.string.mb_prompts_unchecked)).assertIsDisplayed()
+        composeRule.onNodeWithText("Unchecked").assertIsDisplayed()
     }
 }

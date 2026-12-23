@@ -216,7 +216,7 @@ private fun SidePromptList(state: SidePromptsUiState.Ready, actions: SidePrompts
                 )
             }
         }
-        items(state.list.prompts, key = { it.key }) { prompt ->
+        items(state.list.prompts, key = { "prompt:${it.key}" }) { prompt ->
             SidePromptRow(
                 prompt = prompt,
                 enabled = state.shownEnabled(prompt),

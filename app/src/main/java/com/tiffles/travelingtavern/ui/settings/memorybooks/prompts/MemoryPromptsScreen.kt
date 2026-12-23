@@ -217,7 +217,7 @@ private fun PromptList(state: PromptsUiState.Ready, actions: PromptsActions) {
                 }) { Text(stringResource(R.string.mb_prompts_unchecked), style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        items(state.list.prompts, key = { it.key }) { prompt ->
+        items(state.list.prompts, key = { "prompt:${it.key}" }) { prompt ->
             PromptRow(
                 prompt = prompt,
                 actions = state.actionsFor(prompt),

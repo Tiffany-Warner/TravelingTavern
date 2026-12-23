@@ -150,7 +150,7 @@ private fun ProfileList(state: ProfilesUiState.Ready, actions: ProfilesActions) 
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(state.setup.profiles, key = { it.key.ifEmpty { "#${it.index}" } }) { profile ->
+        items(state.setup.profiles, key = { "${it.key}#${it.index}" }) { profile ->
             ProfileCard(
                 profile = profile,
                 isDefault = state.setup.isDefault(profile),

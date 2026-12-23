@@ -20,6 +20,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
+import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -167,5 +168,36 @@ class SidePromptsContentTest {
         composeRule.onNodeWithText(text(R.string.mb_side_load_failed)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_retry)).performClick()
         assertEquals(1, retries)
+    }
+
+    private fun named(key: String, name: String, writable: Boolean = true, hasSets: Boolean = false) = SidePromptList(
+        listOf(SidePrompt(key, name, enabled = false, prompt = "Text", responseFormat = "")),
+        writable = writable,
+        hasSets = hasSets
+    )
+
+    @Test
+    fun aPromptNamedLikeTheSetsNoteShowsWithIt() {
+        show(SidePromptsUiState.Ready(named("sets", "Sets", hasSets = true)))
+
+        composeRule.onNodeWithText(text(R.string.mb_side_sets_note)).assertIsDisplayed()
+        composeRule.onNodeWithText("Sets").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPromptNamedLikeTheRestoreNoticeShowsWithIt() {
+        val notice = PromptResetNotice(Instant.parse("2026-12-20T15:30:00Z"))
+        show(SidePromptsUiState.Ready(named("reset", "Reset"), reset = notice))
+
+        composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).assertIsDisplayed()
+        composeRule.onNodeWithText("Reset").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPromptNamedLikeTheUncheckedNoticeShowsWithIt() {
+        show(SidePromptsUiState.Ready(named("unchecked", "Unchecked", writable = false)))
+
+        composeRule.onNodeWithText(text(R.string.mb_side_unchecked)).assertIsDisplayed()
+        composeRule.onNodeWithText("Unchecked").assertIsDisplayed()
     }
 }
