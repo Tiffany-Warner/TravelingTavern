@@ -461,7 +461,12 @@
             dialog: 'dlg',
             fixToasts: 'fixToastrForDialogs',
             closing: 'closing',
+            open: 'dialog[open]',
+            /** SillyTavern's own loading overlay is a pop-up too (action-loader.js): nothing to answer in it. */
+            loader: '#loader',
         }),
+        /** SillyTavern's toasts (toastr): an error toast and its title element, anywhere in the page. */
+        toasts: Object.freeze({ error: '.toast-error', title: '.toast-title' }),
         /**
          * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 and 9.6.1 on
          * SillyTavern 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
@@ -788,6 +793,11 @@
                 start: 'STMB_start',
                 end: 'STMB_end',
                 chatId: 'STMB_chatId',
+                /** A summary's sources (entry uids). An old Arc has `oldArc`, or `oldType` "arc", instead of `summary`. */
+                sources: 'stmbSourceEntryUids',
+                oldArc: 'stmbArc',
+                oldType: 'type',
+                oldTypeArc: 'arc',
                 trackerSuffix: ' (STMB SidePrompt)',
                 clipSuffix: ' [STMB Clip]',
             }),
@@ -818,6 +828,47 @@
                 }),
             }),
             /**
+             * Making a summary by hand, through its own pop-ups (checked in 9.6.1; the same in the
+             * source from 9.4.0). `menuItem` (SillyTavern's extensions menu) opens its main pop-up,
+             * known by `mainMark`. That has three `customButtons`; the middle one opens the
+             * consolidation dialog: the only one without a result (`consolidateResult`), its label
+             * starting with `consolidateIcon` before the translated words. The dialog is known by `list`
+             * and isn't marked `stmb-popup`: the book (`book`, a select by name), the kind to make
+             * (`tier`, 1 Arc … `tiers` Epic; a change draws the list again), one ticked `item` per
+             * available entry (its value the uid, its row the title or `untitled`), and `originals`
+             * (turn the sources off). Run (`run`) is disabled below the minimum. An entry is available for a
+             * kind when it has `entry.memory`, is on, and is one kind lower (0: a memory). They are
+             * listed by the number in the title: `[12]` anywhere (`numbered`), else leading digits
+             * (`leading`), else 0.
+             * `minimums`: moduleSettings' minimum of available entries by kind; missing: `defaultMinimum`,
+             * never below 1. `driven`: the app's own class (clean-theme.css) that keeps these pop-ups
+             * unseen while the app fills them. `toastTitle`: the title of every error toast it shows.
+             */
+            summary: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                menuItem: '#stmb-menu-item',
+                mainMark: '#stmb-profile-select',
+                customButtons: '.popup-controls > .popup-button-custom',
+                resultAttr: 'data-result',
+                consolidateResult: 'undefined',
+                consolidateIcon: '\u{1F308}',
+                cancel: '.popup-controls .popup-button-cancel',
+                run: '.popup-controls .popup-button-ok',
+                list: '#stmb-arc-list',
+                book: '#stmb-consolidation-lorebook',
+                tier: '#stmb-summary-tier',
+                item: '.stmb-arc-item',
+                untitled: '(untitled)',
+                originals: '#stmb-arc-disable-originals',
+                tiers: 6,
+                numbered: /\[(\d+)\]/,
+                leading: /^(\d+)[\s-]/,
+                minimums: 'summaryTierMinimums',
+                defaultMinimum: 5,
+                driven: 'tt-driven',
+                toastTitle: 'STMemoryBooks',
+            }),
+            /**
              * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory
              * Books makes memories directly, with no jobs). The drawer lists only the open chat's
              * jobs and redraws its rows every second. Each row: a tone class, the title (`strong`),
@@ -825,6 +876,8 @@
              * error line; buttons carry `data-action` and `data-job-id`. Labels are translated with
              * SillyTavern's `translate(fallback, key)`, so the page compares with the same call. Tones: running (queued and every active state), awaiting
              * (needs review / awaiting approval), failed (failed, blocked, canceled), completed.
+             * A blocked summary job: one of its sources changed after it started. It has no review to
+             * open, and its Retry compares with the same old sources, so it blocks again.
              * Retry for a failed memory job: Retry All (`retryAll`); other kinds: `retry`. A running
              * job stopped with Cancel shows as failed, its error ending in `cancelReason` (the abort
              * reason, not translated).
@@ -854,6 +907,7 @@
                 labels: Object.freeze({
                     queued: Object.freeze(['Queued', 'STMemoryBooks_Jobs_Queued']),
                     canceled: Object.freeze(['Canceled', 'STMemoryBooks_Jobs_Canceled']),
+                    blocked: Object.freeze(['Blocked', 'STMemoryBooks_Jobs_Blocked']),
                     memory: Object.freeze(['Memory', 'STMemoryBooks_Jobs_Memory']),
                     range: Object.freeze(['Messages — Start: {{start}} · End: {{end}}', 'STMemoryBooks_Jobs_MessageRange']),
                 }),

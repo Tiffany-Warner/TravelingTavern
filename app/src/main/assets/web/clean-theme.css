@@ -47,6 +47,7 @@
      #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
+     dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
      body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
@@ -588,4 +589,11 @@ body.tt-clean #chat .mes.tt-pick-last .mes_block::after {
 
 body.tt-clean #chat .mes.tt-pick-faded .mes_block {
     opacity: 0.45;
+}
+
+/* A Memory Books pop-up the app opened and is filling itself (Make a summary). */
+body.tt-clean dialog.tt-driven,
+body.tt-clean dialog.tt-driven::backdrop {
+    opacity: 0 !important;
+    pointer-events: none !important;
 }

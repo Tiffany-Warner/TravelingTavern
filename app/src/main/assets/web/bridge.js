@@ -3666,6 +3666,7 @@
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
         readLorebook: readLorebookFresh, popupModule: popupModule,
+        appInForeground: function () { return appState.foreground; },
     });
     const parts = startParts();
 
