@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookViewModel
 import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
@@ -60,6 +63,7 @@ import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.memorybooks.memories.components.MemoryCard
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.nameRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The Memories screen's taps, grouped so previews and tests stay readable. */
@@ -71,7 +75,10 @@ data class MemoriesActions(
     val onChooseLorebook: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
     val onMakeMemory: () -> Unit = {},
-    val onChooseMessages: () -> Unit = {}
+    val onChooseMessages: () -> Unit = {},
+    val onMakeSummary: () -> Unit = {},
+    val onOpenChat: () -> Unit = {},
+    val onDismissSummaryRun: () -> Unit = {}
 )
 
 /**
@@ -86,6 +93,7 @@ fun MemoriesScreen(
     onOpenFullSillyTavern: () -> Unit,
     onOpenReview: (PendingReview) -> Unit,
     onChooseMessages: () -> Unit,
+    onMakeSummary: (characterId: String, chatFile: String) -> Unit,
     viewModel: MemoriesViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
@@ -99,10 +107,11 @@ fun MemoriesScreen(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             val message = when (event) {
-                MemoriesEvent.MemorySaved -> R.string.memories_saved
-                MemoriesEvent.MakeFailed -> R.string.memories_make_failed
+                MemoriesEvent.MemorySaved -> resources.getString(R.string.memories_saved)
+                MemoriesEvent.MakeFailed -> resources.getString(R.string.memories_make_failed)
+                is MemoriesEvent.SummarySaved -> resources.getString(R.string.memories_summary_saved, resources.getString(event.kind.nameRes()))
             }
-            snackbar.showSnackbar(resources.getString(message))
+            snackbar.showSnackbar(message)
         }
     }
     MemoriesContent(
@@ -115,7 +124,11 @@ fun MemoriesScreen(
             onChooseLorebook = { lorebookViewModel.open(viewModel.chatFile) },
             onOpenFullSillyTavern = onOpenFullSillyTavern,
             onMakeMemory = viewModel::makeMemory,
-            onChooseMessages = onChooseMessages
+            onChooseMessages = onChooseMessages,
+            onMakeSummary = { onMakeSummary(viewModel.characterId, viewModel.chatFile) },
+            // Memories lies over its chat.
+            onOpenChat = onBack,
+            onDismissSummaryRun = viewModel::dismissSummaryRun
         ),
         snackbar = snackbar
     )
@@ -155,7 +168,7 @@ fun MemoriesContent(
                 }
             )
         },
-        bottomBar = { (uiState as? MemoriesUiState.Ready)?.let { MakeMemoryBar(it.make, actions.onMakeMemory, actions.onChooseMessages) } },
+        bottomBar = { (uiState as? MemoriesUiState.Ready)?.let { MakeMemoryBar(it.make, canMakeSummary = it.book.canMakeSummary, actions = actions) } },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -168,7 +181,11 @@ fun MemoriesContent(
                     Text(stringResource(R.string.memories_load_failed), style = MaterialTheme.typography.bodyMedium)
                 }
                 is MemoriesUiState.NoBook -> NoBook(uiState, actions)
-                is MemoriesUiState.Ready -> MemoryList(uiState, actions)
+                // The banner stays above the list: as its first item it could appear out of sight.
+                is MemoriesUiState.Ready -> Column {
+                    uiState.summaryRun?.let { SummaryRunBanner(it, actions) }
+                    MemoryList(uiState, actions)
+                }
             }
         }
     }
@@ -227,6 +244,26 @@ private fun MemoryList(state: MemoriesUiState.Ready, actions: MemoriesActions) {
     }
 }
 
+/** A summary that failed, or that may or may not have been made, when Memory jobs can't show it. */
+@Composable
+private fun SummaryRunBanner(run: SummaryRun, actions: MemoriesActions) {
+    val kind = stringResource(run.kind.nameRes())
+    val message = if (run.state == SummaryRunState.Failed) R.string.memories_summary_failed else R.string.memories_summary_unknown
+    InlineBanner(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        actions = {}
+    ) {
+        // The buttons go under the text: beside it they would leave it no room.
+        Column {
+            Text(stringResource(message, kind), style = MaterialTheme.typography.bodyMedium)
+            FlowRow {
+                TextButton(onClick = actions.onOpenFullSillyTavern) { Text(stringResource(R.string.memory_jobs_open_full)) }
+                TextButton(onClick = actions.onDismissSummaryRun) { Text(stringResource(R.string.memories_summary_dismiss)) }
+            }
+        }
+    }
+}
+
 /** "Memories cover messages 0–29 · 3 new since", or "No memories yet". */
 @Composable
 private fun StatusLine(state: MemoriesUiState.Ready) {
@@ -267,22 +304,30 @@ private fun KindChips(state: MemoriesUiState.Ready, onSelect: (MemoryKind) -> Un
 }
 
 /**
- * One filled Make a memory button and the line under it (what it covers, or why it is off), and
- * Choose messages, which goes back to the chat to pick the messages there.
+ * One filled Make a memory button and the line under it (what it covers, or why it is off), Choose
+ * messages, which goes back to the chat to pick the messages there, and Make a summary where the app
+ * can start one. While a SillyTavern pop-up waits, Open chat goes to it.
  */
 @Composable
-private fun MakeMemoryBar(make: MakeMemoryState, onMakeMemory: () -> Unit, onChooseMessages: () -> Unit) {
+private fun MakeMemoryBar(make: MakeMemoryState, canMakeSummary: Boolean, actions: MemoriesActions) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Button(onClick = onMakeMemory, enabled = make.enabled, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = actions.onMakeMemory, enabled = make.enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.memories_make))
             }
-            OutlinedButton(onClick = onChooseMessages, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.choose_messages_button))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = actions.onChooseMessages, contentPadding = TightButtonPadding, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.choose_messages_button), textAlign = TextAlign.Center)
+                }
+                if (canMakeSummary) {
+                    OutlinedButton(onClick = actions.onMakeSummary, contentPadding = TightButtonPadding, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.memories_make_summary), textAlign = TextAlign.Center)
+                    }
+                }
             }
             Text(
                 text = makeLine(make),
@@ -290,12 +335,20 @@ private fun MakeMemoryBar(make: MakeMemoryState, onMakeMemory: () -> Unit, onCho
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            if (make.block == MakeMemoryBlock.PopupWaiting) {
+                TextButton(onClick = actions.onOpenChat) { Text(stringResource(R.string.memory_jobs_open_chat)) }
+            }
         }
     }
 }
 
+/** Lets two buttons share a narrow screen's width with their labels on one line. */
+private val TightButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+
 @Composable
 private fun makeLine(make: MakeMemoryState): String = when (make.block) {
+    MakeMemoryBlock.PopupWaiting -> stringResource(R.string.memories_make_popup_waiting)
+    MakeMemoryBlock.OtherRunning -> stringResource(R.string.memories_make_working)
     MakeMemoryBlock.ReplyRunning -> stringResource(R.string.memories_make_reply_running)
     MakeMemoryBlock.MemoryRunning -> stringResource(R.string.memories_make_memory_running)
     MakeMemoryBlock.NothingNew -> stringResource(R.string.memories_make_nothing_new)
@@ -318,7 +371,7 @@ private fun MemoriesContentPreview() {
         MemoryEntry(4, MemoryKind.Memory, MemoryTitle("[004] - ", "The lighthouse keeper's warning", "", 4), "Mara reached the lighthouse at dusk.", listOf("lighthouse"), true, 120, 160),
         MemoryEntry(9, MemoryKind.Summary, MemoryTitle("[ARC 001] - ", "Harbor City", "", 1), "Mara came looking for her brother.", emptyList(), true, tier = 1)
     )
-    val book = MemoryBook("Harbor Story", manual = false, boundary = 160, messageCount = 199, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries)
+    val book = MemoryBook("Harbor Story", manual = false, boundary = 160, messageCount = 199, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries, canMakeSummary = true)
     TravelingTavernTheme {
         MemoriesContent(
             uiState = MemoriesUiState.Ready(book, listOf(MemoryKind.Memory, MemoryKind.Summary), MemoryKind.Memory, entries.take(1), MemoryCoverage(1, 160, 38)),

@@ -477,8 +477,47 @@ sealed interface BridgeMessage {
         val previews: Boolean = false,
         val overlapAllowed: Boolean = false,
         val profile: String? = null,
+        val summaries: Boolean = false,
         val entries: List<MemoryEntryDto> = emptyList()
     ) : BridgeMessage
+
+    /** Whether a SillyTavern pop-up the app doesn't show itself is open in the page. */
+    @Serializable
+    data class PopupWaiting(val waiting: Boolean = false) : BridgeMessage
+
+    /**
+     * The answer to `requestSummarySources`, tagged [requestId]: the open chat's [book] (null: none),
+     * the entries a summary can be made from in Memory Books' order, whether the book also holds
+     * memories of [otherChats], Memory Books' [minimums] (Arc first), its [review] setting and
+     * whether it is [busy]. [checked]: a Memory Books version the app can start a summary in.
+     * [error] is `notOpen` or `failed`.
+     */
+    @Serializable
+    data class SummarySources(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val checked: Boolean = false,
+        val book: String? = null,
+        val manual: Boolean = false,
+        val sources: List<SummaryOptionDto> = emptyList(),
+        val otherChats: Boolean = false,
+        val minimums: List<Int> = emptyList(),
+        val review: Boolean = false,
+        val busy: Boolean = false
+    ) : BridgeMessage
+
+    /**
+     * The answer to `makeSummary`, tagged [requestId]. [ok]: Memory Books' Run was pressed ([jobs]: the
+     * rest shows in its Jobs drawer). Otherwise nothing was started: [error] is `notOpen`,
+     * `unchecked`, `waiting`, `busy`, `changed` or `failed`.
+     */
+    @Serializable
+    data class SummaryStarted(val requestId: String, val ok: Boolean, val error: String? = null, val jobs: Boolean = false) : BridgeMessage
+
+    /** Memory Books showed an error after `makeSummary` [requestId] pressed Run; only when it has no Jobs drawer. */
+    @Serializable
+    data class SummaryFailed(val requestId: String) : BridgeMessage
 
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
@@ -507,7 +546,8 @@ data class MemoryChatDto(val characterId: String, val chatFile: String, val name
 /**
  * One Memory Books job. [state]: `making`, `waiting`, `review` or `failed` (anything else is
  * ignored). [kind]: `memory`, or `other` (a summary or side prompt, named by [title]). Messages
- * [start]–[end] when the drawer shows them; [elapsed] seconds since it started.
+ * [start]–[end] when the drawer shows them; [elapsed] seconds since it started. [changed]: a summary
+ * Memory Books won't save, because its memories changed meanwhile.
  */
 @Serializable
 data class MemoryJobDto(
@@ -518,7 +558,23 @@ data class MemoryJobDto(
     val start: Int? = null,
     val end: Int? = null,
     val elapsed: Long? = null,
-    val error: String? = null
+    val error: String? = null,
+    val changed: Boolean = false
+)
+
+/**
+ * One entry a summary can be made from: [level] 0 a memory, 1 an Arc … 6 an Epic. [start] / [end] and
+ * [chatId] only on memories; [madeFrom], how many entries it was made from, only on summaries.
+ */
+@Serializable
+data class SummaryOptionDto(
+    val uid: Int,
+    val title: String = "",
+    val level: Int = 0,
+    val start: Int? = null,
+    val end: Int? = null,
+    val chatId: String? = null,
+    val madeFrom: Int? = null
 )
 
 /**

@@ -57,7 +57,7 @@
 // app's copy back, all on the file read fresh, as for the summary prompts. Memory Assistance is
 // never written.
 //
-// Busy check: `busy()` (Memory Books making a memory) and `onChange(fn)` (its next jobs change or
+// Busy check: `busy()` (Memory Books making a memory, or a summary being started) and `onChange(fn)` (its next jobs change or
 // lorebook save) let bridge.js hold a page reload until the memory is done.
 //
 // Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
@@ -813,7 +813,8 @@
          * The Memory Book of character [characterId]'s chat [chatFile], which must be the open chat
          * (`notOpen` otherwise): its name (null when none), the mode, the boundary, the chat's length,
          * whether Memory Books is making a memory, its previews and overlap settings, the name
-         * of the profile the chat's memories use and the book's Memory Books entries.
+         * of the profile the chat's memories use, whether the app can start a summary in this version,
+         * and the book's Memory Books entries.
          */
         function requestMemoryBook(requestId, characterId, chatFile) {
             answerBook(requestId, 'requestMemoryBook', async function () {
@@ -838,6 +839,7 @@
                     previews: settings[MB.previews] === true,
                     overlapAllowed: settings[MB.allowOverlap] === true,
                     profile: profile && typeof profile.name === 'string' ? profile.name : null,
+                    summaries: await checkedVersion(U.versions),
                     entries: data ? memoryEntries(data) : [],
                 };
             });
@@ -1093,9 +1095,11 @@
         // ---- Making a summary
 
         const U = MB.summary;
-        /** How long each step may take: Memory Books' main pop-up, its dialog, a pop-up closing. */
+        /**
+         * How long Memory Books' main pop-up may take to open, and a pop-up to close. Its dialog may load
+         * files first, so it gets until the request's deadline.
+         */
         const MAIN_LIMIT = 5000;
-        const DIALOG_LIMIT = 8000;
         const CLOSE_LIMIT = 2000;
         /** How long an error toast is still taken for the summary started last. */
         const FAILURE_LIMIT = 5 * 60 * 1000;
@@ -1236,6 +1240,7 @@
                 if (!error && !jobs) watchFailure(requestId);
                 await closeOpened(opened);
                 starting = false;
+                wakeBusyWaiters();
                 kit.post('summaryStarted', error ? { requestId: requestId, ok: false, error: error } : { requestId: requestId, ok: true, jobs: jobs });
                 reportWaiting();
             }).catch(function (e) {
@@ -1265,7 +1270,7 @@
             const consolidate = consolidateButton(main);
             if (!consolidate) return 'failed';
             consolidate.click();
-            const dialog = await nextDialog(opened, U.list, DIALOG_LIMIT);
+            const dialog = await nextDialog(opened, U.list, Math.max(0, request.deadline - Date.now()));
             if (typeof dialog === 'string') return dialog;
             if (!(await closeOpenedDialog(main)) || !isLive(dialog)) return 'failed';
             fillSummary(dialog, request);
@@ -1370,16 +1375,18 @@
         /**
          * After a summary started without the Jobs drawer: posts `summaryFailed` at the first error
          * toast of Memory Books that appears from now on. By its title only: its text is translated.
+         * Toasts already there don't count: SillyTavern moves them all whenever a pop-up opens or closes.
          */
         function watchFailure(requestId) {
             if (stopFailureWatch) stopFailureWatch();
             const T = S.toasts;
+            const old = new WeakSet(document.querySelectorAll(T.error));
             const watcher = new MutationObserver(function (changes) {
                 const failed = changes.some(function (change) {
                     return Array.from(change.addedNodes).some(function (node) {
                         if (typeof node.matches !== 'function') return false;
                         const toasts = Array.from(node.querySelectorAll(T.error)).concat(node.matches(T.error) ? [node] : []);
-                        return toasts.some(function (toast) { return textOf(toast.querySelector(T.title)) === U.toastTitle; });
+                        return toasts.some(function (toast) { return !old.has(toast) && textOf(toast.querySelector(T.title)) === U.toastTitle; });
                     });
                 });
                 if (!failed) return;
@@ -2382,7 +2389,7 @@
                 requestMemories: requestMemories,
             },
             onReady: onReady,
-            busy: memoryBusy,
+            busy: async function () { return starting || await memoryBusy(); },
             /** Calls [fn] once, at Memory Books' next jobs change or lorebook save. */
             onChange: function (fn) { busyWaiters.push(fn); },
         };

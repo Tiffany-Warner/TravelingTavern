@@ -15,6 +15,12 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -48,7 +54,10 @@ class MemoriesContentTest {
                     onOpenMemory = { book, uid -> calls += "open $book $uid" },
                     onChooseLorebook = { calls += "choose" },
                     onOpenFullSillyTavern = { calls += "full" },
-                    onMakeMemory = { calls += "make" }
+                    onMakeMemory = { calls += "make" },
+                    onMakeSummary = { calls += "summary" },
+                    onOpenChat = { calls += "chat" },
+                    onDismissSummaryRun = { calls += "dismiss" }
                 )
             )
         }
@@ -132,5 +141,57 @@ class MemoriesContentTest {
     fun makeAMemoryWithNothingNewOrDuringAReply() {
         show(ready(MakeMemoryState(block = MakeMemoryBlock.NothingNew, from = 161, profile = null)))
         composeRule.onNodeWithText(context.getString(R.string.memories_make_nothing_new)).assertIsDisplayed()
+    }
+
+    @Test
+    fun makeASummaryOpens_andIsMissingWhereItCantStart() {
+        var canMake by mutableStateOf(true)
+        composeRule.setContent {
+            TravelingTavernTheme {
+                MemoriesContent(
+                    uiState = MemoriesUiState.Ready(book().copy(canMakeSummary = canMake), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), null),
+                    actions = MemoriesActions(onMakeSummary = { calls += "summary" })
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.memories_make_summary)).performClick()
+        assertEquals(listOf("summary"), calls)
+
+        canMake = false
+        composeRule.onAllNodesWithText(context.getString(R.string.memories_make_summary)).assertCountEquals(0)
+        composeRule.onNodeWithText(context.getString(R.string.choose_messages_button)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aWaitingPopUpOffersOpenChat() {
+        show(
+            MemoriesUiState.Ready(
+                book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), null,
+                make = MakeMemoryState(MakeMemoryBlock.PopupWaiting, from = 0, profile = null)
+            )
+        )
+        composeRule.onNodeWithText(context.getString(R.string.memories_make_popup_waiting)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memories_make)).assertIsNotEnabled()
+        composeRule.onNodeWithText(context.getString(R.string.memory_jobs_open_chat)).performClick()
+        assertEquals(listOf("chat"), calls)
+    }
+
+    @Test
+    fun aSummaryThatCantBeTold_offersFullSillyTavern_andDismiss() {
+        var run by mutableStateOf<SummaryRun?>(null)
+        composeRule.setContent {
+            TravelingTavernTheme {
+                MemoriesContent(
+                    uiState = MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), null, summaryRun = run),
+                    actions = MemoriesActions(onOpenFullSillyTavern = { calls += "full" }, onDismissSummaryRun = { calls += "dismiss" })
+                )
+            }
+        }
+        composeRule.onNodeWithText("The keeper's warning").assertIsDisplayed()
+        run = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, SummaryRunState.Unknown)
+        composeRule.onNodeWithText(context.getString(R.string.memories_summary_unknown, "Arc")).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memory_jobs_open_full)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.memories_summary_dismiss)).performClick()
+        assertEquals(listOf("full", "dismiss"), calls)
     }
 }

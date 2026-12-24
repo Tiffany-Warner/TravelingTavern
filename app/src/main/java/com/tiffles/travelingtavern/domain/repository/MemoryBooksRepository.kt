@@ -22,10 +22,13 @@ enum class MemoryBooksFailure {
     /** That chat isn't the one the page has open, so its Memory Book can't be read. */
     NotOpen,
 
+    /** SillyTavern has a pop-up open, or Memory Books is making something: nothing was started. */
+    Busy,
+
     /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
     Unreadable,
 
-    /** The prompt was saved elsewhere since the editor opened it, or a review's fields were changed in Memory Books' own pop-up since the app read them: nothing was written. */
+    /** The prompt was saved elsewhere since the editor opened it, what a summary was to be made from changed, or a review's fields were changed in Memory Books' own pop-up since the app read them: nothing was written. */
     Changed,
 
     /**
@@ -127,6 +130,12 @@ interface MemoryBooksRepository {
      * most a short wait; screens that say "Memory Books is off" use it so a reload never shows that.
      */
     val availability: StateFlow<MemoryBooksAvailability>
+
+    /**
+     * True while a SillyTavern pop-up the app doesn't show itself waits for an answer in the page (the
+     * previews the app reviews natively aren't among them); false after a reload and while parked.
+     */
+    val popupWaiting: StateFlow<Boolean>
 
     /** Emits a lorebook's name after it was saved, by Memory Books, the app or full SillyTavern. */
     val bookChanged: Flow<String>

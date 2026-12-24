@@ -41,7 +41,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, Review memory, Review summaries, Memories and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, Review memory, Review summaries, Memories, Make a summary and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -59,6 +59,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Sheets over dialogs** for choices (e.g. a chat's Hide / Delete)
     - Exception: deleting a whole chat (Delete in Chats, Restart chat) confirms in an alert dialog (`ConfirmDeleteChatDialog`: red delete icon, a bold red first line "This also deletes the chat on your SillyTavern.", red button) so it can't be mistaken for the Start new chat sheet (1.6c, user decision 2026-11-19). Deleting a persona uses the same dialog (`ConfirmDeleteDialog`, 1.9, user decision 2026-11-20), and so does Delete character (1.10c, user rule 2026-12-01: every delete asks first)
 - **Pictures:** a screen with a picture (a lorebook's cover, a persona's picture) shows it, and a tap on it (or its one "Change picture" button) opens the shared Picture sheet (`PictureSheet`): Choose from photos, Browse files, Use a character's picture (lorebooks only), and Remove picture in red only when one is set, always after its confirmation dialog (never for personas or characters, which always have a picture; Create a character instead shows Use default picture once one is picked, with no dialog, since nothing is saved). No separate buttons per source, and no second way in from a menu. A picked photo then goes through the crop screen with the picture's own frame: 4:3 for lorebook covers, 2:3 for characters; Cancel keeps the current picture. The lorebook detail screen shows its cover small (120dp wide, 4:3) at the top, the book tile when none; without a button under it, TalkBack reads it as a "Change picture" button (1.6d, user decisions 2026-12-01)
+- **Info icons:** a circled i right after a label (`InfoIcon`, `TextWithInfo`, or `SwitchRow`'s `info`), centered on its line, opens a small sheet (`InfoSheet`: title, a few plain sentences, an optional quiet last line). Its 48dp touch area doesn't push the lines around it apart; each has its own TalkBack label. For something a new user can't know, not for every setting (1.3.0)
 - **Overflow menus:** a ⋮ (or a persona card's horizontal ⋯) opens a dropdown anchored under it, not a sheet
 - **Motion:** Material defaults only; no custom animations until a later polish pass
 
@@ -80,6 +81,7 @@ Where each core feature lives in the app:
 | A chat's memories | Chat → ⋮ → Memories: the chat's Memory Book, with Make a memory and Choose messages at the bottom (1.2.0) |
 | Edit or delete a memory | Memories → a memory → the memory editor (its number is a fixed label); ⋮ → Delete, after the red dialog (1.2.0) |
 | Choose messages for a memory | Chat → ⋮ → Make a memory from messages, or Memories → Choose messages: tap the first and last message in the chat, then Make memory (1.2.0) |
+| Make a summary | Memories → Make a summary (1.3.0): pick the kind (Arc, Chapter …) and the memories or summaries it is made from, whether to review it first and whether to turn off the originals; one button starts it |
 | Chat display | Chat → ⋮ → Chat display: a sheet of switches saved in SillyTavern (Memory Books' line, jump button and Clip button) (1.2.0) |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |

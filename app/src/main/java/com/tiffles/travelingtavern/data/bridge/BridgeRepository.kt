@@ -38,6 +38,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _memoryPreview = MutableStateFlow<BridgeMessage.Preview?>(null)
     private val _memoryJobs = MutableStateFlow<BridgeMessage.MemoryJobs?>(null)
+    private val _popupWaiting = MutableStateFlow(false)
     private val _memoryBooksOn = MutableStateFlow(false)
     private val _memoryBooksReported = MutableStateFlow(false)
 
@@ -83,6 +84,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** Memory Books' jobs for the page's open chat, as last reported (null for none yet); null again on every reload. */
     val memoryJobs: StateFlow<BridgeMessage.MemoryJobs?> = _memoryJobs.asStateFlow()
 
+    /** True while a SillyTavern pop-up the app doesn't show itself waits in the page; false again on every reload. */
+    val popupWaiting: StateFlow<Boolean> = _popupWaiting.asStateFlow()
+
     /** True while Memory Books is installed and on, as the page last said; false again on every reload. */
     val memoryBooksOn: StateFlow<Boolean> = _memoryBooksOn.asStateFlow()
 
@@ -108,6 +112,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _openChat.value = null
         _memoryPreview.value = null
         _memoryJobs.value = null
+        _popupWaiting.value = false
         _memoryBooksOn.value = false
         _memoryBooksReported.value = false
         lease.onPageStarted()
@@ -149,6 +154,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Preview -> _memoryPreview.value = message
             is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
             is BridgeMessage.MemoryJobs -> _memoryJobs.value = message
+            is BridgeMessage.PopupWaiting -> _popupWaiting.value = message.waiting
             is BridgeMessage.MemoryBooksState -> {
                 _memoryBooksOn.value = message.on
                 _memoryBooksReported.value = true
@@ -169,6 +175,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult,
             is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook, is BridgeMessage.MessagePicked, is BridgeMessage.ChatDisplay,
             is BridgeMessage.MemoryBooksSettings, is BridgeMessage.MemoryPrompts, is BridgeMessage.SidePrompts,
+            is BridgeMessage.SummarySources, is BridgeMessage.SummaryStarted, is BridgeMessage.SummaryFailed,
             is BridgeMessage.Reloadable, is BridgeMessage.ReloadWaiting -> Unit
         }
         _messages.tryEmit(message)
@@ -214,6 +221,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.MemoryPrompts -> if (ok) "memoryPrompts ok (${prompts.size})" else "memoryPrompts ${error.orEmpty()}"
         is BridgeMessage.SidePrompts -> if (ok) "sidePrompts ok (${prompts.size})" else "sidePrompts ${error.orEmpty()}"
         is BridgeMessage.ReloadWaiting -> "reloadWaiting $reason"
+        is BridgeMessage.PopupWaiting -> "popupWaiting $waiting"
+        is BridgeMessage.SummarySources -> if (ok) "summarySources ok (${sources.size})" else "summarySources ${error.orEmpty()}"
+        is BridgeMessage.SummaryStarted -> if (ok) "summaryStarted ok jobs=$jobs" else "summaryStarted ${error.orEmpty()}"
         is BridgeMessage.MemoryBook -> if (ok) "memoryBook ok (${entries.size})" else "memoryBook ${error.orEmpty()}"
         else -> this::class.simpleName.orEmpty()
     }

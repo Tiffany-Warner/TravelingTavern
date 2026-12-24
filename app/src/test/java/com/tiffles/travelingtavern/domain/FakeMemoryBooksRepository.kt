@@ -115,6 +115,7 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         pickingStopped++
     }
 
+    override val popupWaiting = MutableStateFlow(false)
     override val available = MutableStateFlow(true)
     override val availability = MutableStateFlow(MemoryBooksAvailability.On)
     override val bookChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)

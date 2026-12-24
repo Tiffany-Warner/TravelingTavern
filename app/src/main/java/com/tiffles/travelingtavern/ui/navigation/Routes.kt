@@ -111,6 +111,15 @@ object Routes {
             fun create(characterId: String, chatFile: String): String = "memories/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
         }
 
+        /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        object MakeSummary {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "memories/summary/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+
+            fun create(characterId: String, chatFile: String): String = "memories/summary/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
         /** One Memory Books entry [ARG_UID] in lorebook [ARG_BOOK], from Memories. */
         object MemoryEditor {
             const val ARG_BOOK = "book"

@@ -22,7 +22,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * A full-width row with a label (and an optional [supporting] line under it) and a switch, at least
  * 56 dp tall. The whole row toggles (one tap target that TalkBack reads with its label), so the
- * switch itself takes no clicks.
+ * switch itself takes no clicks. [info], right after the label: an [InfoIcon], its own tap target.
  */
 @Composable
 fun SwitchRow(
@@ -31,7 +31,8 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    supporting: String? = null
+    supporting: String? = null,
+    info: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier = modifier
@@ -42,7 +43,14 @@ fun SwitchRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (info == null) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                    info()
+                }
+            }
             supporting?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

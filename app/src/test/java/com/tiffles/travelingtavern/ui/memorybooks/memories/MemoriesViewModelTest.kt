@@ -2,6 +2,10 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakeSummariesRepository
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.memoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
@@ -23,6 +27,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +42,7 @@ class MemoriesViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val repository = FakeMemoryBooksRepository()
+    private val summaries = FakeSummariesRepository()
     private val generating = MutableStateFlow(false)
     private val chat: ChatSessionRepository = mockk { every { generating } returns this@MemoriesViewModelTest.generating }
 
@@ -48,6 +55,7 @@ class MemoriesViewModelTest {
     private fun viewModel() = MemoriesViewModel(
         SavedStateHandle(mapOf(Routes.FullScreen.Memories.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.Memories.ARG_CHAT_FILE to "Mara - 1")),
         repository,
+        summaries,
         chat
     )
 
@@ -218,5 +226,52 @@ class MemoriesViewModelTest {
 
         repository.jobs.value = repository.jobs.value + memoryJob(id = "new", chat = MemoryChat("Mara.png", "Mara - 1", "Mara"))
         assertFalse(vm.make().working)
+    }
+
+    @Test
+    fun `a waiting pop-up is the reason, not a memory being made`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1))).copy(processing = true)
+        val vm = viewModel()
+        fun block() = (vm.uiState.value as MemoriesUiState.Ready).make.block
+        assertEquals(MakeMemoryBlock.MemoryRunning, block())
+
+        val reads = repository.bookReads
+        repository.popupWaiting.value = true
+        assertEquals(MakeMemoryBlock.PopupWaiting, block())
+        repository.popupWaiting.value = false
+        assertEquals("read again once it is answered", reads + 2, repository.bookReads)
+    }
+
+    @Test
+    fun `a summary being made isn't called a memory`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        fun block() = (vm.uiState.value as MemoriesUiState.Ready).make.block
+        summaries.run.value = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, SummaryRunState.Running)
+        assertEquals(MakeMemoryBlock.OtherRunning, block())
+        summaries.run.value = null
+        repository.jobs.value = listOf(memoryJob(kind = MemoryJobKind.Other, title = "Arc"))
+        assertEquals(MakeMemoryBlock.OtherRunning, block())
+        repository.jobs.value = listOf(memoryJob())
+        assertEquals(MakeMemoryBlock.MemoryRunning, block())
+    }
+
+    @Test
+    fun `a summary's end shows only in its own chat, and a saved one once`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        fun shown() = (vm.uiState.value as MemoriesUiState.Ready).summaryRun
+        summaries.run.value = SummaryRun("Pip.png", "Pip - 1", SummaryKind.Arc, SummaryRunState.Failed)
+        assertNull(shown())
+
+        val failed = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, SummaryRunState.Failed)
+        summaries.run.value = failed
+        assertEquals(failed, shown())
+        vm.dismissSummaryRun()
+        assertNull(shown())
+
+        summaries.run.value = failed.copy(kind = SummaryKind.Chapter, state = SummaryRunState.Saved)
+        assertEquals(MemoriesEvent.SummarySaved(SummaryKind.Chapter), vm.events.first())
+        assertNull(summaries.run.value)
     }
 }

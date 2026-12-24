@@ -602,6 +602,25 @@ class BridgeClient @Inject constructor(
     suspend fun requestMemoryBook(requestId: String, characterId: String, chatFile: String) =
         run(BridgeScript.call("requestMemoryBook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)), CommandOrigin.App)
 
+    /**
+     * Reads what summaries of character [characterId]'s chat [chatFile] can be made from (it must be the
+     * page's open chat). Answered by `summarySources` tagged [requestId]. App origin: a read.
+     */
+    suspend fun requestSummarySources(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestSummarySources", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)), CommandOrigin.App)
+
+    /**
+     * Starts one summary in Memory Books as [request] says (see `makeSummary` in memory-books.js). It
+     * uses the model Memory Books is set up with, so only from a user tap. Answered by `summaryStarted`
+     * tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun makeSummary(requestId: String, request: JsonObject) =
+        run(BridgeScript.call("makeSummary", JsonPrimitive(requestId), request))
+
+    /** Saves the [minimum] of entries Memory Books wants for a summary of kind [tier]. Answered by `memoryBooksSettings`. User origin. */
+    suspend fun setSummaryMinimum(requestId: String, tier: Int, minimum: Int) =
+        run(BridgeScript.call("setSummaryMinimum", JsonPrimitive(requestId), JsonPrimitive(tier), JsonPrimitive(minimum)))
+
     /** Reads lorebook [book]'s Memory Books entries. Answered by `memoryBook` tagged [requestId]. App origin: a read. */
     suspend fun requestMemories(requestId: String, book: String) =
         run(BridgeScript.call("requestMemories", JsonPrimitive(requestId), JsonPrimitive(book)), CommandOrigin.App)

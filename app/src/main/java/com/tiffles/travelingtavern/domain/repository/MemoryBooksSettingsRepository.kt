@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -50,6 +51,9 @@ interface MemoryBooksSettingsRepository {
 
     /** Saves one phone setting. */
     suspend fun set(change: MemoryBooksSettingChange): Result<MemoryBooksSetup>
+
+    /** Saves how many available entries Memory Books wants before it makes, or suggests, a summary of [kind] (at least 1). */
+    suspend fun setSummaryMinimum(kind: SummaryKind, minimum: Int): Result<MemoryBooksSetup>
 
     /** Saves [fields] into [profile], keeping every field the app doesn't show; [makeDefault] also makes it the default. */
     suspend fun saveProfile(profile: ProfileRef, fields: ProfileFields, makeDefault: Boolean): Result<MemoryBooksSetup>

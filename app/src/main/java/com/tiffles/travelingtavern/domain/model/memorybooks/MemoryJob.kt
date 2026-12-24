@@ -6,7 +6,8 @@ import kotlin.time.TimeMark
  * One of Memory Books' jobs for the page's open chat [chat]: making a memory, a summary or a side
  * prompt ([kind], named by [title] when it isn't a memory). Messages [firstMessage]–[lastMessage]
  * when Memory Books shows them; [started] when it started (null when unknown); [error]: why a
- * failed job failed, in Memory Books' words.
+ * failed job failed, in Memory Books' words. [sourcesChanged]: a summary Memory Books won't save,
+ * because its memories changed after it started; trying it again can't help, only a new one.
  */
 data class MemoryJob(
     val id: String,
@@ -17,7 +18,8 @@ data class MemoryJob(
     val lastMessage: Int?,
     val started: TimeMark?,
     val error: String?,
-    val chat: MemoryChat
+    val chat: MemoryChat,
+    val sourcesChanged: Boolean = false
 )
 
 /**

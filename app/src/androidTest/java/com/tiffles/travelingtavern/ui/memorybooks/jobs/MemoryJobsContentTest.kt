@@ -146,4 +146,15 @@ class MemoryJobsContentTest {
         composeRule.onNodeWithContentDescription(context.getString(R.string.memory_job_notice_close)).performClick()
         assertEquals(listOf("close"), calls)
     }
+
+    @Test
+    fun aSummaryWhoseMemoriesChangedSaysToStartAgain_withoutRetryOrReview() {
+        val changed = job("c", MemoryJobState.Failed, MemoryJobKind.Other, "Arc", error = "Needs review").copy(sourcesChanged = true)
+        showSheet(MemoryJobsUiState(rows = listOf(MemoryJobRow.Job(changed))))
+
+        composeRule.onNodeWithText(context.getString(R.string.memory_jobs_changed)).assertIsDisplayed()
+        composeRule.onAllNodesWithText("Needs review").assertCountEquals(0)
+        composeRule.onAllNodesWithText(context.getString(R.string.memory_jobs_retry)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(context.getString(R.string.memory_jobs_open_chat)).assertCountEquals(0)
+    }
 }

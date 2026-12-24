@@ -87,7 +87,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create a character; long press to edit or delete one |
 | ✅ | **Personas** | Tap the "Chatting as" chip to switch persona for that chat, or create, edit and delete personas |
 | ✅ | **Lorebooks** | Search, filter, create and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
-| ✅ | **Memory Books** | Make, review and edit memories, and set up how they're made. Needs the [Memory Books extension](#recommended) |
+| ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
@@ -170,7 +170,7 @@ Not required by the app, but it makes SillyTavern a whole lot better.
 
 | Extension | What it does | Why it helps on the phone |
 |---|---|---|
-| [Memory Books](https://github.com/aikohanasaki/SillyTavern-MemoryBooks) | Turns stretches of a chat into lorebook entries, so characters remember past events | Long chats keep their history without a huge context. The app has its own screens for it: review and edit memories and summaries before they're saved, pick the messages for a memory yourself, browse a chat's memories, and edit prompts, side prompts and profiles. Works with Memory Books 9.4, 9.5 and 9.6 (side prompts need 9.6). Its job queue, and the app's Memory jobs icon and sheet, also need [Chat Top Bar](https://github.com/SillyTavern/Extension-TopInfoBar) |
+| [Memory Books](https://github.com/aikohanasaki/SillyTavern-MemoryBooks) | Turns stretches of a chat into lorebook entries, so characters remember past events | Long chats keep their history without a huge context. The app has its own screens for it: review and edit memories and summaries before they're saved, pick the messages for a memory yourself, browse a chat's memories, make a summary (an Arc, a Chapter and higher) from them, and edit prompts, side prompts and profiles. Works with Memory Books 9.4, 9.5 and 9.6 (side prompts need 9.6). Its job queue, and the app's Memory jobs icon and sheet, also need [Chat Top Bar](https://github.com/SillyTavern/Extension-TopInfoBar) |
 
 > [!IMPORTANT]
 > The app can only install its own extension. Install others in full SillyTavern: on your computer, or in the app with **Settings → Open full SillyTavern**. Open the Extensions panel, tap **Install extension** and paste the link.

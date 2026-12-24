@@ -117,13 +117,17 @@ private fun JobRow(job: MemoryJob, retrying: Boolean, actions: MemoryJobsSheetAc
         stateColor = if (job.state == MemoryJobState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         name = chatName(job.chat),
         detail = jobDetail(job, elapsed),
-        error = job.error
+        // Memory Books' own words for it name a review; there is none to open.
+        error = if (job.sourcesChanged) stringResource(R.string.memory_jobs_changed) else job.error
     ) {
         when (job.state) {
             MemoryJobState.Making -> OutlinedButton(onClick = { actions.onCancel(job.id) }) { Text(stringResource(R.string.memory_jobs_cancel)) }
             MemoryJobState.Waiting -> Unit
             MemoryJobState.Failed -> {
-                OutlinedButton(onClick = { actions.onRetry(job.id) }, enabled = !retrying) { Text(stringResource(R.string.memory_jobs_retry)) }
+                // Trying again can't help once the memories changed: only a new summary can.
+                if (!job.sourcesChanged) {
+                    OutlinedButton(onClick = { actions.onRetry(job.id) }, enabled = !retrying) { Text(stringResource(R.string.memory_jobs_retry)) }
+                }
                 FailedJobMenu(onOpenFullSillyTavern = actions.onOpenFullSillyTavern)
             }
         }
@@ -162,7 +166,7 @@ private fun RowLayout(
             Text(text = state, style = MaterialTheme.typography.labelMedium, color = stateColor)
             Text(text = name, style = MaterialTheme.typography.titleMedium)
             Text(text = detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            error?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, maxLines = 3) }
+            error?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, maxLines = 4) }
         }
         buttons()
     }

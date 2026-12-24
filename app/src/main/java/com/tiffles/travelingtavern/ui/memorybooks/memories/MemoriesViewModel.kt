@@ -6,10 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -37,11 +42,17 @@ data class MemoryCoverage(val first: Int, val last: Int, val newSince: Int)
 
 /** Why Make a memory is off right now. */
 enum class MakeMemoryBlock {
+    /** A SillyTavern pop-up waits for an answer in the chat. */
+    PopupWaiting,
+
     /** A reply is being written. */
     ReplyRunning,
 
     /** Memory Books is already making one for this chat. */
     MemoryRunning,
+
+    /** Memory Books is making something else for this chat, such as a summary. */
+    OtherRunning,
 
     /** Nothing after the last memory. */
     NothingNew
@@ -68,6 +79,7 @@ sealed interface MemoriesUiState {
      * The chat's Memory Book. [kinds]: the kinds present, for the filter chips (shown only when
      * more than one); [selected] the chip on; [cards] that kind's entries, newest first.
      * [coverage]: null when there are no memories yet. [make]: the Make a memory button.
+     * [summaryRun]: a summary that failed, or may have, with no Memory jobs to show it in.
      */
     data class Ready(
         val book: MemoryBook,
@@ -75,19 +87,23 @@ sealed interface MemoriesUiState {
         val selected: MemoryKind?,
         val cards: List<MemoryEntry>,
         val coverage: MemoryCoverage?,
-        val make: MakeMemoryState = MakeMemoryState(block = null, from = 0, profile = null)
+        val make: MakeMemoryState = MakeMemoryState(block = null, from = 0, profile = null),
+        val summaryRun: SummaryRun? = null
     ) : MemoriesUiState {
         val bookName: String get() = book.name.orEmpty()
     }
 }
 
 /** One-shot notices on the Memories screen, each following the user's own tap. */
-enum class MemoriesEvent {
+sealed interface MemoriesEvent {
     /** The memory from Make a memory is in the book (previews off). */
-    MemorySaved,
+    data object MemorySaved : MemoriesEvent
 
     /** Memory Books didn't take the Make a memory tap. */
-    MakeFailed
+    data object MakeFailed : MemoriesEvent
+
+    /** The summary from Make a summary is in the book. */
+    data class SummarySaved(val kind: SummaryKind) : MemoriesEvent
 }
 
 /**
@@ -100,6 +116,7 @@ enum class MemoriesEvent {
 class MemoriesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val memoryBooks: MemoryBooksRepository,
+    private val summaries: SummariesRepository,
     chat: ChatSessionRepository
 ) : ViewModel() {
 
@@ -111,13 +128,19 @@ class MemoriesViewModel @Inject constructor(
     private val selectedKind = MutableStateFlow<MemoryKind?>(null)
     private val making = MutableStateFlow(false)
 
+    /** What Memory Books and SillyTavern are doing now. */
+    private val activity: Flow<Activity> =
+        combine(chat.generating, memoryBooks.jobs, memoryBooks.popupWaiting, summaries.run, making) { generating, jobs, waiting, run, working ->
+            Activity(generating, jobs.filter { it.chat.chatFile == chatFile }, waiting, run?.takeIf { it.chatFile == chatFile && it.characterId == characterId }, working)
+        }
+
     val uiState: StateFlow<MemoriesUiState> =
-        combine(loaded, selectedKind, chat.generating, memoryBooks.jobs, making) { result, kind, generating, jobs, working ->
+        combine(loaded, selectedKind, activity) { result, kind, now ->
             when (result) {
                 null -> MemoriesUiState.Loading
                 Loaded.Failed -> MemoriesUiState.Failed
                 is Loaded.Book -> if (result.book.name == null) MemoriesUiState.NoBook(result.book.manual)
-                else ready(result.book, kind, makeState(result.book, generating, jobs, working))
+                else ready(result.book, kind, makeState(result.book, now)).copy(summaryRun = now.run?.takeIf { it.state in SHOWN_RUNS })
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, MemoriesUiState.Loading)
 
@@ -138,7 +161,17 @@ class MemoriesViewModel @Inject constructor(
         }
         // A job that ends (saved, failed or canceled) moves the boundary or adds an entry.
         viewModelScope.launch {
-            memoryBooks.jobs.map { jobs -> jobs.map { it.id }.toSet() }.distinctUntilChanged().drop(1).collect { load(showLoading = false) }
+            memoryBooks.jobs.map { jobs -> jobs.map { it.id to it.state }.toSet() }.distinctUntilChanged().drop(1).collect { load(showLoading = false) }
+        }
+        // The answer to a pop-up can end what Memory Books was doing.
+        viewModelScope.launch { memoryBooks.popupWaiting.drop(1).collect { load(showLoading = false) } }
+        viewModelScope.launch {
+            summaries.run.collect { run ->
+                if (run?.state == SummaryRunState.Saved && run.chatFile == chatFile && run.characterId == characterId) {
+                    summaries.dismissRun()
+                    _events.send(MemoriesEvent.SummarySaved(run.kind))
+                }
+            }
         }
     }
 
@@ -150,6 +183,9 @@ class MemoriesViewModel @Inject constructor(
     fun selectKind(kind: MemoryKind) {
         selectedKind.value = kind
     }
+
+    /** The user read that their summary failed, or may have. */
+    fun dismissSummaryRun() = summaries.dismissRun()
 
     /** The user's tap on Make a memory: Memory Books makes one from the last memory to the newest message. */
     fun makeMemory() {
@@ -205,15 +241,20 @@ class MemoriesViewModel @Inject constructor(
 
     private fun isThisChat(entry: MemoryEntry): Boolean = entry.chatFile == null || entry.chatFile == chatFile
 
-    private fun makeState(book: MemoryBook, generating: Boolean, jobs: List<MemoryJob>, working: Boolean): MakeMemoryState {
-        val running = book.processing || jobs.any { it.state != MemoryJobState.Failed && it.chat.chatFile == chatFile }
+    private fun makeState(book: MemoryBook, now: Activity): MakeMemoryState {
+        val running = now.jobs.filter { it.state != MemoryJobState.Failed }
+        val otherRunning = now.run?.state == SummaryRunState.Running || running.any { it.kind != MemoryJobKind.Memory }
         val block = when {
-            generating -> MakeMemoryBlock.ReplyRunning
-            running -> MakeMemoryBlock.MemoryRunning
+            // Before the others: Memory Books counts as busy while it waits behind its own pop-up.
+            now.popupWaiting -> MakeMemoryBlock.PopupWaiting
+            now.generating -> MakeMemoryBlock.ReplyRunning
+            running.any { it.kind == MemoryJobKind.Memory } -> MakeMemoryBlock.MemoryRunning
+            otherRunning -> MakeMemoryBlock.OtherRunning
+            book.processing -> MakeMemoryBlock.MemoryRunning
             book.newMessages == 0 -> MakeMemoryBlock.NothingNew
             else -> null
         }
-        return MakeMemoryState(block = block, from = (book.boundary ?: -1) + 1, profile = book.profile, working = working)
+        return MakeMemoryState(block = block, from = (book.boundary ?: -1) + 1, profile = book.profile, working = now.working)
     }
 
     private fun ready(book: MemoryBook, kind: MemoryKind?, make: MakeMemoryState): MemoriesUiState.Ready {
@@ -233,7 +274,19 @@ class MemoriesViewModel @Inject constructor(
 
     private companion object {
         val JOB_SHOW_LIMIT = 10.seconds
+
+        /** The ends of a summary the screen has to tell; a saved one is a notice, a running one the Make line. */
+        val SHOWN_RUNS = setOf(SummaryRunState.Failed, SummaryRunState.Unknown)
     }
+
+    /** [jobs] and [run]: this chat's. [working]: a Make a memory tap is being handed over. */
+    private data class Activity(
+        val generating: Boolean,
+        val jobs: List<MemoryJob>,
+        val popupWaiting: Boolean,
+        val run: SummaryRun?,
+        val working: Boolean
+    )
 
     private sealed interface Loaded {
         data object Failed : Loaded

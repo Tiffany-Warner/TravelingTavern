@@ -58,6 +58,7 @@ import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
@@ -390,8 +391,18 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onChooseMessages = {
                 navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
                 navController.popIfTop(entry)
-            }
+            },
+            onMakeSummary = { characterId, chatFile -> navController.navigate(Routes.FullScreen.MakeSummary.create(characterId, chatFile)) }
         )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.MakeSummary.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MakeSummary.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MakeSummary.ARG_CHAT_FILE) { type = NavType.StringType }
+        )
+    ) { entry ->
+        MakeSummaryScreen(onBack = { navController.popIfTop(entry) }, onStarted = { navController.popIfTop(entry) })
     }
     coveringComposable(
         route = Routes.FullScreen.MemoryEditor.ROUTE,

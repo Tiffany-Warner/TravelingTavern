@@ -336,6 +336,26 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
+    fun `a summary whose memories changed is marked`() = runTest {
+        val repository = repository()
+        jobs("""{"id":"a","state":"failed","kind":"other","title":"Arc","changed":true}""", """{"id":"b","state":"failed","kind":"other","title":"Arc"}""")
+        assertEquals(listOf(true, false), repository.jobs.value.map { it.sourcesChanged })
+    }
+
+    @Test
+    fun `a waiting pop-up is what the page last said, not while parked and not after a reload`() = runTest {
+        val repository = repository()
+        val waiting = """{"v":1,"type":"popupWaiting","waiting":true}"""
+        bridge.onRawMessage(waiting)
+        assertTrue(repository.popupWaiting.value)
+        bridge.onPageStarted()
+        assertEquals(false, repository.popupWaiting.value)
+        bridge.onRawMessage(waiting)
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+        assertEquals(false, repository.popupWaiting.value)
+    }
+
+    @Test
     fun `jobs are cleared by a page load, and empty while parked`() = runTest {
         val repository = repository()
         jobs("""{"id":"a","state":"making"}""")

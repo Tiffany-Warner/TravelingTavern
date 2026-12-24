@@ -180,4 +180,25 @@ class MemoryBooksMessageParserTest {
         assertEquals(BridgeMessage.ChatDisplay("d2", ok = false), BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","requestId":"d2","ok":false}"""))
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","ok":true}"""))
     }
+
+    @Test
+    fun `summary messages and a waiting pop-up, with their defaults`() {
+        assertEquals(
+            BridgeMessage.SummarySources(
+                requestId = "r", ok = true, checked = true, book = "Harbor",
+                sources = listOf(SummaryOptionDto(uid = 1, title = "T", start = 0, end = 9, chatId = "Mara - 1"), SummaryOptionDto(uid = 2, level = 1, madeFrom = 4)),
+                minimums = listOf(5, 5, 5, 5, 5, 5)
+            ),
+            BridgeMessageParser.parse(
+                """{"v":1,"type":"summarySources","requestId":"r","ok":true,"checked":true,"book":"Harbor","minimums":[5,5,5,5,5,5],""" +
+                    """"sources":[{"uid":1,"title":"T","start":0,"end":9,"chatId":"Mara - 1"},{"uid":2,"level":1,"madeFrom":4}]}"""
+            )
+        )
+        assertEquals(
+            BridgeMessage.SummaryStarted("r", ok = false, error = "changed"),
+            BridgeMessageParser.parse("""{"v":1,"type":"summaryStarted","requestId":"r","ok":false,"error":"changed"}""")
+        )
+        assertEquals(BridgeMessage.SummaryFailed("r"), BridgeMessageParser.parse("""{"v":1,"type":"summaryFailed","requestId":"r"}"""))
+        assertEquals(BridgeMessage.PopupWaiting(waiting = true), BridgeMessageParser.parse("""{"v":1,"type":"popupWaiting","waiting":true}"""))
+    }
 }

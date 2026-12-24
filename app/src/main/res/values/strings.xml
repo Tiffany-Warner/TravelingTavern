@@ -653,8 +653,15 @@
     <string name="memories_make_from_profile">From message %1$d to the newest · Profile: %2$s</string>
     <string name="memories_make_reply_running">Wait for the reply to finish.</string>
     <string name="memories_make_memory_running">Memory Books is making a memory for this chat.</string>
+    <string name="memories_make_working">Memory Books is still working on this chat.</string>
+    <string name="memories_make_popup_waiting">SillyTavern is waiting for an answer in the chat.</string>
     <string name="memories_make_nothing_new">No new messages since the last memory.</string>
     <string name="memories_saved">Memory saved</string>
+    <string name="memories_make_summary">Make a summary</string>
+    <string name="memories_summary_saved">%1$s saved</string>
+    <string name="memories_summary_failed">Memory Books couldn\'t make the %1$s.</string>
+    <string name="memories_summary_unknown">The app can\'t tell whether the %1$s was made. Check Summaries before you try again.</string>
+    <string name="memories_summary_dismiss">Dismiss</string>
     <string name="memories_make_failed">Memory Books didn\'t start the memory. Try again.</string>
     <string name="choose_messages_menu">Make a memory from messages</string>
     <string name="choose_messages_button">Choose messages</string>
@@ -700,6 +707,7 @@
     <string name="memory_editor_delete_warning">This deletes it from the lorebook on your SillyTavern.</string>
     <string name="memory_editor_delete_message">Memory Books won\'t make this memory again, and its messages stay hidden from the AI if Memory Books hid them.</string>
     <string name="memory_jobs_icon">Memory jobs: %1$d</string>
+    <string name="memory_jobs_changed">The memories changed while this was being made, so it wasn\'t saved. Start again in Memories → Make a summary.</string>
     <string name="memory_jobs_title">Memory jobs</string>
     <string name="memory_jobs_subtitle">Memory Books\' jobs for this chat, and memories and summaries waiting for review.</string>
     <string name="memory_jobs_empty">No memory jobs right now.</string>
@@ -941,4 +949,78 @@
     <string name="mb_side_macro">%1$s isn\'t one of SillyTavern\'s macros, so Memory Books would never run this side prompt by itself. Remove it here, or change its triggers in full SillyTavern.</string>
     <string name="mb_side_keyword_macro">The lorebook entry\'s keywords use %1$s, which this text no longer has. Change the keywords in full SillyTavern first.</string>
     <string name="mb_side_macro_separator">", "</string>
+
+    <!-- Make a summary: an Arc, a Chapter … from the chat's Memory Book -->
+    <string name="make_summary_title">Make a summary</string>
+    <string name="make_summary_kind_line">%1$s sums up several %2$s.</string>
+    <string name="make_summary_a_arc">An Arc</string>
+    <string name="make_summary_a_chapter">A Chapter</string>
+    <string name="make_summary_a_book">A Book</string>
+    <string name="make_summary_a_legend">A Legend</string>
+    <string name="make_summary_a_series">A Series</string>
+    <string name="make_summary_a_epic">An Epic</string>
+    <string name="make_summary_make_arc">Make an Arc</string>
+    <string name="make_summary_make_chapter">Make a Chapter</string>
+    <string name="make_summary_make_book">Make a Book</string>
+    <string name="make_summary_make_legend">Make a Legend</string>
+    <string name="make_summary_make_series">Make a Series</string>
+    <string name="make_summary_make_epic">Make an Epic</string>
+    <plurals name="make_summary_memories">
+        <item quantity="one">memory</item>
+        <item quantity="other">memories</item>
+    </plurals>
+    <plurals name="make_summary_arcs">
+        <item quantity="one">Arc</item>
+        <item quantity="other">Arcs</item>
+    </plurals>
+    <plurals name="make_summary_chapters">
+        <item quantity="one">Chapter</item>
+        <item quantity="other">Chapters</item>
+    </plurals>
+    <plurals name="make_summary_books">
+        <item quantity="one">Book</item>
+        <item quantity="other">Books</item>
+    </plurals>
+    <plurals name="make_summary_legends">
+        <item quantity="one">Legend</item>
+        <item quantity="other">Legends</item>
+    </plurals>
+    <plurals name="make_summary_series">
+        <item quantity="one">Series</item>
+        <item quantity="other">Series</item>
+    </plurals>
+    <plurals name="make_summary_epics">
+        <item quantity="one">Epic</item>
+        <item quantity="other">Epics</item>
+    </plurals>
+    <string name="make_summary_count">%1$d of %2$d %3$s</string>
+    <string name="make_summary_select_all">Select all</string>
+    <string name="make_summary_select_none">Select none</string>
+    <string name="make_summary_other_chats">From other chats in this book</string>
+    <string name="make_summary_other_chats_possible">This book also holds other chats\' memories, so these can come from another chat.</string>
+    <string name="make_summary_number">%1$s %2$d</string>
+    <string name="make_summary_made_from">Made from %1$d %2$s</string>
+    <string name="make_summary_minimum">Memory Books wants at least %1$d %2$s for %3$s. This book has %4$d.</string>
+    <string name="make_summary_lower">Lower the minimum to %1$d</string>
+    <string name="make_summary_lower_note">Saved in Memory Books. It also decides when Memory Books suggests %1$s.</string>
+    <string name="make_summary_none">No %1$s yet. %2$s is made from %1$s.</string>
+    <string name="make_summary_review">Review before saving</string>
+    <string name="make_summary_review_detail">Read and edit it first</string>
+    <string name="make_summary_originals">Turn off the originals</string>
+    <string name="make_summary_originals_detail">The summary takes their place. They stay in the lorebook.</string>
+    <string name="make_summary_sends">Sends %1$d %2$s to the model Memory Books is set up with. This can take more than one request.</string>
+    <string name="make_summary_needs">Needs %1$d more %2$s, or a lower minimum.</string>
+    <string name="make_summary_nothing_ticked">Pick at least one of the %1$s.</string>
+    <string name="make_summary_changed">The memories changed. Check the list and try again.</string>
+    <string name="make_summary_busy">SillyTavern or Memory Books is busy, so nothing was started. Try again in a moment.</string>
+    <string name="make_summary_not_open">This chat isn\'t open in SillyTavern any more. Nothing was started.</string>
+    <string name="make_summary_failed">Memory Books didn\'t start the summary. Try again.</string>
+    <string name="make_summary_not_saved">Couldn\'t save that in Memory Books. Try again.</string>
+    <string name="make_summary_kinds_info">What are Arcs and Chapters?</string>
+    <string name="make_summary_kinds_title">Arcs and Chapters</string>
+    <string name="make_summary_kinds_intro">Long chats collect a lot of memories. A summary turns several of them into one shorter entry, so the AI reads less and still knows the story.</string>
+    <string name="make_summary_kinds_row">: sums up several %1$s</string>
+    <string name="make_summary_kinds_note">Start with an Arc. Chapters are for very long stories. Once you have a Chapter, Book shows up here too, and so on.</string>
+    <string name="make_summary_originals_info">What does Turn off the originals do?</string>
+    <string name="make_summary_originals_info_text">The AI reads the summary instead of the memories it was made from. The memories stay in your lorebook, and you can turn them back on there.</string>
 </resources>

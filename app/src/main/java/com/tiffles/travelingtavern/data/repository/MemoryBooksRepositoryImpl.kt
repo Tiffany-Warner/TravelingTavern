@@ -203,6 +203,10 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             }
             .stateIn(scope, SharingStarted.Eagerly, MemoryBooksAvailability.Checking)
 
+    override val popupWaiting: StateFlow<Boolean> =
+        combine(bridge.popupWaiting, lease.status) { waiting, status -> waiting && status !is LeaseStatus.Parked }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+
     override val bookChanged: Flow<String> =
         bridge.messages.filterIsInstance<BridgeMessage.MemoryBookChanged>().map { it.name }
 
@@ -303,7 +307,8 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             lastMessage = end,
             started = elapsed?.let { TimeSource.Monotonic.markNow() - it.seconds },
             error = error?.takeIf { it.isNotBlank() },
-            chat = chat.toDomain()
+            chat = chat.toDomain(),
+            sourcesChanged = changed
         )
     }
 

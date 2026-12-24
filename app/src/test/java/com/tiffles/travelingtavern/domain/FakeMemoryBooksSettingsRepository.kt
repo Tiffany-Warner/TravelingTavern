@@ -18,6 +18,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptRuns
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
@@ -224,6 +225,14 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
     override suspend fun dismissSidePromptReset() {
         sideDismissCalls++
         sidePromptReset.value = null
+    }
+
+    /** Every minimum saved: the kind and its number. */
+    val minimums = mutableListOf<Pair<SummaryKind, Int>>()
+
+    override suspend fun setSummaryMinimum(kind: SummaryKind, minimum: Int) = write {
+        minimums += kind to minimum
+        it
     }
 
     private fun sideList() = SidePromptList(sidePrompts.toList(), sideWritable, sideHasSets).also { latestSidePrompts.value = it }
