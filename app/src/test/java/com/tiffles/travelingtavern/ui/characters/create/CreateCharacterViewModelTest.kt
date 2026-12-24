@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -32,6 +33,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateCharacterViewModelTest {
@@ -420,6 +422,20 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
+    fun `a count that failed is asked for again`() = runTest(dispatcher) {
+        var ready = false
+        tokenCounter.answer = { if (ready) 3 else null }
+        val vm = viewModel()
+        vm.type(name = "Ash")
+        advanceTimeBy(1.seconds)
+        assertNull(vm.uiState.value.alwaysSentTokens)
+
+        ready = true
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.alwaysSentTokens)
+    }
+
+    @Test
     fun `only the field that was typed in is counted again, once typing pauses`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.type(name = "Ash", description = "A ranger.")
@@ -522,6 +538,23 @@ class CreateCharacterViewModelTest {
         assertEquals("Changed.", state.form.description)
         assertTrue(state.canSave)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `a field typed back after a failed save is sent again, since the card may hold the new text`() = runTest(dispatcher) {
+        repository.updateSucceeds = false
+        val vm = editViewModel()
+        vm.type(name = "Ash Reed", description = "A ranger.", firstMessage = "Hello there.")
+        vm.save()
+        runCurrent()
+
+        vm.type(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
+        assertTrue(vm.uiState.value.canSave)
+        repository.updateSucceeds = true
+        vm.save()
+        runCurrent()
+
+        assertEquals("Ash.png" to CharacterChanges(mapOf(CharacterField.Name to "Ash")), repository.updates.last())
     }
 
     @Test

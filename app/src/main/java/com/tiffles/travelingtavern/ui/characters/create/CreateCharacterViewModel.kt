@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** The fields whose tokens are counted. */
 private val countedFields = listOf(
@@ -76,6 +77,9 @@ enum class CardLoad { Loading, Failed, Loaded }
  * Edit mode when [editingId] is set: [original] holds the values read from the card and
  * [currentPictureUrl] its portrait.
  *
+ * [unsureFields] were sent by a save that failed or wasn't answered, so the card may already hold them:
+ * they are sent again with the next save, also when typed back to what they were.
+ *
  * [counts] has the last token count of each counted field; [tokensIn] says whether it still holds.
  */
 data class CreateCharacterUiState(
@@ -89,6 +93,7 @@ data class CreateCharacterUiState(
     val editingId: String? = null,
     val load: CardLoad = CardLoad.Loaded,
     val original: CharacterCard? = null,
+    val unsureFields: Set<CharacterField> = emptySet(),
     val currentPictureUrl: String? = null,
     val counts: Map<CharacterField, CountedText> = emptyMap()
 ) {
@@ -101,7 +106,7 @@ data class CreateCharacterUiState(
     val changes: CharacterChanges
         get() {
             val loaded = original ?: return CharacterChanges()
-            return CharacterChanges(fields = form.changesFrom(loaded), pictureUri = pictureUri, pictureCrop = pictureCrop)
+            return CharacterChanges(fields = form.changesFrom(loaded, unsureFields), pictureUri = pictureUri, pictureCrop = pictureCrop)
         }
 
     /** Edit mode: the name was emptied. */
@@ -210,7 +215,15 @@ class CreateCharacterViewModel @Inject constructor(
             if (id != null) {
                 repository.updateCharacter(id, state.changes)
                     .onSuccess { _events.send(CreateCharacterEvent.Close) }
-                    .onFailure { _uiState.update { it.copy(isSaving = false, error = CreateCharacterError.Failed) } }
+                    .onFailure {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                error = CreateCharacterError.Failed,
+                                unsureFields = it.unsureFields + state.changes.fields.keys
+                            )
+                        }
+                    }
             } else {
                 repository.createCharacter(state.newCharacter())
                     .onSuccess { avatar -> _events.send(CreateCharacterEvent.OpenChat(avatar)) }
@@ -266,10 +279,19 @@ class CreateCharacterViewModel @Inject constructor(
             _uiState.map { field.valueIn(it.form) }.distinctUntilChanged().collectLatest { text ->
                 if (text.isEmpty()) return@collectLatest
                 delay(TOKEN_DEBOUNCE)
-                val tokens = tokenCounter.count(text) ?: return@collectLatest
+                val tokens = countWithRetries(text) ?: return@collectLatest
                 _uiState.update { it.copy(counts = it.counts + (field to CountedText(text, tokens))) }
             }
         }
+    }
+
+    /** A count can fail while the page is still loading or the connection is slow, so it is asked for again. */
+    private suspend fun countWithRetries(text: String): Int? {
+        repeat(TOKEN_RETRIES) {
+            tokenCounter.count(text)?.let { return it }
+            delay(TOKEN_RETRY_DELAY)
+        }
+        return tokenCounter.count(text)
     }
 
     private fun Throwable.toUiError(): CreateCharacterError =
@@ -282,5 +304,7 @@ class CreateCharacterViewModel @Inject constructor(
 
     private companion object {
         val TOKEN_DEBOUNCE = 500.milliseconds
+        const val TOKEN_RETRIES = 3
+        val TOKEN_RETRY_DELAY = 5.seconds
     }
 }

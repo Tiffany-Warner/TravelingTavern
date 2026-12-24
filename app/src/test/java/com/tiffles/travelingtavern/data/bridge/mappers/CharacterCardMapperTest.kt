@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge.mappers
 
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.data.bridge.BridgeMessageParser
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
@@ -17,6 +18,24 @@ class CharacterCardMapperTest {
         assertEquals(CharacterCard(name = "Ash", description = "A ranger."), card)
         assertEquals("4", card.reminderDepth)
         assertEquals(ReminderFrom.Note, card.reminderFrom)
+    }
+
+    @Test
+    fun `each field the page sends lands in its own place`() {
+        val message = BridgeMessageParser.parse(
+            """{"v":1,"type":"characterCard","requestId":"c1","ok":true,"name":"n","description":"d","firstMessage":"f",""" +
+                """"scenario":"s","personality":"p","reminder":"r","reminderDepth":"7","reminderFrom":"assistant",""" +
+                """"startInstructions":"si","endInstructions":"ei","notes":"no","tags":"t","madeBy":"m","version":"v"}"""
+        ) as BridgeMessage.CharacterCard
+
+        assertEquals(
+            CharacterCard(
+                name = "n", description = "d", firstMessage = "f", scenario = "s", personality = "p", reminder = "r",
+                reminderDepth = "7", reminderFrom = ReminderFrom.Character, startInstructions = "si", endInstructions = "ei",
+                notes = "no", tags = "t", madeBy = "m", version = "v"
+            ),
+            message.toDomain()
+        )
     }
 
     @Test

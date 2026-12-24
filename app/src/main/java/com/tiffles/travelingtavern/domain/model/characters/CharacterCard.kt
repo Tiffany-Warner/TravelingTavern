@@ -28,9 +28,12 @@ data class CharacterCard(
     /** Every field's value, for a new character. */
     fun allValues(): Map<CharacterField, String> = CharacterField.entries.associateWith { it.valueIn(this) }
 
-    /** The value of each field that differs from [original]'s. The one rule for what counts as changed. */
-    fun changesFrom(original: CharacterCard): Map<CharacterField, String> =
-        allValues().filter { (field, value) -> value != field.valueIn(original) }
+    /**
+     * The value of each field that differs from [original]'s, and of those in [unsure], whose value on
+     * the card isn't known. The one rule for what counts as changed.
+     */
+    fun changesFrom(original: CharacterCard, unsure: Set<CharacterField> = emptySet()): Map<CharacterField, String> =
+        allValues().filter { (field, value) -> field in unsure || value != field.valueIn(original) }
 
     companion object {
         /** SillyTavern's own default and limit. */

@@ -92,7 +92,7 @@ fun LongTextField(
         if (focused) cursorKeeper.keepInViewAfterKeyboardOpens(ime, imeTarget, density, textTop)
     }
     var groupFocused by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.onFocusChanged { groupFocused = it.hasFocus }) {
+    Column(modifier = modifier.onFocusChanged { groupFocused = it.hasFocus }) {
         OutlinedTextField(
             state = state,
             label = if (showLabel) { { Text(label) } } else null,
@@ -103,7 +103,8 @@ fun LongTextField(
             keyboardOptions = keyboardOptions,
             onTextLayout = { getResult -> cursorKeeper.layout = getResult },
             supportingText = supportingText,
-            modifier = modifier
+            modifier = Modifier
+                .fillMaxWidth()
                 .bringIntoViewRequester(cursorKeeper.requester)
                 .onSizeChanged { cursorKeeper.fieldHeight = it.height }
                 .onFocusChanged { focused = it.isFocused }
