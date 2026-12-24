@@ -816,6 +816,21 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
+    fun `a picture picked while the app was closed stays on Continue and goes on Start over`() = runTest(dispatcher) {
+        unsaved.kept = NewCharacter(withGreetings, "file:///old", PhotoCrop.Full)
+        val vm = viewModel()
+        vm.setPicture("content://picked/1", framing)
+        vm.continueKept()
+        assertEquals(NewCharacter(withGreetings, "content://picked/1", framing), vm.uiState.value.newCharacter)
+
+        unsaved.kept = NewCharacter(withGreetings)
+        val other = viewModel()
+        other.setPicture("content://picked/1", framing)
+        other.startOver()
+        assertTrue(other.uiState.value.newCharacter.isBlank)
+    }
+
+    @Test
     fun `Start over deletes it and keeps the next one`() = runTest(dispatcher) {
         unsaved.kept = NewCharacter(withGreetings)
         val vm = viewModel()

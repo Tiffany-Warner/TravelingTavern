@@ -267,11 +267,20 @@ class CreateCharacterViewModel @Inject constructor(
     /** Shows [list] in place of the form; [back] returns to the form with the changes kept. */
     fun openList(list: CharacterTextList) = updateUnlessSaving { it.copy(openList = list) }
 
-    /** Goes on with the character found on the phone. */
+    /**
+     * Goes on with the character found on the phone. A picture picked just now stays: Android can close
+     * the app while the photo picker is open, and the pick then arrives here before the answer.
+     */
     fun continueKept() {
         val kept = _uiState.value.kept ?: return
         _uiState.update {
-            it.copy(form = kept.card, pictureUri = kept.pictureUri, pictureCrop = kept.pictureCrop, kept = null)
+            val picked = it.pictureUri != null
+            it.copy(
+                form = kept.card,
+                pictureUri = if (picked) it.pictureUri else kept.pictureUri,
+                pictureCrop = if (picked) it.pictureCrop else kept.pictureCrop,
+                kept = null
+            )
         }
         keepsUnsaved = true
     }
@@ -279,7 +288,7 @@ class CreateCharacterViewModel @Inject constructor(
     /** Deletes the character found on the phone and starts with an empty form. */
     fun startOver() {
         unsavedCharacter.delete()
-        _uiState.update { it.copy(kept = null) }
+        _uiState.update { it.copy(form = CharacterCard(), pictureUri = null, pictureCrop = PhotoCrop.Full, kept = null) }
         keepsUnsaved = true
     }
 

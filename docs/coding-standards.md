@@ -59,6 +59,7 @@
 ## Data
 - DataStore (Preferences) for settings
 - Room only for app-owned data (notification history, reminder cache), never ST chats/cards. DAOs return `Flow`. Always migrate, never `fallbackToDestructiveMigration` in prod
+- A new character the user hasn't saved yet is app-owned data, not a stored card: one file and a copy of its picture in the app's private files (`unsaved-character/`), left out of backups, deleted as soon as the character exists in ST or the user discards it
 - OkHttp for direct HTTP (connection test, images); Retrofit + Kotlin Serialization for TravelingTavern-Bridge APIs later
 - One `@Singleton` `OkHttpClient` adds auth; Coil shares it
 - One repository per feature domain; map to domain models, no DTOs/bridge messages in UI
