@@ -118,7 +118,4 @@ interface LorebookRepository {
      * deleted once the new one is saved.
      */
     suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit>
-
-    /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
-    suspend fun countTokens(text: String): Int?
 }

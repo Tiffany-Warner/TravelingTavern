@@ -56,8 +56,6 @@ class FakeLorebookRepository : LorebookRepository {
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
     val photoChanges = mutableListOf<Pair<String, String>>()
     val photoCrops = mutableListOf<PhotoCrop>()
-    val countedTexts = mutableListOf<String>()
-    var tokenCount: Int? = 7
 
     override suspend fun refresh() {
         refreshCalls++
@@ -109,11 +107,6 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit> = act {
         photoChanges += lorebook to uri
         photoCrops += crop
-    }
-
-    override suspend fun countTokens(text: String): Int? {
-        countedTexts += text
-        return tokenCount
     }
 
     private suspend fun <T> act(block: () -> T): Result<T> {

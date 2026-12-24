@@ -84,9 +84,6 @@ class PersonaRepositoryImpl @Inject constructor(
     override suspend fun setDefault(avatarId: String, isDefault: Boolean): Result<Unit> =
         ask { client.setDefaultPersona(it, avatarId, isDefault) }.toResult()
 
-    override suspend fun countTokens(text: String): Int? =
-        (ask(TOKEN_TIMEOUT) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
-
     /** The bridge's fields; a picked picture is read and encoded here. */
     private suspend fun PersonaChanges.toInput(): Result<PersonaInput> {
         val picture = pictureUri?.let { uri ->
@@ -117,7 +114,6 @@ class PersonaRepositoryImpl @Inject constructor(
 
     private fun BridgeMessage.requestId(): String? = when (this) {
         is BridgeMessage.PersonaResult -> requestId
-        is BridgeMessage.TokenCount -> requestId
         else -> null
     }
 
@@ -139,6 +135,5 @@ class PersonaRepositoryImpl @Inject constructor(
         /** Longer than lorebook actions: create and save may upload a picture first. */
         val ACTION_TIMEOUT = 20.seconds
         val REFRESH_TIMEOUT = 15.seconds
-        val TOKEN_TIMEOUT = 5.seconds
     }
 }

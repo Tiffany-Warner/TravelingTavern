@@ -60,7 +60,4 @@ interface PersonaRepository {
 
     /** Makes [avatarId] the default persona for new chats, or ([isDefault] false) removes that. */
     suspend fun setDefault(avatarId: String, isDefault: Boolean): Result<Unit>
-
-    /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
-    suspend fun countTokens(text: String): Int?
 }

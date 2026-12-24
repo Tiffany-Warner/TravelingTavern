@@ -300,16 +300,4 @@ class LorebookRepositoryImplTest {
         assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow())
         assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7)).getOrThrow())
     }
-
-    @Test
-    fun `token count comes back, or null on timeout`() = runTest {
-        coEvery { client.countTokens(any(), "hello") } coAnswers {
-            answer("""{"v":1,"type":"tokenCount","requestId":"${firstArg<String>()}","count":2}""")
-        }
-        assertEquals(2, repository.countTokens("hello"))
-
-        val silent = async { repository.countTokens("nobody answers") }
-        advanceTimeBy(LorebookRepositoryImpl.TOKEN_TIMEOUT + 1.milliseconds)
-        assertTrue(silent.await() == null)
-    }
 }

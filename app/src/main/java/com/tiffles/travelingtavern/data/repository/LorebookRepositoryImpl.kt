@@ -125,9 +125,6 @@ class LorebookRepositoryImpl @Inject constructor(
         return ask(PHOTO_TIMEOUT) { client.setLorebookPhoto(it, lorebook, dataUrl) }.toResult { }
     }
 
-    override suspend fun countTokens(text: String): Int? =
-        (ask(TOKEN_TIMEOUT) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
-
     /** Sends a tagged request (once the page is ready) and returns its answer, or null if refused or on timeout. */
     private suspend fun ask(
         timeout: Duration = ACTION_TIMEOUT,
@@ -159,7 +156,6 @@ class LorebookRepositoryImpl @Inject constructor(
         is BridgeMessage.LorebookEntries -> requestId
         is BridgeMessage.LorebookResult -> requestId
         is BridgeMessage.ChatLorebook -> requestId
-        is BridgeMessage.TokenCount -> requestId
         else -> null
     }
 
@@ -184,7 +180,6 @@ class LorebookRepositoryImpl @Inject constructor(
         private const val ERROR_BUSY = "busy"
         val ACTION_TIMEOUT = 10.seconds
         val REFRESH_TIMEOUT = 15.seconds
-        val TOKEN_TIMEOUT = 5.seconds
         val PICTURE_TIMEOUT = 15.seconds
         val CARD_TIMEOUT = 15.seconds
         /**

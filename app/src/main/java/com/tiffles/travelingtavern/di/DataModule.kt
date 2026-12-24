@@ -25,6 +25,7 @@ import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
 import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
@@ -50,6 +51,7 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsReposito
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
+import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -95,6 +97,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPersonaRepository(impl: PersonaRepositoryImpl): PersonaRepository
+
+    @Binds
+    abstract fun bindTokenCounter(impl: TokenCounterImpl): TokenCounter
 
     @Binds
     abstract fun bindApiConnectionRepository(impl: ApiConnectionRepositoryImpl): ApiConnectionRepository

@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
-import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
@@ -79,8 +79,8 @@ class LorebookEntryViewModel @Inject constructor(
     private val getEntries: GetLorebookEntriesUseCase,
     private val saveEntry: SaveLorebookEntryUseCase,
     private val deleteEntry: DeleteLorebookEntryUseCase,
-    private val repository: LorebookRepository,
-    private val page: PageRepository
+    private val page: PageRepository,
+    private val tokens: TokenCounter
 ) : ViewModel() {
 
     val lorebook: String = checkNotNull(savedStateHandle[Routes.FullScreen.LorebookEntry.ARG_NAME])
@@ -234,7 +234,7 @@ class LorebookEntryViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .debounce(TOKEN_DEBOUNCE)
                 .collect { content ->
-                    val count = if (content.isEmpty()) 0 else repository.countTokens(content)
+                    val count = if (content.isEmpty()) 0 else tokens.count(content)
                     _uiState.update { if (it is LorebookEntryUiState.Editing) it.copy(tokenCount = count) else it }
                 }
         }
