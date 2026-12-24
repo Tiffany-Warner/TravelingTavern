@@ -4,13 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
-import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookKeywords
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
+import com.tiffles.travelingtavern.ui.components.EntryForm
+import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.milliseconds
@@ -29,18 +31,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-/**
- * The editable fields, as typed. [keywords] are the finished keywords (the chips), exactly as loaded
- * or added; [keywordLine] is the text still being typed after them, saved as keywords too.
- */
-data class EntryForm(
-    val title: String = "",
-    val keywords: List<String> = emptyList(),
-    val keywordLine: String = "",
-    val content: String = "",
-    val enabled: Boolean = true
-)
 
 sealed interface LorebookEntryUiState {
     data object Loading : LorebookEntryUiState
@@ -65,28 +55,20 @@ sealed interface LorebookEntryUiState {
         val editedAt: Int? = null
     ) : LorebookEntryUiState {
         /** The form as Save would save it: text left in the keyword line added as keywords. */
-        val committedForm: EntryForm get() = withKeywords(LorebookKeywords.split(form.keywordLine), line = "").form
+        val committedForm: EntryForm get() = form.copy(keywords = keywordDraft.committed, keywordLine = "")
 
         /** Something was typed that isn't saved (a chip tapped for editing and left as it was is not). */
         val hasChanges: Boolean get() = committedForm != original
 
-        /**
-         * Adds the new ones of [added] as chips and sets the keyword line to [line]. The first new one
-         * goes where the chip being edited was ([editedAt]), the rest at the
-         * end; all of them are remembered as added.
-         */
-        fun withKeywords(added: List<String>, line: String): LorebookEntryUiState.Editing {
-            val new = LorebookKeywords.merge(form.keywords, added).drop(form.keywords.size)
-            if (new.isEmpty()) return copy(form = form.copy(keywordLine = line))
-            val at = editedAt?.coerceAtMost(form.keywords.size)
-            val keywords = if (at == null) form.keywords + new
-            else form.keywords.take(at) + new.first() + form.keywords.drop(at) + new.drop(1)
-            return copy(
-                form = form.copy(keywords = keywords, keywordLine = line),
-                addedKeywords = addedKeywords + new,
-                editedAt = null
-            )
-        }
+        /** The keyword field's part of this state. */
+        val keywordDraft: KeywordDraft get() = KeywordDraft(form.keywords, form.keywordLine, addedKeywords, editedAt)
+
+        /** This state with the keyword field's part replaced by [draft]. */
+        fun withKeywordDraft(draft: KeywordDraft): LorebookEntryUiState.Editing = copy(
+            form = form.copy(keywords = draft.keywords, keywordLine = draft.line),
+            addedKeywords = draft.added,
+            editedAt = draft.editedAt
+        )
     }
 }
 
@@ -97,7 +79,8 @@ class LorebookEntryViewModel @Inject constructor(
     private val getEntries: GetLorebookEntriesUseCase,
     private val saveEntry: SaveLorebookEntryUseCase,
     private val deleteEntry: DeleteLorebookEntryUseCase,
-    private val repository: LorebookRepository
+    private val repository: LorebookRepository,
+    private val page: PageRepository
 ) : ViewModel() {
 
     val lorebook: String = checkNotNull(savedStateHandle[Routes.FullScreen.LorebookEntry.ARG_NAME])
@@ -128,7 +111,7 @@ class LorebookEntryViewModel @Inject constructor(
             // ready, such as after Use here. Only from the error: never while editing, so typing
             // is never replaced.
             viewModelScope.launch {
-                repository.pageReady.collect { if (_uiState.value is LorebookEntryUiState.LoadFailed) load(uid) }
+                page.pageReady.collect { if (_uiState.value is LorebookEntryUiState.LoadFailed) load(uid) }
             }
         }
         countTokensWhileEditing()
@@ -143,54 +126,26 @@ class LorebookEntryViewModel @Inject constructor(
     }
 
     /**
-     * The keyword line's text after an edit. Keywords a comma has finished become chips, or every
-     * keyword in it when [pasted]; returns the text that stays in the line (without leading spaces,
-     * so a space typed after a comma leaves the line empty).
+     * The keyword line's text after an edit (see [KeywordDraft.type]); returns the text that stays in
+     * the line.
      */
     fun typeKeywords(line: String, pasted: Boolean): String {
         val state = _uiState.value as? LorebookEntryUiState.Editing ?: return line
-        val (finished, rest) = if (pasted) LorebookKeywords.Tokens(LorebookKeywords.split(line), "")
-        else LorebookKeywords.takeFinished(line)
-        val kept = rest.trimStart()
-        _uiState.value = state.withKeywords(finished, line = kept)
-        return kept
+        val next = state.withKeywordDraft(state.keywordDraft.type(line, pasted))
+        _uiState.value = next
+        return next.form.keywordLine
     }
 
     /** Enter or Done in the keyword line: everything in it becomes chips and the line empties. */
-    fun commitKeywordLine() {
-        _uiState.update { state ->
-            if (state is LorebookEntryUiState.Editing) {
-                state.withKeywords(LorebookKeywords.split(state.form.keywordLine), line = "").copy(editedAt = null)
-            } else {
-                state
-            }
-        }
-    }
+    fun commitKeywordLine() = updateKeywords { it.commitLine() }
 
-    fun removeKeyword(keyword: String) {
-        _uiState.update { state ->
-            if (state !is LorebookEntryUiState.Editing) return@update state
-            val index = state.form.keywords.indexOf(keyword)
-            if (index < 0) return@update state
-            state.copy(
-                form = state.form.copy(keywords = state.form.keywords - keyword),
-                editedAt = state.editedAt?.let { if (index < it) it - 1 else it }
-            )
-        }
-    }
+    fun removeKeyword(keyword: String) = updateKeywords { it.remove(keyword) }
 
-    /**
-     * A tapped chip goes back into the line to be edited; the first keyword finished in the line then
-     * takes its place. Text already in the line becomes chips first, so nothing typed is lost.
-     */
-    fun editKeyword(keyword: String) {
-        _uiState.update { state ->
-            if (state !is LorebookEntryUiState.Editing) return@update state
-            val committed = state.withKeywords(LorebookKeywords.split(state.form.keywordLine), line = keyword)
-            val index = committed.form.keywords.indexOf(keyword)
-            if (index < 0) return@update committed
-            committed.copy(form = committed.form.copy(keywords = committed.form.keywords - keyword), editedAt = index)
-        }
+    /** A tapped chip goes back into the line to be edited (see [KeywordDraft.edit]). */
+    fun editKeyword(keyword: String) = updateKeywords { it.edit(keyword) }
+
+    private fun updateKeywords(change: (KeywordDraft) -> KeywordDraft) {
+        _uiState.update { if (it is LorebookEntryUiState.Editing) it.withKeywordDraft(change(it.keywordDraft)) else it }
     }
 
     fun save() {

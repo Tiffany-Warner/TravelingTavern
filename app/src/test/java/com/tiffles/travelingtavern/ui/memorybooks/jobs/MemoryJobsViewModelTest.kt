@@ -1,0 +1,220 @@
+package com.tiffles.travelingtavern.ui.memorybooks.jobs
+
+import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.memoryJob
+import com.tiffles.travelingtavern.domain.memoryPreview
+import com.tiffles.travelingtavern.domain.summaryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MemoryJobsViewModelTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val repository = FakeMemoryBooksRepository()
+    private val pip = MemoryChat(characterId = "Pip.png", chatFile = "Pip - 1", characterName = "Pip")
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    /** In Chat for [characterId], or on the Chats tab when null. */
+    private fun TestScope.viewModel(characterId: String? = "Mara.png"): MemoryJobsViewModel {
+        val args = characterId?.let { mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to it) } ?: emptyMap()
+        val vm = MemoryJobsViewModel(SavedStateHandle(args), repository)
+        backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        return vm
+    }
+
+    @Test
+    fun `rows are making, ready to review, waiting, failed, the count covers them all`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(
+            memoryJob(id = "f", state = MemoryJobState.Failed),
+            memoryJob(id = "w", state = MemoryJobState.Waiting),
+            memoryJob(id = "m", state = MemoryJobState.Making)
+        )
+        repository.preview.value = memoryPreview(id = 3, chat = pip)
+
+        val state = vm.uiState.value
+        assertEquals(
+            listOf("m", "review", "w", "f"),
+            state.rows.map { if (it is MemoryJobRow.Job) it.job.id else "review" }
+        )
+        assertEquals(MemoryJobRow.Review(previewId = 3, chat = pip), state.rows[1])
+        assertEquals(4, state.count)
+        assertFalse(state.failedOnly)
+    }
+
+    @Test
+    fun `only failed jobs show the icon in the error color, none hides it`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertEquals(0, vm.uiState.value.count)
+
+        repository.jobs.value = listOf(memoryJob(state = MemoryJobState.Failed))
+
+        assertTrue(vm.uiState.value.failedOnly)
+        assertEquals(1, vm.uiState.value.count)
+    }
+
+    @Test
+    fun `Chat's notice names this chat or another, skips closed, failed and non-memory jobs`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(
+            memoryJob(id = "s", kind = MemoryJobKind.Other, title = "Arc"),
+            memoryJob(id = "f", state = MemoryJobState.Failed),
+            memoryJob(id = "m")
+        )
+        val notice = vm.uiState.value.notice!!
+        assertEquals("m", notice.jobId)
+        assertTrue(notice.isHere)
+        assertEquals(14, notice.firstMessage)
+
+        vm.dismissNotice("m")
+        assertNull(vm.uiState.value.notice)
+
+        repository.jobs.value = listOf(memoryJob(id = "p", state = MemoryJobState.Waiting, chat = pip))
+        val other = vm.uiState.value.notice!!
+        assertFalse(other.isHere)
+        assertEquals("Pip", other.characterName)
+    }
+
+    @Test
+    fun `the Chats tab has the icon but no notice`() = runTest(dispatcher) {
+        val vm = viewModel(characterId = null)
+        repository.jobs.value = listOf(memoryJob())
+
+        assertEquals(1, vm.uiState.value.count)
+        assertNull(vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `Cancel asks first, keeping the job cancels nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "m"))
+        vm.openSheet()
+
+        vm.requestCancel("m")
+        assertEquals("m", vm.uiState.value.confirmCancel)
+        vm.cancelConfirm()
+        assertNull(vm.uiState.value.confirmCancel)
+        assertTrue(repository.canceled.isEmpty())
+
+        vm.requestCancel("m")
+        vm.confirmCancel()
+        assertEquals(listOf("m"), repository.canceled)
+        assertFalse(vm.uiState.value.actionFailed)
+    }
+
+    @Test
+    fun `a Cancel waiting for its confirmation is dropped once the job has finished`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "m"))
+        vm.requestCancel("m")
+
+        repository.jobs.value = emptyList()
+
+        assertNull(vm.uiState.value.confirmCancel)
+        vm.confirmCancel()
+        assertTrue(repository.canceled.isEmpty())
+    }
+
+    @Test
+    fun `a failed Cancel or Retry says so, a job that finished meanwhile doesn't`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+
+        repository.failure = MemoryBooksFailure.Gone
+        vm.retry("f")
+        assertFalse(vm.uiState.value.actionFailed)
+
+        repository.failure = MemoryBooksFailure.Failed
+        vm.retry("f")
+        assertTrue(vm.uiState.value.actionFailed)
+        assertEquals(listOf("f", "f"), repository.retried)
+    }
+
+    @Test
+    fun `summaries waiting for review are a row with their tier`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.preview.value = summaryPreview(id = 4, chat = pip)
+
+        assertEquals(listOf(MemoryJobRow.Review(previewId = 4, chat = pip, summaryTier = "Arc")), vm.uiState.value.rows)
+        assertEquals(pip, vm.openReview(4))
+    }
+
+    @Test
+    fun `Open chat asks for the review there and closes the sheet, a review that's gone opens nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.preview.value = memoryPreview(id = 3, chat = pip)
+        repository.claimed += 3L
+        vm.openSheet()
+
+        assertEquals(pip, vm.openReview(3))
+        assertFalse(3L in repository.claimed)
+        assertFalse(vm.uiState.value.sheetOpen)
+
+        repository.preview.value = null
+        assertNull(vm.openReview(3))
+    }
+
+    @Test
+    fun `a second Retry tap waits until Memory Books' row has moved on`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+
+        vm.retry("f")
+        vm.retry("f")
+        assertEquals(listOf("f"), repository.retried)
+        assertTrue("f" in vm.uiState.value.retrying)
+
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Making))
+        assertTrue(vm.uiState.value.retrying.isEmpty())
+    }
+
+    @Test
+    fun `a retry that fails again can be retried`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+        vm.retry("f")
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Making))
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+
+        assertTrue(vm.uiState.value.retrying.isEmpty())
+        vm.retry("f")
+        assertEquals(listOf("f", "f"), repository.retried)
+    }
+
+    @Test
+    fun `a row that never moves on frees Retry after a while`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+        vm.retry("f")
+        assertTrue("f" in vm.uiState.value.retrying)
+
+        advanceTimeBy(6_000)
+        assertTrue(vm.uiState.value.retrying.isEmpty())
+    }
+}

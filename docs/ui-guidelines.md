@@ -41,7 +41,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, Review memory, Review summaries, Memories and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character, a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -74,10 +74,20 @@ Where each core feature lives in the app:
 | Tie a lorebook to a character | Lorebooks tab → a lorebook → Tied to (1.1.0) |
 | A character's lorebooks | Edit character → Lorebooks (1.1.0): Primary at a glance, Additional list, Add lorebooks |
 | A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
+| Review a memory | Opens over Chat when Memory Books shows its preview (1.2.0) |
+| Review summaries | Opens over Chat when Memory Books shows its consolidation preview (Arc, Chapter …): one card per summary, Keep or Write again on each, a line before every tap that asks the model (1.2.0) |
+| Memory jobs | The Memory jobs icon in the Chats and Chat top bars (shown only while there are jobs) → a sheet: making, ready to review, queued, failed with Retry; a notice in Chat while one is being made (1.2.0) |
+| A chat's memories | Chat → ⋮ → Memories: the chat's Memory Book, with Make a memory and Choose messages at the bottom (1.2.0) |
+| Edit or delete a memory | Memories → a memory → the memory editor (its number is a fixed label); ⋮ → Delete, after the red dialog (1.2.0) |
+| Choose messages for a memory | Chat → ⋮ → Make a memory from messages, or Memories → Choose messages: tap the first and last message in the chat, then Make memory (1.2.0) |
+| Chat display | Chat → ⋮ → Chat display: a sheet of switches saved in SillyTavern (Memory Books' line, jump button and Clip button) (1.2.0) |
 | Create a character | + on Characters → Create a character screen (1.10). Import is later |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b) |
-| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Overwrite protection, Open full SillyTavern; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
+| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Memory Books (1.2.0, only while it's on), Overwrite protection, Open full SillyTavern; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
+| Memory Books settings | Settings tab → Memory Books (shown while Memory Books is on, 1.2.0): the phone-sized settings; Setup → Profiles (new, duplicate, make default, delete after the red dialog) and the profile editor. Everything else stays in full SillyTavern |
+| Memory prompts | Settings tab → Memory Books → Memory prompts (1.2.0): Memory Books' summary prompts; New prompt (a copy of one you pick), the prompt editor, Duplicate, Use in a profile, Delete or Reset to original; saving reloads SillyTavern once nothing would be lost. A banner offers Restore from the phone's copy when Memory Books has reset its prompts |
+| Side prompts | Settings tab → Memory Books → Side prompts (1.2.0): Memory Books' side prompts, with an on/off switch on those that run by themselves, and an editor for the name, prompt and response format; triggers, the lorebook entry and sets stay in full SillyTavern. The same Restore banner as Memory prompts |
 | Choose and connect a model | Settings tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
 | Choose a vibe | Chat → Vibe chip next to the Persona chip → Vibes screen (Phase 2) |
 | Connection status | Nothing when connected; a banner only when disconnected |

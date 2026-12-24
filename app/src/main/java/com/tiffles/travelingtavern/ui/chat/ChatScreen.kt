@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.res.Resources
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,15 +65,28 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.ui.chat.components.ChatDisplaySheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
+import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
+import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesHint
+import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
+import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsAction
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsViewModel
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNoticeBanner
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -102,7 +117,15 @@ data class ChatActions(
     val onOpenApiConnections: () -> Unit = {},
     val onRetryOpen: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
-    val onRefreshStuckPage: () -> Unit = {}
+    val onRefreshStuckPage: () -> Unit = {},
+    val onOpenWaitingMemoryChat: () -> Unit = {},
+    val onCloseJobNotice: (jobId: String) -> Unit = {},
+    val onOpenMemories: () -> Unit = {},
+    val onStartPicking: () -> Unit = {},
+    val onStopPicking: () -> Unit = {},
+    val onClearPick: () -> Unit = {},
+    val onMakePickedMemory: () -> Unit = {},
+    val onOpenChatDisplay: () -> Unit = {}
 )
 
 /**
@@ -117,14 +140,33 @@ fun ChatScreen(
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onOpenReview: (PendingReview) -> Unit,
+    onOpenChat: (characterId: String, chatFile: String) -> Unit,
+    onOpenMemories: (characterId: String, chatFile: String) -> Unit,
+    reviewEnd: ReviewMemoryEnd?,
+    onReviewEndShown: () -> Unit,
+    startPicking: Boolean,
+    onStartPickingTaken: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
-    lorebookViewModel: ChatLorebookViewModel = hiltViewModel()
+    lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
+    memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
+    memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
+    pickViewModel: ChatPickViewModel = hiltViewModel(),
+    displayViewModel: ChatDisplayViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
+    val waitingReview by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
+    val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
+    val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
+    val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val chatShown = uiState is ChatUiState.Ready
+    LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
+    MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
+    MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
     LifecycleStartEffect(viewModel) {
         viewModel.onScreenVisible(true)
         onStopOrDispose { viewModel.onScreenVisible(false) }
@@ -133,6 +175,13 @@ fun ChatScreen(
     // opened by link). Registered first so the page's own Back, while it has history, wins.
     BackHandler(onBack = onBack)
     WebViewBackHandler()
+    // Registered last, so while choosing messages Back ends that first.
+    BackHandler(enabled = picking != null, onBack = pickViewModel::stop)
+    val firstLabel = stringResource(R.string.choose_messages_first)
+    val lastLabel = stringResource(R.string.choose_messages_last)
+    val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
+    ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
+    if (chatDisplay.open) ChatDisplaySheet(state = chatDisplay, onSet = displayViewModel::set, onDismiss = displayViewModel::dismiss)
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -157,8 +206,23 @@ fun ChatScreen(
             onOpenApiConnections = onOpenApiConnections,
             onRetryOpen = viewModel::onRetryOpen,
             onOpenFullSillyTavern = onOpenFullSillyTavern,
-            onRefreshStuckPage = viewModel::onRefreshStuckPage
+            onRefreshStuckPage = viewModel::onRefreshStuckPage,
+            onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
+            onCloseJobNotice = memoryJobsViewModel::dismissNotice,
+            onOpenMemories = { viewModel.followedChatFile?.let { onOpenMemories(viewModel.characterId, it) } },
+            onStartPicking = { beginPicking() },
+            onStopPicking = pickViewModel::stop,
+            onClearPick = pickViewModel::clear,
+            onMakePickedMemory = pickViewModel::makeMemory,
+            onOpenChatDisplay = displayViewModel::open
         ),
+        picking = picking,
+        memoryBooksOn = memoryJobs.memoryBooksOn,
+        waitingReview = waitingReview,
+        jobNotice = memoryJobs.notice,
+        topBarAction = {
+            MemoryJobsAction(onOpenChat = onOpenChat, onOpenFullSillyTavern = onOpenFullSillyTavern, viewModel = memoryJobsViewModel)
+        },
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -171,6 +235,47 @@ fun ChatScreen(
             onCancelConfirm = lorebookViewModel::cancelConfirm,
             onDismiss = lorebookViewModel::dismiss
         )
+    }
+}
+
+/**
+ * Choosing messages: starts it when Memories asked for it ([start], once the chat shows), says why
+ * it couldn't start or make the memory, and ends it when Chat goes away (not on a rotation).
+ */
+@Composable
+private fun ChooseMessagesEffects(viewModel: ChatPickViewModel, snackbarHostState: SnackbarHostState, start: Boolean, onStart: () -> Unit) {
+    val resources = LocalResources.current
+    val activity = LocalActivity.current
+    val begin by rememberUpdatedState(onStart)
+    LaunchedEffect(start) { if (start) begin() }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                ChatPickEvent.LoadFailed -> R.string.choose_messages_load_failed
+                ChatPickEvent.MakeFailed -> R.string.memories_make_failed
+            }
+            snackbarHostState.showSnackbar(resources.getString(message))
+        }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.stop() }
+    }
+}
+
+/** Says why nothing was saved when Review memory or Review summaries ended without the user's answer ([reviewEnd], until shown). */
+@Composable
+private fun MemoryReviewEndNotice(reviewEnd: ReviewMemoryEnd?, snackbarHostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val shown by rememberUpdatedState(onShown)
+    // Cleared only once shown: clearing first would restart this effect and cancel its snackbar.
+    LaunchedEffect(reviewEnd) {
+        val message = when (reviewEnd) {
+            ReviewMemoryEnd.NotSaved -> R.string.memory_review_not_saved
+            ReviewMemoryEnd.SummariesNotSaved -> R.string.summary_review_not_saved
+            ReviewMemoryEnd.Done, null -> null
+        }
+        if (message != null) snackbarHostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Long)
+        if (reviewEnd != null) shown()
     }
 }
 
@@ -249,11 +354,14 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
     ReplyNotStartedNotice.TryAgain -> showSnackbar(resources.getString(R.string.chat_reply_not_started))
 }
 
-/** The banners over the top of the page: stuck saving the last reply, then "Not connected to a model". */
+/**
+ * The banners over the top of the page: stuck saving the last reply, "Not connected to a model",
+ * a review waiting for another chat ([waitingReview]), then Memory Books making a memory ([jobNotice]).
+ */
 @Composable
-private fun ChatBanners(ready: ChatUiState.Ready, actions: ChatActions) {
+private fun ChatBanners(ready: ChatUiState.Ready, waitingReview: WaitingReview?, jobNotice: MemoryJobNotice?, actions: ChatActions) {
     // Nothing at all with no banner, so an idle Chat lays out as without banners.
-    if (!ready.replySaveStuck && ready.modelBanner == null) return
+    if (!ready.replySaveStuck && ready.modelBanner == null && waitingReview == null && jobNotice == null) return
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -266,6 +374,8 @@ private fun ChatBanners(ready: ChatUiState.Ready, actions: ChatActions) {
                 onOpenApiConnections = actions.onOpenApiConnections
             )
         }
+        waitingReview?.let { MemoryWaitingBanner(waiting = it, onOpenChat = actions.onOpenWaitingMemoryChat) }
+        jobNotice?.let { MemoryJobNoticeBanner(notice = it, onClose = { actions.onCloseJobNotice(it.jobId) }) }
     }
 }
 
@@ -275,6 +385,11 @@ fun ChatContent(
     input: String,
     actions: ChatActions,
     modifier: Modifier = Modifier,
+    waitingReview: WaitingReview? = null,
+    jobNotice: MemoryJobNotice? = null,
+    memoryBooksOn: Boolean = false,
+    picking: ChatPickUiState? = null,
+    topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val ready = uiState as? ChatUiState.Ready
@@ -289,7 +404,16 @@ fun ChatContent(
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ChatTopBar(character = character, menuEnabled = ready?.menuEnabled == true, actions = actions)
+            if (picking != null) {
+                ChooseMessagesTopBar(onClose = actions.onStopPicking)
+            } else {
+                ChatTopBar(
+                    character = character,
+                    menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
+                    actions = actions,
+                    extraAction = topBarAction
+                )
+            }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
                 // Errors are shown by the WebView layer's own overlay underneath.
@@ -310,9 +434,21 @@ fun ChatContent(
                 }
                 if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
                 // Over the top of the page (the WebView sits right below the top bar).
-                if (ready != null) ChatBanners(ready = ready, actions = actions)
+                if (ready != null && picking != null) {
+                    ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                } else if (ready != null) {
+                    ChatBanners(ready = ready, waitingReview = waitingReview, jobNotice = jobNotice, actions = actions)
+                }
             }
-            if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
+            if (picking != null) {
+                val density = LocalDensity.current
+                ChooseMessagesBar(
+                    state = picking,
+                    onClear = actions.onClearPick,
+                    onMakeMemory = actions.onMakePickedMemory,
+                    modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
+                )
+            } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
                 MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
             }
         }
@@ -472,7 +608,7 @@ private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actions: ChatActions) {
+private fun ChatTopBar(character: CharacterSummary?, menu: ChatMenuState, actions: ChatActions, extraAction: @Composable () -> Unit) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
@@ -482,7 +618,8 @@ private fun ChatTopBar(character: CharacterSummary?, menuEnabled: Boolean, actio
         },
         title = { if (character != null) ChatTitle(character) },
         actions = {
-            ChatMenu(enabled = menuEnabled, editEnabled = character != null, actions = actions)
+            extraAction()
+            ChatMenu(state = menu, editEnabled = character != null, actions = actions)
         }
     )
 }
@@ -501,12 +638,19 @@ private fun ChatTitle(character: CharacterSummary) {
 }
 
 /**
+ * What Chat's ⋮ offers: [enabled] for the items that save the chat (they wait for a reply);
+ * [chatShown] for reads of the open chat; [memoryBooksOn] adds Memory Books' items.
+ */
+private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val memoryBooksOn: Boolean)
+
+/**
  * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, Edit
  * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
- * the whole chat file.
+ * the whole chat file. With Memory Books: Memories, Make a memory from messages and Chat display.
  */
 @Composable
-private fun ChatMenu(enabled: Boolean, editEnabled: Boolean, actions: ChatActions) {
+private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
+    val enabled = state.enabled
     var expanded by remember { mutableStateOf(false) }
 
     /** One item: closes the menu, then calls [onClick]. */
@@ -531,6 +675,11 @@ private fun ChatMenu(enabled: Boolean, editEnabled: Boolean, actions: ChatAction
             ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
             ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
             ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
+            if (state.memoryBooksOn) {
+                ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
+                ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
+                ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
+            }
         }
     }
 }
@@ -559,6 +708,19 @@ private fun ChatNotConnectedPreview() {
             ),
             input = "",
             actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · memory waiting for another chat", showBackground = true)
+@Composable
+private fun ChatMemoryWaitingPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.Ready(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+            input = "",
+            actions = ChatActions(),
+            waitingReview = WaitingReview(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), summaries = false)
         )
     }
 }

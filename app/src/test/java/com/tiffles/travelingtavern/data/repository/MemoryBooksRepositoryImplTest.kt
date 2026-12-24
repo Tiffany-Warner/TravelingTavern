@@ -1,0 +1,428 @@
+package com.tiffles.travelingtavern.data.repository
+
+import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
+import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
+import com.tiffles.travelingtavern.domain.model.session.ParkReason
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.plus
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MemoryBooksRepositoryImplTest {
+
+    private val bridge = BridgeRepository(LeaseStateStore())
+    private val client: BridgeClient = mockk(relaxed = true)
+    private val leaseStatus = MutableStateFlow<LeaseStatus>(LeaseStatus.Holder(busy = false, connected = true))
+    private val lease: LeaseStateStore = mockk { every { status } returns leaseStatus }
+
+    @Before
+    fun setUp() {
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } returns 0
+        every { Log.w(any<String>(), any<String>()) } returns 0
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Log::class)
+    }
+
+    private fun TestScope.repository() =
+        MemoryBooksRepositoryImpl(bridge, client, lease, backgroundScope + UnconfinedTestDispatcher(testScheduler))
+
+    private fun preview(id: Int, title: String = "T$id") =
+        bridge.onRawMessage(
+            """{"v":1,"type":"memoryPreview","id":$id,"title":"$title","content":"C","keywords":["a","b"],""" +
+                """"scene":{"start":1,"end":9,"count":9,"profile":"Main"},""" +
+                """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+        )
+
+    private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as MemoryBooksException).failure
+
+    @Test
+    fun `availability waits for Memory Books after a ready page, once, then says off`() = runTest {
+        val repository = repository()
+        assertEquals(MemoryBooksAvailability.Checking, repository.availability.value)
+        advanceTimeBy(MemoryBooksRepositoryImpl.REPORT_WAIT - 1.seconds)
+        assertEquals(MemoryBooksAvailability.Checking, repository.availability.value)
+        advanceTimeBy(2.seconds)
+        assertEquals(MemoryBooksAvailability.Off, repository.availability.value)
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":true}""")
+        assertEquals(MemoryBooksAvailability.On, repository.availability.value)
+    }
+
+    @Test
+    fun `availability is checking while a reloaded page isn't ready, then follows what Memory Books says`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":true}""")
+        bridge.onPageStarted()
+        advanceTimeBy(MemoryBooksRepositoryImpl.REPORT_WAIT * 3)
+        assertEquals(MemoryBooksAvailability.Checking, repository.availability.value)
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":false}""")
+        assertEquals(MemoryBooksAvailability.Off, repository.availability.value)
+    }
+
+    @Test
+    fun `a preview is pending until it closes, mapped with the scene`() = runTest {
+        val repository = repository()
+        assertNull(repository.preview.value)
+
+        preview(1, title = "The keeper")
+        val shown = repository.preview.value as MemoryPreview
+        assertEquals("The keeper", shown.title)
+        assertEquals(listOf("a", "b"), shown.keywords)
+        assertEquals(MemoryScene(firstMessage = 1, lastMessage = 9, messageCount = 9, profile = "Main"), shown.scene)
+        assertEquals(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), shown.chat)
+
+        bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":1}""")
+        assertNull(repository.preview.value)
+    }
+
+    @Test
+    fun `a tracker preview keeps its name, and a memory preview has none`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage(
+            """{"v":1,"type":"memoryPreview","id":1,"title":"Assess (STMB SidePrompt)","content":"C","titleLocked":true,""" +
+                """"trackerName":"Assess","chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+        )
+        assertEquals("Assess", (repository.preview.value as MemoryPreview).trackerName)
+
+        bridge.onRawMessage(
+            """{"v":1,"type":"memoryPreview","id":2,"title":"T","content":"C","trackerName":"Assess",""" +
+                """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+        )
+        assertNull((repository.preview.value as MemoryPreview).trackerName)
+    }
+
+    @Test
+    fun `a new preview replaces the old, and a close of the old one leaves the new`() = runTest {
+        val repository = repository()
+        preview(1)
+        val first = repository.preview.value!!.id
+        preview(2)
+        bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":1}""")
+
+        val second = repository.preview.value as MemoryPreview
+        assertEquals("T2", second.title)
+        assertNotEquals(first, second.id)
+    }
+
+    @Test
+    fun `a page load clears it, and the next page's preview 1 gets a new id`() = runTest {
+        val repository = repository()
+        preview(1)
+        val before = repository.preview.value!!.id
+
+        bridge.onPageStarted()
+        assertNull(repository.preview.value)
+
+        bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+        preview(1)
+        assertTrue(repository.preview.value!!.id > before)
+    }
+
+    @Test
+    fun `a parked page has no preview for the app`() = runTest {
+        val repository = repository()
+        preview(1)
+
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+
+        assertNull(repository.preview.value)
+    }
+
+    @Test
+    fun `each preview is claimed once`() = runTest {
+        val repository = repository()
+        preview(1)
+        val id = repository.preview.value!!.id
+
+        assertTrue(repository.claimReview(id))
+        assertFalse(repository.claimReview(id))
+        preview(2)
+        assertTrue(repository.claimReview(repository.preview.value!!.id))
+    }
+
+    @Test
+    fun `a requested review is claimable once more`() = runTest {
+        val repository = repository()
+        preview(1)
+        val id = repository.preview.value!!.id
+        assertTrue(repository.claimReview(id))
+
+        repository.requestReview(id)
+
+        assertTrue(repository.claimReview(id))
+        assertFalse(repository.claimReview(id))
+    }
+
+    @Test
+    fun `save sends the page's id and the edited fields, and maps the answers`() = runTest {
+        val repository = repository()
+        preview(5)
+        val id = repository.preview.value!!.id
+        coEvery { client.answerMemoryPreview(any(), 5, "save", "New", "Text", listOf("x")) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+
+        assertTrue(repository.answer(id, MemoryPreviewAnswer.Save("New", "Text", listOf("x"))).isSuccess)
+    }
+
+    @Test
+    fun `discard presses Cancel`() = runTest {
+        val repository = repository()
+        preview(2)
+        val id = repository.preview.value!!.id
+        coEvery { client.answerMemoryPreview(any(), any(), any(), any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+
+        repository.answer(id, MemoryPreviewAnswer.Discard)
+
+        coVerify { client.answerMemoryPreview(any(), 2, "discard", any(), any(), any()) }
+    }
+
+    private fun summaries(id: Int) = bridge.onRawMessage(
+        """{"v":1,"type":"summaryPreview","id":$id,"tier":"Arc","choices":true,"saved":1,"leftOver":2,""" +
+            """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":true,""" +
+            """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],""" +
+            """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+    )
+
+    private fun answerSummariesWith(result: String) = coEvery { client.answerSummaryPreview(any(), any(), any(), any()) } coAnswers {
+        bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}",$result}""")
+        true
+    }
+
+    @Test
+    fun `a summary preview is pending until it closes, and counts with the memory previews`() = runTest {
+        val repository = repository()
+        preview(1)
+        val before = repository.preview.value!!.id
+        summaries(2)
+
+        assertEquals(
+            SummaryPreview(
+                id = before + 1, tier = "Arc", choices = true, saved = 1, leftOver = 2,
+                cards = listOf(SummaryCard(0, "T", "C", listOf("a"), keep = true, sources = listOf("[001] - One"))),
+                chat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
+            ),
+            repository.preview.value
+        )
+        bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":2}""")
+        assertNull(repository.preview.value)
+    }
+
+    @Test
+    fun `each summary answer presses its button with the page's id`() = runTest {
+        val repository = repository()
+        summaries(7)
+        val id = repository.preview.value!!.id
+        val cards = listOf(EditedSummary(0, "New", "Text", listOf("x"), keep = false))
+        answerSummariesWith(""""ok":true""")
+
+        assertTrue(repository.answerSummaries(id, SummaryPreviewAnswer.Save(cards)).isSuccess)
+        assertTrue(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain).isSuccess)
+        assertTrue(repository.answerSummaries(id, SummaryPreviewAnswer.Discard).isSuccess)
+
+        coVerify { client.answerSummaryPreview(any(), 7, "save", cards) }
+        coVerify { client.answerSummaryPreview(any(), 7, "retry", emptyList()) }
+        coVerify { client.answerSummaryPreview(any(), 7, "discard", emptyList()) }
+    }
+
+    @Test
+    fun `cards that changed in the page, and an answer for the other kind of preview`() = runTest {
+        val repository = repository()
+        summaries(1)
+        val id = repository.preview.value!!.id
+        answerSummariesWith(""""ok":false,"error":"mismatch"""")
+
+        assertEquals(MemoryBooksFailure.Changed, failureOf(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain)))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id, MemoryPreviewAnswer.Discard)))
+        preview(2)
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answerSummaries(repository.preview.value!!.id, SummaryPreviewAnswer.Discard)))
+    }
+
+    @Test
+    fun `gone from the page, an old id, a refusal and an error`() = runTest {
+        val repository = repository()
+        preview(1)
+        val id = repository.preview.value!!.id
+        coEvery { client.answerMemoryPreview(any(), any(), "discard", any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}","ok":false,"error":"gone"}""")
+            true
+        }
+        coEvery { client.answerMemoryPreview(any(), any(), "save", any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryPreviewResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+            true
+        }
+
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id, MemoryPreviewAnswer.Discard)))
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.answer(id, MemoryPreviewAnswer.Save("T", "C", emptyList()))))
+        coEvery { client.answerMemoryPreview(any(), any(), "save", any(), any(), any()) } returns false
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.answer(id, MemoryPreviewAnswer.Save("T", "C", emptyList()))))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id + 1, MemoryPreviewAnswer.Discard)))
+    }
+
+    private fun jobs(vararg rows: String) = bridge.onRawMessage(
+        """{"v":1,"type":"memoryJobs","chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"},""" +
+            """"jobs":[${rows.joinToString(",")}]}"""
+    )
+
+    @Test
+    fun `jobs are mapped with their chat, ready-for-review and unknown states are left out`() = runTest {
+        val repository = repository()
+        assertTrue(repository.jobs.value.isEmpty())
+
+        jobs(
+            """{"id":"a","state":"making","kind":"memory","title":"Memory","start":14,"end":15,"elapsed":42}""",
+            """{"id":"b","state":"waiting","kind":"other","title":"Arc"}""",
+            """{"id":"c","state":"failed","kind":"memory","title":"Memory","error":"No answer"}""",
+            """{"id":"d","state":"review","kind":"memory"}""",
+            """{"id":"e","state":"someday","kind":"memory"}"""
+        )
+
+        val list = repository.jobs.value
+        assertEquals(listOf("a", "b", "c"), list.map { it.id })
+        assertEquals(listOf(MemoryJobState.Making, MemoryJobState.Waiting, MemoryJobState.Failed), list.map { it.state })
+        assertEquals(MemoryJobKind.Other, list[1].kind)
+        assertEquals(14, list[0].firstMessage)
+        assertEquals(15, list[0].lastMessage)
+        assertNotNull(list[0].started)
+        assertNull(list[1].started)
+        assertEquals("No answer", list[2].error)
+        assertEquals(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), list[0].chat)
+    }
+
+    @Test
+    fun `jobs are cleared by a page load, and empty while parked`() = runTest {
+        val repository = repository()
+        jobs("""{"id":"a","state":"making"}""")
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+        assertTrue(repository.jobs.value.isEmpty())
+
+        leaseStatus.value = LeaseStatus.Holder(busy = false, connected = true)
+        assertEquals(1, repository.jobs.value.size)
+        bridge.onPageStarted()
+        assertTrue(repository.jobs.value.isEmpty())
+    }
+
+    @Test
+    fun `cancel and retry press the job's button, gone, failed and unknown jobs`() = runTest {
+        val repository = repository()
+        jobs("""{"id":"a","state":"making"}""", """{"id":"b","state":"failed"}""")
+        coEvery { client.cancelMemoryJob(any(), "a") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryJobResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        coEvery { client.retryMemoryJob(any(), "b") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryJobResult","requestId":"${firstArg<String>()}","ok":false,"error":"gone"}""")
+            true
+        }
+
+        assertTrue(repository.cancelJob("a").isSuccess)
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.retryJob("b")))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.cancelJob("zzz")))
+        coVerify(exactly = 0) { client.cancelMemoryJob(any(), "zzz") }
+
+        coEvery { client.cancelMemoryJob(any(), "a") } returns false
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.cancelJob("a")))
+    }
+
+    @Test
+    fun `a closed notice stays closed`() = runTest {
+        val repository = repository()
+        repository.dismissJobNotice("a")
+        assertEquals(setOf("a"), repository.dismissedJobNotices.value)
+    }
+
+    @Test
+    fun `the memory book is mapped, entries of unknown kinds left out, titles split`() = runTest {
+        val repository = repository()
+        coEvery { client.requestMemoryBook(any(), "Mara.png", "Mara - 1") } coAnswers {
+            bridge.onRawMessage(
+                """{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":true,"book":"Harbor","boundary":15,"messageCount":20,""" +
+                    """"entries":[{"uid":3,"title":"004 - Sea","kind":"memory","start":14,"end":15,"chatId":"Mara - 1"},""" +
+                    """{"uid":4,"title":"x","kind":"someday"},{"uid":5,"title":"[ARC 001] - Arc","kind":"summary","tier":1}]}"""
+            )
+            true
+        }
+
+        val book = repository.memoryBook("Mara.png", "Mara - 1").getOrThrow()
+
+        assertEquals("Harbor", book.name)
+        assertEquals(4, book.newMessages)
+        assertEquals(listOf(3, 5), book.entries.map { it.uid })
+        assertEquals(4, book.entries[0].title.number)
+        assertEquals("Sea", book.entries[0].title.text)
+        assertEquals(MemoryKind.Summary, book.entries[1].kind)
+    }
+
+    @Test
+    fun `a memory book read that isn't the open chat, a missing book and no answer`() = runTest {
+        val repository = repository()
+        coEvery { client.requestMemoryBook(any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":false,"error":"notOpen"}""")
+            true
+        }
+        coEvery { client.requestMemories(any(), "Gone") } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":false,"error":"notFound"}""")
+            true
+        }
+        coEvery { client.requestMemories(any(), "Refused") } returns false
+
+        assertEquals(MemoryBooksFailure.NotOpen, failureOf(repository.memoryBook("Mara.png", "Mara - 1")))
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.memories("Gone")))
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.memories("Refused")))
+    }
+
+    @Test
+    fun `Memory Books on is what the page last said, off after a reload`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"memoryBooksState","on":true}""")
+        assertTrue(repository.available.value)
+        bridge.onPageStarted()
+        assertFalse(repository.available.value)
+    }
+}

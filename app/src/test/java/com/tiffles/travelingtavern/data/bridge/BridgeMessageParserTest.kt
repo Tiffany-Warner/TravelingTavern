@@ -772,4 +772,12 @@ class BridgeMessageParserTest {
             parse("""{"v":1,"type":"apiResult","requestId":"ac1","ok":true,"name":"custom mock-model - Default"}""")
         )
     }
+
+    @Test
+    fun `reload answers without their request id are rejected as malformed`() {
+        assertNull(parse("""{"v":1,"type":"reloadable"}"""))
+        assertNull(parse("""{"v":1,"type":"reloadWaiting","reason":"reply"}"""))
+        assertNull(parse("""{"v":1,"type":"reloadWaiting","requestId":7}"""))
+        assertEquals(BridgeMessage.ReloadWaiting("r1", "failed"), parse("""{"v":1,"type":"reloadWaiting","requestId":"r1","reason":"failed"}"""))
+    }
 }

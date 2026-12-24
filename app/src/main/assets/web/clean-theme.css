@@ -30,9 +30,14 @@
                               .mes_reasoning_arrow, .mes_reasoning_actions; .mes_reasoning is the reasoning text
      #et-portal               EchoText extension's container (window, floating button, pop-ups);
                               a sibling of <body>, not inside it (verified on EchoText 1.2.6)
-     #stmb-memory-boundary-jump  Memory Books extension's jump button (verified on Memory Books 9.4.0)
+     .mes_buttons, .extraMesButtons (.mes_stmb_start, .mes_stmb_end), .swipes-counter  a message's own buttons
+                              (SillyTavern's, and Memory Books' scene arrows, verified on 9.4.0)
+     .stmb_memory_boundary_divider  Memory Books' line where memories end
      --mainFontSize           SillyTavern's chat font size (user settings)
    Added by bridge.js:
+     body.tt-picking          the app is choosing messages for a memory (memory-books.js)
+     .tt-pick-first, .tt-pick-last, .tt-pick-between, .tt-pick-faded  the chosen range's marks, with
+                              the First / Last tag's text in the card's data-tt-pick-label
      --tt-*                   the app's theme colors (setTheme); body.tt-dark in dark theme
      body.tt-has-bg           SillyTavern has a chat background image
      --tt-bg-size, --tt-bg-y  #bg1's picture size and offset at the tallest page height (on <html>)
@@ -67,12 +72,6 @@ body.tt-clean #form_sheld {
    on <html> after <body>, hence `~`. The portal itself has an inline `display: block !important`,
    which a stylesheet can't override, so its children are hidden. */
 body.tt-clean ~ #et-portal > * {
-    display: none !important;
-}
-
-/* Memory Books' "Jump to first unprocessed message" button floats over the chat, and each press saves
-   its drag position in the extension's settings; hidden, it can't be pressed. */
-body.tt-clean #stmb-memory-boundary-jump {
     display: none !important;
 }
 
@@ -514,4 +513,79 @@ body.tt-clean #tt-scroll-newest svg {
     width: 24px;
     height: 24px;
     fill: currentColor;
+}
+
+/* ---- Choosing messages for a memory: the chat's own buttons go, so a tap only picks; the range's
+   ends get a solid outline with their First / Last tag and a check, the messages between a soft
+   outline only (they aren't picked one by one), and messages already in a memory are faded. */
+
+body.tt-clean.tt-picking #chat .mes_buttons,
+body.tt-clean.tt-picking #chat .extraMesButtons,
+body.tt-clean.tt-picking #chat .swipe_left,
+body.tt-clean.tt-picking #chat .swipeRightBlock,
+body.tt-clean.tt-picking #chat .swipes-counter,
+body.tt-clean.tt-picking #chat .stmb_memory_boundary_divider,
+body.tt-clean.tt-picking #tt-latest-actions {
+    display: none !important;
+}
+
+body.tt-clean.tt-picking #chat .mes_block {
+    position: relative;
+}
+
+/* With the latest message's action row hidden, its name would ride up under the card. */
+body.tt-clean.tt-picking #chat .mes.last_mes {
+    row-gap: 6px;
+}
+
+body.tt-clean #chat .mes.tt-pick-between .mes_block {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tt-primary) 45%, transparent);
+}
+
+/* SillyTavern clips the card (overflow: hidden); the ends' tag and check sit outside its edge. */
+body.tt-clean #chat .mes.tt-pick-first .mes_block,
+body.tt-clean #chat .mes.tt-pick-last .mes_block {
+    box-shadow: 0 0 0 3px var(--tt-primary);
+    overflow: visible !important;
+}
+
+/* Room above the ends for their tag. */
+body.tt-clean #chat .mes.tt-pick-first,
+body.tt-clean #chat .mes.tt-pick-last {
+    padding-top: 14px;
+}
+
+body.tt-clean #chat .mes.tt-pick-first .mes_block::before,
+body.tt-clean #chat .mes.tt-pick-last .mes_block::before {
+    content: attr(data-tt-pick-label);
+    position: absolute;
+    top: -14px;
+    left: 12px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--tt-primary);
+    color: var(--tt-background);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+body.tt-clean #chat .mes.tt-pick-first .mes_block::after,
+body.tt-clean #chat .mes.tt-pick-last .mes_block::after {
+    content: "\2713";
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--tt-primary);
+    color: var(--tt-background);
+    font-size: 14px;
+    line-height: 24px;
+    text-align: center;
+}
+
+body.tt-clean #chat .mes.tt-pick-faded .mes_block {
+    opacity: 0.45;
 }

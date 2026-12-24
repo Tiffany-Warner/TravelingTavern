@@ -31,7 +31,10 @@ class BridgeInstaller @Inject constructor(
     private var leaseOrigin: String? = null
     private var leaseScript: ScriptHandler? = null
 
-    /** Bridge scripts, then the clean-theme stylesheet (inert until `tt-clean` is set on the body). */
+    /**
+     * Bridge scripts, then the clean-theme stylesheet (inert until `tt-clean` is set on the body). The
+     * bridge's parts (memory-books.js) come before bridge.js, which starts them and adds their actions.
+     */
     private val scripts: String by lazy(LazyThreadSafetyMode.NONE) {
         val bridge = SCRIPT_ASSETS.joinToString("\n") { readAsset(it) }
         bridge + "\n" + BridgeScript.installStyle(CLEAN_THEME_STYLE_ID, readAsset(CLEAN_THEME_ASSET))
@@ -93,7 +96,7 @@ class BridgeInstaller @Inject constructor(
     }
 
     /**
-     * Runs st-selectors.js and bridge.js, installs the clean theme, and re-applies what the
+     * Runs st-selectors.js, the bridge's parts and bridge.js, installs the clean theme, and re-applies what the
      * page loses on a reload: clean mode, the app's foreground state and its theme colors.
      * Safe to run twice: the scripts guard themselves and the style tag is replaced.
      */
@@ -124,7 +127,7 @@ class BridgeInstaller @Inject constructor(
     private companion object {
         const val TAG = "BridgeInstaller"
         const val LISTENER_NAME = "TravelingTavern"
-        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/bridge.js")
+        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/bridge.js")
         const val CLEAN_THEME_ASSET = "web/clean-theme.css"
         const val CLEAN_THEME_STYLE_ID = "tt-clean-theme"
         const val LEASE_ASSET = "web/session-lease.js"

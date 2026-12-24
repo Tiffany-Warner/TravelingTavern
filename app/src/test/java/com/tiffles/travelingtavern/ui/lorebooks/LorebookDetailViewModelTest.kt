@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.lorebooks
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.lorebook
@@ -44,6 +45,7 @@ import org.junit.Test
 class LorebookDetailViewModelTest {
 
     private val lorebooks = FakeLorebookRepository()
+    private val page = FakePageRepository()
     private val characters = FakeCharacterRepository()
     private val seraphina = character("Seraphina")
 
@@ -69,7 +71,8 @@ class LorebookDetailViewModelTest {
         SetLorebookPictureUseCase(lorebooks),
         SetLorebookPhotoUseCase(lorebooks),
         GetCharacterLibraryUseCase(characters),
-        lorebooks
+        lorebooks,
+        page
     )
 
     private fun TestScope.collected(vm: LorebookDetailViewModel) = vm.also {
@@ -103,14 +106,14 @@ class LorebookDetailViewModelTest {
         assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
         lorebooks.failure = null
         val readsBefore = lorebooks.entriesCalls
-        lorebooks.reloadGate = CompletableDeferred()
+        page.reloadGate = CompletableDeferred()
 
         vm.retry()
-        assertEquals(1, lorebooks.reloadPageCalls)
+        assertEquals(1, page.reloadPageCalls)
         assertEquals(LorebookDetailUiState.Loading, vm.uiState.value)
         assertEquals("nothing sent to the page being replaced", readsBefore, lorebooks.entriesCalls)
 
-        lorebooks.reloadGate!!.complete(true)
+        page.reloadGate!!.complete(true)
         assertEquals(readsBefore + 1, lorebooks.entriesCalls)
         assertEquals(2, vm.success.entries.size)
     }
@@ -121,16 +124,16 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
         lorebooks.failure = null
         val readsBefore = lorebooks.entriesCalls
-        lorebooks.reloadGate = CompletableDeferred(false)
+        page.reloadGate = CompletableDeferred(false)
 
         vm.retry()
 
         assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
         assertEquals(readsBefore, lorebooks.entriesCalls)
 
-        lorebooks.reloadGate = null
+        page.reloadGate = null
         vm.retry()
-        assertEquals(2, lorebooks.reloadPageCalls)
+        assertEquals(2, page.reloadPageCalls)
         assertEquals(2, vm.success.entries.size)
     }
 
@@ -138,12 +141,12 @@ class LorebookDetailViewModelTest {
     fun `a second Retry while one waits is ignored`() = runTest {
         lorebooks.failure = LorebookFailure.Failed
         val vm = collected(viewModel())
-        lorebooks.reloadGate = CompletableDeferred()
+        page.reloadGate = CompletableDeferred()
 
         vm.retry()
         vm.retry()
 
-        assertEquals(1, lorebooks.reloadPageCalls)
+        assertEquals(1, page.reloadPageCalls)
     }
 
     @Test
@@ -153,7 +156,7 @@ class LorebookDetailViewModelTest {
         lorebooks.entriesByName["Eldoria"] = listOf(entry(0), entry(1), entry(2))
         lorebooks.entriesGate = CompletableDeferred()
 
-        lorebooks.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
         assertEquals("old entries stay on screen", 2, vm.success.entries.size)
 
         lorebooks.entriesGate!!.complete(Unit)
@@ -167,10 +170,10 @@ class LorebookDetailViewModelTest {
         assertEquals(LorebookDetailUiState.LoadFailed, vm.uiState.value)
         lorebooks.failure = null
 
-        lorebooks.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
 
         assertEquals(2, vm.success.entries.size)
-        assertEquals(0, lorebooks.reloadPageCalls)
+        assertEquals(0, page.reloadPageCalls)
     }
 
     @Test
@@ -178,7 +181,7 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
         lorebooks.failure = LorebookFailure.Failed
 
-        lorebooks.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
 
         assertEquals(2, vm.success.entries.size)
     }
@@ -188,7 +191,7 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
         lorebooks.entriesByName.clear()
 
-        lorebooks.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
 
         assertEquals(LorebookDetailUiState.NotFound, vm.uiState.value)
     }
@@ -198,10 +201,10 @@ class LorebookDetailViewModelTest {
         val vm = collected(viewModel())
         val first = CompletableDeferred<Unit>()
         lorebooks.entriesGate = first
-        lorebooks.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
         val second = CompletableDeferred<Unit>()
         lorebooks.entriesGate = second
-        lorebooks.pageReady.emit(Unit)
+        page.pageReady.emit(Unit)
         lorebooks.entriesByName["Eldoria"] = listOf(entry(0), entry(1), entry(2))
 
         first.complete(Unit)

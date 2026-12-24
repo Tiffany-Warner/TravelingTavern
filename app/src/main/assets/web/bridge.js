@@ -649,6 +649,22 @@
         jq()(W.chatLorebookButton).toggleClass(W.chatLorebookSetClass, isSet);
     }
 
+    /** True when Memory Books is installed and turned on. Rejects when SillyTavern's extension list can't be read. */
+    async function memoryBooksOn() {
+        const MB = S.memoryBooks;
+        const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
+        const found = extensions[MB.findExtension](MB.folder);
+        return !!found && found.enabled === true;
+    }
+
+    /** The installed Memory Books' manifest version, or '' when it can't be read. */
+    async function memoryBooksVersion() {
+        const MB = S.memoryBooks;
+        const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
+        const manifest = typeof extensions[MB.getManifest] === 'function' ? extensions[MB.getManifest](MB.folder) : null;
+        return manifest && typeof manifest.version === 'string' ? manifest.version : '';
+    }
+
     /**
      * True when Memory Books is installed, turned on and in Automatic mode, the mode that saves
      * memories into the chat's lorebook. False if SillyTavern's extension list can't be read.
@@ -656,9 +672,7 @@
     async function memoryBooksUsesChatLorebook(ctx) {
         const MB = S.memoryBooks;
         try {
-            const extensions = await import(new URL(MB.extensionsModulePath, location.href).href);
-            const found = extensions[MB.findExtension](MB.folder);
-            if (!found || found.enabled !== true) return false;
+            if (!(await memoryBooksOn())) return false;
             const own = (ctx[S.context.extensionSettings] || {})[MB.settingsKey];
             const settings = own ? own[MB.moduleSettings] : null;
             return !(settings && settings[MB.manualMode] === true);
@@ -1614,6 +1628,7 @@
             post('ready');
             sendLists();
             sendApiConnection();
+            readyParts(ctx);
         });
     }
 
@@ -3615,11 +3630,146 @@
         },
     };
 
-    window.__ttBridge = Object.freeze(Object.assign({}, lorebookActions, personaActions, chatActions, apiConnectionActions, {
+    // ---- Parts: other bridge scripts (memory-books.js), injected before this one, each push a
+    // factory to window.__ttBridgeParts. Each is called once with the kit and returns
+    // `{ actions, onReady, busy?, onChange? }`: its actions join window.__ttBridge (a name this file
+    // already uses keeps this file's action), onReady(ctx) runs each time SillyTavern reports ready,
+    // and busy() / onChange(fn) hold a page reload while the part is in the middle of something.
+
+    /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. */
+    async function readLorebookFresh(name) {
+        const wi = await worldInfo();
+        evict(wi, [name]);
+        return loadForEdit(wi, name);
+    }
+
+    /** SillyTavern's `translate(text, key)`: [text] in the page's language (itself when not translated). */
+    function translateText(text, key) {
+        return i18nApi().then(function (module) { return String(module[A.translate](text, key)); });
+    }
+
+    /** The chat the page has open: `{ characterId, chatFile, name }` (the character's name), or null for none. */
+    function openChatRef() {
+        const ctx = context();
+        const characterId = ctx ? currentCharacterId(ctx) : null;
+        const chatFile = ctx ? currentChatFile(ctx) : null;
+        if (!characterId || !chatFile) return null;
+        return { characterId: characterId, chatFile: chatFile, name: String(ctx[S.context.name2] || '') };
+    }
+
+    const partKit = Object.freeze({
+        post: post, postError: postError, context: context, openChat: openChatRef,
+        memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
+        readLorebook: readLorebookFresh,
+    });
+    const parts = startParts();
+
+    function startParts() {
+        const factories = Array.isArray(window.__ttBridgeParts) ? window.__ttBridgeParts : [];
+        delete window.__ttBridgeParts;
+        return factories.map(function (factory) {
+            try {
+                return factory(partKit) || {};
+            } catch (e) {
+                postError('Bridge part failed: ' + e);
+                return {};
+            }
+        });
+    }
+
+    function partActions() {
+        return Object.assign.apply(null, [{}].concat(parts.map(function (part) { return part.actions || {}; })));
+    }
+
+    function readyParts(ctx) {
+        parts.forEach(function (part) {
+            if (typeof part.onReady !== 'function') return;
+            try {
+                part.onReady(ctx);
+            } catch (e) {
+                postError('Bridge part failed: ' + e);
+            }
+        });
+    }
+
+    // ---- Reload when nothing would be lost
+
+    /**
+     * Why reloading the page now would lose something, or null: a reply running or not saved yet,
+     * or a chat save (`reply`); a message open in SillyTavern's editor (`edit`: SillyTavern asks
+     * "Leave site?" then, and the edit is lost).
+     */
+    function reloadBlocker() {
+        if (generating || replySettling || replySavePending()) return 'reply';
+        if (scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress])) return 'reply';
+        return isEditingMessage() ? 'edit' : null;
+    }
+
+    /** Calls [next] once the message editor has closed: a MutationObserver, no timer. */
+    function whenEditorCloses(next) {
+        const observer = new MutationObserver(function () {
+            if (isEditingMessage()) return;
+            observer.disconnect();
+            next();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
+
+    /** The first part that is busy now, or null. */
+    async function busyPart() {
+        for (const part of parts) {
+            if (typeof part.busy === 'function' && typeof part.onChange === 'function' && await part.busy()) return part;
+        }
+        return null;
+    }
+
+    /**
+     * Answers `reloadable` tagged [requestId] once a page reload would lose nothing: no blocker
+     * (reloadBlocker) and no busy part (Memory Books making a memory). Each wait ends on what ends
+     * it: the reply's save (the queue run after a reply, else SillyTavern's own short save flags),
+     * the editor closing, the busy part's next change. While waiting it posts `reloadWaiting` with
+     * the reason (reply, edit, memory) each time the reason changes. Reloads nothing itself.
+     */
+    function awaitReloadable(requestId) {
+        let told = null;
+        function tell(reason) {
+            if (reason === told) return;
+            told = reason;
+            post('reloadWaiting', { requestId: requestId, reason: reason });
+        }
+        function check() {
+            const blocker = reloadBlocker();
+            if (blocker === 'reply') {
+                tell('reply');
+                if (generating || replySettling) whenNotGenerating(check);
+                else setTimeout(check, SWITCH_POLL_MS);
+            } else if (blocker === 'edit') {
+                tell('edit');
+                whenEditorCloses(check);
+            } else {
+                busyPart().then(function (part) {
+                    if (!part) {
+                        post('reloadable', { requestId: requestId });
+                        return;
+                    }
+                    tell('memory');
+                    part.onChange(check);
+                }, function (e) {
+                    postError('Reload check failed: ' + e, 'awaitReloadable');
+                    // Answer anyway, so the app stops waiting: the new text is then read at the next load.
+                    post('reloadWaiting', { requestId: requestId, reason: 'failed' });
+                });
+            }
+        }
+        check();
+    }
+
+    window.__ttBridge = Object.freeze(Object.assign(partActions(), lorebookActions, personaActions, chatActions, apiConnectionActions, {
         requestCharacters: function (fromServer) {
             sendCharacters(fromServer === true);
         },
         requestRecentChats: sendRecentChats,
+        awaitReloadable: awaitReloadable,
         /** Posts `apiConnection` now. */
         requestApiConnection: sendApiConnection,
         createCharacter: createCharacter,

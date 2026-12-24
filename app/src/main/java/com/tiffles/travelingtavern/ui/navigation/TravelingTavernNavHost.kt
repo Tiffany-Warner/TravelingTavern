@@ -45,6 +45,9 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
 import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
@@ -52,6 +55,9 @@ import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
+import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
@@ -60,16 +66,26 @@ import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScr
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryScreen
 import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
 import com.tiffles.travelingtavern.ui.settings.SettingsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.MemoryBooksProfilesScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.MemoryPromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.SidePromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.SidePromptEditorScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
- * destinations (Connect, Chat, full SillyTavern, Licenses, lorebook detail and entry, Personas and the
- * persona editor) that hide the bar. The bar also hides while
+ * destinations (Connect, Chat, Review memory, full SillyTavern, Licenses, lorebook detail and entry,
+ * Personas and the persona editor) that hide the bar. The bar also hides while
  * the keyboard is open.
  *
  * The one SillyTavern WebView lives here, behind everything, attached for the whole session
@@ -287,6 +303,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
+                onOpenMemoryBooks = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_SETTINGS) },
                 onOpenFullSillyTavern = openFullSillyTavern,
                 onOpenLicenses = { navController.navigate(Routes.FullScreen.LICENSES) }
             )
@@ -313,20 +330,157 @@ private fun NavGraphBuilder.fullScreenDestinations(
             }
         ),
         deepLinks = listOf(navDeepLink { uriPattern = Routes.FullScreen.Chat.DEEP_LINK })
-    ) {
+    ) { entry ->
+        // How Review memory or Review summaries ended, left in this entry's handle by closeReviewMemory.
+        val reviewEnd by entry.savedStateHandle
+            .getStateFlow<ReviewMemoryEnd?>(Routes.FullScreen.REVIEW_MEMORY_END, null)
+            .collectAsStateWithLifecycle()
+        // Choose messages on Memories: set in this entry's handle on the way back.
+        val startPicking by entry.savedStateHandle
+            .getStateFlow(Routes.FullScreen.START_PICKING, false)
+            .collectAsStateWithLifecycle()
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenReview = navController::openReview,
+            onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
+            onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
+            reviewEnd = reviewEnd,
+            onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
+            startPicking = startPicking,
+            onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false }
         )
+    }
+    coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
+        ReviewMemoryScreen(
+            onEnded = { end -> navController.closeReviewMemory(entry, end) },
+            // Memory Books' own pop-up still waits in the page there.
+            onOpenFullSillyTavern = {
+                navController.closeReviewMemory(entry, ReviewMemoryEnd.Done)
+                navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN)
+            }
+        )
+    }
+    coveringComposable(Routes.FullScreen.REVIEW_SUMMARIES) { entry ->
+        ReviewSummariesScreen(
+            onEnded = { end -> navController.closeReviewMemory(entry, end) },
+            // Memory Books' own pop-up still waits in the page there.
+            onOpenFullSillyTavern = {
+                navController.closeReviewMemory(entry, ReviewMemoryEnd.Done)
+                navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN)
+            }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.Memories.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.Memories.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.Memories.ARG_CHAT_FILE) { type = NavType.StringType }
+        )
+    ) { entry ->
+        MemoriesScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.MemoryEditor.create(book, uid)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenReview = navController::openReview,
+            onChooseMessages = {
+                navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
+                navController.popIfTop(entry)
+            }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.MemoryEditor.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MemoryEditor.ARG_BOOK) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MemoryEditor.ARG_UID) { type = NavType.IntType }
+        )
+    ) { entry ->
+        MemoryEditorScreen(onBack = { navController.popIfTop(entry) })
     }
     // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).
     composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
     coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_SETTINGS) { entry ->
+        MemoryBooksSettingsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenProfiles = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROFILES) },
+            onOpenPrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_PROMPTS) },
+            onOpenSidePrompts = { navController.navigate(Routes.FullScreen.MEMORY_BOOKS_SIDE_PROMPTS) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_PROFILES) { entry ->
+        MemoryBooksProfilesScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { mode, profile -> navController.navigate(Routes.FullScreen.MemoryBooksProfile.create(mode.route, profile.index, profile.key)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.MemoryBooksProfile.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_MODE) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_INDEX) { type = NavType.IntType },
+            navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_KEY) { type = NavType.StringType }
+        )
+    ) { entry ->
+        ProfileEditorScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_PROMPTS) { entry ->
+        MemoryPromptsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { key, isNew -> navController.navigate(Routes.FullScreen.MemoryPrompt.create(key, isNew)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.MemoryPrompt.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MemoryPrompt.ARG_NEW) { type = NavType.BoolType },
+            navArgument(Routes.FullScreen.MemoryPrompt.ARG_KEY) { type = NavType.StringType }
+        )
+    ) { entry ->
+        PromptEditorScreen(
+            onBack = { navController.popIfTop(entry) },
+            // The copy's editor takes this one's place, so Back returns to the list.
+            onOpenCopy = { key ->
+                if (navController.currentBackStackEntry == entry) {
+                    navController.navigate(Routes.FullScreen.MemoryPrompt.create(key, isNew = true)) {
+                        popUpTo(entry.destination.id) { inclusive = true }
+                    }
+                }
+            },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(Routes.FullScreen.MEMORY_BOOKS_SIDE_PROMPTS) { entry ->
+        SidePromptsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { key -> navController.navigate(Routes.FullScreen.SidePrompt.create(key)) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.SidePrompt.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.SidePrompt.ARG_KEY) { type = NavType.StringType })
+    ) { entry ->
+        SidePromptEditorScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
     coveringComposable(Routes.FullScreen.API_CONNECTIONS) { entry ->
         ApiConnectionsScreen(
             onClose = { navController.popIfTop(entry) },
@@ -427,6 +581,32 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
     }
 }
 
+/** Opens another chat in place of the one showing, so Back from it goes where Back from this one would. */
+private fun NavHostController.openChatInPlace(characterId: String, chatFile: String) {
+    navigate(Routes.FullScreen.Chat.create(characterId, chatFile)) {
+        popUpTo(Routes.FullScreen.Chat.ROUTE) { inclusive = true }
+    }
+}
+
+/** Opens the screen for what Memory Books shows for review: one memory, or a round of summaries. */
+private fun NavHostController.openReview(review: PendingReview) {
+    val route = when (review) {
+        is MemoryPreview -> Routes.FullScreen.REVIEW_MEMORY
+        is SummaryPreview -> Routes.FullScreen.REVIEW_SUMMARIES
+    }
+    navigate(route) { launchSingleTop = true }
+}
+
+/**
+ * Leaves Review memory or Review summaries ([entry], if still on top) and tells the screen under it (Chat) how it ended,
+ * through that screen's SavedStateHandle.
+ */
+private fun NavHostController.closeReviewMemory(entry: NavBackStackEntry, end: ReviewMemoryEnd) {
+    if (currentBackStackEntry?.id != entry.id) return
+    previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.REVIEW_MEMORY_END, end)
+    popBackStack()
+}
+
 /**
  * Pops [entry] only while it is the top of the back stack, so a second close (Back during a save,
  * then the save's own close) can't also close the screen underneath. Unlike `dropUnlessResumed`,
@@ -441,6 +621,14 @@ internal fun NavHostController.popIfTop(entry: NavBackStackEntry) {
  * A destination drawn over the WebView: an opaque surface that also consumes touches, so
  * nothing reaches the page underneath.
  */
+/** The profile editor's mode as its route spells it. */
+private val ProfileEditorMode.route: String
+    get() = when (this) {
+        ProfileEditorMode.Edit -> Routes.FullScreen.MemoryBooksProfile.MODE_EDIT
+        ProfileEditorMode.New -> Routes.FullScreen.MemoryBooksProfile.MODE_NEW
+        ProfileEditorMode.Duplicate -> Routes.FullScreen.MemoryBooksProfile.MODE_DUPLICATE
+    }
+
 private fun NavGraphBuilder.coveringComposable(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),

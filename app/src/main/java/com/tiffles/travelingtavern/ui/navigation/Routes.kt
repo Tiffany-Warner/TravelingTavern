@@ -34,6 +34,92 @@ object Routes {
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
+        /** Memory Books' phone settings, from its Settings row. */
+        const val MEMORY_BOOKS_SETTINGS = "settings/memory-books"
+
+        /** Memory Books' profiles, from its settings screen. */
+        const val MEMORY_BOOKS_PROFILES = "settings/memory-books/profiles"
+
+        /**
+         * The profile editor: profile [ARG_INDEX] in Memory Books' list while it has key [ARG_KEY]
+         * (URL-encoded). [ARG_MODE] [MODE_EDIT] edits it; [MODE_NEW] and [MODE_DUPLICATE] start a new
+         * profile copied from it, saved only on Save.
+         */
+        object MemoryBooksProfile {
+            const val ARG_INDEX = "index"
+            const val ARG_KEY = "key"
+            const val ARG_MODE = "mode"
+            const val MODE_EDIT = "edit"
+            const val MODE_NEW = "new"
+            const val MODE_DUPLICATE = "duplicate"
+            const val ROUTE = "settings/memory-books/profile/{$ARG_MODE}/{$ARG_INDEX}/{$ARG_KEY}"
+
+            fun create(mode: String, index: Int, key: String): String =
+                "settings/memory-books/profile/$mode/$index/${Uri.encode(key)}"
+        }
+
+        /** Memory Books' summary prompts, from its settings screen. */
+        const val MEMORY_BOOKS_PROMPTS = "settings/memory-books/prompts"
+
+        /**
+         * The prompt editor for summary prompt [ARG_KEY] (URL-encoded). [ARG_NEW] true: a prompt the
+         * user just made (New prompt, Duplicate, Make a copy), which offers Use in a profile once saved.
+         */
+        object MemoryPrompt {
+            const val ARG_KEY = "key"
+            const val ARG_NEW = "new"
+            const val ROUTE = "settings/memory-books/prompt/{$ARG_NEW}/{$ARG_KEY}"
+
+            fun create(key: String, isNew: Boolean): String = "settings/memory-books/prompt/$isNew/${Uri.encode(key)}"
+        }
+
+        /** Memory Books' side prompts, from its settings screen. */
+        const val MEMORY_BOOKS_SIDE_PROMPTS = "settings/memory-books/side-prompts"
+
+        /** The side prompt editor for side prompt [ARG_KEY] (URL-encoded). */
+        object SidePrompt {
+            const val ARG_KEY = "key"
+            const val ROUTE = "settings/memory-books/side-prompt/{$ARG_KEY}"
+
+            fun create(key: String): String = "settings/memory-books/side-prompt/${Uri.encode(key)}"
+        }
+
+        /**
+         * Review memory, opened over Chat when Memory Books shows its memory preview. Memory Books
+         * shows one preview at a time, so no ID travels: the screen reviews the one open now.
+         */
+        const val REVIEW_MEMORY = "memory/review"
+
+        /** Review summaries, the same for Memory Books' consolidation preview. */
+        const val REVIEW_SUMMARIES = "memory/review-summaries"
+
+        /**
+         * Key in the opening screen's SavedStateHandle for how Review memory or
+         * Review summaries ended (a `ReviewMemoryEnd`), so Chat can say why nothing was saved.
+         */
+        const val REVIEW_MEMORY_END = "reviewMemoryEnd"
+
+        /** Key in Chat's SavedStateHandle: Memories asked Chat to start choosing messages for a memory. */
+        const val START_PICKING = "startPicking"
+
+        /** A chat's Memories, from Chat's ⋮: character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        object Memories {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "memories/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+
+            fun create(characterId: String, chatFile: String): String = "memories/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
+        /** One Memory Books entry [ARG_UID] in lorebook [ARG_BOOK], from Memories. */
+        object MemoryEditor {
+            const val ARG_BOOK = "book"
+            const val ARG_UID = "uid"
+            const val ROUTE = "memory/edit/{$ARG_BOOK}/{$ARG_UID}"
+
+            fun create(book: String, uid: Int): String = "memory/edit/${Uri.encode(book)}/$uid"
+        }
+
         /** Create a character, from the + on Characters. */
         const val CREATE_CHARACTER = "character/new"
 

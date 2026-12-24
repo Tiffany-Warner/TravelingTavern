@@ -23,7 +23,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 @Composable
 fun ReplySaveStuckBanner(onRefresh: () -> Unit, modifier: Modifier = Modifier) {
     // A live region, so TalkBack reads it when it appears.
-    ErrorBanner(
+    InlineBanner(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         actions = { TextButton(onClick = onRefresh) { Text(stringResource(R.string.lease_refresh)) } }
     ) {

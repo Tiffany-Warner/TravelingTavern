@@ -19,6 +19,9 @@ import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
@@ -26,6 +29,8 @@ import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
 import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
+import com.tiffles.travelingtavern.data.settings.PromptBackupStore
+import com.tiffles.travelingtavern.data.settings.PromptBackups
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
@@ -38,6 +43,9 @@ import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import dagger.Binds
@@ -72,6 +80,15 @@ abstract class DataModule {
     abstract fun bindLorebookRepository(impl: LorebookRepositoryImpl): LorebookRepository
 
     @Binds
+    abstract fun bindPageRepository(impl: PageRepositoryImpl): PageRepository
+
+    @Binds
+    abstract fun bindMemoryBooksRepository(impl: MemoryBooksRepositoryImpl): MemoryBooksRepository
+
+    @Binds
+    abstract fun bindMemoryBooksSettingsRepository(impl: MemoryBooksSettingsRepositoryImpl): MemoryBooksSettingsRepository
+
+    @Binds
     abstract fun bindPersonaRepository(impl: PersonaRepositoryImpl): PersonaRepository
 
     @Binds
@@ -85,6 +102,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository
+
+    @Binds
+    abstract fun bindPromptBackups(impl: PromptBackupStore): PromptBackups
 
     @Binds
     abstract fun bindLeaseRepository(impl: LeaseRepositoryImpl): LeaseRepository

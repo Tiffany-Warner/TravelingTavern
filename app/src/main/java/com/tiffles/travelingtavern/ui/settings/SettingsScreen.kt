@@ -26,15 +26,15 @@ import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
+import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.components.openInBrowser
 import com.tiffles.travelingtavern.ui.settings.components.SettingsFooter
-import com.tiffles.travelingtavern.ui.settings.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Settings tab: large rows in three groups (You, Connection, SillyTavern), each
- * opening its own page, and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
+ * The Settings tab: large rows in groups (You, Connection, Memories while Memory Books is on,
+ * SillyTavern), each opening its own page, and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
  */
 @Composable
 fun SettingsScreen(
@@ -44,6 +44,7 @@ fun SettingsScreen(
     onOpenProtection: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenMemoryBooks: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -58,6 +59,7 @@ fun SettingsScreen(
         onOpenFullSillyTavern = onOpenFullSillyTavern,
         onOpenLicenses = onOpenLicenses,
         onOpenSource = { context.openInBrowser(ProjectLinks.APP_SOURCE_URL) },
+        onOpenMemoryBooks = onOpenMemoryBooks,
         modifier = modifier
     )
 }
@@ -74,7 +76,8 @@ fun SettingsContent(
     onOpenFullSillyTavern: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenSource: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenMemoryBooks: () -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -89,6 +92,7 @@ fun SettingsContent(
         ) {
             YouGroup(uiState, onOpenPersonas)
             ConnectionGroup(uiState, onOpenApiConnections, onOpenServer)
+            MemoriesGroup(uiState.memoryBooks, onOpenMemoryBooks)
             SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
             SettingsFooter(
                 appVersion = uiState.appVersion,
@@ -128,6 +132,24 @@ private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -
         title = stringResource(R.string.settings_server),
         status = serverStatus(uiState.serverAddress, uiState.hasLogin),
         onClick = onOpenServer
+    )
+}
+
+/** Memories: the Memory Books row, only while Memory Books is installed and on. */
+@Composable
+private fun MemoriesGroup(row: MemoryBooksRow, onOpenMemoryBooks: () -> Unit) {
+    val status = when (row) {
+        MemoryBooksRow.Hidden -> return
+        MemoryBooksRow.Checking -> stringResource(R.string.settings_checking)
+        MemoryBooksRow.Unreadable -> stringResource(R.string.settings_memory_books_unreadable)
+        is MemoryBooksRow.Named -> stringResource(R.string.settings_memory_books_default, row.defaultProfile)
+    }
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_memories))
+    SettingsRow(
+        icon = R.drawable.ic_book_outline,
+        title = stringResource(R.string.settings_memory_books),
+        status = status,
+        onClick = onOpenMemoryBooks
     )
 }
 
@@ -255,7 +277,8 @@ private fun SettingsPreview(
                 hasLogin = true,
                 protection = protection,
                 sillyTavernUnavailable = sillyTavernUnavailable,
-                appVersion = "0.1.28"
+                appVersion = "0.1.28",
+                memoryBooks = if (sillyTavernUnavailable) MemoryBooksRow.Hidden else MemoryBooksRow.Named("Main")
             ),
             onOpenPersonas = {},
             onOpenApiConnections = {},

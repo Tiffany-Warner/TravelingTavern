@@ -50,7 +50,8 @@ import kotlin.random.Random
  * and sent once more at the page's next holder report, while the app stays in the foreground,
  * for at most [ReturnCheck.REDO_WAIT].
  *
- * **Reply in the background**: when a holder's reply starts (`busy` turns `true`) with the
+ * **Reply in the background**: when a reply starts (`busy` turns `true`, on a holder or on a page
+ * parked while still holder in the lease file, such as a file that didn't load) with the
  * app in the foreground, the reply service starts (Android 14+, [ReplyServiceController]); it
  * stops once the reply and the release that follows it are done. Going to the background during
  * a reply with the service running defers the release until the reply ends (`busy: false`, which
@@ -169,15 +170,18 @@ class LeaseLifecycle internal constructor(
         }
     }
 
-    /** Releases if this page is a holder that isn't generating; see [onBackgroundWhileBusy] otherwise. */
+    /**
+     * Releases if this page is a holder that isn't generating; see [onBackgroundWhileBusy] for a
+     * reply, also on a parked page that still reports one (its release then finds it isn't holder).
+     */
     private fun onBackground() {
         returned = false
         val status = store.status.value
-        if (status !is LeaseStatus.Holder) {
-            Log.d(TAG, "Background: not holder, nothing to release")
-            return
+        when {
+            status.isReplying() -> onBackgroundWhileBusy()
+            status is LeaseStatus.Holder -> releaseIfHolder()
+            else -> Log.d(TAG, "Background: not holder, nothing to release")
         }
-        if (status.busy) onBackgroundWhileBusy() else releaseIfHolder()
     }
 
     /**
@@ -201,7 +205,7 @@ class LeaseLifecycle internal constructor(
         }
     }
 
-    /** A holder's reply started: the reply service starts, but only from the foreground. */
+    /** A reply started: the reply service starts, but only from the foreground. */
     private fun onReplyStarted() {
         when {
             !isForeground.value -> Log.i(TAG, "Reply started in the background: no reply service")
@@ -436,8 +440,12 @@ class LeaseLifecycle internal constructor(
     }
 }
 
-/** A holder generating a reply (`busy`). */
-private fun LeaseStatus.isReplying(): Boolean = this is LeaseStatus.Holder && busy
+/** A page generating a reply (`busy`): a holder, or a parked page that still reports one. */
+private fun LeaseStatus.isReplying(): Boolean = when (this) {
+    is LeaseStatus.Holder -> busy
+    is LeaseStatus.Parked -> busy
+    else -> false
+}
 
 /** The wait before another release attempt: a random 100–200 ms. */
 internal fun releaseBackoff(random: Random = Random): Duration = random.nextLong(100L, 201L).milliseconds

@@ -158,13 +158,18 @@ private fun LeaseAction.labelRes(): Int = when (this) {
 /**
  * The warning step's title and line (the desktop overlay's texts, worded for the phone). Turning
  * protection off after a chat that didn't load says what's at stake there: the greeting saved over
- * the whole chat.
+ * the whole chat; after a file that didn't load, an extension's defaults saved over that file.
  */
 private fun LeaseAction.warningRes(state: ScrimState): Pair<Int, Int> = when (this) {
     LeaseAction.TakeOverAnyway -> R.string.lease_warn_take_over_title to R.string.lease_warn_take_over_line
     LeaseAction.ContinueWithoutProtection -> R.string.lease_warn_continue_title to R.string.lease_warn_turn_off_line
-    else -> R.string.lease_warn_turn_off_title to
-        if (state == ScrimState.ChatNotLoaded) R.string.lease_warn_turn_off_chat_not_loaded_line else R.string.lease_warn_turn_off_line
+    else -> R.string.lease_warn_turn_off_title to state.turnOffWarningLine()
+}
+
+private fun ScrimState.turnOffWarningLine(): Int = when (this) {
+    ScrimState.ChatNotLoaded -> R.string.lease_warn_turn_off_chat_not_loaded_line
+    ScrimState.FileNotLoaded -> R.string.lease_warn_turn_off_file_not_loaded_line
+    else -> R.string.lease_warn_turn_off_line
 }
 
 private fun ScrimState.titleRes(): Int = when (this) {
@@ -178,6 +183,7 @@ private fun ScrimState.titleRes(): Int = when (this) {
     ScrimState.UpdateApp, ScrimState.UpdateWebView -> R.string.lease_update_title
     ScrimState.ReloadNeeded -> R.string.lease_reload_title
     ScrimState.ChatNotLoaded -> R.string.lease_chat_not_loaded_title
+    ScrimState.FileNotLoaded -> R.string.lease_file_not_loaded_title
     ScrimState.RestartNeeded -> R.string.lease_restart_title
 }
 
@@ -194,6 +200,7 @@ private fun ScrimState.lineRes(actions: List<LeaseAction>): Int = when (this) {
     ScrimState.UpdateApp -> R.string.lease_update_app_line
     ScrimState.ReloadNeeded -> R.string.lease_reload_line
     ScrimState.ChatNotLoaded -> R.string.lease_chat_not_loaded_line
+    ScrimState.FileNotLoaded -> R.string.lease_file_not_loaded_line
     ScrimState.RestartNeeded -> R.string.lease_restart_line
     ScrimState.UpdateWebView -> R.string.lease_update_webview_line
 }

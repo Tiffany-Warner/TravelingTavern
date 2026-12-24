@@ -35,6 +35,7 @@
 - Chats keyed by ST's avatar file + chat file name; times from `send_date`. No app chat IDs or copies
 - Anything affecting generation is saved in ST, never WebView-session-only. Exception: a deferred texting/story style, if it returns, is stored per chat in the app. Vibes (Phase 2) keep generation settings in ST (profile + preset copy); only name, icon, chips and description live on the phone
 - Code never makes generation calls to the connected model on the user's behalf: every generation starts from a user tap; no automatic retries or regenerates (user rule, 2026-11-22)
+    - Named exceptions (user decisions): the extension's automatic Connect press after a takeover; Memory Books' own automatic memories, turned on only by the user's **Make memories automatically** switch (Settings → Memory Books, "When on, Memory Books sends requests to the model it is set up with, on its own."; 2026-12-18); and Memory Books' side prompts that run by themselves (after each memory or every N messages), turned on only by the user's switch on that side prompt (Settings → Memory Books → Side prompts, the same line under it; 2026-12-20). Memory Books makes them in the page; the app never starts one
 
 ## WebView
 - Exactly one instance, owned by `@Singleton` `data/webview/WebViewHolder`

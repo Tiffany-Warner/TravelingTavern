@@ -92,6 +92,14 @@ class CharacterLorebooksContentTest {
     }
 
     @Test
+    fun anAdditionalLorebookNamedLikeAFixedRowShows() {
+        show(state(additional = listOf(card("primary", 9))))
+
+        composeRule.onNodeWithText("primary").assertIsDisplayed()
+        composeRule.onNodeWithText("Harbor City").assertIsDisplayed()
+    }
+
+    @Test
     fun theCrossUntiesAnAdditionalLorebook_andTheRowOpensIt() {
         show(state())
 

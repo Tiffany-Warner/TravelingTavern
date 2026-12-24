@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.session.toLeaseStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** A message posted by `bridge.js`. Data-layer only — never handed to the UI. */
 sealed interface BridgeMessage {
@@ -302,9 +303,250 @@ sealed interface BridgeMessage {
     @Serializable
     data class ApiResult(val requestId: String, val ok: Boolean, val name: String? = null) : BridgeMessage
 
+    /** A Memory Books preview open in the page. [id] counts previews of both kinds within one page load. */
+    sealed interface Preview : BridgeMessage {
+        val id: Int
+    }
+
+    /**
+     * Memory Books opened its memory preview in the page: what its fields hold. [titleLocked]: a side prompt (tracker) preview, whose title can't change.
+     * [chat]: the chat open when it appeared, the one the memory is for.
+     */
+    @Serializable
+    data class MemoryPreview(
+        override val id: Int,
+        val title: String,
+        val content: String,
+        val keywords: List<String> = emptyList(),
+        val titleLocked: Boolean = false,
+        val trackerName: String? = null,
+        val scene: MemorySceneDto? = null,
+        val chat: MemoryChatDto
+    ) : Preview
+
+    /**
+     * Memory Books opened its consolidation preview in the page: one of [cards] per summary. [tier]:
+     * their kind ("Arc"). [choices]: each can be kept or written again. [saved]: summaries saved in
+     * earlier rounds; [leftOver]: memories no summary took. [chat]: the chat they are for.
+     */
+    @Serializable
+    data class SummaryPreview(
+        override val id: Int,
+        val tier: String,
+        val choices: Boolean,
+        val saved: Int = 0,
+        val leftOver: Int = 0,
+        val cards: List<SummaryCardDto>,
+        val chat: MemoryChatDto
+    ) : Preview
+
+    /** Memory Books' preview [id] closed (answered in the app or the page, or closed by Memory Books). */
+    @Serializable
+    data class MemoryPreviewClosed(val id: Int) : BridgeMessage
+
+    /** The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`, `mismatch` or `failed`. */
+    @Serializable
+    data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * Memory Books' jobs for the page's open chat [chat] (null when there are none), as its Jobs
+     * drawer lists them. Sent again whenever the list changes in anything but the elapsed times.
+     */
+    @Serializable
+    data class MemoryJobs(val chat: MemoryChatDto? = null, val jobs: List<MemoryJobDto> = emptyList()) : BridgeMessage
+
+    /** The answer to `cancelMemoryJob` / `retryMemoryJob` / `makeMemory`, tagged [requestId]. [error] is `gone` or `failed`. */
+    @Serializable
+    data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The answer to `requestChatDisplay` / `setChatDisplay`, tagged [requestId]: Memory Books' line
+     * where memories end, its jump button and its Clip button. [ok] false: no Memory Books settings.
+     */
+    @Serializable
+    data class ChatDisplay(
+        val requestId: String,
+        val ok: Boolean,
+        val line: Boolean = false,
+        val jumpButton: Boolean = false,
+        val clipButton: Boolean = false
+    ) : BridgeMessage
+
+    /**
+     * The answer to `requestMemoryBooksSettings` and to each settings or profile change, tagged
+     * [requestId]: Memory Books' settings the phone shows (by the app's names, kept as stored: the
+     * app checks each value), its profiles and the default's index. [checked]: a Memory Books
+     * version the app was checked with. [created]: a new profile's index. [error]: `notFound`
+     * (no Memory Books settings), `unchecked`, `gone`, `readOnly`, `invalid`, `notAllowed` or `failed`.
+     */
+    @Serializable
+    data class MemoryBooksSettings(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val checked: Boolean = false,
+        val settings: JsonObject = JsonObject(emptyMap()),
+        val profiles: List<MemoryBooksProfileDto> = emptyList(),
+        val defaultProfile: Int = 0,
+        val providers: List<ProfileProviderDto> = emptyList(),
+        val created: Int? = null
+    ) : BridgeMessage
+
+    /**
+     * The answer to a summary prompt read or write, tagged [requestId]. [error] when not [ok]:
+     * `unreadable` (the file can't be read or isn't Memory Books' shape; nothing written),
+     * `unchecked`, `invalid`, `gone`, `failed`. [checked]: writes allowed on this Memory Books
+     * version. [written]: the file was written (Memory Books' copy in the page is now old).
+     * [created]: the new prompt's key. [file]: the whole prompt file as read (or as written), for
+     * the phone's copy; never logged. [before]: on a write, the file as read before the change.
+     */
+    @Serializable
+    data class MemoryPrompts(
+        override val requestId: String,
+        override val ok: Boolean,
+        override val error: String? = null,
+        override val checked: Boolean = false,
+        override val written: Boolean = false,
+        val created: String? = null,
+        val prompts: List<MemoryPromptDto> = emptyList(),
+        override val file: JsonObject? = null,
+        override val before: JsonObject? = null
+    ) : BridgeMessage, PromptFileAnswer
+
+    /**
+     * The answer to a side prompt read or write, tagged [requestId]. [error] when not [ok]:
+     * `unreadable`, `unchecked`, `invalid`, `gone`, `notAllowed` (Memory Assistance, or a switch on
+     * a prompt that doesn't run by itself), `changed`, `macro` / `keywordMacro` (with [macros], the
+     * custom macros that refused the save), `failed`. [written]: the app wrote the file (Memory
+     * Books' copy in the page is now old); a switch made with Memory Books' own command isn't.
+     * [hasSets]: the file has a side prompt set. [file] / [before]: as for [MemoryPrompts].
+     */
+    @Serializable
+    data class SidePrompts(
+        override val requestId: String,
+        override val ok: Boolean,
+        override val error: String? = null,
+        override val checked: Boolean = false,
+        override val written: Boolean = false,
+        val prompts: List<SidePromptDto> = emptyList(),
+        val hasSets: Boolean = false,
+        val macros: List<String> = emptyList(),
+        override val file: JsonObject? = null,
+        override val before: JsonObject? = null
+    ) : BridgeMessage, PromptFileAnswer
+
+    /** The answer to `awaitReloadable` [requestId]: reloading the page now would lose nothing. */
+    @Serializable
+    data class Reloadable(val requestId: String) : BridgeMessage
+
+    /**
+     * `awaitReloadable` [requestId] is still waiting, for [reason]: `reply` (a reply or chat save),
+     * `edit` (a message open in the editor) or `memory` (Memory Books making a memory); `failed`:
+     * the page's check failed and it stops waiting (no reload).
+     */
+    @Serializable
+    data class ReloadWaiting(val requestId: String, val reason: String) : BridgeMessage
+
+    /** While the app is choosing messages, the user tapped message [id] in the chat. */
+    @Serializable
+    data class MessagePicked(val id: Int) : BridgeMessage
+
+    /** Whether Memory Books is installed and turned on, sent each time SillyTavern is ready. */
+    @Serializable
+    data class MemoryBooksState(val on: Boolean = false) : BridgeMessage
+
+    /** Lorebook [name] was saved (by Memory Books, the app or full SillyTavern). */
+    @Serializable
+    data class MemoryBookChanged(val name: String) : BridgeMessage
+
+    /**
+     * The answer to `requestMemoryBook` / `requestMemories`, tagged [requestId]. [error]: `notOpen`
+     * (that chat isn't open in the page), `notFound` (no such lorebook) or `failed`. `requestMemories`
+     * fills only [book] and [entries].
+     */
+    @Serializable
+    data class MemoryBook(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val book: String? = null,
+        val manual: Boolean = false,
+        val boundary: Int? = null,
+        val messageCount: Int = 0,
+        val processing: Boolean = false,
+        val previews: Boolean = false,
+        val overlapAllowed: Boolean = false,
+        val profile: String? = null,
+        val entries: List<MemoryEntryDto> = emptyList()
+    ) : BridgeMessage
+
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
 }
+
+/** One summary of a consolidation preview, its fields as the pop-up holds them and the memories it was made from. */
+@Serializable
+data class SummaryCardDto(
+    val index: Int,
+    val heading: String = "",
+    val title: String,
+    val content: String,
+    val keywords: List<String> = emptyList(),
+    val keep: Boolean = true,
+    val sources: List<SummarySourceDto> = emptyList()
+)
+
+/** A memory a summary was made from: its [title] and the first words of its text. */
+@Serializable
+data class SummarySourceDto(val title: String, val excerpt: String = "")
+
+/** A preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
+@Serializable
+data class MemoryChatDto(val characterId: String, val chatFile: String, val name: String = "")
+
+/**
+ * One Memory Books job. [state]: `making`, `waiting`, `review` or `failed` (anything else is
+ * ignored). [kind]: `memory`, or `other` (a summary or side prompt, named by [title]). Messages
+ * [start]–[end] when the drawer shows them; [elapsed] seconds since it started.
+ */
+@Serializable
+data class MemoryJobDto(
+    val id: String,
+    val state: String,
+    val kind: String = "",
+    val title: String = "",
+    val start: Int? = null,
+    val end: Int? = null,
+    val elapsed: Long? = null,
+    val error: String? = null
+)
+
+/**
+ * One Memory Books entry: [kind] `memory`, `summary`, `tracker` or `clip`. [start] / [end] (message
+ * ids) and [chatId] (the chat file) only on memories; [tier] only on summaries.
+ */
+@Serializable
+data class MemoryEntryDto(
+    val uid: Int,
+    val title: String = "",
+    val keys: List<String> = emptyList(),
+    val content: String = "",
+    val disabled: Boolean = false,
+    val kind: String,
+    val start: Int? = null,
+    val end: Int? = null,
+    val chatId: String? = null,
+    val tier: Int? = null
+)
+
+/** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */
+@Serializable
+data class MemorySceneDto(
+    val start: Int? = null,
+    val end: Int? = null,
+    val count: Int? = null,
+    val profile: String? = null
+)
 
 /**
  * A character as `bridge.js` reports it. [avatarUrl] is the small thumbnail,
@@ -410,3 +652,73 @@ data class ApiModelDto(val id: String, val name: String = "")
 /** A Connection Manager profile: SillyTavern's [id] and its [name]. */
 @Serializable
 data class ConnectionProfileDto(val id: String, val name: String)
+
+/**
+ * One Memory Books profile at [index] in its list, never with an address or API key. [api]: its
+ * connection, Memory Books' own value. [readOnly]: `ownKey`, `boundConnection` or `unknown`, null
+ * when the app may edit it. [legacyPrompt]: an old custom prompt wins over [prompt].
+ */
+@Serializable
+data class MemoryBooksProfileDto(
+    val index: Int,
+    val key: String = "",
+    val name: String = "",
+    val api: String = "",
+    val builtin: Boolean = false,
+    val legacyPrompt: Boolean = false,
+    val readOnly: String? = null,
+    val model: String? = null,
+    val temperature: Double? = null,
+    val prompt: String? = null
+)
+
+/** What every answer about one of Memory Books' prompt files carries (see [BridgeMessage.MemoryPrompts]). */
+interface PromptFileAnswer {
+    val requestId: String
+    val ok: Boolean
+    val error: String?
+    val checked: Boolean
+    val written: Boolean
+    val file: JsonObject?
+    val before: JsonObject?
+}
+
+/**
+ * One side prompt as Memory Books' file has it. [runs]: when Memory Books runs it (none for
+ * Memory Assistance, which is [special]).
+ */
+@Serializable
+data class SidePromptDto(
+    val key: String,
+    val name: String,
+    val enabled: Boolean = false,
+    val prompt: String = "",
+    val responseFormat: String = "",
+    val builtin: Boolean = false,
+    val special: Boolean = false,
+    val runs: SidePromptRunsDto? = null
+)
+
+/**
+ * When Memory Books runs a side prompt: [afterMemory], every [interval] messages (null for none),
+ * and by hand ([manual]). The automatic ones are left out when a custom macro stops them.
+ */
+@Serializable
+data class SidePromptRunsDto(val afterMemory: Boolean = false, val interval: Int? = null, val manual: Boolean = false)
+
+/** One of Memory Books' named providers: its own value [api] and its [name]. */
+@Serializable
+data class ProfileProviderDto(val api: String, val name: String)
+
+/**
+ * One summary prompt: an entry of Memory Books' prompt file with its [text], or a built-in without
+ * an entry (no [text]: only Memory Books has it). [usedBy]: the names of the profiles using it.
+ */
+@Serializable
+data class MemoryPromptDto(
+    val key: String,
+    val name: String,
+    val text: String? = null,
+    val builtin: Boolean = false,
+    val usedBy: List<String> = emptyList()
+)

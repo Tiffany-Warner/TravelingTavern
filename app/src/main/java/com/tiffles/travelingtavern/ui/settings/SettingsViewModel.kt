@@ -9,15 +9,26 @@ import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -31,6 +42,19 @@ sealed interface DefaultPersona {
     data class Named(val name: String) : DefaultPersona
 }
 
+/** The Memory Books row: shown only while Memory Books is installed and on. */
+sealed interface MemoryBooksRow {
+    data object Hidden : MemoryBooksRow
+
+    /** Its settings are being read. */
+    data object Checking : MemoryBooksRow
+
+    /** Its settings couldn't be read; the row still opens its page, which offers Retry. */
+    data object Unreadable : MemoryBooksRow
+
+    data class Named(val defaultProfile: String) : MemoryBooksRow
+}
+
 /** The API connections row's status line: null `connection` while SillyTavern hasn't reported. */
 data class ApiRowStatus(val connection: ApiConnection? = null)
 
@@ -39,6 +63,7 @@ data class ApiRowStatus(val connection: ApiConnection? = null)
  * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
  * [sillyTavernUnavailable]: the page failed to load, so the rows SillyTavern reports
  * (Personas, API connections, Overwrite protection) say so instead of checking forever.
+ * [memoryBooks]: the Memory Books row, with the default profile's name.
  */
 data class SettingsUiState(
     val defaultPersona: DefaultPersona = DefaultPersona.Checking,
@@ -47,7 +72,8 @@ data class SettingsUiState(
     val hasLogin: Boolean = false,
     val protection: ProtectionStatus = ProtectionStatus.Checking,
     val sillyTavernUnavailable: Boolean = false,
-    val appVersion: String = ""
+    val appVersion: String = "",
+    val memoryBooks: MemoryBooksRow = MemoryBooksRow.Hidden
 )
 
 /** The Settings tab: one list of rows, each opening its own page, and a footer. */
@@ -56,8 +82,25 @@ class SettingsViewModel @Inject constructor(
     serverConfig: ServerConfigRepository,
     personas: PersonaRepository,
     lease: LeaseRepository,
-    apiConnections: ApiConnectionRepository
+    apiConnections: ApiConnectionRepository,
+    memoryBooks: MemoryBooksRepository,
+    memoryBooksSettings: MemoryBooksSettingsRepository
 ) : ViewModel() {
+
+    /** Read again each time Memory Books reports on (a page load); the last known name shows meanwhile. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val memoryBooksRow: Flow<MemoryBooksRow> = memoryBooks.available.flatMapLatest { on ->
+        if (!on) {
+            flowOf<MemoryBooksRow>(MemoryBooksRow.Hidden)
+        } else {
+            flow<MemoryBooksRow> {
+                if (memoryBooksSettings.latest.value == null) emit(MemoryBooksRow.Checking)
+                val read = memoryBooksSettings.setup()
+                if (read.isFailure && memoryBooksSettings.latest.value == null) emit(MemoryBooksRow.Unreadable)
+                emitAll(memoryBooksSettings.latest.filterNotNull().map { memoryBooksRowOf(it) })
+            }
+        }
+    }
 
     val uiState: StateFlow<SettingsUiState> =
         combine(
@@ -68,7 +111,7 @@ class SettingsViewModel @Inject constructor(
             personas.pageState
         ) { config, list, protection, connection, page ->
             settingsUiState(config, list, protection, BuildConfig.VERSION_NAME, connection, page)
-        }.stateIn(
+        }.combine(memoryBooksRow) { state, row -> state.copy(memoryBooks = row) }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT),
             SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
@@ -78,6 +121,9 @@ class SettingsViewModel @Inject constructor(
         val STOP_TIMEOUT = 5.seconds
     }
 }
+
+internal fun memoryBooksRowOf(setup: MemoryBooksSetup): MemoryBooksRow =
+    setup.defaultProfile?.let { MemoryBooksRow.Named(it.name) } ?: MemoryBooksRow.Unreadable
 
 internal fun settingsUiState(
     config: ServerConfig?,

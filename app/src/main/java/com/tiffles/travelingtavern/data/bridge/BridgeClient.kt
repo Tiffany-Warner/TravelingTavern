@@ -6,14 +6,15 @@ import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -358,6 +359,252 @@ class BridgeClient @Inject constructor(
 
     suspend fun setDefaultPersona(requestId: String, avatarId: String, isDefault: Boolean) =
         run(BridgeScript.call("setDefaultPersona", JsonPrimitive(requestId), JsonPrimitive(avatarId), JsonPrimitive(isDefault)))
+
+    /**
+     * Answers Memory Books' preview [previewId] as a tap in its pop-up would: [action] `save` (with
+     * [title], [content] and [keywords]) or `discard`. Answered by `memoryPreviewResult` tagged
+     * [requestId]. User origin (the lease is checked first): Save writes a lorebook entry.
+     */
+    suspend fun answerMemoryPreview(
+        requestId: String,
+        previewId: Int,
+        action: String,
+        title: String,
+        content: String,
+        keywords: List<String>
+    ) = run(
+        BridgeScript.call(
+            "answerMemoryPreview",
+            JsonPrimitive(requestId),
+            JsonPrimitive(previewId),
+            JsonPrimitive(action),
+            JsonPrimitive(title),
+            JsonPrimitive(content),
+            JsonArray(keywords.map(::JsonPrimitive))
+        )
+    )
+
+    /**
+     * Answers Memory Books' consolidation preview [previewId] as a tap in its pop-up would: [action]
+     * `save` (with every one of [cards]), `retry` or `discard`. Answered by `memoryPreviewResult`
+     * tagged [requestId]. User origin (the lease is checked first): Save writes lorebook entries.
+     */
+    suspend fun answerSummaryPreview(requestId: String, previewId: Int, action: String, cards: List<EditedSummary>) = run(
+        BridgeScript.call(
+            "answerSummaryPreview",
+            JsonPrimitive(requestId),
+            JsonPrimitive(previewId),
+            JsonPrimitive(action),
+            JsonArray(cards.map { it.toJson() })
+        )
+    )
+
+    private fun EditedSummary.toJson() = JsonObject(
+        mapOf(
+            "index" to JsonPrimitive(index),
+            "title" to JsonPrimitive(title),
+            "content" to JsonPrimitive(content),
+            "keywords" to JsonArray(keywords.map(::JsonPrimitive)),
+            "keep" to JsonPrimitive(keep)
+        )
+    )
+
+    /**
+     * Presses Memory Books' Cancel for job [jobId] in its Jobs drawer. Answered by `memoryJobResult`
+     * tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun cancelMemoryJob(requestId: String, jobId: String) =
+        run(BridgeScript.call("cancelMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
+
+    /**
+     * Presses Memory Books' Retry for failed job [jobId] (Retry All for a memory job): it makes the
+     * memory again, so only from a user tap. Answered by `memoryJobResult` tagged [requestId].
+     */
+    suspend fun retryMemoryJob(requestId: String, jobId: String) =
+        run(BridgeScript.call("retryMemoryJob", JsonPrimitive(requestId), JsonPrimitive(jobId)))
+
+    /** Reads Memory Books' chat display settings; answered by `chatDisplay` tagged [requestId]. App origin. */
+    suspend fun requestChatDisplay(requestId: String) =
+        run(BridgeScript.call("requestChatDisplay", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves Memory Books' chat display settings in SillyTavern's settings (the desktop gets them too):
+     * the [line] where memories end, the [jumpButton] and the [clipButton]. Answered by `chatDisplay`
+     * tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun setChatDisplay(requestId: String, line: Boolean, jumpButton: Boolean, clipButton: Boolean) = run(
+        BridgeScript.call("setChatDisplay", JsonPrimitive(requestId), JsonPrimitive(line), JsonPrimitive(jumpButton), JsonPrimitive(clipButton))
+    )
+
+    /** Reads Memory Books' phone settings and profiles; answered by `memoryBooksSettings` tagged [requestId]. App origin. */
+    suspend fun requestMemoryBooksSettings(requestId: String) =
+        run(BridgeScript.call("requestMemoryBooksSettings", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Reads Memory Books' summary prompts (names, texts, users); answered by `memoryPrompts` tagged [requestId]. App origin. */
+    suspend fun requestMemoryPrompts(requestId: String) =
+        run(BridgeScript.call("requestMemoryPrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves summary prompt [key]'s [name] and [text] into Memory Books' prompt file, read fresh just
+     * before; with [loadedText] (and [loadedName]), refused as `changed` when the entry no longer has
+     * them. Answered by `memoryPrompts` tagged [requestId]. User origin.
+     */
+    suspend fun saveMemoryPrompt(
+        requestId: String,
+        key: String,
+        name: String,
+        text: String,
+        loadedText: String? = null,
+        loadedName: String? = null
+    ) = run(
+        BridgeScript.call(
+            "saveMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(text),
+            JsonPrimitive(loadedText), JsonPrimitive(loadedName)
+        )
+    )
+
+    /**
+     * A new summary prompt with prompt [key]'s text (or [text], when filled), named [name] (Memory
+     * Books' "(Copy)" name when empty). Answered by `memoryPrompts` with `created`, its key. User origin.
+     */
+    suspend fun copyMemoryPrompt(requestId: String, key: String, name: String, text: String? = null) =
+        run(BridgeScript.call("copyMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(text)))
+
+    /**
+     * Asks the page to answer `reloadable` tagged [requestId] once reloading it would lose nothing
+     * (no reply or chat save, no message being edited, Memory Books not making a memory), with
+     * `reloadWaiting` meanwhile. Changes nothing. App origin.
+     */
+    suspend fun awaitReloadable(requestId: String) =
+        run(BridgeScript.call("awaitReloadable", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Replaces every summary prompt with those of [file] (the phone's copy of the prompt file).
+     * Answered by `memoryPrompts`. User origin.
+     */
+    suspend fun restoreMemoryPrompts(requestId: String, file: JsonObject) =
+        run(BridgeScript.call("restoreMemoryPrompts", JsonPrimitive(requestId), file))
+
+    /** Removes summary prompt [key] from the prompt file. Answered by `memoryPrompts`. User origin. */
+    suspend fun deleteMemoryPrompt(requestId: String, key: String) =
+        run(BridgeScript.call("deleteMemoryPrompt", JsonPrimitive(requestId), JsonPrimitive(key)))
+
+    /** Reads Memory Books' side prompts; answered by `sidePrompts` tagged [requestId]. App origin. */
+    suspend fun requestSidePrompts(requestId: String) =
+        run(BridgeScript.call("requestSidePrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves side prompt [key]'s [name], [prompt] and [responseFormat] into Memory Books' side
+     * prompt file, read fresh just before; with [loadedPrompt] (and [loadedName], [loadedFormat]: the
+     * prompt as the editor opened it), refused as `changed` when the entry no longer has them.
+     * Answered by `sidePrompts` tagged [requestId]. User origin.
+     */
+    suspend fun saveSidePrompt(
+        requestId: String,
+        key: String,
+        name: String,
+        prompt: String,
+        responseFormat: String,
+        loadedName: String? = null,
+        loadedPrompt: String? = null,
+        loadedFormat: String? = null
+    ) = run(
+        BridgeScript.call(
+            "saveSidePrompt", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(name), JsonPrimitive(prompt),
+            JsonPrimitive(responseFormat), JsonPrimitive(loadedName), JsonPrimitive(loadedPrompt), JsonPrimitive(loadedFormat)
+        )
+    )
+
+    /**
+     * Turns side prompt [key] on or off. With [useCommand] (no prompt reload waiting), through
+     * Memory Books' own command when it finds exactly that prompt, which needs no reload; else a
+     * file write. Answered by `sidePrompts` tagged [requestId]. User origin.
+     */
+    suspend fun setSidePromptEnabled(requestId: String, key: String, enabled: Boolean, useCommand: Boolean) = run(
+        BridgeScript.call("setSidePromptEnabled", JsonPrimitive(requestId), JsonPrimitive(key), JsonPrimitive(enabled), JsonPrimitive(useCommand))
+    )
+
+    /** Replaces every side prompt and set with those of [file] (the phone's copy). Answered by `sidePrompts`. User origin. */
+    suspend fun restoreSidePrompts(requestId: String, file: JsonObject) =
+        run(BridgeScript.call("restoreSidePrompts", JsonPrimitive(requestId), file))
+
+    /**
+     * Saves Memory Books' phone setting [name] (the app's name for it) as [value], in SillyTavern's
+     * settings. Answered by `memoryBooksSettings` tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun setMemoryBooksSetting(requestId: String, name: String, value: JsonPrimitive) =
+        run(BridgeScript.call("setMemoryBooksSetting", JsonPrimitive(requestId), JsonPrimitive(name), value))
+
+    /**
+     * Saves [fields] into Memory Books' profile [index] (only while it has key [key]); [makeDefault]
+     * also makes it the default. Answered by `memoryBooksSettings`. User origin.
+     */
+    suspend fun saveMemoryBooksProfile(requestId: String, index: Int, key: String, fields: JsonObject, makeDefault: Boolean) = run(
+        BridgeScript.call(
+            "saveMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key), fields, JsonPrimitive(makeDefault)
+        )
+    )
+
+    /** A new Memory Books profile copied from profile [index] / [key], then [fields]. Answered by `memoryBooksSettings` with `created`. User origin. */
+    suspend fun createMemoryBooksProfile(requestId: String, index: Int, key: String, fields: JsonObject, makeDefault: Boolean) = run(
+        BridgeScript.call(
+            "createMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key), fields, JsonPrimitive(makeDefault)
+        )
+    )
+
+    /** Makes Memory Books' profile [index] / [key] the default. Answered by `memoryBooksSettings`. User origin. */
+    suspend fun setDefaultMemoryBooksProfile(requestId: String, index: Int, key: String) =
+        run(BridgeScript.call("setDefaultMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key)))
+
+    /** Deletes Memory Books' profile [index] / [key] by its own rules. Answered by `memoryBooksSettings`. User origin. */
+    suspend fun deleteMemoryBooksProfile(requestId: String, index: Int, key: String) =
+        run(BridgeScript.call("deleteMemoryBooksProfile", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(key)))
+
+    /**
+     * Starts choosing messages: taps on the chat's messages come as `messagePicked` instead of
+     * opening anything, and the range's ends are tagged [firstLabel] / [lastLabel]. DOM only.
+     */
+    suspend fun startPicking(firstLabel: String, lastLabel: String) =
+        runUnchecked(BridgeScript.call("startPicking", JsonPrimitive(firstLabel), JsonPrimitive(lastLabel)))
+
+    /** Marks messages [first]–[last] (either may be null) and fades every message inside one of [faded]. DOM only. */
+    suspend fun showPicked(first: Int?, last: Int?, faded: List<IntRange>) = runUnchecked(
+        BridgeScript.call(
+            "showPicked",
+            first?.let(::JsonPrimitive) ?: JsonNull,
+            last?.let(::JsonPrimitive) ?: JsonNull,
+            JsonArray(faded.map { JsonArray(listOf(JsonPrimitive(it.first), JsonPrimitive(it.last))) })
+        )
+    )
+
+    /** Ends choosing messages: every mark goes and SillyTavern's own taps come back. DOM only. */
+    suspend fun stopPicking() = runUnchecked(BridgeScript.call("stopPicking"))
+
+    /**
+     * Runs Memory Books' own command for a new memory: messages [first]–[last] (`/scenememory`) when
+     * both are given, else from the last memory to the newest message (`/nextmemory`). It makes a
+     * memory with the connected model, so only from a user tap. Answered by `memoryJobResult` tagged
+     * [requestId] once started. User origin (the lease is checked first).
+     */
+    suspend fun makeMemory(requestId: String, first: Int?, last: Int?) = run(
+        BridgeScript.call(
+            "makeMemory",
+            JsonPrimitive(requestId),
+            first?.let(::JsonPrimitive) ?: JsonNull,
+            last?.let(::JsonPrimitive) ?: JsonNull
+        )
+    )
+
+    /**
+     * Reads character [characterId]'s chat [chatFile]'s Memory Book (it must be the page's open chat).
+     * Answered by `memoryBook` tagged [requestId]. App origin: a read.
+     */
+    suspend fun requestMemoryBook(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestMemoryBook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)), CommandOrigin.App)
+
+    /** Reads lorebook [book]'s Memory Books entries. Answered by `memoryBook` tagged [requestId]. App origin: a read. */
+    suspend fun requestMemories(requestId: String, book: String) =
+        run(BridgeScript.call("requestMemories", JsonPrimitive(requestId), JsonPrimitive(book)), CommandOrigin.App)
 
     /** App-started: counted while the user types. */
     suspend fun countTokens(requestId: String, text: String) =

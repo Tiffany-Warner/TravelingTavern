@@ -19,8 +19,8 @@ import com.tiffles.travelingtavern.domain.model.session.ParkReason
 internal fun BridgeMessage.LeaseState.toLeaseStatus(): LeaseStatus = when (state) {
     HOLDER -> LeaseStatus.Holder(busy = busy, connected = connected)
     OFF -> LeaseStatus.Off
-    PARKED -> parkReason(reason).let { LeaseStatus.Parked(it, parkedActions(it, actions)) }
-    else -> LeaseStatus.Parked(ParkReason.Unknown(state), refreshFirst(pageActions(actions)))
+    PARKED -> parkReason(reason).let { LeaseStatus.Parked(it, parkedActions(it, actions), busy = busy) }
+    else -> LeaseStatus.Parked(ParkReason.Unknown(state), refreshFirst(pageActions(actions)), busy = busy)
 }
 
 /** The page's known actions that make sense on a parked scrim, in the page's order. */
@@ -73,6 +73,7 @@ private fun parkReason(reason: String?): ParkReason = when (reason) {
     "unknownFormat" -> ParkReason.UnknownFormat
     "reloadPending" -> ParkReason.ReloadPending
     "chatNotLoaded" -> ParkReason.ChatNotLoaded
+    "fileNotLoaded" -> ParkReason.FileNotLoaded
     else -> ParkReason.Unknown(reason)
 }
 

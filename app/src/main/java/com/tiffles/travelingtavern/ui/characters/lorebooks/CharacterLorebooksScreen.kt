@@ -238,7 +238,7 @@ private fun LinkList(state: CharacterLorebooksUiState.Success, onOpenLorebook: (
         if (state.additional.isEmpty()) {
             item(key = "no-additional") { SectionText(stringResource(R.string.character_lorebooks_no_additional)) }
         }
-        items(state.additional, key = { it.lorebook.name }) { card ->
+        items(state.additional, key = { "lorebook:${it.lorebook.name}" }) { card ->
             AdditionalRow(
                 card = card,
                 enabled = card.lorebook.name !in state.saving,

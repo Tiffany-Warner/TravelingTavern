@@ -114,6 +114,12 @@
              * command without the parser, so `{{user}}`, quotes and pipes in its text stay as typed.
              */
             slashCommandParser: 'SlashCommandParser',
+            /**
+             * (text, macros) replaces SillyTavern's macros in text, plus the extra `macros` given
+             * (`{ name: value }`). Memory Books runs a side prompt's text through it with no extra
+             * macros to find custom ones: any `{{…}}` left over (checked in 1.19.1, Memory Books 9.6.1).
+             */
+            substituteParamsExtended: 'substituteParamsExtended',
         }),
         character: Object.freeze({
             id: 'avatar',
@@ -442,20 +448,401 @@
         }),
 
         /**
-         * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 on SillyTavern
-         * 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
+         * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 and 9.6.1 on
+         * SillyTavern 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
          * `third-party/` prefix) gives `{ enabled: true }`; a disabled extension stays in the list
          * with `enabled: false`. In Automatic mode it saves memories into the chat's lorebook; in
          * Manual mode (`extensionSettings[settingsKey].moduleSettings.manualModeEnabled`) into a
-         * book picked in its own settings.
+         * book picked in its own settings. `getExtensionManifest(folder)` gives its manifest, with
+         * its `version`.
+         *
+         * `preview`: its memory preview, a SillyTavern Popup (`<dialog>`, appended to the body)
+         * that it marks with the class `stmb-popup`. Memory Books reads the three fields' `.value`
+         * once the pop-up closes, trims them, refuses an empty title or content, and splits the
+         * keywords on commas. A side prompt (tracker) preview is the same pop-up with the title
+         * `readonly disabled`, and keeps only the content. Buttons by their result, never by label
+         * (labels are translated), inside the Popup's `.popup-controls` row: Edit & Save `1`, Cancel
+         * `0`. Its Retry Generation (`1004`) is never pressed: Memory Books runs memories as jobs, and
+         * there it fails the job instead of making a new version. Outside that row the Popup has two
+         * more result controls: its hidden `.popup-input` (`1`, answers on submit only) and the close
+         * ✕ (`0`).
+         *
+         * `sceneLines`: "Messages: 120-160 (41 total)" (a 0 reads "?") and "Profile: Name", with
+         * translated labels. `previewVersions`: the manifest versions (a version, or a major.minor
+         * for its patches) whose preview is the one described here; the app leaves any other
+         * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
+         *
+         * `summaries`: its consolidation preview, the same kind of pop-up with one `card` per summary
+         * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (translated tier, place in the
+         * round), `indexData` its `data-summary-index`. The two `choice` radios are drawn only when
+         * Memory Books can tell which memories belong to which summary; otherwise the `unclear` warning
+         * stands above the list and every card lists all the sources. A `count` block just before the
+         * list ends in the number of summaries earlier rounds saved, one just after it in the number of
+         * memories no summary took; each is drawn only above 0. Buttons: Finish Review and Save (or
+         * Save Entire Batch) `1`, Regenerate Batch `1004`, Cancel `0`. Memory Books cancels the whole
+         * review when any card's title or content is empty. Unchanged in the source from 9.4.0
+         * through 9.6.1.
+         * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1.
          */
         memoryBooks: Object.freeze({
             extensionsModulePath: '/scripts/extensions.js',
             findExtension: 'findExtension',
+            getManifest: 'getExtensionManifest',
+            previewVersions: Object.freeze(['9.4', '9.5', '9.6']),
             folder: 'SillyTavern-MemoryBooks',
             settingsKey: 'STMemoryBooks',
             moduleSettings: 'moduleSettings',
             manualMode: 'manualModeEnabled',
+            /** moduleSettings: previews on; a scene may overlap an earlier memory (else `/scenememory` refuses). */
+            previews: 'showMemoryPreviews',
+            allowOverlap: 'allowSceneOverlap',
+            /**
+             * moduleSettings: where memories end in the chat, `boundaryMode` one of `boundaryModes`
+             * (anything else, or none, reads as `both`); the Clip button on text selection
+             * (`clipButton`, on unless false). Its panel saves both with saveSettingsDebounced.
+             */
+            boundaryMode: 'memoryBoundaryMode',
+            boundaryModes: Object.freeze({ off: '', divider: 'divider', button: 'button', both: 'both' }),
+            clipButton: 'showFloatingClipButton',
+            /**
+             * Its settings' profiles (each with a `name` and a `profileKey`) and the default
+             * profile's index. A chat may pick its own profile (from 9.6): its key in
+             * `chatMetadata[chatMetadataKey][chatProfileKey]`. A memory uses that profile, or the
+             * default when the chat has none or its profile is gone (Memory Books 9.6.1's
+             * `resolveProfileIndex`; an invalid default reads as the first profile).
+             */
+            profiles: 'profiles',
+            defaultProfile: 'defaultProfile',
+            profileKey: 'profileKey',
+            chatProfileKey: 'memoryProfileKey',
+            /**
+             * The settings the app's Memory Books screen shows, in moduleSettings, by the app's own
+             * name. Memory Books reads them live; its panel saves each with saveSettingsDebounced.
+             * Limits are its panel's: messages 5–200, tokens 1–1,000,000, kept visible 0–50, earlier
+             * memories 0–7, max length 0 or more (0: SillyTavern's own). `autoCount` is `messages`
+             * or `tokens` (anything else reads as messages). `hide` is one of `hideModes`; without it
+             * the old switches `hideLegacyAll` / `hideLegacyLast` decide, and a write removes them,
+             * as its panel does. `versions`: as `previewVersions`.
+             */
+            settings: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                keys: Object.freeze({
+                    reviewMemories: 'showMemoryPreviews',
+                    autoMemories: 'autoSummaryEnabled',
+                    autoCount: 'autoSummaryTriggerMode',
+                    autoMessages: 'autoSummaryInterval',
+                    autoTokens: 'autoSummaryTokenThreshold',
+                    reviewSummaries: 'showConsolidationPreviews',
+                    hide: 'autoHideMode',
+                    keepVisible: 'unhiddenEntriesCount',
+                    earlierMemories: 'defaultMemoryCount',
+                    maxLength: 'maxTokens',
+                }),
+                switches: Object.freeze(['reviewMemories', 'autoMemories', 'reviewSummaries']),
+                numbers: Object.freeze({
+                    autoMessages: Object.freeze([5, 200]),
+                    autoTokens: Object.freeze([1, 1000000]),
+                    keepVisible: Object.freeze([0, 50]),
+                    earlierMemories: Object.freeze([0, 7]),
+                    maxLength: Object.freeze([0, Number.MAX_SAFE_INTEGER]),
+                }),
+                autoCounts: Object.freeze({ messages: 'messages', tokens: 'tokens' }),
+                hideModes: Object.freeze({ none: 'none', all: 'all', last: 'last' }),
+                hideLegacyAll: 'autoHideAllMessages',
+                hideLegacyLast: 'autoHideLastMemory',
+            }),
+            /**
+             * A profile's fields. `connection`: `api` (one of `providers`, `sameAsSillyTavern`,
+             * `custom` or `ownKey`), `model`, `temperature` (`temperatureRange`), `boundProfile` (a
+             * Custom connection bound to a SillyTavern connection profile), and for `ownKey` (Full Manual
+             * Configuration) its own endpoint and API key, which the app never reads. `prompt`: the
+             * summary prompt's key; `legacyPrompt`: old custom prompt text, which wins over it.
+             * `builtin`: the one "Current SillyTavern Settings" profile, whose name and connection
+             * Memory Books puts back on every save (`builtinName`: its translated name). A new key
+             * is `keyPrefix` + Date.now() in base 36 + '-' + 8 random base-36 characters; a new name
+             * drops `nameForbidden` and gets " (1)", " (2)" … when taken (its generateSafeProfileName).
+             */
+            profile: Object.freeze({
+                name: 'name',
+                connection: 'connection',
+                api: 'api',
+                model: 'model',
+                temperature: 'temperature',
+                boundProfile: 'connectionProfileId',
+                prompt: 'preset',
+                legacyPrompt: 'prompt',
+                builtin: 'isBuiltinCurrentST',
+                builtinName: Object.freeze(['Current SillyTavern Settings', 'STMemoryBooks_Profile_CurrentST']),
+                sameAsSillyTavern: 'current_st',
+                custom: 'custom',
+                ownKey: 'full-manual',
+                keyPrefix: 'profile-',
+                nameForbidden: /[<>:"/\\|?*]/g,
+                modelForbidden: /[<>]/g,
+                temperatureRange: Object.freeze([0, 2]),
+            }),
+            /** Its profile editor's provider list ([api, name]), between Same as SillyTavern and Custom. */
+            providers: Object.freeze([
+                ['ai21', 'AI21'], ['aimlapi', 'AI/ML API'], ['claude', 'Anthropic/Claude'], ['azure_openai', 'Azure OpenAI'],
+                ['chutes', 'Chutes'], ['cohere', 'Cohere'], ['cometapi', 'Comet API'], ['deepseek', 'DeepSeek'],
+                ['electronhub', 'Electron Hub'], ['fireworks', 'Fireworks'], ['makersuite', 'Google AI Studio'], ['groq', 'Groq'],
+                ['mistralai', 'MistralAI'], ['moonshot', 'Moonshot'], ['nanogpt', 'NanoGPT'], ['openai', 'OpenAI'],
+                ['openrouter', 'OpenRouter'], ['perplexity', 'Perplexity'], ['pollinations', 'Pollinations'],
+                ['siliconflow', 'SiliconFlow'], ['vertexai', 'Vertex AI'], ['xai', 'xAI'], ['zai', 'Z.AI'],
+            ].map(Object.freeze)),
+            /**
+             * Its summary prompts: a SillyTavern user file, `{ version: 1, overrides: { key: {
+             * displayName, prompt, createdAt } } }`, with every built-in after its first run. Memory
+             * Books caches it per page load, so the app reads it from the server itself (no-store).
+             */
+            promptsFile: '/user/files/stmb-summary-prompts.json',
+            /**
+             * Writing the prompt file (checked in 9.6.1, unchanged since 9.4). Memory Books saves it
+             * whole through SillyTavern's file upload (`uploadPath`, body `{ name: fileName, data }`,
+             * the UTF-8 JSON in base64, indented by 2). It replaces the whole file with its built-ins
+             * when its read fails or the file isn't `version` with an `overrides` object whose every
+             * entry has a non-empty string `text` and, if any, a string `name`. It reads the file
+             * lazily (its settings, its prompt manager or a memory) and keeps it until the page
+             * reloads. A built-in without an entry uses its own bundled text, which the page can't
+             * read, under its translated name (`builtins`: key → [English name, translation key]).
+             * Its Duplicate names the copy `name + copySuffix`; a new key is the name's slug (lower
+             * case, runs of anything but a–z and 0–9 as one '-', at most `slugMax` characters) with
+             * -2, -3 … while an entry or a built-in has it. Deleting a built-in's entry brings back
+             * its original text.
+             */
+            prompts: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                fileName: 'stmb-summary-prompts.json',
+                uploadPath: '/api/files/upload',
+                version: 1,
+                overrides: 'overrides',
+                name: 'displayName',
+                text: 'prompt',
+                created: 'createdAt',
+                updated: 'updatedAt',
+                copySuffix: ' (Copy)',
+                slugMax: 50,
+                builtins: Object.freeze({
+                    summary: Object.freeze(['Summary - Detailed beat-by-beat summaries in narrative prose', 'STMemoryBooks_DisplayName_summary']),
+                    group: Object.freeze(['Group - Shared group memory with clear attribution', 'STMemoryBooks_DisplayName_group']),
+                    char: Object.freeze(['Character - Targeted character memory', 'STMemoryBooks_DisplayName_char']),
+                    summarize: Object.freeze(['Summarize - Bullet-point format', 'STMemoryBooks_DisplayName_summarize']),
+                    synopsis: Object.freeze(['Synopsis - Long and comprehensive (beats, interactions, details) with headings', 'STMemoryBooks_DisplayName_synopsis']),
+                    sumup: Object.freeze(['Sum Up - Concise story beats in narrative prose', 'STMemoryBooks_DisplayName_sumup']),
+                    minimal: Object.freeze(['Minimal - Brief 1-2 sentence summary', 'STMemoryBooks_DisplayName_minimal']),
+                    northgate: Object.freeze(['Northgate - Intended for creative writing. By Northgate on ST Discord', 'STMemoryBooks_DisplayName_northgate']),
+                    aelemar: Object.freeze(['Aelemar - Focuses on plot points and character memories. By Aelemar on ST Discord', 'STMemoryBooks_DisplayName_aelemar']),
+                    comprehensive: Object.freeze(['Comprehensive - Synopsis plus improved keywords extraction', 'STMemoryBooks_DisplayName_comprehensive']),
+                }),
+            }),
+            /**
+             * Its side prompts (checked in 9.6.1): a SillyTavern user file read and written like the
+             * summary prompts (`file` / `fileName`, the same upload). `{ version: 2, prompts: { key:
+             * { key, name, enabled, prompt, responseFormat, settings, triggers, specialKind?,
+             * createdAt, updatedAt } }, sets: { key: { key, name, items: [{ id, promptKey, label?,
+             * runtimeMacros? }] } } }`. Every built-in is in the file. Memory Books replaces the whole
+             * file with its built-ins and no sets when its read fails or the file fails its check:
+             * each prompt's `key` equals its map key, a non-empty string `name`, a boolean `enabled`,
+             * a string `prompt`, `settings` and `triggers` objects (`interval` with `visibleMessages`
+             * ≥ 1, `afterMemory` with a boolean `enabled`, `commands` an array of non-empty strings,
+             * each optional), and sets of that shape. It caches the file per page load, like the
+             * summary prompts.
+             *
+             * A side prompt runs by itself when it is `enabled` and has `afterMemory.enabled` (after
+             * each memory) or `interval.visibleMessages` (every N visible messages), and its Prompt,
+             * Response format and lorebook title override (`settings.lorebook.titleOverride`) leave no
+             * custom macro (`macro`: a `{{…}}` SillyTavern doesn't replace). A chat's or the default
+             * side prompt set limits those runs to the set's prompts. `manual` in `commands`: it can
+             * be run by hand, on or off. `specialKey` (`special` set): Memory Assistance, which Memory
+             * Books keeps off and sets up itself. Its editor refuses lorebook entry keywords
+             * (`settings.lorebook.keywords`) with a custom macro the Prompt and Response format don't
+             * have. `on` / `off`: its slash commands that turn one prompt (or `all`) on or off by name
+             * (exact name, key or name slug first, then looser matches; the slug as `safeSlug`:
+             * lower case, runs of anything but a–z and 0–9 as one '-', at most `slugMax`, else
+             * `slugFallback`) and save only `enabled` and `updated`, from its cached copy.
+             * `builtins`: the keys of its own side prompts.
+             */
+            sidePrompts: Object.freeze({
+                versions: Object.freeze(['9.6']),
+                file: '/user/files/stmb-side-prompts.json',
+                fileName: 'stmb-side-prompts.json',
+                uploadPath: '/api/files/upload',
+                version: 2,
+                prompts: 'prompts',
+                sets: 'sets',
+                key: 'key',
+                name: 'name',
+                enabled: 'enabled',
+                text: 'prompt',
+                format: 'responseFormat',
+                settings: 'settings',
+                triggers: 'triggers',
+                special: 'specialKind',
+                specialKey: 'clip-review',
+                created: 'createdAt',
+                updated: 'updatedAt',
+                afterMemory: 'onAfterMemory',
+                interval: 'onInterval',
+                visibleMessages: 'visibleMessages',
+                commands: 'commands',
+                manual: 'sideprompt',
+                lorebook: 'lorebook',
+                titleOverride: 'entryTitleOverride',
+                keywords: 'entryKeywords',
+                setItems: 'items',
+                itemId: 'id',
+                itemPrompt: 'promptKey',
+                itemLabel: 'label',
+                itemMacros: 'runtimeMacros',
+                macro: '\\{\\{[^{}]+\\}\\}',
+                slugMax: 50,
+                slugFallback: 'sideprompt',
+                on: 'sideprompt-on',
+                off: 'sideprompt-off',
+                all: 'all',
+                builtins: Object.freeze(['plotpoints', 'status', 'cast', 'assess', 'clip-review']),
+            }),
+            /**
+             * Manual mode's book: a character lock (`characterMemoryBookLocks[avatar].lorebookName`)
+             * wins over the chat's own pick (`chatMetadata[chatMetadataKey].manualLorebook`). In
+             * Automatic mode the book is the chat's lorebook. `boundary`: the last message id in a
+             * memory (missing when none).
+             */
+            locks: 'characterMemoryBookLocks',
+            lockLorebook: 'lorebookName',
+            chatMetadataKey: 'STMemoryBooks',
+            manualLorebook: 'manualLorebook',
+            boundary: 'highestMemoryProcessed',
+            /**
+             * Its slash commands: `next` makes a memory from the message after the boundary to the
+             * newest (no arguments); `scene` takes "start-end" (message ids) and refuses a scene
+             * that overlaps an earlier memory unless `allowOverlap` is on. With jobs on, both queue
+             * a job and return.
+             */
+            commands: Object.freeze({ next: 'nextmemory', scene: 'scenememory' }),
+            /**
+             * The scene range `/scenememory` marks, in `chatMetadata[chatMetadataKey]` (message ids).
+             * Memory Books keeps it after the memory (unless "Clear scene after memory"), and its
+             * automatic memories refuse to run while it overlaps an earlier memory. It reads the range
+             * from its own in-memory copy too, so only its own buttons clear it: each message's
+             * `startButton` / `endButton` toggles that marker off when it has `markerOn` (checked in
+             * 9.6.1).
+             */
+            scene: Object.freeze({
+                start: 'sceneStart',
+                end: 'sceneEnd',
+                startButton: '.mes_stmb_start',
+                endButton: '.mes_stmb_end',
+                markerOn: 'on',
+            }),
+            /**
+             * The app's message picker for a memory from chosen messages: a tap on a message
+             * (`chatScreen.message`, its id in `chatScreen.messageIdAttr`) in the chat list (`chat`)
+             * is the app's while `mode` is on the body, and the `tt-` classes (the app's own names)
+             * mark the picked range (styles in clean-theme.css). `label`, on the message's card
+             * (`card`), holds the First / Last tag's text.
+             */
+            picking: Object.freeze({
+                chat: '#chat',
+                card: '.mes_block',
+                mode: 'tt-picking',
+                first: 'tt-pick-first',
+                last: 'tt-pick-last',
+                between: 'tt-pick-between',
+                faded: 'tt-pick-faded',
+                label: 'data-tt-pick-label',
+            }),
+            /** SillyTavern's event after a lorebook save (name, data); Memory Books saves memories with it. */
+            bookChanged: 'WORLDINFO_UPDATED',
+            /**
+             * Its loaded bundle (a module script under this folder; importing that exact URL gives the
+             * running module) exports `isMemoryProcessing()`: making a memory directly, or an active
+             * job of the open chat.
+             */
+            bundleScript: 'script[src*="/third-party/SillyTavern-MemoryBooks/"]',
+            processing: 'isMemoryProcessing',
+            /**
+             * Fields on the entries it saves. Memories: `memory`, `start` / `end` (message ids) and
+             * `chatId` (the chat file name). Summaries: `memory`, `summary`, `tier` (no chat or range).
+             * Trackers and clips: only their title suffix.
+             */
+            entry: Object.freeze({
+                memory: 'stmemorybooks',
+                summary: 'stmbSummary',
+                tier: 'stmbSummaryTier',
+                start: 'STMB_start',
+                end: 'STMB_end',
+                chatId: 'STMB_chatId',
+                trackerSuffix: ' (STMB SidePrompt)',
+                clipSuffix: ' [STMB Clip]',
+            }),
+            preview: Object.freeze({
+                popup: 'dialog.stmb-popup',
+                title: '#stmb-preview-title',
+                content: '#stmb-preview-content',
+                keywords: '#stmb-preview-keywords',
+                sceneLines: '.stmb-box .fontsize90p',
+                save: '.popup-controls [data-result="1"]',
+                cancel: '.popup-controls [data-result="0"]',
+                summaries: Object.freeze({
+                    list: '.stmb-consolidation-preview-list',
+                    card: '.stmb-consolidation-preview-card',
+                    indexData: 'data-summary-index',
+                    heading: 'h4',
+                    title: '.stmb-consolidation-preview-title',
+                    content: '.stmb-consolidation-preview-content',
+                    keywords: '.stmb-consolidation-preview-keywords',
+                    accept: 'input[type="radio"][value="accept"]',
+                    reject: 'input[type="radio"][value="reject"]',
+                    source: 'details .marginBot10',
+                    sourceTitle: 'strong',
+                    sourceExcerpt: '.fontsize90p',
+                    unclear: '.info-block.warning',
+                    count: '.info-block',
+                    retry: '.popup-controls [data-result="1004"]',
+                }),
+            }),
+            /**
+             * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory
+             * Books makes memories directly, with no jobs). The drawer lists only the open chat's
+             * jobs and redraws its rows every second. Each row: a tone class, the title (`strong`),
+             * a status label, detail, meta lines (lorebook, range, elapsed "42s" / "1m 5s") and an
+             * error line; buttons carry `data-action` and `data-job-id`. Labels are translated with
+             * SillyTavern's `translate(fallback, key)`, so the page compares with the same call. Tones: running (queued and every active state), awaiting
+             * (needs review / awaiting approval), failed (failed, blocked, canceled), completed.
+             * Retry for a failed memory job: Retry All (`retryAll`); other kinds: `retry`. A running
+             * job stopped with Cancel shows as failed, its error ending in `cancelReason` (the abort
+             * reason, not translated).
+             * `versions`: as `previewVersions`. Checked with Memory Books 9.4.0 and 9.6.1.
+             */
+            jobs: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                rows: '#stmb-jobs-rows',
+                row: '.stmb-jobs-row',
+                title: 'strong',
+                status: '.stmb-jobs-row-status',
+                meta: '.stmb-jobs-row-meta',
+                error: '.stmb-jobs-row-error',
+                jobId: '[data-job-id]',
+                jobIdAttr: 'data-job-id',
+                actionAttr: 'data-action',
+                /** A meta line with the elapsed time: "42s" or "1m 5s" (minutes, seconds). */
+                elapsed: /^(?:(\d+)m )?(\d+)s$/,
+                toneRunning: 'stmb-jobs-tone-running',
+                toneAwaiting: 'stmb-jobs-tone-awaiting',
+                toneFailed: 'stmb-jobs-tone-failed',
+                cancel: 'cancel-job',
+                retryAll: 'retry-all',
+                retry: 'retry-job',
+                cancelReason: 'stmb-job-cancel',
+                /** [fallback, key] pairs, as Memory Books passes them. */
+                labels: Object.freeze({
+                    queued: Object.freeze(['Queued', 'STMemoryBooks_Jobs_Queued']),
+                    canceled: Object.freeze(['Canceled', 'STMemoryBooks_Jobs_Canceled']),
+                    memory: Object.freeze(['Memory', 'STMemoryBooks_Jobs_Memory']),
+                    range: Object.freeze(['Messages — Start: {{start}} · End: {{end}}', 'STMemoryBooks_Jobs_MessageRange']),
+                }),
+            }),
         }),
 
         /** power_user (getContext().powerUserSettings) fields for persona lorebooks. */

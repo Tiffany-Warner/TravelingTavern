@@ -48,6 +48,7 @@ class SettingsContentTest {
     private var fullSillyTavern = 0
     private var licenses = 0
     private var source = 0
+    private var memoryBooks = 0
 
     private fun show(state: SettingsUiState = SettingsUiState(serverAddress = SERVER, appVersion = VERSION)) {
         composeRule.setContent {
@@ -60,7 +61,8 @@ class SettingsContentTest {
                     onOpenProtection = { protection++ },
                     onOpenFullSillyTavern = { fullSillyTavern++ },
                     onOpenLicenses = { licenses++ },
-                    onOpenSource = { source++ }
+                    onOpenSource = { source++ },
+                    onOpenMemoryBooks = { memoryBooks++ }
                 )
             }
         }
@@ -95,6 +97,27 @@ class SettingsContentTest {
                 composeRule.onNodeWithText(string(header))
                     .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             }
+    }
+
+    @Test
+    fun memoryBooksRow_namesTheDefaultProfile_betweenConnectionAndSillyTavern() {
+        show(SettingsUiState(serverAddress = SERVER, appVersion = VERSION, memoryBooks = MemoryBooksRow.Named("Main")))
+
+        val order = listOf(R.string.settings_server, R.string.settings_group_memories, R.string.settings_memory_books, R.string.settings_group_sillytavern)
+            .map { string(it) }
+        val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
+        composeRule.onNodeWithText(string(R.string.settings_group_memories)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText(string(R.string.settings_memory_books_default, "Main")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_memory_books)).performClick()
+        assertEquals(1, memoryBooks)
+    }
+
+    @Test
+    fun memoryBooksRow_isLeftOutWhileMemoryBooksIsOff() {
+        show()
+        composeRule.onAllNodesWithText(string(R.string.settings_memory_books)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(string(R.string.settings_group_memories)).assertCountEquals(0)
     }
 
     @Test

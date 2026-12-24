@@ -66,6 +66,7 @@ class LeaseGuardViewModelTest {
             LeaseStatus.Parked(ParkReason.UnknownFormat) to ScrimState.UpdateApp,
             LeaseStatus.Parked(ParkReason.ReloadPending) to ScrimState.ReloadNeeded,
             LeaseStatus.Parked(ParkReason.ChatNotLoaded) to ScrimState.ChatNotLoaded,
+            LeaseStatus.Parked(ParkReason.FileNotLoaded) to ScrimState.FileNotLoaded,
             LeaseStatus.Parked(ParkReason.Unknown("future")) to ScrimState.UnknownState
         )
         expected.forEach { (status, scrim) -> assertEquals(status.toString(), scrim, status.toScrimState()) }
@@ -128,6 +129,16 @@ class LeaseGuardViewModelTest {
         repository.status.value = LeaseStatus.Parked(ParkReason.ChatNotLoaded, actions)
 
         assertEquals(LeaseGuardUiState(scrim = ScrimState.ChatNotLoaded, actions = actions), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a file that didn't load shows its scrim with Refresh first and no Use here`() = runTest(dispatcher) {
+        val viewModel = collecting()
+        val actions = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
+
+        repository.status.value = LeaseStatus.Parked(ParkReason.FileNotLoaded, actions)
+
+        assertEquals(LeaseGuardUiState(scrim = ScrimState.FileNotLoaded, actions = actions), viewModel.uiState.value)
     }
 
     @Test

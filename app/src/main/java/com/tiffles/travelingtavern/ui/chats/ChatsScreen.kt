@@ -63,6 +63,7 @@ import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.label
 import com.tiffles.travelingtavern.ui.components.relativeTime
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsAction
 import com.tiffles.travelingtavern.ui.navigation.OnTabReselected
 import com.tiffles.travelingtavern.ui.navigation.TopLevelTab
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -106,7 +107,8 @@ fun ChatsScreen(
         options = optionsState,
         onChatLongPress = viewModel::onChatLongPress,
         onShowHiddenChats = viewModel::onShowHiddenChats,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        topBarAction = { MemoryJobsAction(onOpenChat = onOpenChat, onOpenFullSillyTavern = onOpenFullSillyTavern) }
     )
     ChatsDialogs(
         state = optionsState,
@@ -204,14 +206,18 @@ fun ChatsContent(
     options: ChatOptionsState = ChatOptionsState(),
     onChatLongPress: (RecentChat) -> Unit = {},
     onShowHiddenChats: () -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    topBarAction: @Composable () -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.tab_chats)) },
-                actions = { if (options.hasHiddenChats) ChatsMenu(onShowHiddenChats = onShowHiddenChats) }
+                actions = {
+                    topBarAction()
+                    if (options.hasHiddenChats) ChatsMenu(onShowHiddenChats = onShowHiddenChats)
+                }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
