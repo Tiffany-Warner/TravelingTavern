@@ -30,6 +30,8 @@
 ## SillyTavern boundary (hard rules)
 - ST is source of truth for characters, chats, prompts, extensions
 - Never write ST chat/character files; never re-implement prompt assembly
+- A character card is imported by ST itself, under a free file name; never send `preserved_name`, which replaces an existing character. An import that got no answer is never sent again: compare the characters before and after
+- An import makes the card's own lorebook the character's Primary, after the user says so: the one place the app sets a Primary. Elsewhere it only adds Additional lorebooks
 - All ST reads and actions (select character, send, generate) go through JS bridge (later: TravelingTavern-Bridge endpoints for reads)
 - `bridge.js` must work in any ST page: without `TravelingTavern` port it still hooks events and runs commands; only `post()` no-ops (the final phase also runs it in a headless SillyTavern page on the desktop)
 - Chats keyed by ST's avatar file + chat file name; times from `send_date`. No app chat IDs or copies
