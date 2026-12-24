@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -147,8 +148,9 @@ fun memoryJob(
     kind: MemoryJobKind = MemoryJobKind.Memory,
     title: String = "Memory",
     chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
-    error: String? = null
-) = MemoryJob(id, state, kind, title, firstMessage = 14, lastMessage = 15, started = null, error = error, chat = chat)
+    error: String? = null,
+    summary: SummaryKind? = null
+) = MemoryJob(id, state, kind, title, firstMessage = 14, lastMessage = 15, started = null, error = error, chat = chat, summary = summary)
 
 fun memoryPreview(
     id: Long = 1,

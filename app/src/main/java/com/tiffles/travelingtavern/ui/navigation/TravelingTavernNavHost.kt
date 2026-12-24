@@ -55,6 +55,7 @@ import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.KeepScreenOnHost
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
@@ -172,6 +173,7 @@ fun TravelingTavernNavHost(
             }
             // The one-time extension dialog: drawn only while no scrim covers the app.
             ExtensionPromptHost()
+            KeepScreenOnHost()
         }
     }
 }

@@ -74,6 +74,9 @@ enum class SummaryRunState {
     /** Memory Books showed an error. */
     Failed,
 
-    /** Neither a new summary nor an error was seen: it may have been made or not. */
+    /**
+     * Neither a new summary nor an error was seen: it may have been made or not, or still be running.
+     * The real end takes its place if it shows later.
+     */
     Unknown
 }

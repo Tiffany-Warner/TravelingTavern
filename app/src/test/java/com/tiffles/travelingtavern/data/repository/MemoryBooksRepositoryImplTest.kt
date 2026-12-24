@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
@@ -317,7 +318,7 @@ class MemoryBooksRepositoryImplTest {
 
         jobs(
             """{"id":"a","state":"making","kind":"memory","title":"Memory","start":14,"end":15,"elapsed":42}""",
-            """{"id":"b","state":"waiting","kind":"other","title":"Arc"}""",
+            """{"id":"b","state":"waiting","kind":"other","title":"Arc","tier":1}""",
             """{"id":"c","state":"failed","kind":"memory","title":"Memory","error":"No answer"}""",
             """{"id":"d","state":"review","kind":"memory"}""",
             """{"id":"e","state":"someday","kind":"memory"}"""
@@ -327,6 +328,7 @@ class MemoryBooksRepositoryImplTest {
         assertEquals(listOf("a", "b", "c"), list.map { it.id })
         assertEquals(listOf(MemoryJobState.Making, MemoryJobState.Waiting, MemoryJobState.Failed), list.map { it.state })
         assertEquals(MemoryJobKind.Other, list[1].kind)
+        assertEquals(listOf(null, SummaryKind.Arc, null), list.map { it.summary })
         assertEquals(14, list[0].firstMessage)
         assertEquals(15, list[0].lastMessage)
         assertNotNull(list[0].started)

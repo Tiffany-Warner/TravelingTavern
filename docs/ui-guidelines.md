@@ -77,7 +77,7 @@ Where each core feature lives in the app:
 | A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
 | Review a memory | Opens over Chat when Memory Books shows its preview (1.2.0) |
 | Review summaries | Opens over Chat when Memory Books shows its consolidation preview (Arc, Chapter …): one card per summary, Keep or Write again on each, a line before every tap that asks the model (1.2.0) |
-| Memory jobs | The Memory jobs icon in the Chats and Chat top bars (shown only while there are jobs) → a sheet: making, ready to review, queued, failed with Retry; a notice in Chat while one is being made (1.2.0) |
+| Memory jobs | The Memory jobs icon in the Chats and Chat top bars (shown only while there are jobs) → a sheet: making, ready to review, queued, failed with Retry; a notice in Chat while one is being made (1.2.0). The screen stays on meanwhile, 30 minutes at most (1.3.0) |
 | A chat's memories | Chat → ⋮ → Memories: the chat's Memory Book, with Make a memory and Choose messages at the bottom (1.2.0) |
 | Edit or delete a memory | Memories → a memory → the memory editor (its number is a fixed label); ⋮ → Delete, after the red dialog (1.2.0) |
 | Choose messages for a memory | Chat → ⋮ → Make a memory from messages, or Memories → Choose messages: tap the first and last message in the chat, then Make memory (1.2.0) |

@@ -24,6 +24,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -215,6 +216,75 @@ class SummariesRepositoryImplTest {
         assertEquals(SummaryRunState.Running, state)
         bridge.onPageStarted()
         assertEquals(SummaryRunState.Unknown, state)
+    }
+
+    @Test
+    fun `after the time limit it is still followed, and the real end takes the place of can't tell`() = scope.runTest {
+        pageAnswers(""""ok":true""")
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+        assertEquals(SummaryRunState.Unknown, state)
+        advanceTimeBy(20.minutes.inWholeMilliseconds)
+        book(6)
+        memoryBooks.bookChanged.emit("Harbor")
+        assertEquals(SummaryRunState.Saved, state)
+        advanceTimeBy(SummariesRepositoryImpl.FOLLOW_LIMIT.inWholeMilliseconds)
+        assertEquals("not taken back at the end of the watch", SummaryRunState.Saved, state)
+
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+        bridge.onRawMessage("""{"v":1,"type":"summaryFailed","requestId":"mbu2"}""")
+        assertEquals(SummaryRunState.Failed, state)
+    }
+
+    @Test
+    fun `following ends after 30 minutes, once dismissed, and with a new start`() = scope.runTest {
+        pageAnswers(""""ok":true""")
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.FOLLOW_LIMIT.inWholeMilliseconds + 1)
+        book(6)
+        memoryBooks.bookChanged.emit("Harbor")
+        assertEquals(SummaryRunState.Unknown, state)
+
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+        repository.dismissRun()
+        book(6, 7)
+        memoryBooks.bookChanged.emit("Harbor")
+        assertNull(repository.run.value)
+
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+        repository.make(request())
+        bridge.onRawMessage("""{"v":1,"type":"summaryFailed","requestId":"mbu3"}""")
+        assertEquals("the first one's error isn't the second one's", SummaryRunState.Running, state)
+    }
+
+    @Test
+    fun `a refused second start goes on following the first`() = scope.runTest {
+        pageAnswers(""""ok":true""")
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+        pageAnswers(""""ok":false,"error":"busy"""")
+        assertEquals(MemoryBooksFailure.Busy, failureOf(repository.make(request())))
+        assertEquals(SummaryRunState.Unknown, state)
+        bridge.onRawMessage("""{"v":1,"type":"summaryFailed","requestId":"mbu1"}""")
+        assertEquals(SummaryRunState.Failed, state)
+    }
+
+    @Test
+    fun `the first one's end during a refused second start isn't lost`() = scope.runTest {
+        pageAnswers(""""ok":true""")
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+        coEvery { client.makeSummary(any(), any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"summaryFailed","requestId":"mbu1"}""")
+            assertEquals("the new one is shown meanwhile", SummaryRunState.Running, state)
+            bridge.onRawMessage("""{"v":1,"type":"summaryStarted","requestId":"${firstArg<String>()}","ok":false,"error":"busy"}""")
+            true
+        }
+        repository.make(request())
+        assertEquals(SummaryRunState.Failed, state)
     }
 
     private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as MemoryBooksException).failure

@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNoticeBanner
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobsIcon
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -145,6 +146,15 @@ class MemoryJobsContentTest {
         composeRule.onNodeWithText(context.getString(R.string.memory_job_notice_range, 14, 15)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.memory_job_notice_close)).performClick()
         assertEquals(listOf("close"), calls)
+    }
+
+    @Test
+    fun theNoticeNamesASummaryAndAsksToKeepTheAppOpen() {
+        val notice = MemoryJobNotice("a", isHere = true, characterName = "", firstMessage = null, lastMessage = null, summary = SummaryKind.Arc)
+        composeRule.setContent { TravelingTavernTheme { MemoryJobNoticeBanner(notice = notice, onClose = {}) } }
+
+        composeRule.onNodeWithText("An Arc is being made for this chat").assertIsDisplayed()
+        composeRule.onNodeWithText("You can keep chatting. Keep the app open until it's done.").assertIsDisplayed()
     }
 
     @Test

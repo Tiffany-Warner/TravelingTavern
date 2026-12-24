@@ -903,6 +903,8 @@
                 retryAll: 'retry-all',
                 retry: 'retry-job',
                 cancelReason: 'stmb-job-cancel',
+                /** A summary job's title: the kind's name, never translated; tier 1 first. A side prompt of the same name looks the same. */
+                summaryTitles: Object.freeze(['Arc', 'Chapter', 'Book', 'Legend', 'Series', 'Epic']),
                 /** [fallback, key] pairs, as Memory Books passes them. */
                 labels: Object.freeze({
                     queued: Object.freeze(['Queued', 'STMemoryBooks_Jobs_Queued']),

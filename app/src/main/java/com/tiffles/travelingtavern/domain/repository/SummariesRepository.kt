@@ -10,11 +10,12 @@ interface SummariesRepository {
 
     /**
      * The summary started last and what became of it, for as long as nothing else shows it: null once
-     * its job, its review or a pop-up of its own is there to see, and after [dismissRun].
+     * its job, its review or a pop-up of its own is there to see, and after [dismissRun]. Unknown can
+     * still turn into how it really ended.
      */
     val run: StateFlow<SummaryRun?>
 
-    /** Forgets a [run] that is over. One still running stays. */
+    /** Forgets a [run] that is over or can't be told. One still running stays. */
     fun dismissRun()
 
     /**

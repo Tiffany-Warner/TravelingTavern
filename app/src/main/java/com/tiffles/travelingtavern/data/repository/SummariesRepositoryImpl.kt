@@ -24,7 +24,11 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,7 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -54,9 +57,13 @@ class SummariesRepositoryImpl @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope
 ) : SummariesRepository {
 
-    /** A start on its way: what to make, the summaries of that kind and the jobs there were before it. */
+    /**
+     * A start on its way: what to make, the summaries of that kind and the jobs there were before it.
+     * [state]: what is known of it, null once it shows elsewhere.
+     */
     private class Start(val request: SummaryRequest, val requestId: String, val known: Set<Int>, val jobsBefore: Set<String>) {
-        fun run(state: SummaryRunState) = SummaryRun(request.characterId, request.chatFile, request.kind, state)
+        var state: SummaryRunState? = SummaryRunState.Running
+        fun run() = state?.let { SummaryRun(request.characterId, request.chatFile, request.kind, it) }
     }
 
     private val nextRequestId = AtomicLong()
@@ -68,7 +75,21 @@ class SummariesRepositoryImpl @Inject constructor(
         .map { it.requestId }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    override fun dismissRun() = _run.update { it?.takeIf { run -> run.state == SummaryRunState.Running } }
+    /** The start [run] shows, and what follows it. While a new one is being handed over, still the one before. */
+    private var shown: Start? = null
+    private var watching: Job? = null
+
+    override fun dismissRun() {
+        if (_run.value?.state == SummaryRunState.Running) return
+        show(null)
+    }
+
+    /** From now on [run] is [start]'s; whatever was followed before no longer is. */
+    private fun show(start: Start?) {
+        watching?.cancel()
+        shown = start
+        _run.value = start?.run()
+    }
 
     override suspend fun sources(characterId: String, chatFile: String): Result<SummarySources> {
         val requestId = "mbu${nextRequestId.incrementAndGet()}"
@@ -86,7 +107,8 @@ class SummariesRepositoryImpl @Inject constructor(
     override suspend fun make(request: SummaryRequest): Result<Unit> {
         val running = SummaryRun(request.characterId, request.chatFile, request.kind, SummaryRunState.Running)
         val before = _run.value
-        if (before?.state == SummaryRunState.Running || !_run.compareAndSet(before, running)) return failure(MemoryBooksFailure.Busy)
+        if (before?.state == SummaryRunState.Running) return failure(MemoryBooksFailure.Busy)
+        if (!_run.compareAndSet(before, running)) return failure(MemoryBooksFailure.Busy)
         return scope.async { start(request) }.await()
     }
 
@@ -103,13 +125,15 @@ class SummariesRepositoryImpl @Inject constructor(
         } as? BridgeMessage.SummaryStarted
         return when {
             reply?.ok == true -> {
-                scope.launch { watch(start, reply.jobs) }
+                show(start)
+                watching = scope.launch { watch(start, reply.jobs) }
                 Result.success(Unit)
             }
             // Sent, but the page never said what it did.
             reply == null && sent -> {
                 Log.w(TAG, "Make a summary got no answer")
-                _run.value = start.run(SummaryRunState.Unknown)
+                start.state = SummaryRunState.Unknown
+                show(start)
                 Result.success(Unit)
             }
             else -> notStarted(reasonOf(reply?.error))
@@ -123,18 +147,34 @@ class SummariesRepositoryImpl @Inject constructor(
         else -> MemoryBooksFailure.Failed
     }
 
+    /** Nothing was started: [run] goes back to the one before, which may still be followed. */
     private fun notStarted(reason: MemoryBooksFailure): Result<Unit> {
         Log.w(TAG, "Make a summary didn't start: $reason")
-        _run.value = null
+        _run.value = shown?.run()
         return failure(reason)
     }
 
-    /** Follows a started summary to the first thing that says what became of it. [jobs]: Memory Books makes it as a job. */
-    private suspend fun watch(start: Start, jobs: Boolean) {
+    /**
+     * Follows a started summary to the first thing that says what became of it. [jobs]: Memory Books
+     * makes it as a job. Without one, it can't be told after [RUN_LIMIT], but the watch goes on until
+     * [FOLLOW_LIMIT] and a later end takes that answer's place.
+     */
+    private suspend fun watch(start: Start, jobs: Boolean) = coroutineScope {
+        val giveUp = launch {
+            delay(if (jobs) JOB_LIMIT else RUN_LIMIT)
+            tell(start, SummaryRunState.Unknown)
+        }
         // Wrapped, so running out of time isn't taken for a null end (it shows elsewhere).
-        val end = withTimeoutOrNull(if (jobs) JOB_LIMIT else RUN_LIMIT) { Result.success(ends(start, jobs).first()) }
-        val state = if (end == null) SummaryRunState.Unknown else end.getOrNull()
-        _run.value = state?.let { start.run(it) }
+        val end = withTimeoutOrNull(if (jobs) JOB_LIMIT else FOLLOW_LIMIT) { Result.success(ends(start, jobs).first()) }
+        giveUp.cancelAndJoin()
+        tell(start, if (end == null) SummaryRunState.Unknown else end.getOrNull())
+    }
+
+    /** What became of [start]; [run] says so unless a new start is being handed over. */
+    private fun tell(start: Start, state: SummaryRunState?) {
+        val before = start.run()
+        start.state = state
+        _run.compareAndSet(before, start.run())
     }
 
     /** What can end the watch; null when the summary shows elsewhere now: its job, its review, or a pop-up in the chat. */
@@ -180,7 +220,10 @@ class SummariesRepositoryImpl @Inject constructor(
         /** How long Memory Books' job may take to show after Run. */
         val JOB_LIMIT = 10.seconds
 
-        /** How long a summary without a job is followed; Memory Books may ask the model several times. */
+        /** How long a summary without a job counts as running with nothing seen of it. */
         val RUN_LIMIT = 5.minutes
+
+        /** How long it is followed in all: a slow local model takes minutes, and Memory Books may ask it several times. */
+        val FOLLOW_LIMIT = 30.minutes
     }
 }

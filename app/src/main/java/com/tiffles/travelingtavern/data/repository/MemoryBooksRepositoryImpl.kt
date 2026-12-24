@@ -23,6 +23,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
@@ -308,7 +309,8 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             started = elapsed?.let { TimeSource.Monotonic.markNow() - it.seconds },
             error = error?.takeIf { it.isNotBlank() },
             chat = chat.toDomain(),
-            sourcesChanged = changed
+            sourcesChanged = changed,
+            summary = SummaryKind.entries.find { it.tier == tier }
         )
     }
 

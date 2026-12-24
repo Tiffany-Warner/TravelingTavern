@@ -8,6 +8,7 @@ import kotlin.time.TimeMark
  * when Memory Books shows them; [started] when it started (null when unknown); [error]: why a
  * failed job failed, in Memory Books' words. [sourcesChanged]: a summary Memory Books won't save,
  * because its memories changed after it started; trying it again can't help, only a new one.
+ * [summary]: the kind of summary it makes, null for a memory or a side prompt.
  */
 data class MemoryJob(
     val id: String,
@@ -19,8 +20,12 @@ data class MemoryJob(
     val started: TimeMark?,
     val error: String?,
     val chat: MemoryChat,
-    val sourcesChanged: Boolean = false
-)
+    val sourcesChanged: Boolean = false,
+    val summary: SummaryKind? = null
+) {
+    /** False for side prompts, which run on their own after a memory or every few messages. */
+    val isMemoryOrSummary: Boolean get() = kind == MemoryJobKind.Memory || summary != null
+}
 
 /**
  * Where a job is. A job ready for review isn't one of these: its review is the open memory preview

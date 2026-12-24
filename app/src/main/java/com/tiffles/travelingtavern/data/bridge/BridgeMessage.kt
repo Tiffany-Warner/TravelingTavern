@@ -559,7 +559,8 @@ data class MemoryJobDto(
     val end: Int? = null,
     val elapsed: Long? = null,
     val error: String? = null,
-    val changed: Boolean = false
+    val changed: Boolean = false,
+    val tier: Int? = null
 )
 
 /**

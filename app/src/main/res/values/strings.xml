@@ -660,7 +660,7 @@
     <string name="memories_make_summary">Make a summary</string>
     <string name="memories_summary_saved">%1$s saved</string>
     <string name="memories_summary_failed">Memory Books couldn\'t make the %1$s.</string>
-    <string name="memories_summary_unknown">The app can\'t tell whether the %1$s was made. Check Summaries before you try again.</string>
+    <string name="memories_summary_unknown">The app can\'t tell whether the %1$s was made. It may still be running. Check Summaries before you try again.</string>
     <string name="memories_summary_dismiss">Dismiss</string>
     <string name="memories_make_failed">Memory Books didn\'t start the memory. Try again.</string>
     <string name="choose_messages_menu">Make a memory from messages</string>
@@ -729,8 +729,11 @@
     <string name="memory_job_notice_here">Making a memory for this chat</string>
     <string name="memory_job_notice_other">Making a memory for %1$s</string>
     <string name="memory_job_notice_unnamed">Making a memory for another chat</string>
-    <string name="memory_job_notice_range">Messages %1$d–%2$d. You can keep chatting.</string>
-    <string name="memory_job_notice_body">You can keep chatting.</string>
+    <string name="memory_job_notice_summary_here">%1$s is being made for this chat</string>
+    <string name="memory_job_notice_summary_other">%1$s is being made for %2$s</string>
+    <string name="memory_job_notice_summary_unnamed">%1$s is being made for another chat</string>
+    <string name="memory_job_notice_range">Messages %1$d–%2$d. You can keep chatting. Keep the app open until it\'s done.</string>
+    <string name="memory_job_notice_body">You can keep chatting. Keep the app open until it\'s done.</string>
     <string name="memory_job_notice_close">Close notice</string>
     <string name="settings_group_memories">Memories</string>
     <string name="settings_memory_books">Memory Books</string>

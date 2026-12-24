@@ -703,6 +703,8 @@
             if (!state || !holder) return null;
             const title = textOf(row.querySelector(J.title));
             const job = { id: holder.getAttribute(J.jobIdAttr), state: state, kind: title === jobLabels.memory ? 'memory' : 'other', title: title };
+            const tier = J.summaryTitles.indexOf(title) + 1;
+            if (job.kind === 'other' && tier > 0) job.tier = tier;
             row.querySelectorAll(J.meta).forEach(function (meta) {
                 const line = textOf(meta);
                 const range = jobLabels.range.exec(line);
@@ -1109,8 +1111,8 @@
          * may load its prompt files first, once per page load.
          */
         const CLOSE_LIMIT = 2000;
-        /** How long an error toast is still taken for the summary started last. */
-        const FAILURE_LIMIT = 5 * 60 * 1000;
+        /** How long an error toast is still taken for the summary started last: a slow local model takes minutes per request. */
+        const FAILURE_LIMIT = 30 * 60 * 1000;
         /** True while `makeSummary` is opening and filling Memory Books' pop-ups. */
         let starting = false;
         /** True once the user opened full SillyTavern during a start: a pop-up there may be theirs. */

@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.summaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.Dispatchers
@@ -80,10 +81,10 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `Chat's notice names this chat or another, skips closed, failed and non-memory jobs`() = runTest(dispatcher) {
+    fun `Chat's notice names this chat or another, skips closed and failed jobs and side prompts`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(
-            memoryJob(id = "s", kind = MemoryJobKind.Other, title = "Arc"),
+            memoryJob(id = "s", kind = MemoryJobKind.Other, title = "Tracker"),
             memoryJob(id = "f", state = MemoryJobState.Failed),
             memoryJob(id = "m")
         )
@@ -99,6 +100,10 @@ class MemoryJobsViewModelTest {
         val other = vm.uiState.value.notice!!
         assertFalse(other.isHere)
         assertEquals("Pip", other.characterName)
+        assertNull(other.summary)
+
+        repository.jobs.value = listOf(memoryJob(id = "a", kind = MemoryJobKind.Other, title = "Arc", summary = SummaryKind.Arc))
+        assertEquals(SummaryKind.Arc, vm.uiState.value.notice!!.summary)
     }
 
     @Test
