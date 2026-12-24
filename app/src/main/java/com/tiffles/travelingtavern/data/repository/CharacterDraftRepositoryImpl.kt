@@ -112,6 +112,7 @@ class CharacterDraftRepositoryImpl @Inject constructor(
         "noModel" -> DraftFailure(DraftFailureCause.NotConnected)
         "busy" -> DraftFailure(DraftFailureCause.ReplyRunning)
         "noAnswer" -> DraftFailure(DraftFailureCause.ConnectionLost)
+        "reloaded" -> DraftFailure(DraftFailureCause.PageReloaded)
         STOPPED -> DraftFailure(DraftFailureCause.StoppedElsewhere)
         else -> DraftFailures.of(DraftErrorFacts(status = status, serverStatus = serverStatus, words = words))
     }

@@ -202,7 +202,7 @@ sealed interface BridgeMessage {
      * The answer to `draftCharacter`. Ok: the AI's raw [text], how it ended ([finish]: `length` when cut
      * off at its limit, `other`, or null when the service didn't say, then with its size in [tokens]),
      * whether [thinking] came with it, and the [length] asked for. Else [error] is `noModel`, `busy`,
-     * `stopped`, `noAnswer` or `failed`, with SillyTavern's own [serverStatus] or the service's [status],
+     * `stopped`, `noAnswer`, `reloaded` or `failed`, with SillyTavern's own [serverStatus] or the service's [status],
      * and the service's [words]. [toString] shows neither text nor words: they can hold part of a key.
      */
     @Serializable

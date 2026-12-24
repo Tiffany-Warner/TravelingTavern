@@ -33,17 +33,21 @@
         let running = null;
         /** Pop-ups already closed, so two watchers never answer the same one. */
         const closed = new WeakSet();
+        /** The page is being reloaded: its requests end first, a moment before it goes. */
+        let leaving = false;
+        window.addEventListener('beforeunload', function () { leaving = true; });
 
         /**
          * Answers `characterDraft` tagged [requestId]. [minimumLength]: the reply length asked for, unless
          * the user's own is larger. Errors: `noModel`, `busy` (a reply runs or isn't saved yet, or another
-         * draft is being made), `stopped`, `noAnswer` (the request itself got none) or `failed`.
+         * draft is being made), `stopped`, `noAnswer` (the request itself got none), `reloaded` or `failed`.
          */
         function draftCharacter(requestId, systemPrompt, prompt, minimumLength) {
             if (running) {
                 answer(requestId, { ok: false, error: 'busy' });
                 return;
             }
+            leaving = false;
             const draft = running = { id: requestId, stopped: false };
             write(draft, String(systemPrompt), String(prompt), Number(minimumLength)).catch(function () {
                 return { ok: false, error: 'failed' };
@@ -152,7 +156,7 @@
         function readError(ctx, error, toast) {
             const thrown = error instanceof Error;
             const message = thrown ? String(error.message) : '';
-            if (thrown && NO_ANSWER.test(message)) return { ok: false, error: 'noAnswer' };
+            if (thrown && NO_ANSWER.test(message)) return { ok: false, error: leaving ? 'reloaded' : 'noAnswer' };
             const statusOnly = STATUS_ONLY.exec(message);
             // SillyTavern's quota error reads "[object Object]", but only for Chat Completion.
             const nothingSaid = !message || PAGE_ERRORS.indexOf(error.name) >= 0 || message === 'undefined' || !!statusOnly || (message === D.quotaMessage && !isChat(ctx));

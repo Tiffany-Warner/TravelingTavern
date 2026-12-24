@@ -181,8 +181,15 @@ private fun PartRow(part: DraftPart, note: String?, ticked: Boolean, onTick: (Bo
     ) {
         // The row handles the tap; the checkbox only shows the state.
         Checkbox(checked = ticked, onCheckedChange = null)
-        Text(stringResource(part.nameRes()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // With large text the note goes under the name instead of squeezing it.
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(part.nameRes()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 16.dp))
+            note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 

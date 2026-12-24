@@ -94,6 +94,7 @@ class CharacterDraftRepositoryImplTest {
             """"ok":false,"error":"noModel"""" to failed(DraftFailureCause.NotConnected),
             """"ok":false,"error":"busy"""" to failed(DraftFailureCause.ReplyRunning),
             """"ok":false,"error":"noAnswer"""" to failed(DraftFailureCause.ConnectionLost),
+            """"ok":false,"error":"reloaded"""" to failed(DraftFailureCause.PageReloaded),
             """"ok":false,"error":"failed","status":429""" to failed(DraftFailureCause.TooManyRequests),
             """"ok":false,"error":"failed","words":"No oven"""" to failed(DraftFailureCause.Unknown, "No oven"),
             """"ok":false,"error":"stopped"""" to failed(DraftFailureCause.StoppedElsewhere)
