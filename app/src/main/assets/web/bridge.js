@@ -626,6 +626,89 @@
         }
     }
 
+    /** The entries of the lorebook inside [card]; [] when it has none. */
+    function cardLorebookEntries(card) {
+        const book = cardValue(card, W.characterBook);
+        return book && Array.isArray(book[W.entries]) ? book[W.entries] : [];
+    }
+
+    /**
+     * The lorebook inside [card] as one of SillyTavern's lorebooks, made from a copy. When entries share
+     * an id, or one has none, all are numbered anew: SillyTavern would keep only the last of each.
+     */
+    function convertCardLorebook(ctx, card) {
+        const book = JSON.parse(JSON.stringify(cardValue(card, W.characterBook)));
+        const ids = book[W.entries].map(function (entry) { return entry[W.bookEntryId]; });
+        const usable = ids.every(function (id) { return Number.isInteger(id) && id >= 0; }) && new Set(ids).size === ids.length;
+        if (!usable) book[W.entries].forEach(function (entry, i) { entry[W.bookEntryId] = i; });
+        return ctx[W.convertCharacterBook](book);
+    }
+
+    /** Long enough for a real name, short enough for a file name with a number after it. */
+    const LOREBOOK_NAME_MAX = 80;
+
+    /**
+     * The name to save [card]'s own lorebook under: its name, or "<Name>'s Lorebook", with " (2)",
+     * " (3)" … until no lorebook on the server has it. With [again], a lorebook on the way that already
+     * is [converted] (an earlier try saved it) is the one: `{ name, saved: true }`.
+     */
+    async function cardLorebookName(ctx, wi, card, converted, again) {
+        const utils = await import(new URL(W.utilsPath, location.href).href);
+        const own = cardValue(card, W.characterBook)[W.bookName];
+        const wanted = (typeof own === 'string' && own.trim()) || card[S.character.name] + "'s Lorebook";
+        const base = Array.from(String(await utils[W.sanitizeName](wanted))).slice(0, LOREBOOK_NAME_MAX).join('').trim() || 'Lorebook';
+        const existing = await serverLorebookNames(ctx);
+        for (let number = 1; ; number++) {
+            const name = number === 1 ? base : base + ' (' + number + ')';
+            const taken = existing.find(function (n) { return utils[W.sameName](n, name); });
+            if (taken === undefined) return { name: name, saved: false };
+            if (again && await isSavedAs(wi, taken, converted)) return { name: taken, saved: true };
+        }
+    }
+
+    /** Whether lorebook [name] on the server is exactly [data]. */
+    async function isSavedAs(wi, name, data) {
+        evict(wi, [name]);
+        return JSON.stringify(await wi[W.module.load](name)) === JSON.stringify(data);
+    }
+
+    /** How many entries lorebook [name] has on the server; SillyTavern's save doesn't say when it failed. */
+    async function savedEntryCount(wi, name) {
+        evict(wi, [name]);
+        return entryCount(await wi[W.module.load](name));
+    }
+
+    /** The last run of addCardLorebook: a retry waits for it, so the two can't each save a copy. */
+    let cardLorebookRun = Promise.resolve();
+
+    /**
+     * Saves the lorebook inside character [id]'s card as a lorebook of its own, never over another one,
+     * and makes it the card's Primary: a merge that writes only that link. [again]: an earlier try for
+     * this card failed or got no answer, so a copy it saved is used. Throws unless the lorebook was read
+     * back whole and the card has the link. Resolves the lorebook's name.
+     */
+    async function addCardLorebook(id, again) {
+        const ctx = context();
+        const wi = await worldInfo();
+        const card = await rereadCard(ctx, id);
+        if (!card || cardLorebookEntries(card).length === 0) throw new Error('No lorebook in the card');
+        const converted = convertCardLorebook(ctx, card);
+        const target = await cardLorebookName(ctx, wi, card, converted, again);
+        if (!target.saved) {
+            await wi[W.module.save](target.name, converted, true);
+            if (await savedEntryCount(wi, target.name) !== entryCount(converted)) throw new Error('Lorebook not saved');
+        }
+        await wi[W.module.updateList]();
+        const body = {};
+        body[S.character.id] = id;
+        setCardValue(body, W.characterPrimary, target.name);
+        const response = await postJson(ctx, S.api.characterMerge, body);
+        if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
+        if (primaryLorebook(await rereadCard(ctx, id)) !== target.name) throw new Error('Not linked');
+        await refreshOpenEditor(ctx, id);
+        return target.name;
+    }
+
     /**
      * The open chat's lorebook as SillyTavern uses it: the name in its metadata when that
      * lorebook exists, else null (SillyTavern ignores a name it doesn't know).
@@ -852,6 +935,18 @@
                     sendLorebooks(false);
                 }
             });
+        },
+
+        /** addCardLorebook for character [characterId], one at a time; answers with the lorebook's name. */
+        addCardLorebook: function (requestId, characterId, again) {
+            cardLorebookRun = cardLorebookRun
+                .then(function () { return addCardLorebook(characterId, again === true); })
+                .then(function (name) { postResult(requestId, true, { name: name }); }, function () {
+                    postResult(requestId, false, { error: 'failed' });
+                    // Without the reason: a parse error can quote the card.
+                    postError('Adding the card\'s lorebook failed');
+                })
+                .then(function () { sendLorebooks(false); });
         },
 
         /**
@@ -1382,6 +1477,7 @@
             version: at(C.version),
             exampleChats: text(card[C.exampleChats]),
             otherGreetings: otherGreetings(card),
+            lorebookEntries: cardLorebookEntries(card).length,
         };
     }
 
@@ -1395,7 +1491,8 @@
     /**
      * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
      * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
-     * its text fields ('' for one the card doesn't have) and its other greetings. getOneCharacter
+     * its text fields ('' for one the card doesn't have), its other greetings and the number of
+     * entries in the card's own lorebook. getOneCharacter
      * fails silently, so a read counts only when it replaced the page's entry.
      */
     function requestCharacterCard(requestId, id) {
@@ -3756,7 +3853,7 @@
         return isSillyTavernBusy(ctx) || replySettling || replySavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js), injected before this one, each push a
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js), injected before this one, each push a
     // factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -3793,7 +3890,9 @@
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
         readLorebook: readLorebookFresh, popupModule: popupModule, scriptModule: scriptModule,
-        modelConnected: isModelConnected, replyRunning: isReplyRunning,
+        modelConnected: isModelConnected, replyRunning: isReplyRunning, postJson: postJson,
+        /** Reads the characters from the server again and sends them to the app. */
+        refreshCharacters: function () { return sendCharacters(true); },
         /** Another part is making something (Memory Books a memory or a summary). */
         partBusy: function () { return busyPart().then(Boolean); },
         appInForeground: function () { return appState.foreground; },

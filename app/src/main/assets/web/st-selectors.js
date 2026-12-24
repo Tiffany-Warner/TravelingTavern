@@ -211,6 +211,38 @@
             /** () → the current time as SillyTavern stores it in `send_date`. */
             getMessageTimeStamp: 'getMessageTimeStamp',
         }),
+        /**
+         * Importing a character card, as script.js's importCharacter sends it (not exported). The route
+         * takes a form and answers `{ file_name }` (the avatar without `.png`), 400, or 200 with
+         * `{ error: true }` for a file it can't use. It also takes `preserved_name`, which replaces an
+         * existing character: never send it. Tried on 1.19.1.
+         */
+        characterImport: Object.freeze({
+            path: '/api/characters/import',
+            file: 'avatar',
+            type: 'file_type',
+            /** The persona's name, for chats inside the file (BYAF only). */
+            userName: 'user_name',
+            userNameFrom: 'name1',
+            /** The name the file is sent under, before its extension: never the user's own file name. */
+            fileName: 'card.',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
+            answerName: 'file_name',
+            answerError: 'error',
+            avatarEnd: '.png',
+            /** POST, body `{}`: every character on the server. */
+            listPath: '/api/characters/all',
+            accountStorage: 'accountStorage',
+            /**
+             * accountStorage keys, before the avatar: set once SillyTavern has asked about a card's own
+             * lorebook (world-info.js checkEmbeddedWorld) and its scripts (the regex extension). Without
+             * them it asks when the character or its chat first opens.
+             */
+            askedKeys: Object.freeze(['AlertWI_', 'AlertRegex_']),
+            /** extensionSettings: avatars whose own scripts may run. */
+            allowedScripts: 'character_allowed_regex',
+        }),
         /** Swipe direction value for context.swipe.to. */
         swipeRight: 'right',
         /**
@@ -448,6 +480,13 @@
              * name (world-info.js checkEmbeddedWorld), so it must go when the Primary does.
              */
             characterBook: Object.freeze(['data', 'character_book']),
+            /**
+             * (character_book) → the same as a lorebook, on getContext(). Keyed by each entry's `id`, so
+             * entries that share one are lost; it also writes missing ids into what it was given. Tried on 1.19.1.
+             */
+            convertCharacterBook: 'convertCharacterBook',
+            bookName: 'name',
+            bookEntryId: 'id',
             /**
              * The chat's own lorebook: chat_metadata.world_info (world-info.js METADATA_KEY), one name
              * or no key. SillyTavern treats a name that isn't in `names` as none. Its chat lorebook
