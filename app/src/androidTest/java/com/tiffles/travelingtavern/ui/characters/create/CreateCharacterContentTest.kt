@@ -3,15 +3,26 @@ package com.tiffles.travelingtavern.ui.characters.create
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.domain.model.characters.CharacterField
+import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,7 +43,7 @@ class CreateCharacterContentTest {
     private var discarded = 0
     private var keptEditing = 0
     private var picks = 0
-    private var lastForm: CharacterForm? = null
+    private var lastForm: CharacterCard? = null
     private var retries = 0
     private var lorebookOpens = 0
 
@@ -54,6 +65,12 @@ class CreateCharacterContentTest {
         }
     }
 
+    /** The text box named [label]; its visible label above it is another node. */
+    private fun field(label: Int) = composeRule.onNode(hasSetTextAction() and hasText(string(label)))
+
+    private fun openMoreOptions() =
+        composeRule.onNodeWithText(string(R.string.character_more_options)).performScrollTo().performClick()
+
     private fun saveButton() = composeRule.onNodeWithText(string(R.string.create_character_save))
 
     @Test
@@ -61,32 +78,26 @@ class CreateCharacterContentTest {
         show(CreateCharacterUiState())
 
         composeRule.onNodeWithText(string(R.string.create_character_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.create_character_name)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.create_character_description)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.create_character_first_message)).assertIsDisplayed()
+        field(R.string.create_character_name).assertIsDisplayed().assertIsEnabled()
+        field(R.string.create_character_description).assertIsDisplayed()
+        field(R.string.create_character_first_message).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_character_first_message_hint)).assertExists()
+        field(R.string.character_scenario).performScrollTo().assertIsDisplayed()
         saveButton().assertIsNotEnabled()
-    }
-
-    @Test
-    fun createName_isEnabled_withoutTheEditHint() {
-        show(CreateCharacterUiState())
-
-        composeRule.onNodeWithText(string(R.string.create_character_name)).assertIsEnabled()
-        composeRule.onNodeWithText(string(R.string.edit_character_name_locked)).assertDoesNotExist()
     }
 
     @Test
     fun typingANameReportsTheForm() {
         show(CreateCharacterUiState())
 
-        composeRule.onNodeWithText(string(R.string.create_character_name)).performTextInput("Ash")
+        field(R.string.create_character_name).performTextInput("Ash")
 
-        assertEquals(CharacterForm(name = "Ash"), lastForm)
+        assertEquals(CharacterCard(name = "Ash"), lastForm)
     }
 
     @Test
     fun usableName_enablesSave_andTapSaves() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Ash")))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash")))
 
         saveButton().assertIsEnabled().performClick()
 
@@ -95,14 +106,14 @@ class CreateCharacterContentTest {
 
     @Test
     fun generating_disablesSave() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Ash"), isGenerating = true))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash"), isGenerating = true))
 
         saveButton().assertIsNotEnabled()
     }
 
     @Test
     fun saving_showsProgressInsteadOfSave() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Ash"), isSaving = true))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash"), isSaving = true))
 
         composeRule.onNodeWithContentDescription(string(R.string.create_character_saving)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.create_character_save)).assertDoesNotExist()
@@ -110,14 +121,14 @@ class CreateCharacterContentTest {
 
     @Test
     fun nameSillyTavernChanges_showsTheSavedAsHint() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Who?")))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Who?")))
 
         composeRule.onNodeWithText(string(R.string.create_character_saved_as, "Who")).assertIsDisplayed()
     }
 
     @Test
     fun errors_showTheirInlineMessage() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Ash"), error = CreateCharacterError.MaybeSaved))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash"), error = CreateCharacterError.MaybeSaved))
 
         composeRule.onNodeWithText(string(R.string.create_character_maybe_saved)).assertIsDisplayed()
         saveButton().assertIsEnabled()
@@ -125,14 +136,14 @@ class CreateCharacterContentTest {
 
     @Test
     fun failedError_showsTryAgain() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Ash"), error = CreateCharacterError.Failed))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash"), error = CreateCharacterError.Failed))
 
         composeRule.onNodeWithText(string(R.string.create_character_failed)).assertIsDisplayed()
     }
 
     @Test
     fun discardDialog_discardsOrKeepsEditing() {
-        show(CreateCharacterUiState(form = CharacterForm(name = "Ash"), showDiscard = true))
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash"), showDiscard = true))
 
         composeRule.onNodeWithText(string(R.string.create_character_discard_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.discard_changes_keep_editing)).performClick()
@@ -147,7 +158,7 @@ class CreateCharacterContentTest {
         show(CreateCharacterUiState(pictureUri = "content://test/picture"))
 
         composeRule.onNodeWithContentDescription(string(R.string.chat_back)).performClick()
-        composeRule.onNodeWithText(string(R.string.create_character_change_picture)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.create_character_change_picture)).performClick()
 
         assertEquals(1, backs)
         assertEquals(1, picks)
@@ -157,16 +168,16 @@ class CreateCharacterContentTest {
     fun noPicture_offersChoosePicture() {
         show(CreateCharacterUiState())
 
-        composeRule.onNodeWithText(string(R.string.create_character_picture)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.create_character_picture)).performClick()
 
         assertEquals(1, picks)
     }
 
     // Edit mode
 
-    private val card = CharacterForm(name = "Seraphina", description = "Guards the glade.", firstMessage = "Welcome back.")
+    private val card = CharacterCard(name = "Seraphina", description = "Guards the glade.", firstMessage = "Welcome back.")
 
-    private fun editing(form: CharacterForm = card, load: CardLoad = CardLoad.Loaded) =
+    private fun editing(form: CharacterCard = card, load: CardLoad = CardLoad.Loaded) =
         CreateCharacterUiState(form = form, editingId = "Seraphina.png", load = load, original = card)
 
     @Test
@@ -196,15 +207,24 @@ class CreateCharacterContentTest {
 
         composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
         composeRule.onNodeWithText("Seraphina").assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.edit_character_first_message_hint)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.edit_character_first_message_hint)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun editName_isDisabled_andSaysWhy() {
+    fun editName_canBeChanged() {
         show(editing())
 
-        composeRule.onNodeWithText("Seraphina").assertIsDisplayed().assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.edit_character_name_locked)).assertIsDisplayed()
+        field(R.string.create_character_name).assertIsEnabled().performTextReplacement("Sera")
+
+        assertEquals(card.copy(name = "Sera"), lastForm)
+    }
+
+    @Test
+    fun editEmptyName_saysOneIsNeeded_andCantBeSaved() {
+        show(editing(form = card.copy(name = "")))
+
+        composeRule.onNodeWithText(string(R.string.edit_character_name_missing)).assertIsDisplayed()
+        saveButton().assertIsNotEnabled()
     }
 
     @Test
@@ -238,6 +258,143 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.discard_changes_discard)).performClick()
         assertEquals(1, discarded)
+    }
+
+    // More options
+
+    @Test
+    fun moreOptions_isClosedAtFirst_andSaysWhatIsInside() {
+        show(CreateCharacterUiState())
+
+        composeRule.onNodeWithText(string(R.string.character_more_options_empty)).performScrollTo().assertIsDisplayed()
+        field(R.string.character_notes).assertDoesNotExist()
+    }
+
+    @Test
+    fun moreOptions_closed_namesWhatIsFilledIn_andOpensItsFields() {
+        show(editing(form = card.copy(reminder = "Never says why.", tags = "cozy")))
+
+        composeRule.onNodeWithText("Reminder, tags").performScrollTo().assertIsDisplayed()
+        openMoreOptions()
+
+        composeRule.onNodeWithText("Reminder, tags").assertDoesNotExist()
+        listOf(
+            R.string.character_personality, R.string.character_reminder, R.string.character_depth,
+            R.string.character_start_instructions, R.string.character_end_instructions, R.string.character_notes,
+            R.string.character_tags, R.string.character_made_by, R.string.character_version
+        ).forEach { field(it).performScrollTo().assertIsDisplayed() }
+    }
+
+    @Test
+    fun instructions_warnThatTheyReplaceThePreset() {
+        show(CreateCharacterUiState())
+        openMoreOptions()
+
+        composeRule.onNodeWithText(string(R.string.character_instructions_warning)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun reminderFrom_picksWhoItComesFrom() {
+        show(CreateCharacterUiState())
+        openMoreOptions()
+
+        val note = string(R.string.character_from_note)
+        composeRule.onNodeWithContentDescription("${string(R.string.character_from)}: $note").performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.character_from_you)).performClick()
+
+        assertEquals(CharacterCard(reminderFrom = ReminderFrom.You), lastForm)
+    }
+
+    @Test
+    fun reminderDepth_ignoresANumberOverTheLimit() {
+        show(CreateCharacterUiState())
+        openMoreOptions()
+
+        field(R.string.character_depth).performScrollTo().performTextReplacement("10000")
+        assertEquals(null, lastForm)
+        field(R.string.character_depth).performTextReplacement("9999")
+        assertEquals("9999", lastForm?.reminderDepth)
+    }
+
+    // Info icons, name buttons, tokens
+
+    private fun tapInfoIcon(name: Int) = composeRule
+        .onNodeWithContentDescription(string(R.string.character_info_label, string(name)))
+        .performScrollTo().performClick()
+
+    private fun assertInfoIconOpens(name: Int, text: Int) {
+        show(CreateCharacterUiState())
+        openMoreOptions()
+        tapInfoIcon(name)
+        composeRule.onNodeWithText(string(text)).assertIsDisplayed()
+    }
+
+    @Test
+    fun reminderInfo_opensItsText() = assertInfoIconOpens(R.string.character_reminder, R.string.character_info_reminder_1)
+
+    @Test
+    fun depthInfo_opensItsText() = assertInfoIconOpens(R.string.character_depth, R.string.character_info_depth_1)
+
+    @Test
+    fun fromInfo_opensItsText() = assertInfoIconOpens(R.string.character_from, R.string.character_info_from)
+
+    @Test
+    fun startInstructionsInfo_opensItsText() =
+        assertInfoIconOpens(R.string.character_start_instructions, R.string.character_info_start)
+
+    @Test
+    fun endInstructionsInfo_opensItsText() =
+        assertInfoIconOpens(R.string.character_end_instructions, R.string.character_info_end)
+
+    @Test
+    fun alwaysSentInfo_opensItsText() {
+        show(CreateCharacterUiState())
+
+        composeRule.onNodeWithContentDescription(string(R.string.character_info_label, string(R.string.character_always_sent)))
+            .performClick()
+
+        composeRule.onNodeWithText(string(R.string.character_info_tokens_1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun nameButtons_showInTheFocusedField_insertAtTheCursor_andExplainThemselves() {
+        show(editing())
+        composeRule.onNodeWithText(string(R.string.character_their_name)).assertDoesNotExist()
+
+        field(R.string.create_character_description).performClick()
+        field(R.string.create_character_description).performTextInputSelection(TextRange(7))
+        composeRule.onNodeWithText(string(R.string.character_their_name)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals("Guards {{char}}the glade.", lastForm?.description)
+        composeRule.onNodeWithText(string(R.string.character_your_name)).performClick()
+        composeRule.waitForIdle()
+        assertEquals("Guards {{char}}{{user}}the glade.", lastForm?.description)
+
+        tapInfoIcon(R.string.character_names_info)
+        composeRule.onNodeWithText(string(R.string.character_info_names_1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tokens_showPerFieldAndInTotal_andTheTotalWaitsForAMissingCount() {
+        val counts = mapOf(
+            CharacterField.Name to CountedText("Seraphina", 3),
+            CharacterField.Description to CountedText("Guards the glade.", 5)
+        )
+        var state by mutableStateOf(editing().copy(counts = counts))
+        composeRule.setContent {
+            TravelingTavernTheme {
+                CreateCharacterContent(
+                    uiState = state,
+                    onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("5 tokens").assertIsDisplayed()
+        composeRule.onNodeWithText("8 tokens").assertIsDisplayed()
+
+        composeRule.runOnIdle { state = editing().copy(counts = counts - CharacterField.Name) }
+        composeRule.onNodeWithText(string(R.string.character_always_sent)).assertIsDisplayed()
+        composeRule.onNodeWithText("8 tokens").assertDoesNotExist()
     }
 
     // Lorebooks row

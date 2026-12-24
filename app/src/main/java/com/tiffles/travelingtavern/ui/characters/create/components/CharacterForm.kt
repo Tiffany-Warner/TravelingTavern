@@ -1,0 +1,213 @@
+package com.tiffles.travelingtavern.ui.characters.create.components
+
+import android.content.res.Configuration
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.domain.model.characters.CharacterField
+import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
+import com.tiffles.travelingtavern.ui.components.SpokenLabel
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+
+/** The form's scrolling part: what most people fill in, then the rest folded under More options. */
+@Composable
+fun CharacterForm(
+    uiState: CreateCharacterUiState,
+    onFormChange: (CharacterCard) -> Unit,
+    onChangePicture: () -> Unit,
+    onOpenLorebooks: () -> Unit,
+    onInfo: (CharacterInfo) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        PictureAndName(uiState, onFormChange, onChangePicture)
+        MainFields(uiState, onFormChange, onInfo)
+        // Edit only: a new character has no lorebooks to show until it exists.
+        if (uiState.isEditing) LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
+        MoreOptionsRow(form = uiState.form, open = moreOpen, onToggle = { moreOpen = !moreOpen })
+        if (moreOpen) MoreOptions(uiState, onFormChange, onInfo)
+    }
+}
+
+@Composable
+private fun PictureAndName(uiState: CreateCharacterUiState, onFormChange: (CharacterCard) -> Unit, onChangePicture: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        CharacterPictureField(
+            pictureUri = uiState.pictureUri,
+            pictureCrop = uiState.pictureCrop,
+            currentPictureUrl = uiState.currentPictureUrl,
+            enabled = !uiState.isSaving,
+            onChangePicture = onChangePicture
+        )
+        ShortTextField(
+            label = stringResource(R.string.create_character_name),
+            value = uiState.form.name,
+            onValueChange = { onFormChange(uiState.form.copy(name = it)) },
+            readOnly = uiState.isSaving,
+            capitalization = KeyboardCapitalization.Words,
+            message = nameMessage(uiState),
+            isError = uiState.isNameMissing,
+            modifier = Modifier.weight(1f).padding(top = 12.dp)
+        )
+    }
+}
+
+/** Edit says that a name is needed; Create shows the name SillyTavern will save, if it differs. */
+@Composable
+private fun nameMessage(uiState: CreateCharacterUiState): String? =
+    if (uiState.isNameMissing) stringResource(R.string.edit_character_name_missing)
+    else uiState.savedAs?.let { stringResource(R.string.create_character_saved_as, it) }
+
+@Composable
+private fun MainFields(uiState: CreateCharacterUiState, onFormChange: (CharacterCard) -> Unit, onInfo: (CharacterInfo) -> Unit) {
+    val form = uiState.form
+    CharacterTextField(
+        label = stringResource(R.string.create_character_description),
+        value = form.description,
+        onValueChange = { onFormChange(form.copy(description = it)) },
+        readOnly = uiState.isSaving,
+        minLines = DESCRIPTION_LINES,
+        onInfo = onInfo,
+        hint = stringResource(R.string.character_description_hint),
+        tokens = uiState.tokensIn(CharacterField.Description)
+    )
+    FormSectionHeader(stringResource(R.string.character_section_start))
+    CharacterTextField(
+        label = stringResource(R.string.create_character_first_message),
+        value = form.firstMessage,
+        onValueChange = { onFormChange(form.copy(firstMessage = it)) },
+        readOnly = uiState.isSaving,
+        minLines = FIRST_MESSAGE_LINES,
+        onInfo = onInfo,
+        hint = stringResource(
+            if (uiState.isEditing) R.string.edit_character_first_message_hint else R.string.create_character_first_message_hint
+        ),
+        tokens = uiState.tokensIn(CharacterField.FirstMessage)
+    )
+    CharacterTextField(
+        label = stringResource(R.string.character_scenario),
+        value = form.scenario,
+        onValueChange = { onFormChange(form.copy(scenario = it)) },
+        readOnly = uiState.isSaving,
+        minLines = SCENARIO_LINES,
+        onInfo = onInfo,
+        hint = stringResource(R.string.character_scenario_hint),
+        tokens = uiState.tokensIn(CharacterField.Scenario)
+    )
+}
+
+/** A quiet header above a group of fields. */
+@Composable
+fun FormSectionHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() }
+    )
+}
+
+/** A one-line field under its own [label], with a [message] under the box. */
+@Composable
+fun ShortTextField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    readOnly: Boolean,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    message: String? = null,
+    isError: Boolean = false,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldHeader(label = label, hint = hint, onInfo = {})
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            prefix = { SpokenLabel(label) },
+            supportingText = message?.let { { Text(it) } },
+            isError = isError,
+            readOnly = readOnly,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = capitalization),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/**
+ * Opens the character's Lorebooks screen. Its links save at once there, apart from this form's
+ * Save, so the row says so; what is typed here stays in the form meanwhile.
+ */
+@Composable
+private fun LorebooksRow(enabled: Boolean, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.character_lorebooks_row)) },
+        supportingContent = { Text(stringResource(R.string.character_lorebooks_row_hint)) },
+        leadingContent = { Icon(painterResource(R.drawable.ic_book_outline), contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    )
+}
+
+private const val DESCRIPTION_LINES = 6
+private const val FIRST_MESSAGE_LINES = 4
+private const val SCENARIO_LINES = 2
+
+@Preview(name = "Edit · light", showBackground = true, heightDp = 1200)
+@Preview(name = "Edit · dark", showBackground = true, heightDp = 1200, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CharacterFormPreview() {
+    val card = CharacterCard(name = "Juniper Hale", description = "{{char}} runs the only bakery in town that opens at midnight.", tags = "cozy")
+    TravelingTavernTheme {
+        Surface {
+            CharacterForm(
+                uiState = CreateCharacterUiState(form = card, editingId = "Juniper Hale.png", original = card),
+                onFormChange = {},
+                onChangePicture = {},
+                onOpenLorebooks = {},
+                onInfo = {}
+            )
+        }
+    }
+}

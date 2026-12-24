@@ -139,7 +139,7 @@ class BridgeClientTest {
         client.requestCharacters(fromServer = true)
         client.connectModel("r3")
         client.regenerateReply("r4", "a.png")
-        client.createCharacter("r5", CharacterInput(name = "Ash", description = "", firstMessage = "", picture = null))
+        client.createCharacter("r5", CharacterInput(fields = mapOf("name" to "Ash")))
 
         coVerify(exactly = 7) { gate.check(CommandOrigin.User) }
         coVerify(exactly = 0) { gate.check(CommandOrigin.App) }

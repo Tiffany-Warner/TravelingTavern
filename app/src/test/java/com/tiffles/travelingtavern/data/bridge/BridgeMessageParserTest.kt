@@ -384,7 +384,7 @@ class BridgeMessageParserTest {
     fun `character cards ignore unknown fields, allow missing text and drop missing required ones`() {
         assertEquals(
             BridgeMessage.CharacterCard(requestId = "cc3", ok = true, name = "Ash"),
-            parse("""{"v":1,"type":"characterCard","requestId":"cc3","ok":true,"name":"Ash","personality":"x"}""")
+            parse("""{"v":1,"type":"characterCard","requestId":"cc3","ok":true,"name":"Ash","nickname":"x"}""")
         )
         assertNull(parse("""{"v":1,"type":"characterCard","ok":true,"name":"Ash"}"""))
         assertNull(parse("""{"v":1,"type":"characterCard","requestId":"cc4"}"""))
@@ -393,7 +393,9 @@ class BridgeMessageParserTest {
 
     @Test
     fun `a character card's toString never shows its text`() {
-        val text = BridgeMessage.CharacterCard("cc6", true, "Ash", "secret words", "more words").toString()
+        val text = BridgeMessage.CharacterCard(
+            requestId = "cc6", ok = true, name = "Ash", description = "secret words", firstMessage = "more words", notes = "secret note"
+        ).toString()
 
         assertFalse(text, "Ash" in text || "secret" in text || "more" in text)
     }

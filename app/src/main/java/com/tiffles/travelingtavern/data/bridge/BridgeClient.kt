@@ -68,7 +68,7 @@ class BridgeClient @Inject constructor(
      * Saves [changes] to character [characterId] with SillyTavern's own `/char-update`.
      * Answered by `characterResult` tagged [requestId].
      */
-    suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterChangesInput) =
+    suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterInput) =
         run(BridgeScript.call("updateCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId), changes.toJson()))
 
     /**
@@ -733,45 +733,20 @@ data class PersonaInput(
     }
 }
 
-/** A new character's fields. [picture] is an image as a `data:` URL, or null for SillyTavern's default avatar. */
-data class CharacterInput(
-    val name: String,
-    val description: String,
-    val firstMessage: String,
-    val picture: String?
-) {
-    fun toJson(): JsonObject = buildJsonObject {
-        put("name", JsonPrimitive(name))
-        put("description", JsonPrimitive(description))
-        put("firstMessage", JsonPrimitive(firstMessage))
-        picture?.let { put("picture", JsonPrimitive(it)) }
-    }
-
-    /** Never prints what the user typed or the picture: lengths only. */
-    override fun toString() =
-        "CharacterInput(name=${name.length}, description=${description.length}, " +
-            "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
-}
-
 /**
- * What Edit character sends: only the fields that changed; null ones are left out, so
- * SillyTavern keeps them. Never a name (renaming isn't offered). [picture] is a `data:image/…` URL.
+ * A character's text fields by the page's name for them (`firstMessage`, …): all of them for a new
+ * character, only the changed ones for an update. [picture] is an image as a `data:` URL, or null
+ * for none.
  */
-data class CharacterChangesInput(
-    val description: String? = null,
-    val firstMessage: String? = null,
-    val picture: String? = null
-) {
+data class CharacterInput(val fields: Map<String, String> = emptyMap(), val picture: String? = null) {
     fun toJson(): JsonObject = buildJsonObject {
-        description?.let { put("description", JsonPrimitive(it)) }
-        firstMessage?.let { put("firstMessage", JsonPrimitive(it)) }
+        fields.forEach { (name, value) -> put(name, JsonPrimitive(value)) }
         picture?.let { put("picture", JsonPrimitive(it)) }
     }
 
     /** Never prints what the user typed or the picture: lengths only. */
     override fun toString() =
-        "CharacterChangesInput(description=${description?.length}, firstMessage=${firstMessage?.length}, " +
-            "picture=${if (picture != null) "set" else "none"})"
+        "CharacterInput(${fields.mapValues { it.value.length }}, picture=${if (picture != null) "set" else "none"})"
 }
 
 /**

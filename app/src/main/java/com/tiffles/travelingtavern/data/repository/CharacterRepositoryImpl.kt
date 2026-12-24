@@ -5,8 +5,9 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
-import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
+import com.tiffles.travelingtavern.data.bridge.mappers.toBridgeFields
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.session.ReturnCheck
@@ -121,12 +122,7 @@ class CharacterRepositoryImpl @Inject constructor(
             pictures.encode(uri, PictureShape.Card(character.pictureCrop))
                 ?: return createFailure(CreateCharacterFailure.PictureUnreadable, "picture unreadable")
         }
-        val input = CharacterInput(
-            name = character.name,
-            description = character.description,
-            firstMessage = character.firstMessage,
-            picture = picture
-        )
+        val input = CharacterInput(character.card.allValues().toBridgeFields(), picture)
         var sent = false
         // The IDs the page knew just before sending, to recognize the new card after a timeout.
         var knownIds: Set<String>? = null
@@ -140,7 +136,7 @@ class CharacterRepositoryImpl @Inject constructor(
             BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
         return when (reply) {
-            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.name))
+            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.card.name))
             is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
         }
     }
@@ -199,13 +195,7 @@ class CharacterRepositoryImpl @Inject constructor(
             reply == BridgeReply.TimedOut -> editFailure("Load character", "no answer in time")
             answer == null -> editFailure("Load character", "refused by the session lease")
             !answer.ok -> editFailure("Load character", "SillyTavern said ${answer.error ?: "failed"}")
-            else -> Result.success(
-                CharacterCard(
-                    name = answer.name.orEmpty(),
-                    description = answer.description.orEmpty(),
-                    firstMessage = answer.firstMessage.orEmpty()
-                )
-            )
+            else -> Result.success(answer.toDomain())
         }
     }
 
@@ -219,11 +209,7 @@ class CharacterRepositoryImpl @Inject constructor(
         val picture = changes.pictureUri?.let { uri ->
             pictures.encode(uri, PictureShape.Card(changes.pictureCrop)) ?: return editFailure("Update character", "picture unreadable")
         }
-        val input = CharacterChangesInput(
-            description = changes.description,
-            firstMessage = changes.firstMessage,
-            picture = picture
-        )
+        val input = CharacterInput(changes.fields.toBridgeFields(), picture)
         val requestId = UUID.randomUUID().toString()
         val reply = withTimeoutOrNull(UPDATE_CHARACTER_TIMEOUT) {
             bridge.isReady.first { it }

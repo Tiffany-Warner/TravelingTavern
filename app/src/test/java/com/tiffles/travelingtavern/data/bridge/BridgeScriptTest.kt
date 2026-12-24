@@ -207,7 +207,7 @@ class BridgeScriptTest {
             "updateCharacter",
             JsonPrimitive("u1"),
             JsonPrimitive("Ash \"1\".png"),
-            CharacterChangesInput(description = description, firstMessage = firstMessage).toJson()
+            CharacterInput(mapOf("description" to description, "firstMessage" to firstMessage)).toJson()
         )
         val arguments = Json.parseToJsonElement(
             "[" + script.removePrefix("window.__ttBridge && window.__ttBridge.updateCharacter(").removeSuffix(");") + "]"
@@ -223,19 +223,19 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `character changes send only the changed fields and never a name`() {
-        assertEquals(setOf("picture"), CharacterChangesInput(picture = "data:image/jpeg;base64,AA==").toJson().keys)
-        assertEquals(setOf("firstMessage"), CharacterChangesInput(firstMessage = "").toJson().keys)
+    fun `character changes send only the changed fields`() {
+        assertEquals(setOf("picture"), CharacterInput(picture = "data:image/jpeg;base64,AA==").toJson().keys)
+        assertEquals(setOf("firstMessage"), CharacterInput(mapOf("firstMessage" to "")).toJson().keys)
         assertEquals(
             setOf("description", "firstMessage", "picture"),
-            CharacterChangesInput("d", "f", "data:image/jpeg;base64,AA==").toJson().keys
+            CharacterInput(mapOf("description" to "d", "firstMessage" to "f"), "data:image/jpeg;base64,AA==").toJson().keys
         )
-        assertEquals(emptySet<String>(), CharacterChangesInput().toJson().keys)
+        assertEquals(emptySet<String>(), CharacterInput().toJson().keys)
     }
 
     @Test
-    fun `CharacterChangesInput never shows the text or the picture in toString`() {
-        val text = CharacterChangesInput("secret words", "more words", "data:image/jpeg;base64,AA==").toString()
+    fun `CharacterInput never shows the text or the picture in toString`() {
+        val text = CharacterInput(mapOf("name" to "secret words", "notes" to "more words"), "data:image/jpeg;base64,AA==").toString()
 
         assertFalse(text, "secret" in text || "more" in text || "base64" in text)
     }

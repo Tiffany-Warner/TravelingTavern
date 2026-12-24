@@ -31,7 +31,8 @@ class TokenCounterImpl @Inject constructor(
             }
         } as? BridgeMessage.TokenCount
         if (answer == null) Log.w(TAG, "No token count within $TIMEOUT, or refused")
-        return answer?.count
+        // The page says 0 when SillyTavern came back without a number; no text is 0 tokens long.
+        return answer?.count?.takeIf { it > 0 || text.isEmpty() }
     }
 
     internal companion object {

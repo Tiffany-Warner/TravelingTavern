@@ -169,21 +169,30 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to `requestCharacterCard`: the card's text fields, re-read from the
-     * server. [error] is `notFound` or `failed`. [toString] never shows the text.
+     * The answer to `requestCharacterCard`: the card's text fields, re-read from the server, empty
+     * where the card has none. [error] is `notFound` or `failed`. [toString] never shows the text.
      */
     @Serializable
     data class CharacterCard(
         val requestId: String,
         val ok: Boolean,
-        val name: String? = null,
-        val description: String? = null,
-        val firstMessage: String? = null,
+        val name: String = "",
+        val description: String = "",
+        val firstMessage: String = "",
+        val scenario: String = "",
+        val personality: String = "",
+        val reminder: String = "",
+        val reminderDepth: String = "",
+        val reminderFrom: String = "",
+        val startInstructions: String = "",
+        val endInstructions: String = "",
+        val notes: String = "",
+        val tags: String = "",
+        val madeBy: String = "",
+        val version: String = "",
         val error: String? = null
     ) : BridgeMessage {
-        override fun toString() =
-            "CharacterCard(requestId=$requestId, ok=$ok, name=${name?.length}, " +
-                "description=${description?.length}, firstMessage=${firstMessage?.length}, error=$error)"
+        override fun toString() = "CharacterCard(requestId=$requestId, ok=$ok, error=$error)"
     }
 
     @Serializable

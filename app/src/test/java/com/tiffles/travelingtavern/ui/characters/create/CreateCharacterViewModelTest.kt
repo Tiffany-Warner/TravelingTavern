@@ -2,11 +2,14 @@ package com.tiffles.travelingtavern.ui.characters.create
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
+import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
+import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -37,6 +40,7 @@ class CreateCharacterViewModelTest {
     private val framing = PhotoCrop(0.1f, 0f, 0.9f, 0.8f)
 
     private val repository = FakeCharacterRepository()
+    private val tokenCounter = FakeTokenCounter()
     private val dispatcher = StandardTestDispatcher()
 
     @Before
@@ -49,11 +53,12 @@ class CreateCharacterViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel() = CreateCharacterViewModel(repository, SavedStateHandle()).also { runCurrent() }
+    private fun TestScope.viewModel() = CreateCharacterViewModel(repository, tokenCounter, SavedStateHandle()).also { runCurrent() }
 
     /** Edit mode: the route carries [characterId]. */
     private fun TestScope.editViewModel(characterId: String = "Ash.png") = CreateCharacterViewModel(
         repository,
+        tokenCounter,
         SavedStateHandle(mapOf(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID to characterId))
     ).also { runCurrent() }
 
@@ -63,8 +68,14 @@ class CreateCharacterViewModelTest {
         return events
     }
 
+    private val fullCard = CharacterCard(
+        name = "Ash", description = "A ranger.", firstMessage = "Hello there.", scenario = "A camp.", personality = "dry",
+        reminder = "Never says why.", reminderDepth = "7", reminderFrom = ReminderFrom.Character, startInstructions = "Stay in the story.",
+        endInstructions = "Short replies.", notes = "Made on a train.", tags = "ranger", madeBy = "me", version = "1"
+    )
+
     private fun CreateCharacterViewModel.type(name: String = "", description: String = "", firstMessage: String = "") =
-        update(CharacterForm(name = name, description = description, firstMessage = firstMessage))
+        update(CharacterCard(name = name, description = description, firstMessage = firstMessage))
 
     @Test
     fun `save is enabled only with a usable name`() = runTest(dispatcher) {
@@ -127,7 +138,7 @@ class CreateCharacterViewModelTest {
         repository.createGate!!.complete(Unit)
         advanceUntilIdle()
         assertEquals(
-            NewCharacter(name = "Ash", description = "A ranger.", firstMessage = "Hello {{user}}.", pictureUri = "content://picked/1", pictureCrop = framing),
+            NewCharacter(CharacterCard(" Ash ", "A ranger.", "Hello {{user}}."), pictureUri = "content://picked/1", pictureCrop = framing),
             repository.createdCharacters.single()
         )
         assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("Ash.png")), events)
@@ -145,7 +156,7 @@ class CreateCharacterViewModelTest {
 
         assertEquals(CreateCharacterError.Failed, vm.uiState.value.error)
         assertFalse(vm.uiState.value.isSaving)
-        assertEquals(CharacterForm(name = "Ash", description = "A ranger."), vm.uiState.value.form)
+        assertEquals(CharacterCard(name = "Ash", description = "A ranger."), vm.uiState.value.form)
         assertTrue(vm.uiState.value.canSave)
         assertTrue(events.isEmpty())
     }
@@ -279,7 +290,7 @@ class CreateCharacterViewModelTest {
         runCurrent()
         val state = vm.uiState.value
         assertEquals(CardLoad.Loaded, state.load)
-        assertEquals(CharacterForm("Ash", "A ranger.", "Hello there."), state.form)
+        assertEquals(CharacterCard("Ash", "A ranger.", "Hello there."), state.form)
         assertTrue(state.changes.isEmpty)
         assertFalse(state.canSave)
     }
@@ -307,14 +318,137 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `the name can't change in edit mode`() = runTest(dispatcher) {
+    fun `a rename sends only the name, without its outer spaces`() = runTest(dispatcher) {
         val vm = editViewModel()
 
-        vm.type(name = "Renamed", description = "A ranger.", firstMessage = "Hello there.")
-
-        assertEquals("Ash", vm.uiState.value.form.name)
-        assertTrue(vm.uiState.value.changes.isEmpty)
+        vm.type(name = " Ash Reed ", description = "A ranger.", firstMessage = "Hello there.")
         assertNull(vm.uiState.value.savedAs)
+        vm.save()
+        runCurrent()
+
+        assertEquals(listOf("Ash.png" to CharacterChanges(mapOf(CharacterField.Name to "Ash Reed"))), repository.updates)
+    }
+
+    @Test
+    fun `an emptied name can't be saved and says so`() = runTest(dispatcher) {
+        val vm = editViewModel()
+        assertFalse(vm.uiState.value.isNameMissing)
+
+        vm.type(name = "  ", description = "Changed.", firstMessage = "Hello there.")
+        assertTrue(vm.uiState.value.isNameMissing)
+        assertFalse(vm.uiState.value.canSave)
+        vm.save()
+        runCurrent()
+        assertTrue(repository.updates.isEmpty())
+    }
+
+    @Test
+    fun `each field alone is the only change, also when it is cleared`() = runTest(dispatcher) {
+        repository.card = fullCard
+        val vm = editViewModel()
+
+        val edits = mapOf<CharacterCard, Pair<CharacterField, String>>(
+            fullCard.copy(scenario = "") to (CharacterField.Scenario to ""),
+            fullCard.copy(personality = "dry, kind") to (CharacterField.Personality to "dry, kind"),
+            fullCard.copy(reminder = "") to (CharacterField.Reminder to ""),
+            fullCard.copy(reminderDepth = "0") to (CharacterField.ReminderDepth to "0"),
+            fullCard.copy(reminderDepth = "9999") to (CharacterField.ReminderDepth to "9999"),
+            fullCard.copy(reminderDepth = "") to (CharacterField.ReminderDepth to "4"),
+            fullCard.copy(reminderFrom = ReminderFrom.You) to (CharacterField.ReminderRole to "user"),
+            fullCard.copy(startInstructions = "") to (CharacterField.StartInstructions to ""),
+            fullCard.copy(endInstructions = "Keep it short.") to (CharacterField.EndInstructions to "Keep it short."),
+            fullCard.copy(notes = "") to (CharacterField.Notes to ""),
+            fullCard.copy(tags = "ranger, cozy") to (CharacterField.Tags to "ranger, cozy"),
+            fullCard.copy(tags = "") to (CharacterField.Tags to ""),
+            fullCard.copy(madeBy = "") to (CharacterField.MadeBy to ""),
+            fullCard.copy(version = "2") to (CharacterField.Version to "2")
+        )
+        edits.forEach { (form, change) ->
+            vm.update(form)
+            assertEquals(CharacterChanges(mapOf(change)), vm.uiState.value.changes)
+            assertTrue(vm.uiState.value.canSave)
+        }
+        vm.update(fullCard)
+        assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `an emptied number box over a card with the default is no change`() = runTest(dispatcher) {
+        val vm = editViewModel()
+
+        vm.update(repository.card!!.copy(reminderDepth = ""))
+
+        assertTrue(vm.uiState.value.changes.isEmpty)
+    }
+
+    // Token counts
+
+    @Test
+    fun `the total holds what is sent every time, not the first message or the instructions`() = runTest(dispatcher) {
+        repository.card = fullCard
+        tokenCounter.answer = { it.length }
+        val vm = editViewModel()
+        assertNull(vm.uiState.value.alwaysSentTokens)
+        advanceUntilIdle()
+
+        val expected = with(fullCard) { listOf(name, description, scenario, personality, reminder).sumOf { it.length } }
+        assertEquals(expected, vm.uiState.value.alwaysSentTokens)
+        assertEquals(fullCard.firstMessage.length, vm.uiState.value.tokensIn(CharacterField.FirstMessage))
+        assertEquals(fullCard.endInstructions.length, vm.uiState.value.tokensIn(CharacterField.EndInstructions))
+    }
+
+    @Test
+    fun `an empty form counts nothing and totals zero`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertTrue(tokenCounter.countedTexts.isEmpty())
+        assertEquals(0, vm.uiState.value.alwaysSentTokens)
+    }
+
+    @Test
+    fun `without one of its counts the total stays away, and Save still works`() = runTest(dispatcher) {
+        tokenCounter.answer = { text -> if (text == "A ranger.") null else 3 }
+        val vm = viewModel()
+        vm.type(name = "Ash", description = "A ranger.")
+        advanceUntilIdle()
+
+        assertEquals(3, vm.uiState.value.tokensIn(CharacterField.Name))
+        assertNull(vm.uiState.value.tokensIn(CharacterField.Description))
+        assertNull(vm.uiState.value.alwaysSentTokens)
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `only the field that was typed in is counted again, once typing pauses`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.type(name = "Ash", description = "A ranger.")
+        advanceUntilIdle()
+        tokenCounter.countedTexts.clear()
+
+        vm.type(name = "Ash", description = "A ranger. T")
+        runCurrent()
+        vm.type(name = "Ash", description = "A ranger. Tall.")
+        advanceUntilIdle()
+
+        assertEquals(listOf("A ranger. Tall."), tokenCounter.countedTexts)
+    }
+
+    @Test
+    fun `a late count of older text is never shown for the new text`() = runTest(dispatcher) {
+        val slow = CompletableDeferred<Int?>()
+        tokenCounter.answer = { text -> if (text == "Old") slow.await() else 7 }
+        val vm = viewModel()
+        vm.type(name = "Ash", description = "Old")
+        advanceUntilIdle()
+
+        vm.type(name = "Ash", description = "New")
+        slow.complete(99)
+        runCurrent()
+        assertNull(vm.uiState.value.tokensIn(CharacterField.Description))
+
+        advanceUntilIdle()
+        assertEquals(7, vm.uiState.value.tokensIn(CharacterField.Description))
     }
 
     @Test
@@ -322,11 +456,11 @@ class CreateCharacterViewModelTest {
         val vm = editViewModel()
 
         vm.type(name = "Ash", description = "A ranger. ", firstMessage = "Hello there.")
-        assertEquals(CharacterChanges(description = "A ranger. "), vm.uiState.value.changes)
+        assertEquals(CharacterChanges(mapOf(CharacterField.Description to "A ranger. ")), vm.uiState.value.changes)
         assertTrue(vm.uiState.value.canSave)
 
         vm.type(name = "Ash", description = "A ranger.", firstMessage = "")
-        assertEquals(CharacterChanges(firstMessage = ""), vm.uiState.value.changes)
+        assertEquals(CharacterChanges(mapOf(CharacterField.FirstMessage to "")), vm.uiState.value.changes)
 
         vm.type(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
         assertTrue(vm.uiState.value.changes.isEmpty)
@@ -368,7 +502,7 @@ class CreateCharacterViewModelTest {
         vm.save()
         runCurrent()
 
-        assertEquals(listOf("Ash.png" to CharacterChanges(firstMessage = "Well met.")), repository.updates)
+        assertEquals(listOf("Ash.png" to CharacterChanges(mapOf(CharacterField.FirstMessage to "Well met."))), repository.updates)
         assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), events)
     }
 

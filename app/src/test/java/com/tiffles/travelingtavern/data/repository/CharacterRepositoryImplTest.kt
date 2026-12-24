@@ -4,8 +4,8 @@ import android.util.Log
 import androidx.lifecycle.LifecycleOwner
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
-import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
+import com.tiffles.travelingtavern.data.bridge.mappers.toBridgeFields
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
+import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
@@ -549,7 +550,7 @@ class CharacterRepositoryImplTest {
         coVerify(exactly = 0) { client.deleteChat(any(), any(), any()) }
     }
 
-    private val ash = NewCharacter(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
+    private val ash = NewCharacter(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello there."))
 
     /** Delivers a characterResult; true, as a sent command returns. */
     private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null): Boolean {
@@ -571,7 +572,7 @@ class CharacterRepositoryImplTest {
 
         assertEquals(Result.success("Ash.png"), repository.createCharacter(ash))
         coVerify(exactly = 1) {
-            client.createCharacter(any(), CharacterInput(name = "Ash", description = "A ranger.", firstMessage = "Hello there.", picture = null))
+            client.createCharacter(any(), CharacterInput(fields = ash.card.allValues().toBridgeFields(), picture = null))
         }
         coVerify(exactly = 1) { client.requestCharacters(fromServer = false) }
         assertTrue(askedShapes.isEmpty())
@@ -653,7 +654,7 @@ class CharacterRepositoryImplTest {
             characters("Bob.png" to "Bob", "Who.png" to "Who")
         }
 
-        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(name = "Who?")))
+        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(card = ash.card.copy(name = "Who?"))))
     }
 
     @Test
@@ -771,9 +772,9 @@ class CharacterRepositoryImplTest {
             characterResult(firstArg(), ok = true, avatar = "Ash.png")
         }
 
-        assertEquals(Result.success(Unit), repository.updateCharacter("Ash.png", CharacterChanges(firstMessage = "")))
+        assertEquals(Result.success(Unit), repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.FirstMessage to ""))))
         coVerify(exactly = 1) {
-            client.updateCharacter(any(), "Ash.png", CharacterChangesInput(description = null, firstMessage = "", picture = null))
+            client.updateCharacter(any(), "Ash.png", CharacterInput(fields = mapOf("firstMessage" to ""), picture = null))
         }
         coVerify(exactly = 1) { client.requestCharacters(fromServer = false) }
         assertTrue(askedShapes.isEmpty())
@@ -788,7 +789,7 @@ class CharacterRepositoryImplTest {
 
         assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(pictureUri = "content://picked/2", pictureCrop = framing)).isSuccess)
         coVerify {
-            client.updateCharacter(any(), "Ash.png", CharacterChangesInput(picture = "data:image/jpeg;base64,BBBB"))
+            client.updateCharacter(any(), "Ash.png", CharacterInput(picture = "data:image/jpeg;base64,BBBB"))
         }
         assertEquals(listOf(PictureShape.Card(framing)), askedShapes)
     }
@@ -806,7 +807,7 @@ class CharacterRepositoryImplTest {
     fun `updateCharacter fails on an error, an empty key or another character's key`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
-        val changes = CharacterChanges(description = "New.")
+        val changes = CharacterChanges(mapOf(CharacterField.Description to "New."))
         listOf<String?>(null, "", "Other.png").forEach { avatar ->
             coEvery { client.updateCharacter(any(), any(), any()) } coAnswers { characterResult(firstArg(), ok = true, avatar = avatar) }
             assertTrue("avatar=$avatar", repository.updateCharacter("Ash.png", changes).exceptionOrNull() is EditCharacterException)
@@ -823,7 +824,7 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.updateCharacter(any(), any(), any()) } returns false
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).isFailure)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.Description to "New."))).isFailure)
         assertEquals(0L, currentTime)
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
@@ -834,7 +835,7 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.updateCharacter(any(), any(), any()) } returns true
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).exceptionOrNull() is EditCharacterException)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.Description to "New."))).exceptionOrNull() is EditCharacterException)
         assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
@@ -843,7 +844,7 @@ class CharacterRepositoryImplTest {
     fun `updateCharacter gives up when the page never loads (Tailscale off)`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).isFailure)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.Description to "New."))).isFailure)
         assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.updateCharacter(any(), any(), any()) }
     }

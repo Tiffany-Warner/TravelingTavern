@@ -1,6 +1,9 @@
 package com.tiffles.travelingtavern.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -22,12 +25,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -50,6 +60,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * snapshot observer, so at most a frame after the keystroke), and a [value] that changes from
  * outside (a load) replaces the text. The text is not saved across process death: the screen's
  * ViewModel reloads it, as with the other fields.
+ *
+ * Without [showLabel] the screen shows its own label above the field, and [label] is only read out. [focusedActions] sits under the
+ * field while it (or one of the actions) has the focus and the text can be edited; what it passes to
+ * its `insert` goes in at the cursor, in place of any selected text.
  */
 @Composable
 fun LongTextField(
@@ -60,7 +74,10 @@ fun LongTextField(
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    supportingText: (@Composable () -> Unit)? = null
+    supportingText: (@Composable () -> Unit)? = null,
+    showLabel: Boolean = true,
+    placeholder: String? = null,
+    focusedActions: (@Composable (insert: (String) -> Unit) -> Unit)? = null
 ) {
     val state = rememberSyncedState(value, onValueChange)
     val cursorKeeper = remember { CursorKeeper(state) }
@@ -69,23 +86,55 @@ fun LongTextField(
     val imeTarget = WindowInsets.imeAnimationTarget
     val density = LocalDensity.current
     val textTop = with(density) {
-        (OUTLINED_TOP_INSET + OutlinedTextFieldDefaults.contentPadding().calculateTopPadding()).toPx()
+        ((if (showLabel) OUTLINED_TOP_INSET else 0.dp) + OutlinedTextFieldDefaults.contentPadding().calculateTopPadding()).toPx()
     }
     LaunchedEffect(focused) {
         if (focused) cursorKeeper.keepInViewAfterKeyboardOpens(ime, imeTarget, density, textTop)
     }
-    OutlinedTextField(
-        state = state,
-        label = { Text(label) },
-        readOnly = readOnly,
-        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
-        keyboardOptions = keyboardOptions,
-        onTextLayout = { getResult -> cursorKeeper.layout = getResult },
-        supportingText = supportingText,
-        modifier = modifier
-            .bringIntoViewRequester(cursorKeeper.requester)
-            .onFocusChanged { focused = it.isFocused }
-    )
+    var groupFocused by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.onFocusChanged { groupFocused = it.hasFocus }) {
+        OutlinedTextField(
+            state = state,
+            label = if (showLabel) { { Text(label) } } else null,
+            prefix = if (showLabel) null else { { SpokenLabel(label) } },
+            placeholder = placeholder?.let { { Text(it) } },
+            readOnly = readOnly,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
+            keyboardOptions = keyboardOptions,
+            onTextLayout = { getResult -> cursorKeeper.layout = getResult },
+            supportingText = supportingText,
+            modifier = modifier
+                .bringIntoViewRequester(cursorKeeper.requester)
+                .onSizeChanged { cursorKeeper.fieldHeight = it.height }
+                .onFocusChanged { focused = it.isFocused }
+        )
+        if (groupFocused && !readOnly && focusedActions != null) {
+            Box(Modifier.bringIntoViewRequester(cursorKeeper.actionsRequester)) { focusedActions(state::insertAtCursor) }
+        }
+    }
+}
+
+/**
+ * Gives a text box whose visible label is outside it a name for TalkBack: a child of the box, the way
+ * Material's own label is. Goes in the box's `prefix`. Text or a description on the box itself would
+ * take the place of what is typed in it, and a child without a size is left out of what TalkBack
+ * sees, so this one has a size but takes no room.
+ */
+@Composable
+fun SpokenLabel(label: String) = Spacer(
+    Modifier
+        .layout { measurable, _ ->
+            val placeable = measurable.measure(Constraints.fixed(1.dp.roundToPx(), 1.dp.roundToPx()))
+            layout(0, 0) { placeable.place(0, 0) }
+        }
+        .semantics { text = AnnotatedString(label) }
+)
+
+/** [text] in place of the selection (or at the cursor), with the cursor after it. */
+private fun TextFieldState.insertAtCursor(text: String) = edit {
+    val start = selection.min
+    replace(start, selection.max, text)
+    placeCursorBeforeCharAt(start + text.length)
 }
 
 /**
@@ -116,6 +165,9 @@ private val OUTLINED_TOP_INSET = 8.dp
 /** Extra room kept above and below the cursor, so the line isn't flush with the keyboard. */
 private val CURSOR_MARGIN = 24.dp
 
+/** With more of the field than this below the cursor, its actions are left out of view. */
+private val ACTIONS_REACH = 280.dp
+
 /** The longest wait for the keyboard to finish opening before bringing the cursor into view anyway. */
 private val KEYBOARD_SETTLE_LIMIT = 1.seconds
 
@@ -125,6 +177,12 @@ private val KEYBOARD_SETTLE_LIMIT = 1.seconds
  */
 private class CursorKeeper(private val state: TextFieldState) {
     val requester = BringIntoViewRequester()
+
+    /** On the actions under the field; does nothing while there are none. */
+    val actionsRequester = BringIntoViewRequester()
+
+    /** The field's height in pixels. */
+    var fieldHeight = 0
 
     /** The field's latest text layout, from `onTextLayout`. */
     var layout: (() -> TextLayoutResult?)? = null
@@ -146,6 +204,11 @@ private class CursorKeeper(private val state: TextFieldState) {
                 snapshotFlow { ime.getBottom(density) }.first { it == target }
             }
             val cursor = layout?.invoke()?.getCursorRect(state.selection.end) ?: return@collectLatest
+            // Room below for the field's actions first, unless they are far away; the cursor has the last word.
+            if (fieldHeight - cursor.top < with(density) { ACTIONS_REACH.toPx() }) {
+                withFrameNanos {}
+                actionsRequester.bringIntoView()
+            }
             val margin = with(density) { CURSOR_MARGIN.toPx() }
             requester.bringIntoView(
                 Rect(cursor.left, cursor.top + textTop - margin, cursor.right, cursor.bottom + textTop + margin)
