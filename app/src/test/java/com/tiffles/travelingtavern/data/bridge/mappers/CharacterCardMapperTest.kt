@@ -15,7 +15,7 @@ class CharacterCardMapperTest {
     fun `a card without the newer fields gets empty text and SillyTavern's reminder defaults`() {
         val card = BridgeMessage.CharacterCard(requestId = "c1", ok = true, name = "Ash", description = "A ranger.").toDomain()
 
-        assertEquals(CharacterCard(name = "Ash", description = "A ranger."), card)
+        assertEquals(CharacterCard(name = "Ash", description = "A ranger.", otherGreetings = null), card)
         assertEquals("4", card.reminderDepth)
         assertEquals(ReminderFrom.Note, card.reminderFrom)
     }
@@ -25,14 +25,16 @@ class CharacterCardMapperTest {
         val message = BridgeMessageParser.parse(
             """{"v":1,"type":"characterCard","requestId":"c1","ok":true,"name":"n","description":"d","firstMessage":"f",""" +
                 """"scenario":"s","personality":"p","reminder":"r","reminderDepth":"7","reminderFrom":"assistant",""" +
-                """"startInstructions":"si","endInstructions":"ei","notes":"no","tags":"t","madeBy":"m","version":"v"}"""
+                """"startInstructions":"si","endInstructions":"ei","notes":"no","tags":"t","madeBy":"m","version":"v",""" +
+                """"exampleChats":"<START>\na\n<START>\nb","otherGreetings":["g1"," ","g2"]}"""
         ) as BridgeMessage.CharacterCard
 
         assertEquals(
             CharacterCard(
                 name = "n", description = "d", firstMessage = "f", scenario = "s", personality = "p", reminder = "r",
                 reminderDepth = "7", reminderFrom = ReminderFrom.Character, startInstructions = "si", endInstructions = "ei",
-                notes = "no", tags = "t", madeBy = "m", version = "v"
+                notes = "no", tags = "t", madeBy = "m", version = "v",
+                exampleChats = listOf("a", "b"), otherGreetings = listOf("g1", "g2")
             ),
             message.toDomain()
         )

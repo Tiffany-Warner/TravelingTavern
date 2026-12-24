@@ -704,23 +704,23 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.requestCharacterCard(any(), any()) } coAnswers {
             characterCard("another request", ok = true, fields = ""","name":"Other"""")
-            characterCard(firstArg(), ok = true, fields = ""","name":"Ash","description":"A ranger.","firstMessage":"Hello."""")
+            characterCard(firstArg(), ok = true, fields = ""","name":"Ash","description":"A ranger.","firstMessage":"Hello.","otherGreetings":["Hi."]""")
         }
 
         assertEquals(
-            Result.success(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello.")),
+            Result.success(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello.", otherGreetings = listOf("Hi."))),
             repository.loadCharacterCard("Ash.png")
         )
         coVerify(exactly = 1) { client.requestCharacterCard(any(), "Ash.png") }
     }
 
     @Test
-    fun `loadCharacterCard treats missing text as empty`() = runTest(UnconfinedTestDispatcher()) {
+    fun `loadCharacterCard treats missing text as empty, and a missing list as one it can't read`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         coEvery { client.requestCharacterCard(any(), any()) } coAnswers { characterCard(firstArg(), ok = true) }
 
-        assertEquals(Result.success(CharacterCard("", "", "")), repository.loadCharacterCard("Ash.png"))
+        assertEquals(Result.success(CharacterCard("", "", "", otherGreetings = null)), repository.loadCharacterCard("Ash.png"))
     }
 
     @Test
@@ -778,6 +778,23 @@ class CharacterRepositoryImplTest {
         }
         coVerify(exactly = 1) { client.requestCharacters(fromServer = false) }
         assertTrue(askedShapes.isEmpty())
+    }
+
+    @Test
+    fun `saveOtherGreetings sends the list and succeeds only on the character's own ok`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        val greetings = listOf("Two.", "Three.")
+        coEvery { client.saveOtherGreetings(any(), "Ash.png", greetings) } coAnswers { characterResult(firstArg(), ok = true, avatar = "Ash.png") }
+        assertEquals(Result.success(Unit), repository.saveOtherGreetings("Ash.png", greetings))
+
+        coEvery { client.saveOtherGreetings(any(), any(), any()) } coAnswers { characterResult(firstArg(), ok = false) }
+        assertTrue(repository.saveOtherGreetings("Ash.png", greetings).exceptionOrNull() is EditCharacterException)
+        coEvery { client.saveOtherGreetings(any(), any(), any()) } returns false
+        assertTrue(repository.saveOtherGreetings("Ash.png", greetings).isFailure)
+        coEvery { client.saveOtherGreetings(any(), any(), any()) } returns true
+        assertTrue(repository.saveOtherGreetings("Ash.png", greetings).isFailure)
+        assertEquals(20_000L, testScheduler.currentTime)
     }
 
     @Test

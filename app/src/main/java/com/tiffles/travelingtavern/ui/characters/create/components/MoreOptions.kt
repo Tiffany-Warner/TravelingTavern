@@ -2,12 +2,9 @@ package com.tiffles.travelingtavern.ui.characters.create.components
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -18,10 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
@@ -36,29 +31,13 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  */
 @Composable
 fun MoreOptionsRow(form: CharacterCard, open: Boolean, onToggle: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-        Row(
-            modifier = Modifier
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(if (open) R.string.character_more_close else R.string.character_more_open),
-                    onClick = onToggle
-                )
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.character_more_options), style = MaterialTheme.typography.titleMedium)
-                if (!open) {
-                    Text(form.moreOptionsLine(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
-        }
-    }
+    FormRow(
+        title = stringResource(R.string.character_more_options),
+        line = if (open) null else form.moreOptionsLine(),
+        icon = if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+        onClick = onToggle,
+        onClickLabel = stringResource(if (open) R.string.character_more_close else R.string.character_more_open)
+    )
 }
 
 @Composable

@@ -10,4 +10,9 @@ data class NewCharacter(
     val card: CharacterCard,
     val pictureUri: String? = null,
     val pictureCrop: PhotoCrop = PhotoCrop.Full
-)
+) {
+    /** Nothing typed and no picture. */
+    val isBlank: Boolean
+        get() = pictureUri == null && card.writtenGreetings.isNullOrEmpty() &&
+            card.changesFrom(CharacterCard()).values.all { it.isBlank() }
+}

@@ -8,6 +8,10 @@ package com.tiffles.travelingtavern.domain.model.characters
  * box: whole digits, or empty for [DEFAULT_REMINDER_DEPTH]. [startInstructions] and
  * [endInstructions] replace the preset's Main Prompt and Post-History Instructions. [tags] are
  * separated by commas.
+ *
+ * [exampleChats] are shown one by one (see [ExampleChats]). [otherGreetings] are more ways a new chat can
+ * start, after [firstMessage]; null when the card holds something there the app can't read, which it then
+ * neither shows nor writes. Items the user left empty count for nothing in both.
  */
 data class CharacterCard(
     val name: String = "",
@@ -23,8 +27,13 @@ data class CharacterCard(
     val notes: String = "",
     val tags: String = "",
     val madeBy: String = "",
-    val version: String = ""
+    val version: String = "",
+    val exampleChats: List<String> = emptyList(),
+    val otherGreetings: List<String>? = emptyList()
 ) {
+    /** [otherGreetings] as they are saved: without the empty ones. */
+    val writtenGreetings: List<String>? get() = otherGreetings?.filter { it.isNotBlank() }
+
     /** Every field's value, for a new character. */
     fun allValues(): Map<CharacterField, String> = CharacterField.entries.associateWith { it.valueIn(this) }
 
@@ -34,6 +43,13 @@ data class CharacterCard(
      */
     fun changesFrom(original: CharacterCard, unsure: Set<CharacterField> = emptySet()): Map<CharacterField, String> =
         allValues().filter { (field, value) -> field in unsure || value != field.valueIn(original) }
+
+    /**
+     * The other greetings to save when they differ from [original]'s, or when what the card holds isn't
+     * known ([unsure]); null when there is nothing to save. Always the whole list, in order.
+     */
+    fun greetingsChangedFrom(original: CharacterCard, unsure: Boolean = false): List<String>? =
+        writtenGreetings?.takeIf { unsure || it != original.writtenGreetings }
 
     companion object {
         /** SillyTavern's own default and limit. */
@@ -55,7 +71,7 @@ enum class ReminderFrom(val role: String) {
 }
 
 /**
- * One field of a [CharacterCard]. [valueIn] is what SillyTavern would be sent for it: as typed,
+ * One field of a [CharacterCard] that SillyTavern takes as text (all but the other greetings). [valueIn] is what SillyTavern would be sent for it: as typed,
  * except the name without its outer spaces and an empty reminder depth as the default.
  */
 enum class CharacterField(val valueIn: (CharacterCard) -> String) {
@@ -72,5 +88,6 @@ enum class CharacterField(val valueIn: (CharacterCard) -> String) {
     Notes({ it.notes }),
     Tags({ it.tags }),
     MadeBy({ it.madeBy }),
-    Version({ it.version })
+    Version({ it.version }),
+    Examples({ ExampleChats.join(it.exampleChats) })
 }

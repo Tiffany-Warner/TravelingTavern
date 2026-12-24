@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
+import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -50,6 +51,7 @@ fun CharacterForm(
     onFormChange: (CharacterCard) -> Unit,
     onChangePicture: () -> Unit,
     onOpenLorebooks: () -> Unit,
+    onOpenList: (CharacterTextList) -> Unit,
     onInfo: (CharacterInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,7 +61,7 @@ fun CharacterForm(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         PictureAndName(uiState, onFormChange, onChangePicture)
-        MainFields(uiState, onFormChange, onInfo)
+        MainFields(uiState, onFormChange, onOpenList, onInfo)
         // Edit only: a new character has no lorebooks to show until it exists.
         if (uiState.isEditing) LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
         MoreOptionsRow(form = uiState.form, open = moreOpen, onToggle = { moreOpen = !moreOpen })
@@ -97,7 +99,12 @@ private fun nameMessage(uiState: CreateCharacterUiState): String? =
     else uiState.savedAs?.let { stringResource(R.string.create_character_saved_as, it) }
 
 @Composable
-private fun MainFields(uiState: CreateCharacterUiState, onFormChange: (CharacterCard) -> Unit, onInfo: (CharacterInfo) -> Unit) {
+private fun MainFields(
+    uiState: CreateCharacterUiState,
+    onFormChange: (CharacterCard) -> Unit,
+    onOpenList: (CharacterTextList) -> Unit,
+    onInfo: (CharacterInfo) -> Unit
+) {
     val form = uiState.form
     CharacterTextField(
         label = stringResource(R.string.create_character_description),
@@ -109,6 +116,19 @@ private fun MainFields(uiState: CreateCharacterUiState, onFormChange: (Character
         hint = stringResource(R.string.character_description_hint),
         tokens = uiState.tokensIn(CharacterField.Description)
     )
+    ChatStartFields(uiState, onFormChange, onOpenList, onInfo)
+    FormSectionHeader(stringResource(R.string.character_section_talk))
+    TextListRow(CharacterTextList.Examples, form, enabled = !uiState.isSaving, onOpen = onOpenList)
+}
+
+@Composable
+private fun ChatStartFields(
+    uiState: CreateCharacterUiState,
+    onFormChange: (CharacterCard) -> Unit,
+    onOpenList: (CharacterTextList) -> Unit,
+    onInfo: (CharacterInfo) -> Unit
+) {
+    val form = uiState.form
     FormSectionHeader(stringResource(R.string.character_section_start))
     CharacterTextField(
         label = stringResource(R.string.create_character_first_message),
@@ -122,6 +142,10 @@ private fun MainFields(uiState: CreateCharacterUiState, onFormChange: (Character
         ),
         tokens = uiState.tokensIn(CharacterField.FirstMessage)
     )
+    // No row when the card holds something there the app can't read: it could neither show nor save it.
+    if (form.otherGreetings != null) {
+        TextListRow(CharacterTextList.Greetings, form, enabled = !uiState.isSaving, onOpen = onOpenList)
+    }
     CharacterTextField(
         label = stringResource(R.string.character_scenario),
         value = form.scenario,
@@ -206,6 +230,7 @@ private fun CharacterFormPreview() {
                 onFormChange = {},
                 onChangePicture = {},
                 onOpenLorebooks = {},
+                onOpenList = {},
                 onInfo = {}
             )
         }

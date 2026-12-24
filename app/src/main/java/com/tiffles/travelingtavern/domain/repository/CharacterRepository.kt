@@ -37,7 +37,8 @@ interface CharacterRepository {
     suspend fun deleteChat(chat: ChatRef): DeleteChatResult
 
     /**
-     * Creates [character] with SillyTavern's own create code (the app never writes a card), then
+     * Creates [character], all but its other greetings (see [saveOtherGreetings]), with SillyTavern's
+     * own create code (the app never writes a card), then
      * refreshes the list from the page. Succeeds with the new character's ID (its avatar file
      * name), or fails with a [CreateCharacterException] whose [CreateCharacterFailure] says why.
      */
@@ -57,6 +58,13 @@ interface CharacterRepository {
      * one [EditCharacterException]: saving the same changes again is harmless.
      */
     suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit>
+
+    /**
+     * Replaces all of [characterId]'s other greetings with [greetings]; every other field stays as it
+     * is. Succeeds only once the card, read again, holds exactly these. Any failure is one
+     * [EditCharacterException]: saving the same list again is harmless.
+     */
+    suspend fun saveOtherGreetings(characterId: String, greetings: List<String>): Result<Unit>
 
     /**
      * Deletes [characterId], its picture and all of its chats with SillyTavern's own delete code,

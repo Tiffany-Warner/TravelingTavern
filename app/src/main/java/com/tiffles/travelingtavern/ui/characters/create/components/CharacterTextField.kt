@@ -85,16 +85,20 @@ fun FieldHeader(
                 FieldLabel(label, modifier = Modifier.weight(1f, fill = false))
                 info?.let { CharacterInfoIcon(it, onInfo) }
             }
-            tokens?.let {
-                Text(
-                    pluralStringResource(R.plurals.entry_tokens, it, it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            tokens?.let { TokenCountText(it) }
         }
         hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
+}
+
+/** How many tokens a text has, beside its label. */
+@Composable
+fun TokenCountText(tokens: Int) {
+    Text(
+        pluralStringResource(R.plurals.entry_tokens, tokens, tokens),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 /** A field's visible label. TalkBack skips it: the box itself says it (see [SpokenLabel]). */
@@ -105,7 +109,7 @@ fun FieldLabel(text: String, modifier: Modifier = Modifier) {
 
 /** Puts the stand-ins for the two names in at the cursor. */
 @Composable
-private fun NameChips(onInsert: (String) -> Unit, onInfo: (CharacterInfo) -> Unit) {
+fun NameChips(onInsert: (String) -> Unit, onInfo: (CharacterInfo) -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,

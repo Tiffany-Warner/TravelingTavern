@@ -195,7 +195,10 @@ class CharacterRepositoryImpl @Inject constructor(
             reply == BridgeReply.TimedOut -> editFailure("Load character", "no answer in time")
             answer == null -> editFailure("Load character", "refused by the session lease")
             !answer.ok -> editFailure("Load character", "SillyTavern said ${answer.error ?: "failed"}")
-            else -> Result.success(answer.toDomain())
+            else -> {
+                if (answer.otherGreetings == null) Log.w(TAG, "The card's other greetings aren't a list of texts; left alone")
+                Result.success(answer.toDomain())
+            }
         }
     }
 
@@ -210,21 +213,26 @@ class CharacterRepositoryImpl @Inject constructor(
             pictures.encode(uri, PictureShape.Card(changes.pictureCrop)) ?: return editFailure("Update character", "picture unreadable")
         }
         val input = CharacterInput(changes.fields.toBridgeFields(), picture)
+        return saveToCard("Update character", characterId) { requestId -> client.updateCharacter(requestId, characterId, input) }
+    }
+
+    /** Capped at [UPDATE_CHARACTER_TIMEOUT] of its own; a timeout is a plain failure, as for [updateCharacter]. */
+    override suspend fun saveOtherGreetings(characterId: String, greetings: List<String>): Result<Unit> =
+        saveToCard("Save other greetings", characterId) { requestId -> client.saveOtherGreetings(requestId, characterId, greetings) }
+
+    /** Runs [send], a command that writes to [characterId]'s card, and waits for its `characterResult`. */
+    private suspend fun saveToCard(action: String, characterId: String, send: suspend (requestId: String) -> Boolean): Result<Unit> {
         val requestId = UUID.randomUUID().toString()
         val reply = withTimeoutOrNull(UPDATE_CHARACTER_TIMEOUT) {
             bridge.isReady.first { it }
-            BridgeReply.Answered(
-                bridge.messages.sendAndAwait({ client.updateCharacter(requestId, characterId, input) }) {
-                    it.isCharacterResult(requestId)
-                }
-            )
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
         val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
         return when {
-            reply == BridgeReply.TimedOut -> editFailure("Update character", "no answer in time")
-            answer == null -> editFailure("Update character", "refused by the session lease")
-            !answer.ok -> editFailure("Update character", "SillyTavern said ${answer.error ?: "failed"}")
-            answer.avatar != characterId -> editFailure("Update character", "wrong or empty avatar key")
+            reply == BridgeReply.TimedOut -> editFailure(action, "no answer in time")
+            answer == null -> editFailure(action, "refused by the session lease")
+            !answer.ok -> editFailure(action, "SillyTavern said ${answer.error ?: "failed"}")
+            answer.avatar != characterId -> editFailure(action, "wrong or empty avatar key")
             else -> {
                 client.requestCharacters(fromServer = false)
                 Result.success(Unit)

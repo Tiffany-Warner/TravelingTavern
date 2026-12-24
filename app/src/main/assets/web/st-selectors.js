@@ -129,6 +129,8 @@
             changedAt: 'date_added',
             description: 'description',
             firstMessage: 'first_mes',
+            /** The example chats, one text; `<START>` stands before each (see `ExampleChats` in the app). */
+            exampleChats: 'mes_example',
             /** The card's V2 data; holds `alternate_greetings`. */
             data: 'data',
             alternateGreetings: 'alternate_greetings',
@@ -1025,6 +1027,7 @@
             tags: 'tags',
             madeBy: 'creator',
             version: 'characterVersion',
+            exampleChats: 'messageExamples',
         }),
 
         /**

@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,9 +12,12 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,32 +44,41 @@ import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterError
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/**
- * The tokens sent with every message, the inline error (if any) and the screen's one filled button,
- * riding above the keyboard. On a short screen (landscape) there is no room for both it and the text
- * being typed, so it steps aside while the keyboard is open.
- */
+/** The tokens sent with every message, the inline error (if any) and the screen's one filled button. */
 @Composable
 fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit, onInfo: (CharacterInfo) -> Unit) {
+    FormBottomBar {
+        AlwaysSentLine(tokens = uiState.alwaysSentTokens, onInfo = onInfo)
+        uiState.error?.let { ErrorLine(stringResource(it.text(uiState.isEditing))) }
+        Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
+            if (uiState.isSaving) SavingSpinner() else Text(stringResource(R.string.create_character_save))
+        }
+    }
+}
+
+/**
+ * The bar at the bottom of the form and its lists, riding above the keyboard. On a short screen
+ * (landscape) there is no room for both it and the text being typed, so it steps aside while the
+ * keyboard is open.
+ */
+@Composable
+fun FormBottomBar(content: @Composable ColumnScope.() -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().imePadding()) {
         if (isShortScreen() && isKeyboardOpen()) return@Column
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AlwaysSentLine(tokens = uiState.alwaysSentTokens, onInfo = onInfo)
-            uiState.error?.let { error ->
-                Text(
-                    text = stringResource(error.text(uiState.isEditing)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
-                if (uiState.isSaving) SavingSpinner() else Text(stringResource(R.string.create_character_save))
-            }
-        }
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun ErrorLine(text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Outlined.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -121,6 +134,7 @@ private fun SavingSpinner() {
 private fun CreateCharacterError.text(isEditing: Boolean): Int = when (this) {
     CreateCharacterError.Failed -> if (isEditing) R.string.edit_character_failed else R.string.create_character_failed
     CreateCharacterError.MaybeSaved -> R.string.create_character_maybe_saved
+    CreateCharacterError.GreetingsNotSaved -> R.string.character_greetings_not_saved
 }
 
 /** Below this height (Android's "compact" height) a keyboard leaves room for a line or two. */

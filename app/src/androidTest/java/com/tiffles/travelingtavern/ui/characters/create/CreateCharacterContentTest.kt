@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.characters.create
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +26,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
+import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -46,6 +50,7 @@ class CreateCharacterContentTest {
     private var lastForm: CharacterCard? = null
     private var retries = 0
     private var lorebookOpens = 0
+    private var openedList: CharacterTextList? = null
 
     private fun show(state: CreateCharacterUiState) {
         composeRule.setContent {
@@ -59,7 +64,8 @@ class CreateCharacterContentTest {
                     onDiscard = { discarded++ },
                     onKeepEditing = { keptEditing++ },
                     onRetryLoad = { retries++ },
-                    onOpenLorebooks = { lorebookOpens++ }
+                    onOpenLorebooks = { lorebookOpens++ },
+                    onOpenList = { openedList = it }
                 )
             }
         }
@@ -414,5 +420,130 @@ class CreateCharacterContentTest {
         show(CreateCharacterUiState())
 
         composeRule.onNodeWithText(string(R.string.character_lorebooks_row_hint)).assertDoesNotExist()
+    }
+
+    // Other greetings and example chats
+
+    private val twoOfEach = CharacterCard(name = "Ash", otherGreetings = listOf("Two.", " ", "Three."), exampleChats = listOf("{{user}}: Hi"))
+
+    private fun listState(list: CharacterTextList, form: CharacterCard = CharacterCard(), editingId: String? = null) =
+        CreateCharacterUiState(form = form, openList = list, editingId = editingId)
+
+    private fun plural(id: Int, count: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(id, count, count)
+
+    @Test
+    fun rows_sayNoneYet_andOpenTheirList() {
+        show(CreateCharacterUiState())
+
+        composeRule.onAllNodesWithText(string(R.string.character_list_none)).assertCountEquals(2)
+        composeRule.onNodeWithText(string(R.string.character_greetings)).performScrollTo().performClick()
+        assertEquals(CharacterTextList.Greetings, openedList)
+        composeRule.onNodeWithText(string(R.string.character_examples)).performScrollTo().performClick()
+        assertEquals(CharacterTextList.Examples, openedList)
+    }
+
+    @Test
+    fun rows_countOnlyWhatHoldsText() {
+        show(CreateCharacterUiState(form = twoOfEach))
+
+        composeRule.onNodeWithText(plural(R.plurals.character_greetings_count, 2)).assertExists()
+        composeRule.onNodeWithText(plural(R.plurals.character_examples_count, 1)).assertExists()
+    }
+
+    @Test
+    fun greetingsTheAppCouldNotRead_haveNoRow() {
+        show(CreateCharacterUiState(form = CharacterCard(name = "Ash", otherGreetings = null)))
+
+        composeRule.onNodeWithText(string(R.string.character_greetings)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.character_examples)).assertExists()
+    }
+
+    @Test
+    fun emptyLists_saySo_andAddOne() {
+        var state by mutableStateOf(listState(CharacterTextList.Greetings))
+        composeRule.setContent { ListContent(state) }
+
+        composeRule.onNodeWithText(string(R.string.character_greetings_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.character_list_saved_later)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.character_greeting_add)).performClick()
+        assertEquals(listOf(""), lastForm?.otherGreetings)
+
+        state = listState(CharacterTextList.Examples, editingId = "Ash.png")
+        composeRule.onNodeWithText(string(R.string.character_examples_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.character_list_saved_later)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.character_example_add)).performClick()
+        assertEquals(listOf("{{user}}: \n{{char}}: "), lastForm?.exampleChats)
+
+        composeRule.onNodeWithText(string(R.string.character_list_done)).performClick()
+        assertEquals(1, backs)
+    }
+
+    @Composable
+    private fun ListContent(state: CreateCharacterUiState) = TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = state, onBack = { backs++ }, onFormChange = { lastForm = it }, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+
+    @Test
+    fun deletingAGreetingWithText_asksFirst_andAnEmptyOneGoesAtOnce() {
+        var state by mutableStateOf(listState(CharacterTextList.Greetings, CharacterCard(otherGreetings = listOf("Two.", "", "Four."))))
+        composeRule.setContent { ListContent(state) }
+
+        composeRule.onNodeWithContentDescription(string(R.string.character_greeting_delete, 3)).performScrollTo().performClick()
+        assertEquals(listOf("Two.", "Four."), lastForm?.otherGreetings)
+        state = state.copy(form = lastForm!!)
+
+        composeRule.onNodeWithContentDescription(string(R.string.character_greeting_delete, 2)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.character_greeting_delete_title, 2)).assertIsDisplayed()
+        assertEquals(listOf("Two.", "Four."), lastForm?.otherGreetings)
+        composeRule.onNodeWithText(string(R.string.lorebook_delete_action)).performClick()
+        assertEquals(listOf("Four."), lastForm?.otherGreetings)
+        state = state.copy(form = lastForm!!)
+        composeRule.onNode(hasSetTextAction() and hasText("Four.")).assertExists()
+    }
+
+    @Test
+    fun anExampleWithOnlyItsStartingLines_isDeletedWithoutAsking() {
+        show(listState(CharacterTextList.Examples, CharacterCard(exampleChats = listOf("{{user}}: \n{{char}}: "))))
+
+        composeRule.onNodeWithContentDescription(string(R.string.character_example_delete, 1)).performClick()
+
+        assertEquals(emptyList<String>(), lastForm?.exampleChats)
+    }
+
+    @Test
+    fun greetingsNotSaved_showsItsLine_andSaveWorks() {
+        val form = CharacterCard(name = "Ash", otherGreetings = listOf("Two."))
+        show(
+            CreateCharacterUiState(
+                form = form, original = form.copy(otherGreetings = emptyList()), editingId = "Ash.png", error = CreateCharacterError.GreetingsNotSaved
+            )
+        )
+
+        composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.character_greetings_not_saved)).assertIsDisplayed()
+        saveButton().assertIsEnabled().performClick()
+        assertEquals(1, saved)
+    }
+
+    @Test
+    fun keptCharacter_namesIt_andContinuesOrStartsOver() {
+        var continued = 0
+        var startedOver = 0
+        var name by mutableStateOf("Juniper Hale")
+        composeRule.setContent {
+            TravelingTavernTheme {
+                KeptCharacterDialog(name = name, onContinue = { continued++ }, onStartOver = { startedOver++ }, onLeave = {})
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.create_character_kept_message, "Juniper Hale")).assertIsDisplayed()
+        name = " "
+        composeRule.onNodeWithText(string(R.string.create_character_kept_message_unnamed)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_character_kept_continue)).performClick()
+        composeRule.onNodeWithText(string(R.string.create_character_kept_start_over)).performClick()
+        assertEquals(1 to 1, continued to startedOver)
     }
 }

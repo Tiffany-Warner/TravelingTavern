@@ -1,8 +1,10 @@
 package com.tiffles.travelingtavern.ui.characters.create
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
+import com.tiffles.travelingtavern.domain.FakeUnsavedCharacterRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
@@ -16,6 +18,7 @@ import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -33,6 +36,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,6 +47,7 @@ class CreateCharacterViewModelTest {
 
     private val repository = FakeCharacterRepository()
     private val tokenCounter = FakeTokenCounter()
+    private val unsaved = FakeUnsavedCharacterRepository()
     private val dispatcher = StandardTestDispatcher()
 
     @Before
@@ -55,12 +60,13 @@ class CreateCharacterViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel() = CreateCharacterViewModel(repository, tokenCounter, SavedStateHandle()).also { runCurrent() }
+    private fun TestScope.viewModel() = CreateCharacterViewModel(repository, tokenCounter, unsaved, SavedStateHandle()).also { runCurrent() }
 
     /** Edit mode: the route carries [characterId]. */
     private fun TestScope.editViewModel(characterId: String = "Ash.png") = CreateCharacterViewModel(
         repository,
         tokenCounter,
+        unsaved,
         SavedStateHandle(mapOf(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID to characterId))
     ).also { runCurrent() }
 
@@ -73,7 +79,8 @@ class CreateCharacterViewModelTest {
     private val fullCard = CharacterCard(
         name = "Ash", description = "A ranger.", firstMessage = "Hello there.", scenario = "A camp.", personality = "dry",
         reminder = "Never says why.", reminderDepth = "7", reminderFrom = ReminderFrom.Character, startInstructions = "Stay in the story.",
-        endInstructions = "Short replies.", notes = "Made on a train.", tags = "ranger", madeBy = "me", version = "1"
+        endInstructions = "Short replies.", notes = "Made on a train.", tags = "ranger", madeBy = "me", version = "1",
+        exampleChats = listOf("One."), otherGreetings = listOf("Two.")
     )
 
     private fun CreateCharacterViewModel.type(name: String = "", description: String = "", firstMessage: String = "") =
@@ -363,7 +370,8 @@ class CreateCharacterViewModelTest {
             fullCard.copy(tags = "ranger, cozy") to (CharacterField.Tags to "ranger, cozy"),
             fullCard.copy(tags = "") to (CharacterField.Tags to ""),
             fullCard.copy(madeBy = "") to (CharacterField.MadeBy to ""),
-            fullCard.copy(version = "2") to (CharacterField.Version to "2")
+            fullCard.copy(version = "2") to (CharacterField.Version to "2"),
+            fullCard.copy(exampleChats = emptyList()) to (CharacterField.Examples to "")
         )
         edits.forEach { (form, change) ->
             vm.update(form)
@@ -591,5 +599,288 @@ class CreateCharacterViewModelTest {
         saving.back()
         assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), savingEvents)
         assertFalse(saving.uiState.value.showDiscard)
+    }
+
+    // Other greetings and example chats
+
+    private val withGreetings = CharacterCard(name = "Dr: Ash", description = "A ranger.", otherGreetings = listOf("Two.", " ", "Three."))
+
+    @Test
+    fun `a new character's greetings go in a second write, then its chat opens`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        vm.update(withGreetings)
+
+        vm.save()
+        runCurrent()
+
+        assertEquals(1, repository.createdCharacters.size)
+        assertEquals(listOf("New.png" to listOf("Two.", "Three.")), repository.savedGreetings)
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("New.png")), events)
+    }
+
+    @Test
+    fun `without greetings there is no second write`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.update(CharacterCard(name = "Ash", otherGreetings = listOf("")))
+        vm.save()
+        runCurrent()
+
+        assertEquals(1, repository.createdCharacters.size)
+        assertTrue(repository.savedGreetings.isEmpty())
+    }
+
+    @Test
+    fun `created but greetings failed becomes Edit, and Save again never creates a second copy`() = runTest(dispatcher) {
+        repository.greetingsSucceed = false
+        repository.characters.value = listOf(character("New"))
+        val vm = viewModel()
+        val events = events(vm)
+        vm.update(withGreetings)
+        vm.setPicture("content://picked/1", framing)
+        vm.save()
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(CreateCharacterError.GreetingsNotSaved, state.error)
+        assertEquals("New.png", state.editingId)
+        assertEquals(withGreetings.copy(name = "Dr Ash"), state.form)
+        assertTrue(state.changes.isEmpty)
+        assertNull(state.pictureUri)
+        assertEquals(character("New").portraitUrl, state.currentPictureUrl)
+        assertTrue(state.canSave)
+        assertTrue(events.isEmpty())
+        assertNull(unsaved.kept)
+
+        repository.greetingsSucceed = true
+        vm.save()
+        runCurrent()
+        assertEquals(1, repository.createdCharacters.size)
+        assertTrue(repository.updates.isEmpty())
+        assertEquals("New.png" to listOf("Two.", "Three."), repository.savedGreetings.last())
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("New.png")), events)
+    }
+
+    @Test
+    fun `after that, a changed field is sent too, and cleared greetings are sent as an empty list`() = runTest(dispatcher) {
+        repository.greetingsSucceed = false
+        val vm = viewModel()
+        vm.update(withGreetings)
+        vm.save()
+        runCurrent()
+        repository.greetingsSucceed = true
+
+        vm.update(vm.uiState.value.form.copy(scenario = "A camp.", otherGreetings = emptyList()))
+        vm.save()
+        runCurrent()
+
+        assertEquals(listOf("New.png" to CharacterChanges(mapOf(CharacterField.Scenario to "A camp."))), repository.updates)
+        assertEquals("New.png" to emptyList<String>(), repository.savedGreetings.last())
+    }
+
+    @Test
+    fun `in Edit only changed greetings are saved, and nothing else`() = runTest(dispatcher) {
+        repository.card = fullCard
+        val vm = editViewModel()
+        val events = events(vm)
+        assertFalse(vm.uiState.value.canSave)
+
+        vm.update(fullCard.copy(otherGreetings = listOf("Two.", "Three.")))
+        assertTrue(vm.uiState.value.canSave)
+        vm.save()
+        runCurrent()
+
+        assertTrue(repository.updates.isEmpty())
+        assertEquals(listOf("Ash.png" to listOf("Two.", "Three.")), repository.savedGreetings)
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), events)
+    }
+
+    @Test
+    fun `in Edit a retry sends only the greetings, also when they were typed back`() = runTest(dispatcher) {
+        repository.card = fullCard
+        repository.greetingsSucceed = false
+        val vm = editViewModel()
+        val events = events(vm)
+        vm.update(fullCard.copy(scenario = "", otherGreetings = emptyList()))
+        vm.save()
+        runCurrent()
+        assertEquals(CreateCharacterError.GreetingsNotSaved, vm.uiState.value.error)
+        assertEquals(1, repository.updates.size)
+
+        repository.greetingsSucceed = true
+        vm.update(vm.uiState.value.form.copy(otherGreetings = fullCard.otherGreetings))
+        vm.save()
+        runCurrent()
+        assertEquals(1, repository.updates.size)
+        assertEquals("Ash.png" to fullCard.otherGreetings, repository.savedGreetings.last())
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), events)
+    }
+
+    @Test
+    fun `fields that failed hold the greetings back`() = runTest(dispatcher) {
+        repository.card = fullCard
+        repository.updateSucceeds = false
+        val vm = editViewModel()
+        vm.update(fullCard.copy(scenario = "", otherGreetings = emptyList()))
+        vm.save()
+        runCurrent()
+
+        assertEquals(CreateCharacterError.Failed, vm.uiState.value.error)
+        assertTrue(repository.savedGreetings.isEmpty())
+    }
+
+    @Test
+    fun `leaving during the first write still sends the second`() = runTest(dispatcher) {
+        repository.createGate = CompletableDeferred()
+        val vm = viewModel()
+        vm.update(withGreetings)
+        vm.save()
+        runCurrent()
+        vm.back()
+        vm.viewModelScope.cancel()
+
+        repository.createGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(1, repository.savedGreetings.size)
+        assertNull(unsaved.kept)
+    }
+
+    @Test
+    fun `Back from a list returns to the form with the changes kept`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        vm.openList(CharacterTextList.Greetings)
+        vm.update(withGreetings)
+        vm.back()
+
+        assertNull(vm.uiState.value.openList)
+        assertEquals(withGreetings, vm.uiState.value.form)
+        assertFalse(vm.uiState.value.showDiscard)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `an open list's texts are counted, each once`() = runTest(dispatcher) {
+        tokenCounter.answer = { it.length }
+        val vm = viewModel()
+        vm.update(CharacterCard(otherGreetings = listOf("Two.", "", "Two.", "Three.")))
+        advanceUntilIdle()
+        assertTrue(tokenCounter.countedTexts.isEmpty())
+
+        vm.openList(CharacterTextList.Greetings)
+        advanceUntilIdle()
+        assertEquals(listOf("Two.", "Three."), tokenCounter.countedTexts)
+        assertEquals(6, vm.uiState.value.tokensIn("Three."))
+        assertNull(vm.uiState.value.tokensIn("Another."))
+    }
+
+    // The unsaved character kept on the phone
+
+    @Test
+    fun `a new character is kept a second after the last change, with its picture`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.type(name = "As")
+        advanceTimeBy(900.milliseconds)
+        vm.type(name = "Ash")
+        advanceTimeBy(900.milliseconds)
+        assertEquals(0, unsaved.writes)
+        advanceTimeBy(200.milliseconds)
+        assertEquals(1, unsaved.writes)
+
+        vm.setPicture("content://picked/1", framing)
+        advanceTimeBy(1100.milliseconds)
+        assertEquals(NewCharacter(CharacterCard(name = "Ash"), "content://picked/1", framing), unsaved.kept)
+    }
+
+    @Test
+    fun `going to the background keeps it at once`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.type(name = "Ash")
+        vm.keepUnsaved()
+        assertEquals("Ash", unsaved.kept?.card?.name)
+    }
+
+    @Test
+    fun `Continue brings everything back`() = runTest(dispatcher) {
+        val kept = NewCharacter(withGreetings, "file:///picture", framing)
+        unsaved.kept = kept
+        val vm = viewModel()
+        assertEquals(kept, vm.uiState.value.kept)
+
+        vm.continueKept()
+        assertNull(vm.uiState.value.kept)
+        assertEquals(kept, vm.uiState.value.newCharacter)
+        vm.type(name = "Bea")
+        advanceUntilIdle()
+        assertEquals("Bea", unsaved.kept?.card?.name)
+    }
+
+    @Test
+    fun `Start over deletes it and keeps the next one`() = runTest(dispatcher) {
+        unsaved.kept = NewCharacter(withGreetings)
+        val vm = viewModel()
+        vm.startOver()
+        assertNull(unsaved.kept)
+        assertTrue(vm.uiState.value.newCharacter.isBlank)
+
+        vm.type(name = "Bea")
+        advanceUntilIdle()
+        assertEquals("Bea", unsaved.kept?.card?.name)
+    }
+
+    @Test
+    fun `leaving the question or going to the background leaves the kept one alone`() = runTest(dispatcher) {
+        unsaved.kept = NewCharacter(withGreetings)
+        val vm = viewModel()
+        val events = events(vm)
+        vm.keepUnsaved()
+        vm.leaveKept()
+        advanceUntilIdle()
+
+        assertEquals(withGreetings, unsaved.kept?.card)
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.Close), events)
+    }
+
+    @Test
+    fun `it is deleted once created and never written again`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.type(name = "Ash")
+        vm.keepUnsaved()
+        vm.save()
+        advanceUntilIdle()
+        vm.keepUnsaved()
+
+        assertNull(unsaved.kept)
+    }
+
+    @Test
+    fun `Discard deletes it, a failed or unanswered create doesn't`() = runTest(dispatcher) {
+        repository.createdAvatar = null
+        val vm = viewModel()
+        vm.type(name = "Ash")
+        CreateCharacterFailure.entries.forEach { failure ->
+            repository.createFailure = failure
+            vm.save()
+            advanceUntilIdle()
+            assertEquals("Ash", unsaved.kept?.card?.name)
+        }
+        vm.discard()
+        vm.keepUnsaved()
+        assertNull(unsaved.kept)
+    }
+
+    @Test
+    fun `Edit neither keeps nor touches a kept one`() = runTest(dispatcher) {
+        val kept = NewCharacter(withGreetings)
+        unsaved.kept = kept
+        val vm = editViewModel()
+        assertNull(vm.uiState.value.kept)
+        vm.type(name = "Ash", description = "Changed.")
+        advanceUntilIdle()
+        vm.keepUnsaved()
+        vm.discard()
+
+        assertEquals(kept, unsaved.kept)
+        assertEquals(0, unsaved.writes)
     }
 }

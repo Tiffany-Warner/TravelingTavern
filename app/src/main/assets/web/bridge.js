@@ -1380,14 +1380,23 @@
             tags: Array.isArray(tags) ? tags.map(text).filter(Boolean).join(', ') : text(tags),
             madeBy: at(C.madeBy),
             version: at(C.version),
+            exampleChats: text(card[C.exampleChats]),
+            otherGreetings: otherGreetings(card),
         };
+    }
+
+    /** [card]'s other greetings: [] when it has none, null when they aren't a list of texts (never to be written over). */
+    function otherGreetings(card) {
+        const list = cardValue(card, [S.character.data, S.character.alternateGreetings]);
+        if (list === undefined || list === null) return [];
+        return Array.isArray(list) && list.every(function (text) { return typeof text === 'string'; }) ? list : null;
     }
 
     /**
      * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
      * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
-     * its text fields; one the card doesn't have is ''. getOneCharacter fails silently, so a read
-     * counts only when it replaced the page's entry.
+     * its text fields ('' for one the card doesn't have) and its other greetings. getOneCharacter
+     * fails silently, so a read counts only when it replaced the page's entry.
      */
     function requestCharacterCard(requestId, id) {
         Promise.resolve()
@@ -1569,6 +1578,37 @@
                 if (watch) watch.stop();
                 post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
                 postError('Update character failed: ' + e);
+            });
+    }
+
+    /**
+     * Replaces character [id]'s other greetings with [greetings] (a list of texts), the one field
+     * /char-update can't write: a merge that carries nothing else, after [prepareCard]. Answers
+     * `characterResult` tagged [requestId]: ok only when the card, read again, holds exactly that
+     * list. An untouched open chat of the character then gets the new greetings too.
+     */
+    function saveOtherGreetings(requestId, id, greetings) {
+        Promise.resolve()
+            .then(async function () {
+                if (typeof id !== 'string' || !id) throw new Error('No character');
+                if (!Array.isArray(greetings)) throw new Error('No list');
+                const ctx = context();
+                await prepareCard(ctx, id, {});
+                const body = {};
+                body[S.character.id] = id;
+                setCardValue(body, [S.character.data, S.character.alternateGreetings], greetings);
+                const response = await postJson(ctx, S.api.characterMerge, body);
+                if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
+                const saved = otherGreetings(await rereadCard(ctx, id));
+                const same = !!saved && saved.length === greetings.length &&
+                    saved.every(function (text, i) { return text === greetings[i]; });
+                if (!same) throw new Error('Not saved');
+                post('characterResult', { requestId: requestId, ok: true, avatar: id });
+                refreshUntouchedGreeting(id, false);
+            })
+            .catch(function (e) {
+                post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                postError('Save other greetings failed: ' + e);
             });
     }
 
@@ -3864,6 +3904,7 @@
         /** Posts `characterCard` tagged [requestId] with [id]'s card, re-read from the server. */
         requestCharacterCard: requestCharacterCard,
         updateCharacter: updateCharacter,
+        saveOtherGreetings: saveOtherGreetings,
         deleteCharacter: deleteCharacter,
 
         /**

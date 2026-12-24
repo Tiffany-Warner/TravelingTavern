@@ -13,10 +13,12 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
+import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,11 +26,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -63,7 +68,10 @@ enum class CreateCharacterError {
     Failed,
 
     /** Sent but unanswered, and no new card found: "Check Characters before trying again." Create only. */
-    MaybeSaved
+    MaybeSaved,
+
+    /** "The character was saved, but its other greetings weren't. Try again." */
+    GreetingsNotSaved
 }
 
 /** Edit mode's card read. Create mode is always [Loaded]. */
@@ -80,7 +88,14 @@ enum class CardLoad { Loading, Failed, Loaded }
  * [unsureFields] were sent by a save that failed or wasn't answered, so the card may already hold them:
  * they are sent again with the next save, also when typed back to what they were.
  *
+ * [unsureGreetings]: the same for the other greetings, which are saved in a write of their own.
+ *
  * [counts] has the last token count of each counted field; [tokensIn] says whether it still holds.
+ * [listCounts] are those of the open list's texts, by text.
+ *
+ * [openList] is the list shown in place of the form. [kept] is an unsaved character found on the phone:
+ * the user chooses first whether to go on with it. [isNewlyCreated]: this screen created the character
+ * it now edits, because its other greetings weren't saved with it.
  */
 data class CreateCharacterUiState(
     val form: CharacterCard = CharacterCard(),
@@ -95,7 +110,12 @@ data class CreateCharacterUiState(
     val original: CharacterCard? = null,
     val unsureFields: Set<CharacterField> = emptySet(),
     val currentPictureUrl: String? = null,
-    val counts: Map<CharacterField, CountedText> = emptyMap()
+    val counts: Map<CharacterField, CountedText> = emptyMap(),
+    val unsureGreetings: Boolean = false,
+    val listCounts: Map<String, Int> = emptyMap(),
+    val openList: CharacterTextList? = null,
+    val kept: NewCharacter? = null,
+    val isNewlyCreated: Boolean = false
 ) {
     val isEditing: Boolean get() = editingId != null
 
@@ -109,12 +129,19 @@ data class CreateCharacterUiState(
             return CharacterChanges(fields = form.changesFrom(loaded, unsureFields), pictureUri = pictureUri, pictureCrop = pictureCrop)
         }
 
+    /** The other greetings to save, the whole list; null when they are as on the card. */
+    val greetingsToSave: List<String>?
+        get() = form.greetingsChangedFrom(original ?: CharacterCard(), unsureGreetings)
+
+    /** Something on the card has to change. Edit mode only. */
+    private val hasChanges: Boolean get() = !changes.isEmpty || (original != null && greetingsToSave != null)
+
     /** Edit mode: the name was emptied. */
     val isNameMissing: Boolean get() = isEditing && load == CardLoad.Loaded && form.name.isBlank()
 
     val canSave: Boolean
         get() = !isSaving && !isGenerating && when {
-            isEditing -> load == CardLoad.Loaded && !isNameMissing && !changes.isEmpty
+            isEditing -> load == CardLoad.Loaded && !isNameMissing && hasChanges
             else -> CharacterName.isUsable(form.name)
         }
 
@@ -123,6 +150,9 @@ data class CreateCharacterUiState(
         val text = field.valueIn(form)
         return if (text.isEmpty()) 0 else counts[field]?.takeIf { it.text == text }?.tokens
     }
+
+    /** Tokens in [text], one of the open list's; null while there is no count. */
+    fun tokensIn(text: String): Int? = if (text.isEmpty()) 0 else listCounts[text]
 
     /** Tokens sent with every message, or null while one of those fields has no count. */
     val alwaysSentTokens: Int?
@@ -134,11 +164,30 @@ data class CreateCharacterUiState(
 
     /** Anything that Back would throw away. */
     val hasInput: Boolean
-        get() = if (isEditing) {
-            !changes.isEmpty
-        } else {
-            pictureUri != null || form.changesFrom(CharacterCard()).values.any { it.isNotBlank() }
-        }
+        get() = if (isEditing) hasChanges else !newCharacter.isBlank
+
+    /** The form as a character to create. */
+    val newCharacter: NewCharacter get() = NewCharacter(card = form, pictureUri = pictureUri, pictureCrop = pictureCrop)
+
+    /**
+     * The character [id] is on SillyTavern with everything but its other greetings: the screen edits
+     * it from here on, so another Save never creates it again and sends only what is still missing.
+     */
+    fun withGreetingsNotSaved(id: String): CreateCharacterUiState {
+        val saved = if (isEditing) form else form.copy(name = CharacterName.clean(form.name))
+        return copy(
+            editingId = id,
+            isNewlyCreated = isNewlyCreated || !isEditing,
+            isSaving = false,
+            error = CreateCharacterError.GreetingsNotSaved,
+            form = saved,
+            original = saved.copy(otherGreetings = (original ?: CharacterCard()).otherGreetings),
+            unsureFields = emptySet(),
+            unsureGreetings = true,
+            pictureUri = null,
+            pictureCrop = PhotoCrop.Full
+        )
+    }
 }
 
 sealed interface CreateCharacterEvent {
@@ -151,19 +200,21 @@ sealed interface CreateCharacterEvent {
 
 /**
  * Create a character, or edit one when the route carries a character ID: saved
- * with SillyTavern's own create and update code through the repository.
+ * with SillyTavern's own create and update code through the repository. A new character that isn't
+ * saved yet is kept on the phone.
  */
 @HiltViewModel
 class CreateCharacterViewModel @Inject constructor(
     private val repository: CharacterRepository,
     private val tokenCounter: TokenCounter,
+    private val unsavedCharacter: UnsavedCharacterRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val editingId: String? = savedStateHandle[Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID]
-
     private val _uiState = MutableStateFlow(
-        CreateCharacterUiState(editingId = editingId, load = if (editingId != null) CardLoad.Loading else CardLoad.Loaded)
+        savedStateHandle.get<String>(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID).let { id ->
+            CreateCharacterUiState(editingId = id, load = if (id != null) CardLoad.Loading else CardLoad.Loaded)
+        }
     )
     val uiState: StateFlow<CreateCharacterUiState> = _uiState.asStateFlow()
 
@@ -174,25 +225,32 @@ class CreateCharacterViewModel @Inject constructor(
 
     private var loadJob: Job? = null
 
+    /** The form is a new character's, and any older one kept on the phone has been answered for. */
+    private var keepsUnsaved = false
+
     init {
         viewModelScope.launch {
             repository.generatingChat.collect { chat -> _uiState.update { it.copy(isGenerating = chat != null) } }
         }
+        viewModelScope.launch {
+            combine(repository.characters, _uiState.map { it.editingId }.distinctUntilChanged()) { all, id ->
+                all?.firstOrNull { it.id == id }?.portraitUrl
+            }.collect { portrait -> _uiState.update { it.copy(currentPictureUrl = portrait) } }
+        }
+        val editingId = _uiState.value.editingId
         if (editingId != null) {
-            viewModelScope.launch {
-                repository.characters.collect { all ->
-                    val portrait = all?.firstOrNull { it.id == editingId }?.portraitUrl
-                    _uiState.update { it.copy(currentPictureUrl = portrait) }
-                }
-            }
             loadCard(editingId)
+        } else {
+            viewModelScope.launch { offerKept() }
+            keepWhileEditing()
         }
         countedFields.forEach(::countTokensWhileEditing)
+        countOpenListTokens()
     }
 
     /** Edit mode: reads the card again after a failed load. */
     fun retryLoad() {
-        val id = editingId ?: return
+        val id = _uiState.value.editingId ?: return
         if (_uiState.value.load == CardLoad.Failed) loadCard(id)
     }
 
@@ -206,49 +264,111 @@ class CreateCharacterViewModel @Inject constructor(
     /** Drops the unsaved pick, back to SillyTavern's default avatar (Create; in Edit the card's own picture shows again). */
     fun clearPicture() = updateUnlessSaving { it.copy(pictureUri = null, pictureCrop = PhotoCrop.Full) }
 
+    /** Shows [list] in place of the form; [back] returns to the form with the changes kept. */
+    fun openList(list: CharacterTextList) = updateUnlessSaving { it.copy(openList = list) }
+
+    /** Goes on with the character found on the phone. */
+    fun continueKept() {
+        val kept = _uiState.value.kept ?: return
+        _uiState.update {
+            it.copy(form = kept.card, pictureUri = kept.pictureUri, pictureCrop = kept.pictureCrop, kept = null)
+        }
+        keepsUnsaved = true
+    }
+
+    /** Deletes the character found on the phone and starts with an empty form. */
+    fun startOver() {
+        unsavedCharacter.delete()
+        _uiState.update { it.copy(kept = null) }
+        keepsUnsaved = true
+    }
+
+    /** Leaves without choosing: the character found on the phone stays there. */
+    fun leaveKept() {
+        _events.trySend(CreateCharacterEvent.Close)
+    }
+
+    /** The app may be closed from now on: keeps what was typed since the last time. */
+    fun keepUnsaved() {
+        if (keepsUnsaved) unsavedCharacter.keep(_uiState.value.newCharacter)
+    }
+
+    override fun onCleared() = keepUnsaved()
+
+    /**
+     * Saves the fields, then the other greetings in a write of their own, each only when it has to
+     * change. Not cancelled by leaving the screen meanwhile, or the second write would be missing.
+     */
     fun save() {
         val state = _uiState.value
         if (!state.canSave) return
         _uiState.value = state.copy(isSaving = true, error = null)
         viewModelScope.launch {
-            val id = state.editingId
-            if (id != null) {
-                repository.updateCharacter(id, state.changes)
-                    .onSuccess { _events.send(CreateCharacterEvent.Close) }
-                    .onFailure {
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                error = CreateCharacterError.Failed,
-                                unsureFields = it.unsureFields + state.changes.fields.keys
-                            )
-                        }
-                    }
-            } else {
-                repository.createCharacter(state.newCharacter())
-                    .onSuccess { avatar -> _events.send(CreateCharacterEvent.OpenChat(avatar)) }
-                    .onFailure { error -> _uiState.update { it.copy(isSaving = false, error = error.toUiError()) } }
+            withContext(NonCancellable) {
+                val id = if (state.editingId == null) create(state) else update(state.editingId, state)
+                if (id != null && saveGreetings(id, state)) {
+                    val opensChat = !state.isEditing || state.isNewlyCreated
+                    _events.send(if (opensChat) CreateCharacterEvent.OpenChat(id) else CreateCharacterEvent.Close)
+                }
             }
         }
     }
 
+    /** The new character's ID, or null when it failed. */
+    private suspend fun create(state: CreateCharacterUiState): String? =
+        repository.createCharacter(state.newCharacter)
+            .onSuccess { forgetUnsaved() }
+            .onFailure { error -> _uiState.update { it.copy(isSaving = false, error = error.toUiError()) } }
+            .getOrNull()
+
+    /** [id] once its fields and picture are saved or needed no saving, or null when that failed. */
+    private suspend fun update(id: String, state: CreateCharacterUiState): String? {
+        if (state.changes.isEmpty) return id
+        return repository.updateCharacter(id, state.changes)
+            .onFailure {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        error = CreateCharacterError.Failed,
+                        unsureFields = it.unsureFields + state.changes.fields.keys
+                    )
+                }
+            }
+            .map { id }
+            .getOrNull()
+    }
+
+    private suspend fun saveGreetings(id: String, state: CreateCharacterUiState): Boolean {
+        val greetings = state.greetingsToSave ?: return true
+        return repository.saveOtherGreetings(id, greetings)
+            .onFailure { _uiState.update { it.withGreetingsNotSaved(id) } }
+            .isSuccess
+    }
+
+    /** The character exists, or the user threw it away: nothing of it stays on the phone. */
+    private fun forgetUnsaved() {
+        keepsUnsaved = false
+        unsavedCharacter.delete()
+    }
+
     /**
-     * Back: asks first when something would be thrown away. While saving there is nothing to
+     * Back: from a list to the form. From the form it asks first when something would be thrown away. While saving there is nothing to
      * discard (it is on its way to SillyTavern), so it just leaves; while loading
      * nothing was typed yet. Back never waits (no lockout).
      */
     fun back() {
         val state = _uiState.value
-        if (state.hasInput && !state.isSaving) {
-            _uiState.update { it.copy(showDiscard = true) }
-        } else {
-            _events.trySend(CreateCharacterEvent.Close)
+        when {
+            state.openList != null -> _uiState.update { it.copy(openList = null) }
+            state.hasInput && !state.isSaving -> _uiState.update { it.copy(showDiscard = true) }
+            else -> _events.trySend(CreateCharacterEvent.Close)
         }
     }
 
     fun keepEditing() = _uiState.update { it.copy(showDiscard = false) }
 
     fun discard() {
+        if (!_uiState.value.isEditing) forgetUnsaved()
         _uiState.update { it.copy(showDiscard = false) }
         _events.trySend(CreateCharacterEvent.Close)
     }
@@ -266,11 +386,20 @@ class CreateCharacterViewModel @Inject constructor(
         }
     }
 
-    private fun CreateCharacterUiState.newCharacter() = NewCharacter(
-        card = form,
-        pictureUri = pictureUri,
-        pictureCrop = pictureCrop
-    )
+    /** A character left unsaved is offered first; without one, what is typed from here on is kept. */
+    private suspend fun offerKept() {
+        val kept = unsavedCharacter.read()
+        if (kept == null) keepsUnsaved = true else _uiState.update { it.copy(kept = kept) }
+    }
+
+    private fun keepWhileEditing() {
+        viewModelScope.launch {
+            _uiState.map { it.newCharacter }.distinctUntilChanged().drop(1).collectLatest {
+                delay(KEEP_DELAY)
+                keepUnsaved()
+            }
+        }
+    }
 
     /** Counts [field] again once its text has stayed the same for a moment; only that field, not the others. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -281,6 +410,19 @@ class CreateCharacterViewModel @Inject constructor(
                 delay(TOKEN_DEBOUNCE)
                 val tokens = countWithRetries(text) ?: return@collectLatest
                 _uiState.update { it.copy(counts = it.counts + (field to CountedText(text, tokens))) }
+            }
+        }
+    }
+
+    /** Counts the texts of the list that is open, one after the other, once typing pauses. */
+    private fun countOpenListTokens() {
+        viewModelScope.launch {
+            _uiState.map { it.openList?.textsIn(it.form).orEmpty() }.distinctUntilChanged().collectLatest { texts ->
+                delay(TOKEN_DEBOUNCE)
+                texts.distinct().filter { it.isNotEmpty() && it !in _uiState.value.listCounts }.forEach { text ->
+                    val tokens = countWithRetries(text) ?: return@forEach
+                    _uiState.update { it.copy(listCounts = it.listCounts.filterKeys(texts::contains) + (text to tokens)) }
+                }
             }
         }
     }
@@ -306,5 +448,6 @@ class CreateCharacterViewModel @Inject constructor(
         val TOKEN_DEBOUNCE = 500.milliseconds
         const val TOKEN_RETRIES = 3
         val TOKEN_RETRY_DELAY = 5.seconds
+        val KEEP_DELAY = 1.seconds
     }
 }

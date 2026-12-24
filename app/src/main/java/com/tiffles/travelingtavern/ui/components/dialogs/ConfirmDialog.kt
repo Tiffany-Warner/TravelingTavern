@@ -4,6 +4,8 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,7 +18,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * A plain confirmation for a removal that deletes nothing (untying a lorebook, for one): [title],
  * [message], an optional second paragraph [note], and a [confirmLabel] button next to Cancel.
- * Not red: the red [ConfirmDeleteDialog] is for deleting something on SillyTavern. Cancel, Back
+ * Not red: the red [ConfirmDeleteDialog] is for deleting something on SillyTavern. [destructive] makes
+ * only the button red, for text that isn't on SillyTavern yet but can't be got back. Cancel, Back
  * and tapping outside call [onDismiss].
  */
 @Composable
@@ -26,7 +29,8 @@ fun ConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    note: String? = null
+    note: String? = null,
+    destructive: Boolean = false
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -37,7 +41,13 @@ fun ConfirmDialog(
                 note?.let { Text(it) }
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = if (destructive) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                else ButtonDefaults.textButtonColors()
+            ) { Text(confirmLabel) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.lorebook_cancel)) } }
     )
 }

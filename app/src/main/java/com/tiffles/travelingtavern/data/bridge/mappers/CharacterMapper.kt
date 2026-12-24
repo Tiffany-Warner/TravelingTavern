@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.CharacterDto
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.ExampleChats
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import java.time.Instant
 
@@ -17,7 +18,10 @@ internal fun CharacterDto.toDomain() = CharacterSummary(
     hasGreeting = hasGreeting
 )
 
-/** A card without a reminder depth gets the default, the number SillyTavern uses then. */
+/**
+ * A card without a reminder depth gets the default, the number SillyTavern uses then. Empty greetings
+ * are left out, so they are numbered as the user sees them.
+ */
 internal fun BridgeMessage.CharacterCard.toDomain() = CharacterCard(
     name = name,
     description = description,
@@ -32,7 +36,9 @@ internal fun BridgeMessage.CharacterCard.toDomain() = CharacterCard(
     notes = notes,
     tags = tags,
     madeBy = madeBy,
-    version = version
+    version = version,
+    exampleChats = ExampleChats.split(exampleChats),
+    otherGreetings = otherGreetings?.filter { it.isNotBlank() }
 )
 
 /** Field values by the page's name for each field (`characterFieldArgs` in `st-selectors.js`). */
@@ -54,4 +60,5 @@ internal val CharacterField.bridgeName: String
         CharacterField.Tags -> "tags"
         CharacterField.MadeBy -> "madeBy"
         CharacterField.Version -> "version"
+        CharacterField.Examples -> "exampleChats"
     }

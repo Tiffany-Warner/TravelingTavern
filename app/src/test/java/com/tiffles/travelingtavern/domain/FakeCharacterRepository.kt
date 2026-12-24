@@ -100,6 +100,19 @@ class FakeCharacterRepository : CharacterRepository {
         return if (updateSucceeds) Result.success(Unit) else Result.failure(EditCharacterException("failed"))
     }
 
+    /** The lists [saveOtherGreetings] was given, with their character. */
+    val savedGreetings = mutableListOf<Pair<String, List<String>>>()
+    var greetingsSucceed = true
+
+    /** When set, [saveOtherGreetings] suspends until it completes. */
+    var greetingsGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun saveOtherGreetings(characterId: String, greetings: List<String>): Result<Unit> {
+        savedGreetings += characterId to greetings
+        greetingsGate?.await()
+        return if (greetingsSucceed) Result.success(Unit) else Result.failure(EditCharacterException("failed"))
+    }
+
     /** Characters [deleteCharacter] was asked to delete, in order. */
     val deletedCharacters = mutableListOf<String>()
 

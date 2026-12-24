@@ -72,6 +72,16 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("updateCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId), changes.toJson()))
 
     /**
+     * Replaces character [characterId]'s other greetings with [greetings]. Answered by
+     * `characterResult` tagged [requestId].
+     */
+    suspend fun saveOtherGreetings(requestId: String, characterId: String, greetings: List<String>) = run(
+        BridgeScript.call(
+            "saveOtherGreetings", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonArray(greetings.map(::JsonPrimitive))
+        )
+    )
+
+    /**
      * Deletes character [characterId] (avatar file name) with all of its chats through SillyTavern's
      * own deleteCharacter; answered by `characterResult` tagged [requestId].
      */

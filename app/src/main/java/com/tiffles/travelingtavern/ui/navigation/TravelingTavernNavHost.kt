@@ -507,7 +507,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },
-            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) }
+            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) },
+            // Once created with its other greetings still to save, the screen edits the character.
+            onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) }
         )
     }
     coveringComposable(
