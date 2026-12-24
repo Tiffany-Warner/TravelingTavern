@@ -132,6 +132,35 @@
             /** The card's V2 data; holds `alternate_greetings`. */
             data: 'data',
             alternateGreetings: 'alternate_greetings',
+            personality: 'personality',
+            scenario: 'scenario',
+            tags: 'tags',
+            /** Paths into the card for the fields that exist only in its V2 data. */
+            notes: Object.freeze(['data', 'creator_notes']),
+            startInstructions: Object.freeze(['data', 'system_prompt']),
+            endInstructions: Object.freeze(['data', 'post_history_instructions']),
+            madeBy: Object.freeze(['data', 'creator']),
+            version: Object.freeze(['data', 'character_version']),
+            /** The Character's Note; SillyTavern uses depth 4 and role `system` when they're missing. */
+            reminder: Object.freeze(['data', 'extensions', 'depth_prompt', 'prompt']),
+            reminderDepth: Object.freeze(['data', 'extensions', 'depth_prompt', 'depth']),
+            reminderFrom: Object.freeze(['data', 'extensions', 'depth_prompt', 'role']),
+            /**
+             * The V1 notes. The desktop shows them when `data.creator_notes` is empty, and
+             * /char-update never writes them. Verified in 1.19.1's script.js.
+             */
+            oldNotes: 'creatorcomment',
+            /** The card file's own text; missing on a lazy-loaded character. */
+            rawCard: 'json_data',
+            /**
+             * Missing in the raw text of a V1 card. SillyTavern then builds `data` from the V1 fields
+             * on every read, but a merge writes only what it was sent, so the rest of `data` would be
+             * gone from then on (1.19.1, tried on a live page). The values are what a desktop save writes.
+             */
+            spec: 'spec',
+            specVersion: 'spec_version',
+            v2Spec: 'chara_card_v2',
+            v2SpecVersion: '2.0',
             /**
              * True on a lazy-loaded character (config `performance.lazyLoadCharacters`): it has
              * only name, avatar, chat, dates and a few `data` fields, no greetings.
@@ -228,6 +257,11 @@
          * its next save. Verified in 1.19.1's script.js (and its use in world-info.js's rename).
          */
         selectSelectedCharacter: 'select_selected_character',
+        /**
+         * (name) sets the page's `name2`, the open character's name in prompts and new messages, and
+         * nothing else: no save, no reload. Verified on 1.19.1 (source and a live page).
+         */
+        setCharacterName: 'setCharacterName',
         /**
          * (avatar, { deleteChats }) → true once the server deleted the card (and with deleteChats its
          * whole chat folder): closes the page's chat, emits CHAT_DELETED per chat and
@@ -971,6 +1005,29 @@
         }),
 
         /**
+         * The app's name for each text field of a card → its argument in both `/char-create` and
+         * `/char-update`. All take text: `tags` separated by commas, `depthPromptDepth` a whole
+         * number, `depthPromptRole` `system`, `user` or `assistant`. Verified on 1.19.1 (source and
+         * a live page).
+         */
+        characterFieldArgs: Object.freeze({
+            name: 'name',
+            description: 'description',
+            firstMessage: 'firstMessage',
+            personality: 'personality',
+            scenario: 'scenario',
+            reminder: 'depthPrompt',
+            reminderDepth: 'depthPromptDepth',
+            reminderFrom: 'depthPromptRole',
+            startInstructions: 'systemPrompt',
+            endInstructions: 'postHistoryInstructions',
+            notes: 'creatorNotes',
+            tags: 'tags',
+            madeBy: 'creator',
+            version: 'characterVersion',
+        }),
+
+        /**
          * Create a character: SillyTavern's own `/char-create` callback, called directly
          * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes
          * stay as typed. Verified against 1.19.1 source (`createCharacterCallback` in
@@ -979,9 +1036,6 @@
         characterCreate: Object.freeze({
             command: 'char-create',
             args: Object.freeze({
-                name: 'name',
-                description: 'description',
-                firstMessage: 'firstMessage',
                 /** A `data:image/…` URL (resolveAvatarData). */
                 avatar: 'avatar',
                 /** 'false': no crop popup in the hidden page. */
@@ -1003,8 +1057,6 @@
             command: 'char-update',
             args: Object.freeze({
                 char: 'char',
-                description: 'description',
-                firstMessage: 'firstMessage',
                 /** A `data:image/…` URL (resolveAvatarData). */
                 avatar: 'avatar',
                 /** 'false': no crop popup in the hidden page. */

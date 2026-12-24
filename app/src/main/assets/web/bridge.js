@@ -1294,6 +1294,15 @@
         },
     };
 
+    /** The command arguments for the text fields present in [fields], exactly as typed. */
+    function characterArgs(fields) {
+        const args = {};
+        Object.keys(S.characterFieldArgs).forEach(function (field) {
+            if (typeof fields[field] === 'string') args[S.characterFieldArgs[field]] = fields[field];
+        });
+        return args;
+    }
+
     /**
      * Creates a character with SillyTavern's own /char-create callback (not through the parser,
      * so `{{char}}`, quotes and pipes are saved as typed), without selecting it and without the
@@ -1307,10 +1316,8 @@
                 const f = fields || {};
                 if (typeof f.name !== 'string' || !f.name.trim()) throw new Error('No name');
                 const command = slashCommand(context(), K.command);
-                const args = {};
-                args[K.args.name] = f.name;
-                args[K.args.description] = typeof f.description === 'string' ? f.description : '';
-                args[K.args.firstMessage] = typeof f.firstMessage === 'string' ? f.firstMessage : '';
+                // The command itself has no default for these two.
+                const args = characterArgs(Object.assign({ description: '', firstMessage: '' }, f));
                 args[K.args.select] = 'false';
                 if (typeof f.picture === 'string' && f.picture) {
                     args[K.args.avatar] = f.picture;
@@ -1351,11 +1358,36 @@
         return after;
     }
 
+    /** [card]'s text fields under the app's names, all as text; '' for one that is missing. */
+    function cardFields(card) {
+        const C = S.character;
+        const text = function (value) { return typeof value === 'string' || typeof value === 'number' ? String(value) : ''; };
+        const at = function (path) { return text(cardValue(card, path)); };
+        const tags = card[C.tags];
+        return {
+            name: text(card[C.name]),
+            description: text(card[C.description]),
+            firstMessage: text(card[C.firstMessage]),
+            personality: text(card[C.personality]),
+            scenario: text(card[C.scenario]),
+            reminder: at(C.reminder),
+            reminderDepth: at(C.reminderDepth),
+            reminderFrom: at(C.reminderFrom),
+            startInstructions: at(C.startInstructions),
+            endInstructions: at(C.endInstructions),
+            // As the desktop shows them.
+            notes: at(C.notes) || text(card[C.oldNotes]),
+            tags: Array.isArray(tags) ? tags.map(text).filter(Boolean).join(', ') : text(tags),
+            madeBy: at(C.madeBy),
+            version: at(C.version),
+        };
+    }
+
     /**
      * Reads character [id]'s card fresh from the server with SillyTavern's own getOneCharacter
      * (which also refreshes the page's copy), and answers `characterCard` tagged [requestId] with
-     * its name, description and first message. getOneCharacter fails silently, so a read counts
-     * only when it replaced the page's entry.
+     * its text fields; one the card doesn't have is ''. getOneCharacter fails silently, so a read
+     * counts only when it replaced the page's entry.
      */
     function requestCharacterCard(requestId, id) {
         Promise.resolve()
@@ -1365,14 +1397,7 @@
                     post('characterCard', { requestId: requestId, ok: false, error: 'notFound' });
                     return;
                 }
-                const text = function (value) { return typeof value === 'string' ? value : ''; };
-                post('characterCard', {
-                    requestId: requestId,
-                    ok: true,
-                    name: text(card[S.character.name]),
-                    description: text(card[S.character.description]),
-                    firstMessage: text(card[S.character.firstMessage]),
-                });
+                post('characterCard', Object.assign({ requestId: requestId, ok: true }, cardFields(card)));
             })
             .catch(function (e) {
                 post('characterCard', { requestId: requestId, ok: false, error: 'failed' });
@@ -1447,25 +1472,77 @@
         return { uploaded: uploaded, stop: stop };
     }
 
+    /** Whether [card]'s file is a V1 card; null when the page's copy doesn't say (lazy-loaded). */
+    function isOldFormat(card) {
+        const raw = card ? card[S.character.rawCard] : null;
+        return typeof raw === 'string' ? JSON.parse(raw)[S.character.spec] === undefined : null;
+    }
+
+    /**
+     * What has to be on character [id]'s card before /char-update writes [fields], in one merge:
+     * - a V1 card gets the V2 mark and its whole `data` as SillyTavern serves it, or the fields the
+     *   update doesn't send would be lost (see S.character.spec). Written from a fresh read only
+     * - when the notes are cleared, the V1 notes go too, or the desktop would show those again
+     * Most updates need neither and write nothing here. Throws when it can't read or write, so the
+     * caller stops before the update.
+     */
+    async function prepareCard(ctx, id, fields) {
+        const C = S.character;
+        let card = findCharacter(ctx, id);
+        // Only a V1 card can become V2, so a copy that already is V2 needs no fresh read.
+        if (isOldFormat(card) !== false) card = await rereadCard(ctx, id);
+        if (!card) throw new Error('No character');
+        const body = {};
+        if (isOldFormat(card)) {
+            body[C.spec] = C.v2Spec;
+            body[C.specVersion] = C.v2SpecVersion;
+            body[C.data] = card[C.data];
+        }
+        if (fields.notes === '' && card[C.oldNotes]) body[C.oldNotes] = '';
+        if (Object.keys(body).length === 0) return;
+        body[C.id] = id;
+        const response = await postJson(ctx, S.api.characterMerge, body);
+        if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
+    }
+
+    /**
+     * After a rename: gives the page [id]'s new name when it is the open character, so its next
+     * reply uses it (the page keeps the name it opened the chat with). Never throws: the card is
+     * already saved, and the name is right again once the chat is opened anew.
+     */
+    async function useNewName(id) {
+        try {
+            const script = await scriptModule();
+            const ctx = context();
+            if (currentCharacterId(ctx) === id) script[S.setCharacterName](findCharacter(ctx, id)[S.character.name]);
+        } catch (e) {
+            postError('New name not used in the open chat: ' + e);
+        }
+    }
+
     /**
      * Updates character [id] with SillyTavern's own /char-update callback (not through the parser,
-     * so `{{char}}`, quotes and pipes are saved as typed), sending only the fields in [fields]
-     * (`description`, `firstMessage`, `picture` as a `data:image/…` URL; never the name) and no
-     * crop popup. Answers `characterResult` tagged [requestId]: ok only when SillyTavern returned
-     * [id] itself and, with a picture, its upload answered 2xx (a failed upload only toasts).
+     * so `{{char}}`, quotes and pipes are saved as typed), sending only the text fields in [fields]
+     * and `picture` (a `data:image/…` URL), with no crop popup; [prepareCard] goes first. A new
+     * name changes only the card, never its file, and a blank one is refused. Answers
+     * `characterResult` tagged [requestId]: ok only when SillyTavern returned [id] itself and, with
+     * a picture, its upload answered 2xx (a failed upload only toasts).
      */
     function updateCharacter(requestId, id, fields) {
         const K = S.characterUpdate;
+        const f = fields || {};
+        const renames = typeof f.name === 'string';
         let watch = null;
         Promise.resolve()
             .then(function () {
                 if (typeof id !== 'string' || !id) throw new Error('No character');
-                const f = fields || {};
+                if (renames && !f.name.trim()) throw new Error('No name');
+                return prepareCard(context(), id, f);
+            })
+            .then(function () {
                 const command = slashCommand(context(), K.command);
-                const args = {};
+                const args = characterArgs(f);
                 args[K.args.char] = id;
-                if (typeof f.description === 'string') args[K.args.description] = f.description;
-                if (typeof f.firstMessage === 'string') args[K.args.firstMessage] = f.firstMessage;
                 args[K.args.avatarPromptResize] = 'false';
                 if (typeof f.picture === 'string' && f.picture) {
                     watch = watchUpload(K.avatarUploadPath);
@@ -1476,6 +1553,10 @@
             })
             .then(function (avatar) {
                 if (avatar !== id) throw new Error('Not updated');
+                // Before the picture's outcome: the new name is on the card either way.
+                return renames ? useNewName(id) : null;
+            })
+            .then(function () {
                 return watch ? watch.uploaded() : true;
             })
             .then(function (uploaded) {
