@@ -57,8 +57,11 @@ sealed interface DraftAnswer {
                 .map { DraftedText(it.part, DraftNames.fromMarkers(it.text), isCutOff = cutOff && it === sections.last()) }
                 .sortedBy { it.part }
             val wanted = asked.filter { it != DraftPart.Name }
+            val missing = wanted.filter { part -> texts.none { it.part == part } }.sorted()
             return when {
-                texts.isNotEmpty() -> Parts(texts, missing = wanted.filter { part -> texts.none { it.part == part } }.sorted())
+                // What stands under the name may be a missing part whose heading was forgotten: nothing is dropped then.
+                missing.isNotEmpty() && sections.any { it.hasMoreThanName } -> Unsplit(DraftNames.fromMarkers(text))
+                texts.isNotEmpty() -> Parts(texts, missing)
                 wanted.size == 1 && sections.isEmpty() ->
                     Parts(listOf(DraftedText(wanted.single(), DraftNames.fromMarkers(text), isCutOff = cutOff)), missing = emptyList())
                 else -> Unsplit(DraftNames.fromMarkers(text))
@@ -76,6 +79,7 @@ sealed interface DraftAnswer {
         }
 
         private class Section(val part: DraftPart, lines: List<String>) {
+            val hasMoreThanName = part == DraftPart.Name && lines.count { it.isNotBlank() } > 1
             val text: String = lines.joinToString("\n").trim().let { if (part == DraftPart.Name) nameIn(it) else it }
             val hasText: Boolean = if (part == DraftPart.ExampleChats) ExampleChats.split(text).isNotEmpty() else text.isNotEmpty()
         }

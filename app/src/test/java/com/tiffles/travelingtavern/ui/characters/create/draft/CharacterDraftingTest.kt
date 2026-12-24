@@ -320,6 +320,19 @@ class CharacterDraftingTest {
         runCurrent()
         assertEquals(DraftFailureCause.ReplyRunning, vm.choosing.failure?.cause)
         assertEquals(1, drafts.prompts.size)
+
+        // Once the reply is done, the line about it goes; another failure stays.
+        connections.generating.value = false
+        runCurrent()
+        assertNull(vm.choosing.failure)
+        vm.drafter.writeAgain()
+        runCurrent()
+        answer(DraftResult.Failed(DraftFailure(DraftFailureCause.ServiceDown)))
+        connections.generating.value = true
+        runCurrent()
+        connections.generating.value = false
+        runCurrent()
+        assertEquals(DraftFailureCause.ServiceDown, vm.choosing.failure?.cause)
     }
 
     @Test

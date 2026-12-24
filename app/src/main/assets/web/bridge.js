@@ -3794,6 +3794,8 @@
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
         readLorebook: readLorebookFresh, popupModule: popupModule, scriptModule: scriptModule,
         modelConnected: isModelConnected, replyRunning: isReplyRunning,
+        /** Another part is making something (Memory Books a memory or a summary). */
+        partBusy: function () { return busyPart().then(Boolean); },
         appInForeground: function () { return appState.foreground; },
     });
     const parts = startParts();

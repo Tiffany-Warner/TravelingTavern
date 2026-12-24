@@ -47,6 +47,7 @@ class DraftFailuresTest {
         assertEquals(DraftFailureCause.KeyRejected, cause(words = "Incorrect API key provided: sk-x"))
         assertEquals(DraftFailureCause.NoCredit, cause(status = 400, words = "Your credit balance is too low"))
         assertEquals(DraftFailureCause.TooManyRequests, cause(words = "Rate limit reached"))
+        assertEquals(DraftFailureCause.TooManyRequests, cause(words = "You exceeded your current quota, please check your plan."))
         assertEquals(DraftFailure(DraftFailureCause.Unknown, "Prompt was blocked"), DraftFailures.of(DraftErrorFacts(words = "Prompt was blocked")))
     }
 

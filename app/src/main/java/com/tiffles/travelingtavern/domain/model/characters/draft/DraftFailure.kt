@@ -76,7 +76,7 @@ object DraftFailures {
     private val badKey = words("(invalid|incorrect|wrong|missing|no|expired) api.?key|api.?key.{0,30}(not valid|invalid|incorrect|missing|expired|not found)|invalid authentication|authentication failed")
     private val noCredit = words("insufficient (credit|quota|balance|fund)|out of credit|credit balance is too low|payment required")
     private val tooLong = words("context (length|window|size|limit)|(prompt|request|input|message|text) (is |was )?too (long|large)|too many tokens|maximum (number of )?tokens|token limit|exceeds? .{0,40}context")
-    private val rateLimit = words("rate.?limit|too many requests")
+    private val rateLimit = words("rate.?limit|too many requests|exceeded your current quota")
 
     fun of(facts: DraftErrorFacts): DraftFailure {
         val words = facts.words?.trim().orEmpty()

@@ -111,6 +111,7 @@ class CharacterDraftRepositoryImpl @Inject constructor(
     private fun BridgeMessage.CharacterDraft.toFailure(): DraftFailure = when (error) {
         "noModel" -> DraftFailure(DraftFailureCause.NotConnected)
         "busy" -> DraftFailure(DraftFailureCause.ReplyRunning)
+        "memoryBusy" -> DraftFailure(DraftFailureCause.MemoryBooksWorking)
         "noAnswer" -> DraftFailure(DraftFailureCause.ConnectionLost)
         "reloaded" -> DraftFailure(DraftFailureCause.PageReloaded)
         STOPPED -> DraftFailure(DraftFailureCause.StoppedElsewhere)

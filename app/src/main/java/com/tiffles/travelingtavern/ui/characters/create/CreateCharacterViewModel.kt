@@ -266,7 +266,7 @@ class CreateCharacterViewModel @Inject constructor(
         countedFields.forEach(::countTokensWhileEditing)
         countOpenListTokens()
         viewModelScope.launch {
-            draftBlocker().collect { blocker -> _uiState.update { it.copy(draft = it.draft.copy(blocker = blocker)) } }
+            draftBlocker().collect(drafter::onBlocker)
         }
     }
 

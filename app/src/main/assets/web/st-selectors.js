@@ -524,6 +524,10 @@
              * in with the open chat's names, `<USER>` and `<BOT>` too.
              */
             generate: 'generateRawData',
+            /** Its arguments. */
+            systemPrompt: 'systemPrompt',
+            prompt: 'prompt',
+            replyLength: 'responseLength',
             /** getContext(): (data) → the text in that answer. */
             extractText: 'extractMessageFromData',
             /** event_types key: SillyTavern's Stop, which every running generation listens to. */
@@ -536,8 +540,17 @@
             reasoningModulePath: '/scripts/reasoning.js',
             /** reasoning.js: (data, { ignoreShowThoughts }) → the thinking in the answer, '' for none. */
             extractThinking: 'extractReasoningFromData',
+            evenHidden: 'ignoreShowThoughts',
+            /** How an answer says that it ended: in its first choice (OpenAI style), Ollama's, llama.cpp's two. */
+            choices: 'choices',
+            finishReason: 'finish_reason',
+            doneReason: 'done_reason',
+            stopType: 'stop_type',
+            stoppedAtLimit: 'stopped_limit',
             /** `finish_reason`, Ollama's `done_reason` and llama.cpp's `stop_type` for "cut off at the limit". */
             cutOffReasons: Object.freeze(['length', 'limit']),
+            /** The exception when SillyTavern's server answered with an error status, which is all it says. */
+            statusMessage: /^Got response status (\d+)$/,
             /** The text of the exception SillyTavern throws when the account's quota is used up (openai.js checkQuotaError). */
             quotaMessage: '[object Object]',
             /** Where a service's error object keeps its words, the likeliest first. */

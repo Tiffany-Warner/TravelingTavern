@@ -67,6 +67,14 @@ class CharacterDrafter(
 
     fun tick(part: DraftPart, on: Boolean) = host.updateDraft { it.copy(ticked = if (on) it.ticked + part else it.ticked - part) }
 
+    /** What stands in the way of a draft now. A failure that said the same goes once nothing does. */
+    fun onBlocker(blocker: DraftBlocker?) = host.updateDraft {
+        val step = it.step
+        val failure = (step as? DraftStep.Asking)?.failure ?: (step as? DraftStep.Result)?.failure
+        val isOver = blocker == null && DraftBlocker.entries.any { gone -> gone.asCause() == failure?.cause }
+        it.copy(blocker = blocker, step = if (!isOver) step else if (step is DraftStep.Result) step.withFailure(null) else DraftStep.Asking())
+    }
+
     /** The user's tap on Draft. */
     fun draft() {
         if (host.draft.step is DraftStep.Asking && host.draft.canDraft(host.card)) write(over = null)

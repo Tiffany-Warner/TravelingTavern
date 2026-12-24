@@ -27,10 +27,15 @@
         const NO_ANSWER = /failed to fetch|network ?error|load failed/i;
         /** Errors of the page's own code: their text isn't the service's. */
         const PAGE_ERRORS = ['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'];
-        const STATUS_ONLY = /^Got response status (\d+)$/;
+        /** What the session lease throws when it couldn't tell the other devices of a request, which then isn't sent. */
+        const NOT_SENT = 'AbortError';
 
-        /** The one draft being made: `{ id, stopped }`, or null. */
+        /**
+         * The newest draft: `{ id, sent, stopped }`, or null. [ended] resolves once none is on its way:
+         * a stopped one can take a moment, and two at once would mix up SillyTavern's reply length.
+         */
         let running = null;
+        let ended = Promise.resolve();
         /** Pop-ups already closed, so two watchers never answer the same one. */
         const closed = new WeakSet();
         /** The page is being reloaded: its requests end first, a moment before it goes. */
@@ -40,19 +45,21 @@
         /**
          * Answers `characterDraft` tagged [requestId]. [minimumLength]: the reply length asked for, unless
          * the user's own is larger. Errors: `noModel`, `busy` (a reply runs or isn't saved yet, or another
-         * draft is being made), `stopped`, `noAnswer` (the request itself got none), `reloaded` or `failed`.
+         * draft is being made), `memoryBusy` (Memory Books is making something), `stopped`, `noAnswer` (the request itself got none), `reloaded` or `failed`.
          */
         function draftCharacter(requestId, systemPrompt, prompt, minimumLength) {
-            if (running) {
+            if (running && !running.stopped) {
                 answer(requestId, { ok: false, error: 'busy' });
                 return;
             }
             leaving = false;
-            const draft = running = { id: requestId, stopped: false };
-            write(draft, String(systemPrompt), String(prompt), Number(minimumLength)).catch(function () {
+            const draft = running = { id: requestId, sent: false, stopped: false };
+            ended = ended.then(function () {
+                return write(draft, String(systemPrompt), String(prompt), Number(minimumLength));
+            }).catch(function () {
                 return { ok: false, error: 'failed' };
             }).then(function (result) {
-                running = null;
+                if (running === draft) running = null;
                 answer(requestId, result);
             });
         }
@@ -60,8 +67,10 @@
         /** Stops draft [requestId] if it is the one running. Only its request listens to this event while no reply runs. */
         function stopDraft(requestId) {
             if (!running || running.id !== requestId) return;
+            if (running.stopped) return;
             running.stopped = true;
-            emitStop();
+            // Before its request there is nothing of its own to stop, only something else's.
+            if (running.sent) emitStop();
         }
 
         function emitStop() {
@@ -76,27 +85,37 @@
         async function write(draft, systemPrompt, prompt, minimumLength) {
             const script = await kit.scriptModule();
             const popups = await kit.popupModule();
+            const memoryBusy = await kit.partBusy().catch(function () { return false; });
             // Nothing below waits before the request goes out, so what is checked here still holds then.
             const ctx = kit.context();
             if (draft.stopped) return { ok: false, error: 'stopped' };
             if (!ctx || !kit.modelConnected(ctx)) return { ok: false, error: 'noModel' };
             if (kit.replyRunning(ctx)) return { ok: false, error: 'busy' };
+            if (memoryBusy) return { ok: false, error: 'memoryBusy' };
             const length = replyLength(ctx, script, minimumLength);
             const events = ctx[S.context.eventSource];
             const stoppedEvent = ctx[S.context.eventTypes][D.stoppedEvent];
             function onStopped() { draft.stopped = true; }
             events.on(stoppedEvent, onStopped);
             const page = watchPage(popups);
+            let quotaUsedUp = false;
             try {
-                const data = await ctx[D.generate]({ systemPrompt: systemPrompt, prompt: prompt, responseLength: length });
+                draft.sent = true;
+                const data = await ctx[D.generate]({ [D.systemPrompt]: systemPrompt, [D.prompt]: prompt, [D.replyLength]: length });
                 return await readAnswer(ctx, data, length);
             } catch (e) {
                 if (draft.stopped) return { ok: false, error: 'stopped' };
+                quotaUsedUp = isQuotaError(ctx, e);
                 return readError(ctx, e, page.errorText());
             } finally {
                 events.removeListener(stoppedEvent, onStopped);
-                page.end();
+                page.end(quotaUsedUp);
             }
+        }
+
+        /** SillyTavern's quota error reads "[object Object]", but only for Chat Completion. */
+        function isQuotaError(ctx, error) {
+            return isChat(ctx) && error instanceof Error && error.message === D.quotaMessage;
         }
 
         function isChat(ctx) {
@@ -124,9 +143,9 @@
         /** `length` when the answer was cut off at its limit, `other` for any other known end, null when not told. */
         function finishOf(data) {
             if (!data || typeof data !== 'object') return null;
-            const choice = Array.isArray(data.choices) ? data.choices[0] : null;
-            const reason = (choice && choice.finish_reason) || data.done_reason || data.stop_type;
-            if (data.stopped_limit === true || D.cutOffReasons.indexOf(String(reason).toLowerCase()) >= 0) return 'length';
+            const choice = Array.isArray(data[D.choices]) ? data[D.choices][0] : null;
+            const reason = (choice && choice[D.finishReason]) || data[D.doneReason] || data[D.stopType];
+            if (data[D.stoppedAtLimit] === true || D.cutOffReasons.indexOf(String(reason).toLowerCase()) >= 0) return 'length';
             return reason ? 'other' : null;
         }
 
@@ -134,7 +153,7 @@
         async function hasThinking(data) {
             try {
                 const module = await import(new URL(D.reasoningModulePath, location.href).href);
-                const thinking = module[D.extractThinking](data, { ignoreShowThoughts: true });
+                const thinking = module[D.extractThinking](data, { [D.evenHidden]: true });
                 return typeof thinking === 'string' && thinking.trim().length > 0;
             } catch (e) {
                 return false;
@@ -156,10 +175,10 @@
         function readError(ctx, error, toast) {
             const thrown = error instanceof Error;
             const message = thrown ? String(error.message) : '';
-            if (thrown && NO_ANSWER.test(message)) return { ok: false, error: leaving ? 'reloaded' : 'noAnswer' };
-            const statusOnly = STATUS_ONLY.exec(message);
-            // SillyTavern's quota error reads "[object Object]", but only for Chat Completion.
-            const nothingSaid = !message || PAGE_ERRORS.indexOf(error.name) >= 0 || message === 'undefined' || !!statusOnly || (message === D.quotaMessage && !isChat(ctx));
+            const lost = thrown && error.name === 'TypeError' && NO_ANSWER.test(message);
+            if (lost || (thrown && error.name === NOT_SENT)) return { ok: false, error: leaving ? 'reloaded' : 'noAnswer' };
+            const statusOnly = D.statusMessage.exec(message);
+            const nothingSaid = !message || PAGE_ERRORS.indexOf(error.name) >= 0 || message === 'undefined' || !!statusOnly || (message === D.quotaMessage && !isQuotaError(ctx, error));
             const words = thrown ? (nothingSaid ? null : wordsIn(message)) : wordsIn(error);
             return {
                 ok: false,
@@ -227,7 +246,11 @@
                     onChange(watcher.takeRecords());
                     return words;
                 },
-                end: function () { setTimeout(function () { watcher.disconnect(); }, LATE_POPUP_MS); },
+                /** [popupComes]: SillyTavern's pop-up about the quota is still on its way. */
+                end: function (popupComes) {
+                    if (popupComes) setTimeout(function () { watcher.disconnect(); }, LATE_POPUP_MS);
+                    else watcher.disconnect();
+                },
             };
         }
 

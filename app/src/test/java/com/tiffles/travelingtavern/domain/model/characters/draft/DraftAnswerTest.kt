@@ -105,8 +105,14 @@ class DraftAnswerTest {
 
     @Test
     fun `a name is one line without decoration, and never a stand-in`() {
-        assertEquals(listOf(DraftPart.Name to "Wren Hale", DraftPart.Scenario to "S"), texts("## Name\n**\"Wren Hale\"**\nIt means bird.\n## Scenario\nS"))
+        assertEquals(listOf(DraftPart.Name to "Wren Hale", DraftPart.Scenario to "S"), texts("## Name\n**\"Wren Hale\"**\nIt means bird.\n## Scenario\nS", listOf(DraftPart.Name, DraftPart.Scenario)))
         assertEquals(listOf(DraftPart.Scenario), texts("## Name\n[CHAR]\n## Scenario\nS").map { it.first })
+    }
+
+    @Test
+    fun `a part written under the name without its heading isn't lost`() {
+        val answer = "## Name\nWren\n\nShe bakes at night.\n## Scenario\nS"
+        assertEquals(DraftAnswer.Unsplit(answer), read(answer, listOf(DraftPart.Name, DraftPart.Description, DraftPart.Scenario)))
     }
 
     @Test

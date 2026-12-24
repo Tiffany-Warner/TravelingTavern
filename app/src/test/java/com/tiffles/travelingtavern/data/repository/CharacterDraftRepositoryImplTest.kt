@@ -93,6 +93,7 @@ class CharacterDraftRepositoryImplTest {
             """"ok":true,"text":"","thinking":true,"length":3000""" to failed(DraftFailureCause.NoRoomLeft),
             """"ok":false,"error":"noModel"""" to failed(DraftFailureCause.NotConnected),
             """"ok":false,"error":"busy"""" to failed(DraftFailureCause.ReplyRunning),
+            """"ok":false,"error":"memoryBusy"""" to failed(DraftFailureCause.MemoryBooksWorking),
             """"ok":false,"error":"noAnswer"""" to failed(DraftFailureCause.ConnectionLost),
             """"ok":false,"error":"reloaded"""" to failed(DraftFailureCause.PageReloaded),
             """"ok":false,"error":"failed","status":429""" to failed(DraftFailureCause.TooManyRequests),
