@@ -168,6 +168,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.LorebookEntries, is BridgeMessage.LorebookResult, is BridgeMessage.TokenCount,
             is BridgeMessage.ChatLorebook,
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
+            is BridgeMessage.CharacterDraft,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
@@ -194,6 +195,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.ChatResult -> if (ok) "chatResult ok" else "chatResult ${error.orEmpty()}"
         is BridgeMessage.CharacterResult -> if (ok) "characterResult ok" else "characterResult ${error.orEmpty()}"
         is BridgeMessage.CharacterCard -> if (ok) "characterCard ok" else "characterCard ${error.orEmpty()}"
+        is BridgeMessage.CharacterDraft -> if (ok) "characterDraft ok" else "characterDraft ${error.orEmpty()}"
         is BridgeMessage.GenerationState -> "generationState $running"
         is BridgeMessage.ReplySaveStuck -> "replySaveStuck $stuck"
         is BridgeMessage.LeaseState -> "leaseState $state ${reason.orEmpty()}"

@@ -59,10 +59,11 @@ class UnsavedCharacterRepositoryImplTest {
 
     @Test
     fun `everything typed and a copy of the picture come back after a restart`() = runBlocking {
-        repository().run { keep(NewCharacter(full, "content://1", crop)); read() }
+        repository().run { keep(NewCharacter(full, "content://1", crop, idea = "A \"baker\"")); read() }
 
         val kept = repository().read()!!
         assertEquals(full, kept.card)
+        assertEquals("A \"baker\"", kept.idea)
         assertEquals(crop, kept.pictureCrop)
         assertEquals(listOf<Byte>(1, 2, 3), kept.pictureBytes())
     }

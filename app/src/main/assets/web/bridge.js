@@ -3751,7 +3751,12 @@
         },
     };
 
-    // ---- Parts: other bridge scripts (memory-books.js), injected before this one, each push a
+    /** A reply is being written, or the last one isn't saved yet. */
+    function isReplyRunning(ctx) {
+        return isSillyTavernBusy(ctx) || replySettling || replySavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
+    }
+
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js), injected before this one, each push a
     // factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -3787,7 +3792,8 @@
     const partKit = Object.freeze({
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
-        readLorebook: readLorebookFresh, popupModule: popupModule,
+        readLorebook: readLorebookFresh, popupModule: popupModule, scriptModule: scriptModule,
+        modelConnected: isModelConnected, replyRunning: isReplyRunning,
         appInForeground: function () { return appState.foreground; },
     });
     const parts = startParts();

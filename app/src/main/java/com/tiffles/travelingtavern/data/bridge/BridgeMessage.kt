@@ -198,6 +198,30 @@ sealed interface BridgeMessage {
         override fun toString() = "CharacterCard(requestId=$requestId, ok=$ok, error=$error)"
     }
 
+    /**
+     * The answer to `draftCharacter`. Ok: the AI's raw [text], how it ended ([finish]: `length` when cut
+     * off at its limit, `other`, or null when the service didn't say, then with its size in [tokens]),
+     * whether [thinking] came with it, and the [length] asked for. Else [error] is `noModel`, `busy`,
+     * `stopped`, `noAnswer` or `failed`, with SillyTavern's own [serverStatus] or the service's [status],
+     * and the service's [words]. [toString] shows neither text nor words: they can hold part of a key.
+     */
+    @Serializable
+    data class CharacterDraft(
+        val requestId: String,
+        val ok: Boolean,
+        val text: String = "",
+        val finish: String? = null,
+        val tokens: Int? = null,
+        val thinking: Boolean = false,
+        val length: Int = 0,
+        val error: String? = null,
+        val status: Int? = null,
+        val serverStatus: Int? = null,
+        val words: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "CharacterDraft(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage
 

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.di
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
@@ -14,6 +15,7 @@ import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
 import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
 import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.CharacterDraftRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
@@ -38,6 +40,7 @@ import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
+import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
@@ -63,6 +66,9 @@ import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import javax.inject.Qualifier
 import javax.inject.Singleton
+import kotlin.time.AbstractLongTimeSource
+import kotlin.time.DurationUnit
+import kotlin.time.TimeSource
 
 /** The OkHttp client for pictures (Coil): the app's client plus the WebView's cookies for the saved server. */
 @Qualifier
@@ -102,6 +108,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindUnsavedCharacterRepository(impl: UnsavedCharacterRepositoryImpl): UnsavedCharacterRepository
+
+    @Binds
+    abstract fun bindCharacterDraftRepository(impl: CharacterDraftRepositoryImpl): CharacterDraftRepository
 
     @Binds
     abstract fun bindTokenCounter(impl: TokenCounterImpl): TokenCounter
@@ -150,6 +159,13 @@ abstract class DataModule {
         @Singleton
         fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
             context.settingsDataStore
+
+        /** Time since the phone started, also while it sleeps: for measuring how long something takes. */
+        @Provides
+        @Singleton
+        fun provideElapsedTime(): TimeSource.WithComparableMarks = object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+            override fun read(): Long = SystemClock.elapsedRealtime()
+        }
 
         /** The one OkHttp client for the app. Coil and the bridge reuse it so auth applies everywhere. */
         @Provides

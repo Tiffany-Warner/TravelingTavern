@@ -30,7 +30,7 @@ import kotlin.coroutines.resume
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor is [interruptReply] (the background reply's Stop), nor [setExtensionReported] or
+ * nor are [interruptReply] (the background reply's Stop) and [stopDraft], nor [setExtensionReported] or
  * `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
@@ -87,6 +87,23 @@ class BridgeClient @Inject constructor(
      */
     suspend fun deleteCharacter(requestId: String, characterId: String) =
         run(BridgeScript.call("deleteCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
+    /**
+     * One request to the connected model for parts of a character, so only from a user tap. Answered by
+     * `characterDraft` tagged [requestId]. [minimumLength]: the reply length in tokens, unless the
+     * user's own is larger.
+     */
+    suspend fun draftCharacter(requestId: String, systemPrompt: String, prompt: String, minimumLength: Int) = run(
+        BridgeScript.call(
+            "draftCharacter", JsonPrimitive(requestId), JsonPrimitive(systemPrompt), JsonPrimitive(prompt), JsonPrimitive(minimumLength)
+        )
+    )
+
+    /**
+     * Stops draft [requestId] if it is still being written, and nothing else. Not gated: a Stop must
+     * work whatever the lease says, and it writes nothing.
+     */
+    suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
 
     /** Asks the page to send a fresh `recentChats` message. */
     suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)

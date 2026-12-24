@@ -167,7 +167,8 @@ class UnsavedCharacterRepositoryImpl internal constructor(
                 exampleChats = exampleChats, otherGreetings = otherGreetings
             ),
             pictureUri = file?.let { FILE_SCHEME + it.path },
-            pictureCrop = if (file == null) PhotoCrop.Full else PhotoCrop(cropLeft, cropTop, cropRight, cropBottom)
+            pictureCrop = if (file == null) PhotoCrop.Full else PhotoCrop(cropLeft, cropTop, cropRight, cropBottom),
+            idea = idea
         )
     }
 
@@ -178,7 +179,7 @@ class UnsavedCharacterRepositoryImpl internal constructor(
         endInstructions = card.endInstructions, notes = card.notes, tags = card.tags, madeBy = card.madeBy,
         version = card.version, exampleChats = card.exampleChats, otherGreetings = card.otherGreetings.orEmpty(),
         picture = picture, cropLeft = pictureCrop.left, cropTop = pictureCrop.top,
-        cropRight = pictureCrop.right, cropBottom = pictureCrop.bottom
+        cropRight = pictureCrop.right, cropBottom = pictureCrop.bottom, idea = idea
     )
 
     /**
@@ -207,7 +208,8 @@ class UnsavedCharacterRepositoryImpl internal constructor(
         val cropLeft: Float,
         val cropTop: Float,
         val cropRight: Float,
-        val cropBottom: Float
+        val cropBottom: Float,
+        val idea: String = ""
     )
 
     private companion object {

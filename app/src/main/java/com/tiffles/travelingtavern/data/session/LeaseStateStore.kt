@@ -56,6 +56,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     private val _status = MutableStateFlow<LeaseStatus>(LeaseStatus.NotReported)
     private val _unprotected = MutableStateFlow(false)
     private val _replyInterrupted = MutableStateFlow(false)
+    private val _interrupts = MutableStateFlow(0)
     private val _chatSaves = MutableStateFlow(0)
     private val _reports = MutableStateFlow(0)
     private val _modelBanner = MutableStateFlow<ModelBanner?>(null)
@@ -88,6 +89,9 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
 
     /** A reply was stopped because the app went to the background, not yet shown in Chat. */
     val replyInterrupted: StateFlow<Boolean> = _replyInterrupted.asStateFlow()
+
+    /** How often the app stopped what SillyTavern was writing because it was in the background. */
+    val interrupts: StateFlow<Int> = _interrupts.asStateFlow()
 
     /** The Chat screen's "Not connected to a model" banner, or null when it isn't shown. */
     val modelBanner: StateFlow<ModelBanner?> = _modelBanner.asStateFlow()
@@ -254,9 +258,10 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     /** The background interrupt stopped a reply: the Chat screen tells the user on return. */
     fun onReplyInterrupted() {
         _replyInterrupted.value = true
+        _interrupts.value++
     }
 
-    /** The Chat screen showed the interrupted-reply notice. */
+    /** The Chat screen showed the interrupted-reply notice, or it was a character's draft, which has its own. */
     fun onReplyInterruptedShown() {
         _replyInterrupted.value = false
     }

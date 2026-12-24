@@ -500,9 +500,49 @@
             open: 'dialog[open]',
             /** SillyTavern's own loading overlay is a pop-up too (action-loader.js): nothing to answer in it. */
             loader: '#loader',
+            /** The module's kinds of pop-up (`POPUP_TYPE.TEXT`: something to read) and a pop-up's own. */
+            types: 'POPUP_TYPE',
+            textType: 'TEXT',
+            type: 'type',
+            /** The buttons in a pop-up's dialog: those it doesn't have are there with `display: none`. */
+            buttons: '.popup-controls .menu_button',
+            okButton: '.popup-button-ok',
+            /** () does what a tap on OK does. */
+            pressOk: 'completeAffirmative',
         }),
-        /** SillyTavern's toasts (toastr): an error toast and its title element, anywhere in the page. */
-        toasts: Object.freeze({ error: '.toast-error', title: '.toast-title' }),
+        /** SillyTavern's toasts (toastr): an error toast, its title and its text element, anywhere in the page. */
+        toasts: Object.freeze({ error: '.toast-error', title: '.toast-title', message: '.toast-message' }),
+        /**
+         * One raw request to the connected model, for Draft with AI. Verified in 1.19.1's script.js,
+         * live for Chat Completion (custom source).
+         */
+        draft: Object.freeze({
+            /**
+             * getContext(): ({ systemPrompt, prompt, responseLength }) resolves to the service's answer as
+             * SillyTavern's server passes it on, or throws. Doesn't touch the chat; puts the user's own
+             * reply length back itself. Ends when `stoppedEvent` is emitted. Macros in both texts are filled
+             * in with the open chat's names, `<USER>` and `<BOT>` too.
+             */
+            generate: 'generateRawData',
+            /** getContext(): (data) → the text in that answer. */
+            extractText: 'extractMessageFromData',
+            /** event_types key: SillyTavern's Stop, which every running generation listens to. */
+            stoppedEvent: 'GENERATION_STOPPED',
+            /** The user's own reply length: in chatCompletionSettings, or script.js's live export for the other APIs. */
+            chatLength: 'openai_max_tokens',
+            otherLength: 'amount_gen',
+            /** getContext(): the tokens request and reply share, outside Chat Completion. */
+            contextSize: 'maxContext',
+            reasoningModulePath: '/scripts/reasoning.js',
+            /** reasoning.js: (data, { ignoreShowThoughts }) → the thinking in the answer, '' for none. */
+            extractThinking: 'extractReasoningFromData',
+            /** `finish_reason`, Ollama's `done_reason` and llama.cpp's `stop_type` for "cut off at the limit". */
+            cutOffReasons: Object.freeze(['length', 'limit']),
+            /** The text of the exception SillyTavern throws when the account's quota is used up (openai.js checkQuotaError). */
+            quotaMessage: '[object Object]',
+            /** Where a service's error object keeps its words, the likeliest first. */
+            errorFields: Object.freeze(['error', 'message', 'response', 'detail']),
+        }),
         /**
          * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 and 9.6.1 on
          * SillyTavern 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
