@@ -54,7 +54,10 @@ class UnsavedCharacterRepositoryImpl internal constructor(
     /** The picked picture that was copied last, and its copy's file name. */
     private var copied: Pair<String, String>? = null
 
-    /** Set while the kept character is being saved, one object per save. Not on disk: Android closing the app ends the save too. */
+    /**
+     * Set while the kept character is being saved, one object per save. Not on disk: Android closing
+     * the app ends the save too.
+     */
     private var saving: Any? = null
 
     override suspend fun read(): NewCharacter? = locked {

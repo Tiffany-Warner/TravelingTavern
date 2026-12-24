@@ -228,6 +228,12 @@ class CreateCharacterViewModel @Inject constructor(
     /** The form is a new character's, and any older one kept on the phone has been answered for. */
     private var keepsUnsaved = false
 
+    /**
+     * What is kept on the phone came from this form or was continued in it. Otherwise it can be an
+     * earlier character whose save failed after its screen was left: this form mustn't delete that one.
+     */
+    private var ownsKept = false
+
     init {
         viewModelScope.launch {
             repository.generatingChat.collect { chat -> _uiState.update { it.copy(isGenerating = chat != null) } }
@@ -282,6 +288,7 @@ class CreateCharacterViewModel @Inject constructor(
                 kept = null
             )
         }
+        ownsKept = true
         keepsUnsaved = true
     }
 
@@ -302,7 +309,11 @@ class CreateCharacterViewModel @Inject constructor(
      * character is already kept, and a newer one may be there by now.
      */
     fun keepUnsaved() {
-        if (keepsUnsaved && !_uiState.value.isSaving) unsavedCharacter.keep(_uiState.value.newCharacter)
+        val state = _uiState.value
+        if (!keepsUnsaved || state.isSaving) return
+        if (state.newCharacter.isBlank && !ownsKept) return
+        ownsKept = true
+        unsavedCharacter.keep(state.newCharacter)
     }
 
     override fun onCleared() = keepUnsaved()
@@ -327,11 +338,13 @@ class CreateCharacterViewModel @Inject constructor(
     }
 
     /** The new character's ID, or null when it failed. */
-    private suspend fun create(state: CreateCharacterUiState): String? =
-        unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
+    private suspend fun create(state: CreateCharacterUiState): String? {
+        ownsKept = true
+        return unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
             .onSuccess { keepsUnsaved = false }
             .onFailure { error -> _uiState.update { it.copy(isSaving = false, error = error.toUiError()) } }
             .getOrNull()
+    }
 
     /** [id] once its fields and picture are saved or needed no saving, or null when that failed. */
     private suspend fun update(id: String, state: CreateCharacterUiState): String? {
@@ -376,7 +389,7 @@ class CreateCharacterViewModel @Inject constructor(
     fun discard() {
         if (!_uiState.value.isEditing) {
             keepsUnsaved = false
-            unsavedCharacter.delete()
+            if (ownsKept) unsavedCharacter.delete()
         }
         _uiState.update { it.copy(showDiscard = false) }
         _events.trySend(CreateCharacterEvent.Close)
@@ -426,13 +439,16 @@ class CreateCharacterViewModel @Inject constructor(
     /** Counts the texts of the list that is open, one after the other, once typing pauses. */
     private fun countOpenListTokens() {
         viewModelScope.launch {
-            _uiState.map { state -> state.openList?.run { textsIn(state.form).filterNot(::isEmpty) }.orEmpty() }.distinctUntilChanged().collectLatest { texts ->
-                delay(TOKEN_DEBOUNCE)
-                texts.distinct().filter { it !in _uiState.value.listCounts }.forEach { text ->
-                    val tokens = countWithRetries(text) ?: return@forEach
-                    _uiState.update { it.copy(listCounts = it.listCounts.filterKeys(texts::contains) + (text to tokens)) }
+            _uiState
+                .map { state -> state.openList?.run { textsIn(state.form).filterNot(::isEmpty) }.orEmpty() }
+                .distinctUntilChanged()
+                .collectLatest { texts ->
+                    delay(TOKEN_DEBOUNCE)
+                    texts.distinct().filter { it !in _uiState.value.listCounts }.forEach { text ->
+                        val tokens = countWithRetries(text) ?: return@forEach
+                        _uiState.update { it.copy(listCounts = it.listCounts.filterKeys(texts::contains) + (text to tokens)) }
+                    }
                 }
-            }
         }
     }
 

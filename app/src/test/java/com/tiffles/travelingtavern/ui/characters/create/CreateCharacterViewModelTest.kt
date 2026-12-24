@@ -784,6 +784,32 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
+    fun `an empty or discarded second form leaves the first character whose save failed`() = runTest(dispatcher) {
+        repository.createdAvatar = null
+        val uses = listOf<(CreateCharacterViewModel) -> Unit>(
+            { it.keepUnsaved() },
+            { it.type(name = "B"); it.type(); advanceTimeBy(1100.milliseconds) },
+            { it.type(name = "B"); it.back(); it.discard(); it.keepUnsaved() }
+        )
+        uses.forEach { use ->
+            unsaved.kept = null
+            repository.createGate = CompletableDeferred()
+            val first = viewModel()
+            first.update(withGreetings)
+            first.save()
+            runCurrent()
+            first.back()
+            val second = viewModel()
+            repository.createGate!!.complete(Unit)
+            runCurrent()
+
+            use(second)
+            runCurrent()
+            assertEquals(withGreetings, viewModel().uiState.value.kept?.card)
+        }
+    }
+
+    @Test
     fun `Back from a list returns to the form with the changes kept`() = runTest(dispatcher) {
         val vm = viewModel()
         val events = events(vm)
