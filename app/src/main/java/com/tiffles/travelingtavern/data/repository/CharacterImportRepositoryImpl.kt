@@ -129,6 +129,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
     /** The one place that sends the file on to SillyTavern. */
     private suspend fun awaitAnswer(attempt: Attempt, size: Long): ImportEnd {
         attempt.sent = true
+        attempt.size = size
         val answer = bridge.messages.sendAndAwait({ client.sendImport(attempt.requestId, size) }) {
             it is BridgeMessage.ImportResult && it.requestId == attempt.requestId
         } as BridgeMessage.ImportResult?
@@ -163,7 +164,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
         val before = attempt.before ?: return null
         var added: List<String>? = null
         // SillyTavern may still be working on a card whose request was just stopped, so an empty first look isn't the last.
-        for (wait in LANDING_LOOKS) {
+        for (wait in if (attempt.size > LARGE_BYTES) LANDING_LOOKS + LATE_LOOK else LANDING_LOOKS) {
             delay(wait)
             withTimeoutOrNull(PAGE_LIMIT) { bridge.isReady.first { it } } ?: return null
             added = readCharacterIds()?.minus(before.toSet())
@@ -216,11 +217,12 @@ class CharacterImportRepositoryImpl @Inject constructor(
 
     /**
      * One file on its way. [before]: the characters before it was sent, null when they couldn't be read.
-     * [sent]: it may have reached SillyTavern.
+     * [sent]: it may have reached SillyTavern, [size] bytes long.
      */
     private class Attempt(val requestId: String) {
         @Volatile var before: List<String>? = null
         @Volatile var sent = false
+        @Volatile var size = 0L
     }
 
     private sealed interface ImportEnd {
@@ -245,8 +247,13 @@ class CharacterImportRepositoryImpl @Inject constructor(
         val READ_LIMIT = 15.seconds
         val PAGE_LIMIT = 60.seconds
 
-        /** When to look for a character after its request was stopped: soon, and once more after a large picture's time. */
+        /**
+         * When to look for a character after its request was stopped. SillyTavern saves the picture anew,
+         * which took it 23 s for one of 46 MB, so a large file gets a [LATE_LOOK] too.
+         */
         val LANDING_LOOKS = listOf(2.seconds, 10.seconds)
+        val LATE_LOOK = 20.seconds
+        const val LARGE_BYTES = 10L * 1024 * 1024
         const val SETTLE_TRIES = 10
         val SETTLE_PAUSE = 30.seconds
     }

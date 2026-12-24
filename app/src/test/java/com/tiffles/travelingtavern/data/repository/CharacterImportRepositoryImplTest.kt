@@ -224,6 +224,18 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
+    fun `a large picture is looked for a third time`() = scope.runTest {
+        answer = """"ok":false,"error":"noAnswer""""
+        files.pieces = listOf(ByteArray(11 * 1024 * 1024))
+        val import = importing()
+        advanceTimeBy(20.seconds)
+        assertFalse(import.isCompleted)
+        characters = listOf("Ash.png", "Wren.png")
+        advanceTimeBy(15.seconds)
+        assertEquals(CardImportResult.Imported("Wren.png"), import.await())
+    }
+
+    @Test
     fun `a takeover after the send says check Characters, and the character is readied once this phone is back`() = scope.runTest {
         answer = null
         val import = importing()
