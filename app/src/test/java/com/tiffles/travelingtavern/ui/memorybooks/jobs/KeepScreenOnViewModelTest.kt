@@ -36,7 +36,8 @@ class KeepScreenOnViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun run(state: SummaryRunState) = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, state)
+    private fun run(state: SummaryRunState, followed: Boolean = state == SummaryRunState.Running) =
+        SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, state, followed)
 
     @Test
     fun `on while a memory or summary is made, not for other jobs, waiting ones or a review`() = runTest(dispatcher) {
@@ -57,7 +58,7 @@ class KeepScreenOnViewModelTest {
     }
 
     @Test
-    fun `on for a running summary without a job, not once it can't be told or waits behind a pop-up`() = runTest(dispatcher) {
+    fun `on for a summary without a job while it is followed, also when it can't be told, not behind a pop-up`() = runTest(dispatcher) {
         val vm = KeepScreenOnViewModel(memoryBooks, summaries)
         summaries.run.value = run(SummaryRunState.Running)
         assertTrue(vm.keepOn.value)
@@ -65,8 +66,13 @@ class KeepScreenOnViewModelTest {
         assertFalse(vm.keepOn.value)
         memoryBooks.popupWaiting.value = false
         assertTrue(vm.keepOn.value)
-        summaries.run.value = run(SummaryRunState.Unknown)
-        assertFalse(vm.keepOn.value)
+        summaries.run.value = run(SummaryRunState.Unknown, followed = true)
+        assertTrue(vm.keepOn.value)
+        listOf(run(SummaryRunState.Unknown), run(SummaryRunState.Saved), run(SummaryRunState.Failed), null).forEach { over ->
+            summaries.run.value = run(SummaryRunState.Unknown, followed = true)
+            summaries.run.value = over
+            assertFalse("$over", vm.keepOn.value)
+        }
     }
 
     @Test

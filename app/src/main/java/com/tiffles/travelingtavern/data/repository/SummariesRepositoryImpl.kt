@@ -59,11 +59,12 @@ class SummariesRepositoryImpl @Inject constructor(
 
     /**
      * A start on its way: what to make, the summaries of that kind and the jobs there were before it.
-     * [state]: what is known of it, null once it shows elsewhere.
+     * [state]: what is known of it, null once it shows elsewhere. [followed]: its end is still awaited.
      */
     private class Start(val request: SummaryRequest, val requestId: String, val known: Set<Int>, val jobsBefore: Set<String>) {
         var state: SummaryRunState? = SummaryRunState.Running
-        fun run() = state?.let { SummaryRun(request.characterId, request.chatFile, request.kind, it) }
+        var followed = true
+        fun run() = state?.let { SummaryRun(request.characterId, request.chatFile, request.kind, it, followed) }
     }
 
     private val nextRequestId = AtomicLong()
@@ -133,6 +134,7 @@ class SummariesRepositoryImpl @Inject constructor(
             reply == null && sent -> {
                 Log.w(TAG, "Make a summary got no answer")
                 start.state = SummaryRunState.Unknown
+                start.followed = false
                 show(start)
                 Result.success(Unit)
             }
@@ -162,18 +164,19 @@ class SummariesRepositoryImpl @Inject constructor(
     private suspend fun watch(start: Start, jobs: Boolean) = coroutineScope {
         val giveUp = launch {
             delay(if (jobs) JOB_LIMIT else RUN_LIMIT)
-            tell(start, SummaryRunState.Unknown)
+            tell(start, SummaryRunState.Unknown, followed = !jobs)
         }
         // Wrapped, so running out of time isn't taken for a null end (it shows elsewhere).
         val end = withTimeoutOrNull(if (jobs) JOB_LIMIT else FOLLOW_LIMIT) { Result.success(ends(start, jobs).first()) }
         giveUp.cancelAndJoin()
-        tell(start, if (end == null) SummaryRunState.Unknown else end.getOrNull())
+        tell(start, if (end == null) SummaryRunState.Unknown else end.getOrNull(), followed = false)
     }
 
     /** What became of [start]; [run] says so unless a new start is being handed over. */
-    private fun tell(start: Start, state: SummaryRunState?) {
+    private fun tell(start: Start, state: SummaryRunState?, followed: Boolean) {
         val before = start.run()
         start.state = state
+        start.followed = followed
         _run.compareAndSet(before, start.run())
     }
 

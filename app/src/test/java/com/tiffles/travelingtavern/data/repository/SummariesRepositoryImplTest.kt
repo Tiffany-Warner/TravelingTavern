@@ -287,5 +287,59 @@ class SummariesRepositoryImplTest {
         assertEquals(SummaryRunState.Failed, state)
     }
 
+    @Test
+    fun `a summary counts as followed until its end, a reload, Dismiss or the limit`() = scope.runTest {
+        val followed = { repository.run.value?.followed }
+        pageAnswers(""""ok":true""")
+        suspend fun followedPastTheTimeLimit() {
+            repository.make(request())
+            assertEquals(true, followed())
+            advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
+            assertEquals(SummaryRunState.Unknown, state)
+            assertEquals(true, followed())
+        }
+
+        followedPastTheTimeLimit()
+        bridge.onRawMessage("""{"v":1,"type":"summaryFailed","requestId":"mbu1"}""")
+        assertEquals(false, followed())
+
+        followedPastTheTimeLimit()
+        repository.dismissRun()
+        assertNull(repository.run.value)
+
+        followedPastTheTimeLimit()
+        advanceTimeBy(SummariesRepositoryImpl.FOLLOW_LIMIT.inWholeMilliseconds)
+        assertEquals(SummaryRunState.Unknown, state)
+        assertEquals(false, followed())
+
+        followedPastTheTimeLimit()
+        book(6)
+        memoryBooks.bookChanged.emit("Harbor")
+        assertEquals(SummaryRunState.Saved, state)
+        assertEquals(false, followed())
+
+        followedPastTheTimeLimit()
+        bridge.onPageStarted()
+        assertEquals(SummaryRunState.Unknown, state)
+        assertEquals(false, followed())
+    }
+
+    @Test
+    fun `nothing is followed when the page never answered the start`() = scope.runTest {
+        coEvery { client.makeSummary(any(), any()) } returns true
+        repository.make(request())
+        assertEquals(SummaryRunState.Unknown, state)
+        assertEquals(false, repository.run.value?.followed)
+    }
+
+    @Test
+    fun `nothing is followed when the job never showed`() = scope.runTest {
+        pageAnswers(""""ok":true,"jobs":true""")
+        repository.make(request())
+        advanceTimeBy(SummariesRepositoryImpl.JOB_LIMIT.inWholeMilliseconds + 1)
+        assertEquals(SummaryRunState.Unknown, state)
+        assertEquals(false, repository.run.value?.followed)
+    }
+
     private fun failureOf(result: Result<*>) = (result.exceptionOrNull() as MemoryBooksException).failure
 }

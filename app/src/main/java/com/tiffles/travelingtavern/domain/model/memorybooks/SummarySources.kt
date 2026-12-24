@@ -61,8 +61,17 @@ data class SummaryRequest(
     val review: Boolean
 )
 
-/** The summary of [kind] started last, for [characterId]'s chat [chatFile], and what is known about it. */
-data class SummaryRun(val characterId: String, val chatFile: String, val kind: SummaryKind, val state: SummaryRunState)
+/**
+ * The summary of [kind] started last, for [characterId]'s chat [chatFile], and what is known about it.
+ * [followed]: the app is still watching for how it ends, which can go on after it can't be told.
+ */
+data class SummaryRun(
+    val characterId: String,
+    val chatFile: String,
+    val kind: SummaryKind,
+    val state: SummaryRunState,
+    val followed: Boolean = state == SummaryRunState.Running
+)
 
 enum class SummaryRunState {
     /** Started; nothing seen of it yet. */
