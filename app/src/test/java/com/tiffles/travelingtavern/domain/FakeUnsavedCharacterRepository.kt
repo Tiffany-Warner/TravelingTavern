@@ -7,15 +7,29 @@ import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
 class FakeUnsavedCharacterRepository : UnsavedCharacterRepository {
     var kept: NewCharacter? = null
     var writes = 0
+    private var saving = false
 
-    override suspend fun read(): NewCharacter? = kept
+    override suspend fun read(): NewCharacter? = kept.takeUnless { saving }
 
     override fun keep(character: NewCharacter) {
+        if (character.isBlank) return delete()
         writes++
-        kept = character.takeUnless { it.isBlank }
+        saving = false
+        kept = character
     }
 
     override fun delete() {
-        kept = null
+        if (!saving) kept = null
+    }
+
+    override suspend fun <T> whileSaving(character: NewCharacter, save: suspend () -> Result<T>): Result<T> {
+        kept = character
+        saving = true
+        return save().also {
+            if (saving) {
+                saving = false
+                if (it.isSuccess) kept = null
+            }
+        }
     }
 }

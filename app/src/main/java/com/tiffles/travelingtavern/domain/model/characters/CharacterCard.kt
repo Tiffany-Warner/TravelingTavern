@@ -71,8 +71,9 @@ enum class ReminderFrom(val role: String) {
 }
 
 /**
- * One field of a [CharacterCard] that SillyTavern takes as text (all but the other greetings). [valueIn] is what SillyTavern would be sent for it: as typed,
- * except the name without its outer spaces and an empty reminder depth as the default.
+ * One field of a [CharacterCard] that SillyTavern takes as text (all but the other greetings).
+ * [valueIn] is what SillyTavern would be sent for it: as typed, except the name without its outer
+ * spaces and an empty reminder depth as the default.
  */
 enum class CharacterField(val valueIn: (CharacterCard) -> String) {
     Name({ it.name.trim() }),

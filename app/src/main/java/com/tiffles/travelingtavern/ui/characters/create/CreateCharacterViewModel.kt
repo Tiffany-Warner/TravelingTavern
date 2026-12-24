@@ -297,9 +297,12 @@ class CreateCharacterViewModel @Inject constructor(
         _events.trySend(CreateCharacterEvent.Close)
     }
 
-    /** The app may be closed from now on: keeps what was typed since the last time. */
+    /**
+     * The app may be closed from now on: keeps what was typed since the last time. During a save the
+     * character is already kept, and a newer one may be there by now.
+     */
     fun keepUnsaved() {
-        if (keepsUnsaved) unsavedCharacter.keep(_uiState.value.newCharacter)
+        if (keepsUnsaved && !_uiState.value.isSaving) unsavedCharacter.keep(_uiState.value.newCharacter)
     }
 
     override fun onCleared() = keepUnsaved()
@@ -325,8 +328,8 @@ class CreateCharacterViewModel @Inject constructor(
 
     /** The new character's ID, or null when it failed. */
     private suspend fun create(state: CreateCharacterUiState): String? =
-        repository.createCharacter(state.newCharacter)
-            .onSuccess { forgetUnsaved() }
+        unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
+            .onSuccess { keepsUnsaved = false }
             .onFailure { error -> _uiState.update { it.copy(isSaving = false, error = error.toUiError()) } }
             .getOrNull()
 
@@ -354,16 +357,10 @@ class CreateCharacterViewModel @Inject constructor(
             .isSuccess
     }
 
-    /** The character exists, or the user threw it away: nothing of it stays on the phone. */
-    private fun forgetUnsaved() {
-        keepsUnsaved = false
-        unsavedCharacter.delete()
-    }
-
     /**
-     * Back: from a list to the form. From the form it asks first when something would be thrown away. While saving there is nothing to
-     * discard (it is on its way to SillyTavern), so it just leaves; while loading
-     * nothing was typed yet. Back never waits (no lockout).
+     * Back: from a list to the form. From the form it asks first when something would be thrown away.
+     * While saving there is nothing to discard (it is on its way to SillyTavern), so it just leaves;
+     * while loading nothing was typed yet. Back never waits (no lockout).
      */
     fun back() {
         val state = _uiState.value
@@ -377,7 +374,10 @@ class CreateCharacterViewModel @Inject constructor(
     fun keepEditing() = _uiState.update { it.copy(showDiscard = false) }
 
     fun discard() {
-        if (!_uiState.value.isEditing) forgetUnsaved()
+        if (!_uiState.value.isEditing) {
+            keepsUnsaved = false
+            unsavedCharacter.delete()
+        }
         _uiState.update { it.copy(showDiscard = false) }
         _events.trySend(CreateCharacterEvent.Close)
     }
@@ -426,9 +426,9 @@ class CreateCharacterViewModel @Inject constructor(
     /** Counts the texts of the list that is open, one after the other, once typing pauses. */
     private fun countOpenListTokens() {
         viewModelScope.launch {
-            _uiState.map { it.openList?.textsIn(it.form).orEmpty() }.distinctUntilChanged().collectLatest { texts ->
+            _uiState.map { state -> state.openList?.run { textsIn(state.form).filterNot(::isEmpty) }.orEmpty() }.distinctUntilChanged().collectLatest { texts ->
                 delay(TOKEN_DEBOUNCE)
-                texts.distinct().filter { it.isNotEmpty() && it !in _uiState.value.listCounts }.forEach { text ->
+                texts.distinct().filter { it !in _uiState.value.listCounts }.forEach { text ->
                     val tokens = countWithRetries(text) ?: return@forEach
                     _uiState.update { it.copy(listCounts = it.listCounts.filterKeys(texts::contains) + (text to tokens)) }
                 }

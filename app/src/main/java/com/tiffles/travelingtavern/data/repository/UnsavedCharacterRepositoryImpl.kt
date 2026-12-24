@@ -54,7 +54,11 @@ class UnsavedCharacterRepositoryImpl internal constructor(
     /** The picked picture that was copied last, and its copy's file name. */
     private var copied: Pair<String, String>? = null
 
+    /** Set while the kept character is being saved, one object per save. Not on disk: Android closing the app ends the save too. */
+    private var saving: Any? = null
+
     override suspend fun read(): NewCharacter? = locked {
+        if (saving != null) return@locked null
         val file = File(folder, CHARACTER_FILE)
         if (!file.exists()) return@locked null
         runCatching { json.decodeFromString<Saved>(file.readText()).toDomain() }
@@ -65,9 +69,34 @@ class UnsavedCharacterRepositoryImpl internal constructor(
             .getOrNull()
     }
 
-    override fun keep(character: NewCharacter) = inOrder { if (character.isBlank) clear() else write(character) }
+    override fun keep(character: NewCharacter) {
+        if (character.isBlank) return delete()
+        inOrder {
+            saving = null
+            write(character)
+        }
+    }
 
-    override fun delete() = inOrder { clear() }
+    override fun delete() = inOrder { if (saving == null) clear() }
+
+    override suspend fun <T> whileSaving(character: NewCharacter, save: suspend () -> Result<T>): Result<T> {
+        val thisSave = Any()
+        inOrder {
+            saving = thisSave
+            write(character)
+        }
+        var created = false
+        try {
+            return save().also { created = it.isSuccess }
+        } finally {
+            inOrder {
+                if (saving === thisSave) {
+                    saving = null
+                    if (created) clear()
+                }
+            }
+        }
+    }
 
     /** Undispatched, so the calls queue for the lock (which is fair) in the order they were made. */
     private fun inOrder(work: () -> Unit) {
@@ -149,7 +178,10 @@ class UnsavedCharacterRepositoryImpl internal constructor(
         cropRight = pictureCrop.right, cropBottom = pictureCrop.bottom
     )
 
-    /** The file's content. [picture] is the copy's file name in the same folder. */
+    /**
+     * The file's content. [picture] is the copy's file name in the same folder. A field added later needs
+     * a default, or characters kept by an older version can't be read any more.
+     */
     @Serializable
     private data class Saved(
         val name: String,

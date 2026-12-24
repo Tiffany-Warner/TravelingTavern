@@ -119,6 +119,49 @@ class UnsavedCharacterRepositoryImplTest {
     }
 
     @Test
+    fun `a character being saved isn't offered, and goes only once it was created`() = runBlocking {
+        val repository = repository()
+        val failed = repository.whileSaving(NewCharacter(full, "content://1", crop)) {
+            assertNull(repository.read())
+            repository.keep(NewCharacter(CharacterCard()))
+            repository.delete()
+            Result.failure<String>(IOException("no"))
+        }
+        assertTrue(failed.isFailure)
+        val kept = repository.read()!!
+        assertEquals(full, kept.card)
+        assertEquals(listOf<Byte>(1, 2, 3), kept.pictureBytes())
+
+        assertEquals("Ash.png", repository.whileSaving(kept) { Result.success("Ash.png") }.getOrNull())
+        assertNull(repository.read())
+        assertFalse(folder.exists())
+    }
+
+    @Test
+    fun `a newer character kept during the save stays, whatever becomes of the first`() = runBlocking {
+        val newer = NewCharacter(CharacterCard(name = "Bea"))
+        listOf(Result.success("Ash.png"), Result.failure(IOException("no"))).forEach { answer ->
+            val repository = repository()
+            repository.whileSaving(NewCharacter(full, "content://1", crop)) {
+                repository.keep(newer)
+                answer
+            }
+            assertEquals(newer, repository.read())
+        }
+    }
+
+    @Test
+    fun `Android closing the app during a save leaves the character to be offered`() = runBlocking {
+        val closed = repository()
+        closed.whileSaving(NewCharacter(full)) {
+            assertNull(closed.read())
+            assertEquals(full, repository().read()?.card)
+            Result.success(Unit)
+        }
+        assertNull(closed.read())
+    }
+
+    @Test
     fun `a broken file counts as none and is deleted`() = runBlocking {
         repository().run { keep(NewCharacter(full)); read() }
         val file = folder.listFiles()!!.single()

@@ -746,6 +746,44 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
+    fun `New character opened during a save asks nothing and keeps its own text`() = runTest(dispatcher) {
+        repository.createGate = CompletableDeferred()
+        val first = viewModel()
+        first.update(withGreetings)
+        first.save()
+        runCurrent()
+        first.back()
+
+        val second = viewModel()
+        assertNull(second.uiState.value.kept)
+        second.keepUnsaved()
+        assertEquals(withGreetings, unsaved.kept?.card)
+        second.type(name = "Bea")
+        advanceTimeBy(1100.milliseconds)
+        first.keepUnsaved()
+
+        repository.createGate!!.complete(Unit)
+        runCurrent()
+        assertEquals("Bea", unsaved.kept?.card?.name)
+        assertEquals(1, repository.createdCharacters.size)
+    }
+
+    @Test
+    fun `a save that failed after leaving is offered by the next New character`() = runTest(dispatcher) {
+        repository.createGate = CompletableDeferred()
+        repository.createdAvatar = null
+        val first = viewModel()
+        first.update(withGreetings)
+        first.save()
+        runCurrent()
+        first.back()
+
+        repository.createGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(withGreetings, viewModel().uiState.value.kept?.card)
+    }
+
+    @Test
     fun `Back from a list returns to the form with the changes kept`() = runTest(dispatcher) {
         val vm = viewModel()
         val events = events(vm)

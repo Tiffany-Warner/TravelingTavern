@@ -167,7 +167,7 @@ private fun TextCard(
         Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FieldLabel(label, modifier = Modifier.weight(1f))
-                tokens?.takeIf { text.isNotEmpty() }?.let { TokenCountText(it) }
+                tokens?.takeUnless { list.isEmpty(text) }?.let { TokenCountText(it) }
                 IconButton(onClick = onDelete) {
                     Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(list.deleteItem, number))
                 }

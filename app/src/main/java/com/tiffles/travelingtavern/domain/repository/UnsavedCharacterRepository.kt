@@ -12,11 +12,22 @@ import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
  */
 interface UnsavedCharacterRepository {
 
-    /** The kept character, or null when there is none. One that can't be read is deleted. */
+    /**
+     * The kept character, or null when there is none or it is being saved right now ([whileSaving]).
+     * One that can't be read is deleted.
+     */
     suspend fun read(): NewCharacter?
 
     /** Keeps [character] with a copy of its picture, in place of the one before; a blank one keeps nothing. */
     fun keep(character: NewCharacter)
 
+    /** Deletes the kept character, unless it is one that is being saved: [whileSaving] decides about that one. */
     fun delete()
+
+    /**
+     * Runs [save], which creates [character] in SillyTavern. The character stays kept meanwhile, but
+     * [read] doesn't offer it. Afterwards it is deleted when it was created, or offered again when that
+     * failed. A newer character kept in the meantime takes its place and is left alone.
+     */
+    suspend fun <T> whileSaving(character: NewCharacter, save: suspend () -> Result<T>): Result<T>
 }

@@ -21,7 +21,7 @@ object ExampleChats {
 
     /** [examples] as SillyTavern keeps them, without the empty ones. */
     fun join(examples: List<String>): String =
-        examples.filterNot(::isEmpty).joinToString("\n") { "<START>\n${it.trim()}" }
+        examples.filterNot(::isEmpty).joinToString("") { "<START>\n${it.trim()}\n" }
 
     /** Nothing written yet: blank, or still only the [STARTING_LINES]. */
     fun isEmpty(example: String): Boolean =

@@ -12,8 +12,8 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * New character found one the user left unsaved, called [name] (blank when it has none). Tapping
- * outside does nothing; Back calls [onLeave], which chooses neither.
+ * Asks about the unsaved character found on the phone, called [name] (blank when it has none).
+ * Tapping outside does nothing; Back calls [onLeave], which chooses neither.
  */
 @Composable
 fun KeptCharacterDialog(name: String, onContinue: () -> Unit, onStartOver: () -> Unit, onLeave: () -> Unit) {

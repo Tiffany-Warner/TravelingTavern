@@ -33,7 +33,7 @@ class ExampleChatsTest {
     @Test
     fun `joined examples read back the same`() {
         val examples = listOf("{{user}}: Hi\n{{char}}: \"Hey\" \\ 🍞", "two")
-        assertEquals("<START>\n{{user}}: Hi\n{{char}}: \"Hey\" \\ 🍞\n<START>\ntwo", ExampleChats.join(examples))
+        assertEquals("<START>\n{{user}}: Hi\n{{char}}: \"Hey\" \\ 🍞\n<START>\ntwo\n", ExampleChats.join(examples))
         assertEquals(examples, ExampleChats.split(ExampleChats.join(examples)))
     }
 
@@ -46,7 +46,7 @@ class ExampleChatsTest {
 
     @Test
     fun `one edit rewrites the whole field`() {
-        assertEquals("<START>\nzero\n<START>\nnew", changed("zero\n<start>\none", listOf("zero", "new")))
+        assertEquals("<START>\nzero\n<START>\nnew\n", changed("zero\n<start>\none", listOf("zero", "new")))
     }
 
     @Test
