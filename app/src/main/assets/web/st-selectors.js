@@ -448,6 +448,21 @@
         }),
 
         /**
+         * SillyTavern's pop-ups (scripts/popup.js, 1.19.1). `popup`'s `util.popups` lists the open
+         * ones, each with its `<dialog>` in `dialog`. A pop-up being closed has the `closing`
+         * attribute until its animation ends. `fixToasts` moves the toast container into the newest
+         * open pop-up that isn't closing, or back to the page when there is none.
+         */
+        popups: Object.freeze({
+            modulePath: '/scripts/popup.js',
+            popup: 'Popup',
+            util: 'util',
+            list: 'popups',
+            dialog: 'dlg',
+            fixToasts: 'fixToastrForDialogs',
+            closing: 'closing',
+        }),
+        /**
          * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 and 9.6.1 on
          * SillyTavern 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
          * `third-party/` prefix) gives `{ enabled: true }`; a disabled extension stays in the list

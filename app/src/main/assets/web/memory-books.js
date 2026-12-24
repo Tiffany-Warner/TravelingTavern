@@ -1,6 +1,6 @@
 // TravelingTavern bridge part for the Memory Books extension. Injected by the app just before
 // bridge.js, which calls the factory below once with its kit (post, postError, context, openChat,
-// memoryBooksOn, memoryBooksVersion, translate) and adds the returned actions to window.__ttBridge. Memory
+// memoryBooksOn, memoryBooksVersion, translate, readLorebook, popupModule) and adds the returned actions to window.__ttBridge. Memory
 // Books' names come only from window.__ttSelectors.memoryBooks (st-selectors.js).
 //
 // Memory preview: while Memory Books is installed and on, posts `memoryPreview` when its preview
@@ -11,6 +11,9 @@
 // Summary preview: the same for its consolidation preview, posted as `summaryPreview` with one card
 // per summary and answered with `answerSummaryPreview`. Memory Books may ask the model again after
 // an answer and open the next round's pop-up, whichever chat is open by then.
+//
+// Copies of a preview: Memory Books can open the same review twice for one job. The second pop-up is
+// taken away as it opens, without an answer, so there is only ever one to answer.
 //
 // Memory jobs: Memory Books' Jobs drawer lists the open chat's jobs. Each change other than the
 // elapsed time is posted as `memoryJobs` with that chat; `cancelMemoryJob` and `retryMemoryJob`
@@ -60,7 +63,12 @@
         const S = window.__ttSelectors;
         const MB = S.memoryBooks;
         const P = MB.preview;
+        const Q = S.popups;
         let observer = null;
+        /** SillyTavern's pop-up module; null when it couldn't be loaded (copies of a preview then stay). */
+        let popupApi = null;
+        /** What each preview pop-up held when it opened (see `openingText`). */
+        const openedAs = new WeakMap();
         let lastId = 0;
         /**
          * The preview the app was told about: `{ id, dialog, chat }`, with `locked` and `fields` (as
@@ -78,8 +86,13 @@
             reportState(ctx);
             startJobs(ctx);
             if (observer) return;
-            Promise.all([kit.memoryBooksOn(), checkedVersion(MB.previewVersions)]).then(function (results) {
+            const popups = kit.popupModule().catch(function (e) {
+                kit.postError('Pop-up module failed: ' + e);
+                return null;
+            });
+            Promise.all([kit.memoryBooksOn(), checkedVersion(MB.previewVersions), popups]).then(function (results) {
                 if (!results[0] || !results[1] || observer || !document.body || typeof MutationObserver !== 'function') return;
+                popupApi = results[2];
                 // Pop-ups are appended to the body itself; a closing one fires `close` (see show()).
                 observer = new MutationObserver(check);
                 observer.observe(document.body, { childList: true });
@@ -98,8 +111,69 @@
             return versions.some(function (prefix) { return version === prefix || version.indexOf(prefix + '.') === 0; });
         }
 
+        function isLive(dialog) {
+            return !!dialog.open && dialog.isConnected && !dialog.hasAttribute(Q.closing);
+        }
+
+        /**
+         * Takes away each newly opened preview that is a copy: another live pop-up of the same kind
+         * opened with the same text, in the same chat. Memory Books opens one pop-up per redraw of
+         * its Jobs drawer while a job waits for review, so two quick redraws open two for one job;
+         * both would act on it. The first one stays, whatever was edited in it since.
+         */
+        function removeCopies() {
+            const live = Array.from(document.querySelectorAll(P.popup)).filter(isLive);
+            live.forEach(function (dialog) {
+                if (openedAs.has(dialog)) return;
+                const text = openingText(dialog);
+                openedAs.set(dialog, text);
+                const isCopy = text !== null && live.some(function (other) {
+                    return other !== dialog && isLive(other) && openedAs.get(other) === text;
+                });
+                if (isCopy && popupApi) removeUnanswered(dialog);
+            });
+        }
+
+        /**
+         * Everything a preview pop-up shows, with the open chat, as one string: titles, texts,
+         * keywords and what they were made from. Null for another pop-up, or when a part is missing,
+         * the sources included: that one is never taken for a copy.
+         */
+        function openingText(dialog) {
+            if (dialog.querySelector(P.summaries.list)) {
+                const found = readSummaries(dialog);
+                const cards = found ? cardInfos(found) : [];
+                if (!cards.length || !cards.every(function (card) { return card.sources.length > 0; })) return null;
+                return JSON.stringify(['summaries', currentChatId(), found.tier, found.saved, found.leftOver, cards]);
+            }
+            const fields = controls(dialog);
+            const scene = Array.from(dialog.querySelectorAll(P.sceneLines)).map(textOf);
+            return fields && scene.length ? JSON.stringify(['memory', currentChatId(), memoryFields(fields), scene]) : null;
+        }
+
+        /**
+         * Removes [dialog] without giving Memory Books an answer: an answer, even Cancel, would end
+         * or change the job whose first review is still open. SillyTavern moves its toasts into the
+         * newest pop-up, so they are moved out first.
+         */
+        function removeUnanswered(dialog) {
+            try {
+                dialog.setAttribute(Q.closing, '');
+                popupApi[Q.fixToasts]();
+                const open = popupApi[Q.popup][Q.util][Q.list];
+                const index = open.findIndex(function (popup) { return popup[Q.dialog] === dialog; });
+                if (index >= 0) open.splice(index, 1);
+                dialog.close();
+                dialog.remove();
+            } catch (e) {
+                dialog.removeAttribute(Q.closing);
+                kit.postError('Removing a copied review failed: ' + e);
+            }
+        }
+
         /** Reports the shown preview closing, then a newly open one. One at a time: the next waits for this one to close. */
         function check() {
+            removeCopies();
             if (shown && !(shown.dialog.open && shown.dialog.isConnected)) closeShown();
             if (shown) return;
             // Fields, buttons or the chat missing: that one isn't posted, and Memory Books' own pop-up stays in the chat.

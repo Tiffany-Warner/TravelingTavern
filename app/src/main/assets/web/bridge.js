@@ -3648,6 +3648,11 @@
         return i18nApi().then(function (module) { return String(module[A.translate](text, key)); });
     }
 
+    /** SillyTavern's pop-up module (popup.js). */
+    function popupModule() {
+        return import(new URL(S.popups.modulePath, location.href).href);
+    }
+
     /** The chat the page has open: `{ characterId, chatFile, name }` (the character's name), or null for none. */
     function openChatRef() {
         const ctx = context();
@@ -3660,7 +3665,7 @@
     const partKit = Object.freeze({
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
-        readLorebook: readLorebookFresh,
+        readLorebook: readLorebookFresh, popupModule: popupModule,
     });
     const parts = startParts();
 
