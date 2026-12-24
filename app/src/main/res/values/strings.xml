@@ -100,6 +100,33 @@
     <string name="characters_no_matches">No characters match \"%1$s\".</string>
     <string name="characters_add">Add character</string>
 
+    <!-- The + on Characters: make a character or import a card -->
+    <string name="add_character_title">Add a character</string>
+    <string name="add_character_new">Make a new one</string>
+    <string name="add_character_new_line">Write it yourself or draft it with AI</string>
+    <string name="add_character_import">Import a character card</string>
+    <string name="add_character_import_line">A picture or file with a character saved in it</string>
+    <string name="import_card_importing">Importing…</string>
+    <string name="import_card_cancel">Cancel</string>
+    <string name="import_card_choose">Choose a file</string>
+    <string name="import_card_close">Close</string>
+    <string name="import_card_reply_running">Wait for the reply to finish.</string>
+    <string name="import_card_no_character">There\'s no character in this file. A screenshot, or a picture sent through a chat app, often loses it. Try the original file.</string>
+    <string name="import_card_wrong_type">SillyTavern can\'t read this kind of file. It takes PNG, JSON, YAML, CHARX and BYAF.</string>
+    <string name="import_card_too_big">This file is too big. The limit is 50 MB.</string>
+    <string name="import_card_unreadable">Couldn\'t open that file. Try another one.</string>
+    <string name="import_card_nothing_added">SillyTavern didn\'t answer, and nothing was added. Try again.</string>
+    <string name="card_lorebook_title">This character comes with a lorebook</string>
+    <plurals name="card_lorebook_question">
+        <item quantity="one">It holds %1$d entry about their world. Add it to your lorebooks and link it to %2$s?</item>
+        <item quantity="other">It holds %1$d entries about their world. Add it to your lorebooks and link it to %2$s?</item>
+    </plurals>
+    <string name="card_lorebook_add">Add the lorebook</string>
+    <string name="card_lorebook_adding">Adding the lorebook</string>
+    <string name="card_lorebook_not_now">Not now</string>
+    <string name="card_lorebook_failed">Couldn\'t add the lorebook. Try again.</string>
+
+
     <string name="create_character_title">New character</string>
     <string name="create_character_picture">Choose picture</string>
     <string name="create_character_change_picture">Change picture</string>

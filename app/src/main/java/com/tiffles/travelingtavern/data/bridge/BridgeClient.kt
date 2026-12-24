@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -30,11 +31,11 @@ import kotlin.coroutines.resume
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor are [interruptReply] (the background reply's Stop) and [stopDraft], nor [setExtensionReported] or
- * `setAppState(false)` (page flags).
+ * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece] and
+ * [cancelImport], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -104,6 +105,38 @@ class BridgeClient @Inject constructor(
      * work whatever the lease says, and it writes nothing.
      */
     suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
+
+    /** Makes room in the page for a character card of [type] (its extension), given with [importPiece]. */
+    suspend fun startImport(requestId: String, type: String) =
+        run(BridgeScript.call("startImport", JsonPrimitive(requestId), JsonPrimitive(type)))
+
+    /**
+     * Gives the page piece number [index] of the file, and returns once it has it, so pieces never pile up.
+     * False when the page doesn't have that import any more (it reloaded) or didn't answer. Not gated: it
+     * only fills the page's memory.
+     */
+    suspend fun importPiece(requestId: String, index: Int, base64: String): Boolean = evaluateForAnswer(
+        BridgeScript.call("importPiece", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(base64)), PIECE_ANSWER
+    ) == true
+
+    /** Sends the file, [size] bytes long, to SillyTavern's import, once. Answered by `importResult` tagged [requestId]. */
+    suspend fun sendImport(requestId: String, size: Long) =
+        run(BridgeScript.call("sendImport", JsonPrimitive(requestId), JsonPrimitive(size)))
+
+    /** Stops import [requestId] and frees its file, and nothing else. Not gated: a Cancel must always work. */
+    suspend fun cancelImport(requestId: String) = runUnchecked(BridgeScript.call("cancelImport", JsonPrimitive(requestId)))
+
+    /** Asks which characters the server has now. Answered by `characterIds` tagged [requestId]. */
+    suspend fun requestCharacterIds(requestId: String) =
+        run(BridgeScript.call("requestCharacterIds", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * For characters whose import got no answer: turns off SillyTavern's questions about their cards and
+     * reads the list again. Answered by `importResult` tagged [requestId].
+     */
+    suspend fun finishImport(requestId: String, characterIds: List<String>) = run(
+        BridgeScript.call("finishImport", JsonPrimitive(requestId), JsonArray(characterIds.map(::JsonPrimitive))), CommandOrigin.App
+    )
 
     /** Asks the page to send a fresh `recentChats` message. */
     suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)
@@ -291,6 +324,14 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call(
             "setCharacterLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(name), JsonPrimitive(tied)
         ))
+
+    /**
+     * Saves the lorebook inside character [characterId]'s card as a new one and makes it the character's
+     * Primary. [again]: an earlier try failed or got no answer, so what it saved is used. Answered by
+     * `lorebookResult` tagged [requestId].
+     */
+    suspend fun addCardLorebook(requestId: String, characterId: String, again: Boolean) =
+        run(BridgeScript.call("addCardLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(again)))
 
     /** Saves [entry] (uid null = new) into lorebook [name]. */
     suspend fun saveLorebookEntry(requestId: String, name: String, entry: LorebookEntryInput) =
@@ -688,9 +729,11 @@ class BridgeClient @Inject constructor(
      * is `true` (the page reloads), false when it answered anything else, null when it didn't
      * answer within [LEASE_ANSWER] (e.g. a hung page).
      */
-    suspend fun leaseAction(function: String): Boolean? = withContext(Dispatchers.Main) {
-        val script = BridgeScript.leaseCall(function)
-        withTimeoutOrNull(LEASE_ANSWER) {
+    suspend fun leaseAction(function: String): Boolean? = evaluateForAnswer(BridgeScript.leaseCall(function), LEASE_ANSWER)
+
+    /** Runs [script] unchecked. Whether its value is `true`, or null when the page doesn't answer within [limit]. */
+    private suspend fun evaluateForAnswer(script: String, limit: Duration): Boolean? = withContext(Dispatchers.Main) {
+        withTimeoutOrNull(limit) {
             suspendCancellableCoroutine { cont ->
                 holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value == "true") }
             }
@@ -722,6 +765,9 @@ class BridgeClient @Inject constructor(
     private companion object {
         /** How long a lease action waits for the page's answer before the caller falls back. */
         val LEASE_ANSWER = 2.seconds
+
+        /** The page can be busy for a while, for example drawing a long chat. */
+        val PIECE_ANSWER = 30.seconds
     }
 }
 

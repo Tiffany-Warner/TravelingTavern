@@ -15,14 +15,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +49,7 @@ import com.tiffles.travelingtavern.ui.characters.create.draft.DraftUiState
 import com.tiffles.travelingtavern.ui.characters.create.draft.nameRes
 import com.tiffles.travelingtavern.ui.characters.create.draft.textRes
 import com.tiffles.travelingtavern.ui.components.LongTextField
+import com.tiffles.travelingtavern.ui.components.SheetOutlinedButton
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -109,12 +108,7 @@ private fun WritingContent(takingLong: Boolean, onStop: () -> Unit) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    OutlinedButton(
-        onClick = onStop,
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    ) { Text(stringResource(R.string.draft_stop)) }
+    SheetOutlinedButton(stringResource(R.string.draft_stop), onClick = onStop)
 }
 
 @Composable

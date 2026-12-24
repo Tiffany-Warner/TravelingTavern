@@ -12,6 +12,8 @@ package com.tiffles.travelingtavern.domain.model.characters
  * [exampleChats] are shown one by one (see [ExampleChats]). [otherGreetings] are more ways a new chat can
  * start, after [firstMessage]; null when the card holds something there the app can't read, which it then
  * neither shows nor writes. Items the user left empty count for nothing in both.
+ *
+ * [lorebookEntries]: how many entries the lorebook inside the card has. Only read, never saved.
  */
 data class CharacterCard(
     val name: String = "",
@@ -29,7 +31,8 @@ data class CharacterCard(
     val madeBy: String = "",
     val version: String = "",
     val exampleChats: List<String> = emptyList(),
-    val otherGreetings: List<String>? = emptyList()
+    val otherGreetings: List<String>? = emptyList(),
+    val lorebookEntries: Int = 0
 ) {
     /** [otherGreetings] as they are saved: without the empty ones. */
     val writtenGreetings: List<String>? get() = otherGreetings?.filter { it.isNotBlank() }

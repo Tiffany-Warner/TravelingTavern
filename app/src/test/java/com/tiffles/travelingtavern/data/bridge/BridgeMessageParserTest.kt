@@ -381,6 +381,24 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `import answers and character ids`() {
+        assertEquals(
+            BridgeMessage.ImportResult(requestId = "ci1", ok = true, avatar = "Ash.png"),
+            parse("""{"v":1,"type":"importResult","requestId":"ci1","ok":true,"avatar":"Ash.png"}""")
+        )
+        assertEquals(
+            BridgeMessage.ImportResult(requestId = "ci1", ok = false, error = "noCharacter"),
+            parse("""{"v":1,"type":"importResult","requestId":"ci1","ok":false,"error":"noCharacter"}""")
+        )
+        assertEquals(
+            BridgeMessage.CharacterIds(requestId = "ci2", ok = true, ids = listOf("Ash.png", "Wren.png")),
+            parse("""{"v":1,"type":"characterIds","requestId":"ci2","ok":true,"ids":["Ash.png","Wren.png"]}""")
+        )
+        assertEquals(BridgeMessage.CharacterIds("ci2", ok = false), parse("""{"v":1,"type":"characterIds","requestId":"ci2","ok":false}"""))
+        assertNull(parse("""{"v":1,"type":"characterIds","requestId":"ci2","ok":true,"ids":"Ash.png"}"""))
+    }
+
+    @Test
     fun `character cards ignore unknown fields, allow missing text and drop missing required ones`() {
         assertEquals(
             BridgeMessage.CharacterCard(requestId = "cc3", ok = true, name = "Ash"),

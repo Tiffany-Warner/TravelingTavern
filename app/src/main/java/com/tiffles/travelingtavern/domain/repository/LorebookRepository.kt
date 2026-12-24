@@ -60,6 +60,13 @@ interface LorebookRepository {
     /** Creates an empty lorebook; returns the name SillyTavern saved it under. */
     suspend fun create(name: String): Result<String>
 
+    /**
+     * Saves the lorebook inside [characterId]'s card under a name no lorebook has yet, and makes it the
+     * character's Primary. [again]: an earlier try for this character didn't succeed; a lorebook it
+     * saved is then linked instead of saved a second time.
+     */
+    suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit>
+
     /** Deletes a lorebook the way SillyTavern's own Delete button does. */
     suspend fun delete(name: String): Result<Unit>
 

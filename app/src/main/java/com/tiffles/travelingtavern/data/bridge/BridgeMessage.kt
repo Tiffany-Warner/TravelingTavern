@@ -171,7 +171,8 @@ sealed interface BridgeMessage {
     /**
      * The answer to `requestCharacterCard`: the card's text fields, re-read from the server, empty
      * where the card has none. [otherGreetings] is null when what the card holds there isn't a list of
-     * texts. [error] is `notFound` or `failed`. [toString] never shows the text.
+     * texts. [lorebookEntries]: how many entries the lorebook inside the card has. [error] is `notFound`
+     * or `failed`. [toString] never shows the text.
      */
     @Serializable
     data class CharacterCard(
@@ -193,6 +194,7 @@ sealed interface BridgeMessage {
         val version: String = "",
         val exampleChats: String = "",
         val otherGreetings: List<String>? = null,
+        val lorebookEntries: Int = 0,
         val error: String? = null
     ) : BridgeMessage {
         override fun toString() = "CharacterCard(requestId=$requestId, ok=$ok, error=$error)"
@@ -221,6 +223,22 @@ sealed interface BridgeMessage {
     ) : BridgeMessage {
         override fun toString() = "CharacterDraft(requestId=$requestId, ok=$ok, error=$error)"
     }
+
+    /**
+     * The answer to `sendImport` ([avatar]: the new character's ID) and `finishImport`. [error] is
+     * `incomplete` or `busy` (nothing was sent), `noCharacter` or `noAnswer`.
+     */
+    @Serializable
+    data class ImportResult(
+        val requestId: String,
+        val ok: Boolean,
+        val avatar: String? = null,
+        val error: String? = null
+    ) : BridgeMessage
+
+    /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
+    @Serializable
+    data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage
 
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage

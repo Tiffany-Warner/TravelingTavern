@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.characters.list
 
+import com.tiffles.travelingtavern.domain.FakeCharacterImportRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
@@ -34,7 +35,7 @@ class CharactersViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = CharactersViewModel(GetCharacterLibraryUseCase(repository), repository)
+        viewModel = CharactersViewModel(GetCharacterLibraryUseCase(repository), repository, FakeCharacterImportRepository())
     }
 
     @After

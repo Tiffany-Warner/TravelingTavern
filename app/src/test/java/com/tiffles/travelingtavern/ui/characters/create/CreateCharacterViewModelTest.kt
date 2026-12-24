@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterDraftRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
@@ -70,6 +71,7 @@ class CreateCharacterViewModelTest {
         repository,
         tokenCounter,
         unsaved,
+        FakeLorebookRepository(),
         FakeCharacterDraftRepository(),
         GetDraftBlockerUseCase(FakeApiConnectionRepository(), FakeMemoryBooksRepository(), FakeSummariesRepository()),
         testTimeSource,

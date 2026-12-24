@@ -3,12 +3,15 @@ package com.tiffles.travelingtavern.ui.components
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -64,6 +67,18 @@ fun SheetErrorLine(text: String) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
     )
+}
+
+/** A sheet's second button, under the filled one: outlined, full width. */
+@Composable
+fun SheetOutlinedButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) { Text(label) }
 }
 
 @Preview(name = "Light", showBackground = true)

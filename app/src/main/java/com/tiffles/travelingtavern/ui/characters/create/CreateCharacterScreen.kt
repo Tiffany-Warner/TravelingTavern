@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.ui.characters.create.components.CHARACTER_PICTURE_RATIO
+import com.tiffles.travelingtavern.ui.characters.create.components.CardLorebookSheet
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterForm
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfo
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfoSheet
@@ -104,6 +105,14 @@ fun CreateCharacterScreen(
         onOpenList = viewModel::openList,
         draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
     )
+    uiState.cardLorebook?.let { offer ->
+        CardLorebookSheet(
+            offer = offer,
+            characterName = uiState.form.name,
+            onAdd = viewModel::addCardLorebook,
+            onNotNow = viewModel::skipCardLorebook
+        )
+    }
     uiState.kept?.let { kept ->
         KeptCharacterDialog(
             name = kept.card.name,

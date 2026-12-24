@@ -37,10 +37,14 @@ import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
 import com.tiffles.travelingtavern.data.settings.PromptBackupStore
 import com.tiffles.travelingtavern.data.settings.PromptBackups
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
+import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.ContentCardFileReader
+import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
+import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
@@ -111,6 +115,12 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindCharacterDraftRepository(impl: CharacterDraftRepositoryImpl): CharacterDraftRepository
+
+    @Binds
+    abstract fun bindCharacterImportRepository(impl: CharacterImportRepositoryImpl): CharacterImportRepository
+
+    @Binds
+    abstract fun bindCardFileReader(impl: ContentCardFileReader): CardFileReader
 
     @Binds
     abstract fun bindTokenCounter(impl: TokenCounterImpl): TokenCounter

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.characters.list
 
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,10 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,12 +57,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.ui.characters.list.components.AddCharacterSheet
 import com.tiffles.travelingtavern.ui.characters.list.components.CharacterOptionsSheet
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.rememberCardFilePicker
 import com.tiffles.travelingtavern.ui.navigation.OnTabReselected
 import com.tiffles.travelingtavern.ui.navigation.TopLevelTab
 import com.tiffles.travelingtavern.ui.theme.OnImageScrim
@@ -69,6 +74,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 fun CharactersScreen(
     onOpenChat: (characterId: String) -> Unit,
     onCreateCharacter: () -> Unit,
+    onImported: (characterId: String) -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
@@ -79,10 +85,14 @@ fun CharactersScreen(
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val options by viewModel.optionsState.collectAsStateWithLifecycle()
+    val add by viewModel.addState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
+    val filePicker = rememberCardFilePicker(onPicked = viewModel::importCard)
     val snackbarHostState = remember { SnackbarHostState() }
 
     CharactersEventSnackbars(viewModel = viewModel, snackbarHostState = snackbarHostState)
+
+    ImportedCharacterOpener(viewModel, onImported)
 
     OnTabReselected(TopLevelTab.CHARACTERS) { gridState.animateScrollToItem(0) }
 
@@ -106,8 +116,36 @@ fun CharactersScreen(
         onDeleteCharacter = viewModel::onDelete,
         onConfirmDelete = viewModel::onConfirmDelete,
         onDismissDelete = viewModel::onDismissDelete,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        onAdd = viewModel::onAdd
     )
+    if (add.step != null) {
+        AddCharacterSheet(
+            state = add,
+            events = AddCharacterEvents(
+                onMakeNew = {
+                    viewModel.onDismissAdd()
+                    onCreateCharacter()
+                },
+                onChooseFile = filePicker,
+                onCancelImport = viewModel::cancelImport,
+                onDismiss = viewModel::onDismissAdd
+            )
+        )
+    }
+}
+
+/** Opens a character that was just imported, unless the user has left the screen meanwhile. */
+@Composable
+private fun ImportedCharacterOpener(viewModel: CharactersViewModel, onImported: (characterId: String) -> Unit) {
+    val activity = LocalActivity.current
+    val open by rememberUpdatedState(onImported)
+    DisposableEffect(viewModel) {
+        viewModel.onScreenShown()
+        // A rotation isn't leaving: keep a character to open for the new screen.
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onScreenLeft() }
+    }
+    LaunchedEffect(viewModel) { viewModel.imported.collect { open(it) } }
 }
 
 /** Shows the ViewModel's one-shot events as snackbars. */
@@ -151,7 +189,8 @@ fun CharactersContent(
     onDeleteCharacter: () -> Unit = {},
     onConfirmDelete: () -> Unit = {},
     onDismissDelete: () -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onAdd: () -> Unit = {}
 ) {
     // Saveable so the open search survives tab switches and rotation, like the query does.
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
@@ -172,7 +211,7 @@ fun CharactersContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onCreateCharacter) {
+            FloatingActionButton(onClick = onAdd) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.characters_add))
             }
         }

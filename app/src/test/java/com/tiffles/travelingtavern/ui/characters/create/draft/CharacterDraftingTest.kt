@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterDraftRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
@@ -65,7 +66,7 @@ class CharacterDraftingTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(card: CharacterCard = CharacterCard()) = CreateCharacterViewModel(
-        repository, FakeTokenCounter(), unsaved, drafts,
+        repository, FakeTokenCounter(), unsaved, FakeLorebookRepository(), drafts,
         GetDraftBlockerUseCase(connections, memoryBooks, summaries), testTimeSource, SavedStateHandle()
     ).also {
         runCurrent()

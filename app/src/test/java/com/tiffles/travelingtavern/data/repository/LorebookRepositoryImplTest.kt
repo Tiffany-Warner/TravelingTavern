@@ -25,6 +25,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import org.junit.After
@@ -78,6 +79,19 @@ class LorebookRepositoryImplTest {
         val entries = repository.entries("Eldoria").getOrThrow()
 
         assertEquals(listOf(entry(uid = 2, title = "t", keywords = listOf("a"), content = "c", enabled = false)), entries)
+    }
+
+    @Test
+    fun `adding a card's lorebook says whether it is a retry and has 30 seconds`() = runTest {
+        coEvery { client.addCardLorebook(any(), "Wren.png", true) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true,"name":"Wren's Lorebook"}""")
+        }
+        coEvery { client.addCardLorebook(any(), "Wren.png", false) } returns true
+
+        assertTrue(repository.addCardLorebook("Wren.png", again = true).isSuccess)
+        val before = currentTime
+        assertTrue(repository.addCardLorebook("Wren.png", again = false).isFailure)
+        assertEquals(30_000L, currentTime - before)
     }
 
     @Test

@@ -73,6 +73,9 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun create(name: String): Result<String> = request { client.createLorebook(it, name) }
         .toCreateResult { it.name ?: name }
 
+    override suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit> =
+        ask(CARD_LOREBOOK_TIMEOUT) { client.addCardLorebook(it, characterId, again) }.toResult { }
+
     override suspend fun delete(name: String): Result<Unit> = ask { client.deleteLorebook(it, name) }
         .toResult { }
 
@@ -188,5 +191,8 @@ class LorebookRepositoryImpl @Inject constructor(
          */
         val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
+
+        /** About eight server round trips: the card, the names, the save, its check, the link and its check. */
+        val CARD_LOREBOOK_TIMEOUT = 30.seconds
     }
 }

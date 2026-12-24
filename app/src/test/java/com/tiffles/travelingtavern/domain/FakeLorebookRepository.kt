@@ -74,6 +74,14 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun create(name: String): Result<String> = act { created += name; name }
 
+    /** (characterId, again) per card lorebook added. */
+    val addedCardLorebooks = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit> {
+        addedCardLorebooks += characterId to again
+        return act { }
+    }
+
     override suspend fun delete(name: String): Result<Unit> = act { deleted += name }
 
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =

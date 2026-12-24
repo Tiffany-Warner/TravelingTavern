@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseCheck
@@ -209,6 +210,22 @@ class BridgeClientTest {
 
         coVerify(exactly = 0) { gate.check(any()) }
         assertTrue(scriptsRun().size == 2)
+    }
+
+    @Test
+    fun `an import is checked, its pieces and its cancel aren't`() = runTest {
+        coEvery { gate.check(any()) } returns LeaseCheck.Refused
+        assertFalse(client.startImport("ci1", "png"))
+        assertFalse(client.sendImport("ci1", 4))
+        assertTrue(scriptsRun().isEmpty())
+
+        every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("true") }
+        assertTrue(client.importPiece("ci1", 0, "AQID"))
+        client.cancelImport("ci1")
+        assertTrue(scriptsRun().size == 2)
+
+        every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("null") }
+        assertFalse(client.importPiece("ci1", 1, "BA=="))
     }
 
     @Test

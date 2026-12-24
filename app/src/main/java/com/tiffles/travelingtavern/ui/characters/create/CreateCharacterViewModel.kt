@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
 import com.tiffles.travelingtavern.domain.usecase.characters.GetDraftBlockerUseCase
@@ -80,6 +81,9 @@ enum class CreateCharacterError {
     GreetingsNotSaved
 }
 
+/** The lorebook inside a card that was just imported, with [entries] entries: add it, or not now. */
+data class CardLorebookOffer(val entries: Int, val isAdding: Boolean = false, val hasFailed: Boolean = false)
+
 /** Edit mode's card read. Create mode is always [Loaded]. */
 enum class CardLoad { Loading, Failed, Loaded }
 
@@ -102,6 +106,7 @@ enum class CardLoad { Loading, Failed, Loaded }
  * [openList] is the list shown in place of the form. [kept] is an unsaved character found on the phone:
  * the user chooses first whether to go on with it. [isNewlyCreated]: this screen created the character
  * it now edits, because its other greetings weren't saved with it. [draft] is Draft with AI over the form.
+ * [cardLorebook] asks about the lorebook an imported card brought.
  */
 data class CreateCharacterUiState(
     val form: CharacterCard = CharacterCard(),
@@ -122,7 +127,8 @@ data class CreateCharacterUiState(
     val openList: CharacterTextList? = null,
     val kept: NewCharacter? = null,
     val isNewlyCreated: Boolean = false,
-    val draft: DraftUiState = DraftUiState()
+    val draft: DraftUiState = DraftUiState(),
+    val cardLorebook: CardLorebookOffer? = null
 ) {
     val isEditing: Boolean get() = editingId != null
 
@@ -215,10 +221,11 @@ class CreateCharacterViewModel @Inject constructor(
     private val repository: CharacterRepository,
     private val tokenCounter: TokenCounter,
     private val unsavedCharacter: UnsavedCharacterRepository,
+    private val lorebooks: LorebookRepository,
     draftRepository: CharacterDraftRepository,
     draftBlocker: GetDraftBlockerUseCase,
     clock: TimeSource.WithComparableMarks,
-    savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -234,6 +241,9 @@ class CreateCharacterViewModel @Inject constructor(
     val events: Flow<CreateCharacterEvent> = _events.receiveAsFlow()
 
     private var loadJob: Job? = null
+
+    /** The character was just imported and the lorebook in its card, if any, isn't answered for yet. */
+    private val isImported: Boolean get() = savedStateHandle[Routes.FullScreen.EditCharacter.ARG_IMPORTED] ?: false
 
     /** Draft with AI: the screen calls it directly, except for Back, which comes through [back]. */
     val drafter = CharacterDrafter(draftRepository, clock, viewModelScope, FormAsDraftHost())
@@ -273,7 +283,7 @@ class CreateCharacterViewModel @Inject constructor(
     /** Edit mode: reads the card again after a failed load. */
     fun retryLoad() {
         val id = _uiState.value.editingId ?: return
-        if (_uiState.value.load == CardLoad.Failed) loadCard(id)
+        if (_uiState.value.load == CardLoad.Failed) loadCard(id, isRetry = true)
     }
 
     /** Ignored while saving: the fields are read-only then. */
@@ -419,16 +429,45 @@ class CreateCharacterViewModel @Inject constructor(
     }
 
     /** The fields appear only once the card arrived, so nothing typed can be overwritten. */
-    private fun loadCard(id: String) {
+    private fun loadCard(id: String, isRetry: Boolean = false) {
         loadJob?.cancel()
         _uiState.update { it.copy(load = CardLoad.Loading) }
         loadJob = viewModelScope.launch {
+            // SillyTavern's list may not have an imported character yet.
+            if (isRetry && isImported) repository.refresh()
             repository.loadCharacterCard(id)
                 .onSuccess { card ->
-                    _uiState.update { it.copy(load = CardLoad.Loaded, form = card, original = card) }
+                    val offer = CardLorebookOffer(card.lorebookEntries).takeIf { isImported && it.entries > 0 }
+                    _uiState.update { it.copy(load = CardLoad.Loaded, form = card, original = card, cardLorebook = offer) }
                 }
                 .onFailure { _uiState.update { it.copy(load = CardLoad.Failed) } }
         }
+    }
+
+    /** Adds the lorebook the imported card brought and links it. The form stays as it is. */
+    fun addCardLorebook() {
+        val state = _uiState.value
+        val id = state.editingId ?: return
+        val offer = state.cardLorebook?.takeUnless { it.isAdding } ?: return
+        _uiState.update { it.copy(cardLorebook = offer.copy(isAdding = true, hasFailed = false)) }
+        // An earlier try may have saved the lorebook without linking it, also one before Android closed the app.
+        val again = savedStateHandle[LOREBOOK_TRIED] ?: false
+        savedStateHandle[LOREBOOK_TRIED] = true
+        viewModelScope.launch {
+            lorebooks.addCardLorebook(id, again)
+                .onSuccess { closeCardLorebook() }
+                .onFailure { _uiState.update { it.copy(cardLorebook = offer.copy(isAdding = false, hasFailed = true)) } }
+        }
+    }
+
+    /** Not now: isn't asked again. */
+    fun skipCardLorebook() {
+        if (_uiState.value.cardLorebook?.isAdding != true) closeCardLorebook()
+    }
+
+    private fun closeCardLorebook() {
+        savedStateHandle[Routes.FullScreen.EditCharacter.ARG_IMPORTED] = false
+        _uiState.update { it.copy(cardLorebook = null) }
     }
 
     /** A character left unsaved is offered first; without one, what is typed from here on is kept. */
@@ -507,6 +546,7 @@ class CreateCharacterViewModel @Inject constructor(
     private companion object {
         val TOKEN_DEBOUNCE = 500.milliseconds
         const val TOKEN_RETRIES = 3
+        const val LOREBOOK_TRIED = "cardLorebookTried"
         val TOKEN_RETRY_DELAY = 5.seconds
         val KEEP_DELAY = 1.seconds
     }

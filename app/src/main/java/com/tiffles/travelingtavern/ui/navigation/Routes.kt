@@ -135,13 +135,16 @@ object Routes {
         /**
          * Edit a character, from Chat's ⋮ and a Characters card's long-press: the same
          * screen as [CREATE_CHARACTER], in edit mode. Only the ID travels; the screen reads the card.
-         * Avatar file names contain spaces, so it is URL-encoded.
+         * Avatar file names contain spaces, so it is URL-encoded. [ARG_IMPORTED]: the character was
+         * just imported, so the screen asks about the lorebook its card brought.
          */
         object EditCharacter {
             const val ARG_CHARACTER_ID = "characterId"
-            const val ROUTE = "character/edit/{$ARG_CHARACTER_ID}"
+            const val ARG_IMPORTED = "imported"
+            const val ROUTE = "character/edit/{$ARG_CHARACTER_ID}?$ARG_IMPORTED={$ARG_IMPORTED}"
 
-            fun create(characterId: String): String = "character/edit/${Uri.encode(characterId)}"
+            fun create(characterId: String, imported: Boolean = false): String =
+                "character/edit/${Uri.encode(characterId)}?$ARG_IMPORTED=$imported"
         }
 
         /**

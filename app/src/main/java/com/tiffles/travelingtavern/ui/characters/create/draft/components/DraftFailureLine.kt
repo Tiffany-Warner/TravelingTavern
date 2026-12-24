@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
-import com.tiffles.travelingtavern.ui.characters.create.components.ErrorLine
+import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.characters.create.draft.isAboutConnection
 import com.tiffles.travelingtavern.ui.characters.create.draft.textRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme

@@ -40,7 +40,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPart
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftedText
-import com.tiffles.travelingtavern.ui.characters.create.components.ErrorLine
+import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.characters.create.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.characters.create.components.TokenCountText
 import com.tiffles.travelingtavern.ui.characters.create.draft.DraftEvents

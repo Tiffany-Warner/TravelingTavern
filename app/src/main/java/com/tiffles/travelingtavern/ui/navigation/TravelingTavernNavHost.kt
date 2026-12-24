@@ -282,6 +282,9 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             CharactersScreen(
                 onOpenChat = { characterId -> openChat(characterId, null) },
                 onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
+                onImported = { characterId ->
+                    navController.navigate(Routes.FullScreen.EditCharacter.create(characterId, imported = true))
+                },
                 onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
                 onOpenServerSettings = onOpenServerSettings,
                 onOpenFullSillyTavern = openFullSillyTavern
@@ -515,7 +518,13 @@ private fun NavGraphBuilder.fullScreenDestinations(
     }
     coveringComposable(
         route = Routes.FullScreen.EditCharacter.ROUTE,
-        arguments = listOf(navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType })
+        arguments = listOf(
+            navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.EditCharacter.ARG_IMPORTED) {
+                type = NavType.BoolType
+                defaultValue = false
+            }
+        )
     ) { entry ->
         // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
         CreateCharacterScreen(

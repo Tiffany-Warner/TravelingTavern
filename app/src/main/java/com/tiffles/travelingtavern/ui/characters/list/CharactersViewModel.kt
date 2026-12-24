@@ -3,14 +3,17 @@ package com.tiffles.travelingtavern.ui.characters.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardImportResult
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.usecase.characters.GetCharacterLibraryUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +60,8 @@ sealed interface CharactersEvent {
 @HiltViewModel
 class CharactersViewModel @Inject constructor(
     getLibrary: GetCharacterLibraryUseCase,
-    private val repository: CharacterRepository
+    private val repository: CharacterRepository,
+    private val importer: CharacterImportRepository
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -148,6 +152,66 @@ class CharactersViewModel @Inject constructor(
             }
             dialogs.update { it.copy(confirmDeleteFor = null, isDeleting = false) }
         }
+    }
+
+    private val addStep = MutableStateFlow<AddCharacterStep?>(null)
+    private var importJob: Job? = null
+
+    /** The + and its sheet. */
+    val addState: StateFlow<AddCharacterState> =
+        combine(addStep, repository.generatingChat) { step, generating ->
+            AddCharacterState(step, canImport = generating == null)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), AddCharacterState())
+
+    private val _imported = Channel<String>(Channel.BUFFERED)
+
+    /**
+     * One-shot: a card was imported; open the character by its ID. Only while the screen is showing: an
+     * import that ends after the user left doesn't open it on return.
+     */
+    val imported: Flow<String> = _imported.receiveAsFlow()
+
+    /** Main thread only. The screen is showing; a rotation doesn't count as leaving. */
+    private var showing = false
+
+    fun onScreenShown() {
+        showing = true
+    }
+
+    /** The user left the screen: drops an imported character that the screen didn't open yet. */
+    fun onScreenLeft() {
+        showing = false
+        while (_imported.tryReceive().isSuccess) Unit
+    }
+
+    fun onAdd() {
+        if (importJob?.isActive != true) addStep.value = AddCharacterStep.Choosing
+    }
+
+    /** Closes the sheet. An import goes on until [cancelImport]. */
+    fun onDismissAdd() {
+        if (importJob?.isActive != true) addStep.value = null
+    }
+
+    /** The user picked the file behind [uri]. The one import at a time. */
+    fun importCard(uri: String) {
+        if (importJob?.isActive == true) return
+        addStep.value = AddCharacterStep.Importing
+        importJob = viewModelScope.launch {
+            when (val result = importer.importCard(uri)) {
+                is CardImportResult.Imported -> {
+                    addStep.value = null
+                    if (showing) _imported.send(result.characterId)
+                }
+                is CardImportResult.Failed -> addStep.value = AddCharacterStep.ImportFailed(result.failure)
+            }
+        }
+    }
+
+    fun cancelImport() {
+        importJob?.cancel()
+        importJob = null
+        addStep.value = null
     }
 
     private companion object {

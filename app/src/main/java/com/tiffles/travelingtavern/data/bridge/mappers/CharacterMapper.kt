@@ -38,7 +38,8 @@ internal fun BridgeMessage.CharacterCard.toDomain() = CharacterCard(
     madeBy = madeBy,
     version = version,
     exampleChats = ExampleChats.split(exampleChats),
-    otherGreetings = otherGreetings?.filter { it.isNotBlank() }
+    otherGreetings = otherGreetings?.filter { it.isNotBlank() },
+    lorebookEntries = lorebookEntries
 )
 
 /** Field values by the page's name for each field (`characterFieldArgs` in `st-selectors.js`). */

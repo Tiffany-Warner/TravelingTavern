@@ -14,8 +14,7 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailures
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftLength
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPrompt
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftResult
-import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
-import com.tiffles.travelingtavern.domain.model.session.ParkReason
+import com.tiffles.travelingtavern.domain.model.session.isTakenOver
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.channelFlow
@@ -118,9 +117,6 @@ class CharacterDraftRepositoryImpl @Inject constructor(
         else -> DraftFailures.of(DraftErrorFacts(status = status, serverStatus = serverStatus, words = words))
     }
 
-    /** Another page holds the lease now. While this one waits for its turn or can't read the lease, the draft goes on. */
-    private fun LeaseStatus.isTakenOver(): Boolean = this is LeaseStatus.Parked && reason in takenOver
-
     private sealed interface DraftEnd {
         /** [message] is null when nothing was sent. */
         data class Answered(val message: BridgeMessage.CharacterDraft?) : DraftEnd
@@ -138,6 +134,5 @@ class CharacterDraftRepositoryImpl @Inject constructor(
         /** How long a page that is still loading may take, on a slow connection. */
         val PAGE_LIMIT = 60.seconds
         val INTERRUPT_LIMIT = 1.seconds
-        private val takenOver = setOf(ParkReason.Held, ParkReason.Lost, ParkReason.LostRace)
     }
 }
