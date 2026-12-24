@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -146,7 +147,10 @@ class CharacterImportRepositoryImpl @Inject constructor(
         client.cancelImport(attempt.requestId)
         if (!attempt.sent) return failed(CardImportFailure.NothingAdded)
         val added = newCharacters(attempt)
-        if (added == null || added.isNotEmpty()) finish(added.orEmpty())
+        when {
+            added == null -> scope.launch { settleLater(attempt) }
+            added.isNotEmpty() -> finish(added)
+        }
         return when {
             added == null || added.size > 1 -> failed(CardImportFailure.MaybeAdded)
             added.isEmpty() -> failed(CardImportFailure.NothingAdded)
@@ -157,10 +161,33 @@ class CharacterImportRepositoryImpl @Inject constructor(
     /** The characters that weren't there before [attempt], or null when that can't be told. */
     private suspend fun newCharacters(attempt: Attempt): List<String>? {
         val before = attempt.before ?: return null
-        // SillyTavern may still be writing a card whose request was just stopped.
-        delay(LANDING_TIME)
-        withTimeoutOrNull(PAGE_LIMIT) { bridge.isReady.first { it } } ?: return null
-        return readCharacterIds()?.minus(before.toSet())
+        var added: List<String>? = null
+        // SillyTavern may still be working on a card whose request was just stopped, so an empty first look isn't the last.
+        for (wait in LANDING_LOOKS) {
+            delay(wait)
+            withTimeoutOrNull(PAGE_LIMIT) { bridge.isReady.first { it } } ?: return null
+            added = readCharacterIds()?.minus(before.toSet())
+            if (added == null || added.isNotEmpty()) break
+        }
+        return added
+    }
+
+    /**
+     * The user was told to check Characters. Once this page works again (the server is back, or Use here
+     * after another device), a character that did land is made safe to open.
+     */
+    private suspend fun settleLater(attempt: Attempt) {
+        if (attempt.before == null) return finish(emptyList())
+        repeat(SETTLE_TRIES) {
+            combine(bridge.isReady, lease.status) { ready, status -> ready && !status.isTakenOver() }.first { it }
+            val added = newCharacters(attempt)
+            if (added != null) {
+                if (added.isNotEmpty()) finish(added)
+                return
+            }
+            delay(SETTLE_PAUSE)
+        }
+        Log.w(TAG, "A lost import couldn't be settled")
     }
 
     private suspend fun readCharacterIds(): List<String>? {
@@ -217,6 +244,10 @@ class CharacterImportRepositoryImpl @Inject constructor(
         val IMPORT_LIMIT = 5.minutes
         val READ_LIMIT = 15.seconds
         val PAGE_LIMIT = 60.seconds
-        val LANDING_TIME = 2.seconds
+
+        /** When to look for a character after its request was stopped: soon, and once more after a large picture's time. */
+        val LANDING_LOOKS = listOf(2.seconds, 10.seconds)
+        const val SETTLE_TRIES = 10
+        val SETTLE_PAUSE = 30.seconds
     }
 }

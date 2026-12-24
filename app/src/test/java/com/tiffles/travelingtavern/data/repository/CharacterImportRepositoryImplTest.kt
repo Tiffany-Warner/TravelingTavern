@@ -171,7 +171,7 @@ class CharacterImportRepositoryImplTest {
         characters = after
         advanceTimeBy(CharacterImportRepositoryImpl.IMPORT_LIMIT - 2.seconds)
         assertFalse(import.isCompleted)
-        advanceTimeBy(10.seconds)
+        advanceTimeBy(20.seconds)
         assertTrue(import.isCompleted)
         return import.await()
     }
@@ -208,6 +208,40 @@ class CharacterImportRepositoryImplTest {
         assertFalse(import.isCompleted)
         ready()
         assertEquals(CardImportResult.Imported("Wren.png"), import.await())
+        sends(1)
+    }
+
+    @Test
+    fun `a character that lands late is still found`() = scope.runTest {
+        answer = """"ok":false,"error":"noAnswer""""
+        val import = importing()
+        advanceTimeBy(5.seconds)
+        assertFalse(import.isCompleted)
+        characters = listOf("Ash.png", "Wren.png")
+        advanceTimeBy(10.seconds)
+        assertEquals(CardImportResult.Imported("Wren.png"), import.await())
+        sends(1)
+    }
+
+    @Test
+    fun `a takeover after the send says check Characters, and the character is readied once this phone is back`() = scope.runTest {
+        answer = null
+        val import = importing()
+        val refused = characters
+        characters = null
+        lease.onPreCheckFailed(ParkReason.Held)
+        advanceTimeBy(3.seconds)
+        assertEquals(failed(CardImportFailure.MaybeAdded), import.await())
+        advanceTimeBy(300.seconds)
+        assertEquals(emptyList<List<String>>(), finished)
+
+        characters = refused.orEmpty() + "Wren.png"
+        bridge.onRawMessage(
+            """{"v":1,"type":"leaseState","state":"holder","reason":null,"pageId":"t1.l1","epoch":1,""" +
+                """"busy":false,"connected":true,"origin":"http://192.0.2.1:8000"}"""
+        )
+        advanceTimeBy(60.seconds)
+        assertEquals(listOf(listOf("Wren.png")), finished)
         sends(1)
     }
 
@@ -250,6 +284,7 @@ class CharacterImportRepositoryImplTest {
         answer = null
         val first = importing()
         first.cancelAndJoin()
+        characters = listOf("Ash.png", "Finn.png")
         answer = """"ok":true,"avatar":"Wren.png""""
         val second = importing()
         assertFalse(second.isCompleted)

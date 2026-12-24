@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.CharacterName
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
@@ -35,11 +36,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -433,8 +436,7 @@ class CreateCharacterViewModel @Inject constructor(
         loadJob?.cancel()
         _uiState.update { it.copy(load = CardLoad.Loading) }
         loadJob = viewModelScope.launch {
-            // SillyTavern's list may not have an imported character yet.
-            if (isRetry && isImported) repository.refresh()
+            if (isImported) awaitImported(id, isRetry)
             repository.loadCharacterCard(id)
                 .onSuccess { card ->
                     val offer = CardLorebookOffer(card.lorebookEntries).takeIf { isImported && it.entries > 0 }
@@ -442,6 +444,16 @@ class CreateCharacterViewModel @Inject constructor(
                 }
                 .onFailure { _uiState.update { it.copy(load = CardLoad.Failed) } }
         }
+    }
+
+    /**
+     * SillyTavern reads its whole library again after an import, which can take a while on a slow
+     * connection; until then it doesn't know [id]. A retry asks for that list once more.
+     */
+    private suspend fun awaitImported(id: String, isRetry: Boolean) {
+        val isListed: (List<CharacterSummary>?) -> Boolean = { all -> all.orEmpty().any { it.id == id } }
+        if (isRetry && !isListed(repository.characters.first())) repository.refresh()
+        withTimeoutOrNull(LIBRARY_LIMIT) { repository.characters.first(isListed) }
     }
 
     /** Adds the lorebook the imported card brought and links it. The form stays as it is. */
@@ -460,9 +472,11 @@ class CreateCharacterViewModel @Inject constructor(
         }
     }
 
-    /** Not now: isn't asked again. */
+    /** Not now: isn't asked again. A try that got no answer in time may still be under way. */
     fun skipCardLorebook() {
-        if (_uiState.value.cardLorebook?.isAdding != true) closeCardLorebook()
+        val offer = _uiState.value.cardLorebook?.takeUnless { it.isAdding } ?: return
+        if (offer.hasFailed) viewModelScope.launch { lorebooks.stopAddingCardLorebook() }
+        closeCardLorebook()
     }
 
     private fun closeCardLorebook() {
@@ -546,6 +560,7 @@ class CreateCharacterViewModel @Inject constructor(
     private companion object {
         val TOKEN_DEBOUNCE = 500.milliseconds
         const val TOKEN_RETRIES = 3
+        val LIBRARY_LIMIT = 60.seconds
         const val LOREBOOK_TRIED = "cardLorebookTried"
         val TOKEN_RETRY_DELAY = 5.seconds
         val KEEP_DELAY = 1.seconds

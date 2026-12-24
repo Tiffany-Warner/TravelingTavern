@@ -107,13 +107,12 @@
          * SillyTavern's character list again. Never throws: the characters exist either way.
          */
         async function finish(ctx, avatars) {
-            try {
-                avatars.forEach(function (avatar) { silencePopups(ctx, avatar); });
-                // Only a character that is surely the imported one: another may have been allowed on the desktop.
-                if (avatars.length === 1) disallowScripts(ctx, avatars[0]);
-            } catch (e) {
-                kit.postError('Import: the questions about the card could not be turned off');
-            }
+            const attempt = function (action, what) {
+                try { action(); } catch (e) { kit.postError('Import: ' + what + ' failed'); }
+            };
+            attempt(function () { avatars.forEach(function (avatar) { silencePopups(ctx, avatar); }); }, 'turning off the questions');
+            // Only a character that is surely the imported one: another may have been allowed on the desktop.
+            if (avatars.length === 1) attempt(function () { disallowScripts(ctx, avatars[0]); }, 'keeping scripts off');
             await Promise.race([
                 kit.refreshCharacters().catch(function () { /* the app reads the list again later */ }),
                 new Promise(function (resolve) { setTimeout(resolve, LIST_LIMIT_MS); }),

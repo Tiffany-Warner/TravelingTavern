@@ -76,6 +76,10 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit> =
         ask(CARD_LOREBOOK_TIMEOUT) { client.addCardLorebook(it, characterId, again) }.toResult { }
 
+    override suspend fun stopAddingCardLorebook() {
+        client.stopCardLorebook()
+    }
+
     override suspend fun delete(name: String): Result<Unit> = ask { client.deleteLorebook(it, name) }
         .toResult { }
 

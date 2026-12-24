@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.FakeUnsavedCharacterRepository
+import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.usecase.characters.GetDraftBlockerUseCase
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -30,13 +32,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 /** The question about a card's own lorebook, right after an import. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CardLorebookOfferTest {
 
-    private val repository = FakeCharacterRepository().apply { card = CharacterCard(name = "Wren", lorebookEntries = 3) }
-    private val lorebooks: LorebookRepository = mockk()
+    private val repository = FakeCharacterRepository().apply {
+        card = CharacterCard(name = "Wren", lorebookEntries = 3)
+        characters.value = listOf(character("Wren"))
+    }
+    private val lorebooks: LorebookRepository = mockk(relaxUnitFun = true)
 
     @Before
     fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
@@ -114,14 +120,43 @@ class CardLorebookOfferTest {
     }
 
     @Test
+    fun `the card is read once SillyTavern lists the new character`() = runTest {
+        repository.characters.value = listOf(character("Ash"))
+        val viewModel = viewModel(handle())
+        advanceTimeBy(40.seconds)
+        assertEquals(CardLoad.Loading, viewModel.uiState.value.load)
+        assertEquals(emptyList<String>(), repository.loadedCards)
+        repository.characters.value = listOf(character("Ash"), character("Wren"))
+        runCurrent()
+        assertEquals(CardLoad.Loaded, viewModel.uiState.value.load)
+        assertEquals(0, repository.refreshCalls)
+    }
+
+    @Test
+    fun `Not now after a failure stops what may still be going on`() = runTest {
+        coEvery { lorebooks.addCardLorebook(any(), any()) } returns Result.failure(Exception("failed"))
+        val viewModel = viewModel(handle())
+        viewModel.addCardLorebook()
+        runCurrent()
+        viewModel.skipCardLorebook()
+        runCurrent()
+        coVerify(exactly = 1) { lorebooks.stopAddingCardLorebook() }
+        assertNull(viewModel.offer)
+    }
+
+    @Test
     fun `Retry after a failed load reads the characters again first`() = runTest {
+        repository.characters.value = null
         repository.card = null
         val viewModel = viewModel(handle())
+        advanceTimeBy(61.seconds)
         assertEquals(CardLoad.Failed, viewModel.uiState.value.load)
         repository.card = CharacterCard(name = "Wren", lorebookEntries = 1)
         viewModel.retryLoad()
         runCurrent()
         assertEquals(1, repository.refreshCalls)
+        repository.characters.value = listOf(character("Wren"))
+        runCurrent()
         assertEquals(CardLorebookOffer(entries = 1), viewModel.offer)
     }
 }

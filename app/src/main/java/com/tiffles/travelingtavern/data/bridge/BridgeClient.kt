@@ -32,7 +32,7 @@ import kotlin.coroutines.resume
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece] and
- * [cancelImport], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * [cancelImport], [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
@@ -332,6 +332,9 @@ class BridgeClient @Inject constructor(
      */
     suspend fun addCardLorebook(requestId: String, characterId: String, again: Boolean) =
         run(BridgeScript.call("addCardLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(again)))
+
+    /** The user no longer wants a card's lorebook: an [addCardLorebook] that still goes on writes nothing more. Not gated. */
+    suspend fun stopCardLorebook() = runUnchecked(BridgeScript.call("stopCardLorebook"))
 
     /** Saves [entry] (uid null = new) into lorebook [name]. */
     suspend fun saveLorebookEntry(requestId: String, name: String, entry: LorebookEntryInput) =

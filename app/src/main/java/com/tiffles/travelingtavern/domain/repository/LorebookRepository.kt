@@ -67,6 +67,9 @@ interface LorebookRepository {
      */
     suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit>
 
+    /** After [addCardLorebook] got no answer in time: what is still to be saved then isn't. */
+    suspend fun stopAddingCardLorebook()
+
     /** Deletes a lorebook the way SillyTavern's own Delete button does. */
     suspend fun delete(name: String): Result<Unit>
 

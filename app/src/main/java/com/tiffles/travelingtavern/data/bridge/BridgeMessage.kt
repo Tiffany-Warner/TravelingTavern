@@ -226,7 +226,8 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to `sendImport` ([avatar]: the new character's ID) and `finishImport`. [error] is
-     * `incomplete` or `busy` (nothing was sent), `noCharacter` or `noAnswer`.
+     * `incomplete` or `busy` (nothing was sent), `noCharacter` or `noAnswer`. [toString] never shows a name,
+     * nor does that of [CharacterIds].
      */
     @Serializable
     data class ImportResult(
@@ -234,11 +235,15 @@ sealed interface BridgeMessage {
         val ok: Boolean,
         val avatar: String? = null,
         val error: String? = null
-    ) : BridgeMessage
+    ) : BridgeMessage {
+        override fun toString() = "ImportResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
 
     /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
     @Serializable
-    data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage
+    data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage {
+        override fun toString() = "CharacterIds(requestId=$requestId, ok=$ok, ${ids.size} ids)"
+    }
 
     @Serializable
     data class TokenCount(val requestId: String, val count: Int) : BridgeMessage

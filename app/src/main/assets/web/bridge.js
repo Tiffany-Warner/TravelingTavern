@@ -650,7 +650,8 @@
     /**
      * The name to save [card]'s own lorebook under: its name, or "<Name>'s Lorebook", with " (2)",
      * " (3)" … until no lorebook on the server has it. With [again], a lorebook on the way that already
-     * is [converted] (an earlier try saved it) is the one: `{ name, saved: true }`.
+     * is [converted] and no other character's Primary (an earlier try saved it) is the one:
+     * `{ name, saved: true }`.
      */
     async function cardLorebookName(ctx, wi, card, converted, again) {
         const utils = await import(new URL(W.utilsPath, location.href).href);
@@ -658,18 +659,24 @@
         const wanted = (typeof own === 'string' && own.trim()) || card[S.character.name] + "'s Lorebook";
         const base = Array.from(String(await utils[W.sanitizeName](wanted))).slice(0, LOREBOOK_NAME_MAX).join('').trim() || 'Lorebook';
         const existing = await serverLorebookNames(ctx);
+        const links = lorebookLinks(ctx, wi);
+        const isOthers = function (name) {
+            return ((links[name] || {}).primaryCharacterIds || []).some(function (id) { return id !== card[S.character.id]; });
+        };
         for (let number = 1; ; number++) {
             const name = number === 1 ? base : base + ' (' + number + ')';
             const taken = existing.find(function (n) { return utils[W.sameName](n, name); });
             if (taken === undefined) return { name: name, saved: false };
-            if (again && await isSavedAs(wi, taken, converted)) return { name: taken, saved: true };
+            if (again && !isOthers(taken) && await isSavedAs(wi, taken, converted)) return { name: taken, saved: true };
         }
     }
 
-    /** Whether lorebook [name] on the server is exactly [data]. */
+    /** Whether lorebook [name] on the server is exactly [data]. Throws when it can't be read: that isn't a no. */
     async function isSavedAs(wi, name, data) {
         evict(wi, [name]);
-        return JSON.stringify(await wi[W.module.load](name)) === JSON.stringify(data);
+        const saved = await wi[W.module.load](name);
+        if (!saved) throw new Error('Lorebook not read');
+        return JSON.stringify(saved) === JSON.stringify(data);
     }
 
     /** How many entries lorebook [name] has on the server; SillyTavern's save doesn't say when it failed. */
@@ -681,20 +688,30 @@
     /** The last run of addCardLorebook: a retry waits for it, so the two can't each save a copy. */
     let cardLorebookRun = Promise.resolve();
 
+    /** Goes up when a run is replaced or no longer wanted: an older one then writes nothing more. */
+    let cardLorebookNumber = 0;
+
     /**
      * Saves the lorebook inside character [id]'s card as a lorebook of its own, never over another one,
      * and makes it the card's Primary: a merge that writes only that link. [again]: an earlier try for
      * this card failed or got no answer, so a copy it saved is used. Throws unless the lorebook was read
-     * back whole and the card has the link. Resolves the lorebook's name.
+     * back whole and the card has the link, or when [isWanted] says no before a write. Resolves the
+     * lorebook's name.
      */
-    async function addCardLorebook(id, again) {
+    async function addCardLorebook(id, again, isWanted) {
+        const goOn = function () { if (!isWanted()) throw new Error('No longer wanted'); };
+        goOn();
         const ctx = context();
         const wi = await worldInfo();
         const card = await rereadCard(ctx, id);
         if (!card || cardLorebookEntries(card).length === 0) throw new Error('No lorebook in the card');
         const converted = convertCardLorebook(ctx, card);
+        const linked = again ? primaryLorebook(card) : null;
+        // The earlier try got there after all, only its answer didn't arrive in time.
+        if (linked && (await serverLorebookNames(ctx)).indexOf(linked) >= 0 && await isSavedAs(wi, linked, converted)) return linked;
         const target = await cardLorebookName(ctx, wi, card, converted, again);
         if (!target.saved) {
+            goOn();
             await wi[W.module.save](target.name, converted, true);
             if (await savedEntryCount(wi, target.name) !== entryCount(converted)) throw new Error('Lorebook not saved');
         }
@@ -702,6 +719,7 @@
         const body = {};
         body[S.character.id] = id;
         setCardValue(body, W.characterPrimary, target.name);
+        goOn();
         const response = await postJson(ctx, S.api.characterMerge, body);
         if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
         if (primaryLorebook(await rereadCard(ctx, id)) !== target.name) throw new Error('Not linked');
@@ -939,8 +957,10 @@
 
         /** addCardLorebook for character [characterId], one at a time; answers with the lorebook's name. */
         addCardLorebook: function (requestId, characterId, again) {
+            const number = ++cardLorebookNumber;
+            const isWanted = function () { return number === cardLorebookNumber; };
             cardLorebookRun = cardLorebookRun
-                .then(function () { return addCardLorebook(characterId, again === true); })
+                .then(function () { return addCardLorebook(characterId, again === true, isWanted); })
                 .then(function (name) { postResult(requestId, true, { name: name }); }, function () {
                     postResult(requestId, false, { error: 'failed' });
                     // Without the reason: a parse error can quote the card.
@@ -948,6 +968,9 @@
                 })
                 .then(function () { sendLorebooks(false); });
         },
+
+        /** The user no longer wants the card's lorebook: a run that still goes on writes nothing more. */
+        stopCardLorebook: function () { cardLorebookNumber++; },
 
         /**
          * Posts `chatLorebook` for character [characterId]'s chat [chatFile]: its lorebook (null for

@@ -31,12 +31,14 @@ class ImagePickers internal constructor(
     }
 }
 
+private const val TAG = "ImagePickers"
+
 /** A device without the system picker or file browser just does nothing, instead of crashing. */
 private fun launchPicker(start: () -> Unit) {
     try {
         start()
     } catch (e: ActivityNotFoundException) {
-        Log.w("FilePickers", "No app to pick a file with", e)
+        Log.w(TAG, "No app to pick a file with", e)
     }
 }
 

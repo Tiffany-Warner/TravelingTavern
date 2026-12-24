@@ -82,6 +82,8 @@ class FakeLorebookRepository : LorebookRepository {
         return act { }
     }
 
+    override suspend fun stopAddingCardLorebook() = Unit
+
     override suspend fun delete(name: String): Result<Unit> = act { deleted += name }
 
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
