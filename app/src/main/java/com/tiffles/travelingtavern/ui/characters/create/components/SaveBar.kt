@@ -74,11 +74,15 @@ fun FormBottomBar(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** A red line saying what went wrong, with [below] it more about that. */
 @Composable
-private fun ErrorLine(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+fun ErrorLine(text: String, modifier: Modifier = Modifier, below: @Composable ColumnScope.() -> Unit = {}) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.Outlined.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            below()
+        }
     }
 }
 

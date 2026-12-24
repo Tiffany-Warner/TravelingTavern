@@ -5,18 +5,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,14 +59,15 @@ fun CharacterForm(
     onOpenLorebooks: () -> Unit,
     onOpenList: (CharacterTextList) -> Unit,
     onInfo: (CharacterInfo) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDraft: () -> Unit = {}
 ) {
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        PictureAndName(uiState, onFormChange, onChangePicture)
+        PictureAndName(uiState, onFormChange, onChangePicture, onDraft)
         MainFields(uiState, onFormChange, onOpenList, onInfo)
         // Edit only: a new character has no lorebooks to show until it exists.
         if (uiState.isEditing) LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
@@ -70,7 +77,12 @@ fun CharacterForm(
 }
 
 @Composable
-private fun PictureAndName(uiState: CreateCharacterUiState, onFormChange: (CharacterCard) -> Unit, onChangePicture: () -> Unit) {
+private fun PictureAndName(
+    uiState: CreateCharacterUiState,
+    onFormChange: (CharacterCard) -> Unit,
+    onChangePicture: () -> Unit,
+    onDraft: () -> Unit
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         CharacterPictureField(
             pictureUri = uiState.pictureUri,
@@ -79,16 +91,33 @@ private fun PictureAndName(uiState: CreateCharacterUiState, onFormChange: (Chara
             enabled = !uiState.isSaving,
             onChangePicture = onChangePicture
         )
-        ShortTextField(
-            label = stringResource(R.string.create_character_name),
-            value = uiState.form.name,
-            onValueChange = { onFormChange(uiState.form.copy(name = it)) },
-            readOnly = uiState.isSaving,
-            capitalization = KeyboardCapitalization.Words,
-            message = nameMessage(uiState),
-            isError = uiState.isNameMissing,
-            modifier = Modifier.weight(1f).padding(top = 12.dp)
-        )
+        Column(modifier = Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ShortTextField(
+                label = stringResource(R.string.create_character_name),
+                value = uiState.form.name,
+                onValueChange = { onFormChange(uiState.form.copy(name = it)) },
+                readOnly = uiState.isSaving,
+                capitalization = KeyboardCapitalization.Words,
+                message = nameMessage(uiState),
+                isError = uiState.isNameMissing
+            )
+            DraftButton(enabled = !uiState.isSaving, onClick = onDraft)
+        }
+    }
+}
+
+@Composable
+private fun DraftButton(enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) {
+        Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.draft_title))
     }
 }
 

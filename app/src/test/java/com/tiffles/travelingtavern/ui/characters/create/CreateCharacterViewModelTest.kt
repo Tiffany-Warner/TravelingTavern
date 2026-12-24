@@ -2,7 +2,11 @@ package com.tiffles.travelingtavern.ui.characters.create
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
+import com.tiffles.travelingtavern.domain.FakeCharacterDraftRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.FakeUnsavedCharacterRepository
 import com.tiffles.travelingtavern.domain.character
@@ -14,6 +18,7 @@ import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.usecase.characters.GetDraftBlockerUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +34,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.testTimeSource
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,15 +66,19 @@ class CreateCharacterViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel() = CreateCharacterViewModel(repository, tokenCounter, unsaved, SavedStateHandle()).also { runCurrent() }
-
-    /** Edit mode: the route carries [characterId]. */
-    private fun TestScope.editViewModel(characterId: String = "Ash.png") = CreateCharacterViewModel(
+    private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) = CreateCharacterViewModel(
         repository,
         tokenCounter,
         unsaved,
-        SavedStateHandle(mapOf(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID to characterId))
+        FakeCharacterDraftRepository(),
+        GetDraftBlockerUseCase(FakeApiConnectionRepository(), FakeMemoryBooksRepository(), FakeSummariesRepository()),
+        testTimeSource,
+        saved
     ).also { runCurrent() }
+
+    /** Edit mode: the route carries [characterId]. */
+    private fun TestScope.editViewModel(characterId: String = "Ash.png") =
+        viewModel(SavedStateHandle(mapOf(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID to characterId)))
 
     private fun TestScope.events(vm: CreateCharacterViewModel): MutableList<CreateCharacterEvent> {
         val events = mutableListOf<CreateCharacterEvent>()
@@ -788,7 +798,7 @@ class CreateCharacterViewModelTest {
         repository.createdAvatar = null
         val uses = listOf<(CreateCharacterViewModel) -> Unit>(
             { it.keepUnsaved() },
-            { it.type(name = "B"); it.type(); advanceTimeBy(1100.milliseconds) },
+            { it.type(name = "B"); runCurrent(); it.type(); advanceTimeBy(1100.milliseconds) },
             { it.type(name = "B"); it.back(); it.discard(); it.keepUnsaved() }
         )
         uses.forEach { use ->

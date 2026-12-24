@@ -22,11 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,11 +41,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
-import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
-import com.tiffles.travelingtavern.ui.components.PictureOptions
-import com.tiffles.travelingtavern.ui.components.PictureSheet
-import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
-import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.characters.create.components.CHARACTER_PICTURE_RATIO
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterForm
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfo
@@ -52,6 +49,16 @@ import com.tiffles.travelingtavern.ui.characters.create.components.DoneBar
 import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.characters.create.components.SaveBar
 import com.tiffles.travelingtavern.ui.characters.create.components.TextListPage
+import com.tiffles.travelingtavern.ui.characters.create.draft.DraftEvents
+import com.tiffles.travelingtavern.ui.characters.create.draft.DraftStep
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftQuestionDialog
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftResultPage
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftSheet
+import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
+import com.tiffles.travelingtavern.ui.components.PictureOptions
+import com.tiffles.travelingtavern.ui.components.PictureSheet
+import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
+import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -59,6 +66,7 @@ fun CreateCharacterScreen(
     onClose: () -> Unit,
     onCreated: (characterId: String) -> Unit,
     onOpenLorebooks: (characterId: String) -> Unit = {},
+    onOpenApiConnections: () -> Unit = {},
     viewModel: CreateCharacterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -90,7 +98,8 @@ fun CreateCharacterScreen(
         onKeepEditing = viewModel::keepEditing,
         onRetryLoad = viewModel::retryLoad,
         onOpenLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
-        onOpenList = viewModel::openList
+        onOpenList = viewModel::openList,
+        draftEvents = DraftEvents.of(viewModel, onOpenApiConnections)
     )
     uiState.kept?.let { kept ->
         KeptCharacterDialog(
@@ -138,7 +147,6 @@ fun CreateCharacterScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateCharacterContent(
     uiState: CreateCharacterUiState,
@@ -151,7 +159,59 @@ fun CreateCharacterContent(
     modifier: Modifier = Modifier,
     onRetryLoad: () -> Unit = {},
     onOpenLorebooks: () -> Unit = {},
-    onOpenList: (CharacterTextList) -> Unit = {}
+    onOpenList: (CharacterTextList) -> Unit = {},
+    draftEvents: DraftEvents = DraftEvents()
+) {
+    // Keeps the form's scroll position and open More options while a list or a draft is shown.
+    val pages = rememberSaveableStateHolder()
+    val draft = uiState.draft
+    // A locked phone would end the draft, so the screen stays on for it.
+    val rootModifier = if (draft.step is DraftStep.Writing) modifier.keepScreenOn() else modifier
+    val result = draft.result
+    if (result != null) {
+        DraftResultPage(result = result, card = uiState.form, counts = draft.counts, events = draftEvents, modifier = rootModifier)
+    } else {
+        FormPage(
+            uiState = uiState,
+            pages = pages,
+            onBack = onBack,
+            onFormChange = onFormChange,
+            onChangePicture = onChangePicture,
+            onSave = onSave,
+            onRetryLoad = onRetryLoad,
+            onOpenLorebooks = onOpenLorebooks,
+            onOpenList = onOpenList,
+            onDraft = draftEvents.onOpen,
+            modifier = rootModifier
+        )
+    }
+    if (draft.step is DraftStep.Asking || draft.step is DraftStep.Writing) DraftSheet(draft, uiState.form, draftEvents)
+    draft.question?.let { DraftQuestionDialog(it, draftEvents) }
+    if (uiState.showDiscard) {
+        val title = if (uiState.isEditing) R.string.discard_changes_title else R.string.create_character_discard_title
+        DiscardChangesDialog(
+            title = stringResource(title),
+            onDiscard = onDiscard,
+            onKeepEditing = onKeepEditing
+        )
+    }
+}
+
+/** The form, or the list that is open in its place. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FormPage(
+    uiState: CreateCharacterUiState,
+    pages: SaveableStateHolder,
+    onBack: () -> Unit,
+    onFormChange: (CharacterCard) -> Unit,
+    onChangePicture: () -> Unit,
+    onSave: () -> Unit,
+    onRetryLoad: () -> Unit,
+    onOpenLorebooks: () -> Unit,
+    onOpenList: (CharacterTextList) -> Unit,
+    onDraft: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val openList = uiState.openList
     val title = when {
@@ -159,8 +219,6 @@ fun CreateCharacterContent(
         uiState.isEditing -> R.string.edit_character_title
         else -> R.string.create_character_title
     }
-    // Keeps the form's scroll position and open More options while a list is shown.
-    val pages = rememberSaveableStateHolder()
     var info by rememberSaveable { mutableStateOf<CharacterInfo?>(null) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -197,7 +255,8 @@ fun CreateCharacterContent(
                         onOpenLorebooks = onOpenLorebooks,
                         onOpenList = onOpenList,
                         onInfo = { info = it },
-                        modifier = bodyModifier
+                        modifier = bodyModifier,
+                        onDraft = onDraft
                     )
                 }
             }
@@ -205,14 +264,6 @@ fun CreateCharacterContent(
     }
 
     info?.let { CharacterInfoSheet(info = it, onDismiss = { info = null }) }
-    if (uiState.showDiscard) {
-        val title = if (uiState.isEditing) R.string.discard_changes_title else R.string.create_character_discard_title
-        DiscardChangesDialog(
-            title = stringResource(title),
-            onDiscard = onDiscard,
-            onKeepEditing = onKeepEditing
-        )
-    }
 }
 
 private const val FORM_PAGE = "form"

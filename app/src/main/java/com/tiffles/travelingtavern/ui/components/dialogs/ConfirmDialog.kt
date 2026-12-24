@@ -19,7 +19,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * A plain confirmation for a removal that deletes nothing (untying a lorebook, for one): [title],
  * [message], an optional second paragraph [note], and a [confirmLabel] button next to Cancel.
  * Not red: the red [ConfirmDeleteDialog] is for deleting something on SillyTavern. [destructive] makes
- * only the button red, for text that isn't on SillyTavern yet but can't be got back. Cancel, Back
+ * only the button red, for text that isn't on SillyTavern yet but can't be got back. [dismissLabel] in place of Cancel. It, Back
  * and tapping outside call [onDismiss].
  */
 @Composable
@@ -30,7 +30,8 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     note: String? = null,
-    destructive: Boolean = false
+    destructive: Boolean = false,
+    dismissLabel: String = stringResource(R.string.lorebook_cancel)
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -48,7 +49,7 @@ fun ConfirmDialog(
                 else ButtonDefaults.textButtonColors()
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.lorebook_cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissLabel) } }
     )
 }
 

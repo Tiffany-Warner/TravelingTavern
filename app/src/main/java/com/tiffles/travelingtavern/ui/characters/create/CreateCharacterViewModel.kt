@@ -9,11 +9,16 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.CharacterName
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
+import com.tiffles.travelingtavern.domain.usecase.characters.GetDraftBlockerUseCase
+import com.tiffles.travelingtavern.ui.characters.create.draft.CharacterDrafter
+import com.tiffles.travelingtavern.ui.characters.create.draft.DraftHost
+import com.tiffles.travelingtavern.ui.characters.create.draft.DraftUiState
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +42,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** The fields whose tokens are counted. */
 private val countedFields = listOf(
@@ -95,7 +101,7 @@ enum class CardLoad { Loading, Failed, Loaded }
  *
  * [openList] is the list shown in place of the form. [kept] is an unsaved character found on the phone:
  * the user chooses first whether to go on with it. [isNewlyCreated]: this screen created the character
- * it now edits, because its other greetings weren't saved with it.
+ * it now edits, because its other greetings weren't saved with it. [draft] is Draft with AI over the form.
  */
 data class CreateCharacterUiState(
     val form: CharacterCard = CharacterCard(),
@@ -115,7 +121,8 @@ data class CreateCharacterUiState(
     val listCounts: Map<String, Int> = emptyMap(),
     val openList: CharacterTextList? = null,
     val kept: NewCharacter? = null,
-    val isNewlyCreated: Boolean = false
+    val isNewlyCreated: Boolean = false,
+    val draft: DraftUiState = DraftUiState()
 ) {
     val isEditing: Boolean get() = editingId != null
 
@@ -167,7 +174,7 @@ data class CreateCharacterUiState(
         get() = if (isEditing) hasChanges else !newCharacter.isBlank
 
     /** The form as a character to create. */
-    val newCharacter: NewCharacter get() = NewCharacter(card = form, pictureUri = pictureUri, pictureCrop = pictureCrop)
+    val newCharacter: NewCharacter get() = NewCharacter(card = form, pictureUri = pictureUri, pictureCrop = pictureCrop, idea = draft.idea)
 
     /**
      * The character [id] is on SillyTavern with everything but its other greetings: the screen edits
@@ -208,6 +215,9 @@ class CreateCharacterViewModel @Inject constructor(
     private val repository: CharacterRepository,
     private val tokenCounter: TokenCounter,
     private val unsavedCharacter: UnsavedCharacterRepository,
+    draftRepository: CharacterDraftRepository,
+    draftBlocker: GetDraftBlockerUseCase,
+    clock: TimeSource.WithComparableMarks,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -224,6 +234,9 @@ class CreateCharacterViewModel @Inject constructor(
     val events: Flow<CreateCharacterEvent> = _events.receiveAsFlow()
 
     private var loadJob: Job? = null
+
+    /** Draft with AI: the screen calls it directly, except for Back, which comes through [back]. */
+    val drafter = CharacterDrafter(draftRepository, clock, viewModelScope, FormAsDraftHost())
 
     /** The form is a new character's, and any older one kept on the phone has been answered for. */
     private var keepsUnsaved = false
@@ -252,6 +265,9 @@ class CreateCharacterViewModel @Inject constructor(
         }
         countedFields.forEach(::countTokensWhileEditing)
         countOpenListTokens()
+        viewModelScope.launch {
+            draftBlocker().collect { blocker -> _uiState.update { it.copy(draft = it.draft.copy(blocker = blocker)) } }
+        }
     }
 
     /** Edit mode: reads the card again after a failed load. */
@@ -273,6 +289,11 @@ class CreateCharacterViewModel @Inject constructor(
     /** Shows [list] in place of the form; [back] returns to the form with the changes kept. */
     fun openList(list: CharacterTextList) = updateUnlessSaving { it.copy(openList = list) }
 
+    /** Opens Draft with AI over the form. Not while saving: the fields are read-only then. */
+    fun openDraft() {
+        if (!_uiState.value.isSaving) drafter.open()
+    }
+
     /**
      * Goes on with the character found on the phone. A picture picked just now stays: Android can close
      * the app while the photo picker is open, and the pick then arrives here before the answer.
@@ -285,7 +306,8 @@ class CreateCharacterViewModel @Inject constructor(
                 form = kept.card,
                 pictureUri = if (picked) it.pictureUri else kept.pictureUri,
                 pictureCrop = if (picked) it.pictureCrop else kept.pictureCrop,
-                kept = null
+                kept = null,
+                draft = it.draft.copy(idea = kept.idea)
             )
         }
         ownsKept = true
@@ -371,11 +393,12 @@ class CreateCharacterViewModel @Inject constructor(
     }
 
     /**
-     * Back: from a list to the form. From the form it asks first when something would be thrown away.
+     * Back: from Draft with AI or a list to the form. From the form it asks first when something would be thrown away.
      * While saving there is nothing to discard (it is on its way to SillyTavern), so it just leaves;
      * while loading nothing was typed yet. Back never waits (no lockout).
      */
     fun back() {
+        if (drafter.back()) return
         val state = _uiState.value
         when {
             state.openList != null -> _uiState.update { it.copy(openList = null) }
@@ -464,6 +487,18 @@ class CreateCharacterViewModel @Inject constructor(
     private fun Throwable.toUiError(): CreateCharacterError =
         if ((this as? CreateCharacterException)?.failure == CreateCharacterFailure.MaybeSaved) CreateCharacterError.MaybeSaved
         else CreateCharacterError.Failed
+
+    /** The form and its state, as [CharacterDrafter] needs them. */
+    private inner class FormAsDraftHost : DraftHost {
+        override val card get() = _uiState.value.form
+        override val draft get() = _uiState.value.draft
+
+        override fun updateDraft(change: (DraftUiState) -> DraftUiState) = _uiState.update { it.copy(draft = change(it.draft)) }
+
+        override fun useCard(card: CharacterCard) = update(card)
+
+        override suspend fun countTokens(text: String) = countWithRetries(text)
+    }
 
     private inline fun updateUnlessSaving(crossinline change: (CreateCharacterUiState) -> CreateCharacterUiState) {
         _uiState.update { if (it.isSaving) it else change(it) }
