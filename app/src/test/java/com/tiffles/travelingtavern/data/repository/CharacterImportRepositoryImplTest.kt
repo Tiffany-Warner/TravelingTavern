@@ -31,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Base64
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,7 +88,7 @@ class CharacterImportRepositoryImplTest {
             post("characterIds", firstArg(), if (ids == null) """"ok":false""" else """"ok":true,"ids":[$ids]""")
             true
         }
-        coEvery { client.finishImport(any(), any()) } answers {
+        coEvery { client.finishImport(any(), any(), any()) } answers {
             finished += secondArg<List<String>>()
             post("importResult", firstArg(), """"ok":true""")
             true
@@ -235,26 +236,56 @@ class CharacterImportRepositoryImplTest {
         assertEquals(CardImportResult.Imported("Wren.png"), import.await())
     }
 
-    @Test
-    fun `a takeover after the send says check Characters, and the character is readied once this phone is back`() = scope.runTest {
+    private fun holds(server: String = "192.0.2.1") = bridge.onRawMessage(
+        """{"v":1,"type":"leaseState","state":"holder","reason":null,"pageId":"t1.l1","epoch":1,""" +
+            """"busy":false,"connected":true,"origin":"http://$server:8000"}"""
+    )
+
+    /** The file was sent, then the page stopped working because of [reason]; the character is there. */
+    private suspend fun TestScope.lost(reason: ParkReason): CardImportResult {
+        holds()
         answer = null
         val import = importing()
-        val refused = characters
         characters = null
-        lease.onPreCheckFailed(ParkReason.Held)
+        bridge.onRawMessage("""{"v":1,"type":"importResult","requestId":"ci1","ok":false,"error":"noAnswer"}""")
+        lease.onPreCheckFailed(reason)
         advanceTimeBy(3.seconds)
-        assertEquals(failed(CardImportFailure.MaybeAdded), import.await())
-        advanceTimeBy(300.seconds)
-        assertEquals(emptyList<List<String>>(), finished)
+        characters = listOf("Ash.png", "Wren.png")
+        return import.await()
+    }
 
-        characters = refused.orEmpty() + "Wren.png"
-        bridge.onRawMessage(
-            """{"v":1,"type":"leaseState","state":"holder","reason":null,"pageId":"t1.l1","epoch":1,""" +
-                """"busy":false,"connected":true,"origin":"http://192.0.2.1:8000"}"""
-        )
-        advanceTimeBy(60.seconds)
+    private suspend fun TestScope.readiedOnceBackFrom(reason: ParkReason) {
+        assertEquals(failed(CardImportFailure.MaybeAdded), lost(reason))
+        advanceTimeBy(15.minutes)
+        assertEquals(emptyList<List<String>>(), finished)
+        holds()
+        advanceTimeBy(1.seconds)
         assertEquals(listOf(listOf("Wren.png")), finished)
+        coVerify(exactly = 1) { client.finishImport(any(), any(), late = true) }
         sends(1)
+    }
+
+    @Test
+    fun `after a takeover a character that landed is readied once this phone is back`() = scope.runTest { readiedOnceBackFrom(ParkReason.Held) }
+
+    @Test
+    fun `the same after the server was gone for a while`() = scope.runTest { readiedOnceBackFrom(ParkReason.Unreadable) }
+
+    @Test
+    fun `a lost import isn't settled on another server`() = scope.runTest {
+        lost(ParkReason.Unreadable)
+        holds(server = "192.0.2.2")
+        advanceTimeBy(1.seconds)
+        assertEquals(emptyList<List<String>>(), finished)
+    }
+
+    @Test
+    fun `settling a lost import ends after half an hour`() = scope.runTest {
+        lost(ParkReason.Held)
+        advanceTimeBy(31.minutes)
+        holds()
+        advanceTimeBy(60.seconds)
+        assertEquals(emptyList<List<String>>(), finished)
     }
 
     @Test

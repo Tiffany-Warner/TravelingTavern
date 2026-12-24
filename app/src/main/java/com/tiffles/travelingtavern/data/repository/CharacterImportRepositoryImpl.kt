@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardFileRules
 import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardImportFailure
 import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardImportResult
+import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.isTakenOver
 import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,7 @@ import java.util.Base64
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -64,7 +66,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
     }
 
     private suspend fun import(uri: String, type: String): CardImportResult {
-        val attempt = Attempt(newRequestId())
+        val attempt = Attempt(newRequestId(), server = lease.lastState.value?.origin)
         var ended = false
         try {
             val end = withTimeoutOrNull(IMPORT_LIMIT) { handOver(attempt, uri, type) } ?: ImportEnd.NoAnswer
@@ -174,26 +176,34 @@ class CharacterImportRepositoryImpl @Inject constructor(
     }
 
     /**
-     * The user was told to check Characters. Once this page works again (the server is back, or Use here
+     * The user was told to check Characters. Once this page may work again (the server is back, or Use here
      * after another device), a character that did land is made safe to open.
      */
     private suspend fun settleLater(attempt: Attempt) {
-        if (attempt.before == null) return finish(emptyList())
-        repeat(SETTLE_TRIES) {
-            combine(bridge.isReady, lease.status) { ready, status -> ready && !status.isTakenOver() }.first { it }
-            val added = newCharacters(attempt)
-            if (added != null) {
-                if (added.isNotEmpty()) finish(added)
-                return
-            }
-            delay(SETTLE_PAUSE)
+        val before = attempt.before?.toSet() ?: return finish(emptyList())
+        val added = withTimeoutOrNull(SETTLE_LIMIT) { awaitAdded(before) }
+        when {
+            added == null -> Log.w(TAG, "A lost import couldn't be settled")
+            // The user has switched servers: these characters have nothing to do with the import.
+            attempt.server != lease.lastState.value?.origin -> Unit
+            added.isNotEmpty() -> one.withLock { finish(added, late = true) }
         }
-        Log.w(TAG, "A lost import couldn't be settled")
     }
 
-    private suspend fun readCharacterIds(): List<String>? {
+    /** The characters that aren't in [before], however long it takes to read them. */
+    private suspend fun awaitAdded(before: Set<String>): List<String> {
+        while (true) {
+            combine(bridge.isReady, lease.status) { ready, status -> ready && status.letsCommandsRun() }.first { it }
+            readCharacterIds(QUIET_READ_LIMIT)?.let { return it - before }
+            delay(SETTLE_PAUSE)
+        }
+    }
+
+    private fun LeaseStatus.letsCommandsRun() = this is LeaseStatus.Holder || this == LeaseStatus.Off || this == LeaseStatus.Unprotected
+
+    private suspend fun readCharacterIds(limit: Duration = READ_LIMIT): List<String>? {
         val requestId = newRequestId()
-        val answer = withTimeoutOrNull(READ_LIMIT) {
+        val answer = withTimeoutOrNull(limit) {
             bridge.messages.sendAndAwait({ client.requestCharacterIds(requestId) }) {
                 it is BridgeMessage.CharacterIds && it.requestId == requestId
             }
@@ -202,10 +212,10 @@ class CharacterImportRepositoryImpl @Inject constructor(
     }
 
     /** Readies [added] for opening and reads the character list again. Whatever comes of it, they exist. */
-    private suspend fun finish(added: List<String>) {
+    private suspend fun finish(added: List<String>, late: Boolean = false) {
         val requestId = newRequestId()
         withTimeoutOrNull(READ_LIMIT) {
-            bridge.messages.sendAndAwait({ client.finishImport(requestId, added) }) {
+            bridge.messages.sendAndAwait({ client.finishImport(requestId, added, late) }) {
                 it is BridgeMessage.ImportResult && it.requestId == requestId
             }
         } ?: Log.w(TAG, "The characters couldn't be read again")
@@ -217,9 +227,9 @@ class CharacterImportRepositoryImpl @Inject constructor(
 
     /**
      * One file on its way. [before]: the characters before it was sent, null when they couldn't be read.
-     * [sent]: it may have reached SillyTavern, [size] bytes long.
+     * [sent]: it may have reached SillyTavern at [server], [size] bytes long.
      */
-    private class Attempt(val requestId: String) {
+    private class Attempt(val requestId: String, val server: String?) {
         @Volatile var before: List<String>? = null
         @Volatile var sent = false
         @Volatile var size = 0L
@@ -254,7 +264,10 @@ class CharacterImportRepositoryImpl @Inject constructor(
         val LANDING_LOOKS = listOf(2.seconds, 10.seconds)
         val LATE_LOOK = 20.seconds
         const val LARGE_BYTES = 10L * 1024 * 1024
-        const val SETTLE_TRIES = 10
+
+        /** For settling a lost import later, when nobody waits for it. */
+        val SETTLE_LIMIT = 30.minutes
         val SETTLE_PAUSE = 30.seconds
+        val QUIET_READ_LIMIT = 60.seconds
     }
 }

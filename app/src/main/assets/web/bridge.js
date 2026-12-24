@@ -659,16 +659,22 @@
         const wanted = (typeof own === 'string' && own.trim()) || card[S.character.name] + "'s Lorebook";
         const base = Array.from(String(await utils[W.sanitizeName](wanted))).slice(0, LOREBOOK_NAME_MAX).join('').trim() || 'Lorebook';
         const existing = await serverLorebookNames(ctx);
-        const links = lorebookLinks(ctx, wi);
-        const isOthers = function (name) {
-            return ((links[name] || {}).primaryCharacterIds || []).some(function (id) { return id !== card[S.character.id]; });
-        };
         for (let number = 1; ; number++) {
             const name = number === 1 ? base : base + ' (' + number + ')';
             const taken = existing.find(function (n) { return utils[W.sameName](n, name); });
             if (taken === undefined) return { name: name, saved: false };
-            if (again && !isOthers(taken) && await isSavedAs(wi, taken, converted)) return { name: taken, saved: true };
+            if (again && await isEarlierCopy(ctx, wi, card, taken, converted)) return { name: taken, saved: true };
         }
+    }
+
+    /**
+     * Whether an earlier try for [card] saved lorebook [name]: it is exactly [converted], and no other
+     * character has it as Primary (the same card imported twice brings the same lorebook twice).
+     */
+    async function isEarlierCopy(ctx, wi, card, name, converted) {
+        const primaryOf = (lorebookLinks(ctx, wi)[name] || {}).primaryCharacterIds || [];
+        const isOthers = primaryOf.some(function (id) { return id !== card[S.character.id]; });
+        return !isOthers && await isSavedAs(wi, name, converted);
     }
 
     /** Whether lorebook [name] on the server is exactly [data]. Throws when it can't be read: that isn't a no. */
@@ -708,7 +714,7 @@
         const converted = convertCardLorebook(ctx, card);
         const linked = again ? primaryLorebook(card) : null;
         // The earlier try got there after all, only its answer didn't arrive in time.
-        if (linked && (await serverLorebookNames(ctx)).indexOf(linked) >= 0 && await isSavedAs(wi, linked, converted)) return linked;
+        if (linked && (await serverLorebookNames(ctx)).indexOf(linked) >= 0 && await isEarlierCopy(ctx, wi, card, linked, converted)) return linked;
         const target = await cardLorebookName(ctx, wi, card, converted, again);
         if (!target.saved) {
             goOn();

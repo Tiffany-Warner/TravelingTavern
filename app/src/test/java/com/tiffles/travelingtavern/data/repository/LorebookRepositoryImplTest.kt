@@ -92,6 +92,8 @@ class LorebookRepositoryImplTest {
         val before = currentTime
         assertTrue(repository.addCardLorebook("Wren.png", again = false).isFailure)
         assertEquals(30_000L, currentTime - before)
+        repository.stopAddingCardLorebook()
+        coVerify(exactly = 1) { client.stopCardLorebook() }
     }
 
     @Test

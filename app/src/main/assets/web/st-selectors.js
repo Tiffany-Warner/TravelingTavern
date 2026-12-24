@@ -240,6 +240,7 @@
              * them it asks when the character or its chat first opens.
              */
             askedKeys: Object.freeze(['AlertWI_', 'AlertRegex_']),
+            scriptsAskedKey: 'AlertRegex_',
             /** extensionSettings: avatars whose own scripts may run. */
             allowedScripts: 'character_allowed_regex',
         }),

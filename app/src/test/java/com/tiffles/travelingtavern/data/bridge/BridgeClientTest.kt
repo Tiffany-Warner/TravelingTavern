@@ -222,7 +222,8 @@ class BridgeClientTest {
         every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("true") }
         assertTrue(client.importPiece("ci1", 0, "AQID"))
         client.cancelImport("ci1")
-        assertTrue(scriptsRun().size == 2)
+        client.stopCardLorebook()
+        assertTrue(scriptsRun().size == 3)
 
         every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("null") }
         assertFalse(client.importPiece("ci1", 1, "BA=="))

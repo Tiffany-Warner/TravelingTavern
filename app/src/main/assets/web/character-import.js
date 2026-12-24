@@ -104,15 +104,17 @@
 
         /**
          * Makes [avatars], cards that were just imported, safe to open in a page nobody sees, then reads
-         * SillyTavern's character list again. Never throws: the characters exist either way.
+         * SillyTavern's character list again. Never throws: the characters exist either way. [late]: long after
+         * the import, so the user may have opened them elsewhere and allowed their scripts.
          */
-        async function finish(ctx, avatars) {
+        async function finish(ctx, avatars, late) {
             const attempt = function (action, what) {
                 try { action(); } catch (e) { kit.postError('Import: ' + what + ' failed'); }
             };
+            // Late, only for a character whose scripts nobody was asked about yet. Else only when it is surely the imported one.
+            const unanswered = late ? avatars.filter(function (avatar) { return !wasAskedAboutScripts(ctx, avatar); }) : avatars;
+            if (late || avatars.length === 1) attempt(function () { unanswered.forEach(function (avatar) { disallowScripts(ctx, avatar); }); }, 'keeping scripts off');
             attempt(function () { avatars.forEach(function (avatar) { silencePopups(ctx, avatar); }); }, 'turning off the questions');
-            // Only a character that is surely the imported one: another may have been allowed on the desktop.
-            if (avatars.length === 1) attempt(function () { disallowScripts(ctx, avatars[0]); }, 'keeping scripts off');
             await Promise.race([
                 kit.refreshCharacters().catch(function () { /* the app reads the list again later */ }),
                 new Promise(function (resolve) { setTimeout(resolve, LIST_LIMIT_MS); }),
@@ -122,6 +124,11 @@
         /** SillyTavern then counts its questions about the card's lorebook and scripts as asked. */
         function silencePopups(ctx, avatar) {
             I.askedKeys.forEach(function (key) { ctx[I.accountStorage].setItem(key + avatar, 'true'); });
+        }
+
+        /** Whether SillyTavern has asked about [avatar]'s scripts. A key that can't be read counts as asked. */
+        function wasAskedAboutScripts(ctx, avatar) {
+            try { return !!ctx[I.accountStorage].getItem(I.scriptsAskedKey + avatar); } catch (e) { return true; }
         }
 
         /** Takes [avatar] off SillyTavern's list of characters whose scripts may run: a deleted one can have left its file name there. */
@@ -149,10 +156,10 @@
                 .catch(function () { kit.post('characterIds', { requestId: requestId, ok: false }); });
         }
 
-        /** For [avatars] whose import answer got lost: what [sendImport] does after a success. Answers `importResult` too. */
-        function finishImport(requestId, avatars) {
+        /** For [avatars] whose import answer got lost: what [sendImport] does after a success. [late] as in [finish]. Answers `importResult` too. */
+        function finishImport(requestId, avatars, late) {
             Promise.resolve()
-                .then(function () { return finish(kit.context(), avatars); })
+                .then(function () { return finish(kit.context(), avatars, late === true); })
                 .catch(function () { /* finish reports its own errors */ })
                 .then(function () { kit.post('importResult', { requestId: requestId, ok: true }); });
         }

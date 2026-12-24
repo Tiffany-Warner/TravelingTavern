@@ -31,8 +31,8 @@ import kotlin.coroutines.resume
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece] and
- * [cancelImport], [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport]
+ * and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
@@ -132,10 +132,12 @@ class BridgeClient @Inject constructor(
 
     /**
      * For characters whose import got no answer: turns off SillyTavern's questions about their cards and
-     * reads the list again. Answered by `importResult` tagged [requestId].
+     * reads the list again. [late]: long after the import, so the user may have allowed their scripts elsewhere.
+     * Answered by `importResult` tagged [requestId].
      */
-    suspend fun finishImport(requestId: String, characterIds: List<String>) = run(
-        BridgeScript.call("finishImport", JsonPrimitive(requestId), JsonArray(characterIds.map(::JsonPrimitive))), CommandOrigin.App
+    suspend fun finishImport(requestId: String, characterIds: List<String>, late: Boolean) = run(
+        BridgeScript.call("finishImport", JsonPrimitive(requestId), JsonArray(characterIds.map(::JsonPrimitive)), JsonPrimitive(late)),
+        CommandOrigin.App
     )
 
     /** Asks the page to send a fresh `recentChats` message. */
