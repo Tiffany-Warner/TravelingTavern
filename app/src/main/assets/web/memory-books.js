@@ -21,8 +21,9 @@
 // Making a summary: `requestSummarySources` answers `summarySources` with what each kind of summary
 // can be made from, without opening anything. `makeSummary` (always a user's tap) opens Memory Books'
 // own pop-ups unseen, fills them, reads them back and presses Run once, only when everything is what
-// the user saw; else it closes them and says why (`summaryStarted`). `summaryFailed` follows when
-// Memory Books then shows an error and has no Jobs drawer to show it in.
+// the user saw; else it closes them and says why (`summaryStarted`). A pop-up it gave up on that still
+// opens within a minute is closed too, unless it may be one the user opened. `summaryFailed` follows
+// when Memory Books then shows an error and has no Jobs drawer to show it in.
 //
 // Memory jobs: Memory Books' Jobs drawer lists the open chat's jobs. Each change other than the
 // elapsed time is posted as `memoryJobs` with that chat; `cancelMemoryJob` and `retryMemoryJob`
@@ -180,9 +181,13 @@
             }
         }
 
-        /** Reads the page's pop-ups again: copies go, a preview opening or closing and a waiting pop-up are reported. */
+        /**
+         * Reads the page's pop-ups again: copies and a late pop-up of the app's own go, a preview
+         * opening or closing and a waiting pop-up are reported.
+         */
         function check() {
             removeCopies();
+            closeLate();
             reportPreview();
             reportWaiting();
         }
@@ -195,15 +200,19 @@
 
         /**
          * Posts `popupWaiting` when a pop-up that has to be answered in the page opens or the last one
-         * closes. A preview the app shows, or will show after the open one, isn't one of them.
+         * closes. A preview the app shows, or will show after the open one, isn't one of them, nor a
+         * pop-up the app is closing itself. Checks again when one closes: it may stay in the page.
          */
         function reportWaiting() {
             if (starting) return;
-            const waiting = liveDialogs().some(function (dialog) {
-                if (dialog.querySelector(Q.loader)) return false;
+            const dialogs = liveDialogs().filter(function (dialog) {
+                if (dialog.querySelector(Q.loader) || dialog.classList.contains(U.driven)) return false;
                 const isPreview = !!dialog.querySelector(P.summaries.list) || !!dialog.querySelector(P.content);
                 return !(isPreview && shown);
             });
+            // Adding the same listener again does nothing.
+            dialogs.forEach(function (dialog) { dialog.addEventListener('close', check); });
+            const waiting = dialogs.length > 0;
             if (waiting === lastWaiting) return;
             lastWaiting = waiting;
             kit.post('popupWaiting', { waiting: waiting });
@@ -1096,15 +1105,25 @@
 
         const U = MB.summary;
         /**
-         * How long Memory Books' main pop-up may take to open, and a pop-up to close. Its dialog may load
-         * files first, so it gets until the request's deadline.
+         * How long a pop-up may take to close. Opening gets until the request's deadline: Memory Books
+         * may load its prompt files first, once per page load.
          */
-        const MAIN_LIMIT = 5000;
         const CLOSE_LIMIT = 2000;
         /** How long an error toast is still taken for the summary started last. */
         const FAILURE_LIMIT = 5 * 60 * 1000;
         /** True while `makeSummary` is opening and filling Memory Books' pop-ups. */
         let starting = false;
+        /** True once the user opened full SillyTavern during a start: a pop-up there may be theirs. */
+        let userTookOver = false;
+        /** Ends the wait for a pop-up that `makeSummary` is in, if any. */
+        let endWait = null;
+        /** How long a pop-up `makeSummary` gave up on is still closed when it opens. */
+        const LATE_LIMIT = 60 * 1000;
+        /**
+         * That pop-up: its `mark`, the `opened` ones it isn't, the `timer` that ends the watch, whether
+         * it is `closing` and whether an `other` pop-up was seen meanwhile; null when none.
+         */
+        let late = null;
         let stopFailureWatch = null;
 
         /** The kind an entry is: 0 a memory, 1 an Arc … 6 an Epic, as Memory Books reads it. */
@@ -1226,11 +1245,12 @@
          * `busy`, `changed` (its dialog doesn't offer what the user saw) or `failed`.
          */
         function makeSummary(requestId, request) {
-            if (starting) {
+            if (starting || late) {
                 kit.post('summaryStarted', { requestId: requestId, ok: false, error: 'busy' });
                 return;
             }
             starting = true;
+            userTookOver = false;
             const opened = [];
             startSummary(request, opened).catch(function (e) {
                 kit.postError('makeSummary failed: ' + e, 'makeSummary');
@@ -1252,7 +1272,7 @@
         /** Why a summary may not be started right now, or null. */
         function startBlock(request) {
             if (!isOpenChat(request.characterId, request.chatFile)) return 'notOpen';
-            return kit.appInForeground() && Date.now() < request.deadline ? null : 'failed';
+            return kit.appInForeground() && !userTookOver && Date.now() < request.deadline ? null : 'failed';
         }
 
         /** The steps of `makeSummary`: null after Run, else why it wasn't pressed. Its pop-ups go into [opened]. */
@@ -1265,36 +1285,89 @@
             const menuItem = document.querySelector(U.menuItem);
             if (!menuItem) return 'failed';
             menuItem.click();
-            const main = await nextDialog(opened, U.mainMark, MAIN_LIMIT);
+            const main = await nextDialog(opened, U.mainMark, request.deadline);
             if (typeof main === 'string') return main;
             const consolidate = consolidateButton(main);
             if (!consolidate) return 'failed';
             consolidate.click();
-            const dialog = await nextDialog(opened, U.list, Math.max(0, request.deadline - Date.now()));
+            const dialog = await nextDialog(opened, U.list, request.deadline);
             if (typeof dialog === 'string') return dialog;
             if (!(await closeOpenedDialog(main)) || !isLive(dialog)) return 'failed';
             fillSummary(dialog, request);
             if (!offers(dialog, request)) return 'changed';
             // The user may have left the app or the chat, and SillyTavern may have asked something, meanwhile.
-            const late = startBlock(request) || (liveDialogs().length === 1 ? null : 'waiting');
-            if (late) return late;
+            const changed = startBlock(request) || (liveDialogs().length === 1 ? null : 'waiting');
+            if (changed) return changed;
             dialog.querySelector(U.run).click();
             return null;
         }
 
         /**
-         * Waits up to [limit] ms for the pop-up with [mark] in it, hides it before it is drawn and adds
-         * it to [opened]. `waiting` when another pop-up opens instead (left alone), `failed` when none does.
+         * Waits until [deadline] for the pop-up with [mark] in it, hides it before it is drawn and adds
+         * it to [opened]. `waiting` when another pop-up opens instead (left alone), `failed` when none
+         * does; the one asked for may still come then, and is closed.
          */
-        async function nextDialog(opened, mark, limit) {
-            const found = await whenPage(function () {
-                return liveDialogs().find(function (dialog) { return opened.indexOf(dialog) < 0; });
-            }, limit);
-            if (!found) return 'failed';
-            if (!found.querySelector(mark)) return 'waiting';
+        async function nextDialog(opened, mark, deadline) {
+            const found = await Promise.race([
+                whenPage(function () {
+                    return liveDialogs().find(function (dialog) { return opened.indexOf(dialog) < 0; });
+                }, Math.max(0, deadline - Date.now())),
+                new Promise(function (resolve) { endWait = function () { resolve(null); }; }),
+            ]);
+            endWait = null;
+            if (userTookOver) return 'failed';
+            if (!found || !found.querySelector(mark)) {
+                watchLate(opened, mark);
+                return found ? 'waiting' : 'failed';
+            }
             found.classList.add(U.driven);
             opened.push(found);
             return found;
+        }
+
+        /** From now on closes the pop-up with [mark] once, if it opens within [LATE_LIMIT]; it is never run. */
+        function watchLate(opened, mark) {
+            late = { mark: mark, opened: opened.slice(), timer: setTimeout(stopLate, LATE_LIMIT), closing: false, other: false };
+            closeLate();
+        }
+
+        function stopLate() {
+            if (late) clearTimeout(late.timer);
+            late = null;
+        }
+
+        /**
+         * Closes the late pop-up unseen if it is open now, and ends the watch once it is gone. The
+         * consolidation dialog can also come from a button in Memory Books' suggestion pop-up, so once
+         * another pop-up was answered it may be the user's: the watch ends and it is left alone.
+         */
+        function closeLate() {
+            if (!late || late.closing) return;
+            const dialogs = liveDialogs().filter(function (dialog) { return late.opened.indexOf(dialog) < 0; });
+            const found = dialogs.find(function (dialog) { return !!dialog.querySelector(late.mark); });
+            const others = dialogs.some(function (dialog) { return !dialog.querySelector(late.mark); });
+            if (late.mark === U.list && late.other && !others) {
+                stopLate();
+                return;
+            }
+            late.other = late.other || others;
+            if (!found) return;
+            late.closing = true;
+            found.classList.add(U.driven);
+            closeOpened([found]).then(function () {
+                stopLate();
+                reportWaiting();
+            });
+        }
+
+        /**
+         * The user opened full SillyTavern: every pop-up that opens from now on may be theirs. A start
+         * under way stops; only pop-ups it already opened itself, or was closing, are still closed.
+         */
+        function onFullSillyTavern() {
+            if (starting) userTookOver = true;
+            if (endWait) endWait();
+            if (late && !late.closing) stopLate();
         }
 
         /** What [test] finds, now or after a pop-up is added to or removed from the page; null after [limit] ms. */
@@ -2389,6 +2462,7 @@
                 requestMemories: requestMemories,
             },
             onReady: onReady,
+            onFullSillyTavern: onFullSillyTavern,
             busy: async function () { return starting || await memoryBusy(); },
             /** Calls [fn] once, at Memory Books' next jobs change or lorebook save. */
             onChange: function (fn) { busyWaiters.push(fn); },

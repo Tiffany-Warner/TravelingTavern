@@ -3632,9 +3632,10 @@
 
     // ---- Parts: other bridge scripts (memory-books.js), injected before this one, each push a
     // factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange? }`: its actions join window.__ttBridge (a name this file
-    // already uses keeps this file's action), onReady(ctx) runs each time SillyTavern reports ready,
-    // and busy() / onChange(fn) hold a page reload while the part is in the middle of something.
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern? }`: its actions join window.__ttBridge
+    // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
+    // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
+    // something, and onFullSillyTavern() runs when the user opens full SillyTavern.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. */
     async function readLorebookFresh(name) {
@@ -3807,6 +3808,9 @@
         /** Turns the clean theme (clean-theme.css) on or off. */
         setClean: function (enabled) {
             document.body.classList.toggle(S.cleanClass, enabled === true);
+            if (enabled !== true) {
+                parts.forEach(function (part) { if (typeof part.onFullSillyTavern === 'function') part.onFullSillyTavern(); });
+            }
             refreshChatDecorations();
         },
 
