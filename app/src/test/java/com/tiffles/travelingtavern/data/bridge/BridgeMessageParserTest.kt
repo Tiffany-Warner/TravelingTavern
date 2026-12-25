@@ -542,6 +542,19 @@ class BridgeMessageParserTest {
             parse("""{"v":1,"type":"voiceNoteResult","requestId":"v4","ok":false,"error":"busy"}""")
         )
         assertNull(parse("""{"v":1,"type":"voiceNoteResult","ok":true}"""))
+        val heard = parse("""{"v":1,"type":"voiceTextResult","requestId":"v6","ok":true,"text":"Call me."}""")
+        assertEquals(BridgeMessage.VoiceTextResult("v6", ok = true, text = "Call me."), heard)
+        assertFalse(heard.toString().contains("Call me"))
+        val tapped = parse(
+            """{"v":1,"type":"voiceNoteTapped","action":"fix","characterId":"Theo.png","chatFile":"Theo - 1","messageId":3,""" +
+                """"sendDate":"today","text":"Call me.","isLatest":false,"replyBy":null}"""
+        )
+        assertEquals(BridgeMessage.VoiceNoteTapped("fix", "Theo.png", "Theo - 1", 3, "today", "Call me.", isLatest = false), tapped)
+        assertFalse(tapped.toString().contains("Call me"))
+        assertEquals(
+            BridgeMessage.VoiceFixResult("v7", ok = false, error = "noReply"),
+            parse("""{"v":1,"type":"voiceFixResult","requestId":"v7","ok":false,"error":"noReply"}""")
+        )
         assertEquals(BridgeMessage.VoiceCancel("v2"), parse("""{"v":1,"type":"voiceCancel","requestId":"v2"}"""))
         assertNull(parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png"}"""))
         assertNull(parse("""{"v":1,"type":"voiceSettings"}"""))

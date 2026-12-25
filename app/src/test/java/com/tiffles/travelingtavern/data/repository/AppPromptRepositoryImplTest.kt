@@ -86,6 +86,21 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
+    fun `the voice note prompt is a set of its own, without How often`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
+        coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
+        page("ready")
+        val read = async { repository.prompts(AppPromptSet.Voice) }
+        answer("appPrompts", """"ok":true,"every":null,"prompts":[{"id":"prompt","text":"Mine","original":"V","isEdited":true}]""")
+        assertEquals(AppPrompts(listOf(AppPrompt(AppPromptKind.VoiceNote, "Mine", "V", isEdited = true))), read.await().getOrThrow())
+        coVerify { client.requestAppPrompts(any(), "voice") }
+        val save = async { repository.savePrompt(AppPromptKind.VoiceNote, "x", null) }
+        answer("appPromptResult", """"ok":true""")
+        assertEquals(AppPromptChange.Saved, save.await())
+        coVerify { client.saveAppPrompt(any(), "voice", "prompt", "x", null) }
+    }
+
+    @Test
     fun `a prompt is sent as written, and its answer read`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
         coEvery { client.resetAppPrompt(any(), any(), any()) } answers { requestId = firstArg(); true }

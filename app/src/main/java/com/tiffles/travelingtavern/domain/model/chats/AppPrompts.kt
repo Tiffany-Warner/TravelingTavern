@@ -1,7 +1,7 @@
 package com.tiffles.travelingtavern.domain.model.chats
 
-/** The prompts the app ships with and the user can change, by the sheet that lists them. */
-enum class AppPromptSet { Scene, RealTime }
+/** The prompts the app ships with and the user can change, by the sheet or page that has them. */
+enum class AppPromptSet { Scene, RealTime, Voice }
 
 /** One of those prompts, the same for all chats and characters. */
 enum class AppPromptKind(val set: AppPromptSet) {
@@ -13,7 +13,10 @@ enum class AppPromptKind(val set: AppPromptSet) {
     KnowsTheTime(AppPromptSet.RealTime),
 
     /** What the character does with how long the user was away. */
-    NoticesAway(AppPromptSet.RealTime)
+    NoticesAway(AppPromptSet.RealTime),
+
+    /** How a character answers with a voice note. */
+    VoiceNote(AppPromptSet.Voice)
 }
 
 /** Mind read shows a thought in every [everyNth] reply. */

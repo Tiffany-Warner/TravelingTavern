@@ -40,6 +40,9 @@ object Routes {
         /** Who gives the characters their voices, from the Voice page. */
         const val CHARACTER_VOICES = "settings/voice/characters"
 
+        /** The service that turns the user's voice notes into text, from the Voice page. */
+        const val TEXT_SERVICE = "settings/voice/yours"
+
         /**
          * The list of voices: for everyone, from the Voice page, or with [ARG_CHARACTER_ID] (URL-encoded) for one
          * character, from Edit character.
@@ -149,7 +152,7 @@ object Routes {
             fun create(set: String): String = "app-prompts/$set"
         }
 
-        /** The editor for one of them: [ARG_KIND] is an `AppPromptKind`'s name. */
+        /** The editor for one of them, or for the voice note prompt from the Voice page: [ARG_KIND] is an `AppPromptKind`'s name. */
         object AppPrompt {
             const val ARG_KIND = "kind"
             const val ROUTE = "app-prompt/{$ARG_KIND}"

@@ -1,8 +1,11 @@
 package com.tiffles.travelingtavern.ui.settings.voice
 
+import androidx.annotation.StringRes
+import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 
 /** The three chips of Character voices. */
@@ -21,7 +24,7 @@ enum class VoiceSource {
 /** Whether this phone can read aloud in its own language. */
 enum class PhoneVoicesState { Loading, Ready, None, Failed }
 
-/** What the Character voices page says went wrong. */
+/** What the Voice pages say went wrong. */
 sealed interface VoiceSaveProblem {
     data object Failed : VoiceSaveProblem
 
@@ -33,6 +36,25 @@ sealed interface VoiceSaveProblem {
 
     /** Kokoro can't be at the address that was typed. */
     data object NotLocal : VoiceSaveProblem
+}
+
+/** Null: it was saved. */
+internal fun VoiceServiceChange.problem(): VoiceSaveProblem? = when (this) {
+    VoiceServiceChange.Saved -> null
+    VoiceServiceChange.Newer -> VoiceSaveProblem.Newer
+    VoiceServiceChange.Failed -> VoiceSaveProblem.Failed
+}
+
+@StringRes
+internal fun VoiceSaveProblem.textRes(): Int = when (this) {
+    VoiceSaveProblem.Failed -> R.string.voice_save_failed
+    VoiceSaveProblem.Newer -> R.string.app_prompt_newer
+    VoiceSaveProblem.NotLocal -> R.string.voice_kokoro_not_local
+    is VoiceSaveProblem.NotConnected -> when (service) {
+        VoiceService.Kokoro -> R.string.voice_check_kokoro
+        VoiceService.Other -> R.string.voice_check_key_address
+        else -> R.string.voice_check_key
+    }
 }
 
 /** OpenRouter's speech models. */

@@ -119,7 +119,7 @@ private fun SaveBar(state: CharacterVoicesUiState.Content, keyField: TextFieldSt
     if (!state.offersThisPhone && !state.offersConnect && state.problem == null) return
     FormBottomBar {
         state.problem?.let {
-            ErrorLine(stringResource(it.text()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            ErrorLine(stringResource(it.textRes()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         if (state.offersThisPhone) {
             Button(onClick = actions.onUseThisPhone, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -145,17 +145,6 @@ private fun ConnectButton(state: CharacterVoicesUiState.Content, keyField: TextF
         Text(stringResource(if (isConnecting) R.string.voice_connecting else R.string.voice_connect))
     }
     if (isConnecting) SheetOutlinedButton(stringResource(R.string.voice_connect_cancel), actions.onCancel)
-}
-
-private fun VoiceSaveProblem.text(): Int = when (this) {
-    VoiceSaveProblem.Failed -> R.string.voice_save_failed
-    VoiceSaveProblem.Newer -> R.string.app_prompt_newer
-    VoiceSaveProblem.NotLocal -> R.string.voice_kokoro_not_local
-    is VoiceSaveProblem.NotConnected -> when (service) {
-        VoiceService.Kokoro -> R.string.voice_check_kokoro
-        VoiceService.Other -> R.string.voice_check_key_address
-        else -> R.string.voice_check_key
-    }
 }
 
 @Composable

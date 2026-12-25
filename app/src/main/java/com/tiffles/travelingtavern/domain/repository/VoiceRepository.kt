@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
@@ -30,6 +31,12 @@ interface VoiceRepository {
 
     /** The voices of the service in use, as last read by [loadVoices]; null before that. */
     val voices: StateFlow<Voices?>
+
+    /**
+     * Saves who turns the user's own voice notes into text. [key]: typed by the user for a service, for SillyTavern's own
+     * store of keys; empty: the one saved there. Nothing is tried or sent to the service.
+     */
+    suspend fun setTextService(service: TextService, key: String = ""): VoiceServiceChange
 
     /** Saves [service], which needs nothing filled in: None or This phone. */
     suspend fun setService(service: VoiceService): VoiceServiceChange

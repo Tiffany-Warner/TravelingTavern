@@ -228,7 +228,8 @@ class BridgeClientTest {
         client.stopVoiceNote()
         assertTrue(client.voiceNotePiece("v2", 0, "AQID"))
         client.cancelVoiceNote("v2")
-        assertTrue(scriptsRun().size == 8)
+        client.cancelVoiceText("v3")
+        assertTrue(scriptsRun().size == 9)
 
         every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("null") }
         assertFalse(client.importPiece("ci1", 1, "BA=="))

@@ -73,6 +73,7 @@ class AppPromptRepositoryImpl @Inject constructor(
     private fun AppPromptSet.wireName(): String = when (this) {
         AppPromptSet.Scene -> "scene"
         AppPromptSet.RealTime -> "realTime"
+        AppPromptSet.Voice -> "voice"
     }
 
     private fun AppPromptKind.wireName(): String = when (this) {
@@ -81,6 +82,7 @@ class AppPromptRepositoryImpl @Inject constructor(
         AppPromptKind.TheirSide -> "side"
         AppPromptKind.KnowsTheTime -> "time"
         AppPromptKind.NoticesAway -> "away"
+        AppPromptKind.VoiceNote -> "prompt"
     }
 
     internal companion object {

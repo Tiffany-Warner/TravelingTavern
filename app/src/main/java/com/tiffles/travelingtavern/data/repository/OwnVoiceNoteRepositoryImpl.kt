@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.VoiceNoteAbout
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.voice.AudioEncoder
 import com.tiffles.travelingtavern.data.voice.RECORDING_RATE
@@ -18,7 +19,11 @@ import com.tiffles.travelingtavern.data.voice.giveInPieces
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.voice.HeardResult
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
 import com.tiffles.travelingtavern.domain.repository.OwnVoiceNoteRepository
@@ -27,6 +32,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -40,8 +48,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
 /**
- * [OwnVoiceNoteRepository] with the phone's microphone and speech recognition; the sending goes through the JS bridge
- * (`voice-own.js`). What was said is never logged.
+ * [OwnVoiceNoteRepository] with the phone's microphone and speech recognition; the sending, a service's text and the
+ * corrections go through the JS bridge (`voice-own.js`, `voice-to-text.js`, `voice-fix.js`). What was said is never logged.
  */
 @Singleton
 class OwnVoiceNoteRepositoryImpl @Inject constructor(
@@ -76,7 +84,12 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun textOf(recording: VoiceRecording): HeardResult = try {
+    override suspend fun textOf(recording: VoiceRecording): HeardResult {
+        val service = bridge.voiceSettings.value?.toText ?: TextService.ThisPhone
+        return if (service == TextService.ThisPhone) phoneTextOf(recording) else serviceTextOf(recording)
+    }
+
+    private suspend fun phoneTextOf(recording: VoiceRecording): HeardResult = try {
         // Google's recognizer needs about half as long as the recording is, on a slow phone.
         withTimeoutOrNull(HEAR_LIMIT + recording.length) { speechToText.textOf(files.recordingFile(recording.id)) } ?: HeardResult.Failed
     } catch (e: CancellationException) {
@@ -86,18 +99,30 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         HeardResult.Failed
     }
 
+    /** What the service in use hears. It gets the recording as a WAV file, which every one of them takes. */
+    private suspend fun serviceTextOf(recording: VoiceRecording): HeardResult {
+        val requestId = UUID.randomUUID().toString()
+        var answer: BridgeMessage.VoiceTextResult? = null
+        try {
+            if (!hand(requestId, recording, ".wav") { samples, wav -> samples.writeTo(wav) }) return HeardResult.Failed
+            answer = askPage(TEXT_LIMIT, { it.requestId == requestId }) { client.turnIntoText(requestId) }
+            return when {
+                answer?.ok != true -> HeardResult.Failed
+                answer.text.isBlank() -> HeardResult.NoWords
+                else -> HeardResult.Words(answer.text)
+            }
+        } finally {
+            if (answer == null) scope.launch { client.cancelVoiceText(requestId) }
+        }
+    }
+
     override suspend fun send(chat: ChatRef, recording: VoiceRecording, words: String): VoiceNoteSendResult {
         val requestId = UUID.randomUUID().toString()
         var answer: BridgeMessage.VoiceNoteResult? = null
         try {
-            if (!hand(requestId, recording)) return VoiceNoteSendResult.NotSent
+            if (!hand(requestId, recording, ".m4a", encoder::encode)) return VoiceNoteSendResult.NotSent
             val about = VoiceNoteAbout(recording.length.toDouble(DurationUnit.SECONDS), recording.wave)
-            answer = withTimeoutOrNull(SEND_LIMIT) {
-                bridge.messages.sendAndAwait({ client.sendVoiceNote(requestId, chat, words, about) }) {
-                    // A page that starts again has forgotten the note.
-                    it == BridgeMessage.Ready || (it is BridgeMessage.VoiceNoteResult && it.requestId == requestId)
-                }
-            } as? BridgeMessage.VoiceNoteResult
+            answer = askPage(SEND_LIMIT, { it.requestId == requestId }) { client.sendVoiceNote(requestId, chat, words, about) }
             return when {
                 answer?.ok == true -> VoiceNoteSendResult.Sent
                 answer?.error == "notConnected" -> VoiceNoteSendResult.NotConnected
@@ -109,19 +134,33 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Gives the page [recording] as a small sound file. */
-    private suspend fun hand(requestId: String, recording: VoiceRecording): Boolean = withContext(Dispatchers.IO) {
-        val m4a = files.noteFile(".m4a")
+    /** Sends the page a command and waits for its answer. Null when it can't take it, is too late, or starts again: then it has forgotten the command. */
+    private suspend inline fun <reified T : BridgeMessage> askPage(
+        limit: Duration,
+        crossinline isMine: (T) -> Boolean,
+        noinline send: suspend () -> Boolean
+    ): T? = withTimeoutOrNull(limit) {
+        bridge.messages.sendAndAwait(send) { it == BridgeMessage.Ready || (it is T && isMine(it)) }
+    } as? T
+
+    /** Gives the page [recording] as a sound file of the kind [write] makes. */
+    private suspend fun hand(
+        requestId: String,
+        recording: VoiceRecording,
+        extension: String,
+        write: suspend (WavAudio, File) -> Unit
+    ): Boolean = withContext(Dispatchers.IO) {
+        val sound = files.noteFile(extension)
         try {
-            encoder.encode(samplesOf(files.recordingFile(recording.id)), m4a)
-            m4a.giveInPieces { index, base64 -> client.voiceNotePiece(requestId, index, base64) }
+            write(samplesOf(files.recordingFile(recording.id)), sound)
+            sound.giveInPieces { index, base64 -> client.voiceNotePiece(requestId, index, base64) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Not handed over: ${e.javaClass.simpleName}")
             false
         } finally {
-            m4a.delete()
+            sound.delete()
         }
     }
 
@@ -144,12 +183,30 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         scope.launch(Dispatchers.IO) { files.recordingFile(recording.id).delete() }
     }
 
+    override val taps: Flow<OwnVoiceNoteTap> = bridge.messages.filterIsInstance<BridgeMessage.VoiceNoteTapped>().map { it.toDomain() }
+
+    override suspend fun fixText(note: OwnVoiceNote, text: String, wantsReply: Boolean): OwnVoiceNoteChange =
+        change(FIX_LIMIT) { client.fixVoiceNote(it, note, text, wantsReply) }
+
+    override suspend fun delete(note: OwnVoiceNote): OwnVoiceNoteChange = change(DELETE_LIMIT) { client.deleteVoiceNote(it, note) }
+
+    private suspend fun change(limit: Duration, send: suspend (requestId: String) -> Boolean): OwnVoiceNoteChange {
+        val requestId = UUID.randomUUID().toString()
+        val answer = askPage<BridgeMessage.VoiceFixResult>(limit, { it.requestId == requestId }) { send(requestId) }
+        return answer?.toDomain() ?: OwnVoiceNoteChange.Failed
+    }
+
     private fun samplesOf(file: File) = WavAudio.readSamples(file, RECORDING_RATE)
 
     internal companion object {
         val LONGEST = 2.minutes
         val SHORTEST = 1.seconds
         val HEAR_LIMIT = 60.seconds
+
+        /** Each longer than the page's own limits, after which it answers. */
+        val TEXT_LIMIT = 100.seconds
+        val FIX_LIMIT = 90.seconds
+        val DELETE_LIMIT = 150.seconds
 
         /**
          * The page answers by itself within about two minutes. Only a server that stops answering in the middle of

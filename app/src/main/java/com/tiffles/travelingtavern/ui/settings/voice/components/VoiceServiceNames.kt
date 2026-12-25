@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.voice.components
 
 import androidx.annotation.StringRes
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 
 @StringRes
@@ -12,6 +13,15 @@ fun VoiceService.nameRes(): Int = when (this) {
     VoiceService.Kokoro -> R.string.voice_kokoro
     VoiceService.OpenRouter -> R.string.voice_openrouter
     VoiceService.Other -> R.string.voice_other
+}
+
+@StringRes
+fun TextService.nameRes(): Int = when (this) {
+    TextService.ThisPhone -> R.string.voice_this_phone
+    TextService.ElevenLabs -> R.string.voice_elevenlabs
+    TextService.Groq -> R.string.voice_groq
+    TextService.Mistral -> R.string.voice_mistral
+    TextService.OpenAi -> R.string.voice_openai
 }
 
 /** The line under the name in the list to choose from. */

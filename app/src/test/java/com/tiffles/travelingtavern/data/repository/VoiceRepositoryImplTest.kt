@@ -14,6 +14,7 @@ import com.tiffles.travelingtavern.data.voice.SamplePlayer
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
@@ -100,6 +101,30 @@ class VoiceRepositoryImplTest {
         assertEquals(VoiceService.None, repository.service.value)
         bridge.onPageState(PageState.Error(PageError.SignInRequired))
         assertNull(repository.service.value)
+    }
+
+    @Test
+    fun `who turns the user's voice into text, and which services have a key`() {
+        page("voiceSettings", ""","service":"none"""")
+        assertEquals(TextService.ThisPhone, repository.settings.value?.toText)
+        page("voiceSettings", ""","service":"none","toText":"openai","textKeys":["groq","openai","a new one"]""")
+        assertEquals(TextService.OpenAi, repository.settings.value?.toText)
+        assertEquals(setOf(TextService.Groq, TextService.OpenAi), repository.settings.value?.textKeys)
+        page("voiceSettings", ""","service":"none","toText":"a new one"""")
+        assertEquals(TextService.ThisPhone, repository.settings.value?.toText)
+    }
+
+    @Test
+    fun `a text service gets longer than another setting, for its key`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.setTextService(any(), any(), any()) } answers { requestId = firstArg(); true }
+        val change = async { repository.setTextService(TextService.Groq, "abc") }
+        advanceTimeBy(VoiceRepositoryImpl.SAVE_LIMIT + 1.seconds)
+        page("voiceSettingsResult", ""","requestId":"$requestId","ok":true""")
+        assertEquals(VoiceServiceChange.Saved, change.await())
+        coVerify(exactly = 1) { client.setTextService(any(), TextService.Groq, "abc") }
+        val late = async { repository.setTextService(TextService.Groq) }
+        advanceTimeBy(VoiceRepositoryImpl.TEXT_SERVICE_LIMIT + 1.seconds)
+        assertEquals(VoiceServiceChange.Failed, late.await())
     }
 
     @Test

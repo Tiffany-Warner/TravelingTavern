@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
@@ -84,6 +85,9 @@ class VoiceRepositoryImpl @Inject constructor(
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override suspend fun setService(service: VoiceService): VoiceServiceChange = change { client.setVoiceService(it, service) }
+
+    override suspend fun setTextService(service: TextService, key: String): VoiceServiceChange =
+        change(TEXT_SERVICE_LIMIT) { client.setTextService(it, service, key) }
 
     override suspend fun connect(service: VoiceService, form: VoiceServiceForm, key: String): VoiceConnectResult {
         val answer = ask<BridgeMessage.VoiceConnectResult>(limitOf(service) + CONNECT_EXTRA, { it.requestId }) {
@@ -180,8 +184,8 @@ class VoiceRepositoryImpl @Inject constructor(
         scope.launch { client.stopVoiceNote() }
     }
 
-    private suspend fun change(send: suspend (requestId: String) -> Boolean): VoiceServiceChange {
-        val answer = ask<BridgeMessage.VoiceSettingsResult>(SAVE_LIMIT, { it.requestId }, send)
+    private suspend fun change(limit: Duration = SAVE_LIMIT, send: suspend (requestId: String) -> Boolean): VoiceServiceChange {
+        val answer = ask<BridgeMessage.VoiceSettingsResult>(limit, { it.requestId }, send)
         return when {
             answer?.ok == true -> VoiceServiceChange.Saved
             answer?.error == "newer" -> VoiceServiceChange.Newer
@@ -228,6 +232,9 @@ class VoiceRepositoryImpl @Inject constructor(
     internal companion object {
         /** Longer than the page's own 30 s, after which it puts the old setting back and says so. */
         val SAVE_LIMIT = 35.seconds
+
+        /** The page first writes the key and reads the keys again, 30 s each at most. */
+        val TEXT_SERVICE_LIMIT = 95.seconds
         private val LIST_LIMIT = 35.seconds
         private val ANSWER_EXTRA = 10.seconds
 

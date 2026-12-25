@@ -47,7 +47,7 @@ internal fun VoiceNoteEffects(
     val scope = rememberCoroutineScope()
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         if (isGranted) chatFile()?.let { viewModel.start(it, mayRecord = true) }
-        else scope.launch { if (snackbarHostState.showNeedsMicrophone(resources) == SnackbarResult.ActionPerformed) context.openAppSettings() }
+        else scope.launch { snackbarHostState.askForMicrophoneInSettings(context, resources) }
     }
     val sent by rememberUpdatedState(onSent)
     val openApiConnections by rememberUpdatedState(onOpenApiConnections)
@@ -70,11 +70,15 @@ internal fun VoiceNoteEffects(
     }
 }
 
-private suspend fun SnackbarHostState.showNeedsMicrophone(resources: Resources): SnackbarResult = showSnackbar(
-    message = resources.getString(R.string.own_voice_needs_microphone),
-    actionLabel = resources.getString(R.string.own_voice_open_settings),
-    duration = SnackbarDuration.Long
-)
+/** Says that voice notes need the microphone; its button opens the app's page in the phone's settings. */
+internal suspend fun SnackbarHostState.askForMicrophoneInSettings(context: Context, resources: Resources) {
+    val result = showSnackbar(
+        message = resources.getString(R.string.own_voice_needs_microphone),
+        actionLabel = resources.getString(R.string.own_voice_open_settings),
+        duration = SnackbarDuration.Long
+    )
+    if (result == SnackbarResult.ActionPerformed) context.openAppSettings()
+}
 
 private fun Context.openAppSettings() =
     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

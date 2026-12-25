@@ -40,6 +40,7 @@ class RecordingBarTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 RecordingBar(
                     state, onDiscard = { calls += "discard" }, onSend = { calls += "send" }, onTogglePlay = { calls += "play" },
+                    onOpenVoiceSettings = { calls += "settings" },
                     modifier = Modifier.width(344.dp)
                 )
             }
@@ -95,6 +96,13 @@ class RecordingBarTest {
     fun aPhoneThatCannotHear_saysSoWithTryAgain() = problem(VoiceNoteProblem.CannotHear, R.string.own_voice_cannot_hear)
 
     @Test
+    fun aPhoneThatCannotHear_offersTheVoiceSettings_alsoAtTheLargestFont() {
+        show(VoiceNoteUiState.Kept(recording, VoiceNoteProblem.CannotHear), fontScale = 2f)
+        text(R.string.own_voice_open_settings).assertIsDisplayed().performClick()
+        assertEquals(listOf("settings"), calls)
+    }
+
+    @Test
     fun notSent_saysSoWithTryAgain_alsoAtTheLargestFont() = problem(VoiceNoteProblem.NotSent, R.string.own_voice_not_sent, fontScale = 2f)
 
     private fun problem(problem: VoiceNoteProblem, @StringRes message: Int, fontScale: Float = 1f) {
@@ -102,6 +110,7 @@ class RecordingBarTest {
         text(message).assertIsDisplayed()
         button(R.string.own_voice_play).assertIsDisplayed()
         button(R.string.own_voice_send).assertDoesNotExist()
+        if (problem != VoiceNoteProblem.CannotHear) text(R.string.own_voice_open_settings).assertDoesNotExist()
         text(R.string.own_voice_try_again).assertIsDisplayed().performClick()
         assertEquals(listOf("send"), calls)
     }

@@ -222,7 +222,7 @@ private fun Editor(kind: AppPromptKind, state: AppPromptEditorContentState.Editi
 private fun AppPromptKind.exampleRes(): Int? = when (this) {
     AppPromptKind.KnowsTheTime -> R.string.time_prompt_example
     AppPromptKind.NoticesAway -> R.string.time_prompt_example_away
-    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide -> null
+    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, AppPromptKind.VoiceNote -> null
 }
 
 @Composable

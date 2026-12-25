@@ -288,7 +288,8 @@ sealed interface BridgeMessage {
      * Who makes the audio of the characters' voice notes: `none`, `phone`, `elevenlabs`, `kokoro`, `openrouter` or
      * `other`, with what is filled in for the services and whether SillyTavern has a key for them ([otherKeyAddress]:
      * the address Other's is for). [everyone] and [characters] are the voices chosen for the service in use. Posted at
-     * the start and after each change. [toString] shows only the service.
+     * the start and after each change. [toText]: who turns the user's own voice notes into text, `phone`, `elevenlabs`,
+     * `groq`, `mistral` or `openai`; [textKeys]: the ones SillyTavern has a key for. [toString] shows only the service.
      */
     @Serializable
     data class VoiceSettings(
@@ -304,12 +305,14 @@ sealed interface BridgeMessage {
         val hasOpenRouterKey: Boolean = false,
         val otherKeyAddress: String? = null,
         val everyone: String? = null,
-        val characters: Map<String, String> = emptyMap()
+        val characters: Map<String, String> = emptyMap(),
+        val toText: String = "phone",
+        val textKeys: List<String> = emptyList()
     ) : BridgeMessage {
         override fun toString() = "VoiceSettings(service=$service)"
     }
 
-    /** The answer to `setVoiceService` and `chooseServiceVoice`. [error]: `newer` or `failed`; nothing was changed then. */
+    /** The answer to `setVoiceService`, `chooseServiceVoice` and `setTextService`. [error]: `newer` or `failed`; nothing was changed then. */
     @Serializable
     data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
@@ -370,6 +373,44 @@ sealed interface BridgeMessage {
      */
     @Serializable
     data class VoiceNoteResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /** The answer to `turnIntoText`: what a service heard in a recording, empty for no words. [toString] never shows it. */
+    @Serializable
+    data class VoiceTextResult(val requestId: String, val ok: Boolean, val text: String = "") : BridgeMessage {
+        override fun toString() = "VoiceTextResult(requestId=$requestId, ok=$ok)"
+    }
+
+    /**
+     * Fix the text ([action] [FIX]) or Record again ([AGAIN]) was tapped under one of the user's voice notes; the parser
+     * drops anything else. [text]: what it says. [isLatest]: it is their newest, with at most one reply after it, by
+     * [replyBy]. [toString] never shows the text.
+     */
+    @Serializable
+    data class VoiceNoteTapped(
+        val action: String,
+        val characterId: String,
+        val chatFile: String,
+        val messageId: Int,
+        val sendDate: String,
+        val text: String,
+        val isLatest: Boolean,
+        val replyBy: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "VoiceNoteTapped(action=$action, messageId=$messageId, isLatest=$isLatest)"
+
+        companion object {
+            const val FIX = "fix"
+            const val AGAIN = "again"
+            val ACTIONS = setOf(FIX, AGAIN)
+        }
+    }
+
+    /**
+     * The answer to `fixVoiceNote` and `deleteVoiceNote`: done and saved. [error]: `stale`, `busy`, `notConnected` or
+     * `failed`, or `noReply` when the text was saved but no reply could be asked for.
+     */
+    @Serializable
+    data class VoiceFixResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
      * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they

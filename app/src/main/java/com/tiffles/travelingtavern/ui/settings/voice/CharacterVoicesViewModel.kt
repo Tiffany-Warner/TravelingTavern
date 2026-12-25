@@ -9,7 +9,6 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceQuality
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
-import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
 import com.tiffles.travelingtavern.domain.repository.PageRepository
@@ -151,11 +150,7 @@ class CharacterVoicesViewModel @Inject constructor(
     private fun save(service: VoiceService) {
         local.update { it.copy(isSaving = true, problem = null) }
         viewModelScope.launch {
-            val problem = when (voices.setService(service)) {
-                VoiceServiceChange.Saved -> null
-                VoiceServiceChange.Newer -> VoiceSaveProblem.Newer
-                VoiceServiceChange.Failed -> VoiceSaveProblem.Failed
-            }
+            val problem = voices.setService(service).problem()
             // None that wasn't saved goes back to what is in use; This phone stays open, with its button.
             val shown = VoiceSource.of(service).takeUnless { problem != null && service == VoiceService.None }
             edit { it.copy(isSaving = false, problem = problem, shown = shown) }

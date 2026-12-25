@@ -89,6 +89,8 @@ import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
 import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheet
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
+import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteHost
+import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteViewModel
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteEffects
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteViewModel
@@ -180,7 +182,8 @@ fun ChatScreen(
     displayViewModel: ChatDisplayViewModel = hiltViewModel(),
     sceneViewModel: SceneViewModel = hiltViewModel(),
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
-    voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel()
+    voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel(),
+    fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -205,6 +208,14 @@ fun ChatScreen(
         snackbarHostState = snackbarHostState,
         chatFile = { viewModel.followedChatFile },
         onSent = viewModel::onVoiceNoteSent,
+        onOpenApiConnections = onOpenApiConnections
+    )
+    FixVoiceNoteHost(
+        viewModel = fixVoiceNoteViewModel,
+        recorder = voiceNoteViewModel,
+        snackbarHostState = snackbarHostState,
+        chatFile = { viewModel.followedChatFile },
+        onReplyAsked = viewModel::onVoiceNoteSent,
         onOpenApiConnections = onOpenApiConnections
     )
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
@@ -280,7 +291,8 @@ fun ChatScreen(
                 onStart = { viewModel.followedChatFile?.let { voiceNoteViewModel.start(it, context.mayRecord()) } },
                 onDiscard = voiceNoteViewModel::discard,
                 onSend = voiceNoteViewModel::send,
-                onTogglePlay = voiceNoteViewModel::togglePlay
+                onTogglePlay = voiceNoteViewModel::togglePlay,
+                onOpenVoiceSettings = onOpenVoiceSettings
             )
         ),
         voiceNote = voiceNote,

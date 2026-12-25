@@ -65,7 +65,13 @@ fun ChatInputBar(
             if (voiceNote == VoiceNoteUiState.Idle) {
                 MessageContainer(text, generating, canSend, onTextChange, onSend, onWriteForMe, onStop)
             } else {
-                RecordingBar(voiceNote, voiceNoteActions.onDiscard, voiceNoteActions.onSend, voiceNoteActions.onTogglePlay)
+                RecordingBar(
+                    state = voiceNote,
+                    onDiscard = voiceNoteActions.onDiscard,
+                    onSend = voiceNoteActions.onSend,
+                    onTogglePlay = voiceNoteActions.onTogglePlay,
+                    onOpenVoiceSettings = voiceNoteActions.onOpenVoiceSettings
+                )
             }
             val areEnabled = chipsEnabled && !generating && voiceNote == VoiceNoteUiState.Idle
             InputBarChipRow(first = persona?.let { { PersonaChip(persona = it, onClick = onPersonaClick) } }) {
@@ -81,7 +87,8 @@ data class VoiceNoteActions(
     val onStart: () -> Unit = {},
     val onDiscard: () -> Unit = {},
     val onSend: () -> Unit = {},
-    val onTogglePlay: () -> Unit = {}
+    val onTogglePlay: () -> Unit = {},
+    val onOpenVoiceSettings: () -> Unit = {}
 )
 
 /** The rounded container: the field plus Write for me and Send / Stop. */

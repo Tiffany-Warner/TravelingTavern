@@ -16,6 +16,9 @@ import com.tiffles.travelingtavern.data.voice.VoiceRecorder
 import com.tiffles.travelingtavern.data.voice.WavAudio
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.voice.HeardResult
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
@@ -198,6 +201,100 @@ class OwnVoiceNoteRepositoryImplTest {
         assertEquals(VoiceNoteSendResult.NotSent, repository.send(chat, recording, "Hey"))
         coVerify(exactly = 4) { client.cancelVoiceNote(any()) }
         coVerify(exactly = 3) { client.sendVoiceNote(any(), any(), any(), any()) }
+    }
+
+    private fun serviceInUse(name: String = "groq") = page("voiceSettings", ""","service":"none","toText":"$name","textKeys":["$name"]""")
+
+    @Test
+    fun `a service gets the recording as a WAV file and what it heard counts`() = runBlocking {
+        serviceInUse()
+        hear = { error("not the phone") }
+        val pieces = mutableListOf<ByteArray>()
+        coEvery { client.voiceNotePiece(any(), any(), any()) } answers { pieces += Base64.getDecoder().decode(thirdArg<String>()); true }
+        coEvery { client.turnIntoText(any()) } answers { requestId.complete(firstArg()); true }
+        val recording = recorded()
+        val answers = mapOf(
+            """"ok":true,"text":"Hey there"""" to "Hey there",
+            """"ok":true,"text":""""" to HeardResult.NoWords,
+            """"ok":false""" to HeardResult.Failed
+        )
+        answers.forEach { (answer, expected) ->
+            pieces.clear()
+            requestId = CompletableDeferred()
+            val hearing = async { repository.textOf(recording) }
+            val id = withTimeout(5.seconds) { requestId.await() }
+            page("voiceTextResult", ""","requestId":"another","ok":true,"text":"No"""")
+            page("voiceTextResult", ""","requestId":"$id",$answer""")
+            val heard = withTimeout(5.seconds) { hearing.await() }
+            assertEquals(expected, (heard as? HeardResult.Words)?.text ?: heard)
+            val wav = File(folder.root, "got.wav").apply { writeBytes(pieces.reduce(ByteArray::plus)) }
+            assertEquals(6.seconds, WavAudio.read(wav)?.length)
+        }
+        coVerify(exactly = 3) { client.turnIntoText(any()) }
+        coVerify(exactly = 0) { client.cancelVoiceText(any()) }
+        assertEquals(listOf("${recording.id}.pcm"), leftFiles())
+    }
+
+    @Test
+    fun `X, a page that starts again and one that refuses all let go of a service's text`() = runBlocking {
+        serviceInUse("elevenlabs")
+        coEvery { client.turnIntoText(any()) } answers { requestId.complete(firstArg()); true }
+        val recording = recorded()
+        val hearing = launch { repository.textOf(recording) }
+        val id = withTimeout(5.seconds) { requestId.await() }
+        hearing.cancelAndJoin()
+        coVerify(exactly = 1) { client.cancelVoiceText(id) }
+
+        requestId = CompletableDeferred()
+        val reloaded = async { repository.textOf(recording) }
+        withTimeout(5.seconds) { requestId.await() }
+        page("ready")
+        assertEquals(HeardResult.Failed, withTimeout(5.seconds) { reloaded.await() })
+
+        coEvery { client.voiceNotePiece(any(), any(), any()) } returns false
+        assertEquals(HeardResult.Failed, repository.textOf(recording))
+        coVerify(exactly = 3) { client.cancelVoiceText(any()) }
+        coVerify(exactly = 2) { client.turnIntoText(any()) }
+    }
+
+    @Test
+    fun `the page's taps come with their voice note`() = runBlocking {
+        val taps = mutableListOf<OwnVoiceNoteTap>()
+        val watching = launch(Dispatchers.Unconfined) { repository.taps.collect { taps += it } }
+        val note = OwnVoiceNote(chat, 3, "today", "Hey", isLatest = true, replyBy = "Theo")
+        val body = ""","characterId":"Theo.png","chatFile":"Theo - 1","messageId":3,"sendDate":"today","text":"Hey""" + '"'
+        page("voiceNoteTapped", "$body,\"action\":\"fix\",\"isLatest\":true,\"replyBy\":\"Theo\"")
+        page("voiceNoteTapped", "$body,\"action\":\"again\",\"isLatest\":true,\"replyBy\":null")
+        page("voiceNoteTapped", "$body,\"action\":\"other\",\"isLatest\":true")
+        assertEquals(listOf(OwnVoiceNoteTap.FixText(note), OwnVoiceNoteTap.RecordAgain(note.copy(replyBy = null))), taps)
+        watching.cancel()
+    }
+
+    @Test
+    fun `fixing and deleting end as the page says, and as failed when it can't`() = runBlocking {
+        val note = OwnVoiceNote(chat, 3, "today", "Hey", isLatest = true, replyBy = "Theo")
+        coEvery { client.fixVoiceNote(any(), any(), any(), any()) } answers { requestId.complete(firstArg()); true }
+        coEvery { client.deleteVoiceNote(any(), any()) } answers { requestId.complete(firstArg()); true }
+        val answers = mapOf(
+            """"ok":true""" to OwnVoiceNoteChange.Done,
+            """"ok":false,"error":"noReply"""" to OwnVoiceNoteChange.NoReply,
+            """"ok":false,"error":"notConnected"""" to OwnVoiceNoteChange.NotConnected,
+            """"ok":false,"error":"busy"""" to OwnVoiceNoteChange.Busy,
+            """"ok":false,"error":"stale"""" to OwnVoiceNoteChange.Stale,
+            """"ok":false,"error":"failed"""" to OwnVoiceNoteChange.Failed
+        )
+        answers.forEach { (answer, expected) ->
+            listOf(suspend { repository.fixText(note, "Hi", wantsReply = true) }, suspend { repository.delete(note) }).forEach { change ->
+                requestId = CompletableDeferred()
+                val changing = async { change() }
+                val id = withTimeout(5.seconds) { requestId.await() }
+                page("voiceFixResult", ""","requestId":"$id",$answer""")
+                assertEquals(expected, withTimeout(5.seconds) { changing.await() })
+            }
+        }
+        coVerify(exactly = 6) { client.fixVoiceNote(any(), note, "Hi", true) }
+        coEvery { client.deleteVoiceNote(any(), any()) } returns false
+        assertEquals(OwnVoiceNoteChange.Failed, repository.delete(note))
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +55,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The user's voice note in place of the message field: X, the time and the wave, and Send, or Try again under what went
- * wrong. X always throws the recording away. The screen stays on while it records or sends.
+ * wrong. When the phone can't turn it into text, Settings opens where a voice service can. X always throws the recording away. The screen stays on while it records or sends.
  */
 @Composable
 fun RecordingBar(
@@ -62,11 +63,12 @@ fun RecordingBar(
     onDiscard: () -> Unit,
     onSend: () -> Unit,
     onTogglePlay: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isAtWork = state is VoiceNoteUiState.Recording || state is VoiceNoteUiState.Sending
     Column(modifier.fillMaxWidth().then(if (isAtWork) Modifier.keepScreenOn() else Modifier)) {
-        (state as? VoiceNoteUiState.Kept)?.problem?.let { ProblemLine(it) }
+        (state as? VoiceNoteUiState.Kept)?.problem?.let { ProblemLine(it, onOpenVoiceSettings) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -106,21 +108,27 @@ private fun DiscardButton(isSending: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ProblemLine(problem: VoiceNoteProblem) {
+private fun ProblemLine(problem: VoiceNoteProblem, onOpenVoiceSettings: () -> Unit) {
     val text = when (problem) {
         VoiceNoteProblem.NoWords -> R.string.own_voice_no_words
         VoiceNoteProblem.NotHeard -> R.string.own_voice_not_heard
         VoiceNoteProblem.CannotHear -> R.string.own_voice_cannot_hear
         VoiceNoteProblem.NotSent -> R.string.own_voice_not_sent
     }
-    Row(
-        modifier = Modifier
-            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
-        Text(stringResource(text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    val offersSettings = problem == VoiceNoteProblem.CannotHear
+    Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = if (offersSettings) 4.dp else 12.dp)) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+            Text(stringResource(text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (offersSettings) {
+            TextButton(onClick = onOpenVoiceSettings, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.own_voice_open_settings))
+            }
+        }
     }
 }
 
@@ -218,8 +226,9 @@ private fun RecordingBarPreview() {
                 VoiceNoteUiState.Recording(6.seconds, List(60) { it * 37 % 100 }),
                 VoiceNoteUiState.Kept(recording),
                 VoiceNoteUiState.Sending(recording),
-                VoiceNoteUiState.Kept(recording, VoiceNoteProblem.NoWords)
-            ).forEach { RecordingBar(it, onDiscard = {}, onSend = {}, onTogglePlay = {}) }
+                VoiceNoteUiState.Kept(recording, VoiceNoteProblem.NoWords),
+                VoiceNoteUiState.Kept(recording, VoiceNoteProblem.CannotHear)
+            ).forEach { RecordingBar(it, onDiscard = {}, onSend = {}, onTogglePlay = {}, onOpenVoiceSettings = {}) }
         }
     }
 }

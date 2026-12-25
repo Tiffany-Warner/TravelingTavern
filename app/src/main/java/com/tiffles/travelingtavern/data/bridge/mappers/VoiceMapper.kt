@@ -1,6 +1,11 @@
 package com.tiffles.travelingtavern.data.bridge.mappers
 
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
@@ -32,8 +37,26 @@ internal fun BridgeMessage.VoiceSettings.toDomain() = VoiceSettings(
     choices = VoiceChoices(everyone, characters),
     hasElevenLabsKey = hasElevenLabsKey,
     hasOpenRouterKey = hasOpenRouterKey,
-    otherKeyAddress = otherKeyAddress
+    otherKeyAddress = otherKeyAddress,
+    toText = textServiceOf(toText) ?: TextService.ThisPhone,
+    textKeys = textKeys.mapNotNull(::textServiceOf).toSet()
 )
+
+private fun textServiceOf(wireName: String): TextService? = TextService.entries.firstOrNull { it.wireName() == wireName }
+
+internal fun BridgeMessage.VoiceNoteTapped.toDomain(): OwnVoiceNoteTap {
+    val note = OwnVoiceNote(ChatRef(characterId, chatFile), messageId, sendDate, text, isLatest, replyBy)
+    return if (action == BridgeMessage.VoiceNoteTapped.AGAIN) OwnVoiceNoteTap.RecordAgain(note) else OwnVoiceNoteTap.FixText(note)
+}
+
+internal fun BridgeMessage.VoiceFixResult.toDomain(): OwnVoiceNoteChange = when {
+    ok -> OwnVoiceNoteChange.Done
+    error == "noReply" -> OwnVoiceNoteChange.NoReply
+    error == "notConnected" -> OwnVoiceNoteChange.NotConnected
+    error == "busy" -> OwnVoiceNoteChange.Busy
+    error == "stale" -> OwnVoiceNoteChange.Stale
+    else -> OwnVoiceNoteChange.Failed
+}
 
 /** [service]'s voices. ElevenLabs has samples of its own; it is never asked to make one. */
 internal fun BridgeMessage.VoiceList.toDomain(service: VoiceService) = Voices(
@@ -88,6 +111,15 @@ internal fun VoiceService.wireName(): String = when (this) {
     VoiceService.Kokoro -> "kokoro"
     VoiceService.OpenRouter -> "openrouter"
     VoiceService.Other -> "other"
+}
+
+/** The name `voice-to-text.js` and SillyTavern's settings know it by. */
+internal fun TextService.wireName(): String = when (this) {
+    TextService.ThisPhone -> "phone"
+    TextService.ElevenLabs -> "elevenlabs"
+    TextService.Groq -> "groq"
+    TextService.Mistral -> "mistral"
+    TextService.OpenAi -> "openai"
 }
 
 private fun VoiceQuality.wireName(): String = when (this) {

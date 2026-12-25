@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 import kotlin.time.Duration
@@ -37,7 +39,7 @@ import kotlin.coroutines.resume
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
- * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece], [cancelVoiceNote], [cancelVoiceRequest] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece], [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
@@ -368,6 +370,35 @@ class BridgeClient @Inject constructor(
 
     /** Calls off the user's voice note [requestId] unless its message is in the chat already. Not gated: it only stops something. */
     suspend fun cancelVoiceNote(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceNote", JsonPrimitive(requestId)))
+
+    /**
+     * Saves who turns the user's voice notes into text. [key]: a new one for a service; empty: the one SillyTavern has.
+     * Answered by `voiceSettingsResult` tagged [requestId].
+     */
+    suspend fun setTextService(requestId: String, service: TextService, key: String) =
+        run(BridgeScript.call("setTextService", JsonPrimitive(requestId), JsonPrimitive(service.wireName()), JsonPrimitive(key)))
+
+    /** Has the service in use turn the recording given as [requestId], a WAV file, into text. Answered by `voiceTextResult`. */
+    suspend fun turnIntoText(requestId: String) = run(BridgeScript.call("turnIntoText", JsonPrimitive(requestId)))
+
+    /** Nobody waits for the text of [requestId] any more. Not gated: it only stops something. */
+    suspend fun cancelVoiceText(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceText", JsonPrimitive(requestId)))
+
+    /** Gives the user's voice note [note] the text [text]; with [wantsReply], then asks for a new reply. Answered by `voiceFixResult`. */
+    suspend fun fixVoiceNote(requestId: String, note: OwnVoiceNote, text: String, wantsReply: Boolean) = run(
+        BridgeScript.call(
+            "fixVoiceNote", JsonPrimitive(requestId), JsonPrimitive(note.chat.characterId), JsonPrimitive(note.chat.chatFile),
+            JsonPrimitive(note.messageId), JsonPrimitive(note.sendDate), JsonPrimitive(text), JsonPrimitive(wantsReply)
+        )
+    )
+
+    /** Deletes the user's latest voice note [note], after the reply to it when it has one. Answered by `voiceFixResult`. */
+    suspend fun deleteVoiceNote(requestId: String, note: OwnVoiceNote) = run(
+        BridgeScript.call(
+            "deleteVoiceNote", JsonPrimitive(requestId), JsonPrimitive(note.chat.characterId), JsonPrimitive(note.chat.chatFile),
+            JsonPrimitive(note.messageId), JsonPrimitive(note.sendDate), JsonPrimitive(note.replyBy != null)
+        )
+    )
 
     /** Stops the voice note that plays; audio being made is kept, but doesn't start. Not gated: it writes nothing. */
     suspend fun stopVoiceNote() = runUnchecked(BridgeScript.call("stopVoiceNote"))

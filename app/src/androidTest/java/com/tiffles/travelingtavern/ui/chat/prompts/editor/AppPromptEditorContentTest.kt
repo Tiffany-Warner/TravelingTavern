@@ -90,6 +90,18 @@ class AppPromptEditorContentTest {
     }
 
     @Test
+    fun voiceNote_hasOnlyThePrompt_andItsInfo() {
+        show(AppPromptKind.VoiceNote)
+        node(R.string.voice_note_prompt).assertIsDisplayed()
+        node(R.string.scene_prompt_label).assertExists()
+        node(R.string.app_prompt_names).performScrollTo().assertIsDisplayed()
+        node(R.string.scene_prompt_bubble).assertDoesNotExist()
+        node(R.string.scene_prompt_how_often).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.app_prompt_info_title)).performClick()
+        listOf(R.string.voice_note_info_what, R.string.voice_note_info_once, R.string.scene_info_note).forEach { node(it).assertExists() }
+    }
+
+    @Test
     fun reset_isOffForAnOriginal() {
         show(AppPromptKind.MindRead)
         composeRule.onNodeWithContentDescription(text(R.string.mb_prompt_more)).performClick()

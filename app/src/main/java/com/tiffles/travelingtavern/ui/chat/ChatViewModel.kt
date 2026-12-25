@@ -454,7 +454,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** The user's voice note is in the chat. If its reply can't start, the snackbar's Regenerate asks for one. */
+    /** The user's voice note is in the chat, or has its new text. If its reply can't start, the snackbar's Regenerate asks for one. */
     fun onVoiceNoteSent() {
         restoredText = null
         replyStart = ReplyStart.Regenerate

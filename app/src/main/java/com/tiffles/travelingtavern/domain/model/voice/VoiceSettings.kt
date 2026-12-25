@@ -2,7 +2,8 @@ package com.tiffles.travelingtavern.domain.model.voice
 
 /**
  * The voice settings as SillyTavern has them. [choices]: the voices chosen for the service in use (This phone's are
- * kept on the phone instead). Keys stay in SillyTavern; all the app knows is whether there is one.
+ * kept on the phone instead). [toText] turns the user's own voice notes into text. Keys stay in SillyTavern; all the app
+ * knows is whether there is one, for [toText] in [textKeys].
  */
 data class VoiceSettings(
     val setup: VoiceSetup,
@@ -10,7 +11,9 @@ data class VoiceSettings(
     val hasElevenLabsKey: Boolean = false,
     val hasOpenRouterKey: Boolean = false,
     /** The address Other's saved key is for; null: there is none. */
-    val otherKeyAddress: String? = null
+    val otherKeyAddress: String? = null,
+    val toText: TextService = TextService.ThisPhone,
+    val textKeys: Set<TextService> = emptySet()
 ) {
     /** SillyTavern has a key for [service] as it is filled in in [form]. A key never goes to a new address by itself. */
     fun hasKeyFor(service: VoiceService, form: VoiceServiceForm): Boolean = when (service) {

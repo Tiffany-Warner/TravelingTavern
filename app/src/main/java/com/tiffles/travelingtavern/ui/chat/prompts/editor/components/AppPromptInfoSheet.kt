@@ -58,12 +58,16 @@ private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (k
         AnnotatedString(stringResource(R.string.time_info_away_2)),
         AnnotatedString(stringResource(R.string.time_info_away_3))
     )
+    AppPromptKind.VoiceNote -> listOf(
+        AnnotatedString(stringResource(R.string.voice_note_info_what)),
+        AnnotatedString(stringResource(R.string.voice_note_info_once))
+    )
 }
 
 /** Where SillyTavern puts the text, for people who know it. */
 @StringRes
 private fun noteRes(kind: AppPromptKind): Int = when (kind.set) {
-    AppPromptSet.Scene -> R.string.scene_info_note
+    AppPromptSet.Scene, AppPromptSet.Voice -> R.string.scene_info_note
     AppPromptSet.RealTime -> R.string.time_info_note
 }
 

@@ -1,14 +1,18 @@
 package com.tiffles.travelingtavern.ui.settings.voice
 
 import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeAppPromptRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository.Companion.voices
+import com.tiffles.travelingtavern.domain.voicePrompts
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
@@ -41,12 +45,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The three Voice pages and Edit character's row, on one fake repository. */
+/** The Voice pages and Edit character's row, on one fake repository. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceViewModelsTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val voiceRepository = FakeVoiceRepository()
+    private val prompts = FakeAppPromptRepository().apply { saved = Result.success(voicePrompts()) }
     private val page = FakePageRepository()
 
     @Before
@@ -63,7 +68,7 @@ class VoiceViewModelsTest {
     @Test
     fun `the Voice page before and after it is set up`() = runTest(dispatcher) {
         voiceRepository.use(null)
-        val vm = VoiceSettingsViewModel(voiceRepository, page)
+        val vm = VoiceSettingsViewModel(voiceRepository, prompts, page)
         watch(vm.uiState)
         assertEquals(VoiceSettingsUiState.Loading, vm.uiState.value)
         voiceRepository.use(VoiceService.None)
@@ -73,6 +78,142 @@ class VoiceViewModelsTest {
         assertEquals(VoiceSettingsUiState.Content(VoiceService.ThisPhone, everyone = voices("a", "b").all[1]), vm.uiState.value)
         page.pageState.value = PageState.Error(PageError.Unreachable)
         assertEquals(VoiceSettingsUiState.Error(PageError.Unreachable), vm.uiState.value)
+    }
+
+    private fun TestScope.voicePage(saved: VoiceSettings = VoiceSettings(VoiceSetup(VoiceService.None))): VoiceSettingsViewModel {
+        voiceRepository.use(VoiceService.None, saved)
+        return VoiceSettingsViewModel(voiceRepository, prompts, page).also { watch(it.uiState) }
+    }
+
+    private val VoiceSettingsViewModel.content get() = uiState.value as VoiceSettingsUiState.Content
+
+    @Test
+    fun `the prompt's row follows what is saved, and stays when it can't be read`() = runTest(dispatcher) {
+        val vm = voicePage()
+        assertNull(vm.content.isPromptEdited)
+        vm.loadPrompt()
+        assertEquals(false, vm.content.isPromptEdited)
+        prompts.saved = Result.success(voicePrompts(isEdited = true))
+        page.pageReady.emit(Unit)
+        assertEquals(true, vm.content.isPromptEdited)
+        prompts.saved = Result.failure(IllegalStateException())
+        vm.loadPrompt()
+        assertEquals(true, vm.content.isPromptEdited)
+        assertEquals(setOf(AppPromptSet.Voice), prompts.setsRead.toSet())
+    }
+
+    @Test
+    fun `This phone is saved at once, one time, and not when it is already so`() = runTest(dispatcher) {
+        val vm = voicePage(VoiceSettings(VoiceSetup(VoiceService.None), toText = TextService.Groq))
+        assertEquals(YourVoiceNotesState(TextService.Groq), vm.content.yours)
+        voiceRepository.saveGate = CompletableDeferred()
+        vm.useThisPhone()
+        vm.useThisPhone()
+        assertEquals(YourVoiceNotesState(TextService.Groq, isSaving = true), vm.content.yours)
+        voiceRepository.saveGate?.complete(Unit)
+        assertEquals(YourVoiceNotesState(TextService.ThisPhone), vm.content.yours)
+        vm.useThisPhone()
+        assertEquals(listOf(TextService.ThisPhone to ""), voiceRepository.textServices)
+    }
+
+    @Test
+    fun `This phone that wasn't saved says so until the user goes on`() = runTest(dispatcher) {
+        val vm = voicePage(VoiceSettings(VoiceSetup(VoiceService.None), toText = TextService.Groq))
+        voiceRepository.change = VoiceServiceChange.Newer
+        vm.useThisPhone()
+        assertEquals(YourVoiceNotesState(TextService.Groq, problem = VoiceSaveProblem.Newer), vm.content.yours)
+        voiceRepository.change = VoiceServiceChange.Failed
+        vm.useThisPhone()
+        assertEquals(VoiceSaveProblem.Failed, vm.content.yours.problem)
+        vm.forgetProblem()
+        assertNull(vm.content.yours.problem)
+    }
+
+    // Your voice notes
+
+    private fun TestScope.textService(
+        toText: TextService = TextService.ThisPhone,
+        keys: Set<TextService> = emptySet(),
+        handle: SavedStateHandle = SavedStateHandle()
+    ): TextServiceViewModel {
+        voiceRepository.use(VoiceService.None, VoiceSettings(VoiceSetup(VoiceService.None), toText = toText, textKeys = keys))
+        return TextServiceViewModel(handle, voiceRepository, page).also { watch(it.uiState) }
+    }
+
+    private val TextServiceViewModel.content get() = uiState.value as TextServiceUiState.Content
+
+    @Test
+    fun `no service is picked by itself, and none can be used without a key`() = runTest(dispatcher) {
+        val vm = textService(keys = setOf(TextService.Mistral))
+        assertNull(vm.content.service)
+        assertFalse(vm.content.canUse(hasTypedKey = true))
+        vm.pickService(TextService.Groq)
+        assertFalse(vm.content.hasSavedKey)
+        vm.use()
+        assertTrue(voiceRepository.textServices.isEmpty())
+        vm.pickService(TextService.Mistral)
+        assertTrue(vm.content.hasSavedKey)
+        assertTrue(vm.content.canUse(hasTypedKey = false))
+    }
+
+    @Test
+    fun `Use this service saves the typed key once, empties the field and closes`() = runTest(dispatcher) {
+        val vm = textService()
+        val closes = watch(vm.saved)
+        vm.pickService(TextService.OpenAi)
+        vm.keyField.setTextAndPlaceCursorAtEnd(" abc ")
+        voiceRepository.saveGate = CompletableDeferred()
+        vm.use()
+        vm.use()
+        vm.pickService(TextService.Groq)
+        assertEquals(TextServiceUiState.Content(TextService.OpenAi, isSaving = true), vm.content)
+        assertEquals("", vm.keyField.text.toString())
+        assertTrue(closes.isEmpty())
+        voiceRepository.saveGate?.complete(Unit)
+        assertEquals(listOf(TextService.OpenAi to "abc"), voiceRepository.textServices)
+        assertEquals(1, closes.size)
+    }
+
+    @Test
+    fun `a saved key is used as it is, and a service that wasn't saved stays open`() = runTest(dispatcher) {
+        val vm = textService(toText = TextService.ElevenLabs, keys = setOf(TextService.ElevenLabs))
+        val closes = watch(vm.saved)
+        assertEquals(TextService.ElevenLabs, vm.content.service)
+        voiceRepository.change = VoiceServiceChange.Failed
+        vm.use()
+        assertEquals(TextServiceUiState.Content(TextService.ElevenLabs, hasSavedKey = true, problem = VoiceSaveProblem.Failed), vm.content)
+        assertTrue(closes.isEmpty())
+        voiceRepository.change = VoiceServiceChange.Saved
+        vm.use()
+        assertNull(vm.content.problem)
+        assertEquals(1, closes.size)
+        assertEquals(List(2) { TextService.ElevenLabs to "" }, voiceRepository.textServices)
+    }
+
+    @Test
+    fun `a key typed for one service never goes to another, and the pick outlives Android closing the app`() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val vm = textService(handle = handle)
+        vm.pickService(TextService.Groq)
+        vm.keyField.setTextAndPlaceCursorAtEnd("abc")
+        vm.pickService(TextService.Groq)
+        assertEquals("abc", vm.keyField.text.toString())
+        vm.pickService(TextService.Mistral)
+        assertEquals("", vm.keyField.text.toString())
+        assertEquals(TextService.Mistral, textService(handle = handle).content.service)
+    }
+
+    @Test
+    fun `an unreachable SillyTavern shows its error, but not over a save`() = runTest(dispatcher) {
+        val vm = textService(keys = setOf(TextService.Groq))
+        vm.pickService(TextService.Groq)
+        voiceRepository.saveGate = CompletableDeferred()
+        vm.use()
+        page.pageState.value = PageState.Error(PageError.Unreachable)
+        assertTrue(vm.content.isSaving)
+        voiceRepository.change = VoiceServiceChange.Failed
+        voiceRepository.saveGate?.complete(Unit)
+        assertEquals(TextServiceUiState.Error(PageError.Unreachable), vm.uiState.value)
     }
 
     // Character voices
@@ -309,7 +450,7 @@ class VoiceViewModelsTest {
     @Test
     fun `the Voice page reads the voices again once another service is in use`() = runTest(dispatcher) {
         val ofKokoro = Voices(listOf(Voice("bm_lewis", 1, "British, male", name = "Lewis")))
-        val vm = VoiceSettingsViewModel(voiceRepository, page)
+        val vm = VoiceSettingsViewModel(voiceRepository, prompts, page)
         watch(vm.uiState)
         assertEquals(1, voiceRepository.loads)
         voiceRepository.ofService = ofKokoro

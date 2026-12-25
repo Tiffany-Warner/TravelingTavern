@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.components.InfoSheet
+import com.tiffles.travelingtavern.ui.components.boldStart
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -64,19 +65,41 @@ private fun VoiceServiceList(onPick: (VoiceService) -> Unit) {
     }
 }
 
-/** What an info icon on the page explains. */
-internal enum class VoiceServiceInfo { Key, KokoroAddress, OtherAddress }
+/** What an info icon on a service's page explains. */
+internal enum class VoiceServiceInfo {
+    Key,
+
+    /** A key the chats use too. */
+    SharedKey,
+    KokoroAddress,
+    OtherAddress
+}
 
 @Composable
 internal fun VoiceServiceInfoSheet(info: VoiceServiceInfo, onDismiss: () -> Unit) {
     val (title, paragraphs) = when (info) {
         VoiceServiceInfo.Key -> R.string.voice_info_key to listOf(R.string.voice_info_key_what, R.string.voice_info_key_where)
+        VoiceServiceInfo.SharedKey -> R.string.voice_info_key to
+            listOf(R.string.voice_info_key_what, R.string.voice_info_key_where, R.string.voice_info_key_shared)
         VoiceServiceInfo.KokoroAddress -> R.string.voice_info_address to
             listOf(R.string.voice_info_kokoro_what, R.string.voice_info_kokoro_other, R.string.voice_info_kokoro_docker)
         VoiceServiceInfo.OtherAddress -> R.string.voice_info_address to listOf(R.string.voice_info_other_address)
     }
     InfoSheet(title = stringResource(title), paragraphs = paragraphs.map { AnnotatedString(stringResource(it)) }, onDismiss = onDismiss)
 }
+
+/** The info icon beside Your voice notes. */
+@Composable
+internal fun WhoHearsYouSheet(onDismiss: () -> Unit) = InfoSheet(
+    title = stringResource(R.string.voice_info_yours),
+    paragraphs = listOf(
+        AnnotatedString(stringResource(R.string.voice_info_yours_ai)),
+        boldStart(stringResource(R.string.voice_info_yours_phone_label), stringResource(R.string.voice_info_yours_phone)),
+        boldStart(stringResource(R.string.voice_info_yours_service_label), stringResource(R.string.voice_info_yours_service)),
+        AnnotatedString(stringResource(R.string.voice_info_yours_wrong))
+    ),
+    onDismiss = onDismiss
+)
 
 @Preview(name = "Services · light", showBackground = true)
 @Preview(name = "Services · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

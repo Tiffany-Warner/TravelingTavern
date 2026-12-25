@@ -55,6 +55,7 @@ import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.ui.chat.prompts.AppPromptsScreen
 import com.tiffles.travelingtavern.ui.chat.prompts.editor.AppPromptEditorScreen
 import com.tiffles.travelingtavern.ui.chat.realtime.cities.CitiesScreen
@@ -86,6 +87,7 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.Profi
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
 import com.tiffles.travelingtavern.ui.settings.presets.PresetsScreen
 import com.tiffles.travelingtavern.ui.settings.voice.CharacterVoicesScreen
+import com.tiffles.travelingtavern.ui.settings.voice.TextServiceScreen
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickScreen
 import com.tiffles.travelingtavern.ui.settings.voice.VoiceSettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
@@ -619,6 +621,15 @@ private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) 
             onBack = { navController.popIfTop(entry) },
             onOpenCharacterVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) },
             onOpenVoiceForEveryone = { navController.navigate(Routes.FullScreen.VoicePick.create()) },
+            onOpenTextService = { navController.navigate(Routes.FullScreen.TEXT_SERVICE) },
+            onOpenPrompt = { navController.navigate(Routes.FullScreen.AppPrompt.create(AppPromptKind.VoiceNote.name)) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(Routes.FullScreen.TEXT_SERVICE) { entry ->
+        TextServiceScreen(
+            onBack = { navController.popIfTop(entry) },
             onOpenServerSettings = openServerSettings,
             onOpenFullSillyTavern = openFullSillyTavern
         )

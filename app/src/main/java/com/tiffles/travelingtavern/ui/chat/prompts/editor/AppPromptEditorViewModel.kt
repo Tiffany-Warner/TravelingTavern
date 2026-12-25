@@ -57,8 +57,8 @@ sealed interface AppPromptEditorContentState {
 }
 
 /**
- * The editor of one of the Scene sheet's or Real time's prompts. Changes are kept through a rotation and through Android
- * closing the app, until they are saved or thrown away. Save and Reset go back to the list once SillyTavern
+ * The editor of one of the app's prompts: the Scene sheet's, Real time's or the voice note prompt. Changes are kept through a rotation and through Android
+ * closing the app, until they are saved or thrown away. Save and Reset go back once SillyTavern
  * has them; until then the editor stays, so a text that couldn't be saved is never lost.
  */
 @HiltViewModel
@@ -75,7 +75,7 @@ class AppPromptEditorViewModel @Inject constructor(
 
     private val _done = Channel<Unit>(Channel.BUFFERED)
 
-    /** The editor is finished: back to the list. */
+    /** The editor is finished: back to where it was opened. */
     val done: Flow<Unit> = _done.receiveAsFlow()
 
     private var loading: Job? = null

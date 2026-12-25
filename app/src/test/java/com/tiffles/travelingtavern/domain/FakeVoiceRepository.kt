@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.Voices
@@ -49,6 +50,17 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
         services += service
         saveGate?.await()
         if (change == VoiceServiceChange.Saved) use(service)
+        return change
+    }
+
+    val textServices = mutableListOf<Pair<TextService, String>>()
+
+    override suspend fun setTextService(service: TextService, key: String): VoiceServiceChange {
+        textServices += service to key
+        saveGate?.await()
+        if (change == VoiceServiceChange.Saved) {
+            settings.update { it?.copy(toText = service, textKeys = if (key.isEmpty()) it.textKeys else it.textKeys + service) }
+        }
         return change
     }
 

@@ -2,6 +2,9 @@ package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.voice.HeardResult
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
@@ -9,6 +12,7 @@ import com.tiffles.travelingtavern.domain.repository.OwnVoiceNoteRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -57,6 +61,26 @@ class FakeOwnVoiceNoteRepository : OwnVoiceNoteRepository {
 
     override fun discard(recording: VoiceRecording) {
         discarded += recording
+    }
+
+    override val taps = MutableSharedFlow<OwnVoiceNoteTap>(extraBufferCapacity = 8)
+
+    /** How [fixText] and [delete] end, once [changeGate] (if set) is open. */
+    var change = OwnVoiceNoteChange.Done
+    var changeGate: CompletableDeferred<Unit>? = null
+    val fixes = mutableListOf<Triple<OwnVoiceNote, String, Boolean>>()
+    val deleted = mutableListOf<OwnVoiceNote>()
+
+    override suspend fun fixText(note: OwnVoiceNote, text: String, wantsReply: Boolean): OwnVoiceNoteChange {
+        fixes += Triple(note, text, wantsReply)
+        changeGate?.await()
+        return change
+    }
+
+    override suspend fun delete(note: OwnVoiceNote): OwnVoiceNoteChange {
+        deleted += note
+        changeGate?.await()
+        return change
     }
 
     private suspend fun <T> countingCancels(work: suspend () -> T): T = try {

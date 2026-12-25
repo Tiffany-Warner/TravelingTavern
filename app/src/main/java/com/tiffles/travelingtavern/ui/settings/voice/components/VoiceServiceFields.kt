@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -23,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -216,37 +214,27 @@ private fun QualityChoice(quality: VoiceQuality, enabled: Boolean, onPick: (Voic
     Column {
         Label(stringResource(R.string.voice_quality), hidden = false)
         Column(modifier = Modifier.selectableGroup()) {
-            QualityRow(R.string.voice_quality_natural, R.string.voice_quality_natural_detail, quality == VoiceQuality.Natural, enabled) {
-                onPick(VoiceQuality.Natural)
-            }
-            QualityRow(R.string.voice_quality_fast, R.string.voice_quality_fast_detail, quality == VoiceQuality.Fast, enabled) {
-                onPick(VoiceQuality.Fast)
-            }
-        }
-    }
-}
-
-@Composable
-private fun QualityRow(name: Int, detail: Int, selected: Boolean, enabled: Boolean, onPick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onPick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Column {
-            Text(stringResource(name), style = MaterialTheme.typography.bodyLarge)
-            Hint(stringResource(detail))
+            RadioRow(
+                name = stringResource(R.string.voice_quality_natural),
+                detail = stringResource(R.string.voice_quality_natural_detail),
+                selected = quality == VoiceQuality.Natural,
+                enabled = enabled,
+                onPick = { onPick(VoiceQuality.Natural) }
+            )
+            RadioRow(
+                name = stringResource(R.string.voice_quality_fast),
+                detail = stringResource(R.string.voice_quality_fast_detail),
+                selected = quality == VoiceQuality.Fast,
+                enabled = enabled,
+                onPick = { onPick(VoiceQuality.Fast) }
+            )
         }
     }
 }
 
 /** The key: masked, never filled in. Under it, that SillyTavern has one, when it does. */
 @Composable
-private fun KeyField(
+internal fun KeyField(
     state: TextFieldState,
     hasSavedKey: Boolean,
     enabled: Boolean,
@@ -305,7 +293,14 @@ private fun TypeField(
 
 /** A box that opens a sheet to choose from. TalkBack reads it as one button, with its label. */
 @Composable
-private fun PickField(label: String, value: String?, placeholder: String, enabled: Boolean, onClick: () -> Unit, hint: String?) {
+internal fun PickField(
+    label: String,
+    value: String?,
+    placeholder: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    hint: String? = null
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(label)
         val shown = value ?: placeholder
