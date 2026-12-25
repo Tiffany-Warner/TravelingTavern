@@ -13,8 +13,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration
 
 /**
- * The user's own voice notes, step by step: record, turn into text, send; and correct or delete one that was misheard. A recording is a file on the phone until it is
- * [discard]ed; the caller does that once it was sent or isn't wanted. Every step stops when it is cancelled.
+ * The user's own voice notes, step by step: record, turn into text, send; and correct or delete one that was misheard.
+ * A recording is a file on the phone until it is [discard]ed; the caller does that once it was sent or isn't wanted.
+ * Every step stops when it is cancelled.
  */
 interface OwnVoiceNoteRepository {
     /**

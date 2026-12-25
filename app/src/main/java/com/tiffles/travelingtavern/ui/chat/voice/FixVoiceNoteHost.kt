@@ -70,11 +70,8 @@ private fun FixVoiceNoteEffects(
             when (event) {
                 FixVoiceNoteEvent.ReplyAsked -> replyAsked()
                 FixVoiceNoteEvent.AskForMicrophone -> microphone.launch(Manifest.permission.RECORD_AUDIO)
-                // Never the microphone in the background, or in another chat than the one it was tapped in.
                 is FixVoiceNoteEvent.Record ->
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && chatFile() == event.chatFile) {
-                        recorder.start(event.chatFile, mayRecord = true)
-                    }
+                    if (mayRecordNow(lifecycle.currentState, chatFile(), event.chatFile)) recorder.start(event.chatFile, mayRecord = true)
                 // Shown beside this collector, so the next event doesn't wait for a snackbar to go.
                 FixVoiceNoteEvent.BarInUse -> launch { snackbarHostState.showSnackbar(resources.getString(R.string.voice_again_bar_in_use)) }
                 FixVoiceNoteEvent.MicrophoneRefused -> launch { snackbarHostState.askForMicrophoneInSettings(context, resources) }
@@ -83,6 +80,10 @@ private fun FixVoiceNoteEffects(
         }
     }
 }
+
+/** Never the microphone in the background, or in another chat ([openChatFile]) than the one it was tapped in. */
+internal fun mayRecordNow(state: Lifecycle.State, openChatFile: String?, chatFile: String): Boolean =
+    state.isAtLeast(Lifecycle.State.STARTED) && openChatFile == chatFile
 
 private suspend fun SnackbarHostState.showNotDone(resources: Resources, change: OwnVoiceNoteChange, onOpenApiConnections: () -> Unit) {
     val message = when (change) {

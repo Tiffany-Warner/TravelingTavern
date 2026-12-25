@@ -92,7 +92,7 @@
         function refusal(script, chat, id, sendDate, wantsReply) {
             const error = kit.replies().refusal(chat);
             if (error && (error !== 'notConnected' || wantsReply)) return error;
-            if (kit.isEditingMessage() || !shared.isFree(script)) return 'busy';
+            if (kit.isEditingMessage() || kit.isChatChanging() || !shared.isFree(script)) return 'busy';
             return noteAt(id, sendDate) && (!wantsReply || replyTo(id) !== undefined) ? null : 'stale';
         }
 

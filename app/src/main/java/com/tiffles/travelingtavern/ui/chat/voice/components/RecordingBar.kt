@@ -55,7 +55,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The user's voice note in place of the message field: X, the time and the wave, and Send, or Try again under what went
- * wrong. When the phone can't turn it into text, Settings opens where a voice service can. X always throws the recording away. The screen stays on while it records or sends.
+ * wrong. When the phone can't turn it into text, Settings opens where a voice service can. X always throws the recording
+ * away. The screen stays on while it records or sends.
  */
 @Composable
 fun RecordingBar(

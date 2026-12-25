@@ -71,7 +71,8 @@
 
         /** The pieces of the recording handed over as [requestId], which the page then forgets; none when it isn't there. */
         function takeRecording(requestId) {
-            const pieces = recording && recording.requestId === requestId ? recording.pieces : [];
+            if (!recording || recording.requestId !== requestId) return [];
+            const pieces = recording.pieces;
             recording = null;
             return pieces;
         }

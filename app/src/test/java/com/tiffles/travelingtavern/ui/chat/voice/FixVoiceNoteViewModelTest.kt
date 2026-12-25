@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.chat.voice
 
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
@@ -62,6 +63,14 @@ class FixVoiceNoteViewModelTest {
 
     private val FixVoiceNoteViewModel.state get() = uiState.value
     private val FixVoiceNoteViewModel.fixing get() = uiState.value as FixingText
+
+    @Test
+    fun `the new recording never starts in the background or in another chat`() {
+        assertTrue(mayRecordNow(Lifecycle.State.STARTED, "Theo - 1", "Theo - 1"))
+        assertFalse(mayRecordNow(Lifecycle.State.CREATED, "Theo - 1", "Theo - 1"))
+        assertFalse(mayRecordNow(Lifecycle.State.RESUMED, "Theo - 2", "Theo - 1"))
+        assertFalse(mayRecordNow(Lifecycle.State.RESUMED, null, "Theo - 1"))
+    }
 
     @Test
     fun `only taps in this chat's screen count`() = runTest(dispatcher) {

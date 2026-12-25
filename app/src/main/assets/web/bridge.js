@@ -1616,8 +1616,8 @@
      * on resource entries, like the save watch), so the lease's fetch wrapper stays the only one.
      * `uploaded()` resolves true once that request answered 2xx, false on any other status, a
      * network error (status 0) or no entry within AVATAR_UPLOAD_WAIT_MS; `stop()` disarms it, and
-     * it disarms itself after [maxMs] (UPLOAD_WATCH_MAX_MS by default). `isDone()`: the request has ended. Null when the page has no
-     * PerformanceObserver.
+     * it disarms itself after [maxMs] (UPLOAD_WATCH_MAX_MS by default). `isDone()`: the request has
+     * ended. Null when the page has no PerformanceObserver.
      * Fails closed: a WebView older than Chrome 109 has no `responseStatus`, so every upload
      * there counts as failed.
      */
@@ -2715,7 +2715,7 @@
      * has to wait more than a second for this one, without a word, so what was changed is saved here afterwards.
      */
     async function asChatSave(save) {
-        if (switching || performance.now() - branchAskedAt < BRANCH_WAIT_MS) return false;
+        if (isChatChanging()) return false;
         partSaves++;
         const integrity = integrityOf(context());
         const before = chatContent();
@@ -2729,6 +2729,11 @@
                     .then(function () { partSaves--; });
             }
         }
+    }
+
+    /** Another chat is being opened, or a branch was asked for that hasn't opened yet: [asChatSave] refuses. */
+    function isChatChanging() {
+        return switching || performance.now() - branchAskedAt < BRANCH_WAIT_MS;
     }
 
     /** Everything a save of the open chat would send, to tell whether it changed. */
@@ -4461,7 +4466,7 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
-        noteChatWrite: noteChatWrite, asChatSave: asChatSave, clickMessageButton: clickMessageButton,
+        noteChatWrite: noteChatWrite, asChatSave: asChatSave, isChatChanging: isChatChanging, clickMessageButton: clickMessageButton,
         /** Deletes message [id] as the app's own Delete does. */
         deleteMessage: function (id) { return MESSAGE_ACTIONS.delete(context(), id); },
         /** Asks for another version of the latest message [id], or for a reply when it is the user's. The caller has checked that one can be asked for. */
