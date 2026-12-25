@@ -1,9 +1,11 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import kotlinx.coroutines.flow.Flow
 
@@ -64,6 +66,13 @@ interface ChatSessionRepository {
 
     /** SillyTavern's impersonate (Write for me); its text arrives on [impersonations]. */
     suspend fun impersonate(): ChatActionResult
+
+    /**
+     * Starts the one reply [action] asks for in [chat]; done once it started, however long it then takes.
+     * [ChatActionResult.Stale]: [chat] isn't the page's open one. [ChatActionResult.Busy]: a reply is being
+     * written or saved. After these and [ChatActionResult.NotConnected] nothing was sent.
+     */
+    suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult
 
     suspend fun stop()
 

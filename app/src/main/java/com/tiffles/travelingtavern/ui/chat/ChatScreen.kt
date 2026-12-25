@@ -190,7 +190,17 @@ fun ChatScreen(
     val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
     ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
     if (chatDisplay.open) ChatDisplaySheet(state = chatDisplay, onSet = displayViewModel::set, onDismiss = displayViewModel::dismiss)
-    if (scene.isOpen) SceneSheet(state = scene, onMindReadChange = sceneViewModel::setMindRead, onDismiss = sceneViewModel::dismiss)
+    if (scene.isOpen) {
+        SceneSheet(
+            state = scene,
+            onMindReadChange = sceneViewModel::setMindRead,
+            onAction = { action ->
+                sceneViewModel.dismiss()
+                viewModel.onSceneAction(action)
+            },
+            onDismiss = sceneViewModel::dismiss
+        )
+    }
     ChatContent(
         uiState = uiState,
         input = viewModel.input,

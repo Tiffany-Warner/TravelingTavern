@@ -330,6 +330,10 @@
     <string name="scene_chip_mind_read_on">Scene, Mind read is on</string>
     <string name="scene_mind_read">Mind read</string>
     <string name="scene_mind_read_detail">See what %1$s is secretly thinking</string>
+    <string name="scene_stir">Stir things up</string>
+    <string name="scene_stir_detail">Get a reply where something unexpected happens</string>
+    <string name="scene_side">Their side</string>
+    <string name="scene_side_detail">Get the last scene retold the way %1$s saw it</string>
     <string name="scene_load_failed">Couldn\'t load this chat\'s setting. Close this and try again.</string>
     <string name="scene_not_saved">That change wasn\'t saved. Try again.</string>
     <string name="scene_busy">Wait until the reply is saved, then try again.</string>

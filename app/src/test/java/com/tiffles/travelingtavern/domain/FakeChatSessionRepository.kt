@@ -1,9 +1,11 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -96,6 +98,15 @@ class FakeChatSessionRepository : ChatSessionRepository {
     override suspend fun impersonate(): ChatActionResult {
         impersonateCalls++
         return impersonateResult
+    }
+
+    /** Every [writeScene]; it answers and waits like [runAction]. */
+    val sceneActions = mutableListOf<Pair<ChatRef, SceneAction>>()
+
+    override suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult {
+        sceneActions += chat to action
+        if (actionSuspends) actionGate.await()
+        return actionResult
     }
 
     override suspend fun stop() {

@@ -1,9 +1,12 @@
 package com.tiffles.travelingtavern.ui.chat.scene.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -19,12 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.ui.chat.scene.SceneProblem
 import com.tiffles.travelingtavern.ui.chat.scene.SceneUiState
 import com.tiffles.travelingtavern.ui.components.SwitchRow
@@ -34,15 +39,23 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /** What the Scene chip opens. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SceneSheet(state: SceneUiState, onMindReadChange: (Boolean) -> Unit, onDismiss: () -> Unit) {
+fun SceneSheet(
+    state: SceneUiState,
+    onMindReadChange: (Boolean) -> Unit,
+    onAction: (SceneAction) -> Unit,
+    onDismiss: () -> Unit
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
-        SceneSheetContent(state = state, onMindReadChange = onMindReadChange)
+        SceneSheetContent(state = state, onMindReadChange = onMindReadChange, onAction = onAction)
     }
 }
 
-/** The sheet's content: title, what went wrong, and Mind read's switch. */
+/**
+ * The sheet's content: title, what went wrong, Mind read's switch, and the two actions. They don't
+ * need Mind read's state, so they work while it is loading or saving, or couldn't be loaded.
+ */
 @Composable
-fun SceneSheetContent(state: SceneUiState, onMindReadChange: (Boolean) -> Unit) {
+fun SceneSheetContent(state: SceneUiState, onMindReadChange: (Boolean) -> Unit, onAction: (SceneAction) -> Unit) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         Text(
             text = stringResource(R.string.scene_title),
@@ -58,6 +71,32 @@ fun SceneSheetContent(state: SceneUiState, onMindReadChange: (Boolean) -> Unit) 
             onCheckedChange = onMindReadChange,
             modifier = Modifier.padding(top = 8.dp)
         )
+        SceneActionRow(
+            label = stringResource(R.string.scene_stir),
+            detail = stringResource(R.string.scene_stir_detail),
+            onClick = { onAction(SceneAction.StirThingsUp) }
+        )
+        SceneActionRow(
+            label = stringResource(R.string.scene_side),
+            detail = stringResource(R.string.scene_side_detail, state.characterName),
+            onClick = { onAction(SceneAction.TheirSide) }
+        )
+    }
+}
+
+/** A tap writes one reply; laid out like the switch row above it. */
+@Composable
+private fun SceneActionRow(label: String, detail: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -88,7 +127,7 @@ private fun SceneProblemLine(problem: SceneProblem) {
 @Composable
 private fun SceneSheetPreview() {
     TravelingTavernTheme {
-        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true), onMindReadChange = {}) }
+        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true), onMindReadChange = {}, onAction = {}) }
     }
 }
 
@@ -99,7 +138,8 @@ private fun SceneSheetNotSavedPreview() {
         Surface {
             SceneSheetContent(
                 SceneUiState(isOpen = true, characterName = "Theo", mindRead = false, problem = SceneProblem.NotSaved),
-                onMindReadChange = {}
+                onMindReadChange = {},
+                onAction = {}
             )
         }
     }

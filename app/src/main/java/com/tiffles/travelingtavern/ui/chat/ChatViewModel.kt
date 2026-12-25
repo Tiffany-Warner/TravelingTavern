@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
@@ -15,6 +16,7 @@ import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
@@ -216,8 +218,8 @@ class ChatViewModel @Inject constructor(
     /** The text put back after a reply that couldn't start, until a Regenerate or another send. */
     private var restoredText: String? = null
 
-    /** Main thread only. A Regenerate or Continue from under the latest message awaits its answer. */
-    private var latestActionRunning = false
+    /** Main thread only. A tap that starts a reply ([startReply]) awaits its answer, then that reply's start. */
+    private var replyStarting = false
 
     /**
      * Results of the user's own taps (Copy, a failed action). A channel, unlike [replyNotStarted]:
@@ -550,25 +552,36 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch { onActionResult(chat.runAction(message.messageId, message.sendDate, action, characterId), action) }
     }
 
-    /**
-     * Regenerate or Continue under the latest message: one tap, one generation. Taps are ignored
-     * while a reply is generating and until this one is answered; after an ok answer, also until
-     * the generation starts (SillyTavern reports it up to about a second later), at most
-     * [GENERATION_START_WAIT]. Nothing runs again by itself.
-     */
+    /** Regenerate or Continue under the latest message. Taps are ignored while a reply is generating. */
     private fun onLatestAction(tap: LatestActionTap) {
-        if (!isOpen || generating.value || latestActionRunning) return
-        latestActionRunning = true
+        if (!isOpen || generating.value) return
+        startReply(tap.action) { chat.runAction(tap.messageId, tap.sendDate, tap.action, characterId) }
+    }
+
+    /** Stir things up or Their side on the Scene sheet: starts that reply in the chat this screen shows. */
+    fun onSceneAction(action: SceneAction) = startReply(MessageAction.Regenerate) {
+        followedChatFile?.let { chat.writeScene(ChatRef(characterId, it), action) } ?: ChatActionResult.Stale
+    }
+
+    /**
+     * One tap, one generation: runs [start] and shows how it went as for [action]. Further taps are
+     * ignored until this one is answered; after an ok answer, also until the generation starts
+     * (SillyTavern reports it up to about a second later), at most [GENERATION_START_WAIT].
+     * Nothing runs again by itself.
+     */
+    private fun startReply(action: MessageAction, start: suspend () -> ChatActionResult) {
+        if (replyStarting) return
+        replyStarting = true
         replyStart = null
         viewModelScope.launch {
             try {
-                val result = chat.runAction(tap.messageId, tap.sendDate, tap.action, characterId)
-                onActionResult(result, tap.action)
+                val result = start()
+                onActionResult(result, action)
                 if (result is ChatActionResult.Done) {
                     withTimeoutOrNull(GENERATION_START_WAIT) { generating.first { it } }
                 }
             } finally {
-                latestActionRunning = false
+                replyStarting = false
             }
         }
     }

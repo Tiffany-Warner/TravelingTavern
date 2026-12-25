@@ -280,6 +280,13 @@ class BridgeClient @Inject constructor(
     suspend fun setMindRead(requestId: String, characterId: String, chatFile: String, on: Boolean) =
         run(BridgeScript.call("setMindRead", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(on)))
 
+    /**
+     * Starts the reply [action] (`stir` or `side`) asks for in character [characterId]'s open chat [chatFile];
+     * answered by `chatResult` tagged [requestId] once it started.
+     */
+    suspend fun writeScene(requestId: String, characterId: String, chatFile: String, action: String) =
+        run(BridgeScript.call("writeScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
+
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =
         run(BridgeScript.call("deleteChat", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(chatFile)))

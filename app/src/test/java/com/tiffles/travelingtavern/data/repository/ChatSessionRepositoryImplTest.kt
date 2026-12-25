@@ -6,7 +6,9 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.tappedMessage
 import io.mockk.coEvery
@@ -121,6 +123,43 @@ class ChatSessionRepositoryImplTest {
         }
 
         assertEquals(ChatActionResult.NotConnected, repository.impersonate())
+    }
+
+    @Test
+    fun `a scene action names its chat and its kind, and each answer is told apart`() = runTest {
+        val chat = ChatRef("Bob.png", "Bob - 1")
+        var fields = ""
+        coEvery { client.writeScene(any(), any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":false,"error":"failed"}""")
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}",$fields}""")
+            true
+        }
+        val answers = mapOf(
+            """"ok":true""" to ChatActionResult.Done(),
+            """"ok":false,"error":"stale"""" to ChatActionResult.Stale,
+            """"ok":false,"error":"busy"""" to ChatActionResult.Busy,
+            """"ok":false,"error":"notConnected"""" to ChatActionResult.NotConnected
+        )
+        answers.forEach { (answer, expected) ->
+            fields = answer
+            assertEquals(expected, repository.writeScene(chat, SceneAction.StirThingsUp))
+        }
+        repository.writeScene(chat, SceneAction.TheirSide)
+
+        coVerify(exactly = answers.size) { client.writeScene(any(), "Bob.png", "Bob - 1", "stir") }
+        coVerify(exactly = 1) { client.writeScene(any(), "Bob.png", "Bob - 1", "side") }
+    }
+
+    @Test
+    fun `a scene action without an answer times out, and a late answer changes nothing`() = runTest {
+        var requestId = ""
+        coEvery { client.writeScene(any(), any(), any(), any()) } coAnswers { requestId = firstArg(); true }
+
+        assertEquals(ChatActionResult.TimedOut, repository.writeScene(ChatRef("Bob.png", "Bob - 1"), SceneAction.TheirSide))
+        assertEquals(ChatSessionRepositoryImpl.ACTION_TIMEOUT.inWholeMilliseconds, testScheduler.currentTime)
+        bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"$requestId","ok":true}""")
+
+        coVerify(exactly = 1) { client.writeScene(any(), any(), any(), any()) }
     }
 
     @Test

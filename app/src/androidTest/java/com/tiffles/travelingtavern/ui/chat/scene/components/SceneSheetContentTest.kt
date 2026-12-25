@@ -1,5 +1,10 @@
 package com.tiffles.travelingtavern.ui.chat.scene.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.ui.chat.scene.SceneProblem
 import com.tiffles.travelingtavern.ui.chat.scene.SceneUiState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -27,9 +33,16 @@ class SceneSheetContentTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val changes = mutableListOf<Boolean>()
+    private val actions = mutableListOf<SceneAction>()
 
     private fun show(state: SceneUiState) = composeRule.setContent {
-        TravelingTavernTheme { SceneSheetContent(state = state.copy(isOpen = true, characterName = "Theo"), onMindReadChange = { changes += it }) }
+        TravelingTavernTheme {
+            SceneSheetContent(
+                state = state.copy(isOpen = true, characterName = "Theo"),
+                onMindReadChange = { changes += it },
+                onAction = { actions += it }
+            )
+        }
     }
 
     private fun line(id: Int) = composeRule.onNodeWithText(context.getString(id))
@@ -78,5 +91,25 @@ class SceneSheetContentTest {
         show(SceneUiState(problem = SceneProblem.LoadFailed))
         line(R.string.scene_load_failed).assertIsDisplayed()
         switch.assertIsNotEnabled()
+    }
+
+    @Test
+    fun theActionsWorkWhileMindReadIsUnknown_eachCallingItsOwn() {
+        show(SceneUiState())
+        line(R.string.scene_stir).assertIsDisplayed().performClick()
+        assertEquals(listOf(SceneAction.StirThingsUp), actions)
+        line(R.string.scene_side).assertIsDisplayed().performClick()
+        assertEquals(listOf(SceneAction.StirThingsUp, SceneAction.TheirSide), actions)
+        assertEquals(emptyList<Boolean>(), changes)
+    }
+
+    @Test
+    fun eachActionIsReadAsOneButtonWithItsLine() {
+        show(SceneUiState(mindRead = true))
+        val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        // One merged node holds both texts, so finding it by the second line is the same button.
+        composeRule.onNodeWithText(context.getString(R.string.scene_stir_detail)).assert(button).assertHasClickAction().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.scene_side_detail, "Theo")).assert(button).assertHasClickAction().performClick()
+        assertEquals(listOf(SceneAction.StirThingsUp, SceneAction.TheirSide), actions)
     }
 }

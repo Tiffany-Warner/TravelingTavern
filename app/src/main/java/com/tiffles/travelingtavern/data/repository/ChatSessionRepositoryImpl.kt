@@ -6,9 +6,11 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlin.time.Duration
@@ -69,6 +71,9 @@ class ChatSessionRepositoryImpl @Inject constructor(
 
     override suspend fun impersonate(): ChatActionResult =
         request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId) }
+
+    override suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.writeScene(requestId, chat.characterId, chat.chatFile, action.wireName()) }
 
     override suspend fun stop() {
         client.stopGeneration()
@@ -152,6 +157,12 @@ class ChatSessionRepositoryImpl @Inject constructor(
             MessageAction.Hide -> "hide"
             MessageAction.Show -> "show"
             MessageAction.Delete -> "delete"
+        }
+
+        /** The names `scene.js` knows them by. */
+        private fun SceneAction.wireName(): String = when (this) {
+            SceneAction.StirThingsUp -> "stir"
+            SceneAction.TheirSide -> "side"
         }
     }
 }

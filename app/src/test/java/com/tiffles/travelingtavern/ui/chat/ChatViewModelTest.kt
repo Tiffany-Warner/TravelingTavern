@@ -8,12 +8,14 @@ import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.tappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -905,6 +907,84 @@ class ChatViewModelTest {
         chat.generating.value = true
         chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Continue))
         assertTrue(chat.actions.isEmpty())
+    }
+
+    // -- Stir things up and Their side
+
+    /** Ready, with the page on this chat file. */
+    private suspend fun TestScope.openSceneChat() {
+        openReadyChat()
+        chat.chatChanges.emit(OpenChat("Tide Pods.png", "Tide Pods - 2"))
+    }
+
+    private val sceneChat = ChatRef("Tide Pods.png", "Tide Pods - 2")
+
+    @Test
+    fun `each scene action starts one reply in the chat the screen shows, keeping the typed text`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onInputChange("half a thought")
+
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        generationRuns()
+        viewModel.onSceneAction(SceneAction.TheirSide)
+
+        assertEquals(listOf(sceneChat to SceneAction.StirThingsUp, sceneChat to SceneAction.TheirSide), chat.sceneActions)
+        assertEquals("half a thought", viewModel.input)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `a second scene tap does nothing until the first reply starts, also from an icon`() = runTest {
+        openSceneChat()
+        chat.actionSuspends = true
+
+        viewModel.onSceneAction(SceneAction.TheirSide)
+        viewModel.onSceneAction(SceneAction.TheirSide)
+        chat.releaseAction()
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+        assertEquals(1, chat.sceneActions.size)
+        assertTrue(chat.actions.isEmpty())
+
+        testScheduler.advanceTimeBy(ChatViewModel.GENERATION_START_WAIT + 1.milliseconds)
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        assertEquals(2, chat.sceneActions.size)
+    }
+
+    @Test
+    fun `a scene action that didn't start says why once, and is never tried again`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        val answers = listOf(
+            ChatActionResult.Busy to ChatEvent.ReplyBusy,
+            ChatActionResult.NotConnected to ChatEvent.NotConnected,
+            ChatActionResult.TimedOut to ChatEvent.ActionFailed,
+            ChatActionResult.Failed to ChatEvent.ActionFailed,
+            ChatActionResult.Stale to ChatEvent.MessageChanged
+        )
+
+        answers.forEach { (answer, _) ->
+            chat.actionResult = answer
+            viewModel.onSceneAction(SceneAction.TheirSide)
+        }
+
+        assertEquals(answers.map { it.second }, events)
+        assertEquals(answers.size, chat.sceneActions.size)
+        assertEquals(1, chat.reloadCalls)
+    }
+
+    @Test
+    fun `a scene reply that couldn't start offers no Regenerate and puts no text back`() = runTest {
+        openSceneChat()
+        val notices = mutableListOf<ReplyNotStartedNotice>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.replyNotStarted.collect { notices += it } }
+
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        lease.replyNotStarted.emit(Unit)
+
+        assertEquals(listOf<ReplyNotStartedNotice>(ReplyNotStartedNotice.TryAgain), notices)
+        assertEquals("", viewModel.input)
     }
 
     @Test

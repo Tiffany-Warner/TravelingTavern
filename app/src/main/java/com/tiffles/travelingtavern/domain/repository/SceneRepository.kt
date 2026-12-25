@@ -5,7 +5,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.MindReadChange
 import kotlinx.coroutines.flow.StateFlow
 
-/** What Chat's Scene sheet offers. Nothing here asks the model for anything. */
+/** Mind read, the switch in Chat's Scene sheet. Nothing here asks the model for anything. */
 interface SceneRepository {
 
     /** Mind read in the chat the page has open; null while that isn't known. */
