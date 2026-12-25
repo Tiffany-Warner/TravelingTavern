@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import com.tiffles.travelingtavern.data.settings.SettingsKeys
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -36,20 +36,20 @@ class PhoneVoiceStoreTest {
 
     @Test
     fun `choices are kept, changed and taken away`() = runTest {
-        assertEquals(PhoneVoiceChoices(), store.choices.first())
+        assertEquals(VoiceChoices(), store.choices.first())
         store.setEveryone("a")
         store.setCharacter("Theo.png", "b")
         store.setCharacter("Mira.png", "c")
-        assertEquals(PhoneVoiceChoices("a", mapOf("Theo.png" to "b", "Mira.png" to "c")), store.choices.first())
+        assertEquals(VoiceChoices("a", mapOf("Theo.png" to "b", "Mira.png" to "c")), store.choices.first())
         store.setCharacter("Theo.png", null)
-        assertEquals(PhoneVoiceChoices("a", mapOf("Mira.png" to "c")), store.choices.first())
+        assertEquals(VoiceChoices("a", mapOf("Mira.png" to "c")), store.choices.first())
     }
 
     @Test
     fun `each server has its own, and its address isn't stored`() = runTest {
         store.setEveryone("a")
         server.value = ServerConfig("http://192.0.2.2:8000", username = null, hasPassword = false)
-        assertEquals(PhoneVoiceChoices(), store.choices.first())
+        assertEquals(VoiceChoices(), store.choices.first())
         store.setEveryone("b")
         server.value = ServerConfig("http://192.0.2.1:8000", username = null, hasPassword = false)
         assertEquals("a", store.choices.first().everyone)
@@ -60,7 +60,7 @@ class PhoneVoiceStoreTest {
     fun `damaged choices count as none and can be made again`() = runTest {
         listOf("{", "[]", """{"x":3}""").forEach { damaged ->
             dataStore.edit { it[SettingsKeys.PHONE_VOICES] = damaged }
-            assertEquals(PhoneVoiceChoices(), store.choices.first())
+            assertEquals(VoiceChoices(), store.choices.first())
             store.setEveryone("a")
             assertEquals("a", store.choices.first().everyone)
         }

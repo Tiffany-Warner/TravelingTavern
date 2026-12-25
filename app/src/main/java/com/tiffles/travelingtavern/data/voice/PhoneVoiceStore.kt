@@ -4,7 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.tiffles.travelingtavern.data.settings.SettingsKeys
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -26,7 +26,7 @@ class PhoneVoiceStore @Inject constructor(
 ) {
     private val server: Flow<String> = serverConfig.observe().map { serverKey(it?.baseUrl.orEmpty()) }.distinctUntilChanged()
 
-    val choices: Flow<PhoneVoiceChoices> =
+    val choices: Flow<VoiceChoices> =
         combine(dataStore.data, server) { prefs, key -> read(prefs)[key].toDomain() }.distinctUntilChanged()
 
     suspend fun setEveryone(voiceId: String) = update { it.copy(everyone = voiceId) }
@@ -50,7 +50,7 @@ class PhoneVoiceStore @Inject constructor(
         emptyMap()
     }
 
-    private fun StoredVoices?.toDomain() = PhoneVoiceChoices(this?.everyone, this?.characters.orEmpty())
+    private fun StoredVoices?.toDomain() = VoiceChoices(this?.everyone, this?.characters.orEmpty())
 
     /** Enough of a fingerprint to tell servers apart, so the address isn't kept a second time. */
     private fun serverKey(address: String): String =

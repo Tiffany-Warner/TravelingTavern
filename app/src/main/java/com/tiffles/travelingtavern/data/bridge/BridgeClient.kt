@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.bridge.mappers.toJson
 import com.tiffles.travelingtavern.data.bridge.mappers.wireName
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseCheck
@@ -9,6 +10,7 @@ import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -34,11 +36,11 @@ import kotlin.coroutines.resume
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
- * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [cancelVoiceRequest] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
- * [requestPresetRules] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestPresetRules], [requestVoiceList], [requestVoiceModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -312,6 +314,29 @@ class BridgeClient @Inject constructor(
     /** Saves who makes the audio of voice notes in SillyTavern's settings. Answered by `voiceSettingsResult` tagged [requestId]. */
     suspend fun setVoiceService(requestId: String, service: VoiceService) =
         run(BridgeScript.call("setVoiceService", JsonPrimitive(requestId), JsonPrimitive(service.wireName())))
+
+    /** Saves the voice service in use's [voice] for [characterId]; null: for everyone. Null [voice]: none of their own. Answered by `voiceSettingsResult`. */
+    suspend fun chooseServiceVoice(requestId: String, characterId: String?, voice: String?) =
+        run(BridgeScript.call("chooseServiceVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(voice)))
+
+    /** Tries [service] with [form] and [key], and saves it when it works. Answered by `voiceConnectResult` tagged [requestId]. */
+    suspend fun connectVoiceService(requestId: String, service: VoiceService, form: VoiceServiceForm, key: String) =
+        run(BridgeScript.call("connectVoiceService", JsonPrimitive(requestId), form.toJson(service, key)))
+
+    /** Asks for the voices of the service in use. Answered by `voiceList` tagged [requestId]. */
+    suspend fun requestVoiceList(requestId: String) =
+        run(BridgeScript.call("requestVoiceList", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Asks for OpenRouter's speech models. Answered by `voiceModels` tagged [requestId]. */
+    suspend fun requestVoiceModels(requestId: String) =
+        run(BridgeScript.call("requestVoiceModels", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Has the service in use say a few words in [voice]. Answered by `voiceSample` tagged [requestId]. */
+    suspend fun makeVoiceSample(requestId: String, voice: String) =
+        run(BridgeScript.call("makeVoiceSample", JsonPrimitive(requestId), JsonPrimitive(voice)))
+
+    /** Ends the Connect or the sample [requestId]. Not gated: it only stops something. */
+    suspend fun cancelVoiceRequest(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceRequest", JsonPrimitive(requestId)))
 
     /**
      * Gives the page piece number [index] of the audio it asked for with `voiceMake`, and returns once it has it.

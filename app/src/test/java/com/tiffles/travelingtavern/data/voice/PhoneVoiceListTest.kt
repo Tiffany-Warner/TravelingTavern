@@ -18,7 +18,7 @@ class PhoneVoiceListTest {
         assertEquals(expected, list(voices).all.map { it.id })
         assertEquals(expected, list(voices.reversed()).all.map { it.id })
         assertEquals(listOf(1, 2, 3, 4, 5), list(voices).all.map { it.number })
-        assertEquals("en-GB", list(voices).all.first().language)
+        assertEquals("en-GB", list(voices).all.first().detail)
     }
 
     @Test
@@ -27,7 +27,7 @@ class PhoneVoiceListTest {
         val scottish = Locale("eng", "GBR")
         val list = list(listOf(voice("f", "fr-FR"), EngineVoice("s", scottish)))
         assertEquals(listOf("s", "f"), list.all.map { it.id })
-        assertEquals("en-GB", list.all.first().language)
+        assertEquals("en-GB", list.all.first().detail)
         assertTrue(list.hasPhoneLanguage)
     }
 

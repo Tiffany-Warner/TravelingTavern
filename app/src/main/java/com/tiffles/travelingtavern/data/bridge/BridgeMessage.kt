@@ -284,13 +284,72 @@ sealed interface BridgeMessage {
     @Serializable
     data class AppPromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
-    /** Who makes the audio of the characters' voice notes: `none` or `phone`. Posted at the start and after each change. */
+    /**
+     * Who makes the audio of the characters' voice notes: `none`, `phone`, `elevenlabs`, `kokoro`, `openrouter` or
+     * `other`, with what is filled in for the services and whether SillyTavern has a key for them ([otherKeyAddress]:
+     * the address Other's is for). [everyone] and [characters] are the voices chosen for the service in use. Posted at
+     * the start and after each change. [toString] shows only the service.
+     */
     @Serializable
-    data class VoiceSettings(val service: String) : BridgeMessage
+    data class VoiceSettings(
+        val service: String,
+        val quality: String = "",
+        val model: String = "",
+        val modelVoices: String = "",
+        val kokoroAddress: String = "",
+        val otherAddress: String = "",
+        val otherModel: String = "",
+        val otherVoices: String = "",
+        val hasElevenLabsKey: Boolean = false,
+        val hasOpenRouterKey: Boolean = false,
+        val otherKeyAddress: String? = null,
+        val everyone: String? = null,
+        val characters: Map<String, String> = emptyMap()
+    ) : BridgeMessage {
+        override fun toString() = "VoiceSettings(service=$service)"
+    }
 
-    /** The answer to `setVoiceService`. [error]: `newer` or `failed`; nothing was changed then. */
+    /** The answer to `setVoiceService` and `chooseServiceVoice`. [error]: `newer` or `failed`; nothing was changed then. */
     @Serializable
     data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The answer to `connectVoiceService`. [error]: `failed`, `notLocal`, `newer` or `notSaved`. [audio]: the sample
+     * that was made to try it (base64), of the voice whose samples have [sampleKey].
+     */
+    @Serializable
+    data class VoiceConnectResult(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val sampleKey: String? = null,
+        val audio: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "VoiceConnectResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** The answer to `requestVoiceList`: the voices of the service in use. */
+    @Serializable
+    data class VoiceList(val requestId: String, val ok: Boolean, val voices: List<Item> = emptyList()) : BridgeMessage {
+        /** [sample]: the address of a free sample, where the service has one. [key] tells this voice's sample from others. */
+        @Serializable
+        data class Item(val id: String, val name: String, val detail: String = "", val sample: String? = null, val key: String)
+
+        override fun toString() = "VoiceList(requestId=$requestId, ok=$ok, size=${voices.size})"
+    }
+
+    /** The answer to `requestVoiceModels`: OpenRouter's speech models. */
+    @Serializable
+    data class VoiceModels(val requestId: String, val ok: Boolean, val models: List<Item> = emptyList()) : BridgeMessage {
+        @Serializable
+        data class Item(val id: String, val name: String, val hasVoices: Boolean)
+    }
+
+    /** The answer to `makeVoiceSample`: a few words in a service's voice (base64). */
+    @Serializable
+    data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null) : BridgeMessage {
+        override fun toString() = "VoiceSample(requestId=$requestId, ok=$ok)"
+    }
 
     /**
      * The user tapped Play on a voice note of character [characterId] that has no audio yet: [text] is what to read.

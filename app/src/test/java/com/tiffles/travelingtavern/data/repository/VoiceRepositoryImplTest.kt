@@ -9,10 +9,17 @@ import com.tiffles.travelingtavern.data.voice.PhoneSpeech
 import com.tiffles.travelingtavern.data.voice.PhoneSpeechException
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceReader
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
+import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import io.mockk.coEvery
@@ -25,6 +32,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -39,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Base64
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,15 +61,17 @@ class VoiceRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
-    private val reader: PhoneVoiceReader = mockk(relaxed = true)
-    private val store: PhoneVoiceStore = mockk(relaxed = true)
+    private val reader: PhoneVoiceReader = mockk(relaxed = true) { every { latest } returns MutableStateFlow(null) }
+    private val store: PhoneVoiceStore = mockk(relaxed = true) { every { choices } returns MutableStateFlow(VoiceChoices("onPhone")) }
     private val speech: PhoneSpeech = mockk()
     private val player: SamplePlayer = mockk()
+    private val downloader: SampleDownloader = mockk()
     private val context: Context = mockk { every { cacheDir } answers { folder.root } }
     private var requestId = ""
+    private val phoneVoice = Voice("a", 1, "English (US)")
 
     private val repository by lazy {
-        VoiceRepositoryImpl(bridge, client, reader, store, speech, VoiceFiles(context), player, CoroutineScope(Dispatchers.Unconfined))
+        VoiceRepositoryImpl(bridge, client, reader, store, speech, VoiceFiles(context), player, downloader, CoroutineScope(Dispatchers.Unconfined))
     }
 
     @Before
@@ -81,6 +95,8 @@ class VoiceRepositoryImplTest {
         bridge.onPageStarted()
         assertEquals(VoiceService.ThisPhone, repository.service.value)
         page("voiceSettings", ""","service":"elevenlabs"""")
+        assertEquals(VoiceService.ElevenLabs, repository.service.value)
+        page("voiceSettings", ""","service":"a new one"""")
         assertEquals(VoiceService.None, repository.service.value)
         bridge.onPageState(PageState.Error(PageError.SignInRequired))
         assertNull(repository.service.value)
@@ -114,21 +130,21 @@ class VoiceRepositoryImplTest {
     fun `a sample is made once, and again after it couldn't be played`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("sound") }
         coEvery { player.play(any(), any()) } returns true
-        assertTrue(repository.playSample("a") {})
-        assertTrue(repository.playSample("a") {})
+        assertTrue(repository.playSample(phoneVoice) {})
+        assertTrue(repository.playSample(phoneVoice) {})
         coVerify(exactly = 1) { speech.speak("Hi, it's me. Call me when you get this.", "a", any()) }
 
         coEvery { player.play(any(), any()) } returns false
-        assertFalse(repository.playSample("a") {})
+        assertFalse(repository.playSample(phoneVoice) {})
         coEvery { player.play(any(), any()) } returns true
-        assertTrue(repository.playSample("a") {})
+        assertTrue(repository.playSample(phoneVoice) {})
         coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
     }
 
     @Test
     fun `a sample that wasn't made leaves nothing`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("half"); throw PhoneSpeechException("no") }
-        assertFalse(repository.playSample("a") {})
+        assertFalse(repository.playSample(phoneVoice) {})
         assertTrue(folder.root.walk().none { it.isFile })
     }
 
@@ -137,9 +153,129 @@ class VoiceRepositoryImplTest {
         coEvery { reader.read() } throws PhoneSpeechException("no engine")
         assertTrue(repository.loadPhoneVoices().isFailure)
         coEvery { store.setEveryone(any()) } throws java.io.IOException("full")
-        assertTrue(repository.chooseForEveryone("a").isFailure)
-        assertTrue(repository.chooseForCharacter("Theo.png", null).isSuccess)
+        assertEquals(VoiceServiceChange.Failed, repository.chooseForEveryone("a"))
+        assertEquals(VoiceServiceChange.Saved, repository.chooseForCharacter("Theo.png", null))
         repository.stopVoiceNote()
         coVerify { client.stopVoiceNote() }
+    }
+
+    // Voice services
+
+    private fun use(service: String, more: String = "") = page("voiceSettings", ""","service":"$service"$more""")
+
+    private val soundBase64 = Base64.getEncoder().encodeToString("sound".toByteArray())
+
+    @Test
+    fun `a service's voices and choices come from the page, and go when another setup is in use`() = runTest(UnconfinedTestDispatcher()) {
+        use("elevenlabs", ""","everyone":"r","characters":{"Theo.png":"s"}""")
+        assertEquals(VoiceChoices("r", mapOf("Theo.png" to "s")), repository.choices.first())
+        coEvery { client.requestVoiceList(any()) } answers { requestId = firstArg(); true }
+        val loading = async { repository.loadVoices() }
+        page(
+            "voiceList",
+            ""","requestId":"$requestId","ok":true,"voices":[
+                {"id":"r","name":"Rachel","detail":"American, female","sample":"https://samples.example/r.mp3","key":"k1"},
+                {"id":"s","name":"Mine","detail":"","sample":null,"key":"k2"}]"""
+        )
+        val voices = loading.await().getOrThrow()
+        assertEquals(Voice("r", 1, "American, female", "Rachel", VoiceSampleFrom.Ready("k1", "https://samples.example/r.mp3")), voices.all[0])
+        assertEquals(VoiceSampleFrom.Missing, voices.all[1].sample)
+        assertEquals(voices, repository.voices.value)
+        use("elevenlabs", ""","quality":"natural"""")
+        assertNull(repository.voices.value)
+        use("phone")
+        assertEquals("onPhone", repository.choices.first().everyone)
+    }
+
+    @Test
+    fun `a service's choice is saved in SillyTavern, the phone's on the phone`() = runTest(UnconfinedTestDispatcher()) {
+        use("kokoro")
+        coEvery { client.chooseServiceVoice(any(), any(), any()) } answers { requestId = firstArg(); true }
+        val change = async { repository.chooseForCharacter("Theo.png", "bm_lewis") }
+        page("voiceSettingsResult", ""","requestId":"$requestId","ok":false,"error":"newer"""")
+        assertEquals(VoiceServiceChange.Newer, change.await())
+        coVerify { client.chooseServiceVoice(any(), "Theo.png", "bm_lewis") }
+        coVerify(exactly = 0) { store.setCharacter(any(), any()) }
+        use("phone")
+        assertEquals(VoiceServiceChange.Saved, repository.chooseForEveryone("a"))
+        coVerify { store.setEveryone("a") }
+    }
+
+    @Test
+    fun `Connect ends as the page says, and its sample is there for the first Play`() = runBlocking {
+        coEvery { client.connectVoiceService(any(), any(), any(), any()) } answers {
+            page("voiceConnectResult", ""","requestId":"${firstArg<String>()}","ok":true,"sampleKey":"k","audio":"$soundBase64"""")
+            true
+        }
+        assertEquals(VoiceConnectResult.Connected, repository.connect(VoiceService.Kokoro, VoiceServiceForm(), ""))
+        use("kokoro")
+        coEvery { player.play(any(), any()) } answers { firstArg<File>().readText() == "sound" }
+        assertTrue(repository.playSample(Voice("af_heart", 1, "", "Heart", VoiceSampleFrom.Made("k"))) {})
+        coVerify(exactly = 0) { client.makeVoiceSample(any(), any()) }
+
+        val problems = mapOf(
+            "failed" to VoiceConnectResult.Failed, "notLocal" to VoiceConnectResult.NotLocal,
+            "newer" to VoiceConnectResult.Newer, "notSaved" to VoiceConnectResult.NotSaved
+        )
+        problems.forEach { (error, expected) ->
+            coEvery { client.connectVoiceService(any(), any(), any(), any()) } answers {
+                page("voiceConnectResult", ""","requestId":"${firstArg<String>()}","ok":false,"error":"$error"""")
+                true
+            }
+            assertEquals(expected, repository.connect(VoiceService.Other, VoiceServiceForm(), "key"))
+        }
+        coVerify(exactly = 0) { client.cancelVoiceRequest(any()) }
+    }
+
+    @Test
+    fun `the page hears when nobody waits for Connect any more`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.connectVoiceService(any(), any(), any(), any()) } answers { requestId = firstArg(); true }
+        val given = launch { repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key") }
+        given.cancelAndJoin()
+        coVerify(exactly = 1) { client.cancelVoiceRequest(requestId) }
+
+        val slow = async { repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key") }
+        advanceTimeBy(60.seconds + VoiceRepositoryImpl.CONNECT_EXTRA + 1.seconds)
+        assertEquals(VoiceConnectResult.Failed, slow.await())
+        coVerify(exactly = 1) { client.cancelVoiceRequest(requestId) }
+
+        val reloaded = async { repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key") }
+        page("ready")
+        assertEquals(VoiceConnectResult.Failed, reloaded.await())
+    }
+
+    @Test
+    fun `samples of a service - made once by the page, or fetched when it has them`() = runBlocking {
+        use("openrouter")
+        coEvery { player.play(any(), any()) } returns true
+        coEvery { client.makeVoiceSample(any(), "Kore") } answers {
+            page("voiceSample", ""","requestId":"${firstArg<String>()}","ok":true,"audio":"$soundBase64"""")
+            true
+        }
+        val kore = Voice("Kore", 1, "", "Kore", VoiceSampleFrom.Made("k"))
+        assertTrue(repository.playSample(kore) {})
+        assertTrue(repository.playSample(kore) {})
+        coVerify(exactly = 1) { client.makeVoiceSample(any(), "Kore") }
+
+        coEvery { client.makeVoiceSample(any(), "Puck") } answers { page("voiceSample", ""","requestId":"${firstArg<String>()}","ok":false"""); true }
+        assertFalse(repository.playSample(Voice("Puck", 2, "", "Puck", VoiceSampleFrom.Made("p"))) {})
+
+        use("elevenlabs")
+        coEvery { downloader.download("https://samples.example/r.mp3", any()) } answers { secondArg<File>().writeText("sound") }
+        assertTrue(repository.playSample(Voice("r", 1, "", "Rachel", VoiceSampleFrom.Ready("r", "https://samples.example/r.mp3"))) {})
+        assertFalse(repository.playSample(Voice("s", 2, "", "Mine", VoiceSampleFrom.Missing)) {})
+        coVerify(exactly = 2) { client.makeVoiceSample(any(), any()) }
+        coVerify(exactly = 0) { speech.speak(any(), any(), any()) }
+    }
+
+    @Test
+    fun `OpenRouter's models`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.requestVoiceModels(any()) } answers { requestId = firstArg(); true }
+        val loading = async { repository.loadModels() }
+        page("voiceModels", ""","requestId":"$requestId","ok":true,"models":[{"id":"a","name":"Model A","hasVoices":false}]""")
+        assertEquals(listOf(VoiceModel("a", "Model A", hasVoices = false)), loading.await().getOrThrow())
+        val failing = async { repository.loadModels() }
+        page("voiceModels", ""","requestId":"$requestId","ok":false""")
+        assertTrue(failing.await().isFailure)
     }
 }

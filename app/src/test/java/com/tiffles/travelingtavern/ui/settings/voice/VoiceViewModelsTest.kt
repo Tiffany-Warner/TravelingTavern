@@ -8,8 +8,16 @@ import com.tiffles.travelingtavern.domain.FakeVoiceRepository.Companion.voices
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
+import com.tiffles.travelingtavern.domain.model.voice.VoiceQuality
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSetup
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceRow
@@ -54,24 +62,24 @@ class VoiceViewModelsTest {
 
     @Test
     fun `the Voice page before and after it is set up`() = runTest(dispatcher) {
-        voiceRepository.service.value = null
+        voiceRepository.use(null)
         val vm = VoiceSettingsViewModel(voiceRepository, page)
         watch(vm.uiState)
         assertEquals(VoiceSettingsUiState.Loading, vm.uiState.value)
-        voiceRepository.service.value = VoiceService.None
+        voiceRepository.use(VoiceService.None)
         assertEquals(VoiceService.None, (vm.uiState.value as VoiceSettingsUiState.Content).service)
-        voiceRepository.service.value = VoiceService.ThisPhone
-        voiceRepository.choices.value = PhoneVoiceChoices(everyone = "b")
-        assertEquals(VoiceSettingsUiState.Content(VoiceService.ThisPhone, everyone = 2), vm.uiState.value)
+        voiceRepository.use(VoiceService.ThisPhone)
+        voiceRepository.choices.value = VoiceChoices(everyone = "b")
+        assertEquals(VoiceSettingsUiState.Content(VoiceService.ThisPhone, everyone = voices("a", "b").all[1]), vm.uiState.value)
         page.pageState.value = PageState.Error(PageError.Unreachable)
         assertEquals(VoiceSettingsUiState.Error(PageError.Unreachable), vm.uiState.value)
     }
 
     // Character voices
 
-    private fun TestScope.characterVoices(saved: VoiceService): CharacterVoicesViewModel {
-        voiceRepository.service.value = saved
-        return CharacterVoicesViewModel(voiceRepository, page).also { watch(it.uiState); it.loadVoices() }
+    private fun TestScope.characterVoices(saved: VoiceService, handle: SavedStateHandle = SavedStateHandle()): CharacterVoicesViewModel {
+        voiceRepository.use(saved)
+        return CharacterVoicesViewModel(handle, voiceRepository, page).also { watch(it.uiState); it.loadVoices() }
     }
 
     private val CharacterVoicesViewModel.content get() = uiState.value as CharacterVoicesUiState.Content
@@ -80,8 +88,8 @@ class VoiceViewModelsTest {
     fun `This phone waits for its button, then the page closes`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.None)
         val closes = watch(vm.saved)
-        vm.show(VoiceService.ThisPhone)
-        assertEquals(VoiceService.ThisPhone, vm.content.shown)
+        vm.show(VoiceSource.ThisPhone)
+        assertEquals(VoiceSource.ThisPhone, vm.content.shown)
         assertTrue(vm.content.offersThisPhone)
         assertEquals(emptyList<VoiceService>(), voiceRepository.services)
         vm.useThisPhone()
@@ -92,14 +100,14 @@ class VoiceViewModelsTest {
 
     @Test
     fun `None saves at once and keeps the chosen voices, but not when it is already so`() = runTest(dispatcher) {
-        val chosen = PhoneVoiceChoices("b", mapOf("Theo.png" to "c"))
+        val chosen = VoiceChoices("b", mapOf("Theo.png" to "c"))
         voiceRepository.choices.value = chosen
         val vm = characterVoices(VoiceService.ThisPhone)
         val closes = watch(vm.saved)
-        vm.show(VoiceService.None)
+        vm.show(VoiceSource.None)
         assertEquals(listOf(VoiceService.None), voiceRepository.services)
         assertEquals(chosen, voiceRepository.choices.value)
-        vm.show(VoiceService.None)
+        vm.show(VoiceSource.None)
         assertEquals(1, voiceRepository.services.size)
         assertEquals(0, closes.size)
     }
@@ -108,13 +116,13 @@ class VoiceViewModelsTest {
     fun `a failed save says so and shows what is really in use`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.ThisPhone)
         voiceRepository.change = VoiceServiceChange.Failed
-        vm.show(VoiceService.None)
-        assertEquals(VoiceService.ThisPhone, vm.content.shown)
+        vm.show(VoiceSource.None)
+        assertEquals(VoiceSource.ThisPhone, vm.content.shown)
         assertEquals(VoiceSaveProblem.Failed, vm.content.problem)
 
-        voiceRepository.service.value = VoiceService.None
+        voiceRepository.use(VoiceService.None)
         voiceRepository.change = VoiceServiceChange.Newer
-        vm.show(VoiceService.ThisPhone)
+        vm.show(VoiceSource.ThisPhone)
         assertNull(vm.content.problem)
         vm.useThisPhone()
         assertEquals(VoiceSaveProblem.Newer, vm.content.problem)
@@ -126,21 +134,21 @@ class VoiceViewModelsTest {
         val vm = characterVoices(VoiceService.None)
         val gate = CompletableDeferred<Unit>()
         voiceRepository.saveGate = gate
-        vm.show(VoiceService.ThisPhone)
+        vm.show(VoiceSource.ThisPhone)
         vm.useThisPhone()
         vm.useThisPhone()
-        vm.show(VoiceService.None)
+        vm.show(VoiceSource.None)
         assertTrue(vm.content.isSaving)
         gate.complete(Unit)
         assertEquals(listOf(VoiceService.ThisPhone), voiceRepository.services)
-        assertEquals(VoiceService.ThisPhone, vm.content.shown)
+        assertEquals(VoiceSource.ThisPhone, vm.content.shown)
     }
 
     @Test
     fun `a phone without voices for its language, or without an engine, offers no button`() = runTest(dispatcher) {
-        voiceRepository.onPhone = PhoneVoices(voices("fr").all, hasPhoneLanguage = false)
+        voiceRepository.onPhone = Voices(voices("fr").all, hasPhoneLanguage = false)
         val vm = characterVoices(VoiceService.None)
-        vm.show(VoiceService.ThisPhone)
+        vm.show(VoiceSource.ThisPhone)
         assertEquals(PhoneVoicesState.None, vm.content.phone)
         assertFalse(vm.content.offersThisPhone)
         voiceRepository.onPhone = null
@@ -149,6 +157,186 @@ class VoiceViewModelsTest {
         voiceRepository.onPhone = voices("a")
         vm.loadVoices()
         assertTrue(vm.content.offersThisPhone)
+    }
+
+    // A voice service
+
+    private val filledIn = VoiceServiceForm(model = "a", otherAddress = "https://192.0.2.1/v1", otherModel = "tts", otherVoices = "Ann, Ben")
+
+    @Test
+    fun `nothing is picked at first, and each service asks for what it needs`() = runTest(dispatcher) {
+        val vm = characterVoices(VoiceService.None)
+        vm.show(VoiceSource.Service)
+        assertNull(vm.content.service.service)
+        assertFalse(vm.content.offersConnect)
+        fun can(service: VoiceService, form: VoiceServiceForm, key: Boolean = false): Boolean {
+            vm.pickService(service)
+            vm.changeForm(form)
+            return vm.content.service.canConnect(key)
+        }
+        assertFalse(can(VoiceService.ElevenLabs, filledIn))
+        assertTrue(can(VoiceService.ElevenLabs, filledIn, key = true))
+        assertFalse(can(VoiceService.Kokoro, filledIn))
+        assertTrue(can(VoiceService.Kokoro, filledIn.copy(kokoroAddress = "127.0.0.1:8880")))
+        assertFalse(can(VoiceService.OpenRouter, filledIn))
+        assertTrue(can(VoiceService.OpenRouter, filledIn, key = true))
+        assertFalse(can(VoiceService.OpenRouter, filledIn.copy(model = "gone"), key = true))
+        assertFalse(can(VoiceService.OpenRouter, filledIn.copy(model = "b", modelVoices = " , "), key = true))
+        assertTrue(can(VoiceService.OpenRouter, filledIn.copy(model = "b", modelVoices = "Ann"), key = true))
+        assertTrue(can(VoiceService.Other, filledIn))
+        assertFalse(can(VoiceService.Other, filledIn.copy(otherVoices = ",")))
+        assertFalse(can(VoiceService.Other, filledIn.copy(otherModel = " ")))
+    }
+
+    @Test
+    fun `Connect hands the key over once, empties the field and closes when it worked`() = runTest(dispatcher) {
+        val vm = characterVoices(VoiceService.None)
+        val closes = watch(vm.saved)
+        vm.show(VoiceSource.Service)
+        vm.pickService(VoiceService.OpenRouter)
+        vm.changeForm(filledIn)
+        vm.keyField.setTextAndPlaceCursorAtEnd(" a key ")
+        val gate = CompletableDeferred<Unit>()
+        voiceRepository.saveGate = gate
+        vm.connect()
+        vm.connect()
+        assertEquals("", vm.keyField.text.toString())
+        assertTrue(vm.content.service.isConnecting)
+        vm.show(VoiceSource.None)
+        vm.changeForm(VoiceServiceForm())
+        gate.complete(Unit)
+        assertEquals(listOf(Triple(VoiceService.OpenRouter, filledIn, "a key")), voiceRepository.connects)
+        assertEquals(emptyList<VoiceService>(), voiceRepository.services)
+        assertEquals(1, closes.size)
+    }
+
+    @Test
+    fun `a service that doesn't work keeps the fields and says what to check`() = runTest(dispatcher) {
+        val vm = characterVoices(VoiceService.ThisPhone)
+        val closes = watch(vm.saved)
+        vm.show(VoiceSource.Service)
+        vm.pickService(VoiceService.Other)
+        vm.changeForm(filledIn)
+        val ends = mapOf(
+            VoiceConnectResult.Failed to VoiceSaveProblem.NotConnected(VoiceService.Other),
+            VoiceConnectResult.NotLocal to VoiceSaveProblem.NotLocal,
+            VoiceConnectResult.Newer to VoiceSaveProblem.Newer,
+            VoiceConnectResult.NotSaved to VoiceSaveProblem.Failed
+        )
+        ends.forEach { (result, problem) ->
+            voiceRepository.connectResult = result
+            vm.connect()
+            assertEquals(problem, vm.content.problem)
+            assertEquals(filledIn, vm.content.service.form)
+            assertFalse(vm.content.isBusy)
+        }
+        assertEquals(VoiceService.ThisPhone, vm.content.saved)
+        assertEquals(0, closes.size)
+        vm.changeForm(filledIn.copy(otherModel = "tts-2"))
+        assertNull(vm.content.problem)
+    }
+
+    @Test
+    fun `Cancel ends the try, and a page that reloads meanwhile doesn't hide it`() = runTest(dispatcher) {
+        val vm = characterVoices(VoiceService.None)
+        vm.show(VoiceSource.Service)
+        vm.pickService(VoiceService.Other)
+        vm.changeForm(filledIn)
+        voiceRepository.saveGate = CompletableDeferred()
+        vm.connect()
+        page.pageState.value = PageState.Error(PageError.Unreachable)
+        assertTrue(vm.content.service.isConnecting)
+        page.pageState.value = PageState.Ready
+        vm.cancelConnect()
+        assertEquals(1, voiceRepository.cancelled)
+        assertFalse(vm.content.isBusy)
+        assertNull(vm.content.problem)
+    }
+
+    @Test
+    fun `a saved key counts for its own service and address only, and a typed one goes with the service`() = runTest(dispatcher) {
+        val vm = characterVoices(VoiceService.None)
+        voiceRepository.use(
+            VoiceService.Other,
+            VoiceSettings(VoiceSetup(VoiceService.Other, filledIn), hasElevenLabsKey = true, otherKeyAddress = "https://192.0.2.1/v1")
+        )
+        assertEquals(VoiceSource.Service, vm.content.shown)
+        assertEquals(VoiceService.Other, vm.content.service.service)
+        assertTrue(vm.content.service.hasSavedKey)
+        vm.changeForm(filledIn.copy(otherAddress = "https://192.0.2.2/v1"))
+        assertFalse(vm.content.service.hasSavedKey)
+        vm.keyField.setTextAndPlaceCursorAtEnd("key")
+        vm.pickService(VoiceService.Other)
+        assertEquals("key", vm.keyField.text.toString())
+        vm.pickService(VoiceService.OpenRouter)
+        assertEquals("", vm.keyField.text.toString())
+        assertFalse(vm.content.service.hasSavedKey)
+        vm.pickService(VoiceService.ElevenLabs)
+        assertTrue(vm.content.service.hasSavedKey)
+    }
+
+    @Test
+    fun `the fields survive Android closing the app, the key doesn't`() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val vm = characterVoices(VoiceService.None, handle)
+        vm.show(VoiceSource.Service)
+        vm.pickService(VoiceService.ElevenLabs)
+        val form = filledIn.copy(quality = VoiceQuality.Natural, modelVoices = "x", kokoroAddress = "y")
+        vm.changeForm(form)
+        vm.keyField.setTextAndPlaceCursorAtEnd("secret")
+        val again = characterVoices(VoiceService.None, handle)
+        assertEquals(VoiceSource.Service, again.content.shown)
+        assertEquals(VoiceService.ElevenLabs, again.content.service.service)
+        assertEquals(form, again.content.service.form)
+        assertEquals("", again.keyField.text.toString())
+        assertTrue(handle.keys().none { handle.get<Any?>(it).toString().contains("secret") })
+    }
+
+    @Test
+    fun `OpenRouter's models are read when they are needed, and again with Retry`() = runTest(dispatcher) {
+        voiceRepository.models = null
+        val vm = characterVoices(VoiceService.None)
+        assertEquals(VoiceModelsState.Loading, vm.content.service.models)
+        vm.show(VoiceSource.Service)
+        vm.pickService(VoiceService.OpenRouter)
+        assertEquals(VoiceModelsState.Failed, vm.content.service.models)
+        voiceRepository.models = listOf(VoiceModel("a", "Model A", hasVoices = true))
+        vm.loadModels()
+        vm.changeForm(VoiceServiceForm(model = "a"))
+        assertEquals("Model A", vm.content.service.model?.name)
+    }
+
+    @Test
+    fun `the Voice page reads the voices again once another service is in use`() = runTest(dispatcher) {
+        val ofKokoro = Voices(listOf(Voice("bm_lewis", 1, "British, male", name = "Lewis")))
+        val vm = VoiceSettingsViewModel(voiceRepository, page)
+        watch(vm.uiState)
+        assertEquals(1, voiceRepository.loads)
+        voiceRepository.ofService = ofKokoro
+        voiceRepository.use(VoiceService.Kokoro)
+        assertEquals(VoiceSettingsUiState.Content(VoiceService.Kokoro, ofKokoro.all[0]), vm.uiState.value)
+        assertEquals(2, voiceRepository.loads)
+    }
+
+    @Test
+    fun `a service's voices - what Play costs, a failure, and one that stays after a failed reread`() = runTest(dispatcher) {
+        voiceRepository.use(VoiceService.OpenRouter)
+        val vm = pick()
+        assertEquals(VoiceList.Failed, vm.uiState.value.list)
+        assertTrue(vm.uiState.value.hasPaidSamples)
+        voiceRepository.ofService = Voices(emptyList())
+        vm.loadVoices()
+        assertEquals(VoiceList.Failed, vm.uiState.value.list)
+        voiceRepository.ofService = Voices(listOf(Voice("kore", 1, "", name = "Kore")))
+        vm.loadVoices()
+        assertEquals("kore", vm.list.selected)
+        voiceRepository.ofService = null
+        vm.loadVoices()
+        assertEquals("kore", vm.list.selected)
+        voiceRepository.ofService = Voices(listOf(Voice("bm_lewis", 1, "", name = "Lewis")))
+        voiceRepository.use(VoiceService.Kokoro)
+        assertEquals("bm_lewis", vm.list.selected)
+        assertFalse(vm.uiState.value.hasPaidSamples)
     }
 
     // The voice list
@@ -179,7 +367,7 @@ class VoiceViewModelsTest {
 
     @Test
     fun `a character starts at Same as everyone, takes a voice and gives it back`() = runTest(dispatcher) {
-        voiceRepository.choices.value = PhoneVoiceChoices(everyone = "b")
+        voiceRepository.choices.value = VoiceChoices(everyone = "b")
         val vm = pick(theo.id)
         assertEquals("Theo", vm.uiState.value.characterName)
         assertNull(vm.list.selected)
@@ -241,16 +429,27 @@ class VoiceViewModelsTest {
 
     @Test
     fun `the row in Edit character shows only once there are voices, for a character that exists`() = runTest(dispatcher) {
-        voiceRepository.service.value = VoiceService.None
+        voiceRepository.use(VoiceService.None)
         val vm = CharacterVoiceViewModel(voiceRepository)
         watch(vm.row)
         vm.onCharacter(theo.id)
         assertEquals(CharacterVoiceRow.Hidden, vm.row.value)
-        voiceRepository.service.value = VoiceService.ThisPhone
+        voiceRepository.use(VoiceService.ThisPhone)
         assertEquals(CharacterVoiceRow.SameAsEveryone, vm.row.value)
-        voiceRepository.choices.value = PhoneVoiceChoices(characters = mapOf(theo.id to "c"))
-        assertEquals(CharacterVoiceRow.Own(3), vm.row.value)
+        voiceRepository.choices.value = VoiceChoices(characters = mapOf(theo.id to "c"))
+        assertEquals(CharacterVoiceRow.Own(voices("a", "b", "c").all[2]), vm.row.value)
         vm.onCharacter(null)
         assertEquals(CharacterVoiceRow.Hidden, vm.row.value)
+    }
+
+    @Test
+    fun `the row doesn't call it Same as everyone while the voices can't be read`() = runTest(dispatcher) {
+        voiceRepository.use(VoiceService.ElevenLabs)
+        val vm = CharacterVoiceViewModel(voiceRepository)
+        watch(vm.row)
+        vm.onCharacter(theo.id)
+        assertEquals(CharacterVoiceRow.SameAsEveryone, vm.row.value)
+        voiceRepository.choices.value = VoiceChoices(characters = mapOf(theo.id to "c"))
+        assertEquals(CharacterVoiceRow.Own(null), vm.row.value)
     }
 }

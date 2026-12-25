@@ -86,7 +86,9 @@ import com.tiffles.travelingtavern.data.voice.AndroidPhoneSpeech
 import com.tiffles.travelingtavern.data.voice.AndroidSamplePlayer
 import com.tiffles.travelingtavern.data.voice.AudioEncoder
 import com.tiffles.travelingtavern.data.voice.PhoneSpeech
+import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.remote.OkHttpSampleDownloader
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -186,6 +188,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindSamplePlayer(impl: AndroidSamplePlayer): SamplePlayer
+
+    @Binds
+    abstract fun bindSampleDownloader(impl: OkHttpSampleDownloader): SampleDownloader
 
     @Binds
     abstract fun bindRealTimeRepository(impl: RealTimeRepositoryImpl): RealTimeRepository

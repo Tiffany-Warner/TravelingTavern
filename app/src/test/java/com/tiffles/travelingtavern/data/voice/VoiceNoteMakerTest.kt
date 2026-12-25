@@ -7,8 +7,8 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.VoiceNoteAbout
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository.Companion.voices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -51,7 +51,7 @@ class VoiceNoteMakerTest {
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
     private val reader: PhoneVoiceReader = mockk()
-    private val store: PhoneVoiceStore = mockk { every { choices } returns MutableStateFlow(PhoneVoiceChoices(characters = mapOf("Theo.png" to "b"))) }
+    private val store: PhoneVoiceStore = mockk { every { choices } returns MutableStateFlow(VoiceChoices(characters = mapOf("Theo.png" to "b"))) }
     private val speech = FakeSpeech()
     private val encoder = FakeEncoder()
 
@@ -135,7 +135,7 @@ class VoiceNoteMakerTest {
         assertEquals("engine" to null, soon { done.receive() })
         speech.fails = false
 
-        coEvery { reader.read() } returns PhoneVoices(emptyList(), hasPhoneLanguage = false)
+        coEvery { reader.read() } returns Voices(emptyList(), hasPhoneLanguage = false)
         ask("no voices")
         assertEquals("no voices" to null, soon { done.receive() })
 

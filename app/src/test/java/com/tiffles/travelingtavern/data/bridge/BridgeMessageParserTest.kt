@@ -540,6 +540,11 @@ class BridgeMessageParserTest {
         assertEquals(BridgeMessage.VoiceCancel("v2"), parse("""{"v":1,"type":"voiceCancel","requestId":"v2"}"""))
         assertNull(parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png"}"""))
         assertNull(parse("""{"v":1,"type":"voiceSettings"}"""))
+        val other = parse("""{"v":1,"type":"voiceSettings","service":"other","otherAddress":"https://192.0.2.1/v1","otherKeyAddress":null,"everyone":null}""")
+        assertEquals("VoiceSettings(service=other)", other.toString())
+        val sample = parse("""{"v":1,"type":"voiceSample","requestId":"v3","ok":true,"audio":"AQID"}""")
+        assertEquals(BridgeMessage.VoiceSample("v3", ok = true, audio = "AQID"), sample)
+        assertFalse(sample.toString().contains("AQID"))
     }
 
     @Test

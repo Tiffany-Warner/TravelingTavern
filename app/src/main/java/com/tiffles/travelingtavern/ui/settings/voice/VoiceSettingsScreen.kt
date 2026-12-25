@@ -14,7 +14,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
+import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ValueRow
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceLoading
@@ -71,17 +74,18 @@ private fun CharactersGroup(state: VoiceSettingsUiState.Content, actions: VoiceS
         SettingsGroupHeader(stringResource(R.string.voice_group_characters), first = true)
         ValueRow(
             title = stringResource(R.string.voice_characters_title),
-            value = when (state.service) {
-                VoiceService.None -> stringResource(R.string.voice_characters_not_set_up)
-                VoiceService.ThisPhone -> stringResource(R.string.voice_this_phone)
+            value = when {
+                state.service == VoiceService.None -> stringResource(R.string.voice_characters_not_set_up)
+                state.service.isOutsidePhone -> stringResource(R.string.voice_characters_ready, stringResource(state.service.nameRes()))
+                else -> stringResource(state.service.nameRes())
             },
             onClick = actions.onOpenCharacterVoices
         )
-        if (state.service == VoiceService.ThisPhone) {
+        if (state.service != VoiceService.None) {
             ValueRow(
                 title = stringResource(R.string.voice_everyone_title),
                 value = if (state.everyone != null) {
-                    stringResource(R.string.voice_everyone_detail, stringResource(R.string.voice_name, state.everyone))
+                    stringResource(R.string.voice_everyone_detail, voiceLabel(state.everyone))
                 } else {
                     stringResource(R.string.voice_everyone_detail_unknown)
                 },
@@ -96,7 +100,7 @@ private fun CharactersGroup(state: VoiceSettingsUiState.Content, actions: VoiceS
 @Composable
 private fun VoiceSettingsPreview() {
     TravelingTavernTheme {
-        VoiceSettingsContent(VoiceSettingsUiState.Content(VoiceService.ThisPhone, everyone = 1), VoiceSettingsActions())
+        VoiceSettingsContent(VoiceSettingsUiState.Content(VoiceService.OpenRouter, everyone = Voice("kore", 1, "", name = "Kore")), VoiceSettingsActions())
     }
 }
 

@@ -13,7 +13,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.presets.Presets
-import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -35,7 +35,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _personas = MutableStateFlow<List<Persona>?>(null)
     private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
     private val _presets = MutableStateFlow<Presets?>(null)
-    private val _voiceService = MutableStateFlow<VoiceService?>(null)
+    private val _voiceSettings = MutableStateFlow<VoiceSettings?>(null)
     private val _isReady = MutableStateFlow(false)
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
@@ -70,8 +70,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** SillyTavern's Chat Completion presets. Null until the page first reports them; kept across reloads until replaced. */
     val presets: StateFlow<Presets?> = _presets.asStateFlow()
 
-    /** Who makes the audio of voice notes. Null until the page first reports it; kept across reloads until replaced. */
-    val voiceService: StateFlow<VoiceService?> = _voiceService.asStateFlow()
+    /** The voice settings. Null until the page first reports them; kept across reloads until replaced. */
+    val voiceSettings: StateFlow<VoiceSettings?> = _voiceSettings.asStateFlow()
 
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
@@ -158,7 +158,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _personas.value = null
         _apiConnection.value = null
         _presets.value = null
-        _voiceService.value = null
+        _voiceSettings.value = null
     }
 
     private fun onMessage(message: BridgeMessage) {
@@ -175,7 +175,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Personas -> _personas.value = message.items.map { it.toDomain() }
             is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
             is BridgeMessage.Presets -> _presets.value = message.toDomain()
-            is BridgeMessage.VoiceSettings -> _voiceService.value = message.toDomain()
+            is BridgeMessage.VoiceSettings -> _voiceSettings.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.ReplySaveStuck -> _replySaveStuck.value = message.stuck
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -202,7 +202,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.CharacterDraft, is BridgeMessage.ImportResult, is BridgeMessage.CharacterIds,
             is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
             is BridgeMessage.AppPrompts, is BridgeMessage.AppPromptResult,
-            is BridgeMessage.VoiceSettingsResult, is BridgeMessage.VoiceMake, is BridgeMessage.VoiceCancel,
+            is BridgeMessage.VoiceSettingsResult, is BridgeMessage.VoiceConnectResult, is BridgeMessage.VoiceList,
+            is BridgeMessage.VoiceModels, is BridgeMessage.VoiceSample, is BridgeMessage.VoiceMake, is BridgeMessage.VoiceCancel,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -241,6 +242,10 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.AppPromptResult -> if (ok) "appPromptResult ok" else "appPromptResult ${error.orEmpty()}"
         is BridgeMessage.VoiceSettings -> "voiceSettings $service"
         is BridgeMessage.VoiceSettingsResult -> if (ok) "voiceSettingsResult ok" else "voiceSettingsResult ${error.orEmpty()}"
+        is BridgeMessage.VoiceConnectResult -> if (ok) "voiceConnectResult ok" else "voiceConnectResult ${error.orEmpty()}"
+        is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
+        is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
+        is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"
         is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"
         is BridgeMessage.Presets -> "presets (${names.size}) isChatCompletion=$isChatCompletion"

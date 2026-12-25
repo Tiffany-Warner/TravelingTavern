@@ -30,8 +30,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.ui.settings.voice.VoiceSample
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+
+/** What a voice is called: its service's name for it, or "Voice 3" for one of the phone's. */
+@Composable
+fun voiceLabel(voice: Voice): String = voice.name ?: stringResource(R.string.voice_name, voice.number)
 
 /** One voice to pick, with Play at the end when it has a sample ([onToggleSample]). [sample]: it is being made or heard. */
 @Composable
@@ -60,7 +65,9 @@ fun VoiceRow(
             RadioButton(selected = selected, onClick = null)
             Column {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (detail.isNotEmpty()) {
+                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         onToggleSample?.let { SampleButton(name, sample, it) }

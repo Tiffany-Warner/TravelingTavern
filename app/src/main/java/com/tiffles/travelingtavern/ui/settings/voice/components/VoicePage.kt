@@ -89,8 +89,9 @@ fun NoPhoneVoices() {
     )
 }
 
+/** The voices, of the phone or of a service, couldn't be read. */
 @Composable
-fun PhoneVoicesNotLoaded(onRetry: () -> Unit) = EmptyState(
+fun VoicesNotLoaded(onRetry: () -> Unit) = EmptyState(
     message = stringResource(R.string.voice_load_failed),
     actionLabel = stringResource(R.string.voice_retry),
     onAction = onRetry

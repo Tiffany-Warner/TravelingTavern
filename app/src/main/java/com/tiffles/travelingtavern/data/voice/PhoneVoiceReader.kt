@@ -3,7 +3,7 @@ package com.tiffles.travelingtavern.data.voice
 import android.icu.text.DisplayContext
 import android.icu.text.LocaleDisplayNames
 import android.icu.util.ULocale
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +15,11 @@ import javax.inject.Singleton
 @Singleton
 class PhoneVoiceReader @Inject constructor(private val speech: PhoneSpeech) {
 
-    private val _latest = MutableStateFlow<PhoneVoices?>(null)
-    val latest: StateFlow<PhoneVoices?> = _latest.asStateFlow()
+    private val _latest = MutableStateFlow<Voices?>(null)
+    val latest: StateFlow<Voices?> = _latest.asStateFlow()
 
     /** Asks the engine again; throws a [PhoneSpeechException] when it doesn't answer. */
-    suspend fun read(): PhoneVoices = phoneVoicesOf(speech.voices(), Locale.getDefault(), ::label).also { _latest.value = it }
+    suspend fun read(): Voices = phoneVoicesOf(speech.voices(), Locale.getDefault(), ::label).also { _latest.value = it }
 
     /** "English (Australia)", in the phone's language. Android has no short country names, so two come from here. */
     private fun label(locale: Locale): String {

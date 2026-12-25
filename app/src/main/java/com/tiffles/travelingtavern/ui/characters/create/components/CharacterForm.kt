@@ -48,7 +48,9 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceRow
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
+import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The form's scrolling part: what most people fill in, then the rest folded under More options. */
@@ -257,11 +259,11 @@ private fun VoiceRow(row: CharacterVoiceRow, enabled: Boolean, onClick: () -> Un
     val voice = when (row) {
         CharacterVoiceRow.Hidden -> return
         CharacterVoiceRow.SameAsEveryone -> stringResource(R.string.voice_same_as_everyone)
-        is CharacterVoiceRow.Own -> stringResource(R.string.voice_name, row.number)
+        is CharacterVoiceRow.Own -> row.voice?.let { voiceLabel(it) }
     }
     ListItem(
         headlineContent = { Text(stringResource(R.string.voice_title)) },
-        supportingContent = { Text(voice) },
+        supportingContent = voice?.let { { Text(it) } },
         leadingContent = { Icon(painterResource(R.drawable.ic_mic), contentDescription = null) },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -287,7 +289,7 @@ private fun CharacterFormPreview() {
                 onOpenLorebooks = {},
                 onOpenList = {},
                 onInfo = {},
-                voiceRow = CharacterVoiceRow.Own(3)
+                voiceRow = CharacterVoiceRow.Own(Voice("c", 3, "English (US)"))
             )
         }
     }

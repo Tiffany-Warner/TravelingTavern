@@ -1,14 +1,14 @@
 package com.tiffles.travelingtavern.data.voice
 
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoice
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import java.util.Locale
 
 /**
  * The engine's voices as the app shows them: [phone]'s language first, its own country's before others', then by
  * language. The order never depends on the engine's, so "Voice 3" stays the same voice. [label] names a language.
  */
-internal fun phoneVoicesOf(voices: List<EngineVoice>, phone: Locale, label: (Locale) -> String): PhoneVoices {
+internal fun phoneVoicesOf(voices: List<EngineVoice>, phone: Locale, label: (Locale) -> String): Voices {
     val own = phone.twoLetter()
     val sorted = voices.distinctBy { it.id }
         .map { it.copy(locale = it.locale.twoLetter()) }
@@ -20,8 +20,8 @@ internal fun phoneVoicesOf(voices: List<EngineVoice>, phone: Locale, label: (Loc
                 { it.id }
             )
         )
-    return PhoneVoices(
-        all = sorted.mapIndexed { index, voice -> PhoneVoice(voice.id, index + 1, label(voice.locale)) },
+    return Voices(
+        all = sorted.mapIndexed { index, voice -> Voice(voice.id, index + 1, label(voice.locale)) },
         hasPhoneLanguage = sorted.any { it.locale.language == own.language }
     )
 }

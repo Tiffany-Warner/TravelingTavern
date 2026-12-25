@@ -29,6 +29,7 @@ import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
@@ -258,7 +259,7 @@ private fun voiceStatus(service: VoiceService?): String = stringResource(
     when (service) {
         null -> R.string.settings_checking
         VoiceService.None -> R.string.settings_voice_not_set_up
-        VoiceService.ThisPhone -> R.string.voice_this_phone
+        else -> service.nameRes()
     }
 )
 

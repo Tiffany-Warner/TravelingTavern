@@ -4,34 +4,55 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.voice.PhoneSpeech
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceReader
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
+import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.di.ApplicationScope
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSetup
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** [VoiceRepository]: the service through the JS bridge (`voice.js`), the voices from the phone's speech engine. */
+/**
+ * [VoiceRepository]: the settings and the voice services through the JS bridge (`voice.js`, `voice-services.js`),
+ * This phone's voices from its speech engine.
+ */
 @Singleton
 class VoiceRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
@@ -41,21 +62,121 @@ class VoiceRepositoryImpl @Inject constructor(
     private val speech: PhoneSpeech,
     private val files: VoiceFiles,
     private val player: SamplePlayer,
+    private val downloader: SampleDownloader,
     @param:ApplicationScope private val scope: CoroutineScope
 ) : VoiceRepository {
 
-    override val service: StateFlow<VoiceService?> = bridge.voiceService
-    override val choices: Flow<PhoneVoiceChoices> = store.choices
-    override val phoneVoices: StateFlow<PhoneVoices?> = reader.latest
+    /** A voice service's voices, with the setup they belong to. */
+    private val serviceVoices = MutableStateFlow<Pair<VoiceSetup, Voices>?>(null)
 
-    override suspend fun setService(service: VoiceService): VoiceServiceChange {
-        val requestId = UUID.randomUUID().toString()
-        val answer = withTimeoutOrNull(SAVE_LIMIT) {
-            // A page that starts again has forgotten the request, so it will never answer it.
-            bridge.messages.sendAndAwait({ client.setVoiceService(requestId, service) }) {
-                it == BridgeMessage.Ready || (it is BridgeMessage.VoiceSettingsResult && it.requestId == requestId)
+    override val settings: StateFlow<VoiceSettings?> = bridge.voiceSettings
+
+    override val service: StateFlow<VoiceService?> =
+        settings.map { it?.setup?.service }.stateIn(scope, SharingStarted.Eagerly, settings.value?.setup?.service)
+
+    override val choices: Flow<VoiceChoices> = combine(settings, store.choices) { settings, onPhone ->
+        if (settings?.setup?.service?.isOutsidePhone == true) settings.choices else onPhone
+    }
+
+    override val voices: StateFlow<Voices?> = combine(settings, reader.latest, serviceVoices) { settings, onPhone, ofService ->
+        val setup = settings?.setup
+        if (setup?.service?.isOutsidePhone == true) ofService?.takeIf { it.first == setup }?.second else onPhone
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    override suspend fun setService(service: VoiceService): VoiceServiceChange = change { client.setVoiceService(it, service) }
+
+    override suspend fun connect(service: VoiceService, form: VoiceServiceForm, key: String): VoiceConnectResult {
+        val answer = ask<BridgeMessage.VoiceConnectResult>(limitOf(service) + CONNECT_EXTRA, { it.requestId }) {
+            client.connectVoiceService(it, service, form, key)
+        } ?: return VoiceConnectResult.Failed
+        // Already paid for, so the first voice's Play has it.
+        if (answer.ok && answer.sampleKey != null && answer.audio != null) {
+            trying("Sample not kept") { withContext(Dispatchers.IO) { keepSample(answer.sampleKey) { it.writeSound(answer.audio) } } }
+        }
+        return answer.toDomain()
+    }
+
+    override suspend fun loadModels(): Result<List<VoiceModel>> = trying("Models not read") {
+        val answer = ask<BridgeMessage.VoiceModels>(LIST_LIMIT, { it.requestId }) { client.requestVoiceModels(it) }
+        if (answer?.ok != true) throw IOException("No answer")
+        answer.models.map { VoiceModel(it.id, it.name, it.hasVoices) }
+    }
+
+    override suspend fun loadVoices(): Result<Voices> = trying("Voices not read") {
+        val setup = withTimeoutOrNull(LIST_LIMIT) { settings.filterNotNull().first() }?.setup ?: throw IOException("No settings")
+        if (setup.service.isOutsidePhone) readServiceVoices(setup) else reader.read()
+    }
+
+    private suspend fun readServiceVoices(setup: VoiceSetup): Voices {
+        val answer = ask<BridgeMessage.VoiceList>(LIST_LIMIT, { it.requestId }) { client.requestVoiceList(it) }
+        if (answer?.ok != true) throw IOException("No answer")
+        return answer.toDomain(setup.service).also { serviceVoices.value = setup to it }
+    }
+
+    override suspend fun loadPhoneVoices(): Result<Voices> = trying("Voices not read") { reader.read() }
+
+    override suspend fun chooseForEveryone(voiceId: String): VoiceServiceChange =
+        choose(null, voiceId) { store.setEveryone(voiceId) }
+
+    override suspend fun chooseForCharacter(characterId: String, voiceId: String?): VoiceServiceChange =
+        choose(characterId, voiceId) { store.setCharacter(characterId, voiceId) }
+
+    private suspend fun choose(characterId: String?, voiceId: String?, onPhone: suspend () -> Unit): VoiceServiceChange = when {
+        settings.value?.setup?.service?.isOutsidePhone == true -> change { client.chooseServiceVoice(it, characterId, voiceId) }
+        trying("Voice not saved") { onPhone() }.isSuccess -> VoiceServiceChange.Saved
+        else -> VoiceServiceChange.Failed
+    }
+
+    override suspend fun playSample(voice: Voice, onStarted: () -> Unit): Boolean = trying("Sample not played") {
+        val from = voice.sample
+        val key = when (from) {
+            is VoiceSampleFrom.Made -> from.key
+            is VoiceSampleFrom.Ready -> from.key
+            VoiceSampleFrom.Missing -> return@trying false
+        }
+        val file = withContext(Dispatchers.IO) {
+            files.sampleFile(key).takeIf { it.exists() } ?: keepSample(key) { fill(voice, from, it) }
+        }
+        val played = player.play(file, onStarted)
+        // Whatever was wrong with it, the next tap makes a new one.
+        if (!played) withContext(Dispatchers.IO) { file.delete() }
+        played
+    }.getOrDefault(false)
+
+    /** Puts [voice]'s sample in [file]. */
+    private suspend fun fill(voice: Voice, from: VoiceSampleFrom, file: File) {
+        val service = settings.value?.setup?.service
+        when {
+            from is VoiceSampleFrom.Ready -> downloader.download(from.url, file)
+            service?.isOutsidePhone == true -> {
+                val answer = ask<BridgeMessage.VoiceSample>(limitOf(service) + ANSWER_EXTRA, { it.requestId }) { client.makeVoiceSample(it, voice.id) }
+                file.writeSound(answer?.takeIf { it.ok }?.audio ?: throw IOException("No sample"))
             }
-        } as? BridgeMessage.VoiceSettingsResult
+            else -> withTimeoutOrNull(PHONE_SAMPLE_LIMIT) { speech.speak(SAMPLE_TEXT, voice.id, file) } ?: throw IOException("Too slow")
+        }
+    }
+
+    /** Has [fill] make the sample [key] under another name first, so one that was cancelled halfway never counts as one. */
+    private suspend fun keepSample(key: String, fill: suspend (File) -> Unit): File {
+        val unfinished = files.noteFile(".sound")
+        val file = files.sampleFile(key)
+        try {
+            fill(unfinished)
+            if (!unfinished.renameTo(file)) throw IOException("Not kept")
+        } finally {
+            unfinished.delete()
+        }
+        return file
+    }
+
+    private fun File.writeSound(base64: String) = writeBytes(Base64.getDecoder().decode(base64))
+
+    override fun stopVoiceNote() {
+        scope.launch { client.stopVoiceNote() }
+    }
+
+    private suspend fun change(send: suspend (requestId: String) -> Boolean): VoiceServiceChange {
+        val answer = ask<BridgeMessage.VoiceSettingsResult>(SAVE_LIMIT, { it.requestId }, send)
         return when {
             answer?.ok == true -> VoiceServiceChange.Saved
             answer?.error == "newer" -> VoiceServiceChange.Newer
@@ -63,35 +184,31 @@ class VoiceRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun loadPhoneVoices(): Result<PhoneVoices> = trying("Voices not read") { reader.read() }
-
-    override suspend fun chooseForEveryone(voiceId: String): Result<Unit> =
-        trying("Voice not saved") { store.setEveryone(voiceId) }
-
-    override suspend fun chooseForCharacter(characterId: String, voiceId: String?): Result<Unit> =
-        trying("Voice not saved") { store.setCharacter(characterId, voiceId) }
-
-    override suspend fun playSample(voiceId: String, onStarted: () -> Unit): Boolean = trying("Sample not played") {
-        val file = withContext(Dispatchers.IO) { files.sampleFile(voiceId).also { if (!it.exists()) makeSample(voiceId, it) } }
-        val played = player.play(file, onStarted)
-        // Whatever was wrong with it, the next tap makes a new one.
-        if (!played) withContext(Dispatchers.IO) { file.delete() }
-        played
-    }.getOrDefault(false)
-
-    /** Made under another name first, so a sample that was cancelled halfway never counts as one. */
-    private suspend fun makeSample(voiceId: String, file: File) {
-        val unfinished = files.noteFile(".wav")
+    /**
+     * Sends a request with a new ID and waits for its answer. Null when the page can't take it, doesn't answer within
+     * [limit], or starts again: then it has forgotten the request. The page hears when nobody waits any more.
+     */
+    private suspend inline fun <reified T : BridgeMessage> ask(
+        limit: Duration,
+        crossinline idOf: (T) -> String,
+        crossinline send: suspend (requestId: String) -> Boolean
+    ): T? {
+        val requestId = UUID.randomUUID().toString()
+        var isOver = false
         try {
-            withTimeoutOrNull(SAMPLE_LIMIT) { speech.speak(SAMPLE_TEXT, voiceId, unfinished) } ?: throw IOException("Too slow")
-            if (!unfinished.renameTo(file)) throw IOException("Not kept")
+            return withTimeoutOrNull(limit) {
+                bridge.messages.sendAndAwait({ send(requestId) }) { it == BridgeMessage.Ready || (it is T && idOf(it) == requestId) }
+                    .also { isOver = true } as? T
+            }
         } finally {
-            unfinished.delete()
+            if (!isOver) scope.launch { client.cancelVoiceRequest(requestId) }
         }
     }
 
-    override fun stopVoiceNote() {
-        scope.launch { client.stopVoiceNote() }
+    /** The page's own limits, after which it answers. */
+    private fun limitOf(service: VoiceService): Duration = when (service) {
+        VoiceService.Kokoro, VoiceService.Other -> 240.seconds
+        else -> 60.seconds
     }
 
     private suspend fun <T> trying(problem: String, block: suspend () -> T): Result<T> = try {
@@ -106,7 +223,12 @@ class VoiceRepositoryImpl @Inject constructor(
     internal companion object {
         /** Longer than the page's own 30 s, after which it puts the old setting back and says so. */
         val SAVE_LIMIT = 35.seconds
-        private val SAMPLE_LIMIT = 60.seconds
+        private val LIST_LIMIT = 35.seconds
+        private val ANSWER_EXTRA = 10.seconds
+
+        /** The page may first have to put a key back from the Connect before, and saves the settings afterwards. */
+        val CONNECT_EXTRA = 100.seconds
+        private val PHONE_SAMPLE_LIMIT = 60.seconds
         private const val SAMPLE_TEXT = "Hi, it's me. Call me when you get this."
         private const val TAG = "VoiceRepository"
     }

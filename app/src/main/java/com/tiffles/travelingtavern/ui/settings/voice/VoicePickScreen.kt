@@ -28,14 +28,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoice
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.settings.voice.components.NoPhoneVoices
-import com.tiffles.travelingtavern.ui.settings.voice.components.PhoneVoicesNotLoaded
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotLoaded
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceLoading
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePage
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceRow
+import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The voice list's taps, grouped so previews and tests stay readable. */
@@ -83,7 +85,7 @@ fun VoicePickContent(uiState: VoicePickUiState, actions: VoicePickActions, modif
     ) {
         when (val list = uiState.list) {
             VoiceList.Loading -> VoiceLoading()
-            VoiceList.Failed -> PhoneVoicesNotLoaded(actions.onRetry)
+            VoiceList.Failed -> VoicesNotLoaded(actions.onRetry)
             VoiceList.None -> NoPhoneVoices()
             is VoiceList.Loaded -> Voices(list, uiState, actions)
         }
@@ -95,6 +97,7 @@ private fun SaveBar(state: VoicePickUiState, onSave: () -> Unit) = FormBottomBar
     state.problem?.let {
         val text = when (it) {
             VoicePickProblem.NotSaved -> R.string.voice_save_failed
+            VoicePickProblem.Newer -> R.string.app_prompt_newer
             VoicePickProblem.SampleFailed -> R.string.voice_sample_failed
         }
         ErrorLine(stringResource(text), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -109,7 +112,7 @@ private fun Voices(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voi
     LazyColumn(modifier = Modifier.fillMaxSize().selectableGroup(), contentPadding = PaddingValues(bottom = 8.dp)) {
         item(contentType = "intro") {
             Text(
-                text = stringResource(R.string.voice_pick_intro),
+                text = stringResource(if (state.hasPaidSamples) R.string.voice_pick_intro_paid else R.string.voice_pick_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -119,7 +122,7 @@ private fun Voices(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voi
             item(contentType = "same") {
                 VoiceRow(
                     name = stringResource(R.string.voice_same_as_everyone),
-                    detail = stringResource(R.string.voice_name, list.everyone.number),
+                    detail = voiceLabel(list.everyone),
                     selected = list.selected == null,
                     onPick = { actions.onPick(null) }
                 )
@@ -127,12 +130,12 @@ private fun Voices(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voi
         }
         items(list.voices, contentType = { "voice" }) { voice ->
             VoiceRow(
-                name = stringResource(R.string.voice_name, voice.number),
-                detail = voice.language,
+                name = voiceLabel(voice),
+                detail = voice.detail,
                 selected = list.selected == voice.id,
                 onPick = { actions.onPick(voice.id) },
                 sample = state.sample?.takeIf { it.voiceId == voice.id },
-                onToggleSample = { actions.onToggleSample(voice.id) }
+                onToggleSample = if (voice.sample == VoiceSampleFrom.Missing) null else { { actions.onToggleSample(voice.id) } }
             )
         }
     }
@@ -142,7 +145,7 @@ private fun Voices(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voi
 @Preview(name = "Voices · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun VoicePickPreview() {
-    val voices = listOf("English (US)", "English (US)", "English (UK)").mapIndexed { index, language -> PhoneVoice("$index", index + 1, language) }
+    val voices = listOf("English (US)", "English (US)", "English (UK)").mapIndexed { index, language -> Voice("$index", index + 1, language) }
     TravelingTavernTheme {
         VoicePickContent(
             VoicePickUiState(

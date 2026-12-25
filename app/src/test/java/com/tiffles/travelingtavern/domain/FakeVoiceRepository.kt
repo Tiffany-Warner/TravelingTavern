@@ -1,26 +1,45 @@
 package com.tiffles.travelingtavern.domain
 
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoice
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.Voices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSetup
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** In-memory [VoiceRepository] for tests: the phone has [onPhone]; null: its engine doesn't answer. */
+/** In-memory [VoiceRepository] for tests: the phone has [onPhone], the service in use [ofService]; null: no answer. */
 class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : VoiceRepository {
     override val service = MutableStateFlow(service)
-    override val choices = MutableStateFlow(PhoneVoiceChoices())
-    override val phoneVoices = MutableStateFlow<PhoneVoices?>(null)
+    override val settings = MutableStateFlow(service?.let { VoiceSettings(VoiceSetup(it)) })
+    override val choices = MutableStateFlow(VoiceChoices())
+    override val voices = MutableStateFlow<Voices?>(null)
 
-    var onPhone: PhoneVoices? = voices("a", "b", "c")
+    var onPhone: Voices? = voices("a", "b", "c")
+    var ofService: Voices? = null
+    var models: List<VoiceModel>? = listOf(VoiceModel("a", "Model A", hasVoices = true), VoiceModel("b", "Model B", hasVoices = false))
     var change = VoiceServiceChange.Saved
+    var connectResult = VoiceConnectResult.Connected
     var saveGate: CompletableDeferred<Unit>? = null
     var canStore = true
     val services = mutableListOf<VoiceService>()
+    val connects = mutableListOf<Triple<VoiceService, VoiceServiceForm, String>>()
+    var cancelled = 0
+    var loads = 0
+
+    /** What SillyTavern has now. */
+    fun use(service: VoiceService?, settings: VoiceSettings? = service?.let { VoiceSettings(VoiceSetup(it)) }) {
+        this.service.value = service
+        this.settings.value = settings
+    }
     var stops = 0
 
     /** The samples that were asked for; each plays until its entry completes. */
@@ -29,12 +48,32 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
     override suspend fun setService(service: VoiceService): VoiceServiceChange {
         services += service
         saveGate?.await()
-        if (change == VoiceServiceChange.Saved) this.service.value = service
+        if (change == VoiceServiceChange.Saved) use(service)
         return change
     }
 
-    override suspend fun loadPhoneVoices(): Result<PhoneVoices> =
-        onPhone?.let { phoneVoices.value = it; Result.success(it) } ?: Result.failure(IllegalStateException("no engine"))
+    override suspend fun connect(service: VoiceService, form: VoiceServiceForm, key: String): VoiceConnectResult {
+        connects += Triple(service, form, key)
+        try {
+            saveGate?.await()
+        } catch (e: CancellationException) {
+            cancelled++
+            throw e
+        }
+        if (connectResult == VoiceConnectResult.Connected) use(service, VoiceSettings(VoiceSetup(service, form)))
+        return connectResult
+    }
+
+    override suspend fun loadModels(): Result<List<VoiceModel>> = models.orFailure()
+
+    override suspend fun loadVoices(): Result<Voices> {
+        loads++
+        return (if (service.value?.isOutsidePhone == true) ofService else onPhone).orFailure().onSuccess { voices.value = it }
+    }
+
+    override suspend fun loadPhoneVoices(): Result<Voices> = onPhone.orFailure()
+
+    private fun <T : Any> T?.orFailure(): Result<T> = this?.let { Result.success(it) } ?: Result.failure(IllegalStateException("no answer"))
 
     override suspend fun chooseForEveryone(voiceId: String) = store { it.copy(everyone = voiceId) }
 
@@ -42,15 +81,15 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
         it.copy(characters = if (voiceId == null) it.characters - characterId else it.characters + (characterId to voiceId))
     }
 
-    private fun store(change: (PhoneVoiceChoices) -> PhoneVoiceChoices): Result<Unit> {
-        if (!canStore) return Result.failure(IllegalStateException("disk full"))
+    private fun store(change: (VoiceChoices) -> VoiceChoices): VoiceServiceChange {
+        if (!canStore) return VoiceServiceChange.Failed
         choices.update(change)
-        return Result.success(Unit)
+        return VoiceServiceChange.Saved
     }
 
-    override suspend fun playSample(voiceId: String, onStarted: () -> Unit): Boolean {
+    override suspend fun playSample(voice: Voice, onStarted: () -> Unit): Boolean {
         val end = CompletableDeferred<Boolean>()
-        samples += voiceId to end
+        samples += voice.id to end
         onStarted()
         return end.await()
     }
@@ -61,6 +100,6 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
 
     companion object {
         fun voices(vararg ids: String) =
-            PhoneVoices(ids.mapIndexed { index, id -> PhoneVoice(id, index + 1, "English (US)") }, hasPhoneLanguage = ids.isNotEmpty())
+            Voices(ids.mapIndexed { index, id -> Voice(id, index + 1, "English (US)") }, hasPhoneLanguage = ids.isNotEmpty())
     }
 }

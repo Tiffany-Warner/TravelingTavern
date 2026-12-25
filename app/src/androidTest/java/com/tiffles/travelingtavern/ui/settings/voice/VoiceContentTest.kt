@@ -14,7 +14,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoice
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
+import com.tiffles.travelingtavern.domain.model.voice.VoiceQuality
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceServiceActions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceServerErrorActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -31,6 +41,7 @@ class VoiceContentTest {
     val composeRule = createComposeRule()
 
     private val calls = mutableListOf<Any?>()
+    private val keyField = TextFieldState()
 
     private fun string(id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(string(id, *args))
@@ -59,7 +70,7 @@ class VoiceContentTest {
 
     @Test
     fun voice_onceSetUp_namesTheVoiceForEveryone() {
-        showVoice(VoiceSettingsUiState.Content(VoiceService.ThisPhone, everyone = 2))
+        showVoice(VoiceSettingsUiState.Content(VoiceService.ThisPhone, everyone = voices[1]))
         text(R.string.voice_this_phone).assertIsDisplayed()
         text(R.string.voice_everyone_detail, string(R.string.voice_name, 2)).assertIsDisplayed().performClick()
         assertEquals(listOf<Any?>("everyone"), calls)
@@ -78,26 +89,34 @@ class VoiceContentTest {
     private fun showCharacterVoices(state: CharacterVoicesUiState) = show {
         CharacterVoicesContent(
             state,
+            keyField,
             CharacterVoicesActions(
                 onShow = { calls += it },
                 onUseThisPhone = { calls += "use" },
-                onRetryVoices = { calls += "retry" }
+                onRetryVoices = { calls += "retry" },
+                service = VoiceServiceActions(
+                    onPickService = { calls += it },
+                    onChange = { calls += it },
+                    onRetryModels = { calls += "models" },
+                    onConnect = { calls += "connect" },
+                    onCancel = { calls += "cancel" }
+                )
             )
         )
     }
 
     @Test
     fun characterVoices_none_hasNoButton() {
-        showCharacterVoices(CharacterVoicesUiState.Content(VoiceService.None, VoiceService.None, PhoneVoicesState.Ready))
+        showCharacterVoices(CharacterVoicesUiState.Content(VoiceSource.None, VoiceService.None, PhoneVoicesState.Ready))
         text(R.string.voice_none).assertIsSelected()
         text(R.string.voice_use_this_phone).assertDoesNotExist()
         text(R.string.voice_this_phone).assertIsNotSelected().performClick()
-        assertEquals(listOf<Any?>(VoiceService.ThisPhone), calls)
+        assertEquals(listOf<Any?>(VoiceSource.ThisPhone), calls)
     }
 
     @Test
     fun characterVoices_thisPhone_waitsForItsButton() {
-        showCharacterVoices(CharacterVoicesUiState.Content(VoiceService.ThisPhone, VoiceService.None, PhoneVoicesState.Ready))
+        showCharacterVoices(CharacterVoicesUiState.Content(VoiceSource.ThisPhone, VoiceService.None, PhoneVoicesState.Ready))
         text(R.string.voice_phone_detail).assertIsDisplayed()
         text(R.string.voice_phone_other_phones).assertIsDisplayed()
         text(R.string.voice_use_this_phone).assertIsEnabled().performClick()
@@ -106,7 +125,7 @@ class VoiceContentTest {
 
     @Test
     fun characterVoices_inUse_hasNothingLeftToTap() {
-        showCharacterVoices(CharacterVoicesUiState.Content(VoiceService.ThisPhone, VoiceService.ThisPhone, PhoneVoicesState.Ready))
+        showCharacterVoices(CharacterVoicesUiState.Content(VoiceSource.ThisPhone, VoiceService.ThisPhone, PhoneVoicesState.Ready))
         text(R.string.voice_this_phone).assertIsSelected()
         text(R.string.voice_use_this_phone).assertDoesNotExist()
     }
@@ -115,7 +134,7 @@ class VoiceContentTest {
     fun characterVoices_saving_andNotSaved() {
         showCharacterVoices(
             CharacterVoicesUiState.Content(
-                VoiceService.ThisPhone, VoiceService.None, PhoneVoicesState.Ready, isSaving = true, problem = VoiceSaveProblem.Failed
+                VoiceSource.ThisPhone, VoiceService.None, PhoneVoicesState.Ready, isSaving = true, problem = VoiceSaveProblem.Failed
             )
         )
         text(R.string.voice_save_failed).assertIsDisplayed()
@@ -125,7 +144,7 @@ class VoiceContentTest {
 
     @Test
     fun characterVoices_aPhoneWithoutVoices_pointsToItsSettings() {
-        showCharacterVoices(CharacterVoicesUiState.Content(VoiceService.ThisPhone, VoiceService.None, PhoneVoicesState.None))
+        showCharacterVoices(CharacterVoicesUiState.Content(VoiceSource.ThisPhone, VoiceService.None, PhoneVoicesState.None))
         text(R.string.voice_phone_none).assertIsDisplayed()
         text(R.string.voice_phone_settings).assertIsDisplayed()
         text(R.string.voice_use_this_phone).assertDoesNotExist()
@@ -133,15 +152,120 @@ class VoiceContentTest {
 
     @Test
     fun characterVoices_notLoaded_canBeTriedAgain() {
-        showCharacterVoices(CharacterVoicesUiState.Content(VoiceService.ThisPhone, VoiceService.None, PhoneVoicesState.Failed))
+        showCharacterVoices(CharacterVoicesUiState.Content(VoiceSource.ThisPhone, VoiceService.None, PhoneVoicesState.Failed))
         text(R.string.voice_load_failed).assertIsDisplayed()
         text(R.string.voice_retry).performClick()
         assertEquals(listOf<Any?>("retry"), calls)
     }
 
+    // A voice service
+
+    private fun showService(service: VoiceServiceState, problem: VoiceSaveProblem? = null) =
+        showCharacterVoices(CharacterVoicesUiState.Content(VoiceSource.Service, VoiceService.None, service = service, problem = problem))
+
+    private fun button(id: Int) = composeRule.onNode(hasText(string(id)) and hasClickAction())
+
+    @Test
+    fun service_nothingPicked_offersTheFour() {
+        showService(VoiceServiceState())
+        text(R.string.voice_connect).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_service_field, string(R.string.voice_service_label), string(R.string.voice_service_choose)))
+            .performClick()
+        listOf(R.string.voice_elevenlabs, R.string.voice_openrouter, R.string.voice_other).forEach { text(it).assertIsDisplayed() }
+        text(R.string.voice_kokoro_about).performClick()
+        assertEquals(listOf<Any?>(VoiceService.Kokoro), calls)
+    }
+
+    @Test
+    fun service_elevenLabs_connectsOnceThereIsAKey() {
+        showService(VoiceServiceState(VoiceService.ElevenLabs))
+        button(R.string.voice_connect).assertIsNotEnabled()
+        text(R.string.voice_key_saved).assertDoesNotExist()
+        text(R.string.voice_quality_fast).assertIsSelected()
+        text(R.string.voice_quality_natural).performClick()
+        composeRule.runOnIdle { keyField.setTextAndPlaceCursorAtEnd("typed") }
+        button(R.string.voice_connect).assertIsEnabled().performClick()
+        assertEquals(listOf(VoiceServiceForm(quality = VoiceQuality.Natural), "connect"), calls)
+        composeRule.onNodeWithText("typed").assertDoesNotExist()
+    }
+
+    @Test
+    fun service_openRouter_withASavedKey_andItsModel() {
+        val models = VoiceModelsState.Loaded(listOf(VoiceModel("a", "Model A", hasVoices = true), VoiceModel("b", "Model B", hasVoices = false)))
+        showService(VoiceServiceState(VoiceService.OpenRouter, VoiceServiceForm(model = "a"), hasSavedKey = true, models = models))
+        text(R.string.voice_key_saved).assertIsDisplayed()
+        text(R.string.voice_key_replace).assertExists()
+        button(R.string.voice_connect).assertIsEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_service_field, string(R.string.voice_model), "Model A")).performClick()
+        composeRule.onNodeWithText("Model B").performClick()
+        assertEquals(listOf<Any?>(VoiceServiceForm(model = "b")), calls)
+    }
+
+    @Test
+    fun service_openRouter_modelsNotLoaded_hasRetry() {
+        showService(VoiceServiceState(VoiceService.OpenRouter, hasSavedKey = true, models = VoiceModelsState.Failed))
+        text(R.string.voice_models_failed).assertIsDisplayed()
+        text(R.string.voice_retry).performClick()
+        button(R.string.voice_connect).assertIsNotEnabled()
+        assertEquals(listOf<Any?>("models"), calls)
+    }
+
+    @Test
+    fun service_openRouter_aModelWithoutVoices_asksForNames() {
+        val models = VoiceModelsState.Loaded(listOf(VoiceModel("b", "Model B", hasVoices = false)))
+        showService(VoiceServiceState(VoiceService.OpenRouter, VoiceServiceForm(model = "b"), hasSavedKey = true, models = models))
+        text(R.string.voice_names_hint).assertExists()
+        button(R.string.voice_connect).assertIsNotEnabled()
+    }
+
+    @Test
+    fun service_kokoro_explainsItsAddress() {
+        showService(VoiceServiceState(VoiceService.Kokoro, VoiceServiceForm(kokoroAddress = "192.0.2.1:8880")), VoiceSaveProblem.NotLocal)
+        composeRule.onNodeWithText("192.0.2.1:8880").assertIsDisplayed()
+        text(R.string.voice_kokoro_setup).assertIsDisplayed()
+        text(R.string.voice_kokoro_not_local).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_info_address)).performClick()
+        text(R.string.voice_info_kokoro_docker).assertIsDisplayed()
+    }
+
+    @Test
+    fun service_other_hasFourFields_andTheirInfo() {
+        showService(VoiceServiceState(VoiceService.Other), VoiceSaveProblem.NotConnected(VoiceService.Other))
+        listOf(R.string.voice_address_hint, R.string.voice_key_paste, R.string.voice_model_name, R.string.voice_names_hint).forEach { text(it).assertExists() }
+        text(R.string.voice_check_key_address).assertIsDisplayed()
+        button(R.string.voice_connect).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_info_key)).performScrollTo().performClick()
+        text(R.string.voice_info_key_where).assertIsDisplayed()
+    }
+
+    @Test
+    fun service_connecting_canOnlyBeCancelled() {
+        showService(VoiceServiceState(VoiceService.Kokoro, VoiceServiceForm(kokoroAddress = "127.0.0.1:8880"), isConnecting = true))
+        button(R.string.voice_connecting).assertIsNotEnabled()
+        text(R.string.voice_none).assertIsNotEnabled()
+        text(R.string.voice_connect_cancel).performClick()
+        assertEquals(listOf<Any?>("cancel"), calls)
+    }
+
+    @Test
+    fun list_ofAService_namesItsVoices_andWhatPlayCosts() {
+        val named = listOf(Voice("k", 1, "", "Kore"), Voice("m", 2, "", "Mine", VoiceSampleFrom.Missing))
+        showList(VoicePickUiState(list = VoiceList.Loaded(named, "k", named[0]), hasPaidSamples = true))
+        text(R.string.voice_pick_intro_paid).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_play_sample, "Kore")).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_play_sample, "Mine")).assertDoesNotExist()
+    }
+
+    @Test
+    fun voice_withAService_saysItIsReady() {
+        showVoice(VoiceSettingsUiState.Content(VoiceService.OpenRouter, everyone = Voice("k", 1, "", "Kore")))
+        text(R.string.voice_characters_ready, string(R.string.voice_openrouter)).assertIsDisplayed()
+        text(R.string.voice_everyone_detail, "Kore").assertIsDisplayed()
+    }
+
     // The list of voices
 
-    private val voices = listOf(PhoneVoice("a", 1, "English (US)"), PhoneVoice("b", 2, "English (UK)"))
+    private val voices = listOf(Voice("a", 1, "English (US)"), Voice("b", 2, "English (UK)"))
 
     private fun showList(state: VoicePickUiState) = show {
         VoicePickContent(

@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.characters.create
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,8 +26,8 @@ sealed interface CharacterVoiceRow {
 
     data object SameAsEveryone : CharacterVoiceRow
 
-    /** The character has their own voice, with this [number] in the list. */
-    data class Own(val number: Int) : CharacterVoiceRow
+    /** The character has their own [voice]; null while it isn't known which one that is. */
+    data class Own(val voice: Voice?) : CharacterVoiceRow
 }
 
 /** Which voice the character on the form has. Apart from the form: the voice list saves it by itself. */
@@ -36,18 +37,18 @@ class CharacterVoiceViewModel @Inject constructor(private val voices: VoiceRepos
     private val characterId = MutableStateFlow<String?>(null)
 
     val row: StateFlow<CharacterVoiceRow> =
-        combine(characterId, voices.service, voices.phoneVoices, voices.choices) { id, service, phoneVoices, choices ->
-            if (id == null || service != VoiceService.ThisPhone) {
-                CharacterVoiceRow.Hidden
-            } else {
-                phoneVoices?.ownVoice(id, choices)?.let { CharacterVoiceRow.Own(it.number) } ?: CharacterVoiceRow.SameAsEveryone
+        combine(characterId, voices.service, voices.voices, voices.choices) { id, service, known, choices ->
+            when {
+                id == null || service == null || service == VoiceService.None -> CharacterVoiceRow.Hidden
+                known == null && id in choices.characters -> CharacterVoiceRow.Own(null)
+                else -> known?.ownVoice(id, choices)?.let { CharacterVoiceRow.Own(it) } ?: CharacterVoiceRow.SameAsEveryone
             }
         }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), CharacterVoiceRow.Hidden)
 
     init {
         viewModelScope.launch {
-            voices.service.filter { it == VoiceService.ThisPhone }.first()
-            if (voices.phoneVoices.value == null) voices.loadPhoneVoices()
+            voices.service.filter { it != null && it != VoiceService.None }.first()
+            if (voices.voices.value == null) voices.loadVoices()
         }
     }
 

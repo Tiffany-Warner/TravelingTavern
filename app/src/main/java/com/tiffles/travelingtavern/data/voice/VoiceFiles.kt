@@ -22,11 +22,11 @@ class VoiceFiles @Inject constructor(@ApplicationContext context: Context) {
         return File(notes, UUID.randomUUID().toString() + extension)
     }
 
-    /** Voice [voiceId]'s sample; it may not have been made yet. */
-    fun sampleFile(voiceId: String): File {
+    /** The sample known by [key]; it may not have been made yet. Its name doesn't say what kind of sound it is. */
+    fun sampleFile(key: String): File {
         samples.mkdirs()
-        val name = MessageDigest.getInstance("SHA-256").digest(voiceId.toByteArray()).joinToString("") { "%02x".format(it) }
-        return File(samples, "$name.wav")
+        val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
+        return File(samples, "$name.sound")
     }
 
     /** Sound of voice notes that were being made when the app was closed. */

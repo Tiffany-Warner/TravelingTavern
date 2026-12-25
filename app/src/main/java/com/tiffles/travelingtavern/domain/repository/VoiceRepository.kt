@@ -1,43 +1,65 @@
 package com.tiffles.travelingtavern.domain.repository
 
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The voices of the characters' voice notes. Who makes the audio is saved in SillyTavern; which of this phone's
- * voices a character has is saved on the phone, for the server in use, since other phones have other voices.
+ * The voices of the characters' voice notes. Who makes the audio is saved in SillyTavern, and so are the voices chosen
+ * for a voice service. Which of this phone's voices a character has is saved on the phone, for the server in use, since
+ * other phones have other voices.
  */
 interface VoiceRepository {
 
-    /** Who makes the audio, as SillyTavern has it saved. Null until it has said. */
+    /** The voice settings, as SillyTavern has them. Null until it has said. */
+    val settings: StateFlow<VoiceSettings?>
+
+    /** Who makes the audio: [settings]' service. */
     val service: StateFlow<VoiceService?>
 
-    /** The choices for the server in use. */
-    val choices: Flow<PhoneVoiceChoices>
+    /** The choices for the service in use. */
+    val choices: Flow<VoiceChoices>
 
-    /** This phone's voices, as last read by [loadPhoneVoices]; null before that. */
-    val phoneVoices: StateFlow<PhoneVoices?>
+    /** The voices of the service in use, as last read by [loadVoices]; null before that. */
+    val voices: StateFlow<Voices?>
 
+    /** Saves [service], which needs nothing filled in: None or This phone. */
     suspend fun setService(service: VoiceService): VoiceServiceChange
 
-    /** Reads this phone's voices (again). A failure: the phone's speech engine didn't answer. */
-    suspend fun loadPhoneVoices(): Result<PhoneVoices>
+    /**
+     * Tries [service] with [form] and saves it as the one in use when it works. [key]: typed by the user, for
+     * SillyTavern's own store of keys; empty: the one saved there. Cancel it to give up.
+     */
+    suspend fun connect(service: VoiceService, form: VoiceServiceForm, key: String): VoiceConnectResult
+
+    /** Reads OpenRouter's speech models. */
+    suspend fun loadModels(): Result<List<VoiceModel>>
+
+    /** Reads the voices of the service in use (again). A failure: the service or the phone's speech engine didn't answer. */
+    suspend fun loadVoices(): Result<Voices>
+
+    /** Reads this phone's voices, whatever is in use. */
+    suspend fun loadPhoneVoices(): Result<Voices>
 
     /** Saves [voiceId] as the voice for everyone. */
-    suspend fun chooseForEveryone(voiceId: String): Result<Unit>
+    suspend fun chooseForEveryone(voiceId: String): VoiceServiceChange
 
     /** Saves [voiceId] as [characterId]'s own voice; null: the same as everyone. */
-    suspend fun chooseForCharacter(characterId: String, voiceId: String?): Result<Unit>
+    suspend fun chooseForCharacter(characterId: String, voiceId: String?): VoiceServiceChange
 
     /**
-     * Plays a short sample of [voiceId] and returns when it has ended; cancel it to stop. [onStarted]: the sound
-     * starts now. False when it couldn't be made or played.
+     * Plays a short sample of [voice], one of [voices], and returns when it has ended; cancel it to stop. [onStarted]:
+     * the sound starts now. False when it couldn't be made or played.
      */
-    suspend fun playSample(voiceId: String, onStarted: () -> Unit): Boolean
+    suspend fun playSample(voice: Voice, onStarted: () -> Unit): Boolean
 
     /** Stops the voice note that plays in the chat, for when Chat is left. */
     fun stopVoiceNote()

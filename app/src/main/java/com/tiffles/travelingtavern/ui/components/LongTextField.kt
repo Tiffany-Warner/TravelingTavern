@@ -171,7 +171,7 @@ private fun TextFieldState.insertAtCursor(text: String) = edit {
  * only a [value] the field never sent (a load) replaces the text.
  */
 @Composable
-private fun rememberSyncedState(value: String, onValueChange: (String) -> Unit): TextFieldState {
+internal fun rememberSyncedState(value: String, onValueChange: (String) -> Unit): TextFieldState {
     // Plain remember, not rememberTextFieldState: a restored copy of old typing must never win over
     // the text the ViewModel reloads from SillyTavern.
     val state = remember { TextFieldState(initialText = value) }

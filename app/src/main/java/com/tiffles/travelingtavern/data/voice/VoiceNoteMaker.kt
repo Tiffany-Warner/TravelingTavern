@@ -6,7 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.VoiceNoteAbout
 import com.tiffles.travelingtavern.di.ApplicationScope
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoice
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +75,7 @@ class VoiceNoteMaker @Inject constructor(
         failed(e.javaClass.simpleName)
     }
 
-    private suspend fun makeWith(voice: PhoneVoice, request: BridgeMessage.VoiceMake): VoiceNoteAbout? = withContext(Dispatchers.IO) {
+    private suspend fun makeWith(voice: Voice, request: BridgeMessage.VoiceMake): VoiceNoteAbout? = withContext(Dispatchers.IO) {
         val wav = files.noteFile(".wav")
         val m4a = files.noteFile(".m4a")
         try {

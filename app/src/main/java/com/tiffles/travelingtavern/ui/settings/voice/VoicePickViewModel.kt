@@ -3,14 +3,17 @@ package com.tiffles.travelingtavern.ui.settings.voice
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoice
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoiceChoices
-import com.tiffles.travelingtavern.domain.model.voice.PhoneVoices
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
+import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +21,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -37,24 +44,25 @@ sealed interface VoiceList {
      * [selected]: the voice that is on; null for Same as everyone, which only a character's list has. [everyone]:
      * the voice that means then.
      */
-    data class Loaded(val voices: List<PhoneVoice>, val selected: String?, val everyone: PhoneVoice) : VoiceList
+    data class Loaded(val voices: List<Voice>, val selected: String?, val everyone: Voice) : VoiceList
 }
 
 /** The sample of [voiceId]: being made, or (once [isPlaying]) heard. */
 data class VoiceSample(val voiceId: String, val isPlaying: Boolean = false)
 
-enum class VoicePickProblem { NotSaved, SampleFailed }
+enum class VoicePickProblem { NotSaved, Newer, SampleFailed }
 
-/** [characterName]: whose voice this is; null: the voice for everyone. */
+/** [characterName]: whose voice this is; null: the voice for everyone. [hasPaidSamples]: Play costs a little. */
 data class VoicePickUiState(
     val characterName: String? = null,
     val list: VoiceList = VoiceList.Loading,
     val sample: VoiceSample? = null,
+    val hasPaidSamples: Boolean = false,
     val isSaving: Boolean = false,
     val problem: VoicePickProblem? = null
 )
 
-/** The list of this phone's voices, for everyone or for one character: Play to hear one, Save to keep the choice. */
+/** The voices of the service in use or of this phone, for everyone or for one character: Play to hear one, Save to keep the choice. */
 @HiltViewModel
 class VoicePickViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
@@ -73,27 +81,39 @@ class VoicePickViewModel @Inject constructor(
     val saved: Flow<Unit> = _saved.receiveAsFlow()
 
     val uiState: StateFlow<VoicePickUiState> =
-        combine(voices.phoneVoices, voices.choices, characters.characters, local) { phoneVoices, choices, library, local ->
+        combine(voices.service, voices.voices, voices.choices, characters.characters, local) { service, known, choices, library, local ->
             VoicePickUiState(
                 characterName = characterId?.let { id -> library?.find { it.id == id }?.name.orEmpty() },
                 list = when {
                     local.loadFailed -> VoiceList.Failed
-                    !local.isLoaded || phoneVoices == null -> VoiceList.Loading
-                    else -> listOf(phoneVoices, choices, local.picked)
+                    !local.isLoaded || known == null -> VoiceList.Loading
+                    else -> listOf(service, known, choices, local.picked)
                 },
                 sample = local.sample,
+                hasPaidSamples = service?.hasPaidSamples == true,
                 isSaving = local.isSaving,
                 problem = local.problem
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), VoicePickUiState())
 
-    /** Asks for the phone's voices, also again when the user comes back from the phone's settings. */
+    init {
+        // Another service was set up on another device meanwhile: its voices take the place of the ones shown.
+        viewModelScope.launch {
+            voices.settings.map { it?.setup }.filterNotNull().distinctUntilChanged().drop(1).collect {
+                loading?.cancelAndJoin()
+                stopSample()
+                loadVoices()
+            }
+        }
+    }
+
+    /** Asks for the voices, also again when the user comes back from the phone's settings. A list that is there stays when that fails. */
     fun loadVoices() {
         if (loading?.isActive == true) return
         loading = viewModelScope.launch {
             local.update { it.copy(loadFailed = false) }
-            val result = voices.loadPhoneVoices()
-            local.update { it.copy(isLoaded = result.isSuccess, loadFailed = result.isFailure) }
+            val hasList = voices.loadVoices().isSuccess || !voices.voices.value?.all.isNullOrEmpty()
+            local.update { it.copy(isLoaded = hasList, loadFailed = !hasList) }
         }
     }
 
@@ -107,12 +127,13 @@ class VoicePickViewModel @Inject constructor(
 
     /** Play on [voiceId], or Stop when it is the one being made or heard. One at a time. */
     fun toggleSample(voiceId: String) {
+        val voice = (uiState.value.list as? VoiceList.Loaded)?.voices?.find { it.id == voiceId } ?: return
         val isStop = local.value.sample?.voiceId == voiceId
         stopSample()
         if (isStop) return
         local.update { it.copy(sample = VoiceSample(voiceId), problem = null) }
         playing = viewModelScope.launch {
-            val played = voices.playSample(voiceId) { local.update { it.copy(sample = VoiceSample(voiceId, isPlaying = true)) } }
+            val played = voices.playSample(voice) { local.update { it.copy(sample = VoiceSample(voiceId, isPlaying = true)) } }
             local.update { it.copy(sample = null, problem = if (played) it.problem else VoicePickProblem.SampleFailed) }
         }
     }
@@ -133,20 +154,26 @@ class VoicePickViewModel @Inject constructor(
                 characterId != null -> voices.chooseForCharacter(characterId, list.selected)
                 else -> voices.chooseForEveryone(list.selected ?: list.everyone.id)
             }
-            local.update { it.copy(isSaving = false, problem = VoicePickProblem.NotSaved.takeIf { result.isFailure }) }
-            if (result.isSuccess) _saved.send(Unit)
+            val problem = when (result) {
+                VoiceServiceChange.Saved -> null
+                VoiceServiceChange.Newer -> VoicePickProblem.Newer
+                VoiceServiceChange.Failed -> VoicePickProblem.NotSaved
+            }
+            local.update { it.copy(isSaving = false, problem = problem) }
+            if (problem == null) _saved.send(Unit)
         }
     }
 
-    private fun listOf(phone: PhoneVoices, choices: PhoneVoiceChoices, picked: String?): VoiceList {
-        val everyone = phone.forEveryone(choices) ?: return VoiceList.None
-        val stored = if (characterId != null) phone.ownVoice(characterId, choices)?.id else everyone.id
+    private fun listOf(service: VoiceService?, known: Voices, choices: VoiceChoices, picked: String?): VoiceList {
+        val everyone = known.forEveryone(choices)
+            ?: return if (service?.isOutsidePhone == true) VoiceList.Failed else VoiceList.None
+        val stored = if (characterId != null) known.ownVoice(characterId, choices)?.id else everyone.id
         val selected = when {
             picked == SAME_AS_EVERYONE -> null
-            phone.all.any { it.id == picked } -> picked
+            known.all.any { it.id == picked } -> picked
             else -> stored
         }
-        return VoiceList.Loaded(phone.all, selected, everyone)
+        return VoiceList.Loaded(known.all, selected, everyone)
     }
 
     private data class LocalState(
@@ -160,7 +187,7 @@ class VoicePickViewModel @Inject constructor(
     )
 
     private companion object {
-        /** No engine calls a voice this. */
+        /** No engine or service calls a voice this. */
         const val SAME_AS_EVERYONE = ""
         const val KEY_PICKED = "pickedVoice"
         val STOP_TIMEOUT = 5.seconds

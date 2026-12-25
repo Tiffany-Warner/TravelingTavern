@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
@@ -416,7 +417,7 @@ class CreateCharacterContentTest {
 
     @Test
     fun edit_theVoiceRowNamesTheVoice_andTapOpensTheList() {
-        show(editing(), CharacterVoiceRow.Own(3))
+        show(editing(), CharacterVoiceRow.Own(Voice("c", 3, "English (US)")))
         composeRule.onNodeWithText(string(R.string.voice_name, 3)).performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, voiceOpens)
     }
