@@ -410,6 +410,7 @@
         async function saveOpenChat(ctx, deadline) {
             const left = deadline - Date.now();
             const watch = kit.watchUpload(S.api.chatSaves[0], left);
+            if (!watch) return false;
             let timer = null;
             try {
                 const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
@@ -417,7 +418,7 @@
                 return await watch.uploaded();
             } finally {
                 clearTimeout(timer);
-                if (watch) watch.stop();
+                watch.stop();
             }
         }
 
@@ -678,7 +679,6 @@
             const name = ctx[S.context.eventTypes][N.settingsSaved];
             const left = deadline - Date.now();
             const watch = kit.watchUpload(S.api.settingsSave, left);
-            if (!watch) return false;
             let isTold = false;
             let isOver = false;
             let isGivenUp = false;
@@ -697,7 +697,7 @@
                 return isOver && isTold && !!watch && await watch.uploaded();
             } finally {
                 clearTimeout(timer);
-                watch.stop();
+                if (watch) watch.stop();
             }
         }
 
