@@ -4,10 +4,12 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
@@ -404,6 +406,53 @@ class MemoryBooksRepositoryImplTest {
 
         coEvery { client.cancelMemoryJob(any(), "a") } returns false
         assertEquals(MemoryBooksFailure.Failed, failureOf(repository.cancelJob("a")))
+    }
+
+    /** The page answers each makeMemory with [ok]. Returns the requests' ids. */
+    private fun answerMakeMemory(ok: Boolean = true): List<String> = mutableListOf<String>().also { ids ->
+        coEvery { client.makeMemory(any(), any(), any()) } coAnswers {
+            ids += firstArg<String>()
+            bridge.onRawMessage("""{"v":1,"type":"memoryJobResult","requestId":"${firstArg<String>()}","ok":$ok}""")
+            true
+        }
+    }
+
+    private fun commandOver(requestId: String) = bridge.onRawMessage("""{"v":1,"type":"memoryCommandOver","requestId":"$requestId"}""")
+
+    @Test
+    fun `a memory command runs for the open chat until the page says it is over`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Mara.png","chatFile":"Mara - 1"}""")
+        val chat = bridge.openChat.value!!.let { OpenChat(it.characterId, it.chatFile) }
+        val ids = answerMakeMemory()
+
+        assertTrue(repository.makeMemory(3, 5).isSuccess)
+        assertEquals(MemoryCommand(chat, 3..5), repository.memoryCommand.value)
+        assertTrue(repository.makeMemory(null, null).isSuccess)
+        assertEquals(MemoryCommand(chat, null), repository.memoryCommand.value)
+        commandOver(ids[0])
+        assertEquals("the first one's end isn't the second one's", MemoryCommand(chat, null), repository.memoryCommand.value)
+        commandOver(ids[1])
+        assertNull(repository.memoryCommand.value)
+    }
+
+    @Test
+    fun `a refused memory command doesn't run, and none outlives its page or shows while parked`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Mara.png","chatFile":"Mara - 1"}""")
+        answerMakeMemory(ok = false)
+        assertTrue(repository.makeMemory(null, null).isFailure)
+        assertNull(repository.memoryCommand.value)
+
+        answerMakeMemory()
+        repository.makeMemory(null, null)
+        assertNotNull(repository.memoryCommand.value)
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+        assertNull(repository.memoryCommand.value)
+        leaseStatus.value = LeaseStatus.Holder(busy = false, connected = true)
+        assertNotNull(repository.memoryCommand.value)
+        bridge.onPageStarted()
+        assertNull(repository.memoryCommand.value)
     }
 
     @Test

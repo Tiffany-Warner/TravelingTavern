@@ -143,6 +143,11 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
+    fun `a memory command that is over`() {
+        assertEquals(BridgeMessage.MemoryCommandOver("mbm1"), BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver","requestId":"mbm1"}"""))
+    }
+
+    @Test
     fun `a memory book answer with entries, and the state and change messages`() {
         val raw = """{"v":1,"type":"memoryBook","requestId":"mbb1","ok":true,"book":"Harbor","manual":false,"boundary":29,""" +
             """"messageCount":32,"processing":false,"previews":true,"overlapAllowed":false,"profile":"Main",""" +

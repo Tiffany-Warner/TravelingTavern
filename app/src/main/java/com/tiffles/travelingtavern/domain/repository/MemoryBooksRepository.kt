@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
@@ -105,6 +106,13 @@ interface MemoryBooksRepository {
      * user tap. Success means Memory Books took the command; its job (or its own pop-up) follows.
      */
     suspend fun makeMemory(first: Int? = null, last: Int? = null): Result<Unit>
+
+    /**
+     * The last [makeMemory] while Memory Books works on the command itself, else null: a moment with its
+     * job queue, until the job shows in [jobs]; without the queue until the memory is saved, failed or
+     * refused. Null after a reload and while parked.
+     */
+    val memoryCommand: StateFlow<MemoryCommand?>
 
     /** Memory Books' chat display settings. */
     suspend fun display(): Result<MemoryBooksDisplay>

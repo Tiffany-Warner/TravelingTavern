@@ -10,10 +10,12 @@ import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
@@ -140,11 +142,32 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         return outcome("Memory job action", ok = reply?.ok, error = reply?.error)
     }
 
+    /** The last command sent, by its request. */
+    private class SentCommand(val requestId: String, val command: MemoryCommand)
+
+    private val sentCommand = MutableStateFlow<SentCommand?>(null)
+
+    override val memoryCommand: StateFlow<MemoryCommand?> =
+        combine(sentCommand, lease.status) { sent, status -> sent?.command?.takeIf { status !is LeaseStatus.Parked } }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    init {
+        scope.launch { bridge.messages.filterIsInstance<BridgeMessage.MemoryCommandOver>().collect { forgetCommand(it.requestId) } }
+        scope.launch { bridge.isReady.collect { ready -> if (!ready) sentCommand.value = null } }
+    }
+
+    private fun forgetCommand(requestId: String) = sentCommand.update { if (it?.requestId == requestId) null else it }
+
     override suspend fun makeMemory(first: Int?, last: Int?): Result<Unit> {
         val requestId = "mbm${nextRequestId.incrementAndGet()}"
+        bridge.openChat.value?.let { chat ->
+            val messages = if (first != null && last != null) first..last else null
+            sentCommand.value = SentCommand(requestId, MemoryCommand(OpenChat(chat.characterId, chat.chatFile), messages))
+        }
         val reply = awaitReply({ client.makeMemory(requestId, first, last) }) {
             it is BridgeMessage.MemoryJobResult && it.requestId == requestId
         } as? BridgeMessage.MemoryJobResult
+        if (reply?.ok != true) forgetCommand(requestId)
         return outcome("Make a memory", ok = reply?.ok, error = reply?.error)
     }
 

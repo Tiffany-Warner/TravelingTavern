@@ -436,6 +436,13 @@ sealed interface BridgeMessage {
     data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
+     * After an ok to `makeMemory`, tagged with its [requestId]: Memory Books is done with the command. Its
+     * job shows in [MemoryJobs] now, or, without its Jobs drawer, the memory is saved, failed or refused.
+     */
+    @Serializable
+    data class MemoryCommandOver(val requestId: String) : BridgeMessage
+
+    /**
      * The answer to `requestChatDisplay` / `setChatDisplay`, tagged [requestId]: Memory Books' line
      * where memories end, its jump button and its Clip button. [ok] false: no Memory Books settings.
      */

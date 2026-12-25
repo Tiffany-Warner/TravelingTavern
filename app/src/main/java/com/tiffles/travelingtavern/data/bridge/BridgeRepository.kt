@@ -184,7 +184,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
-            is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult,
+            is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult, is BridgeMessage.MemoryCommandOver,
             is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook, is BridgeMessage.MessagePicked, is BridgeMessage.ChatDisplay,
             is BridgeMessage.MemoryBooksSettings, is BridgeMessage.MemoryPrompts, is BridgeMessage.SidePrompts,
             is BridgeMessage.SummarySources, is BridgeMessage.SummaryStarted, is BridgeMessage.SummaryFailed,

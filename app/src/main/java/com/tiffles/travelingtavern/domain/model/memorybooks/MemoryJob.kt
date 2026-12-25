@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.model.memorybooks
 
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import kotlin.time.TimeMark
 
 /**
@@ -32,6 +33,9 @@ data class MemoryJob(
  * (Memory Books opens it only while the job's chat is open).
  */
 enum class MemoryJobState { Making, Waiting, Failed }
+
+/** A memory [chat] asked Memory Books for: messages [messages], or null for everything after its last memory. */
+data class MemoryCommand(val chat: OpenChat, val messages: IntRange?)
 
 /** A memory, or something else Memory Books makes (a summary, a side prompt). */
 enum class MemoryJobKind { Memory, Other }

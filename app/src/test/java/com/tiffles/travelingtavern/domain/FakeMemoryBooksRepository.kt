@@ -1,9 +1,11 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
@@ -79,8 +81,13 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
 
     override suspend fun makeMemory(first: Int?, last: Int?): Result<Unit> {
         made += first to last
-        return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+        failure?.let { return Result.failure(MemoryBooksException(it)) }
+        memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), if (first != null && last != null) first..last else null)
+        return Result.success(Unit)
     }
+
+    /** Set by [makeMemory]; tests set it back to null when Memory Books is done. */
+    override val memoryCommand = MutableStateFlow<MemoryCommand?>(null)
 
     /** Memory Books' chat display settings as saved; every save is kept in [savedDisplays]. */
     var display = MemoryBooksDisplay(line = true, jumpButton = true, clipButton = true)

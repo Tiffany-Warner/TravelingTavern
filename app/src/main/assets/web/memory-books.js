@@ -32,7 +32,8 @@
 // Memory Book: posts `memoryBooksState` (on or off) when SillyTavern is ready and `memoryBookChanged`
 // after a lorebook save; `requestMemoryBook` answers with the open chat's book, its boundary and
 // Memory Books' entries in it, `requestMemories` with one book's entries. `makeMemory` runs
-// Memory Books' own command for the next memory or for chosen messages (always a user's tap).
+// Memory Books' own command for the next memory or for chosen messages (always a user's tap), and
+// `memoryCommandOver` follows once Memory Books is done with it.
 //
 // Chat display: `requestChatDisplay` / `setChatDisplay` read and save Memory Books' line where
 // memories end, its jump button and its Clip button, saved with SillyTavern's settings save.
@@ -938,7 +939,8 @@
          * Memory Books' `/scenememory start-end` when [start] and [end] are both message ids, else
          * `/nextmemory`. Answers `memoryJobResult` tagged [requestId] once the command has started:
          * Memory Books may still show its own pop-up in the page (no book, a long scene) before its
-         * job starts. `failed` when the command isn't there or throws at once.
+         * job starts. `failed` when the command isn't there or throws at once. After an ok,
+         * `memoryCommandOver` follows (see [commandOver]).
          */
         function makeMemory(requestId, start, end) {
             try {
@@ -953,12 +955,31 @@
                     if (scene) return sceneMade(start, end, before, chatId);
                 }).catch(function (e) {
                     kit.postError('makeMemory failed: ' + e, 'makeMemory');
-                });
+                }).then(function () { return commandOver(requestId); });
                 kit.post('memoryJobResult', { requestId: requestId, ok: true });
             } catch (e) {
                 kit.postError('makeMemory failed: ' + e, 'makeMemory');
                 kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'failed' });
             }
+        }
+
+        /** How long [commandOver] waits for a queued memory's row: the drawer is redrawn at least once a second. */
+        const ROW_LIMIT = 5000;
+
+        /**
+         * Posts `memoryCommandOver` tagged [requestId]: Memory Books is done with the command. With its Jobs
+         * drawer that is once the queued memory's row shows there; without it, once the memory is saved,
+         * failed or refused.
+         */
+        async function commandOver(requestId) {
+            const shown = currentJobs.some(function (job) { return ACTIVE_JOB_STATES.indexOf(job.state) >= 0; });
+            if (!shown && await isProcessing()) {
+                await new Promise(function (resolve) {
+                    busyWaiters.push(resolve);
+                    setTimeout(resolve, ROW_LIMIT);
+                });
+            }
+            kit.post('memoryCommandOver', { requestId: requestId });
         }
 
         /** The open chat's scene range as Memory Books keeps it: `{ start, end }`, null parts when unset. */
