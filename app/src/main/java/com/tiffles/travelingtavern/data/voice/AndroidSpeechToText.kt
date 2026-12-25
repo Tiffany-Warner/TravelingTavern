@@ -30,7 +30,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * [SpeechToText] with the speech recognition chosen in the phone's settings, in the phone's language. Android can hand
  * it a recording since version 13. One that doesn't know how listens through the microphone instead, so it is stopped
- * when it hasn't begun to read within [READ_LIMIT]. What was heard is never logged.
+ * when it hasn't begun to read within [READ_LIMIT] of listening. Before that, Android may have to start it first, which
+ * takes some seconds. What was heard is never logged.
  */
 class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private val context: Context) : SpeechToText {
 
@@ -64,10 +65,15 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private suspend fun recognize(pipe: RecordingPipe): HeardResult = withContext(Dispatchers.Main) {
         val result = CompletableDeferred<HeardResult>()
+        val started = CompletableDeferred<Unit>()
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         try {
-            recognizer.setRecognitionListener(Listener(result))
+            recognizer.setRecognitionListener(Listener(started, result))
             recognizer.startListening(requestFor(pipe.reader))
+            if (withTimeoutOrNull(START_LIMIT) { started.await() } == null && !pipe.isRead) {
+                Log.w(TAG, "The recognizer didn't start")
+                return@withContext HeardResult.Failed
+            }
             withTimeoutOrNull(READ_LIMIT) { result.await() }?.let { return@withContext it }
             if (!pipe.isRead) {
                 Log.w(TAG, "The recognizer didn't read the recording")
@@ -93,7 +99,10 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
         .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
 
     /** Puts the parts together. A recognizer that doesn't work in parts gives everything at the end. */
-    private class Listener(private val result: CompletableDeferred<HeardResult>) : RecognitionListener {
+    private class Listener(
+        private val started: CompletableDeferred<Unit>,
+        private val result: CompletableDeferred<HeardResult>
+    ) : RecognitionListener {
         private val parts = mutableListOf<String>()
 
         override fun onSegmentResults(segmentResults: Bundle) = add(segmentResults)
@@ -107,20 +116,27 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
 
         override fun onError(error: Int) {
             Log.w(TAG, "Recognizer error $error")
-            result.complete(resultOf(error, parts))
+            end(resultOf(error, parts))
         }
 
         private fun add(results: Bundle?) {
             results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { parts += it }
         }
 
-        private fun finish() {
-            result.complete(heard(parts))
+        private fun finish() = end(heard(parts))
+
+        private fun end(heard: HeardResult) {
+            result.complete(heard)
+            listens()
         }
 
-        override fun onReadyForSpeech(params: Bundle?) = Unit
-        override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        private fun listens() {
+            started.complete(Unit)
+        }
+
+        override fun onReadyForSpeech(params: Bundle?) = listens()
+        override fun onBeginningOfSpeech() = listens()
+        override fun onRmsChanged(rmsdB: Float) = listens()
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onPartialResults(partialResults: Bundle?) = Unit
@@ -128,6 +144,7 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
     }
 
     internal companion object {
+        private val START_LIMIT = 15.seconds
         private val READ_LIMIT = 3.seconds
         private const val TAG = "SpeechToText"
 

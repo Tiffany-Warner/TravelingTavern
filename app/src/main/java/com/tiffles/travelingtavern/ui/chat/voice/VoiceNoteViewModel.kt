@@ -233,7 +233,7 @@ class VoiceNoteViewModel @Inject constructor(
     internal companion object {
         val CONNECTION_LIMIT = 1.seconds
 
-        /** As many bars as the widest phone shows. */
+        /** More bars than fit beside the time on an upright phone. */
         const val SHOWN_LEVELS = 60
     }
 }
