@@ -279,7 +279,7 @@
                 .then(function () { kit.post('realTime', answer); });
         }
 
-        /** Null once [change] is saved in the card, else why not: `busy`, `notFound`, `newer` or `failed`. [signal] ends the write. */
+        /** Null once [change] is saved in the card, else why not: `busy`, `notFound`, `newer` or `failed`. [signal] ends the writes. */
         async function save(characterId, change, deadline, signal) {
             const ctx = kit.context();
             const refusal = function () {
@@ -293,7 +293,7 @@
             const setting = settingFrom(Object.assign(settingFrom(savedIn(card)), change));
             if (refusal()) return refusal();
             // A card in the old format would lose its other fields without this.
-            await kit.prepareCard(ctx, characterId, {});
+            await kit.prepareCard(ctx, characterId, {}, signal);
             if (refusal()) return refusal();
             const body = {};
             body[S.character.id] = characterId;

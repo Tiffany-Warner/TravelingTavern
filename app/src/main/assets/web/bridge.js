@@ -1517,8 +1517,20 @@
         await ctx[S.context.getOneCharacter](id);
         const after = findCharacter(ctx, id);
         if (!after || after === before) throw new Error('Card not re-read');
-        if (currentCharacterId(context()) === id && before[S.character.chatFile]) after[S.character.chatFile] = before[S.character.chatFile];
+        const now = context();
+        if (currentCharacterId(now) === id) {
+            const onScreen = settledChatFile(now) || before[S.character.chatFile];
+            if (onScreen) after[S.character.chatFile] = onScreen;
+        }
         return after;
+    }
+
+    /**
+     * The open chat's file as last announced, or null while a chat is still being opened: only the card
+     * names the new one then. A read that took long can't tell from its own old copy of the card.
+     */
+    function settledChatFile(ctx) {
+        return chatLoading(ctx) || chatAnnouncing(ctx) ? null : appState.chatFile;
     }
 
     /** [card]'s text fields under the app's names, all as text; '' for one that is missing. */
@@ -1658,9 +1670,9 @@
      *   update doesn't send would be lost (see S.character.spec). Written from a fresh read only
      * - when the notes are cleared, the V1 notes go too, or the desktop would show those again
      * Most updates need neither and write nothing here. Throws when it can't read or write, so the
-     * caller stops before the update.
+     * caller stops before the update. [signal] ends the write.
      */
-    async function prepareCard(ctx, id, fields) {
+    async function prepareCard(ctx, id, fields, signal) {
         const C = S.character;
         let card = findCharacter(ctx, id);
         // Only a V1 card can become V2, so a copy that already is V2 needs no fresh read.
@@ -1675,7 +1687,7 @@
         if (fields.notes === '' && card[C.oldNotes]) body[C.oldNotes] = '';
         if (Object.keys(body).length === 0) return;
         body[C.id] = id;
-        const response = await postJson(ctx, S.api.characterMerge, body);
+        const response = await postJson(ctx, S.api.characterMerge, body, signal);
         if (!response.ok) throw new Error('Card merge HTTP ' + response.status);
     }
 
