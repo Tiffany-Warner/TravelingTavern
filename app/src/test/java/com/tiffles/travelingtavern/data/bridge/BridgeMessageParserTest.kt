@@ -469,7 +469,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `the scene prompts and the answer to a change, never logging a text`() {
+    fun `the app's prompts and the answer to a change, never logging a text`() {
         val prompts = parse(
             """{"v":1,"type":"appPrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +
                 """"prompts":[{"id":"stir","text":"A storm","original":"Something","isEdited":true}]}"""
@@ -479,6 +479,13 @@ class BridgeMessageParserTest {
             prompts
         )
         assertFalse("storm" in prompts.toString())
+        assertEquals(
+            BridgeMessage.AppPrompts("p4", ok = true, every = null, prompts = listOf(AppPromptDto("time", "A", "A", false), AppPromptDto("away", "B", "C", true))),
+            parse(
+                """{"v":1,"type":"appPrompts","requestId":"p4","ok":true,"isNewer":false,"every":null,"prompts":[""" +
+                    """{"id":"time","text":"A","original":"A","isEdited":false},{"id":"away","text":"B","original":"C","isEdited":true}]}"""
+            )
+        )
         assertEquals(BridgeMessage.AppPrompts("p2", ok = false), parse("""{"v":1,"type":"appPrompts","requestId":"p2","ok":false}"""))
         assertEquals(
             BridgeMessage.AppPromptResult("p3", ok = false, error = "newer"),
