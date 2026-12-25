@@ -304,7 +304,7 @@ class VoiceContentTest {
         composeRule.runOnIdle { keyField.setTextAndPlaceCursorAtEnd("typed") }
         button(R.string.voice_connect).assertIsEnabled().performClick()
         assertEquals(listOf(VoiceServiceForm(quality = VoiceQuality.Natural), "connect"), calls)
-        // The field keeps the text to itself; as a password field Android shows and reads out dots.
+        // The test still finds the typed text; that it is a password field is what puts dots on the screen.
         composeRule.onNodeWithText("typed").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
     }
 
