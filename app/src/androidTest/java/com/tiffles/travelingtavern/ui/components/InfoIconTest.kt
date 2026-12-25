@@ -1,12 +1,15 @@
 package com.tiffles.travelingtavern.ui.components
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,7 +38,7 @@ class InfoIconTest {
             }
         }
         composeRule.onNodeWithContentDescription("What does it do?").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
-        composeRule.onNodeWithText("Turn off the originals").performClick()
+        composeRule.onNodeWithText("Turn off the originals").performTouchInput { click(centerRight - Offset(20f, 0f)) }
         assertEquals(listOf("info", "switch false"), calls)
     }
 

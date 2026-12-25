@@ -1,11 +1,13 @@
 package com.tiffles.travelingtavern.ui.memorybooks.summaries.make
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -122,7 +125,7 @@ class MakeSummaryContentTest {
         show(arcState)
         scrollTo(context.getString(R.string.make_summary_originals))
         composeRule.onNodeWithText(context.getString(R.string.make_summary_review)).performClick()
-        composeRule.onNodeWithText(context.getString(R.string.make_summary_originals)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.make_summary_originals)).performTouchInput { click(centerRight - Offset(20f, 0f)) }
         assertEquals(listOf("review true", "off false"), calls)
         composeRule.onNodeWithContentDescription(context.getString(R.string.make_summary_originals_info)).performClick()
         composeRule.onNodeWithText(context.getString(R.string.make_summary_originals_info_text)).assertIsDisplayed()
