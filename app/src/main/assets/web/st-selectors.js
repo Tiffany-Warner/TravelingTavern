@@ -70,7 +70,10 @@
             saveSettingsDebounced: 'saveSettingsDebounced',
             /** The open chat's file name, without `.jsonl` (`characters[this_chid].chat`). */
             getCurrentChatId: 'getCurrentChatId',
-            /** eventSource's (event, listener): in front of, or behind, every listener there is now. */
+            /**
+             * eventSource's (event, listener): in front of, or behind, every listener there is now, also
+             * for one that listens already. Verified in 1.19.1's lib/eventemitter.js.
+             */
             listenFirst: 'makeFirst',
             listenLast: 'makeLast',
             /** Opens a chat file (name without `.jsonl`) of the selected character. */
@@ -391,8 +394,8 @@
         /**
          * script.js export and its flag: true from the start of any re-read of the open chat
          * (reloadCurrentChat(), SillyTavern's and its extensions' own included) until CHAT_CHANGED's
-         * listeners are done. The re-read empties the chat and leaves `chat_metadata` as it was until
-         * the server answers. Verified in 1.19.1's script.js and util/SimpleMutex.js.
+         * listeners are done. The re-read empties the chat, a moment after its start, and leaves
+         * `chat_metadata` as it was until the server answers. Verified in 1.19.1's script.js and util/SimpleMutex.js.
          */
         reloadChatMutex: 'reloadChatMutex',
         mutexBusy: 'isBusy',

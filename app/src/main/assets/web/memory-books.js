@@ -386,6 +386,7 @@
                     setValue(fields.keywords, (Array.isArray(keywords) ? keywords : []).map(String).join(', '));
                     current.fields = memoryFields(fields);
                     kit.noteChatWrite();
+                    reviewSavedAt = Date.now();
                     fields.save.click();
                 } else if (action === 'discard') {
                     fields.cancel.click();
@@ -588,6 +589,22 @@
         async function memoryBusy() {
             const active = currentJobs.some(function (job) { return ACTIVE_JOB_STATES.indexOf(job.state) >= 0; });
             return active || await isProcessing();
+        }
+
+        /** When the user last saved a review, in ms since 1970. */
+        let reviewSavedAt = -Infinity;
+        /** How long a saved review counts as being written while Memory Books still says it is busy. */
+        const REVIEW_SAVE_LIMIT = 60000;
+
+        /**
+         * Memory Books is making or saving a memory, at whose end it hides messages and saves the chat:
+         * no re-read may empty it then. Not while one only waits for the user's review.
+         */
+        async function writesChat() {
+            if (currentJobs.some(function (job) { return job.state === 'making' || job.state === 'waiting'; })) return true;
+            const isReview = (shown && shown.dialog.open) || currentJobs.some(function (job) { return job.state === 'review'; });
+            if (isReview && Date.now() - reviewSavedAt >= REVIEW_SAVE_LIMIT) return false;
+            return isProcessing();
         }
 
         /** Follows the Jobs drawer while Memory Books is on and a checked version; again after each chat change. */
@@ -2513,6 +2530,7 @@
             /** For the other parts (kit.memoryBook()). */
             memoryBook: { manualBook: manualBook, entryKind: entryKind },
             busy: async function () { return starting || await memoryBusy(); },
+            writesChat: writesChat,
             /** Calls [fn] once, at Memory Books' next jobs change or lorebook save. */
             onChange: function (fn) { busyWaiters.push(fn); },
         };

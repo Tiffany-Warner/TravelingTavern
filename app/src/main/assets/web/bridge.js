@@ -1331,12 +1331,15 @@
 
     /**
      * Runs [change], which SillyTavern may save in the open chat, once that chat is there
-     * ([whenChatLoaded]'s limit; false when it didn't arrive, and then it never runs). No re-read starts
-     * before its save.
+     * ([whenChatLoaded]'s limit; false when it didn't arrive, or with [isForThisChat] when another chat
+     * is open by then, and then it never runs). No re-read starts before its save.
      */
-    async function asChatWrite(change) {
+    async function asChatWrite(isForThisChat, change) {
+        const asked = openChatRef();
         if (refusesChatWrite(context())) await whenChatLoaded();
         if (refusesChatWrite(context())) return false;
+        const now = openChatRef();
+        if (isForThisChat && asked && !(now && now.characterId === asked.characterId && now.chatFile === asked.chatFile)) return false;
         chatWrites++;
         try {
             return await change();
@@ -1362,7 +1365,7 @@
         selectPersona: function (requestId, id, lockToChat) {
             answerPersona(requestId, id, async function (ctx) {
                 const api = await personasApi();
-                return asChatWrite(async function () {
+                return asChatWrite(lockToChat === true, async function () {
                     if (lockToChat === true) {
                         await api[P.module.select](id);
                         await api[P.module.setLock](true, 'chat');
@@ -1428,7 +1431,7 @@
         /** SillyTavern's own delete, including its cleanup of the default and the chat lock (saved in the open chat). */
         deletePersona: function (requestId, id) {
             answerPersona(requestId, id, async function (ctx) {
-                return asChatWrite(async function () {
+                return asChatWrite(false, async function () {
                     const deleted = await personaCommand(ctx, P.commands.remove, { persona: id, silent: 'true' });
                     return String(deleted) === 'true';
                 });
@@ -2492,9 +2495,7 @@
 
     // -- Message taps (clean mode only).
 
-    /** Any tap in the messages can be a change of SillyTavern's own: the check mark of its editor, a swipe. */
     function onChatPointerDown() {
-        noteChatWrite();
         const selection = window.getSelection();
         selectionAtPointerDown = !!selection && !selection.isCollapsed;
     }
@@ -2868,9 +2869,14 @@
         const events = ctx[S.context.eventSource];
         if (typeof events[S.context.listenFirst] !== 'function' || typeof events[S.context.listenLast] !== 'function') return;
         events[S.context.listenFirst](eventName(ctx, S.events.chatChanged), onAnnounceStart);
-        events[S.context.listenLast](eventName(ctx, S.events.chatChanged), onAnnounceEnd);
-        announcedIntegrity = integrityOf(ctx);
         announceWatched = true;
+        listenBehindAll(ctx);
+        announcedIntegrity = integrityOf(ctx);
+    }
+
+    /** Behind the listeners added since, too: an extension may add its own long after the page has loaded. */
+    function listenBehindAll(ctx) {
+        if (announceWatched) ctx[S.context.eventSource][S.context.listenLast](eventName(ctx, S.events.chatChanged), onAnnounceEnd);
     }
 
     /**
@@ -2888,9 +2894,9 @@
     let reloadingFrom = null;
 
     /**
-     * The open chat is being read again, by this bridge or by SillyTavern and its extensions: it is
-     * empty until the server answers, although [chatLoading] says no. Still true while the listeners
-     * hear of it, when the messages are back already.
+     * The open chat is being read again, by this bridge or by SillyTavern and its extensions: a moment
+     * after its start it is empty until the server answers, although [chatLoading] says no. Still true
+     * while the listeners hear of it, when the messages are back already.
      */
     function chatRereading() {
         const mutex = scriptExports ? scriptExports[S.reloadChatMutex] : null;
@@ -2902,10 +2908,14 @@
      * aren't there, being read for the first time or again. A save then replaces the whole file.
      * False for a loaded chat that simply has no messages. SillyTavern sets the chat's data anew
      * together with its messages, so the old data still there means that a re-read of ours is about
-     * to empty the chat, or has.
+     * to empty the chat, or has. One that isn't ours is over once the listeners hear of it.
      */
     function chatIncomplete(ctx) {
-        if (reloading !== null && ctx[S.context.chatMetadata] === reloadingFrom) return true;
+        if (reloading !== null) {
+            if (ctx[S.context.chatMetadata] === reloadingFrom) return true;
+        } else if (chatRereading() && !announcing) {
+            return true;
+        }
         return chatOf(ctx).length === 0 && (chatLoading(ctx) || chatRereading());
     }
 
@@ -2925,6 +2935,8 @@
     const REPLY_START_WAIT_MS = 30000;
     /** Changes under way that end in a save of the open chat, after waits of their own ([asChatWrite]). */
     let chatWrites = 0;
+    /** How often a part at work is asked whether it is done. */
+    const PART_POLL_MS = 500;
     let chatWriteAt = -Infinity;
     /** performance.now() when the bridge last asked SillyTavern for a reply that hasn't shown Stop yet. */
     let replyAskedAt = -Infinity;
@@ -2948,13 +2960,32 @@
             !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
     }
 
+    /** How long a re-read waits at most for a part that saves the open chat at its end: longer than a memory takes a slow model. */
+    const PART_WRITE_WAIT_MS = 600000;
+
+    /** A part is making something that ends in a save of the open chat (Memory Books a memory). */
+    async function partWritesChat() {
+        for (const part of parts) {
+            if (typeof part.writesChat === 'function' && await part.writesChat()) return true;
+        }
+        return false;
+    }
+
     /**
      * Resolves once a re-read of the open chat can't come between a change and its save: no reply
-     * running or unsaved, nothing being saved ([chatWriteRunning], for at most REPLY_SAVE_WAIT_MS).
+     * running or unsaved, no part at work on one ([partWritesChat], for at most PART_WRITE_WAIT_MS),
+     * nothing being saved ([chatWriteRunning], for at most REPLY_SAVE_WAIT_MS).
      */
     async function whenNothingIsWritten() {
         let waited = 0;
+        const started = performance.now();
         for (;;) {
+            if (performance.now() - started < PART_WRITE_WAIT_MS && await partWritesChat()) {
+                // Its last save may come a second after its end.
+                noteChatWrite();
+                await delay(PART_POLL_MS);
+                continue;
+            }
             await waitUntilNotGenerating();
             if (!chatWriteRunning()) return;
             if (waited >= REPLY_SAVE_WAIT_MS) {
@@ -2980,8 +3011,12 @@
                 const ctx = context();
                 if (!ctx) return resolve();
                 const isThere = !chatLoading(ctx) && !chatIncomplete(ctx);
-                if (!isThere) arrivedAt = null;
-                else if (arrivedAt === null) arrivedAt = performance.now();
+                if (!isThere) {
+                    arrivedAt = null;
+                    listenBehindAll(ctx);
+                } else if (arrivedAt === null) {
+                    arrivedAt = performance.now();
+                }
                 if (isThere && (!(chatAnnouncing(ctx) || chatRereading()) || performance.now() - arrivedAt >= ANNOUNCE_WAIT_MS)) return resolve();
                 if (!isThere && performance.now() - started >= CHAT_LOAD_WAIT_MS) {
                     postError('Chat still loading after ' + CHAT_LOAD_WAIT_MS + ' ms; going ahead');
@@ -3279,6 +3314,7 @@
             new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
             chatElement.addEventListener('scroll', scheduleScrollButton, { passive: true });
             chatElement.addEventListener('pointerdown', onChatPointerDown, true);
+            // Any tap can be a change of SillyTavern's own: the check mark of its editor, a swipe.
             chatElement.addEventListener('click', noteChatWrite, true);
             chatElement.addEventListener('click', onChatClick);
         }
@@ -4192,12 +4228,13 @@
 
     // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, scene.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
     // memory-books.js lets the other parts use (kit.memoryBook()), isReplyStarting() / isReplyAwaited() tell
-    // of a reply the part started, and onDecorate() runs whenever the drawn messages may have changed.
+    // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed,
+    // and writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {
