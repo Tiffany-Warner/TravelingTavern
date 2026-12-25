@@ -52,6 +52,8 @@
 
         /** Counted from the request, for the whole change. Shorter than the app's own wait. */
         const SAVE_LIMIT_MS = 55000;
+        /** How long a reply's request may take to be complete before a tap no longer waits for it. */
+        const REQUEST_START_LIMIT_MS = 30000;
 
         /** The last change's end: two never run at once. */
         let last = Promise.resolve();
@@ -62,6 +64,8 @@
         let isListening = false;
         /** The display script is in the page, but its save failed: the next turn-on saves again. */
         let scriptUnsaved = false;
+        /** When the latest reply's request started, by the clock. */
+        let replyStartedAt = 0;
         /** A background request had started before the reply's, and isn't complete yet. */
         let isQuietAhead = false;
         /**
@@ -223,6 +227,7 @@
                 isQuiet = type === N.types.quiet;
                 if (!isQuiet) {
                     isQuietAhead = wasQuiet;
+                    replyStartedAt = Date.now();
                     replyNotes = null;
                 }
                 const notes = pickNotes(ctx, type, options);
@@ -416,7 +421,7 @@
         /**
          * Starts the reply [action] (`stir`, `side`) asks for in character [characterId]'s chat [chatFile], and
          * answers `chatResult` tagged [requestId]: ok once started, however long the reply then takes. Nothing
-         * is sent on `stale` (that chat isn't the open one), `busy` (a reply is written or being saved, or the
+         * is sent on `stale` (that chat isn't the open one), `busy` (a reply is starting, written or being saved, or the
          * chat has no messages, as while it is read again: SillyTavern would save the reply as the whole chat),
          * `notConnected` (no model) or `failed` (an unknown action).
          */
@@ -430,8 +435,16 @@
             const ctx = kit.context();
             if (!ctx || !hasOwn(ACTION_PROMPTS, action)) return 'failed';
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
-            if (kit.replyRunning(ctx) || kit.chatRereading() || messagesOf(ctx).length === 0) return 'busy';
+            if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatRereading() || messagesOf(ctx).length === 0) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
+        }
+
+        /**
+         * Another reply's request, such as a Send's, isn't complete yet. SillyTavern may still have to read the
+         * sent message from its box, and would send both. One that failed there says nothing, hence the limit.
+         */
+        function isRequestStarting() {
+            return replyNotes !== null && Date.now() - replyStartedAt < REQUEST_START_LIMIT_MS;
         }
 
         /** The chat [mine] was asked for in is still the open one, with every message it had. */
