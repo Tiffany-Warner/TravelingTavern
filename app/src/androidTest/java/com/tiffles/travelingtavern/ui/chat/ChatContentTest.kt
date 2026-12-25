@@ -48,6 +48,7 @@ class ChatContentTest {
         onStop = { calls += "stop" },
         onMessageAction = { actionsRun += it },
         onStartNewChat = { calls += "startNewChat" },
+        onContinueInNewChat = { calls += "continue" },
         onRestartChat = { calls += "restartChat" },
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
@@ -229,6 +230,7 @@ class ChatContentTest {
         show(ChatUiState.Ready(bob, generating = true))
         composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.continue_chat_title)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_restart)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsNotEnabled()
     }

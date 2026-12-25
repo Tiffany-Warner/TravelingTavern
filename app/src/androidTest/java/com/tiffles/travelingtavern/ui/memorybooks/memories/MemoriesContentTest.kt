@@ -64,6 +64,25 @@ class MemoriesContentTest {
     }
 
     @Test
+    fun memoriesFromOtherChatsComeUnderTheirHeader_andOpenToo() {
+        val other = keeper.copy(uid = 7, title = MemoryTitle("[007] - ", "The other shore", "", 7), firstMessage = null, lastMessage = null)
+        var state by mutableStateOf(MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), MemoryCoverage(1, 160, 38)))
+        composeRule.setContent {
+            TravelingTavernTheme { MemoriesContent(uiState = state, actions = MemoriesActions(onOpenMemory = { book, uid -> calls += "open $book $uid" })) }
+        }
+        composeRule.onNodeWithText("From other chats").assertDoesNotExist()
+
+        state = state.copy(fromOtherChats = listOf(other))
+        composeRule.onNodeWithText("From other chats").assertIsDisplayed()
+        composeRule.onNodeWithText("The other shore").performClick()
+
+        state = state.copy(cards = emptyList(), coverage = null)
+        composeRule.onNodeWithText("From other chats").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memories_empty)).assertDoesNotExist()
+        assertEquals(listOf("open Harbor 7"), calls)
+    }
+
+    @Test
     fun aCardShowsNumberTitleRangeKeywordsAndOff_andOpens() {
         show(MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), MemoryCoverage(1, 160, 38)))
 
