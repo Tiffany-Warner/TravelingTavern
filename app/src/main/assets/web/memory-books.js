@@ -361,12 +361,18 @@
          * `discard` presses Cancel. Answers `memoryPreviewResult`
          * tagged [requestId]: ok, `gone` when that preview isn't open any more, or `mismatch` when a
          * save finds its fields edited in the pop-up since the app read them; nothing is written then.
+         * A save is `busy` while the chat is being read: Memory Books hides the memory's messages and
+         * saves the chat after it.
          */
         function answerMemoryPreview(requestId, id, action, title, content, keywords) {
             const current = shown && shown.id === id && !shown.tier && shown.dialog.open ? shown : null;
             const fields = current && controls(current.dialog);
             if (!fields) {
                 kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'gone' });
+                return;
+            }
+            if (action === 'save' && kit.chatIncomplete()) {
+                kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'busy' });
                 return;
             }
             try {
@@ -379,6 +385,7 @@
                     setValue(fields.content, String(content));
                     setValue(fields.keywords, (Array.isArray(keywords) ? keywords : []).map(String).join(', '));
                     current.fields = memoryFields(fields);
+                    kit.noteChatWrite();
                     fields.save.click();
                 } else if (action === 'discard') {
                     fields.cancel.click();
@@ -499,6 +506,7 @@
             const current = shown && shown.id === id && shown.tier && shown.dialog.open ? shown : null;
             const refuse = function (error) { kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: error }); };
             if (!current) return refuse('gone');
+            if (action === 'save' && kit.chatIncomplete()) return refuse('busy');
             try {
                 const found = readSummaries(current.dialog);
                 if (!found) return refuse('mismatch');
@@ -775,6 +783,11 @@
 
         /** Memory Books' Retry for failed job [jobId]: Retry All for a memory job, Retry for other kinds. */
         function retryMemoryJob(requestId, jobId) {
+            // The job reads the chat's messages, and may be done and saved before they are back.
+            if (kit.chatIncomplete()) {
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'busy' });
+                return;
+            }
             pressJobButton('retryMemoryJob', requestId, jobId, [J.retryAll, J.retry]);
         }
 
@@ -939,8 +952,8 @@
          * Memory Books' `/scenememory start-end` when [start] and [end] are both message ids, else
          * `/nextmemory`. Answers `memoryJobResult` tagged [requestId] once the command has started:
          * Memory Books may still show its own pop-up in the page (no book, a long scene) before its
-         * job starts. `busy` while the chat is being read again; `failed` when the command isn't there or throws at once. After an ok,
-         * `memoryCommandOver` follows (see [commandOver]).
+         * job starts. `busy` while the chat is being read again; `failed` when the command isn't there
+         * or throws at once. After an ok, `memoryCommandOver` follows (see [commandOver]).
          */
         function makeMemory(requestId, start, end) {
             // Memory Books saves the range in the chat; the app gives up before a slow chat is there again.
@@ -1305,6 +1318,7 @@
         /** Why a summary may not be started right now, or null. */
         function startBlock(request) {
             if (!isOpenChat(request.characterId, request.chatFile)) return 'notOpen';
+            if (kit.chatIncomplete()) return 'busy';
             return kit.appInForeground() && !userTookOver && Date.now() < request.deadline ? null : 'failed';
         }
 

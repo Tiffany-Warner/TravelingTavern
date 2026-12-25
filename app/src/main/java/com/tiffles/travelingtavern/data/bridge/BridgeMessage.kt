@@ -52,7 +52,8 @@ sealed interface BridgeMessage {
 
     /**
      * SillyTavern has hidden Send and Stop for longer than the bridge's bound ([stuck] true): a reply's
-     * chat save after Stop that never answers. False once it ends by itself.
+     * chat save after Stop that never answers, or the open chat's messages that don't arrive. False
+     * once it ends by itself.
      */
     @Serializable
     data class ReplySaveStuck(val stuck: Boolean) : BridgeMessage

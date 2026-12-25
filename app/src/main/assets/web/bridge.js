@@ -1011,8 +1011,8 @@
          * saveMetadata(). That save swallows its errors, so the answer is `ok` only when the chat
          * save request that follows answers 2xx; otherwise the old value goes back (if the chat is
          * still open) and the answer is `failed`. `busy` while a reply generates or isn't saved,
-         * or the chat is being read (the save writes the whole chat); `notFound` unless that chat is the page's open chat;
-         * `failed` when [name] is no longer a lorebook the page has.
+         * or the chat is being read (the save writes the whole chat); `notFound` unless that chat is
+         * the page's open chat; `failed` when [name] is no longer a lorebook the page has.
          */
         setChatLorebook: function (requestId, characterId, chatFile, name) {
             answer(requestId, async function () {
@@ -1330,14 +1330,20 @@
     }
 
     /**
-     * Waits for an open chat that is being read ([whenChatLoaded]'s limit). True once a change that
-     * SillyTavern saves in it may start (noted, so no re-read comes first); false when it didn't arrive.
+     * Runs [change], which SillyTavern may save in the open chat, once that chat is there
+     * ([whenChatLoaded]'s limit; false when it didn't arrive, and then it never runs). No re-read starts
+     * before its save.
      */
-    async function whenChatWritable() {
+    async function asChatWrite(change) {
         if (refusesChatWrite(context())) await whenChatLoaded();
         if (refusesChatWrite(context())) return false;
-        noteChatWrite();
-        return true;
+        chatWrites++;
+        try {
+            return await change();
+        } finally {
+            chatWrites--;
+            noteChatWrite();
+        }
     }
 
     const personaActions = {
@@ -1351,27 +1357,27 @@
          * Switches to persona [id] the way a click in SillyTavern's list does. With
          * [lockToChat] it is then locked to the open chat. Without, SillyTavern's auto-lock
          * setting is held off, so the open chat's lock never changes. Either can save the open chat
-         * (the lock, a new greeting), so it waits for one that is being read ([whenChatWritable]).
+         * (the lock, a new greeting), so it waits for one that is being read ([asChatWrite]).
          */
         selectPersona: function (requestId, id, lockToChat) {
             answerPersona(requestId, id, async function (ctx) {
                 const api = await personasApi();
-                if (!await whenChatWritable()) return false;
-                if (lockToChat === true) {
-                    await api[P.module.select](id);
-                    if (!await whenChatWritable()) return false;
-                    await api[P.module.setLock](true, 'chat');
+                return asChatWrite(async function () {
+                    if (lockToChat === true) {
+                        await api[P.module.select](id);
+                        await api[P.module.setLock](true, 'chat');
+                        return true;
+                    }
+                    const settings = powerUser(ctx);
+                    const autoLock = settings[P.autoLock];
+                    settings[P.autoLock] = false;
+                    try {
+                        await api[P.module.select](id);
+                    } finally {
+                        settings[P.autoLock] = autoLock;
+                    }
                     return true;
-                }
-                const settings = powerUser(ctx);
-                const autoLock = settings[P.autoLock];
-                settings[P.autoLock] = false;
-                try {
-                    await api[P.module.select](id);
-                } finally {
-                    settings[P.autoLock] = autoLock;
-                }
-                return true;
+                });
             }, true);
         },
 
@@ -1422,9 +1428,10 @@
         /** SillyTavern's own delete, including its cleanup of the default and the chat lock (saved in the open chat). */
         deletePersona: function (requestId, id) {
             answerPersona(requestId, id, async function (ctx) {
-                if (!await whenChatWritable()) return false;
-                const deleted = await personaCommand(ctx, P.commands.remove, { persona: id, silent: 'true' });
-                return String(deleted) === 'true';
+                return asChatWrite(async function () {
+                    const deleted = await personaCommand(ctx, P.commands.remove, { persona: id, silent: 'true' });
+                    return String(deleted) === 'true';
+                });
             }, true);
         },
 
@@ -1872,6 +1879,7 @@
 
     function listen(ctx) {
         const events = ctx[S.context.eventSource];
+        watchAnnouncements(ctx);
         events.on(eventName(ctx, S.events.chatChanged), function () {
             const current = context();
             rememberOpenChat(current);
@@ -1899,6 +1907,7 @@
         // APP_READY re-fires for late listeners, so this also covers an injection after load.
         events.on(eventName(ctx, S.events.ready), function () {
             stopWatchingSetup();
+            watchAnnouncements(ctx);
             post('ready');
             sendLists();
             sendApiConnection();
@@ -2483,7 +2492,9 @@
 
     // -- Message taps (clean mode only).
 
+    /** Any tap in the messages can be a change of SillyTavern's own: the check mark of its editor, a swipe. */
     function onChatPointerDown() {
+        noteChatWrite();
         const selection = window.getSelection();
         selectionAtPointerDown = !!selection && !selection.isCollapsed;
     }
@@ -2654,6 +2665,8 @@
     const SWITCH_POLL_MS = 100;
     /** How long [openChat] waits at most for a chat load already running ([whenChatLoaded]). */
     const CHAT_LOAD_WAIT_MS = 15000;
+    /** How long [whenChatLoaded] waits at most for the listeners once the chat is there. */
+    const ANNOUNCE_WAIT_MS = 5000;
     /** The latest [selectById]; an older one still waiting to switch gives up. */
     let selectSerial = 0;
     /** The latest [openChat]; an older one still waiting for a chat load gives up. */
@@ -2674,7 +2687,7 @@
      */
     function switchWaitGoesOn() {
         if (replySavePending() || replyStarting()) return true;
-        if (!scriptExports || generating || switching || chatRereading() || scriptExports[S.isSendPress]) return false;
+        if (!scriptExports || generating || switching || chatIncomplete(context()) || scriptExports[S.isSendPress]) return false;
         if (!scriptExports[S.isChatSaving]) return true;
         return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
     }
@@ -2682,15 +2695,15 @@
     /**
      * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
      * it silently ignores a switch otherwise), the reply that just ended is saved (a switch
-     * before its save loses it) and no re-read runs (its messages would land in the other chat), false if select [serial] was superseded or [finished] (timed out)
-     * first.
+     * before its save loses it) and no re-read is on its way (its messages would land in the other
+     * chat), false if select [serial] was superseded or [finished] (timed out) first.
      */
     function whenSwitchAllowed(serial, finished) {
         return scriptModule().then(function (script) {
             return new Promise(function (resolve) {
                 (function check() {
                     if (serial !== selectSerial || finished()) resolve(false);
-                    else if (!switching && !chatRereading() && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending() && !replyStarting()) resolve(true);
+                    else if (!switching && !(chatRereading() && chatIncomplete(context())) && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending() && !replyStarting()) resolve(true);
                     else setTimeout(check, SWITCH_POLL_MS);
                 })();
             });
@@ -2831,12 +2844,53 @@
         return currentCharacterId(ctx) !== null && !metadata[S.chatMetadataIntegrity];
     }
 
-    /** The [reread] of the open chat that is running. */
+    /** SillyTavern is telling every listener, one after the other, which chat is open now. */
+    let announcing = false;
+    /** The `integrity` of the chat announced last. */
+    let announcedIntegrity = null;
+    let announceWatched = false;
+
+    function integrityOf(ctx) {
+        return (ctx[S.context.chatMetadata] || {})[S.chatMetadataIntegrity] || null;
+    }
+
+    function onAnnounceStart() {
+        announcing = true;
+    }
+
+    function onAnnounceEnd() {
+        announcing = false;
+        announcedIntegrity = integrityOf(context());
+    }
+
+    /** Listens in front of and behind every listener there is; again once the extensions have added theirs. */
+    function watchAnnouncements(ctx) {
+        const events = ctx[S.context.eventSource];
+        if (typeof events[S.context.listenFirst] !== 'function' || typeof events[S.context.listenLast] !== 'function') return;
+        events[S.context.listenFirst](eventName(ctx, S.events.chatChanged), onAnnounceStart);
+        events[S.context.listenLast](eventName(ctx, S.events.chatChanged), onAnnounceEnd);
+        announcedIntegrity = integrityOf(ctx);
+        announceWatched = true;
+    }
+
+    /**
+     * The open chat has arrived, but not every listener knows yet. Another chat opened now is seen by
+     * an extension that is still busy with this one, before its data is there: Memory Books adds its
+     * own to it then, and SillyTavern saves that chat empty a second later.
+     */
+    function chatAnnouncing(ctx) {
+        return announceWatched && currentCharacterId(ctx) !== null &&
+            (announcing || integrityOf(ctx) !== announcedIntegrity);
+    }
+
+    /** The [reread] of the open chat that is running, and the chat's data when it began. */
     let reloading = null;
+    let reloadingFrom = null;
 
     /**
      * The open chat is being read again, by this bridge or by SillyTavern and its extensions: it is
-     * empty until the server answers, although [chatLoading] says no.
+     * empty until the server answers, although [chatLoading] says no. Still true while the listeners
+     * hear of it, when the messages are back already.
      */
     function chatRereading() {
         const mutex = scriptExports ? scriptExports[S.reloadChatMutex] : null;
@@ -2845,11 +2899,14 @@
 
     /**
      * The one check before anything that can end in a save of the open chat: true while its messages
-     * aren't (all) there, being read for the first time or again. A save then replaces the whole file.
-     * False for a loaded chat that simply has no messages.
+     * aren't there, being read for the first time or again. A save then replaces the whole file.
+     * False for a loaded chat that simply has no messages. SillyTavern sets the chat's data anew
+     * together with its messages, so the old data still there means that a re-read of ours is about
+     * to empty the chat, or has.
      */
     function chatIncomplete(ctx) {
-        return chatRereading() || (chatLoading(ctx) && chatOf(ctx).length === 0);
+        if (reloading !== null && ctx[S.context.chatMetadata] === reloadingFrom) return true;
+        return chatOf(ctx).length === 0 && (chatLoading(ctx) || chatRereading());
     }
 
     /** [chatIncomplete], for an action the user asked for: if that lasts, the app offers Refresh ([checkStuck]). */
@@ -2865,7 +2922,9 @@
      */
     const CHAT_WRITE_QUIET_MS = 1200;
     /** How long a re-read waits at most for a request to show Stop: SillyTavern checks the server first. */
-    const REPLY_START_WAIT_MS = 15000;
+    const REPLY_START_WAIT_MS = 30000;
+    /** Changes under way that end in a save of the open chat, after waits of their own ([asChatWrite]). */
+    let chatWrites = 0;
     let chatWriteAt = -Infinity;
     /** performance.now() when the bridge last asked SillyTavern for a reply that hasn't shown Stop yet. */
     let replyAskedAt = -Infinity;
@@ -2884,7 +2943,7 @@
     /** A save of the open chat is running or about to, or the page is switching chats. */
     function chatWriteRunning() {
         const now = performance.now();
-        return now - chatWriteAt < CHAT_WRITE_QUIET_MS || now - replyAskedAt < REPLY_START_WAIT_MS ||
+        return chatWrites > 0 || now - chatWriteAt < CHAT_WRITE_QUIET_MS || now - replyAskedAt < REPLY_START_WAIT_MS ||
             switching || isSillyTavernBusy(context()) ||
             !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
     }
@@ -2910,15 +2969,21 @@
     /**
      * Resolves once no chat is loading (e.g. the session lease reopening the chat after a
      * takeover) or being read again, or after CHAT_LOAD_WAIT_MS (reported once; a chat whose load
-     * failed has no `integrity` either).
+     * failed has no `integrity` either); then once it is announced ([chatAnnouncing]), or after
+     * ANNOUNCE_WAIT_MS: a listener may show a pop-up of its own and wait for its answer.
      */
     function whenChatLoaded() {
         const started = performance.now();
+        let arrivedAt = null;
         return new Promise(function (resolve) {
             (function check() {
                 const ctx = context();
-                if (!ctx || !(chatLoading(ctx) || chatRereading())) return resolve();
-                if (performance.now() - started >= CHAT_LOAD_WAIT_MS) {
+                if (!ctx) return resolve();
+                const isThere = !chatLoading(ctx) && !chatIncomplete(ctx);
+                if (!isThere) arrivedAt = null;
+                else if (arrivedAt === null) arrivedAt = performance.now();
+                if (isThere && (!(chatAnnouncing(ctx) || chatRereading()) || performance.now() - arrivedAt >= ANNOUNCE_WAIT_MS)) return resolve();
+                if (!isThere && performance.now() - started >= CHAT_LOAD_WAIT_MS) {
                     postError('Chat still loading after ' + CHAT_LOAD_WAIT_MS + ' ms; going ahead');
                     return resolve();
                 }
@@ -2938,7 +3003,7 @@
         await whenChatLoaded();
         // A newer open arrived during the wait: only it goes on, so no extra chat load.
         if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
-        if (chatRereading()) throw new Error('The open chat is still being read again');
+        if (chatRereading() && chatIncomplete(context())) throw new Error('The open chat is still being read again');
         let loaded = false;
         if (currentCharacterId(context()) !== id) {
             await selectById(context(), id);
@@ -2986,8 +3051,9 @@
     /** SillyTavern's re-read of the open chat. A second one joins the running one: SillyTavern ignores it and answers at once. */
     function reread(ctx) {
         if (!reloading) {
+            reloadingFrom = ctx[S.context.chatMetadata];
             const mine = Promise.resolve(ctx[S.context.reloadCurrentChat]()).finally(function () {
-                if (reloading === mine) reloading = null;
+                if (reloading === mine) reloading = reloadingFrom = null;
                 checkStuck();
             });
             reloading = mine;
@@ -3105,7 +3171,7 @@
     function isUntouchedChat(ctx, chat) {
         const M = S.message;
         const metadata = ctx[S.context.chatMetadata] || {};
-        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted] || chatLoading(ctx) || chatRereading()) return false;
+        if (ctx[S.context.groupId] || metadata[S.chatMetadataTainted] || chatLoading(ctx) || chatIncomplete(ctx)) return false;
         return chat.length === 1 && !chat[0][M.isUser] && !chat[0][M.isSystem];
     }
 
@@ -3173,7 +3239,7 @@
             // awaits above: then the chat isn't this greeting any more, and saving would replace the file.
             const now = context();
             const nowChat = now ? now[S.context.chat] : null;
-            if (!now || chatLoading(now) || chatRereading() || !nowChat || nowChat.length !== 1 || nowChat[0] !== greeting) return;
+            if (!now || chatLoading(now) || chatIncomplete(now) || !nowChat || nowChat.length !== 1 || nowChat[0] !== greeting) return;
             noteChatWrite();
             Promise.resolve(now[S.context.saveChat]()).catch(function (e) {
                 postError('Greeting save failed: ' + e);
@@ -3213,6 +3279,7 @@
             new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
             chatElement.addEventListener('scroll', scheduleScrollButton, { passive: true });
             chatElement.addEventListener('pointerdown', onChatPointerDown, true);
+            chatElement.addEventListener('click', noteChatWrite, true);
             chatElement.addEventListener('click', onChatClick);
         }
         const background = document.querySelector(S.dom.background);

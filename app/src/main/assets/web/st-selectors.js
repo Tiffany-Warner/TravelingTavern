@@ -70,6 +70,9 @@
             saveSettingsDebounced: 'saveSettingsDebounced',
             /** The open chat's file name, without `.jsonl` (`characters[this_chid].chat`). */
             getCurrentChatId: 'getCurrentChatId',
+            /** eventSource's (event, listener): in front of, or behind, every listener there is now. */
+            listenFirst: 'makeFirst',
+            listenLast: 'makeLast',
             /** Opens a chat file (name without `.jsonl`) of the selected character. */
             openCharacterChat: 'openCharacterChat',
             /** Clears and re-reads the open chat from the server; emits CHAT_CHANGED. */

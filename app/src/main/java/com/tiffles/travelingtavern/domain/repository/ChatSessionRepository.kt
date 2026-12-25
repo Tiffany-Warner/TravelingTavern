@@ -20,7 +20,8 @@ interface ChatSessionRepository {
 
     /**
      * True while SillyTavern is stuck saving the last reply: Send and Stop hidden for longer than the
-     * bridge's bound. Only a page reload ends it if the save never answers.
+     * bridge's bound. Also while the open chat's messages don't arrive for that long. Only a page
+     * reload ends it if the server never answers.
      */
     val replySaveStuck: Flow<Boolean>
 
