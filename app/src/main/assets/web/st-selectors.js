@@ -239,6 +239,15 @@
             on: 'tt-mind-read',
             off: 'tt-mind-read-off',
             promptPrefix: 'script_inject_',
+            /** A saved injection's fields. The app adds its own `start` to the one that is on. */
+            entry: Object.freeze({
+                text: 'value',
+                position: 'position',
+                depth: 'depth',
+                scan: 'scan',
+                role: 'role',
+                filter: 'filter',
+            }),
             /** context: (key, text, position, depth, scan, role) sets one of the page's prompts. */
             setPrompt: 'setExtensionPrompt',
             /** context: the page's prompts by key. clearChat() replaces the object: read a fresh context. */
@@ -266,6 +275,8 @@
             settingsSaved: 'SETTINGS_UPDATED',
             /** extensionSettings: the regex extension's scripts for every chat. */
             regexScripts: 'regex',
+            /** The field that tells regex scripts apart. */
+            scriptId: 'id',
             /**
              * A regex script as that extension saves it: `placement` 2 is the character's messages, and
              * `markdownOnly` means the text on the screen only, never the chat file or the prompt.

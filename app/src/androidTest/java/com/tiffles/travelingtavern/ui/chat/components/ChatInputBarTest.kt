@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -101,7 +101,7 @@ class ChatInputBarTest {
     @Test
     fun itsTouchAreaIsLargeEnough_andNeverReachesTheMessageField() {
         show()
-        scene().assertHeightIsAtLeast(24.dp)
+        scene().assertTouchHeightIsEqualTo(48.dp)
         val field = composeRule.onNode(hasSetTextAction())
         field.performTouchInput { listOf(center, bottomLeft.copy(y = bottom - 1f), bottomCenter.copy(y = bottom - 1f)).forEach { down(it); up() } }
         assertEquals(emptyList<String>(), calls)

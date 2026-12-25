@@ -35,6 +35,7 @@
         const S = window.__ttSelectors;
         const N = S.scene;
         const M = S.message;
+        const E = N.entry;
 
         /** Counted from the request, for the whole change. Shorter than the app's own wait. */
         const SAVE_LIMIT_MS = 55000;
@@ -77,7 +78,10 @@
 
         /** A saved note as SillyTavern's own injections are saved: after the newest message, as System. */
         function savedNote(text) {
-            return { value: text, position: N.inChat, depth: 0, scan: false, role: N.system, filter: null };
+            return {
+                [E.text]: text, [E.position]: N.inChat, [E.depth]: 0,
+                [E.scan]: false, [E.role]: N.system, [E.filter]: null,
+            };
         }
 
         /** The open chat's saved injection [id], or null. */
@@ -127,7 +131,7 @@
             if (!ctx) return;
             [N.on, N.off].forEach(function (id) {
                 const entry = savedEntry(ctx[S.context.chatMetadata], id);
-                if (entry) ctx[N.setPrompt](N.promptPrefix + id, entry.value, entry.position, entry.depth, entry.scan, entry.role);
+                if (entry) ctx[N.setPrompt](N.promptPrefix + id, entry[E.text], entry[E.position], entry[E.depth], entry[E.scan], entry[E.role]);
                 else delete ctx[N.prompts][N.promptPrefix + id];
             });
         }
@@ -149,7 +153,7 @@
             try {
                 step();
             } catch (e) {
-                kit.postError('Mind read note failed: ' + (e && e.name));
+                kit.postError('Mind read step failed: ' + (e && e.name));
             }
         }
 
@@ -200,8 +204,8 @@
             const metadata = kit.context()[S.context.chatMetadata];
             const on = savedEntry(metadata, N.on);
             const off = savedEntry(metadata, N.off);
-            if (on) on.value = savedThoughtNote();
-            if (off) off.value = NO_THOUGHT_NOTE;
+            if (on) on[E.text] = savedThoughtNote();
+            if (off) off[E.text] = NO_THOUGHT_NOTE;
         }
 
         /** Tells the app whether Mind read is on in the open chat; nothing while a chat is still loading. */
@@ -318,7 +322,8 @@
                     return 'failed';
                 })
                 .then(function (error) {
-                    report();
+                    // The answer goes out whatever happens here, so the app never waits for nothing.
+                    safely(report);
                     kit.post('mindReadResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
                     if (error === null && on === true) addDisplayScript();
                 });
@@ -336,7 +341,7 @@
                 const settings = ctx[S.context.extensionSettings];
                 if (!Array.isArray(settings[N.regexScripts])) settings[N.regexScripts] = [];
                 const scripts = settings[N.regexScripts];
-                const isThere = scripts.some(function (script) { return !!script && script.id === N.displayScript.id; });
+                const isThere = scripts.some(function (script) { return !!script && script[N.scriptId] === N.displayScript[N.scriptId]; });
                 if (isThere && !scriptUnsaved) return;
                 if (!isThere) scripts.push(Object.assign({}, N.displayScript, { trimStrings: [], placement: N.displayScript.placement.slice() }));
                 scriptUnsaved = true;
