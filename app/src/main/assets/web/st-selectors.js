@@ -292,6 +292,7 @@
             /** A preset's keys that aren't one plain value. */
             extensions: 'extensions',
             scripts: 'regex_scripts',
+            scriptIsOff: 'disabled',
             prompts: 'prompts',
             promptOrder: 'prompt_order',
             /** `prompt_order` has a list per character; Chat Completion only uses the one with this id. */
@@ -319,7 +320,7 @@
             /** Event keys after which the list or the one in use may have changed (OAI_PRESET_SAVED isn't in 1.19.1). */
             events: Object.freeze([
                 'OAI_PRESET_CHANGED_AFTER', 'PRESET_CHANGED', 'PRESET_DELETED', 'PRESET_RENAMED', 'OAI_PRESET_SAVED',
-                'MAIN_API_CHANGED', 'CONNECTION_PROFILE_LOADED',
+                'MAIN_API_CHANGED', 'CONNECTION_PROFILE_LOADED', 'SETTINGS_UPDATED',
             ]),
             /** accountStorage key, before the name: set once SillyTavern has asked about a preset's scripts. */
             askedKey: 'AlertRegex_openai_',
@@ -328,6 +329,13 @@
             rulesAllowed: 'isPresetScriptsAllowed',
             allowRules: 'allowPresetScripts',
             disallowRules: 'disallowPresetScripts',
+            /** extensionSettings: api → the names of the presets whose scripts may run. */
+            allowedList: 'preset_allowed_regex',
+            /**
+             * script.js export: ({ startIndex, fade }) draws the messages from that one on anew, without asking the
+             * server. clearChat() with printMessages() would also empty the page's prompts, such as Mind read's note.
+             */
+            redraw: 'redisplayChat',
             /**
              * POST with getRequestHeaders(). Save `{ apiId, name, preset }`: replaces a file of that name
              * without asking, answers `{ name }`. Delete `{ apiId, name }`: 404 when there is none.

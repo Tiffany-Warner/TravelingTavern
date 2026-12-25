@@ -3,6 +3,9 @@
 // window.__ttBridge. After app-prompts.js, whose settings save it uses. SillyTavern's names come only from
 // window.__ttSelectors (st-selectors.js).
 //
+// A file from the phone comes in through character-import.js's pieces and is always added, under a free name. Its text
+// rules (SillyTavern's regex scripts) stay off unless the user turned them on.
+//
 // Picking a preset here never changes the connection (API, model, address, key), which SillyTavern's own presets
 // carry too. What counts as connection is SillyTavern's own list. Nothing here asks the model for anything.
 //
@@ -20,6 +23,10 @@
     /** For the whole rename. Shorter than the app's own wait. */
     const RENAME_LIMIT_MS = 28000;
     const READ_LIMIT_MS = 14000;
+    /** For adding a file, once the page has it. The app gives up on all of it after 2 minutes and then stops this too. */
+    const ADD_LIMIT_MS = 118000;
+    /** For turning text rules on or off. Shorter than the app's own wait. */
+    const RULES_LIMIT_MS = 14000;
     const POST_DELAY_MS = 100;
     const COPY_SUFFIX = ' (my changes)';
     /** The copy's name when the settings belong to no preset. */
@@ -91,15 +98,22 @@
             return typeof name === 'string' && savedPreset(ctx, name) !== undefined ? name : null;
         }
 
-        /** POSTs [body]; ends at [deadline], also while the answer is read. The answer's JSON, or null for a status that isn't 2xx. */
-        async function send(ctx, path, body, deadline) {
+        /**
+         * POSTs [body]; ends at [deadline] or when [signal] says so, also while the answer is read. The answer's
+         * JSON, or null for a status that isn't 2xx.
+         */
+        async function send(ctx, path, body, deadline, signal) {
             const abort = new AbortController();
-            const timer = setTimeout(function () { abort.abort(); }, Math.max(0, deadline - Date.now()));
+            const stop = function () { abort.abort(); };
+            const timer = setTimeout(stop, Math.max(0, deadline - Date.now()));
+            if (signal && signal.aborted) stop();
+            if (signal) signal.addEventListener('abort', stop);
             try {
                 const response = await kit.postJson(ctx, path, body, abort.signal);
                 return response.ok ? await response.json() : null;
             } finally {
                 clearTimeout(timer);
+                if (signal) signal.removeEventListener('abort', stop);
             }
         }
 
@@ -125,11 +139,11 @@
             return answer.fileName.trim();
         }
 
-        /** [wanted], or with " (2)", " (3)" … when the server has a preset of that name. */
-        async function freeName(ctx, wanted, deadline) {
+        /** [wanted], or with " (2)", " (3)" … when the server has a preset of that name. [names]: the ones it has, if read already. */
+        async function freeName(ctx, wanted, deadline, names) {
             const base = await cleanName(ctx, wanted, deadline);
             if (!base) throw new Error('No name left');
-            const taken = (await readServer(ctx, deadline)).names;
+            const taken = names || (await readServer(ctx, deadline)).names;
             let name = base;
             for (let n = 2; taken.some(function (other) { return sameFile(other, name); }); n++) name = base + ' (' + n + ')';
             return name;
@@ -163,8 +177,8 @@
         }
 
         /** Saves [preset] as [name], which the caller knows is free, and puts it in the page's list. The one in use stays. */
-        async function saveUnselected(ctx, name, preset, deadline) {
-            const answer = await send(ctx, P.savePath, { apiId: P.api, name: name, preset: preset }, deadline);
+        async function saveUnselected(ctx, name, preset, deadline, signal) {
+            const answer = await send(ctx, P.savePath, { apiId: P.api, name: name, preset: preset }, deadline, signal);
             if (!answer || typeof answer.name !== 'string' || !answer.name) throw new Error('Preset not saved');
             addToPage(ctx, answer.name, preset);
             return answer.name;
@@ -263,11 +277,49 @@
 
         // ---- Picking one
 
+        /** A preset's text rules as they are in the file, also those that are off in it. */
+        function rulesOf(preset) {
+            const extensions = isObject(preset) ? preset[P.extensions] : null;
+            const scripts = isObject(extensions) ? extensions[P.scripts] : null;
+            return Array.isArray(scripts) ? scripts : [];
+        }
+
+        /** How many of [preset]'s text rules aren't switched off in the file. */
+        function countRules(preset) {
+            return rulesOf(preset).filter(function (rule) { return isObject(rule) && !rule[P.scriptIsOff]; }).length;
+        }
+
+        /** Whether [name]'s text rules may run. */
+        function areRulesOn(ctx, name) {
+            const allowed = (ctx[S.context.extensionSettings] || {})[P.allowedList];
+            const names = isObject(allowed) ? allowed[P.api] : null;
+            return Array.isArray(names) && names.indexOf(name) >= 0;
+        }
+
+        /** Whether preset [name] changes text in the chat now, or would when it is used. */
+        function hasRulesOn(ctx, name) {
+            return name !== null && areRulesOn(ctx, name) && countRules(savedPreset(ctx, name)) > 0;
+        }
+
+        /**
+         * Draws the open chat again, for text rules that began or stopped to count. Not while a message is being
+         * written or edited: the next time the chat opens it is drawn anew anyway.
+         */
+        async function redrawChat() {
+            try {
+                const first = document.querySelector(S.dom.chat + ' ' + S.chatScreen.message);
+                const index = first ? Number(first.getAttribute(S.chatScreen.messageIdAttr)) : NaN;
+                const isInUse = kit.replyRunning(kit.context()) || kit.isEditingMessage() || kit.chatLoading() || kit.chatIncomplete();
+                if (!Number.isInteger(index) || isInUse) return;
+                await (await kit.scriptModule())[P.redraw]({ startIndex: index, fade: false });
+            } catch (e) {
+                kit.postError('Chat not redrawn: ' + (e && e.name));
+            }
+        }
+
         /** SillyTavern would ask about a preset's text rules in a pop-up nobody sees. They stay as they were: on or off. */
         function noteRulesAsked(ctx, name, preset) {
-            const extensions = preset && preset[P.extensions];
-            const scripts = extensions && extensions[P.scripts];
-            if (Array.isArray(scripts) && scripts.length > 0) ctx[S.characterImport.accountStorage].setItem(P.askedKey + name, 'true');
+            if (rulesOf(preset).length > 0) ctx[S.characterImport.accountStorage].setItem(P.askedKey + name, 'true');
         }
 
         /**
@@ -408,10 +460,119 @@
             }
             const deadline = Date.now() + PICK_LIMIT_MS;
             const wasConnected = kit.modelConnected(kit.context());
+            const changesText = hasRulesOn(ctx, current) || hasRulesOn(ctx, name);
             noteRulesAsked(ctx, name, wanted);
             await selectWithoutConnection(ctx, name, keys, deadline);
             await settleModel(wasConnected, deadline);
+            if (changesText) await until(deadline, redrawChat()).catch(function () {});
             return null;
+        }
+
+        // ---- Adding one from a file
+
+        function parsePreset(text) {
+            try {
+                const preset = JSON.parse(text);
+                return isObject(preset) ? preset : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        /**
+         * Adds handed file [requestId] as a preset called [typed], or that with a number when it is taken by now.
+         * Nothing is saved unless what counts as connection is known and taken out first. From `presetAdding` on it
+         * may be on the server, so then only a clear no is `failed`.
+         */
+        async function add(requestId, size, typed, useRules) {
+            const deadline = Date.now() + ADD_LIMIT_MS;
+            const ctx = kit.context();
+            const reason = await blocker(ctx);
+            if (reason) return { error: reason };
+            const file = await kit.handedFile().takeText(requestId, size);
+            if (!file) return { error: 'incomplete' };
+            const preset = parsePreset(file.text);
+            if (!preset) return { error: 'notPreset' };
+            const prepare = async function () {
+                removeConnection(preset, await presetKeys());
+                const rules = await rulesModule();
+                const names = (await readServer(ctx, deadline)).names;
+                return { rules: rules, names: names, name: await freeName(ctx, typed, deadline, names) };
+            };
+            const { rules, names, name } = await until(deadline, unlessStopped(file.signal, prepare()));
+            // A deleted preset of that name may have left its rules on, also if the answer gets lost.
+            setRules(rules, name, false);
+            kit.post('presetAdding', { requestId: requestId, name: name, names: names });
+            let answer = null;
+            try {
+                answer = await send(ctx, P.savePath, { apiId: P.api, name: name, preset: preset }, deadline, file.signal);
+            } catch (e) {
+                return { error: 'unsure' };
+            }
+            if (!answer || typeof answer.name !== 'string' || !answer.name) return { error: 'failed' };
+            welcome(ctx, rules, answer.name, preset, useRules);
+            return { name: answer.name };
+        }
+
+        /** Rejects as soon as [signal] stops it, so nothing else has to wait for what [promise] still does. */
+        function unlessStopped(signal, promise) {
+            const stopped = new Promise(function (resolve, reject) {
+                const stop = function () { reject(new Error('Stopped')); };
+                if (signal.aborted) stop();
+                signal.addEventListener('abort', stop);
+            });
+            return Promise.race([promise, stopped]);
+        }
+
+        /** Puts [preset], new on the server as [name], in the page. SillyTavern's own question about its rules is answered. */
+        function welcome(ctx, rules, name, preset, useRules) {
+            addToPage(ctx, name, preset);
+            noteRulesAsked(ctx, name, preset);
+            setRules(rules, name, useRules);
+        }
+
+        /**
+         * How an add without an answer ended: [before] are the names there were, [name] the new one's. Only that
+         * one new name counts as added; others that are new are put in the list all the same.
+         */
+        async function findAdded(name, before, useRules) {
+            const deadline = Date.now() + READ_LIMIT_MS;
+            const ctx = kit.context();
+            const server = await readServer(ctx, deadline);
+            const added = server.names.filter(function (other) { return before.indexOf(other) < 0; });
+            if (added.length === 0) return { error: 'nothing' };
+            const rules = await until(deadline, rulesModule());
+            added.forEach(function (other) {
+                const preset = parsePreset(server.texts[server.names.indexOf(other)]);
+                if (preset && savedPreset(ctx, other) === undefined) addToPage(ctx, other, preset);
+                if (preset && other === name) welcome(ctx, rules, other, preset, useRules);
+            });
+            return added.length === 1 && added[0] === name ? { name: name } : { error: 'unsure' };
+        }
+
+        // ---- Text rules of one that is there
+
+        /** Null once preset [name]'s rules are on or off as asked, also in SillyTavern's saved settings; else why not, as they were before. */
+        async function changeRules(name, isOn) {
+            const deadline = Date.now() + RULES_LIMIT_MS;
+            const ctx = kit.context();
+            const reason = await blocker(ctx);
+            if (reason) return reason;
+            const preset = savedPreset(ctx, name);
+            if (preset === undefined) return 'failed';
+            const rules = await until(deadline, rulesModule());
+            const wasOn = rules[P.rulesAllowed](P.api, name);
+            if (wasOn === isOn) return null;
+            noteRulesAsked(ctx, name, preset);
+            setRules(rules, name, isOn);
+            let isSaved = false;
+            try {
+                isSaved = await window.__ttSaveSettings(kit, deadline);
+            } finally {
+                if (!isSaved) setRules(rules, name, wasOn);
+            }
+            if (isSaved && inUse(kit.context()) === name) redrawChat();
+            return isSaved ? null : 'failed';
         }
 
         // ---- Renaming one
@@ -515,7 +676,14 @@
 
         // ---- For the app
 
-        /** Posts `presets`: the names, the one in use (null when it no longer exists) and the API that is on. */
+        /** The presets with text rules that count: `{ name, count, on }` each. */
+        function rulesInPage(ctx) {
+            return namesInPage().map(function (name) {
+                return { name: name, count: countRules(savedPreset(ctx, name)), on: areRulesOn(ctx, name) };
+            }).filter(function (entry) { return entry.count > 0; });
+        }
+
+        /** Posts `presets`: the names, their text rules, the one in use (null when it no longer exists) and the API that is on. */
         function sendPresets() {
             try {
                 const ctx = kit.context();
@@ -528,6 +696,7 @@
                     apiName: option ? option.textContent.trim() : api,
                     names: namesInPage(),
                     selected: inUse(ctx),
+                    rules: rulesInPage(ctx),
                 });
             } catch (e) {
                 kit.postError('Presets not read: ' + (e && e.name));
@@ -540,22 +709,26 @@
             timer = setTimeout(sendPresets, POST_DELAY_MS);
         }
 
-        /** Runs [action] unless another one runs, and answers `presetResult` tagged [requestId]: ok, or its error. The list goes out before. */
+        /**
+         * Runs [action] unless another one runs, and answers `presetResult` tagged [requestId]. The action gives null
+         * when it is done, its error, or `{ name }` or `{ error }`. The list goes out before.
+         */
         async function answer(requestId, action) {
-            let error = 'busy';
+            let result = 'busy';
             if (!isRunning) {
                 isRunning = true;
                 try {
-                    error = await action();
+                    result = await action();
                 } catch (e) {
                     kit.postError('Preset action failed: ' + (e && e.name));
-                    error = 'failed';
+                    result = 'failed';
                 } finally {
                     isRunning = false;
                 }
             }
+            const fields = typeof result === 'string' ? { error: result } : result || {};
             sendPresets();
-            kit.post('presetResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+            kit.post('presetResult', Object.assign({ requestId: requestId, ok: !fields.error }, fields));
         }
 
         /**
@@ -600,6 +773,40 @@
             if (index >= 0 && server.names.indexOf(oldName) < 0 && inUse(ctx) !== oldName) removeFromPage(ctx, oldName);
         }
 
+        /**
+         * Adds the file that was handed over under [requestId], [size] bytes long, as a preset called [name], without
+         * using it. [useRules]: whether its text rules may run. Posts `presetAdding` with the name it gets and the
+         * names there are, right before it is sent. Then `presetResult` with its `name`, or `unsure` when it isn't known
+         * whether it was saved. Nothing was saved: `incomplete`, `notPreset`, `busy` or `failed`.
+         */
+        async function addPreset(requestId, size, name, useRules) {
+            await answer(requestId, function () { return add(requestId, size, name, useRules === true); });
+            kit.handedFile().free(requestId);
+        }
+
+        /** How an add that wasn't sure ended, see [findAdded]. Answers `presetResult`: its `name`, `nothing`, `unsure` or `failed` (not read). */
+        function requestAddOutcome(requestId, name, before, useRules) {
+            answer(requestId, function () { return findAdded(name, before, useRules === true); });
+        }
+
+        /** Answers `presetRules` tagged [requestId]: preset [name]'s text rules as in its file, and whether they may run. */
+        function requestPresetRules(requestId, name) {
+            const result = { requestId: requestId, ok: false };
+            try {
+                const ctx = kit.context();
+                const preset = savedPreset(ctx, name);
+                if (preset !== undefined) Object.assign(result, { ok: true, rules: rulesOf(preset), on: areRulesOn(ctx, name) });
+            } catch (e) {
+                kit.postError('Text rules not read: ' + (e && e.name));
+            }
+            kit.post('presetRules', result);
+        }
+
+        /** Turns preset [name]'s text rules on or off; its file stays as it is. Errors: `busy` or `failed`, nothing changed. */
+        function setPresetRules(requestId, name, isOn) {
+            answer(requestId, function () { return changeRules(name, isOn === true); });
+        }
+
         let isListening = false;
         function onReady(ctx) {
             sendPresets();
@@ -614,7 +821,10 @@
 
         return {
             onReady: onReady,
-            actions: { requestPresets: sendPresets, selectPreset: selectPreset, renamePreset: renamePreset, requestRenameOutcome: requestRenameOutcome },
+            actions: {
+                requestPresets: sendPresets, selectPreset: selectPreset, renamePreset: renamePreset, requestRenameOutcome: requestRenameOutcome,
+                addPreset: addPreset, requestAddOutcome: requestAddOutcome, requestPresetRules: requestPresetRules, setPresetRules: setPresetRules,
+            },
         };
     });
 })();

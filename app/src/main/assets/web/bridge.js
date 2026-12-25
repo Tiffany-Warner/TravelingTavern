@@ -4361,6 +4361,8 @@
         /** Another part is making something (Memory Books a memory or a summary). */
         partBusy: function () { return busyPart().then(Boolean); },
         appInForeground: function () { return appState.foreground; },
+        /** What character-import.js shares: a file the app handed over in pieces. */
+        handedFile: function () { return parts.map(function (part) { return part.handedFile; }).find(Boolean); },
         /** What memory-books.js shares: which book is Manual mode's, and an entry's kind. */
         memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
         utilsModule: utilsModule, isEditingMessage: isEditingMessage, watchUpload: watchUpload,

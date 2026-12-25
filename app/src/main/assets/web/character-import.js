@@ -7,6 +7,8 @@
 // request. After a lost answer the app compares `requestCharacterIds` from before and after, and calls
 // `finishImport` for what turned out to be new.
 //
+// Presets (presets.js) takes a file that was handed over the same way through `handedFile`.
+//
 // Nothing about the file is ever logged or posted: not its name, its content or SillyTavern's error text.
 (function () {
     'use strict';
@@ -164,7 +166,23 @@
                 .then(function () { kit.post('importResult', { requestId: requestId, ok: true }); });
         }
 
+        /**
+         * File [requestId] for another part, once all its [size] bytes are here: `{ text, signal }`, the signal
+         * for its request, which [cancelImport] stops. Null, and the file is gone, when pieces are missing.
+         */
+        async function takeText(requestId, size) {
+            if (!isCurrent(requestId) || current.size !== size) {
+                cancelImport(requestId);
+                return null;
+            }
+            const file = current;
+            const pieces = new Blob(file.pieces);
+            file.pieces = [];
+            return { text: (await pieces.text()).replace(/^\uFEFF/, ''), signal: file.controller.signal };
+        }
+
         return {
+            handedFile: { takeText: takeText, free: cancelImport },
             actions: {
                 startImport: startImport, importPiece: importPiece, sendImport: sendImport, cancelImport: cancelImport,
                 requestCharacterIds: requestCharacterIds, finishImport: finishImport,
