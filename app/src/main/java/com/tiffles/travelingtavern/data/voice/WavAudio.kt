@@ -13,30 +13,47 @@ class WavAudio(val samples: ShortArray, val sampleRate: Int, val channels: Int) 
 
     val length: Duration get() = (samples.size.toDouble() / channels / sampleRate).seconds
 
-    /** How loud each of [bars] equal parts is, from 0 to 100, where 100 is the loudest part. */
+    /** How loud each of [bars] equal parts is, from 0 to 100, where 100 is the loudest part. Silence stays flat. */
     fun wave(bars: Int): List<Int> {
         val loudness = List(bars) { bar ->
             val from = (samples.size.toLong() * bar / bars).toInt()
             val to = (samples.size.toLong() * (bar + 1) / bars).toInt()
             loudness(from, to)
         }
-        val loudest = loudness.max()
-        return loudness.map { if (loudest > 0) (it / loudest * FULL).roundToInt() else 0 }
+        val loudest = maxOf(loudness.max(), HARDLY_HEARD)
+        return loudness.map { (it / loudest * FULL).roundToInt() }
     }
 
-    private fun loudness(from: Int, to: Int): Double {
-        if (to <= from) return 0.0
-        var sum = 0.0
-        for (i in from until to) sum += samples[i].toDouble() * samples[i]
-        return sqrt(sum / (to - from))
+    /** Writes it as a WAV file. */
+    fun writeTo(file: File) {
+        val bytes = samples.size * Short.SIZE_BYTES
+        val frame = channels * Short.SIZE_BYTES
+        val out = ByteBuffer.allocate(HEADER_BYTES + bytes).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray()).putInt(HEADER_BYTES - CHUNK_HEADER + bytes).put("WAVEfmt ".toByteArray()).putInt(FORMAT_LENGTH)
+            .putShort(1).putShort(channels.toShort()).putInt(sampleRate).putInt(sampleRate * frame)
+            .putShort(frame.toShort()).putShort(SAMPLE_BITS.toShort()).put("data".toByteArray()).putInt(bytes)
+        out.asShortBuffer().put(samples)
+        file.writeBytes(out.array())
     }
+
+    private fun loudness(from: Int, to: Int): Double = samples.loudness(from, to)
 
     companion object {
         private const val FULL = 100
+
+        /** The hum of a microphone nobody speaks into is no louder than this. */
+        private const val HARDLY_HEARD = 100.0
         private const val RIFF_HEADER = 12
         private const val CHUNK_HEADER = 8
         private const val FORMAT_LENGTH = 16
         private const val SAMPLE_BITS = 16
+        private const val HEADER_BYTES = RIFF_HEADER + CHUNK_HEADER + FORMAT_LENGTH + CHUNK_HEADER
+
+        /** Reads a [file] of nothing but 16-bit samples of one channel, as the microphone gives them. */
+        fun readSamples(file: File, sampleRate: Int): WavAudio {
+            val bytes = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            return WavAudio(ShortArray(bytes.remaining()).also { bytes.get(it) }, sampleRate, channels = 1)
+        }
 
         /** Reads a WAV [file]; null when it isn't one, holds no sound, or its samples aren't 16-bit. */
         fun read(file: File): WavAudio? {
@@ -75,4 +92,12 @@ class WavAudio(val samples: ShortArray, val sampleRate: Int, val channels: Int) 
 
         private fun ByteBuffer.name(at: Int): String = String(CharArray(4) { Char(get(at + it).toInt() and 0xFF) })
     }
+}
+
+/** The average strength of the samples in [from] until [to], from 0 to 32,768. */
+internal fun ShortArray.loudness(from: Int, to: Int): Double {
+    if (to <= from) return 0.0
+    var sum = 0.0
+    for (i in from until to) sum += this[i].toDouble() * this[i]
+    return sqrt(sum / (to - from))
 }

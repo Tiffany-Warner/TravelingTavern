@@ -51,6 +51,7 @@ import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.media.CardFileReader
 import com.tiffles.travelingtavern.data.media.ContentCardFileReader
 import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.OwnVoiceNoteRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
@@ -71,6 +72,7 @@ import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.OwnVoiceNoteRepository
 import com.tiffles.travelingtavern.domain.repository.RealTimeRepository
 import com.tiffles.travelingtavern.domain.repository.SceneRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
@@ -85,10 +87,14 @@ import com.tiffles.travelingtavern.data.repository.VoiceRepositoryImpl
 import com.tiffles.travelingtavern.data.voice.AacEncoder
 import com.tiffles.travelingtavern.data.voice.AndroidPhoneSpeech
 import com.tiffles.travelingtavern.data.voice.AndroidSamplePlayer
+import com.tiffles.travelingtavern.data.voice.AndroidSpeechToText
+import com.tiffles.travelingtavern.data.voice.AndroidVoiceRecorder
 import com.tiffles.travelingtavern.data.voice.AudioEncoder
 import com.tiffles.travelingtavern.data.voice.PhoneSpeech
 import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.voice.SpeechToText
+import com.tiffles.travelingtavern.data.voice.VoiceRecorder
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -179,6 +185,15 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindVoiceRepository(impl: VoiceRepositoryImpl): VoiceRepository
+
+    @Binds
+    abstract fun bindOwnVoiceNoteRepository(impl: OwnVoiceNoteRepositoryImpl): OwnVoiceNoteRepository
+
+    @Binds
+    abstract fun bindVoiceRecorder(impl: AndroidVoiceRecorder): VoiceRecorder
+
+    @Binds
+    abstract fun bindSpeechToText(impl: AndroidSpeechToText): SpeechToText
 
     @Binds
     abstract fun bindPhoneSpeech(impl: AndroidPhoneSpeech): PhoneSpeech

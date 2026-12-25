@@ -30,15 +30,17 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneChip
+import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
+import com.tiffles.travelingtavern.ui.chat.voice.components.RecordingBar
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The Chat screen's message bar: one rounded container holding the field, with Write for me and
- * Send pinned to its bottom-right corner, and below it the [persona] chip (once known) and the Scene
- * chip, which works only while [sceneEnabled] and no reply is written. The field
- * grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its last line. While a reply is
- * generating, Stop replaces Send and Write for me is disabled. There is no mic: voice typing is
- * the keyboard's.
+ * Send pinned to its bottom-right corner, and below it the [persona] chip (once known), the Scene
+ * chip and the Voice note chip; the last two work only while [chipsEnabled], no reply is written and no [voiceNote] is
+ * in the bar. The field grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its last line. While a reply is
+ * generating, Stop replaces Send and Write for me is disabled. While the user records a [voiceNote], its bar stands in
+ * for the container. Voice typing is the keyboard's.
  */
 @Composable
 fun ChatInputBar(
@@ -53,20 +55,34 @@ fun ChatInputBar(
     persona: Persona? = null,
     onPersonaClick: () -> Unit = {},
     mindReadOn: Boolean = false,
-    sceneEnabled: Boolean = true,
-    onSceneClick: () -> Unit = {}
+    chipsEnabled: Boolean = true,
+    onSceneClick: () -> Unit = {},
+    voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
+    voiceNoteActions: VoiceNoteActions = VoiceNoteActions()
 ) {
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MessageContainer(text, generating, canSend, onTextChange, onSend, onWriteForMe, onStop)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // The persona's name is cut short first, so Scene always shows whole.
-                persona?.let { PersonaChip(persona = it, onClick = onPersonaClick, modifier = Modifier.weight(1f, fill = false)) }
-                SceneChip(mindReadOn = mindReadOn, enabled = sceneEnabled && !generating, onClick = onSceneClick)
+            if (voiceNote == VoiceNoteUiState.Idle) {
+                MessageContainer(text, generating, canSend, onTextChange, onSend, onWriteForMe, onStop)
+            } else {
+                RecordingBar(voiceNote, voiceNoteActions.onDiscard, voiceNoteActions.onSend, voiceNoteActions.onTogglePlay)
+            }
+            val areEnabled = chipsEnabled && !generating && voiceNote == VoiceNoteUiState.Idle
+            InputBarChipRow(first = persona?.let { { PersonaChip(persona = it, onClick = onPersonaClick) } }) {
+                SceneChip(mindReadOn = mindReadOn, enabled = areEnabled, onClick = onSceneClick)
+                InputBarChip(R.drawable.ic_mic, stringResource(R.string.own_voice_chip), enabled = areEnabled, onClick = voiceNoteActions.onStart)
             }
         }
     }
 }
+
+/** The taps on the Voice note chip and in its bar. */
+data class VoiceNoteActions(
+    val onStart: () -> Unit = {},
+    val onDiscard: () -> Unit = {},
+    val onSend: () -> Unit = {},
+    val onTogglePlay: () -> Unit = {}
+)
 
 /** The rounded container: the field plus Write for me and Send / Stop. */
 @Composable

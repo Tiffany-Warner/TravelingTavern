@@ -79,7 +79,7 @@ class VoiceNoteMakerTest {
     }
 
     private class FakeEncoder : AudioEncoder {
-        var sound = ByteArray(VoiceNoteMaker.PIECE_BYTES + 10) { it.toByte() }
+        var sound = ByteArray(PIECE_BYTES + 10) { it.toByte() }
 
         override suspend fun encode(audio: WavAudio, target: File) = target.writeBytes(sound)
     }

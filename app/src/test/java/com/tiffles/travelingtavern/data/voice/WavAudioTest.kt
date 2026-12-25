@@ -55,6 +55,18 @@ class WavAudioTest {
     }
 
     @Test
+    fun `samples from the microphone become a file that reads back the same`() {
+        val samples = shortArrayOf(1, -2, 300, -400)
+        val raw = File(folder.root, "a.pcm").apply { writeBytes(wavOf(samples).drop(44).toByteArray()) }
+        val audio = WavAudio.readSamples(raw, 16_000)
+        val wav = File(folder.root, "b.wav").also { audio.writeTo(it) }
+        assertEquals(wavOf(samples, rate = 16_000).toList(), wav.readBytes().toList())
+    }
+
+    @Test
+    fun `silence stays flat`() = assertEquals(listOf(3, 3), WavAudio(ShortArray(10) { 3 }, 1000, 1).wave(2))
+
+    @Test
     fun `the wave is measured against its loudest part`() {
         val audio = WavAudio(ShortArray(100) { if (it < 50) 1000 else if (it < 75) 500 else 0 }, 1000, 1)
         assertEquals(listOf(100, 100, 50, 0), audio.wave(4))

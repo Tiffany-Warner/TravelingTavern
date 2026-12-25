@@ -10,7 +10,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Where sound is in the app's cache: voice notes only while they are made, the voices' samples until Android clears them. */
+/** Where sound is in the app's cache: voice notes only while they are made or sent, the voices' samples until Android clears them. */
 @Singleton
 class VoiceFiles @Inject constructor(@ApplicationContext context: Context) {
     private val notes = File(context.cacheDir, "voice-notes")
@@ -22,6 +22,12 @@ class VoiceFiles @Inject constructor(@ApplicationContext context: Context) {
         return File(notes, UUID.randomUUID().toString() + extension)
     }
 
+    /** What the user recorded as [id], in the shape [VoiceRecorder] makes it; whoever is done with it deletes it. */
+    fun recordingFile(id: String): File {
+        notes.mkdirs()
+        return File(notes, "$id.pcm")
+    }
+
     /** The sample known by [key]; it may not have been made yet. Its name doesn't say what kind of sound it is. */
     fun sampleFile(key: String): File {
         samples.mkdirs()
@@ -29,7 +35,7 @@ class VoiceFiles @Inject constructor(@ApplicationContext context: Context) {
         return File(samples, "$name.sound")
     }
 
-    /** Sound of voice notes that were being made when the app was closed. */
+    /** Sound of voice notes that were being made or sent when the app was closed. */
     suspend fun deleteLeftovers() {
         withContext(Dispatchers.IO) { notes.listFiles()?.forEach { it.delete() } }
     }

@@ -343,6 +343,22 @@
     <string name="scene_voice">Voice note</string>
     <string name="scene_voice_detail">Get a voice note from %1$s</string>
     <string name="scene_voice_set_up">Set up character voices first</string>
+    <string name="own_voice_chip">Voice note</string>
+    <string name="own_voice_recording">Recording</string>
+    <string name="own_voice_throw_away">Throw away</string>
+    <string name="own_voice_cancel">Don\'t send</string>
+    <string name="own_voice_sending">Sending…</string>
+    <string name="own_voice_send">Send voice note</string>
+    <string name="own_voice_play">Play your recording</string>
+    <string name="own_voice_stop_playing">Stop playing</string>
+    <string name="own_voice_try_again">Try again</string>
+    <string name="own_voice_no_words">Couldn\'t make out any words. Nothing was sent.</string>
+    <string name="own_voice_not_heard">Couldn\'t turn this into text. Nothing was sent.</string>
+    <string name="own_voice_cannot_hear">This phone can\'t turn recordings into text.</string>
+    <string name="own_voice_not_sent">Couldn\'t send this. Try again.</string>
+    <string name="own_voice_needs_microphone">Voice notes need the microphone.</string>
+    <string name="own_voice_open_settings">Settings</string>
+    <string name="own_voice_no_recording">Couldn\'t start recording. Another app may be using the microphone.</string>
     <string name="app_prompts_edit">Edit prompts</string>
     <string name="scene_load_failed">Couldn\'t load this chat\'s setting. Close this and try again.</string>
     <string name="scene_not_saved">That change wasn\'t saved. Try again.</string>
@@ -613,6 +629,7 @@
     <string name="personas_delete_warning">This also deletes the persona on your SillyTavern.</string>
     <string name="personas_delete_message">Chats keep their messages, but this persona is gone.</string>
     <string name="personas_action_failed">That didn\'t work. Try again.</string>
+    <!-- Read by TalkBack; the chip shows the name only. -->
     <string name="personas_chip">Chatting as %1$s</string>
 
     <string name="persona_new_title">New persona</string>

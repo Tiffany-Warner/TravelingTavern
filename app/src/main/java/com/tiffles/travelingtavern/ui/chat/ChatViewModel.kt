@@ -137,7 +137,7 @@ private sealed interface ReplyStart {
     /** A send of [text]; the text goes back in the field once if the reply can't start. */
     data class Send(val text: String) : ReplyStart
 
-    /** The snackbar's Regenerate, or a send whose text was already put back. */
+    /** The snackbar's Regenerate, a voice note, or a send whose text was already put back. */
     data object Regenerate : ReplyStart
 }
 
@@ -452,6 +452,12 @@ class ChatViewModel @Inject constructor(
                 else -> Unit
             }
         }
+    }
+
+    /** The user's voice note is in the chat. If its reply can't start, the snackbar's Regenerate asks for one. */
+    fun onVoiceNoteSent() {
+        restoredText = null
+        replyStart = ReplyStart.Regenerate
     }
 
     /**

@@ -267,7 +267,7 @@ class ChatContentTest {
         val mira = Persona("1-Mira.png", "Mira", "", "", null, isActive = true, isDefault = false)
         show(ChatUiState.Ready(bob, persona = mira))
 
-        composeRule.onNodeWithText(context.getString(R.string.personas_chip, "Mira")).assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.personas_chip, "Mira")).assertIsDisplayed().performClick()
 
         assertEquals(listOf("persona"), calls)
     }
@@ -276,7 +276,7 @@ class ChatContentTest {
     fun noPersonaChipUntilThePersonaIsKnown() {
         show(ChatUiState.Ready(bob))
 
-        composeRule.onNodeWithText(context.getString(R.string.personas_chip, "Mira")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.personas_chip, "Mira")).assertDoesNotExist()
     }
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext

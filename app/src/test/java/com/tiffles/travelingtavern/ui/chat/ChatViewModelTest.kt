@@ -999,6 +999,20 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a voice note whose reply couldn't start offers Regenerate, and keeps the typed text`() = runTest {
+        openReadyChat()
+        val notices = mutableListOf<ReplyNotStartedNotice>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.replyNotStarted.collect { notices += it } }
+        viewModel.onInputChange("half a thought")
+
+        viewModel.onVoiceNoteSent()
+        lease.replyNotStarted.emit(Unit)
+
+        assertEquals(listOf<ReplyNotStartedNotice>(ReplyNotStartedNotice.MessageSaved(null)), notices)
+        assertEquals("half a thought", viewModel.input)
+    }
+
+    @Test
     fun `the snackbar's Regenerate with no model connected says so and keeps the put-back text`() = runTest {
         openReadyChat()
         val events = collectEvents()

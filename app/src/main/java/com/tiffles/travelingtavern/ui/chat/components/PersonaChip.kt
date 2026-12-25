@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -24,9 +26,10 @@ import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** "Chatting as {name}" with the persona's picture; tapping it opens the Personas screen. */
+/** The persona's picture and name, "Chatting as {name}" to TalkBack; tapping it opens the Personas screen. */
 @Composable
 fun PersonaChip(persona: Persona, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.personas_chip, persona.name)
     Surface(
         onClick = onClick,
         shape = CircleShape,
@@ -48,11 +51,11 @@ fun PersonaChip(persona: Persona, onClick: () -> Unit, modifier: Modifier = Modi
                 initialStyle = MaterialTheme.typography.labelMedium
             )
             Text(
-                text = stringResource(R.string.personas_chip, persona.name),
+                text = persona.name,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { contentDescription = description }
             )
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }

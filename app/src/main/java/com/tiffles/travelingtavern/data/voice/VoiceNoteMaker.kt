@@ -16,8 +16,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
@@ -82,7 +80,7 @@ class VoiceNoteMaker @Inject constructor(
             speech.speak(request.text, voice.id, wav)
             val audio = WavAudio.read(wav) ?: return@withContext failed("unreadable sound")
             encoder.encode(audio, m4a)
-            if (give(request.requestId, m4a)) {
+            if (m4a.giveInPieces { index, base64 -> client.voiceAudioPiece(request.requestId, index, base64) }) {
                 VoiceNoteAbout(audio.length.toDouble(DurationUnit.SECONDS), audio.wave(WAVE_BARS), BY_PHONE + voice.id)
             } else {
                 failed("the page didn't take it")
@@ -95,16 +93,6 @@ class VoiceNoteMaker @Inject constructor(
         }
     }
 
-    private suspend fun give(requestId: String, file: File): Boolean {
-        val bytes = file.readBytes()
-        val starts = bytes.indices step PIECE_BYTES
-        starts.forEachIndexed { index, from ->
-            val piece = bytes.copyOfRange(from, minOf(from + PIECE_BYTES, bytes.size))
-            if (!client.voiceAudioPiece(requestId, index, Base64.getEncoder().encodeToString(piece))) return false
-        }
-        return bytes.isNotEmpty()
-    }
-
     private fun failed(reason: String): VoiceNoteAbout? {
         Log.w(TAG, "Voice note not made: $reason")
         return null
@@ -114,7 +102,6 @@ class VoiceNoteMaker @Inject constructor(
         /** Shorter than the page's own limit, so the page hears about it. */
         val MAKE_LIMIT = 60.seconds
         const val WAVE_BARS = 25
-        const val PIECE_BYTES = 256 * 1024
         private const val BY_PHONE = "phone:"
         private const val TAG = "VoiceNoteMaker"
     }

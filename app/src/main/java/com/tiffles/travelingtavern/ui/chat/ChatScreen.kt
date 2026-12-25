@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -81,12 +82,17 @@ import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
+import com.tiffles.travelingtavern.ui.chat.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
 import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheet
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
+import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteEffects
+import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
+import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteViewModel
+import com.tiffles.travelingtavern.ui.chat.voice.mayRecord
 import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
@@ -138,7 +144,8 @@ data class ChatActions(
     val onStopPicking: () -> Unit = {},
     val onClearPick: () -> Unit = {},
     val onMakePickedMemory: () -> Unit = {},
-    val onOpenChatDisplay: () -> Unit = {}
+    val onOpenChatDisplay: () -> Unit = {},
+    val voiceNote: VoiceNoteActions = VoiceNoteActions()
 )
 
 /**
@@ -172,7 +179,8 @@ fun ChatScreen(
     pickViewModel: ChatPickViewModel = hiltViewModel(),
     displayViewModel: ChatDisplayViewModel = hiltViewModel(),
     sceneViewModel: SceneViewModel = hiltViewModel(),
-    realTimeViewModel: RealTimeViewModel = hiltViewModel()
+    realTimeViewModel: RealTimeViewModel = hiltViewModel(),
+    voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -181,6 +189,7 @@ fun ChatScreen(
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
     val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
     val scene by sceneViewModel.uiState.collectAsStateWithLifecycle()
+    val voiceNote by voiceNoteViewModel.uiState.collectAsStateWithLifecycle()
     val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
@@ -189,6 +198,15 @@ fun ChatScreen(
         if (chatShown) realTimeViewModel.onChatShown()
     }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
+    val context = LocalContext.current
+    VoiceNoteEffects(
+        viewModel = voiceNoteViewModel,
+        isBarShown = chatShown && picking == null,
+        snackbarHostState = snackbarHostState,
+        chatFile = { viewModel.followedChatFile },
+        onSent = viewModel::onVoiceNoteSent,
+        onOpenApiConnections = onOpenApiConnections
+    )
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
     val activity = LocalActivity.current
@@ -257,8 +275,15 @@ fun ChatScreen(
             onStopPicking = pickViewModel::stop,
             onClearPick = pickViewModel::clear,
             onMakePickedMemory = pickViewModel::makeMemory,
-            onOpenChatDisplay = displayViewModel::open
+            onOpenChatDisplay = displayViewModel::open,
+            voiceNote = VoiceNoteActions(
+                onStart = { viewModel.followedChatFile?.let { voiceNoteViewModel.start(it, context.mayRecord()) } },
+                onDiscard = voiceNoteViewModel::discard,
+                onSend = voiceNoteViewModel::send,
+                onTogglePlay = voiceNoteViewModel::togglePlay
+            )
         ),
+        voiceNote = voiceNote,
         picking = picking,
         mindReadOn = scene.mindRead == true,
         clockCity = realTime.clockCity,
@@ -467,6 +492,7 @@ fun ChatContent(
     picking: ChatPickUiState? = null,
     mindReadOn: Boolean = false,
     clockCity: City? = null,
+    voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -528,7 +554,7 @@ fun ChatContent(
                     modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
                 )
             } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
-                MeasuredInputBar(ready = ready, input = input, mindReadOn = mindReadOn, actions = actions, onTopChange = { inputBarTop = it })
+                MeasuredInputBar(ready, input, mindReadOn, voiceNote, actions, onTopChange = { inputBarTop = it })
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).imePadding())
@@ -552,14 +578,15 @@ fun ChatContent(
 
 /**
  * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell
- * and its top edge's screen Y to [onTopChange]. Scene puts the keyboard away for good: closing the sheet
- * doesn't bring it back.
+ * and its top edge's screen Y to [onTopChange]. Scene and Voice note put the keyboard away for good: closing the
+ * sheet or the recording bar doesn't bring it back.
  */
 @Composable
 private fun MeasuredInputBar(
     ready: ChatUiState.Ready?,
     input: String,
     mindReadOn: Boolean,
+    voiceNote: VoiceNoteUiState,
     actions: ChatActions,
     onTopChange: (Float) -> Unit
 ) {
@@ -577,11 +604,18 @@ private fun MeasuredInputBar(
         onPersonaClick = actions.onPersonaClick,
         // Until this chat shows, the page may have another one open.
         mindReadOn = mindReadOn && ready != null,
-        sceneEnabled = ready != null,
+        chipsEnabled = ready != null,
         onSceneClick = {
             focus.clearFocus()
             actions.onSceneClick()
         },
+        voiceNote = voiceNote,
+        voiceNoteActions = actions.voiceNote.copy(
+            onStart = {
+                focus.clearFocus()
+                actions.voiceNote.onStart()
+            }
+        ),
         modifier = Modifier
             .imePadding()
             .onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
