@@ -28,6 +28,10 @@
     /** For turning text rules on or off. Shorter than the app's own wait. */
     const RULES_LIMIT_MS = 14000;
     const POST_DELAY_MS = 100;
+    /** SillyTavern cuts a file's name at 255 bytes, without asking and also when that makes it another preset's. Leaves room for `.json`. */
+    const NAME_LIMIT_BYTES = 240;
+    /** How long after a pick SillyTavern's own notice about text rules may still come. */
+    const NOTICE_WAIT_MS = 2000;
     const COPY_SUFFIX = ' (my changes)';
     /** The copy's name when the settings belong to no preset. */
     const COPY_NAME = 'My settings';
@@ -92,10 +96,14 @@
             return hasOwn(names, name) ? list[P.manager.listPresets][names[name]] : undefined;
         }
 
-        /** The preset in use, or null when the settings name one that isn't there. */
+        /**
+         * The preset in use, or null when the settings name one that isn't there. The dropdown has to agree: a preset
+         * that was added after the settings lost theirs, under the same name, was never applied.
+         */
         function inUse(ctx) {
             const name = settingsOf(ctx)[P.inUse];
-            return typeof name === 'string' && savedPreset(ctx, name) !== undefined ? name : null;
+            const isThere = typeof name === 'string' && savedPreset(ctx, name) !== undefined;
+            return isThere && managerOf(ctx)[P.manager.selectedName]() === name ? name : null;
         }
 
         /**
@@ -139,13 +147,21 @@
             return answer.fileName.trim();
         }
 
+        /** [name] with [ending], cut in front of it so that SillyTavern keeps all of it: it cuts file names by bytes. */
+        function fitted(name, ending) {
+            const letters = Array.from(name);
+            const bytes = function () { return new Blob([letters.join('').trimEnd() + ending]).size; };
+            while (letters.length > 0 && bytes() > NAME_LIMIT_BYTES) letters.pop();
+            return letters.join('').trimEnd() + ending;
+        }
+
         /** [wanted], or with " (2)", " (3)" … when the server has a preset of that name. [names]: the ones it has, if read already. */
         async function freeName(ctx, wanted, deadline, names) {
             const base = await cleanName(ctx, wanted, deadline);
             if (!base) throw new Error('No name left');
             const taken = names || (await readServer(ctx, deadline)).names;
-            let name = base;
-            for (let n = 2; taken.some(function (other) { return sameFile(other, name); }); n++) name = base + ' (' + n + ')';
+            let name = fitted(base, '');
+            for (let n = 2; taken.some(function (other) { return sameFile(other, name); }); n++) name = fitted(base, ' (' + n + ')');
             return name;
         }
 
@@ -317,6 +333,23 @@
             }
         }
 
+        /**
+         * Takes away SillyTavern's notice that the chat has to be reloaded for preset [name]'s text rules: the chat is
+         * drawn anew here. Watches until a moment after the returned function is called.
+         */
+        function hideReloadNotice(name) {
+            const T = S.toasts;
+            const old = new WeakSet(document.querySelectorAll(T.info));
+            const watcher = new MutationObserver(function () {
+                document.querySelectorAll(T.info).forEach(function (notice) {
+                    const title = notice.querySelector(T.title);
+                    if (!old.has(notice) && title && title.textContent.indexOf(name) >= 0) notice.remove();
+                });
+            });
+            watcher.observe(document.body, { childList: true, subtree: true });
+            return function () { setTimeout(function () { watcher.disconnect(); }, NOTICE_WAIT_MS); };
+        }
+
         /** SillyTavern would ask about a preset's text rules in a pop-up nobody sees. They stay as they were: on or off. */
         function noteRulesAsked(ctx, name, preset) {
             if (rulesOf(preset).length > 0) ctx[S.characterImport.accountStorage].setItem(P.askedKey + name, 'true');
@@ -462,9 +495,14 @@
             const wasConnected = kit.modelConnected(kit.context());
             const changesText = hasRulesOn(ctx, current) || hasRulesOn(ctx, name);
             noteRulesAsked(ctx, name, wanted);
-            await selectWithoutConnection(ctx, name, keys, deadline);
-            await settleModel(wasConnected, deadline);
-            if (changesText) await until(deadline, redrawChat()).catch(function () {});
+            const stopHiding = hideReloadNotice(name);
+            try {
+                await selectWithoutConnection(ctx, name, keys, deadline);
+                await settleModel(wasConnected, deadline);
+                if (changesText) await until(deadline, redrawChat()).catch(function () {});
+            } finally {
+                stopHiding();
+            }
             return null;
         }
 
@@ -510,7 +548,12 @@
                 return { error: 'unsure' };
             }
             if (!answer || typeof answer.name !== 'string' || !answer.name) return { error: 'failed' };
-            welcome(ctx, rules, answer.name, preset, useRules);
+            try {
+                welcome(ctx, rules, answer.name, preset, useRules);
+            } catch (e) {
+                kit.postError('Preset not put in the list: ' + (e && e.name));
+                return { error: 'unsure' };
+            }
             return { name: answer.name };
         }
 
@@ -784,9 +827,19 @@
             kit.handedFile().free(requestId);
         }
 
-        /** How an add that wasn't sure ended, see [findAdded]. Answers `presetResult`: its `name`, `nothing`, `unsure` or `failed` (not read). */
-        function requestAddOutcome(requestId, name, before, useRules) {
-            answer(requestId, function () { return findAdded(name, before, useRules === true); });
+        /**
+         * How an add that wasn't sure ended, see [findAdded]. Answers `presetResult`: its `name`, `nothing`, `unsure` or
+         * `failed` (not read). Beside other actions: it also looks after a cancelled add, when the user goes on.
+         */
+        async function requestAddOutcome(requestId, name, before, useRules) {
+            let result = { error: 'failed' };
+            try {
+                result = await findAdded(name, before, useRules === true);
+            } catch (e) {
+                kit.postError('Presets not read: ' + (e && e.name));
+            }
+            sendPresets();
+            kit.post('presetResult', Object.assign({ requestId: requestId, ok: !result.error }, result));
         }
 
         /** Answers `presetRules` tagged [requestId]: preset [name]'s text rules as in its file, and whether they may run. */

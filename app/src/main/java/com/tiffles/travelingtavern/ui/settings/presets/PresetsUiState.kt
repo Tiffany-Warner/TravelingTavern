@@ -17,7 +17,8 @@ sealed interface PresetsUiState {
     /**
      * [names] in SillyTavern's order. [selected]: the one in use, null when it no longer exists. [switchingTo]: a
      * switch is on its way. [generating]: SillyTavern writes something, so nothing can be changed. [rules]: by name,
-     * the presets with text rules. [rulesPage]: what a preset's rules do, in place of the list.
+     * the presets with text rules. [rulesPage]: what a preset's rules do, in place of the list. [isChangingRules]: also
+     * after that was closed.
      */
     data class Content(
         val names: List<String>,
@@ -28,10 +29,11 @@ sealed interface PresetsUiState {
         val renaming: RenameDialog? = null,
         val rules: Map<String, RulesState> = emptyMap(),
         val importing: ImportStep? = null,
-        val rulesPage: TextRulesUiState? = null
+        val rulesPage: TextRulesUiState? = null,
+        val isChangingRules: Boolean = false
     ) : PresetsUiState {
         val canChange: Boolean
-            get() = !generating && switchingTo == null && renaming?.isSaving != true &&
+            get() = !generating && !isChangingRules && switchingTo == null && renaming?.isSaving != true &&
                 importing != ImportStep.Opening && importing != ImportStep.Adding
 
         val nameError: PresetNameError?

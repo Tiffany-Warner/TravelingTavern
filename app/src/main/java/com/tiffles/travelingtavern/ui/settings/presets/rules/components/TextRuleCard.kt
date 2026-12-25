@@ -96,11 +96,12 @@ private fun DepthLine(text: Int, depth: Int) {
 @Composable
 private fun ExactText(label: Int, text: String) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val isLong = text.length > SHORT_LENGTH
+    val start = remember(text) { text.partFrom(0) }
+    val isLong = start.length < text.length
     Column(modifier = Modifier.padding(bottom = 8.dp)) {
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SelectionContainer {
-            if (isLong && showsAll) LongText(text) else RuleText(text.take(SHORT_LENGTH))
+            if (isLong && showsAll) LongText(text) else RuleText(start)
         }
         if (isLong && !showsAll) LinkButton(R.string.text_rule_show_all, onClick = { showsAll = true })
     }
@@ -109,9 +110,9 @@ private fun ExactText(label: Int, text: String) {
 /** In parts, in a box of its own that scrolls: a rule can be millions of characters long, too much for one text. */
 @Composable
 private fun LongText(text: String) {
-    val parts = remember(text) { text.chunked(SHORT_LENGTH) }
+    val parts = remember(text) { text.inParts() }
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-        items(parts) { RuleText(it) }
+        items(parts) { RuleText(it.removeSuffix("\n")) }
     }
 }
 
@@ -150,6 +151,22 @@ private fun TextRule.linkLine(resources: Resources): String? {
 
 private fun Resources.joinWithAnd(parts: List<String>): String =
     if (parts.size == 1) parts.single() else getString(R.string.text_rule_list_and, parts.dropLast(1).joinToString(", "), parts.last())
+
+private fun String.inParts(): List<String> =
+    generateSequence(partFrom(0) to 0) { (part, from) -> (from + part.length).takeIf { it < length }?.let { partFrom(it) to it } }
+        .map { (part, _) -> part }.toList()
+
+/** About [SHORT_LENGTH] characters from [start]: up to a line's end if one is near, and never half an emoji. */
+private fun String.partFrom(start: Int): String {
+    val part = substring(start, minOf(start + SHORT_LENGTH, length))
+    val line = part.lastIndexOf('\n') + 1
+    return when {
+        start + part.length == length -> part
+        line > SHORT_LENGTH / 2 -> part.take(line)
+        part.last().isHighSurrogate() -> part.dropLast(1)
+        else -> part
+    }
+}
 
 private const val SHORT_LENGTH = 2000
 private const val MAX_NAME_LENGTH = 200

@@ -8,15 +8,18 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -152,5 +155,15 @@ class TextRulesPageTest {
         node(R.string.text_rule_show_all).performScrollTo().performClick()
         node(R.string.text_rule_show_all).assertDoesNotExist()
         composeRule.onAllNodesWithText("a".repeat(2_000)).onFirst().assertExists()
+    }
+
+    @Test
+    fun aLongRule_isCutAtALineOrAWholeEmoji() {
+        showRule(TextRule("x", RuleChange.Replaces, emptyList(), RuleEffect.Shown, finds = "a".repeat(1_999) + "🌙b", replacesWith = "c".repeat(1_500) + "\n" + "d".repeat(900)))
+        node(R.string.text_rule_show).performClick()
+        composeRule.onNodeWithText("a".repeat(1_999)).assertExists()
+        composeRule.onNodeWithText("c".repeat(1_500) + "\n").assertExists()
+        composeRule.onAllNodesWithText(text(R.string.text_rule_show_all)).onFirst().performScrollTo().performClick()
+        composeRule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("🌙b"))
     }
 }

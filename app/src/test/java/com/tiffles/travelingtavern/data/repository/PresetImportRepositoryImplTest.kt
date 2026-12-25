@@ -219,8 +219,8 @@ class PresetImportRepositoryImplTest {
 
         val takenOver = adding()
         lease.onPreCheckFailed(ParkReason.Held)
-        val result = takenOver.await()
-        assertTrue(result is PresetAdd.Failed)
+        assertEquals(failed(PresetImportFailure.NothingAdded), takenOver.await())
+        assertTrue(testScheduler.currentTime < PresetImportRepositoryImpl.ADD_LIMIT.inWholeMilliseconds)
         coVerify(exactly = 2) { client.addPreset(any(), any(), any(), any()) }
     }
 

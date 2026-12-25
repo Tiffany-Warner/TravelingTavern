@@ -282,4 +282,18 @@ class PresetImportFlowTest {
         vm.setRulesOn(true)
         assertEquals(1, repository.rulesSet.size)
     }
+
+    @Test
+    fun `while the rules change nothing else does, also after Back`() = test {
+        repository.rulesAnswer = CompletableDeferred(SavedRules.Read(rules))
+        repository.rulesSetAnswer = CompletableDeferred()
+        vm.openRules("B")
+        vm.setRulesOn(true)
+        vm.closeRules()
+        assertFalse(content.canChange)
+        vm.use("B")
+        assertTrue(repository.switches.isEmpty())
+        repository.rulesSetAnswer.complete(true)
+        assertTrue(content.canChange)
+    }
 }

@@ -834,7 +834,7 @@
             pressOk: 'completeAffirmative',
         }),
         /** SillyTavern's toasts (toastr): an error toast, its title and its text element, anywhere in the page. */
-        toasts: Object.freeze({ error: '.toast-error', title: '.toast-title', message: '.toast-message' }),
+        toasts: Object.freeze({ error: '.toast-error', info: '.toast-info', title: '.toast-title', message: '.toast-message' }),
         /**
          * One raw request to the connected model, for Draft with AI. Verified in 1.19.1's script.js,
          * live for Chat Completion (custom source).

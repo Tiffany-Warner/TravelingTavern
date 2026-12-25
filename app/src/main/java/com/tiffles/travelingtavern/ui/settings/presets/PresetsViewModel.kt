@@ -32,7 +32,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * What the screen itself knows. [notRead]: SillyTavern didn't say in time which presets there are. [justAdded]: the
- * import whose switch isn't over. [savedRules]: the preset whose text rules are open.
+ * import whose switch isn't over. [savedRules]: the preset whose text rules are open. [isChangingRules]: they are being
+ * turned on or off, also when they were closed meanwhile.
  */
 internal data class PresetsLocalState(
     val notRead: Boolean = false,
@@ -41,7 +42,8 @@ internal data class PresetsLocalState(
     val renaming: RenameDialog? = null,
     val importing: ImportStep? = null,
     val justAdded: String? = null,
-    val savedRules: SavedRulesPage? = null
+    val savedRules: SavedRulesPage? = null,
+    val isChangingRules: Boolean = false
 )
 
 /** What preset [preset]'s text rules do: [rules] null while SillyTavern is asked. [changingTo]: the switch is on its way there. */
@@ -225,10 +227,10 @@ class PresetsViewModel @Inject constructor(
     fun setRulesOn(on: Boolean) {
         val page = local.value.savedRules ?: return importer.setUseRules(on)
         if (page.changingTo != null || content()?.canChange != true) return
-        local.update { it.copy(savedRules = page.copy(changingTo = on)) }
+        local.update { it.copy(savedRules = page.copy(changingTo = on), isChangingRules = true) }
         viewModelScope.launch {
             val isChanged = repository.setRules(page.preset, on)
-            local.update { it.withRulesPage(page.preset) { open -> open.copy(changingTo = null) } }
+            local.update { it.withRulesPage(page.preset) { open -> open.copy(changingTo = null) }.copy(isChangingRules = false) }
             if (!isChanged) _notices.send(PresetsNotice.RulesNotChanged)
         }
     }
@@ -292,7 +294,8 @@ internal fun presetsUiState(
         renaming = local.renaming,
         rules = presets.rules,
         importing = local.importing,
-        rulesPage = local.rulesPage(presets, generating)
+        rulesPage = local.rulesPage(presets, generating),
+        isChangingRules = local.isChangingRules
     )
 }
 
