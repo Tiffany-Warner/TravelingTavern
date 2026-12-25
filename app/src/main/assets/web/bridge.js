@@ -2632,8 +2632,9 @@
     /**
      * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
      * only for a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
-     * save's answer and SillyTavern clearing its saving flag), for a reply that is starting, or it may start right now and the
-     * next check starts it. Anything else blocking it (a running reply, another save) ends the wait.
+     * save's answer and SillyTavern clearing its saving flag) or for a reply that is starting, or
+     * it may start right now and the next check starts it. Anything else blocking it (a running
+     * reply, another save) ends the wait.
      */
     function switchWaitGoesOn() {
         if (replySavePending() || replyStarting()) return true;

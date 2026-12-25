@@ -236,7 +236,8 @@
          * The request is complete, so what happens to it later (an answer, Stop, a failure) no longer matters.
          * After a background request that ran while a reply's was being put together, the reply's note returns.
          * SillyTavern sends the request right after this, so here a tapped reply can still be stopped: its own
-         * Stop is lost when it counts tokens in between.
+         * Stop is lost when it counts tokens in between. That is checked for a background request too: when
+         * one failed before it was complete, the reply's request is taken for it here.
          */
         function onRequestBuilt(data, dryRun) {
             if (dryRun) return;
@@ -244,15 +245,15 @@
                 const wasQuiet = isQuiet || isQuietAhead;
                 isQuiet = false;
                 isQuietAhead = false;
-                if (wasQuiet && replyNotes !== null) {
+                const isStopped = asked !== null && asked.isStarting && (asked.isCalledOff || !isChatIntact(asked));
+                if (wasQuiet && replyNotes !== null && !isStopped) {
                     showNotes(kit.context(), replyNotes);
                     return;
                 }
                 replyNotes = null;
                 clearNotes();
-                if (!asked || !asked.isStarting) return;
-                asked.isStarting = false;
-                if (asked.isCalledOff || !isChatIntact(asked)) kit.context()[S.context.stopGeneration]();
+                if (isStopped) kit.context()[S.context.stopGeneration]();
+                if (asked && !wasQuiet) asked.isStarting = false;
             });
         }
 
