@@ -365,6 +365,13 @@ sealed interface BridgeMessage {
     data class VoiceCancel(val requestId: String) : BridgeMessage
 
     /**
+     * The answer to `sendVoiceNote`: its message is in the chat. [error]: `stale`, `busy`, `notConnected`, `cancelled` or
+     * `failed`; nothing was sent then, and its file is deleted.
+     */
+    @Serializable
+    data class VoiceNoteResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
      * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
      * live ([zone], [city]) and whether they notice that the user was [away]. [isNewer]: saved by a newer
      * version of the app. [about]: the card's text, only when it was read fresh. [toString] shows neither where nor the text.

@@ -11,7 +11,8 @@
 // request and is only ever in this page's memory. Their side's reply is hidden from the model and marked before
 // SillyTavern saves it, and the mark gives it its own look. Nothing starts by itself or is tried again.
 //
-// Voice note takes the same path: voice.js has its prompt, and marks and draws the reply.
+// Voice note takes the same path: voice.js has its prompt, and marks and draws the reply. So does the answer to a voice
+// note of the user's own (voice-own.js), which is sent like a typed message.
 //
 // Scene prompts: the user can change what each of the three asks for, and how often Mind read shows a thought
 // (app-prompts.js, which comes before this one).
@@ -43,6 +44,8 @@
     /** Mind read shows a thought in every reply, every other or every third; a saved value that isn't one of these is ignored. */
     const EVERY_CHOICES = [1, 2, 3];
     const ORIGINAL_EVERY = 2;
+    /** Goes along with the reply to a voice note of the user's. */
+    const HEARD_NOTE = "[{{user}}'s last message is a voice note. It was turned into text automatically, so a word here and there may be wrong. Go by what {{user}} most likely said.]";
     /** For replies without a thought, so the model doesn't copy the habit from earlier ones. */
     const NO_THOUGHT_NOTE = "[Some earlier replies may show {{char}}'s secret thoughts. They were never said out loud, so nobody else knows them. Don't write any in this reply.]";
     /** By how often: the line only the copy saved in the chat has, since on a computer nothing counts the replies. */
@@ -82,9 +85,10 @@
         /** A background request had started before the reply's, and isn't complete yet. */
         let isQuietAhead = false;
         /**
-         * The reply Stir things up, Their side or Voice note asked for, until SillyTavern is done with it, or null:
-         * `{ action, note, chat, count, isStarting, isCalledOff, isTaken }`, with the open chat and its number
-         * of messages at the tap.
+         * The reply Stir things up, Their side or Voice note asked for, or the one to a voice note of the user's, until
+         * SillyTavern is done with it, or null: `{ action, note, isAnswer, chat, count, isStarting, isCalledOff, isTaken }`.
+         * - `action`: also `text`, an answer that is an ordinary reply
+         * - `count`: the open chat's number of messages at the tap; with the user's own for an answer
          * - `isStarting` until its request is complete: before that SillyTavern would still take another send
          * - `isCalledOff` once Stop or a chat that opened (also this one, read again) came before that
          * - `isTaken` once SillyTavern has told of its message ([takeReply])
@@ -206,21 +210,37 @@
             return isTurn(messages, writtenIndex(messages, type), start, every()) ? thoughtNote() : NO_THOUGHT_NOTE;
         }
 
-        /** Whether a request is the one a tap in the Scene sheet asked for. */
+        /** Whether a request is the one [asked] waits for. */
         function isAsked(type, options) {
-            return asked !== null && type === N.types.normal && !!options && options[N.withoutMessage] === true;
+            if (asked === null || type !== N.types.normal) return false;
+            return (!!options && options[N.withoutMessage] === true) !== asked.isAnswer;
+        }
+
+        /** Whether a request of [type] writes a reply to a voice note of the user's; [isOurs]: the one [asked] waits for. */
+        function answersVoiceNote(ctx, type, isOurs) {
+            if (isOurs && asked.isAnswer) return true;
+            // A typed message isn't in the chat yet. A retelling answers nothing.
+            if (isOurs ? asked.action === 'side' : type !== N.types.swipe && type !== N.types.regenerate) return false;
+            const before = messagesOf(ctx).slice(0, writtenIndex(messagesOf(ctx), type)).filter(function (message) {
+                return !!message && !message[M.isSystem];
+            });
+            return kit.voiceNotes().isFromUser(before[before.length - 1]);
         }
 
         /** The notes for a request: Mind read's (null: leave it alone) and the one-time one ('' for none). */
         function pickNotes(ctx, type, options) {
             const isOurs = isAsked(type, options);
             // Another reply in a voice note's place is a voice note too, and what Continue adds is spoken as well.
-            const isInVoice = [N.types.swipe, N.types.regenerate, N.types.continue].indexOf(type) >= 0 && kit.voiceNotes().isLatest();
+            const isInVoice = kit.voiceNotes().isNext(type);
             let once = '';
             if (isOurs) once = asked.note;
             else if (isInVoice) once = type === N.types.continue ? '' : actionNote('voice');
             else if (type === N.types.swipe && isStirredLatest(ctx)) once = actionNote('stir');
-            return { thought: noteFor(ctx, type, isInVoice || (isOurs && asked.action !== 'stir')), once: once };
+            const isWithoutThought = isOurs ? asked.action === 'side' || asked.action === 'voice' : isInVoice;
+            return {
+                thought: noteFor(ctx, type, isWithoutThought),
+                once: (answersVoiceNote(ctx, type, isOurs) ? [HEARD_NOTE, once] : [once]).filter(Boolean).join('\n'),
+            };
         }
 
         function showNotes(ctx, notes) {
@@ -452,8 +472,15 @@
         function refusal(chat, action) {
             const ctx = kit.context();
             if (!ctx || ACTIONS.indexOf(action) < 0) return 'failed';
+            // There is nothing to go on from in a chat without messages.
+            return messagesOf(ctx).length === 0 && isSameChat(kit.openChat(), chat) ? 'busy' : replyRefusal(chat);
+        }
+
+        /** Why no reply can be asked for in [chat] now: `stale`, `busy` or `notConnected`; null when one can. */
+        function replyRefusal(chat) {
+            const ctx = kit.context();
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
-            if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatIncomplete() || messagesOf(ctx).length === 0) return 'busy';
+            if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatIncomplete()) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
         }
 
@@ -471,13 +498,55 @@
                 messagesOf(kit.context()).length >= mine.count;
         }
 
-        /** One request for a reply without a new user message, with the action's note. Cleans up however it ends. */
-        async function ask(action) {
-            const ctx = kit.context();
-            const mine = {
-                action: action, note: actionNote(action), chat: kit.openChat(),
-                count: messagesOf(ctx).length, isStarting: true, isCalledOff: false, isTaken: false,
+        /** One request for a reply without a new user message, with the action's note. */
+        function ask(action) {
+            return follow(newReply(action, actionNote(action), false), '', function () {
+                return kit.context()[N.generate](N.types.normal, { [N.withoutMessage]: true });
+            });
+        }
+
+        function newReply(action, note, isAnswer) {
+            return {
+                action: action, note: note, isAnswer: isAnswer, chat: kit.openChat(),
+                count: messagesOf(kit.context()).length + (isAnswer ? 1 : 0), isStarting: true, isCalledOff: false, isTaken: false,
             };
+        }
+
+        /**
+         * Sends [text] as the user's voice note: [press] presses SillyTavern's Send, with the text in its message box.
+         * [isVoice]: the reply is a voice note too. Only after [replyRefusal] said null. Returns `{ done, callOff }`:
+         * `done` resolves when SillyTavern is done with the reply, or failed. `callOff()` takes the text back out of the
+         * box, so no message is made of it, and has the reply stopped before it is asked for; false when it is too late.
+         */
+        function answer(text, isVoice, press) {
+            const mine = newReply(isVoice ? 'voice' : 'text', isVoice ? actionNote('voice') : '', true);
+            return {
+                done: follow(mine, text, press),
+                callOff: function () {
+                    // SillyTavern can be set to send a text of its own when the box is empty.
+                    if (sendsWhenEmpty() || !emptyBox(text)) return false;
+                    mine.isCalledOff = true;
+                    return true;
+                },
+            };
+        }
+
+        function sendsWhenEmpty() {
+            const settings = kit.context()[N.chatSettings];
+            return !!settings && String(settings[N.sendIfEmpty] || '').trim() !== '';
+        }
+
+        /** Empties SillyTavern's message box; false when it doesn't hold [text] anymore. */
+        function emptyBox(text) {
+            const box = document.querySelector(S.dom.sendTextarea);
+            if (!box || !text || box.value !== text) return false;
+            setText(box, '');
+            return true;
+        }
+
+        /** Runs [start], which begins the reply [mine] with [text] in SillyTavern's message box. Cleans up however it ends. */
+        async function follow(mine, text, start) {
+            const ctx = kit.context();
             const events = ctx[S.context.eventSource];
             const drawn = ctx[S.context.eventTypes][S.events.characterMessageRendered];
             const onDrawn = function (id, type) {
@@ -490,13 +559,16 @@
             try {
                 events.on(drawn, onDrawn);
                 putDraftBack = takeDraft();
-                if (action === 'voice') kit.voiceNotes().begin(mine.count);
-                await ctx[N.generate](N.types.normal, { [N.withoutMessage]: true });
+                if (text) setText(document.querySelector(S.dom.sendTextarea), text);
+                if (mine.action === 'voice') kit.voiceNotes().begin(mine.count);
+                await start();
             } catch (e) {
                 // SillyTavern has shown why. The kind only: its text could quote the prompt.
                 kit.postError('Scene reply failed: ' + (e && e.name));
             } finally {
                 events.removeListener(drawn, onDrawn);
+                // It failed before SillyTavern read the text.
+                safely(function () { emptyBox(text); });
                 if (putDraftBack) safely(putDraftBack);
                 // A stream that broke off keeps its message without waiting for the listener. Never a second
                 // time: during a slow save the user may have made the retelling part of the story already.
@@ -504,7 +576,7 @@
                 // It failed before its request was complete: its notes are still in the page.
                 if (mine.isStarting) replyNotes = null;
                 if (asked === mine) asked = null;
-                if (action === 'voice') safely(kit.voiceNotes().end);
+                if (mine.action === 'voice') safely(kit.voiceNotes().end);
                 if (replyNotes === null) safely(clearNotes);
                 kit.replyOver();
             }
@@ -534,7 +606,7 @@
             if (!isNew || message[M.isSystem] || messages.slice(mine.count).some(function (m) { return m[M.isUser]; })) return;
             if (mine.action === 'side') markSide(id, message);
             else if (mine.action === 'voice') kit.voiceNotes().take(id);
-            else stirred = { chat: mine.chat, index: id, message: message, date: firstDate(message) };
+            else if (mine.action === 'stir') stirred = { chat: mine.chat, index: id, message: message, date: firstDate(message) };
         }
 
         /** The date of [message]'s first reply, which stays when it gets more of them. */
@@ -635,9 +707,12 @@
             isReplyStarting: function () { return asked !== null && asked.isStarting; },
             /** A tapped reply hasn't appeared in the open chat yet. */
             isReplyAwaited: function () {
-                return asked !== null && isSameChat(kit.openChat(), asked.chat) && messagesOf(kit.context()).length <= asked.count;
+                // After a message sent, SillyTavern's own state shows the card.
+                return asked !== null && !asked.isAnswer && isSameChat(kit.openChat(), asked.chat) && messagesOf(kit.context()).length <= asked.count;
             },
             onDecorate: function () { safely(drawSides); },
+            /** For voice-own.js, whose message is sent and answered on the same path. */
+            replies: { refusal: replyRefusal, answer: answer },
         };
     });
 })();

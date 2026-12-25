@@ -262,7 +262,7 @@
             const events = ctx[S.context.eventSource];
             const names = ctx[S.context.eventTypes];
             events.on(names[N.requestStarted], onRequestStarted);
-            events.on(names[N.messageSent], onMessageSent);
+            events.on(names[S.events.messageSent], onMessageSent);
             events.on(names[N.requestBuilt], onRequestBuilt);
             events.on(names[N.stopped], onRequestOver);
             events.on(names[S.events.chatChanged], onRequestOver);

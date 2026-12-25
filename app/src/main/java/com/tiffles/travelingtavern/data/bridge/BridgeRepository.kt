@@ -204,6 +204,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.AppPrompts, is BridgeMessage.AppPromptResult,
             is BridgeMessage.VoiceSettingsResult, is BridgeMessage.VoiceConnectResult, is BridgeMessage.VoiceList,
             is BridgeMessage.VoiceModels, is BridgeMessage.VoiceSample, is BridgeMessage.VoiceMake, is BridgeMessage.VoiceCancel,
+            is BridgeMessage.VoiceNoteResult,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -246,6 +247,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
         is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"
+        is BridgeMessage.VoiceNoteResult -> if (ok) "voiceNoteResult ok" else "voiceNoteResult ${error.orEmpty()}"
         is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"
         is BridgeMessage.Presets -> "presets (${names.size}) isChatCompletion=$isChatCompletion"

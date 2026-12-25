@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
@@ -36,7 +37,7 @@ import kotlin.coroutines.resume
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
- * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [cancelVoiceRequest] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece], [cancelVoiceNote], [cancelVoiceRequest] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
@@ -349,6 +350,24 @@ class BridgeClient @Inject constructor(
     /** All pieces were given, with what to note [about] the audio; null: it couldn't be made. Not gated: the page checks before it saves. */
     suspend fun voiceAudioDone(requestId: String, about: VoiceNoteAbout?) =
         runUnchecked(BridgeScript.call("voiceAudioDone", JsonPrimitive(requestId), about?.toJson() ?: JsonNull))
+
+    /**
+     * Gives the page piece number [index] of the user's recording [requestId], and returns once it has it. False when it
+     * didn't take it. Not gated: it only fills the page's memory.
+     */
+    suspend fun voiceNotePiece(requestId: String, index: Int, base64: String): Boolean = evaluateForAnswer(
+        BridgeScript.call("voiceNotePiece", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(base64)), PIECE_ANSWER
+    ) == true
+
+    /** Sends [words] with the recording given as [requestId] as the user's voice note in [chat]. Answered by `voiceNoteResult`. */
+    suspend fun sendVoiceNote(requestId: String, chat: ChatRef, words: String, about: VoiceNoteAbout) = run(
+        BridgeScript.call(
+            "sendVoiceNote", JsonPrimitive(requestId), JsonPrimitive(chat.characterId), JsonPrimitive(chat.chatFile), JsonPrimitive(words), about.toJson()
+        )
+    )
+
+    /** Calls off the user's voice note [requestId] unless its message is in the chat already. Not gated: it only stops something. */
+    suspend fun cancelVoiceNote(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceNote", JsonPrimitive(requestId)))
 
     /** Stops the voice note that plays; audio being made is kept, but doesn't start. Not gated: it writes nothing. */
     suspend fun stopVoiceNote() = runUnchecked(BridgeScript.call("stopVoiceNote"))
@@ -1012,11 +1031,11 @@ class ApiConnectInput(
         "ApiConnectInput(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"})"
 }
 
-/** What to note about a voice note's audio: its length, how loud each part is (0 to 100), and who made it. */
-data class VoiceNoteAbout(val seconds: Double, val wave: List<Int>, val by: String) {
+/** What to note about a voice note's audio: its length, how loud each part is (0 to 100), and who made it, unless the user did. */
+data class VoiceNoteAbout(val seconds: Double, val wave: List<Int>, val by: String? = null) {
     fun toJson(): JsonObject = buildJsonObject {
         put("seconds", JsonPrimitive(seconds))
         put("wave", JsonArray(wave.map(::JsonPrimitive)))
-        put("by", JsonPrimitive(by))
+        by?.let { put("by", JsonPrimitive(it)) }
     }
 }

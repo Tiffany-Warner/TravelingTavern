@@ -2576,7 +2576,11 @@
         },
         hide: function (ctx, id) { clickMessageButton(id, C.buttons.hide); },
         show: function (ctx, id) { clickMessageButton(id, C.buttons.unhide); },
-        delete: function (ctx, id) { return ctx[S.context.deleteMessage](id); },
+        delete: async function (ctx, id) {
+            const after = parts.map(function (part) { return part.beforeDelete ? part.beforeDelete(id) : null; });
+            await ctx[S.context.deleteMessage](id);
+            after.forEach(function (step) { if (step) step().catch(function (e) { postError('After a delete: ' + (e && e.name)); }); });
+        },
         continue: function () { clickElement(C.options.continue); },
         regenerate: regenerate,
     };
@@ -4348,16 +4352,18 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-services.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js and voice-services.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
     // memory-books.js lets the other parts use (kit.memoryBook()), isReplyStarting() / isReplyAwaited() tell
     // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed,
     // writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it,
-    // onAppHidden() runs when the app goes to the background, and voiceNotes is what voice.js lets scene.js use.
+    // onAppHidden() runs when the app goes to the background, voiceNotes is what voice.js lets scene.js use,
+    // replies is what scene.js lets voice-own.js use, and beforeDelete(id) runs before the app deletes a message and returns
+    // what to run after it.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {
@@ -4448,6 +4454,8 @@
         memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
         /** What voice.js shares: a voice note's prompt, and what becomes of its reply. */
         voiceNotes: function () { return parts.map(function (part) { return part.voiceNotes; }).find(Boolean); },
+        /** What scene.js shares: sending a voice note of the user's, and following its reply. */
+        replies: function () { return parts.map(function (part) { return part.replies; }).find(Boolean); },
         utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },

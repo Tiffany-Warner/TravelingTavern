@@ -7,7 +7,7 @@
 // one goes through the Scene sheet's own path (scene.js), which asks this part for the note and hands it the reply.
 //
 // The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a
-// file in SillyTavern. The file's path is only ever in the mark: in SillyTavern's own places for media it would be
+// file in SillyTavern. The user's own notes come with theirs (voice-own.js). The file's path is only ever in the mark: in SillyTavern's own places for media it would be
 // sent to the model. SillyTavern's own text-to-speech extension is never read or changed.
 //
 // Texts, prompts and paths are never logged or posted as an error. The text to read goes to the app, which needs it.
@@ -145,6 +145,10 @@
         /** How long a clip's save waits for a reply or another save to end, before its next chance. */
         const FREE_LIMIT_MS = 600000;
 
+        const own = window.__ttOwnVoiceNotes(kit, {
+            upload: upload, deleteFile: deleteFile, onSent: takeOwn, onReplyOver: keepOwn, isFree: isFree, marksOf: marksOf,
+            bytesOf: bytesOf, isAbout: isAbout, isSameChat: isSameChat, isSetUp: isSetUp,
+        });
         const set = window.__ttAppPrompts(kit, { key: 'voice', originals: { prompt: ORIGINAL_PROMPT }, values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other'], onChange: report });
         const services = window.__ttVoiceServices(kit, set, { bars: WAVE_BARS, inUse: service, onChange: function () { safely(report); } });
 
@@ -156,7 +160,7 @@
         const problems = new Map();
         /** Audio being made or fetched, by note: `{ requestId, isCancelled, controller }`. */
         const jobs = new Map();
-        /** Audio in memory until the chat closes, by note: `{ url, blob, seconds, wave, by, path, isMarked, isKept, isKeeping, isSaving }`. */
+        /** Audio in memory until the chat closes, by note: `{ from, url, blob, seconds, wave, by, path, isMarked, isKept, isKeeping, isSaving }`. */
         const clips = new Map();
         /** What the app is making, by request: `{ pieces, end }`. */
         const requests = new Map();
@@ -196,6 +200,10 @@
         function service() {
             const saved = set.valueOf('service');
             return saved === PHONE || services.isSetUp(saved) ? saved : NO_SERVICE;
+        }
+
+        function isSetUp() {
+            return service() !== NO_SERVICE;
         }
 
         function report() {
@@ -267,6 +275,22 @@
             else delete holder[M.extra][S.scene.ownExtra];
         }
 
+        /** The marks on [message] and its swipes. */
+        function marksOf(message) {
+            return message ? [message].concat(message[M.swipeInfo] || []).map(markOf).filter(Boolean) : [];
+        }
+
+        /** Whether [about] tells what a mark needs of its audio. */
+        function isAbout(about) {
+            return isObject(about) && isLength(about.seconds) && isWave(about.wave);
+        }
+
+        /** The mark that names [clip]'s file. */
+        function markFor(clip) {
+            const mark = { v: MARK_VERSION, from: clip.from, path: clip.path, seconds: clip.seconds, wave: clip.wave.slice() };
+            return clip.from === 'user' ? mark : Object.assign(mark, { by: clip.by });
+        }
+
         /** The mark of a character's note without audio. */
         function plainMark() {
             return { v: MARK_VERSION, from: 'character' };
@@ -285,12 +309,12 @@
 
         /** A reply that was asked for as a voice note is there: marks it and its swipes from [first] on, those with words. */
         function markReply(message, first) {
-            const markFor = function (text) { return readAloud(text) ? plainMark() : null; };
-            setShownMark(message, markFor(message[M.text]));
+            const plainFor = function (text) { return readAloud(text) ? plainMark() : null; };
+            setShownMark(message, plainFor(message[M.text]));
             const infos = Array.isArray(message[M.swipeInfo]) ? message[M.swipeInfo] : [];
             const texts = Array.isArray(message[M.swipes]) ? message[M.swipes] : [];
             for (let i = first; i < infos.length; i++) {
-                if (i !== shownSwipe(message)) setMark(infos[i], markFor(texts[i]));
+                if (i !== shownSwipe(message)) setMark(infos[i], plainFor(texts[i]));
             }
         }
 
@@ -326,7 +350,19 @@
             return mark !== null && mark.from === 'character';
         }
 
-        /** The Scene sheet asked for one: it will be message [index]. [endNote] ends it. */
+        /** [message] is a voice note of the user's. */
+        function isFromUser(message) {
+            const mark = message && message[M.isUser] ? markOf(message) : null;
+            return mark !== null && mark.from === 'user';
+        }
+
+        /** A request of [type] writes a voice note because of the chat: in one's place, or in answer to the user's. */
+        function isNext(type) {
+            if (type === TYPES.regenerate && isFromUser(messages().slice(-1)[0])) return isSetUp();
+            return [TYPES.swipe, TYPES.regenerate, TYPES.continue].indexOf(type) >= 0 && isLatestVoiceNote();
+        }
+
+        /** A tap asked for one: it will be message [index]. [endNote] ends it. */
         function beginNote(index) {
             writing = { type: TYPES.normal, index: index };
         }
@@ -346,13 +382,14 @@
         function onRequestStarted(type, options, dryRun) {
             if (dryRun || type === TYPES.quiet) return;
             safely(function () {
-                // The Scene sheet's own reply is told of by scene.js.
-                if (type === TYPES.normal && writing && writing.type === TYPES.normal && writing.index <= messages().length) return;
+                // One that a tap asked for is told of by scene.js. The user's own message may still have to come before it.
+                if (type === TYPES.normal && writing && writing.type === TYPES.normal && writing.index <= messages().length + 1) return;
                 writing = null;
-                if ([TYPES.swipe, TYPES.regenerate, TYPES.continue].indexOf(type) < 0 || !isLatestVoiceNote()) return;
-                const index = messages().length - 1;
-                const message = messages()[index];
-                writing = { type: type, index: index, swipe: shownSwipe(message), text: message[M.text] };
+                if (!isNext(type)) return;
+                const latest = messages().length - 1;
+                const message = messages()[latest];
+                // After the user's own note the reply is a new message.
+                writing = { type: type, index: isLatestVoiceNote() ? latest : latest + 1, swipe: shownSwipe(message), text: message[M.text] };
                 // SillyTavern begins a swipe with what the one before it had, its audio too.
                 if (type === TYPES.swipe) setMark(message, plainMark());
                 watchWriting(writing, 0);
@@ -582,7 +619,7 @@
                 forgetAudio(key);
                 return problems.get(key);
             }
-            putClip(key, { blob: blob, seconds: note.seconds, wave: note.wave, by: note.by, path: note.path, isKept: true });
+            putClip(key, { from: note.from, blob: blob, seconds: note.seconds, wave: note.wave, by: note.by, path: note.path, isKept: true });
             return true;
         }
 
@@ -603,7 +640,7 @@
                 deleteFile(path);
                 return false;
             }
-            putClip(key, Object.assign({ path: path }, made));
+            putClip(key, Object.assign({ from: 'character', path: path }, made));
             return true;
         }
 
@@ -631,12 +668,18 @@
         function voiceAudioPiece(requestId, index, base64) {
             const request = requests.get(requestId);
             if (!request || index !== request.pieces.length) return false;
+            const bytes = bytesOf(base64);
+            if (bytes) request.pieces.push(bytes);
+            else request.end(null);
+            return bytes !== null;
+        }
+
+        /** What [base64] stands for; null when it isn't any. */
+        function bytesOf(base64) {
             try {
-                request.pieces.push(Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); }));
-                return true;
+                return Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
             } catch (e) {
-                request.end(null);
-                return false;
+                return null;
             }
         }
 
@@ -644,8 +687,7 @@
         function voiceAudioDone(requestId, about) {
             const request = requests.get(requestId);
             if (!request) return;
-            const isGood = isObject(about) && request.pieces.length > 0 && isLength(about.seconds) && isWave(about.wave);
-            request.end(isGood ? {
+            request.end(request.pieces.length > 0 && isAbout(about) ? {
                 blob: new Blob(request.pieces, { type: V.audioType }), seconds: about.seconds, wave: about.wave, by: String(about.by),
             } : null);
         }
@@ -657,17 +699,20 @@
             return Array.from(crypto.getRandomValues(new Uint8Array(8)), function (n) { return letters[n % letters.length]; }).join('');
         }
 
-        /** Saves [blob] in SillyTavern under a new name; its path. A cancelled note's goes on to its end, so its file can be deleted. */
-        async function upload(blob) {
+        /**
+         * Saves [blob] in SillyTavern under a new name; its path. Throws when it can't, after [limit], or once [controller]
+         * is aborted; what SillyTavern may have of it by then is deleted.
+         */
+        async function upload(blob, controller = new AbortController(), limit = FILE_LIMIT_MS + blob.size / SLOWEST_BYTES_PER_MS) {
             const name = V.fileStart + Date.now() + '-' + randomName() + (V.fileEnds[blob.type] || V.fileEnds[V.audioType]);
             const data = await window.__ttBase64Of(blob);
-            const saving = withLimit(new AbortController(), async function (signal) {
+            const saving = withLimit(controller, async function (signal) {
                 const response = await kit.postJson(kit.context(), V.uploadPath, { [V.fileName]: name, [V.fileData]: data }, signal);
                 if (!response.ok) throw new Error('Not uploaded');
                 const path = (await response.json())[V.filePath];
                 if (!V.ownFile.test(path)) throw new Error('Unknown path');
                 return path;
-            }, FILE_LIMIT_MS + blob.size / SLOWEST_BYTES_PER_MS);
+            }, limit);
             return saving.catch(function (e) {
                 // SillyTavern may have it all the same; the next try has another name.
                 deleteFile(V.folder + name);
@@ -693,14 +738,37 @@
          */
         function markClip(key) {
             const clip = clips.get(key);
-            const message = clip && clip.path && !kit.chatIncomplete() ? find(key) : null;
+            const message = clip && clip.path && !kit.chatIncomplete() ? messageOf(key, clip) : null;
             if (!message) return false;
             clip.isMarked = true;
-            if (noteOf(message).path !== clip.path) {
-                setShownMark(message, Object.assign(plainMark(), { path: clip.path, seconds: clip.seconds, wave: clip.wave.slice(), by: clip.by }));
+            const note = noteOf(message);
+            if (!note || note.path !== clip.path) {
+                setShownMark(message, markFor(clip));
                 draw();
             }
             return true;
+        }
+
+        /** [clip]'s message. One of the user's comes back without its mark when the chat is read again before the mark was saved. */
+        function messageOf(key, clip) {
+            if (clip.from !== 'user') return find(key);
+            return messages().find(function (message) { return !!message && message[M.isUser] && keyOf(message) === key; }) || null;
+        }
+
+        /** The user's voice note was sent: [message] is in the chat, saved without the mark it gets here, and not drawn yet. */
+        function takeOwn(message, about) {
+            const clip = Object.assign({ from: 'user' }, about);
+            setShownMark(message, markFor(clip));
+            // SillyTavern saves the mark with the reply.
+            putClip(keyOf(message), Object.assign(clip, { isMarked: true, isKept: true }));
+        }
+
+        /** The reply to the user's voice note [path], message [index], is over. Without one, nothing has saved its mark yet. */
+        function keepOwn(index, path) {
+            const entry = Array.from(clips.entries()).find(function (one) { return one[1].path === path; });
+            if (!entry || messages().length > index + 1) return;
+            entry[1].isKept = false;
+            keep(entry[0]);
         }
 
         /** Tries again to keep what isn't kept yet: a save that failed or was given up. */
@@ -755,12 +823,17 @@
             if (!clip.isKeeping && !clip.isMarked) deleteFile(clip.path);
         }
 
+        /** Nothing is written in the open chat, by SillyTavern or a reply. [script]: SillyTavern's script.js. */
+        function isFree(script) {
+            return !kit.replyRunning(kit.context()) && !kit.chatLoading() && !kit.chatIncomplete() && !script[S.isChatSaving];
+        }
+
         /** True once a save of the open chat can't come between anything else; false when [isWanted] says no before that, or it takes too long. */
         async function whenFree(isWanted) {
             const script = await kit.scriptModule();
             const until = Date.now() + FREE_LIMIT_MS;
             while (isWanted() && Date.now() < until) {
-                if (!kit.replyRunning(kit.context()) && !kit.chatLoading() && !kit.chatIncomplete() && !script[S.isChatSaving]) return true;
+                if (isFree(script)) return true;
                 await new Promise(function (resolve) { setTimeout(resolve, POLL_MS); });
             }
             return false;
@@ -798,6 +871,7 @@
                 events.on(names[S.events.characterMessageRendered], onReplyDrawn);
                 events.on(names[S.events.chatChanged], onChatChanged);
                 events.on(names[V.edited], onEdited);
+                events.on(names[S.events.messageSent], function (id) { safely(function () { own.onMessageSent(id); }); });
             }
             onChatChanged();
             report();
@@ -933,16 +1007,18 @@
                 voiceAudioDone: voiceAudioDone,
                 /** The user left Chat: nothing plays behind another screen. */
                 stopVoiceNote: quiet,
-            }, services.actions),
+            }, services.actions, own.actions),
             onReady: onReady,
             onDecorate: function () { safely(draw); },
             onFullSillyTavern: function () { safely(quiet); },
             onAppHidden: function () { safely(quiet); },
+            beforeDelete: function (id) { return safely(function () { return own.beforeDelete(id); }); },
             writesChat: function () { return Array.from(clips.values()).some(function (clip) { return clip.isSaving; }); },
             /** For scene.js, whose path every voice note's request takes. */
             voiceNotes: {
                 note: function () { return '[' + set.textOf('prompt') + ']'; },
-                isLatest: isLatestVoiceNote,
+                isNext: isNext,
+                isFromUser: isFromUser,
                 begin: beginNote,
                 take: takeNote,
                 end: endNote,

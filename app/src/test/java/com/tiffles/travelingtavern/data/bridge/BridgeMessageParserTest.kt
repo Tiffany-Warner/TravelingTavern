@@ -537,6 +537,11 @@ class BridgeMessageParserTest {
         val make = parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png","text":"Call me."}""")
         assertEquals(BridgeMessage.VoiceMake("v2", "Theo.png", "Call me."), make)
         assertFalse("Call me" in make.toString())
+        assertEquals(
+            BridgeMessage.VoiceNoteResult("v4", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"voiceNoteResult","requestId":"v4","ok":false,"error":"busy"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"voiceNoteResult","ok":true}"""))
         assertEquals(BridgeMessage.VoiceCancel("v2"), parse("""{"v":1,"type":"voiceCancel","requestId":"v2"}"""))
         assertNull(parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png"}"""))
         assertNull(parse("""{"v":1,"type":"voiceSettings"}"""))

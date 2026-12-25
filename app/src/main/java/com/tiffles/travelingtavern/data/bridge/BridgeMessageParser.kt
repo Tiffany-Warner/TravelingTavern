@@ -57,6 +57,7 @@ object BridgeMessageParser {
             "voiceModels" -> decode(obj, BridgeMessage.VoiceModels.serializer())
             "voiceSample" -> decode(obj, BridgeMessage.VoiceSample.serializer())
             "voiceMake" -> decode(obj, BridgeMessage.VoiceMake.serializer())
+            "voiceNoteResult" -> decode(obj, BridgeMessage.VoiceNoteResult.serializer())
             "voiceCancel" -> decode(obj, BridgeMessage.VoiceCancel.serializer())
             "appPromptResult" -> decode(obj, BridgeMessage.AppPromptResult.serializer())
             "realTime" -> decode(obj, BridgeMessage.RealTime.serializer())

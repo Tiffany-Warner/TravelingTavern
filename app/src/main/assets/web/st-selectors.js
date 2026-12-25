@@ -21,6 +21,8 @@
             characterMessageRendered: 'CHARACTER_MESSAGE_RENDERED',
             /** (messageId) after a message of the user's is drawn. */
             userMessageRendered: 'USER_MESSAGE_RENDERED',
+            /** (messageId), waited for once a message of the user's is in the chat and saved, before it is drawn and the prompt is built. */
+            messageSent: 'MESSAGE_SENT',
             /** (type, options, dryRun); also fires for quiet generations and dry runs. */
             generationStarted: 'GENERATION_STARTED',
             /** (text) once impersonate has written its result into #send_textarea. */
@@ -270,6 +272,12 @@
             edited: 'MESSAGE_EDITED',
             /** A message's text in its card. */
             messageText: '.mes_text',
+            /** script.js: what the Send button does, with the text in its box. Resolves when the reply is over. */
+            send: 'sendTextareaMessage',
+            /** chat_metadata: the chat this one is a branch or checkpoint of. message.extra: the ones made from that message. */
+            mainChat: 'main_chat',
+            branches: 'branches',
+            checkpoint: 'bookmark_link',
         }),
         /**
          * Voice services (voice-services.js). SillyTavern's server asks them and adds the key itself. Read in 1.19.1's
@@ -462,6 +470,9 @@
              */
             generate: 'generate',
             withoutMessage: 'automatic_trigger',
+            /** context: the Chat Completion settings, and in them the text sent as the user's when the box is empty. */
+            chatSettings: 'chatCompletionSettings',
+            sendIfEmpty: 'send_if_empty',
             /** message.extra: the app's own part, `{ side: true }` on a retelling. */
             ownExtra: 'travelingtavern',
             /** context.swipe: () shows or hides the swipe arrows for what the messages are now. */
@@ -524,8 +535,6 @@
             readTime: 'timestampToMoment',
             /** (type, options, dryRun), waited for before the prompt is built and before a sent message is in the chat. */
             requestStarted: 'GENERATION_AFTER_COMMANDS',
-            /** Waited for once the user's message is in the chat, before the prompt is built. */
-            messageSent: 'MESSAGE_SENT',
             /** (data, dryRun) once a request's prompt is complete, before it is sent. */
             requestBuilt: 'GENERATE_AFTER_DATA',
             stopped: 'GENERATION_STOPPED',
