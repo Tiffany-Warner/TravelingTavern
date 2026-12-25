@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.FakeContinueChatRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
+import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.chats.NewChatFailure
@@ -52,6 +53,7 @@ class ContinueChatViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val newChats = FakeContinueChatRepository()
     private val memoryBooks = FakeMemoryBooksRepository()
+    private val summaries = FakeSummariesRepository()
     private val lorebooks = FakeLorebookRepository()
     private val characters = FakeCharacterRepository()
     private val chat = FakeChatSessionRepository()
@@ -75,7 +77,7 @@ class ContinueChatViewModelTest {
     )
 
     private fun viewModel(handle: SavedStateHandle = handle()) =
-        ContinueChatViewModel(handle, newChats, memoryBooks, lorebooks, characters, chat, personas)
+        ContinueChatViewModel(handle, newChats, memoryBooks, summaries, lorebooks, characters, chat, personas)
 
     private fun TestScope.eventsOf(vm: ContinueChatViewModel): List<ContinueChatEvent> =
         mutableListOf<ContinueChatEvent>().also { seen -> backgroundScope.launch(dispatcher) { vm.events.collect(seen::add) } }
@@ -98,7 +100,7 @@ class ContinueChatViewModelTest {
             count = 44
         )
         val vm = viewModel()
-        assertEquals(MemoriesCard.Book(memories = 25, summaries = 2, trackers = 1, clips = 3, uncovered = 14, noneCovered = false), card(vm))
+        assertEquals(MemoriesCard.Book(memories = 25, summaries = 2, trackers = 1, clips = 3, uncovered = 14, noneCovered = false, first = MemoryFirst.Offer()), card(vm))
         assertTrue(vm.uiState.value.bringsMemories)
     }
 
@@ -106,7 +108,7 @@ class ContinueChatViewModelTest {
     fun `a book with nothing on brings nothing`() = runTest(dispatcher) {
         memoryBooks.book = book(entries(MemoryKind.Memory, 2, enabled = false), boundary = null, count = 14)
         val vm = viewModel()
-        assertEquals(MemoriesCard.Book(0, 0, 0, 0, uncovered = 14, noneCovered = true), card(vm))
+        assertEquals(MemoriesCard.Book(0, 0, 0, 0, uncovered = 14, noneCovered = true, first = MemoryFirst.Offer()), card(vm))
         assertFalse(vm.uiState.value.bringsMemories)
     }
 
@@ -382,7 +384,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `after a failure without a chat in the page, the next start opens it again`() = runTest(dispatcher) {
+    fun `after a failure without a chat in the page, the chat is opened again for the next start`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         newChats.result = NewChatResult.Failed(NewChatFailure.NoAnswer)
         val vm = written()
@@ -390,6 +392,8 @@ class ContinueChatViewModelTest {
         chat.pageChat.value = OpenChat(null, null)
         assertEquals(emptyList<String?>(), characters.requestedChatFiles)
         newChats.gate!!.complete(Unit)
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+        chat.pageChat.value = OpenChat("Mara.png", "Mara - 1")
         vm.onStart()
         assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
         assertEquals(2, newChats.starts.size)

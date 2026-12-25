@@ -424,7 +424,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onStarted = { navController.popIfTop(entry) },
             onOpenChat = { characterId, chatFile ->
                 if (navController.currentBackStackEntry?.id == entry.id) navController.openChatInPlace(characterId, chatFile)
-            }
+            },
+            onOpenReview = navController::openReview
         )
     }
     coveringComposable(

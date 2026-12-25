@@ -7,15 +7,13 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.withNames
 import com.tiffles.travelingtavern.domain.model.chats.NewChatFailure
 import com.tiffles.travelingtavern.domain.model.chats.NewChatResult
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -38,29 +36,30 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Continue in a new chat: the user writes the character's first message, sees which memories come along and
- * starts the chat. Nothing here asks the model, and nothing is tried again by itself. The message is kept
- * when Android closes the app; a start isn't.
+ * starts the chat. Only their tap on Make a memory first asks a model, through Memory Books, and nothing is
+ * tried again by itself. The message is kept when Android closes the app; a start isn't.
  */
 @HiltViewModel
 class ContinueChatViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val newChats: ContinueChatRepository,
-    private val memoryBooks: MemoryBooksRepository,
-    private val lorebooks: LorebookRepository,
+    memoryBooks: MemoryBooksRepository,
+    summaries: SummariesRepository,
+    lorebooks: LorebookRepository,
     private val characters: CharacterRepository,
     private val chat: ChatSessionRepository,
     personas: PersonaRepository
 ) : ViewModel() {
 
     val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.ContinueChat.ARG_CHARACTER_ID])
-    private val chatFile: String = checkNotNull(savedStateHandle[Routes.FullScreen.ContinueChat.ARG_CHAT_FILE])
+    val chatFile: String = checkNotNull(savedStateHandle[Routes.FullScreen.ContinueChat.ARG_CHAT_FILE])
 
     /** Android closed the app since the screen opened: the Chat underneath is new too, and follows no page yet. */
     private val isRestored = savedStateHandle.contains(KEY_OPENED)
 
     private val name = savedStateHandle.getStateFlow(KEY_NAME, "")
     private val text = savedStateHandle.getStateFlow(KEY_TEXT, "")
-    private val memoriesCard = MutableStateFlow<MemoriesCard>(MemoriesCard.Loading)
+    private val memories = MemoriesToBring(memoryBooks, summaries, lorebooks, chat, characterId, chatFile, viewModelScope)
     private val characterCard = MutableStateFlow<CharacterCard?>(null)
     private val startState = MutableStateFlow(Start())
 
@@ -69,14 +68,13 @@ class ContinueChatViewModel @Inject constructor(
         card?.greetings(name, user = all?.firstOrNull { it.isActive }?.name).orEmpty()
     }
 
-    val uiState: StateFlow<ContinueChatUiState> = combine(name, text, greetings, memoriesCard, startState) { name, text, greetings, card, start ->
+    val uiState: StateFlow<ContinueChatUiState> = combine(name, text, greetings, memories.card, startState) { name, text, greetings, card, start ->
         ContinueChatUiState(name, text, greetings, card, start.question, start.isRunning, start.failure)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ContinueChatUiState(name = name.value, text = text.value))
 
     private val _events = Channel<ContinueChatEvent>(Channel.BUFFERED)
     val events: Flow<ContinueChatEvent> = _events.receiveAsFlow()
 
-    private var memoriesJob: Job? = null
     private var reopenJob: Job? = null
     private var startJob: Job? = null
 
@@ -86,9 +84,13 @@ class ContinueChatViewModel @Inject constructor(
             characters.characters.mapNotNull { all -> all?.firstOrNull { it.id == characterId }?.name }.collect { savedStateHandle[KEY_NAME] = it }
         }
         viewModelScope.launch {
-            chat.pageChat.collect { page -> if (page != null && page.characterId == null && !startState.value.isRunning) reopenChat() }
+            chat.pageChat.collect { page ->
+                if (page?.characterId != null || startState.value.isRunning) return@collect
+                memories.onPageLost()
+                if (page != null) reopenChat()
+            }
         }
-        readMemories()
+        viewModelScope.launch { memories.card.collect { onCardChanged() } }
         viewModelScope.launch { readGreetings() }
     }
 
@@ -100,29 +102,25 @@ class ContinueChatViewModel @Inject constructor(
         if (reopenJob?.isActive == true) return
         reopenJob = viewModelScope.launch {
             characters.openChat(characterId, chatFile)
-            if (memoriesCard.value == MemoriesCard.Failed) readMemories()
+            if (memories.card.value == MemoriesCard.Failed) memories.read()
             if (characterCard.value == null) viewModelScope.launch { readGreetings() }
         }
     }
 
     /** Retry on the card. */
-    fun readMemories() {
-        memoriesJob?.cancel()
-        memoriesCard.value = MemoriesCard.Loading
-        memoriesJob = viewModelScope.launch {
-            memoriesCard.value = withTimeoutOrNull(READ_LIMIT) { memories() } ?: MemoriesCard.Failed
-        }
+    fun readMemories() = memories.read()
+
+    /** The chat's lorebook sheet was closed. */
+    fun refreshMemories() = memories.refresh()
+
+    /** The tap on Make a memory first. */
+    fun makeMemoryFirst() {
+        if (!startState.value.isRunning) memories.makeFirst()
     }
 
-    /** Null when they couldn't be read. */
-    private suspend fun memories(): MemoriesCard? {
-        chat.pageChat.first { it?.characterId != null }
-        val availability = memoryBooks.availability.first { it != MemoryBooksAvailability.Checking }
-        return if (availability == MemoryBooksAvailability.On) {
-            memoryBooks.memoryBook(characterId, chatFile, READ_LIMIT).getOrNull()?.toCard()
-        } else {
-            lorebooks.chatLorebook(characterId, chatFile, READ_LIMIT).getOrNull()?.let { MemoriesCard.Off(it.name) }
-        }
+    /** The tap on the memory that waits for its review. */
+    fun openReview() {
+        if (!startState.value.isRunning) memories.review?.let { _events.trySend(ContinueChatEvent.OpenReview(it)) }
     }
 
     private suspend fun readGreetings() {
@@ -150,7 +148,23 @@ class ContinueChatViewModel @Inject constructor(
     /** The tap on Start new chat. */
     fun onStart() {
         if (!uiState.value.canStart) return
-        if (uiState.value.card == MemoriesCard.Failed) ask(ContinueChatQuestion.StartWithout) else start(withMemories = true)
+        val newMemory = uiState.value.newMemoryQuestion
+        when {
+            uiState.value.card == MemoriesCard.Failed -> ask(ContinueChatQuestion.StartWithout)
+            newMemory != null -> {
+                ask(newMemory)
+                // Without a job nothing may have told that it ended.
+                if (!newMemory.canStart) memories.refresh()
+            }
+            else -> start(withMemories = true)
+        }
+    }
+
+    /** The question about the new memory goes once the memory isn't there any more, or became something else to wait for. */
+    private fun onCardChanged() {
+        val asked = startState.value.question as? ContinueChatQuestion.WithoutNewMemory ?: return
+        val now = ContinueChatUiState(card = memories.card.value).newMemoryQuestion
+        if (now != asked) ask(now?.takeIf { it.inReview == asked.inReview })
     }
 
     private fun start(withMemories: Boolean) {
@@ -166,9 +180,20 @@ class ContinueChatViewModel @Inject constructor(
                 is NewChatResult.Opened -> _events.send(if (isRestored) ContinueChatEvent.OpenChat(result.chatFile) else ContinueChatEvent.Started)
                 is NewChatResult.NotOpened -> _events.send(ContinueChatEvent.OpenChat(result.chatFile))
                 // Refused by the session lease: its own scrim or message already says why.
-                is NewChatResult.Failed -> startState.value = Start(failure = result.takeIf { it.failure != NewChatFailure.NotSent })
+                is NewChatResult.Failed -> {
+                    startState.value = Start(failure = result.takeIf { it.failure != NewChatFailure.NotSent })
+                    onPageLostDuringStart()
+                }
             }
         }
+    }
+
+    /** The page was loaded again meanwhile: what was put off for the start. */
+    private suspend fun onPageLostDuringStart() {
+        val page = chat.pageChat.first()
+        if (page?.characterId != null) return
+        memories.onPageLost()
+        if (page != null) reopenChat()
     }
 
     /** While the page loads again it has no chat, and may not say so before a start was tapped. */
@@ -185,6 +210,7 @@ class ContinueChatViewModel @Inject constructor(
             ContinueChatQuestion.Discard -> leave()
             is ContinueChatQuestion.Replace -> useGreeting(question.greeting)
             ContinueChatQuestion.StartWithout -> start(withMemories = false)
+            is ContinueChatQuestion.WithoutNewMemory -> if (question.canStart) start(withMemories = true)
         }
     }
 
@@ -205,7 +231,7 @@ class ContinueChatViewModel @Inject constructor(
     private data class Start(val isRunning: Boolean = false, val question: ContinueChatQuestion? = null, val failure: NewChatResult.Failed? = null)
 
     internal companion object {
-        /** For the memories and for the greetings, the page's loading included. */
+        /** For the greetings, the page's loading included. */
         val READ_LIMIT = 20.seconds
 
         /** For the whole start, the page's loading and opening this chat again included. */
@@ -217,20 +243,6 @@ class ContinueChatViewModel @Inject constructor(
         /** Whether the user typed or changed the text, so a greeting doesn't replace it without asking. */
         private const val KEY_WRITTEN = "written"
     }
-}
-
-private fun MemoryBook.toCard(): MemoriesCard {
-    if (name == null) return MemoriesCard.NoBook(manual)
-    val on = entries.filter { it.enabled }.groupingBy { it.kind }.eachCount()
-    fun count(kind: MemoryKind) = on[kind] ?: 0
-    return MemoriesCard.Book(
-        memories = count(MemoryKind.Memory),
-        summaries = count(MemoryKind.Summary),
-        trackers = count(MemoryKind.Tracker),
-        clips = count(MemoryKind.Clip),
-        uncovered = newMessages,
-        noneCovered = boundary == null
-    )
 }
 
 /** The first message and the other greetings that have text. */

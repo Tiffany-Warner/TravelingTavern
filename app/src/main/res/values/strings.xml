@@ -1277,6 +1277,27 @@
     <string name="continue_chat_without_title">Start without the memories?</string>
     <string name="continue_chat_without_text">They couldn\'t be read, so %1$s starts fresh. The old chat keeps them.</string>
     <string name="continue_chat_without_start">Start anyway</string>
+    <string name="continue_chat_make_first">Make a memory first</string>
+    <plurals name="continue_chat_make_first_line">
+        <item quantity="one">Sends it to the model Memory Books is set up with.</item>
+        <item quantity="other">Sends them to the model Memory Books is set up with.</item>
+    </plurals>
+    <plurals name="continue_chat_making_last">
+        <item quantity="one">Making a memory of the last message</item>
+        <item quantity="other">Making a memory of the last %1$d messages</item>
+    </plurals>
+    <string name="continue_chat_making_range">Making a memory of messages %1$d–%2$d</string>
+    <string name="continue_chat_making">Making a memory</string>
+    <string name="continue_chat_making_line">This can take a few minutes.</string>
+    <string name="continue_chat_making_line_review">This can take a few minutes. It opens here when it\'s ready to review.</string>
+    <string name="continue_chat_make_failed">The memory wasn\'t made. Try again, or start without it.</string>
+    <string name="continue_chat_in_review">The new memory is waiting for your review.</string>
+    <string name="continue_chat_review">Review memory</string>
+    <string name="continue_chat_new_memory_title">Start without the new memory?</string>
+    <string name="continue_chat_new_memory_making">It\'s still being made. It will be saved for the old chat only, and %1$s won\'t have it in the new one.</string>
+    <string name="continue_chat_new_memory_review">It\'s waiting for your review. It will be saved for the old chat only, and %1$s won\'t have it in the new one.</string>
+    <string name="continue_chat_new_memory_wait_line">It\'s still being made. Wait until it\'s done, then start.</string>
+    <string name="continue_chat_new_memory_wait">Wait</string>
     <string name="continue_chat_busy">Wait until the reply is saved, then try again.</string>
     <string name="continue_chat_editing">Finish editing your message first.</string>
     <string name="continue_chat_not_open">This chat isn\'t open any more. Go back and open it again.</string>

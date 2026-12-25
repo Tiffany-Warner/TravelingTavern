@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.chats.NewChatFailure
 import com.tiffles.travelingtavern.domain.model.chats.NewChatResult
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -33,8 +34,8 @@ class ContinueChatContentTest {
 
     private fun string(id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
-    private fun book(memories: Int = 0, summaries: Int = 0, trackers: Int = 0, clips: Int = 0, uncovered: Int = 0, noneCovered: Boolean = false) =
-        MemoriesCard.Book(memories, summaries, trackers, clips, uncovered, noneCovered)
+    private fun book(memories: Int = 0, summaries: Int = 0, trackers: Int = 0, clips: Int = 0, uncovered: Int = 0, noneCovered: Boolean = false, first: MemoryFirst? = null) =
+        MemoriesCard.Book(memories, summaries, trackers, clips, uncovered, noneCovered, first)
 
     private fun show() = composeRule.setContent {
         TravelingTavernTheme {
@@ -45,6 +46,9 @@ class ContinueChatContentTest {
                     onTextChange = { calls += "text $it" },
                     onPickGreeting = { calls += "pick $it" },
                     onRetry = { calls += "retry" },
+                    onMakeMemory = { calls += "make" },
+                    onReview = { calls += "review" },
+                    onChooseLorebook = { calls += "lorebook" },
                     onStart = { calls += "start" },
                     onConfirm = { calls += "yes" },
                     onCancelQuestion = { calls += "no" }
@@ -98,6 +102,75 @@ class ContinueChatContentTest {
         composeRule.onNodeWithText(string(R.string.lorebook_retry)).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsEnabled().performClick()
         assertEquals(listOf("retry", "start"), calls)
+    }
+
+    @Test
+    fun aMemoryCanBeMadeFirst_unlessSomethingIsInTheWay() {
+        show()
+        hides("Make a memory first")
+        shows(book(memories = 24, uncovered = 14, first = MemoryFirst.Offer()), "Sends them to the model Memory Books is set up with.")
+        composeRule.onNodeWithText("Make a memory first").performScrollTo().performClick()
+        assertEquals(listOf("make"), calls)
+
+        shows(book(memories = 24, uncovered = 1, first = MemoryFirst.Offer()), "Sends it to the model Memory Books is set up with.")
+        shows(book(memories = 24, uncovered = 14, first = MemoryFirst.Offer(MakeMemoryBlock.ReplyRunning)), "Wait for the reply to finish.")
+        composeRule.onNodeWithText("Make a memory first").assertIsNotEnabled()
+        hides("Sends them to the model Memory Books is set up with.")
+
+        shows(
+            book(memories = 24, uncovered = 14, first = MemoryFirst.Offer(hasFailed = true)),
+            "The memory wasn't made. Try again, or start without it.", "The last 14 messages aren't in a memory, so Mara won't remember them."
+        )
+        composeRule.onNodeWithText("Make a memory first").assertIsEnabled()
+    }
+
+    @Test
+    fun whileAMemoryIsMadeStartStaysOn_andAReviewCanBeOpened() {
+        fun making(last: Int?, range: IntRange? = null, isReviewed: Boolean = false, isAsking: Boolean = false) =
+            book(memories = 24, uncovered = 14, first = MemoryFirst.Making(last, range, isReviewed, isAsking = isAsking))
+        show()
+        shows(making(14, isReviewed = true), "Making a memory of the last 14 messages")
+        composeRule.onNodeWithText("This can take a few minutes. It opens here when it's ready to review.").assertIsDisplayed()
+        hides("Make a memory first", "The last 14 messages aren't in a memory, so Mara won't remember them.")
+        composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsEnabled()
+
+        shows(making(1), "Making a memory of the last message")
+        composeRule.onNodeWithText("This can take a few minutes.").assertIsDisplayed()
+        shows(making(null, 3..5), "Making a memory of messages 3–5")
+        shows(making(null, isAsking = true), "Making a memory")
+        composeRule.onNodeWithText("SillyTavern is waiting for an answer in the chat.").assertIsDisplayed()
+
+        shows(book(memories = 24, uncovered = 14, first = MemoryFirst.InReview), "The new memory is waiting for your review.")
+        composeRule.onNodeWithText("Review memory").performScrollTo().performClick()
+        assertEquals(listOf("review"), calls)
+    }
+
+    @Test
+    fun aLorebookCanBeChosenInAutomaticModeOnly() {
+        state = state.copy(card = MemoriesCard.NoBook(manual = true))
+        show()
+        hides("Choose a lorebook")
+        state = state.copy(card = MemoriesCard.NoBook(manual = false))
+        composeRule.onNodeWithText("Choose a lorebook").performScrollTo().performClick()
+        assertEquals(listOf("lorebook"), calls)
+    }
+
+    @Test
+    fun startBeforeTheNewMemoryIsSavedAsks() {
+        state = state.copy(question = ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = true))
+        show()
+        composeRule.onNodeWithText("Start without the new memory?").assertIsDisplayed()
+        composeRule.onNodeWithText("It's still being made. It will be saved for the old chat only, and Mara won't have it in the new one.").assertIsDisplayed()
+        composeRule.onNodeWithText("Wait").performClick()
+        composeRule.onNodeWithText("Start anyway").performClick()
+        assertEquals(listOf("no", "yes"), calls)
+
+        state = state.copy(question = ContinueChatQuestion.WithoutNewMemory(inReview = true, canStart = true))
+        composeRule.onNodeWithText("It's waiting for your review. It will be saved for the old chat only, and Mara won't have it in the new one.").assertIsDisplayed()
+
+        state = state.copy(question = ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = false))
+        composeRule.onNodeWithText("It's still being made. Wait until it's done, then start.").assertIsDisplayed()
+        hides("Start anyway")
     }
 
     @Test
@@ -158,10 +231,13 @@ class ContinueChatContentTest {
 
     @Test
     fun whileStartingOnlyBackWorks() {
-        state = state.copy(isStarting = true, greetings = listOf(Greeting(null, "Hi.")))
+        state = state.copy(
+            isStarting = true, greetings = listOf(Greeting(null, "Hi.")), card = book(memories = 24, uncovered = 14, first = MemoryFirst.Offer())
+        )
         show()
         composeRule.onNodeWithText("Starting…").assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.continue_chat_greeting)).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Make a memory first").performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(string(R.string.chat_back)).performClick()
         assertEquals(listOf("back"), calls)
     }

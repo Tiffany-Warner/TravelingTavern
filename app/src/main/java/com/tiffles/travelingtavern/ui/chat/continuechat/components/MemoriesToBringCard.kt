@@ -25,22 +25,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatActions
 import com.tiffles.travelingtavern.ui.chat.continuechat.MemoriesCard
+import com.tiffles.travelingtavern.ui.chat.continuechat.MemoryFirst
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import com.tiffles.travelingtavern.ui.theme.extendedColors
 
-/** Which of the chat's memories the new chat gets, and what character [name] won't remember. */
+/** Which of the chat's memories the new chat gets, and what character [name] won't remember. [enabled]: its buttons work. */
 @Composable
-internal fun MemoriesToBringCard(card: MemoriesCard, name: String, canRetry: Boolean, onRetry: () -> Unit) {
+internal fun MemoriesToBringCard(card: MemoriesCard, name: String, enabled: Boolean, actions: ContinueChatActions) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (card) {
-                MemoriesCard.Loading -> LoadingSpinner()
+                MemoriesCard.Loading, MemoriesCard.Rereading -> LoadingSpinner()
                 MemoriesCard.Failed -> {
                     CardTitle(stringResource(R.string.memories_load_failed))
-                    OutlinedButton(onClick = onRetry, enabled = canRetry, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.lorebook_retry))
-                    }
+                    CardButton(stringResource(R.string.lorebook_retry), onClick = actions.onRetry, enabled = enabled)
                 }
                 is MemoriesCard.Off -> {
                     CardTitle(stringResource(R.string.continue_chat_none))
@@ -51,8 +51,12 @@ internal fun MemoriesToBringCard(card: MemoriesCard, name: String, canRetry: Boo
                     CardTitle(stringResource(R.string.continue_chat_none))
                     CardLine(stringResource(R.string.continue_chat_no_book, name))
                     if (card.manual) CardLine(stringResource(R.string.continue_chat_no_book_manual))
+                    else CardButton(stringResource(R.string.memories_choose_lorebook), onClick = actions.onChooseLorebook, enabled = enabled)
                 }
-                is MemoriesCard.Book -> BookLines(card, name)
+                is MemoriesCard.Book -> {
+                    BookLines(card, name)
+                    card.first?.let { MemoryFirstPart(it, card.uncovered, enabled = enabled, actions = actions) }
+                }
             }
         }
     }
@@ -78,6 +82,8 @@ private fun BookLines(book: MemoriesCard.Book, name: String) {
         }
     }
     when {
+        // The part below tells what happens to those messages.
+        book.first is MemoryFirst.Making || book.first == MemoryFirst.InReview -> Unit
         book.uncovered > 0 -> {
             val line = if (book.isEmpty && book.noneCovered) R.plurals.continue_chat_uncovered_all else R.plurals.continue_chat_uncovered
             CardLine(pluralStringResource(line, book.uncovered, book.uncovered, name))
@@ -114,7 +120,12 @@ private fun CoveredLine() {
 private fun CardTitle(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
 
 @Composable
-private fun CardLine(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
+internal fun CardLine(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
+
+@Composable
+internal fun CardButton(text: String, onClick: () -> Unit, enabled: Boolean) {
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) { Text(text) }
+}
 
 @Composable
 private fun LoadingSpinner() {
@@ -131,11 +142,11 @@ private fun MemoriesToBringCardPreview() {
             listOf(
                 MemoriesCard.Loading,
                 MemoriesCard.Book(memories = 25, summaries = 2, trackers = 1, clips = 0, uncovered = 0, noneCovered = false),
-                MemoriesCard.Book(memories = 0, summaries = 0, trackers = 0, clips = 0, uncovered = 14, noneCovered = true),
-                MemoriesCard.NoBook(manual = true),
+                MemoriesCard.Book(memories = 0, summaries = 0, trackers = 0, clips = 0, uncovered = 14, noneCovered = true, first = MemoryFirst.Offer()),
+                MemoriesCard.NoBook(manual = false),
                 MemoriesCard.Off(lorebook = "Harbor Story"),
                 MemoriesCard.Failed
-            ).forEach { MemoriesToBringCard(it, name = "Mara", canRetry = true, onRetry = {}) }
+            ).forEach { MemoriesToBringCard(it, name = "Mara", enabled = true, actions = ContinueChatActions()) }
         }
     }
 }

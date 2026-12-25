@@ -39,15 +39,21 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.ui.chat.ChatLorebookViewModel
+import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
+import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.continuechat.components.GreetingSheet
 import com.tiffles.travelingtavern.ui.chat.continuechat.components.MemoriesToBringCard
 import com.tiffles.travelingtavern.ui.chat.continuechat.components.StartChatBar
+import com.tiffles.travelingtavern.ui.chat.continuechat.components.WithoutNewMemoryDialog
 import com.tiffles.travelingtavern.ui.components.InfoSheet
 import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.TextWithInfo
 import com.tiffles.travelingtavern.ui.components.boldStart
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The screen's taps, grouped so previews and tests stay readable. */
@@ -56,6 +62,9 @@ data class ContinueChatActions(
     val onTextChange: (String) -> Unit = {},
     val onPickGreeting: (String) -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onMakeMemory: () -> Unit = {},
+    val onReview: () -> Unit = {},
+    val onChooseLorebook: () -> Unit = {},
     val onStart: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onCancelQuestion: () -> Unit = {}
@@ -63,28 +72,37 @@ data class ContinueChatActions(
 
 /**
  * Continue in a new chat, over Chat. [onStarted]: the page has the new chat open; [onOpenChat]: it is saved,
- * but Chat still has to open it.
+ * but Chat still has to open it. A memory preview for this chat opens Review memory here, as it does over Chat,
+ * and Choose a lorebook opens Chat's lorebook sheet.
  */
 @Composable
 fun ContinueChatScreen(
     onBack: () -> Unit,
     onStarted: () -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
-    viewModel: ContinueChatViewModel = hiltViewModel()
+    onOpenReview: (PendingReview) -> Unit,
+    viewModel: ContinueChatViewModel = hiltViewModel(),
+    lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
+    memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val leave by rememberUpdatedState(onBack)
     val started by rememberUpdatedState(onStarted)
     val openChat by rememberUpdatedState(onOpenChat)
+    val openReview by rememberUpdatedState(onOpenReview)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 ContinueChatEvent.Leave -> leave()
                 ContinueChatEvent.Started -> started()
                 is ContinueChatEvent.OpenChat -> openChat(viewModel.characterId, event.chatFile)
+                is ContinueChatEvent.OpenReview -> openReview(event.review)
             }
         }
     }
+    // Nothing opens over a start: it ends with another chat.
+    LaunchedEffect(memoryReviewViewModel, uiState.isStarting) { memoryReviewViewModel.onChatShown(!uiState.isStarting) }
+    MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     BackHandler(onBack = viewModel::onBack)
     ContinueChatContent(
         uiState = uiState,
@@ -93,10 +111,29 @@ fun ContinueChatScreen(
             onTextChange = viewModel::onTextChange,
             onPickGreeting = viewModel::onPickGreeting,
             onRetry = viewModel::readMemories,
+            onMakeMemory = viewModel::makeMemoryFirst,
+            onReview = viewModel::openReview,
+            onChooseLorebook = { lorebookViewModel.open(viewModel.chatFile) },
             onStart = viewModel::onStart,
             onConfirm = viewModel::onConfirm,
             onCancelQuestion = viewModel::onCancelQuestion
         )
+    )
+    LorebookSheet(lorebookViewModel, onSettled = viewModel::refreshMemories)
+}
+
+/** Chat's lorebook sheet. [onSettled]: it was closed, and what it saved is saved. */
+@Composable
+private fun LorebookSheet(viewModel: ChatLorebookViewModel, onSettled: () -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (!state.isOpen) return
+    ChatLorebookSheet(
+        state = state,
+        onPick = viewModel::pick,
+        onRemove = viewModel::requestRemove,
+        onConfirm = viewModel::confirm,
+        onCancelConfirm = viewModel::cancelConfirm,
+        onDismiss = { viewModel.dismiss(onSettled) }
     )
 }
 
@@ -139,7 +176,7 @@ fun ContinueChatContent(uiState: ContinueChatUiState, actions: ContinueChatActio
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics { heading() }
                 )
-                MemoriesToBringCard(uiState.card, name = uiState.name, canRetry = !uiState.isStarting, onRetry = actions.onRetry)
+                MemoriesToBringCard(uiState.card, name = uiState.name, enabled = !uiState.isStarting, actions = actions)
             }
         }
     }
@@ -241,6 +278,7 @@ private fun Question(question: ContinueChatQuestion, name: String, actions: Cont
             onConfirm = actions.onConfirm,
             onDismiss = actions.onCancelQuestion
         )
+        is ContinueChatQuestion.WithoutNewMemory -> WithoutNewMemoryDialog(question, name, onStart = actions.onConfirm, onWait = actions.onCancelQuestion)
     }
 }
 
@@ -254,7 +292,7 @@ private fun ContinueChatPreview() {
                 name = "Mara",
                 text = "*Three weeks later. Rain again.* \"You came back,\" Mara says.",
                 greetings = listOf(Greeting(null, "\"You're late,\" Mara says.")),
-                card = MemoriesCard.Book(memories = 24, summaries = 2, trackers = 1, clips = 0, uncovered = 14, noneCovered = false)
+                card = MemoriesCard.Book(memories = 24, summaries = 2, trackers = 1, clips = 0, uncovered = 14, noneCovered = false, first = MemoryFirst.Offer())
             ),
             actions = ContinueChatActions()
         )

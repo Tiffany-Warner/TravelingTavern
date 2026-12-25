@@ -130,11 +130,15 @@ class ChatLorebookViewModel @Inject constructor(
         }
     }
 
-    /** Closes the sheet; a change being saved is neither cancelled nor undone. */
-    fun dismiss() {
+    /** Closes the sheet; a change being saved is neither cancelled nor undone. [onSettled]: called once it has ended. */
+    fun dismiss(onSettled: () -> Unit = {}) {
         loadJob?.cancel()
         session++
         sheet.value = SheetState()
+        viewModelScope.launch {
+            writeJob?.join()
+            onSettled()
+        }
     }
 
     /** Sets [name] at once when the chat has no lorebook; otherwise asks before replacing. */
