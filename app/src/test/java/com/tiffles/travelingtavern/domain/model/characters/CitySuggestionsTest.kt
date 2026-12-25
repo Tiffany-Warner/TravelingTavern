@@ -54,9 +54,10 @@ class CitySuggestionsTest {
         val places = listOf(
             City("Indian/Christmas", "Christmas", "Christmas Island"), City("Pacific/Easter", "Easter", "Chile"),
             City("Antarctica/Troll", "Troll", "Antarctica"), City("Antarctica/Casey", "Casey", "Antarctica"),
-            City("Indian/Reunion", "Réunion", "Réunion")
+            City("Indian/Reunion", "Réunion", "Réunion"),
+            City("Asia/Oral", "Oral", "Kazakhstan"), City("America/Resolute", "Resolute", "Canada")
         )
-        assertEquals(none, suggestCities(places, "Loves Christmas and Easter. A Troll called Casey. Reunion after ten years", "Haru").map { it.name })
+        assertEquals(none, suggestCities(places, "Loves Christmas and Easter. A Troll called Casey. Reunion after ten years. Oral history. Resolute.", "Haru").map { it.name })
         assertEquals(places.take(1), suggestCities(places, "Born on Christmas Island", "Haru"))
     }
 
@@ -64,6 +65,14 @@ class CitySuggestionsTest {
     fun `the longer name wins, so a part of it isn't read as another country`() {
         assertEquals(listOf("Malabo"), suggested("Equatorial Guinea"))
         assertEquals(listOf("Malabo", "Conakry"), suggested("From Equatorial Guinea to Guinea"))
+    }
+
+    @Test
+    fun `a longer place name isn't read as the place inside it`() {
+        val places = SOME_CITIES + City("Europe/Jersey", "Jersey", "Jersey") + City("Europe/Dublin", "Dublin", "Ireland")
+        fun names(about: String) = suggestCities(places, about, "Haru").map { it.name }
+        listOf("New Jersey", "Papua New Guinea", "Northern Ireland").forEach { assertEquals(it, none, names("Born in $it.")) }
+        assertEquals(listOf("Jersey", "Dublin", "Tokyo"), names("Jersey, then Ireland, New Jersey and Tokyo"))
     }
 
     @Test

@@ -312,8 +312,13 @@ class RealTimeViewModelTest {
         vm.setHome(OSAKA)
         assertEquals(1, closings.size)
         assertTrue(realTime.changes.isEmpty())
+        realTime.result = RealTimeChange.Failed
         vm.setHome(TOKYO)
         assertEquals(listOf("${haru.id} home=Asia/Tokyo/Tokyo"), realTime.changes)
+        realTime.result = RealTimeChange.Saved
+        vm.setHome(OSAKA)
+        assertEquals("after a failed save the old city is saved for real", "${haru.id} home=Asia/Tokyo/Osaka", realTime.changes.last())
+        assertEquals(2, closings.size)
 
         realTime.saved = Result.success(RealTime(isOn = true, zone = "Mars/Olympus", city = "Olympus"))
         vm.open()

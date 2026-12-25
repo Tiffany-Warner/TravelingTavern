@@ -13,6 +13,9 @@ private val ZONES_NAMED_LIKE_WORDS = setOf(
     "Indian/Christmas", "Pacific/Easter", "Pacific/Midway", "Asia/Oral", "America/Resolute", "Indian/Reunion", "Pacific/Wake"
 )
 
+/** Longer names with a place of the list inside, which they don't mean: "New Jersey" isn't Jersey. */
+private val OTHER_PLACES = listOf("New Jersey", "Northern Ireland", "Papua New Guinea")
+
 /** Research stations, called Casey, Davis or Troll. */
 private const val ANTARCTICA = "Antarctica/"
 
@@ -30,8 +33,9 @@ fun suggestCities(cities: List<City>, about: String, characterName: String): Lis
         .flatMap { (name, city) -> text.findWord(name).map { start -> Match(start, start + name.length, city) } }
 
     val named = matchesOf(cities.filterNot { it.isNamedLikeAWord() }.groupBy { it.name }.mapValues { it.value.first() })
-    val countriesOfNamed = named.map { it.city.country }.toSet()
-    val matches = (named + matchesOf(oneZoneCountries(cities) - countriesOfNamed))
+    val countriesOfNamed = named.mapNotNull { it.city?.country }.toSet()
+    val others = OTHER_PLACES.flatMap { name -> text.findWord(name).map { Match(it, it + name.length, city = null) } }
+    val matches = (named + matchesOf(oneZoneCountries(cities) - countriesOfNamed) + others)
         // The longest name first, so "Equatorial Guinea" isn't read as "Guinea".
         .sortedWith(compareBy<Match> { it.start }.thenByDescending { it.end })
     val found = LinkedHashSet<City>()
@@ -39,13 +43,13 @@ fun suggestCities(cities: List<City>, about: String, characterName: String): Lis
     for (match in matches) {
         if (match.start < end) continue
         end = match.end
-        found += match.city
+        found += match.city ?: continue
         if (found.size == MAX_SUGGESTIONS) break
     }
     return found.toList()
 }
 
-private data class Match(val start: Int, val end: Int, val city: City)
+private data class Match(val start: Int, val end: Int, val city: City?)
 
 private fun City.isNamedLikeAWord(): Boolean = zone in ZONES_NAMED_LIKE_WORDS || zone.startsWith(ANTARCTICA)
 

@@ -157,7 +157,8 @@ class RealTimeViewModel @Inject constructor(
     /** Moves the character to [city], or to the user's own time when null. [homeSaved] follows once it is saved. */
     fun setHome(city: City?) {
         val state = sheet.value
-        if (state.isHome(city) && !state.isSaving) {
+        // After a save without an answer the card may have the other city all the same, so this one is saved again.
+        if (state.isHome(city) && !state.isSaving && state.problem != RealTimeProblem.NotSaved) {
             homeSavedChannel.trySend(Unit)
             return
         }
