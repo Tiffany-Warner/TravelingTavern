@@ -72,16 +72,15 @@ class VoiceRepositoryImpl @Inject constructor(
         trying("Voice not saved") { store.setCharacter(characterId, voiceId) }
 
     override suspend fun playSample(voiceId: String, onStarted: () -> Unit): Boolean = trying("Sample not played") {
-        val file = files.sampleFile(voiceId)
-        if (!file.exists()) makeSample(voiceId, file)
+        val file = withContext(Dispatchers.IO) { files.sampleFile(voiceId).also { if (!it.exists()) makeSample(voiceId, it) } }
         val played = player.play(file, onStarted)
         // Whatever was wrong with it, the next tap makes a new one.
-        if (!played) file.delete()
+        if (!played) withContext(Dispatchers.IO) { file.delete() }
         played
     }.getOrDefault(false)
 
     /** Made under another name first, so a sample that was cancelled halfway never counts as one. */
-    private suspend fun makeSample(voiceId: String, file: File) = withContext(Dispatchers.IO) {
+    private suspend fun makeSample(voiceId: String, file: File) {
         val unfinished = files.noteFile(".wav")
         try {
             withTimeoutOrNull(SAMPLE_LIMIT) { speech.speak(SAMPLE_TEXT, voiceId, unfinished) } ?: throw IOException("Too slow")

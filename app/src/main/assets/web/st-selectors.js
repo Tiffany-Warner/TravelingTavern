@@ -257,6 +257,7 @@
             fileName: 'name',
             fileData: 'data',
             filePath: 'path',
+            folder: '/user/files/',
             fileStart: 'tt-voice-',
             fileEnd: '.m4a',
             audioType: 'audio/mp4',

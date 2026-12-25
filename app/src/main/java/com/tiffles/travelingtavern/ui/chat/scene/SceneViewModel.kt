@@ -107,7 +107,7 @@ class SceneViewModel @Inject constructor(
         sheet.update { it.copy(isOpen = false, loadFailed = false, problem = null) }
     }
 
-    /** Chat isn't showing any more: a voice note that plays or is being made stops. */
+    /** Chat isn't showing any more: a voice note that plays stops, and none starts. */
     fun onChatLeft() = voices.stopVoiceNote()
 
     /** Turns Mind read [on] or off in the chat the page has open now. Asks the model for nothing. */

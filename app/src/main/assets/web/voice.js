@@ -45,8 +45,8 @@
     // ---- What is read aloud
 
     /** A pair of quotation marks and what is between them; an unclosed one runs to the end, as after Stop. */
-    const QUOTED = /"([^"]*)(?:"|$)|“([^“”]*)(?:”|$)|„([^“”"]*)(?:[“”"]|$)|«([^«»]*)(?:»|$)|「([^」]*)(?:」|$)|『([^』]*)(?:』|$)/g;
-    const QUOTE_AT_EDGE = /^["“„«「『]|["“”»」』]$/;
+    const QUOTED = /"([^"]*)(?:"|$)|“([^“”]*)(?:”|$)|„([^“”"]*)(?:[“”"]|$)|«([^«»]*)(?:»|$)|»([^«»]*)(?:«|$)|「([^」]*)(?:」|$)|『([^』]*)(?:』|$)/g;
+    const QUOTE_AT_EDGE = /^["“„«»「『]|["“”«»」』]$/;
 
     /**
      * What a voice says for a message's [text]: without its actions, thoughts, notes in brackets, code, HTML and
@@ -78,14 +78,15 @@
         return left;
     }
 
-    /** Without what stands between single stars or underscores: actions. Bold text keeps its words. */
+    /** Without what stands between single stars or underscores: actions, also one that Stop cut off. Bold text keeps its words. */
     function withoutEmphasis(text) {
         return text
             .replace(/^[ \t]*(?:[-*_=][ \t]*){3,}$/gm, '')
             .replace(/^[ \t]*[-*+][ \t]+/gm, '')
             .replace(/\*{2,}|_{2,}/g, '')
             .replace(/\*(?=[^\s*])[^*\n]*(?:\n(?!\s*\n)[^*\n]*)*\*/g, function (part) { return /\s\*$/.test(part) ? part : ' '; })
-            .replace(/(?<![\p{L}\p{N}_])_(?=[^\s_])[^_\n]*(?:\n(?!\s*\n)[^_\n]*)*(?<=\S)_(?![\p{L}\p{N}_])/gu, ' ');
+            .replace(/(?<![\p{L}\p{N}_])_(?=[^\s_])[^_\n]*(?:\n(?!\s*\n)[^_\n]*)*(?<=\S)_(?![\p{L}\p{N}_])/gu, ' ')
+            .replace(/(^|\s)\*(?=[^\s*])[^*\n]*$/, '$1');
     }
 
     function withoutSigns(text) {
@@ -143,7 +144,7 @@
         const problems = new Map();
         /** Audio being made or fetched, by note: `{ requestId, isCancelled, controller }`. */
         const jobs = new Map();
-        /** Audio in memory until the chat closes, by note: `{ url, blob, seconds, wave, by, path, isKept, isKeeping, isSaving }`. */
+        /** Audio in memory until the chat closes, by note: `{ url, blob, seconds, wave, by, path, isMarked, isKept, isKeeping, isSaving }`. */
         const clips = new Map();
         /** What the app is making, by request: `{ pieces, end }`. */
         const requests = new Map();
@@ -531,7 +532,7 @@
 
         function putClip(key, clip) {
             dropClip(key);
-            clips.set(key, Object.assign({ url: URL.createObjectURL(clip.blob), isKept: false, isKeeping: false, isSaving: false }, clip));
+            clips.set(key, Object.assign({ url: URL.createObjectURL(clip.blob), isMarked: false, isKept: false, isKeeping: false, isSaving: false }, clip));
         }
 
         function dropClip(key) {
@@ -566,7 +567,7 @@
             if (!made) return 'failed';
             let path = null;
             try {
-                path = await upload(made.blob, job.controller);
+                path = await upload(made.blob);
             } catch (e) {
                 // It still plays from memory, and is saved with the next chance.
                 if (!job.isCancelled) kit.postError('Voice note not uploaded: ' + (e && e.name));
@@ -576,7 +577,6 @@
                 return false;
             }
             putClip(key, Object.assign({ path: path }, made));
-            markClip(key);
             return true;
         }
 
@@ -637,16 +637,21 @@
             return btoa(text);
         }
 
-        /** Saves [blob] in SillyTavern under a new name; its path. */
-        async function upload(blob, controller) {
+        /** Saves [blob] in SillyTavern under a new name; its path. A cancelled note's goes on to its end, so its file can be deleted. */
+        async function upload(blob) {
             const name = V.fileStart + Date.now() + '-' + randomName() + V.fileEnd;
             const data = await base64Of(blob);
-            return withLimit(controller, async function (signal) {
+            const saving = withLimit(new AbortController(), async function (signal) {
                 const response = await kit.postJson(kit.context(), V.uploadPath, { [V.fileName]: name, [V.fileData]: data }, signal);
                 if (!response.ok) throw new Error('Not uploaded');
                 const path = (await response.json())[V.filePath];
                 if (!V.ownFile.test(path)) throw new Error('Unknown path');
                 return path;
+            });
+            return saving.catch(function (e) {
+                // SillyTavern may have it all the same; the next try has another name.
+                deleteFile(V.folder + name);
+                throw e;
             });
         }
 
@@ -662,11 +667,15 @@
 
         // ---- Keeping it in the chat
 
-        /** Writes clip [key] into its message's mark; false when that message isn't there. */
+        /**
+         * Writes clip [key] into its message's mark; false when that message isn't there. Only right before the
+         * chat is saved: from then on the saved chat may name the file, so leaving the chat doesn't delete it.
+         */
         function markClip(key) {
             const clip = clips.get(key);
             const message = clip && clip.path && !kit.chatIncomplete() ? find(key) : null;
             if (!message) return false;
+            clip.isMarked = true;
             if (noteOf(message).path !== clip.path) {
                 setShownMark(message, Object.assign(plainMark(), { path: clip.path, seconds: clip.seconds, wave: clip.wave.slice(), by: clip.by }));
                 draw();
@@ -682,7 +691,7 @@
         /**
          * Saves clip [key] for good: its file if it has none yet, the mark, then the chat, once nothing else is
          * being written. When that fails, the next reply or tap in this chat tries again. When the chat was
-         * closed meanwhile, the file is deleted.
+         * closed before that, the file is deleted.
          */
         async function keep(key) {
             const clip = clips.get(key);
@@ -690,7 +699,7 @@
             const isHere = function () { return clips.get(key) === clip; };
             clip.isKeeping = true;
             try {
-                if (!clip.path) clip.path = await upload(clip.blob, new AbortController());
+                if (!clip.path) clip.path = await upload(clip.blob);
                 if (!await whenFree(isHere)) return;
                 if (!markClip(key)) {
                     // Deleted, edited or swiped away.
@@ -705,7 +714,7 @@
             } finally {
                 clip.isKeeping = false;
                 clip.isSaving = false;
-                if (!isHere() && !clip.isKept) deleteFile(clip.path);
+                if (!isHere() && !clip.isMarked) deleteFile(clip.path);
             }
         }
 
@@ -723,7 +732,7 @@
             if (player && player.key === key) stopPlaying();
             dropClip(key);
             // Its `keep` deletes the file at its end; without one running, here.
-            if (!clip.isKeeping) deleteFile(clip.path);
+            if (!clip.isKeeping && !clip.isMarked) deleteFile(clip.path);
         }
 
         /** True once a save of the open chat can't come between anything else; false when [isWanted] says no before that, or it takes too long. */
@@ -743,6 +752,7 @@
             const now = kit.openChat();
             if (!isSameChat(now, chat)) safely(leaveChat);
             chat = now;
+            open.clear();
             safely(draw);
             // Read again: a mark that wasn't saved yet is gone from the page.
             keepAll();
@@ -755,7 +765,6 @@
                 if (entry[1].isKept) dropClip(entry[0]);
                 else dropUnkept(entry[0], entry[1]);
             });
-            open.clear();
             problems.clear();
             writing = null;
         }

@@ -187,8 +187,13 @@
     /**
      * Saves the open chat with SillyTavern's own save; true once the server has it. Gives up at [deadline].
      * The caller has checked that nothing else is being written, and called the kit's `noteChatWrite`.
+     * No other chat is opened until it ends.
      */
-    window.__ttSaveChat = async function (kit, deadline) {
+    window.__ttSaveChat = function (kit, deadline) {
+        return kit.asChatSave(function () { return saveChat(kit, deadline); });
+    };
+
+    async function saveChat(kit, deadline) {
         const S = window.__ttSelectors;
         const left = deadline - Date.now();
         const watch = kit.watchUpload(S.api.chatSaves[0], left);
@@ -202,7 +207,7 @@
             clearTimeout(timer);
             watch.stop();
         }
-    };
+    }
 
     /**
      * Saves what [newPart] returns as prompt or value [id] of [set], after every change asked for before it.

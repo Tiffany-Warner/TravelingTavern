@@ -1016,7 +1016,7 @@
          */
         setChatLorebook: function (requestId, characterId, chatFile, name) {
             answer(requestId, async function () {
-                const isBusy = function () { return generating || replySavePending() || refusesChatWrite(context()); };
+                const isBusy = function () { return generating || chatSavePending() || refusesChatWrite(context()); };
                 if (isBusy()) {
                     postResult(requestId, false, { error: 'busy' });
                     return;
@@ -1812,7 +1812,7 @@
             answer(false, 'notFound');
             return;
         }
-        if (generating || replySavePending() || refusesChatWrite(context())) {
+        if (generating || chatSavePending() || refusesChatWrite(context())) {
             answer(false, 'busy');
             return;
         }
@@ -2694,15 +2694,39 @@
      */
     let switching = false;
 
+    /** Saves of the open chat that a part has started ([asChatSave]). */
+    let partSaves = 0;
+
+    /**
+     * Runs a part's [save] of the open chat. Until it ends the page doesn't open, start or delete a chat:
+     * SillyTavern waits 100 ms, without showing that it saves, before it takes whichever chat is open then, and
+     * a chat that is only just being opened would be saved empty. False, and nothing is saved, when the page is
+     * switching already.
+     */
+    async function asChatSave(save) {
+        if (switching) return false;
+        partSaves++;
+        try {
+            return await save();
+        } finally {
+            partSaves--;
+        }
+    }
+
+    /** The open chat has something that isn't saved yet: a reply that just ended, or what a part is saving. */
+    function chatSavePending() {
+        return replySavePending() || partSaves > 0;
+    }
+
     /**
      * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
-     * only for a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
+     * only for a part's save (which has its own limit), a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
      * save's answer and SillyTavern clearing its saving flag) or for a reply that is starting, or
      * it may start right now and the next check starts it. Anything else blocking it (a running
      * reply, another save, a re-read) ends the wait.
      */
     function switchWaitGoesOn() {
-        if (replySavePending() || replyStarting()) return true;
+        if (chatSavePending() || replyStarting()) return true;
         if (!scriptExports || generating || switching || chatIncomplete(context()) || scriptExports[S.isSendPress]) return false;
         if (!scriptExports[S.isChatSaving]) return true;
         return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
@@ -2719,7 +2743,7 @@
             return new Promise(function (resolve) {
                 (function check() {
                     if (serial !== selectSerial || finished()) resolve(false);
-                    else if (!switching && !(chatRereading() && chatIncomplete(context())) && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending() && !replyStarting()) resolve(true);
+                    else if (!switching && !(chatRereading() && chatIncomplete(context())) && !script[S.isChatSaving] && !script[S.isSendPress] && !chatSavePending() && !replyStarting()) resolve(true);
                     else setTimeout(check, SWITCH_POLL_MS);
                 })();
             });
@@ -3653,7 +3677,7 @@
                 return;
             }
             const ctx = context();
-            if (generating || replySavePending() || refusesChatWrite(ctx)) {
+            if (generating || chatSavePending() || refusesChatWrite(ctx)) {
                 postChatResult(requestId, false, 'busy');
                 return;
             }
@@ -3685,7 +3709,7 @@
                 return;
             }
             const isOpen = isOpenChat(ctx, id, chatFile);
-            if (isOpen && (generating || replySavePending() || refusesChatWrite(ctx))) {
+            if (isOpen && (generating || chatSavePending() || refusesChatWrite(ctx))) {
                 postChatResult(requestId, false, 'busy');
                 return;
             }
@@ -4266,7 +4290,7 @@
 
     /** A reply is being written, or the last one isn't saved yet. */
     function isReplyRunning(ctx) {
-        return isSillyTavernBusy(ctx) || replySettling || replySavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
+        return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
     // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js, real-time.js, presets.js), injected before
@@ -4374,7 +4398,7 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
-        noteChatWrite: noteChatWrite,
+        noteChatWrite: noteChatWrite, asChatSave: asChatSave,
         /** A part's reply is over, perhaps before SillyTavern showed Stop: no "…" card, and runs what waited for it. */
         replyOver: function () {
             refreshChatDecorations();
@@ -4424,7 +4448,7 @@
      * "Leave site?" then, and the edit is lost).
      */
     function reloadBlocker() {
-        if (generating || replySettling || replySavePending() || replyStarting()) return 'reply';
+        if (generating || replySettling || chatSavePending() || replyStarting()) return 'reply';
         if (scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress])) return 'reply';
         return isEditingMessage() ? 'edit' : null;
     }

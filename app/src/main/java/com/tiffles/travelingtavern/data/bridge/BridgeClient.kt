@@ -325,7 +325,7 @@ class BridgeClient @Inject constructor(
     suspend fun voiceAudioDone(requestId: String, about: VoiceNoteAbout?) =
         runUnchecked(BridgeScript.call("voiceAudioDone", JsonPrimitive(requestId), about?.toJson() ?: JsonNull))
 
-    /** Stops the voice note that plays or is being made. Not gated: it writes nothing. */
+    /** Stops the voice note that plays; audio being made is kept, but doesn't start. Not gated: it writes nothing. */
     suspend fun stopVoiceNote() = runUnchecked(BridgeScript.call("stopVoiceNote"))
 
     /**

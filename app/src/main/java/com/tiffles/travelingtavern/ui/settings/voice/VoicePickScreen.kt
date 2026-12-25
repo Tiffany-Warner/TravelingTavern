@@ -69,7 +69,12 @@ fun VoicePickScreen(onBack: () -> Unit, viewModel: VoicePickViewModel = hiltView
 
 @Composable
 fun VoicePickContent(uiState: VoicePickUiState, actions: VoicePickActions, modifier: Modifier = Modifier) {
-    val title = uiState.characterName?.let { stringResource(R.string.voice_pick_title, it) } ?: stringResource(R.string.voice_everyone_title)
+    val title = when (val name = uiState.characterName) {
+        null -> stringResource(R.string.voice_everyone_title)
+        // Not known yet.
+        "" -> stringResource(R.string.voice_title)
+        else -> stringResource(R.string.voice_pick_title, name)
+    }
     VoicePage(
         title = title,
         onBack = actions.onBack,

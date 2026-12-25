@@ -39,6 +39,6 @@ interface VoiceRepository {
      */
     suspend fun playSample(voiceId: String, onStarted: () -> Unit): Boolean
 
-    /** Stops the voice note that plays or is being made in the chat, for when Chat is left. */
+    /** Stops the voice note that plays in the chat, for when Chat is left. */
     fun stopVoiceNote()
 }
