@@ -133,8 +133,8 @@
         const FILE_LIMIT_MS = 30000;
         /** A service's audio can be some megabytes, and making it again costs the user money: its upload gets more time. */
         const SLOWEST_BYTES_PER_MS = 25;
-        /** What a second of sound takes at most: some services send it uncompressed (24,000 samples of 16 bit). */
-        const LARGEST_BYTES_PER_SECOND = 48000;
+        /** Some services send sound uncompressed: 24,000 samples a second of 16 bit. */
+        const WAV_BYTES_PER_SECOND = 48000;
         const SAVE_LIMIT_MS = 55000;
         const POLL_MS = 500;
         /** How long a clip's save waits for a reply or another save to end, before its next chance. */
@@ -570,7 +570,7 @@
                 if (response.status === 404) return null;
                 if (!response.ok) throw new Error('Not fetched');
                 return response.blob();
-            }, FILE_LIMIT_MS + note.seconds * LARGEST_BYTES_PER_SECOND / SLOWEST_BYTES_PER_MS);
+            }, FILE_LIMIT_MS + (/\.wav$/.test(note.path) ? note.seconds * WAV_BYTES_PER_SECOND / SLOWEST_BYTES_PER_MS : 0));
             if (job.isCancelled) return false;
             if (blob === null) {
                 jobs.delete(key);

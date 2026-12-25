@@ -166,7 +166,7 @@
         /** ElevenLabs' voices and OpenRouter's models, as last read; null: not yet, or no longer to be trusted. */
         let elevenVoices = null;
         let models = null;
-        /** The key typed at the last Connect that failed: `{ slot, service, endpoint, address, id }`. It is still in SillyTavern. */
+        /** The key typed at the last Connect that failed: `{ service, endpoint, address, id }`. It is still in SillyTavern. */
         let tried = null;
         /** Keys being saved or made active for a Connect. */
         let writesRunning = 0;
@@ -542,8 +542,10 @@
             const plan = planOf(service, saved(service));
             try {
                 return await limited(LIMITS[service].audio, controller, async function (signal) {
-                    await holdKey(plan, signal);
+                    // ElevenLabs' list needs the key too. The lists can take a while, so the last look is right before the text goes.
+                    if (service === 'elevenlabs' && !elevenVoices) await holdKey(plan, signal);
                     const voice = await voiceFor(plan, characterId);
+                    await holdKey(plan, signal);
                     return Object.assign(await speak(plan, voice, text, signal), { by: service + ':' + voice });
                 });
             } catch (e) {
@@ -713,10 +715,10 @@
                 const service = options.inUse();
                 const plan = isSetUp(service) ? planOf(service, saved(service)) : null;
                 if (!plan) throw new Error('Not set up');
-                if (service === 'elevenlabs') {
-                    await limited(LIST_LIMIT_MS, new AbortController(), function (signal) { return holdKey(plan, signal); });
-                }
-                return { voices: await voicesOf(plan, true) };
+                return limited(LIST_LIMIT_MS, new AbortController(), async function (signal) {
+                    if (service === 'elevenlabs') await holdKey(plan, signal);
+                    return { voices: await voicesOf(plan, true) };
+                });
             });
         }
 

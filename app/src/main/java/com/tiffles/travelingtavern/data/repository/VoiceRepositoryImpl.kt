@@ -93,8 +93,8 @@ class VoiceRepositoryImpl @Inject constructor(
         if (answer.ok && answer.sampleKey != null && answer.audio != null) {
             trying("Sample not kept") { withContext(Dispatchers.IO) { keepSample(answer.sampleKey) { it.writeSound(answer.audio) } } }
         }
-        if (answer.ok && service == VoiceService.ElevenLabs) {
-            // Another account has other voices, though the settings look the same.
+        if (answer.ok && service == VoiceService.ElevenLabs && settings.value?.setup?.service == service) {
+            // Another account has other voices, though the settings look the same. A new service's are read by who shows them.
             serviceVoices.value = null
             scope.launch { loadVoices() }
         }

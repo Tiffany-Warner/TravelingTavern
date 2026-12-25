@@ -165,6 +165,11 @@ class VoiceRepositoryImplTest {
         }
         assertEquals(VoiceConnectResult.Connected, repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key"))
         assertEquals("Adam", repository.voices.value?.all?.single()?.name)
+
+        // After a switch the new settings make whoever shows the voices read them.
+        use("kokoro")
+        repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key")
+        coVerify(exactly = 2) { client.requestVoiceList(any()) }
     }
 
     @Test
