@@ -247,6 +247,106 @@
             ownSettings: 'travelingtavern',
         }),
         /**
+         * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the
+         * page. Read in 1.19.1's preset-manager.js, openai.js and PromptManager.js, and tried in a live page.
+         */
+        presets: Object.freeze({
+            /** getContext(): (api) → that API's preset manager, null when it has none. */
+            getManager: 'getPresetManager',
+            /** The presets' `apiId`, and Chat Completion's `mainApi`. */
+            api: 'openai',
+            manager: Object.freeze({
+                /** () → every name, in the order of SillyTavern's own list. */
+                names: 'getAllPresets',
+                selectedName: 'getSelectedPresetName',
+                /** (name) → its option's value, undefined when there is none. */
+                find: 'findPreset',
+                /** (value) selects it; resolves once it is applied, and later when a listener takes long. */
+                select: 'selectPreset',
+                /** () → `presets` (array) and `preset_names` (name → index in it), both the page's own live ones. */
+                list: 'getPresetList',
+                listPresets: 'presets',
+                listNames: 'preset_names',
+            }),
+            /** The `<select>` the names are in; an option's value is its index in `presets`. */
+            dropdown: '#settings_preset_openai',
+            /** chatCompletionSettings: the name of the preset in use. */
+            inUse: 'preset_settings_openai',
+            /** chatCompletionSettings: while false, applying a preset skips what `isConnection` marks. */
+            bindConnection: 'bind_preset_to_connection',
+            modulePath: '/scripts/openai.js',
+            /** openai.js export: a preset's key → `[selector, setting, isCheckbox, isConnection]`. */
+            keys: 'settingsToUpdate',
+            keySelector: 0,
+            keyIsConnection: 3,
+            /** openai.js export: () → a preset of the settings as they are now, with every key. */
+            currentAsPreset: 'getChatCompletionPreset',
+            /** Older names of connection keys, which SillyTavern still reads from a preset (migrateChatCompletionSettings). */
+            oldConnectionKeys: Object.freeze([
+                'openrouter_sort_models', 'openrouter_group_models', 'chutes_sort_models', 'electronhub_sort_models', 'electronhub_group_models',
+            ]),
+            /** Other names SillyTavern still reads from an old preset, and what each of them replaces (also PromptManager.js). */
+            oldKeys: Object.freeze({
+                names_in_completion: 'names_behavior', image_inlining: 'media_inlining', video_inlining: 'media_inlining',
+                audio_inlining: 'media_inlining', claude_use_sysprompt: 'use_sysprompt', use_makersuite_sysprompt: 'use_sysprompt',
+                main_prompt: 'prompts', nsfw_prompt: 'prompts', jailbreak_prompt: 'prompts',
+            }),
+            /** A preset's keys that aren't one plain value. */
+            extensions: 'extensions',
+            scripts: 'regex_scripts',
+            prompts: 'prompts',
+            promptOrder: 'prompt_order',
+            /** `prompt_order` has a list per character; Chat Completion only uses the one with this id. */
+            orderCharacter: 'character_id',
+            orderCharacterId: 100001,
+            order: 'order',
+            promptId: 'identifier',
+            promptIsOn: 'enabled',
+            promptText: 'content',
+            promptMarker: 'marker',
+            /** What the user can change in a prompt, with what SillyTavern takes for a missing one. */
+            promptFields: Object.freeze({
+                content: '', role: 'system', name: '', injection_position: 0, injection_depth: 4, injection_order: 100,
+                injection_trigger: Object.freeze([]), forbid_overrides: false,
+            }),
+            /** PromptManager.js export, `{ prompts }`: what SillyTavern adds when a preset lacks one of them. */
+            promptsPath: '/scripts/PromptManager.js',
+            defaultPrompts: 'chatCompletionDefaultPrompts',
+            /** Keys into context.event_types. The first gets `{ preset, presetName }`, a copy it is about to apply. */
+            applying: 'OAI_PRESET_CHANGED_BEFORE',
+            applied: 'OAI_PRESET_CHANGED_AFTER',
+            /** `{ apiId, oldName, newName }`: on the first, the regex extension moves the rules' permission. */
+            renaming: 'PRESET_RENAMED_BEFORE',
+            renamed: 'PRESET_RENAMED',
+            /** Event keys after which the list or the one in use may have changed (OAI_PRESET_SAVED isn't in 1.19.1). */
+            events: Object.freeze([
+                'OAI_PRESET_CHANGED_AFTER', 'PRESET_CHANGED', 'PRESET_DELETED', 'PRESET_RENAMED', 'OAI_PRESET_SAVED',
+                'MAIN_API_CHANGED', 'CONNECTION_PROFILE_LOADED',
+            ]),
+            /** accountStorage key, before the name: set once SillyTavern has asked about a preset's scripts. */
+            askedKey: 'AlertRegex_openai_',
+            /** The regex extension's functions, (api, name) each. */
+            rulesPath: '/scripts/extensions/regex/engine.js',
+            rulesAllowed: 'isPresetScriptsAllowed',
+            allowRules: 'allowPresetScripts',
+            disallowRules: 'disallowPresetScripts',
+            /**
+             * POST with getRequestHeaders(). Save `{ apiId, name, preset }`: replaces a file of that name
+             * without asking, answers `{ name }`. Delete `{ apiId, name }`: 404 when there is none.
+             */
+            savePath: '/api/presets/save',
+            deletePath: '/api/presets/delete',
+            /** `{ fileName }` → `{ fileName }`, without what a file name can't have. */
+            cleanNamePath: '/api/files/sanitize-filename',
+            /** /api/settings/get: the names, and the files' texts in the same order. */
+            serverNames: 'openai_setting_names',
+            serverTexts: 'openai_settings',
+            /** A connection profile for Chat Completion has this `mode`, and its preset's name in `preset`. */
+            profileMode: 'mode',
+            profileModeChat: 'cc',
+            profilePreset: 'preset',
+        }),
+        /**
          * The Scene sheet (scene.js). `chat_metadata.script_injects` holds a chat's saved prompt
          * injections by id, as `/inject` writes them; slash-commands.js puts them in the page's prompts under
          * `script_inject_<id>` at every chat change. Only its own two entries are touched. Tried on 1.19.1.
