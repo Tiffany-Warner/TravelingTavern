@@ -89,6 +89,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Lorebooks** | Search, filter, create and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
+| ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
