@@ -139,19 +139,19 @@ internal class MemoriesToBring(
         if (checks == CHECKS) return
         checkJob = scope.launch {
             delay(CHECK_AFTER * (1 shl checks))
-            val tellsItself = memoryBooks.memoryCommand.value.isHere() || review != null || memoryBooks.jobs.value.any { it.isMemoryHere() }
+            val tellsItself = memoryBooks.memoryCommand.value.isHere() || review != null || hasJob
             if (!tellsItself) load(checks + 1)
         }
     }
 
-    /** The page is loading and has no chat: whatever was read, or was being made, is from before. */
+    /** The page is loading, or has another chat open: whatever was read, or was being made, is from before. */
     fun onPageLost() {
         if (loaded.value !is Loaded.Reading) read(again = true)
     }
 
     /** Null when they couldn't be read. */
     private suspend fun memories(): Loaded? {
-        chat.pageChat.first { it?.characterId != null }
+        chat.pageChat.first { it?.characterId == characterId && it.chatFile == chatFile }
         val availability = memoryBooks.availability.first { it != MemoryBooksAvailability.Checking }
         return if (availability == MemoryBooksAvailability.On) {
             memoryBooks.memoryBook(characterId, chatFile, READ_LIMIT).getOrNull()?.let { Loaded.Book(it) }
@@ -178,6 +178,8 @@ internal class MemoriesToBring(
      * is saved, the memory failed or was refused.
      */
     private suspend fun onCommandOver() {
+        // Before the read, which may take longer than an answer counts.
+        val asked = attempt.value.asked
         refresh()
         if (!attempt.value.isRunning) return
         do {
@@ -186,9 +188,8 @@ internal class MemoriesToBring(
         } while (readJob !== job)
         val tried = attempt.value
         val book = bookRead.takeIf { isFresh }
-        val hasJob = memoryBooks.jobs.value.any { it.isMemoryHere() && it.state != MemoryJobState.Failed }
         val isLost = book != null && book.boundary == tried.boundary && !book.processing && !hasJob && review == null
-        if (isLost && !tried.asked) onFailed() else attempt.update { it.copy(isRunning = false) }
+        if (isLost && !asked) onFailed() else attempt.update { it.copy(isRunning = false) }
     }
 
     /** A memory job of this chat that fails from now on says so on the card, until the next one starts. */
@@ -202,6 +203,9 @@ internal class MemoriesToBring(
             known = (known - jobs.map { it.id }.toSet()) + failed
         }
     }
+
+    /** A failed one stays listed, but tells nothing more. */
+    private val hasJob: Boolean get() = memoryBooks.jobs.value.any { it.isMemoryHere() && it.state != MemoryJobState.Failed }
 
     private val bookRead: MemoryBook? get() = (loaded.value as? Loaded.Book)?.book
 
@@ -269,10 +273,15 @@ internal class MemoriesToBring(
         /** For one read, the page's loading included. */
         val READ_LIMIT = 20.seconds
 
-        /** How soon after the answer to a review or a pop-up its command ends when the answer was no. */
-        val ANSWER_LIMIT = 3.seconds
+        /**
+         * How soon after the answer to a review or a pop-up its command is over when the answer was no. Longer
+         * than the 5 seconds the page may still wait for a job to show.
+         */
+        val ANSWER_LIMIT = 8.seconds
+
+        /** The first wait before asking a busy Memory Books again, and how often it is asked. */
         val CHECK_AFTER = 5.seconds
-        private const val CHECKS = 8
+        const val CHECKS = 8
     }
 }
 

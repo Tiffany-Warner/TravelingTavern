@@ -107,6 +107,21 @@ class ContinueChatViewModel @Inject constructor(
         }
     }
 
+    /** The screen is on view, maybe again: another chat may have been opened in full SillyTavern meanwhile. */
+    fun onShown() {
+        viewModelScope.launch { bringBackChat() }
+    }
+
+    /** Opens this screen's chat again if the page has another one open. True: it had. */
+    private suspend fun bringBackChat(): Boolean {
+        val page = chat.pageChat.first()
+        val isElsewhere = page?.characterId != null && page.chatFile != null && (page.characterId != characterId || page.chatFile != chatFile)
+        if (!isElsewhere || startState.value.isRunning) return false
+        memories.onPageLost()
+        reopenChat()
+        return true
+    }
+
     /** Retry on the card. */
     fun readMemories() = memories.read()
 
@@ -115,7 +130,8 @@ class ContinueChatViewModel @Inject constructor(
 
     /** The tap on Make a memory first. */
     fun makeMemoryFirst() {
-        if (!startState.value.isRunning) memories.makeFirst()
+        // Memory Books makes it of whichever chat is open.
+        viewModelScope.launch { if (!bringBackChat() && !startState.value.isRunning) memories.makeFirst() }
     }
 
     /** The tap on the memory that waits for its review. */

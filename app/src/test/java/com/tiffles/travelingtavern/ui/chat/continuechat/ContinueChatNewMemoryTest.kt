@@ -26,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -39,6 +40,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -244,10 +246,15 @@ class ContinueChatNewMemoryTest {
 
     @Test
     fun `discarded in its review, the button is back though Memory Books was busy a moment longer`() = runTest(dispatcher) {
-        val vm = viewModelMaking()
+        val failedBefore = memoryJob(id = "job-0", state = MemoryJobState.Failed)
+        memoryBooks.jobs.value = listOf(failedBefore)
+        val vm = viewModel()
+        vm.makeMemoryFirst()
+        memoryBooks.jobs.value = listOf(failedBefore, memoryJob())
+        memoryBooks.memoryCommand.value = null
         memoryBooks.book = book(processing = true)
         memoryBooks.preview.value = memoryPreview()
-        memoryBooks.jobs.value = emptyList()
+        memoryBooks.jobs.value = listOf(failedBefore)
         assertEquals(MemoryFirst.InReview, first(vm))
         memoryBooks.preview.value = null
         assertTrue(first(vm) is MemoryFirst.Making)
@@ -276,6 +283,30 @@ class ContinueChatNewMemoryTest {
         assertFalse((first(parked) as? MemoryFirst.Offer)?.hasFailed == true)
         advanceTimeBy(MemoriesToBring.READ_LIMIT + 1.seconds)
         assertEquals(MemoryFirst.Offer(), first(parked))
+    }
+
+    @Test
+    fun `a Memory Books that stays busy isn't asked forever, and a tap on Start asks again`() = runTest(dispatcher) {
+        memoryBooks.book = book(processing = true)
+        val vm = viewModel()
+        advanceTimeBy(1.hours)
+        assertEquals(1 + MemoriesToBring.CHECKS, memoryBooks.bookReads)
+        memoryBooks.book = book()
+        vm.onStart()
+        assertEquals(MemoryFirst.Offer(), first(vm))
+    }
+
+    @Test
+    fun `discarded without a job on a slow connection, it isn't called a failure`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.makeMemoryFirst()
+        memoryBooks.preview.value = memoryPreview()
+        memoryBooks.beforeBookRead = { delay(9.seconds) }
+        memoryBooks.preview.value = null
+        advanceTimeBy(5.seconds)
+        memoryBooks.memoryCommand.value = null
+        advanceTimeBy(15.seconds)
+        assertEquals(MemoryFirst.Offer(), first(vm))
     }
 
     @Test
@@ -346,6 +377,25 @@ class ContinueChatNewMemoryTest {
         assertEquals(MemoriesCard.Rereading, vm.uiState.value.card)
         chat.pageChat.value = OpenChat(null, null)
         assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+    }
+
+    @Test
+    fun `another chat opened in full SillyTavern, this one is opened again and nothing is made of the other`() = runTest(dispatcher) {
+        listOf(OpenChat("Pip.png", "Pip - 1"), OpenChat("Mara.png", "Mara - 7")).forEach { other ->
+            characters.requestedChatFiles.clear()
+            chat.pageChat.value = OpenChat("Mara.png", "Mara - 1")
+            val vm = viewModel()
+            vm.onShown()
+            assertEquals(emptyList<String?>(), characters.requestedChatFiles)
+            chat.pageChat.value = other
+            vm.makeMemoryFirst()
+            assertTrue(memoryBooks.made.isEmpty())
+            vm.onShown()
+            assertEquals("Mara - 1", characters.requestedChatFiles.first())
+            assertEquals(MemoriesCard.Rereading, vm.uiState.value.card)
+            chat.pageChat.value = OpenChat("Mara.png", "Mara - 1")
+            assertEquals(MemoryFirst.Offer(), first(vm))
+        }
     }
 
     @Test
