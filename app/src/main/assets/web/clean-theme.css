@@ -28,7 +28,6 @@
      .mes_text a, u, small, blockquote, code (.hljs: highlighted, a dark box), hr, th, td
                               parts SillyTavern colors for a dark page; recolored in the light theme
                               only (verified on 1.19.1)
-     .mes_text font[color]    a color the card's own text sets; it stays
      .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …) inline editor buttons
      #curEditTextarea         SillyTavern's inline editor
      .mes_reasoning_details   the reasoning block; .mes_reasoning_header is its bar ("Thought for …") with
@@ -273,44 +272,44 @@ body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i
 }
 
 /* ---- Light theme only: message parts that would keep SillyTavern's own colors, made for a dark page.
-   `:not(.tt-dark)` makes these rules stronger than most others here, so each one names only its part.
-   Colors a card sets itself (font color, inline styles) stay, and so do highlighted code blocks. */
+   :where() keeps these rules as weak as SillyTavern's own (they win by coming later), so the looks
+   above and any color a card sets stay: font color, inline styles and its own <style> block.
+   Highlighted code blocks stay dark. */
 
-body.tt-clean:not(.tt-dark) #chat,
-body.tt-clean:not(.tt-dark) #chat * {
+:where(body.tt-clean:not(.tt-dark)) :where(#chat, #chat *) {
     text-shadow: none;
 }
 
-body.tt-clean:not(.tt-dark) #chat .mes_text :is(a, u):not(font[color] *) {
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text :is(a, u) {
     color: var(--tt-primary);
 }
 
-body.tt-clean:not(.tt-dark) #chat .mes_text :is(small, hr) {
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text :is(small, hr) {
     color: inherit;
 }
 
 /* Every quote but the ones with the look above, directly in a character's message. */
-body.tt-clean:not(.tt-dark) #chat .mes_text blockquote:not(.mes[is_user="false"] .mes_text > blockquote) {
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text blockquote:where(:not(.mes[is_user="false"] .mes_text > blockquote)) {
     border-left-color: var(--tt-primary);
     background-color: color-mix(in srgb, currentColor 8%, transparent);
 }
 
-body.tt-clean:not(.tt-dark) #chat .mes_text code:not(.hljs) {
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text code:where(:not(.hljs)) {
     color: inherit;
     background-color: color-mix(in srgb, currentColor 8%, transparent);
     border-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 
-body.tt-clean:not(.tt-dark) #chat .mes_text hr {
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text hr {
     background-image: linear-gradient(90deg, transparent, currentColor, transparent);
 }
 
-body.tt-clean:not(.tt-dark) #chat .mes_text :is(th, td) {
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text :is(th, td) {
     border-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* A retelling's text stands on the picture's dark scrim, where the light theme's accent is too dark. */
-body.tt-clean.tt-has-bg:not(.tt-dark) #chat .mes.tt-side[is_system="true"] .mes_text :is(a, u):not(font[color] *) {
+:where(body.tt-clean.tt-has-bg:not(.tt-dark) #chat .mes.tt-side[is_system="true"]) .mes_text :is(a, u) {
     color: inherit;
 }
 

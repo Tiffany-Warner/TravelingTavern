@@ -241,13 +241,15 @@ class WebViewHolder @Inject constructor(
                 serverBaseUrl = config?.baseUrl
                 updateCanGoBack(view)
                 val login = repository.credentials()
-                val loginChanged = login != credentials
+                val error = (pageState.value as? PageState.Error)?.error
+                val loadAgain = loadsAgainOnSettingsWrite(
+                    addressChanged = config?.baseUrl != loadedBaseUrl,
+                    loginChanged = login != credentials,
+                    error = error
+                )
                 credentials = login
                 val baseUrl = config?.baseUrl ?: return@collect
-                // Every write to the settings store arrives here, also one that has nothing to do with
-                // the server, such as picking the app's colors, which must not start the page over.
-                val retry = loginChanged && pageState.value.isRetriedOnSettingsChange()
-                if (baseUrl != loadedBaseUrl || retry) load(view, baseUrl)
+                if (loadAgain) load(view, baseUrl)
             }
         }
         scope.launch {
@@ -259,13 +261,6 @@ class WebViewHolder @Inject constructor(
             }
         }
     }
-
-    /**
-     * An error page loads again on a changed login, but SillyTavern's sign-in page and its welcome
-     * popup don't: the user may be typing there in full SillyTavern.
-     */
-    private fun PageState.isRetriedOnSettingsChange(): Boolean =
-        this is PageState.Error && error != PageError.SignInRequired && error != PageError.SetupNeeded
 
     private fun load(view: WebView, baseUrl: String) {
         loadedBaseUrl = baseUrl

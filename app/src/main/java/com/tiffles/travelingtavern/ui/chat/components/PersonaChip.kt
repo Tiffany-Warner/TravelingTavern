@@ -31,8 +31,8 @@ fun PersonaChip(persona: Persona, onClick: () -> Unit, modifier: Modifier = Modi
         onClick = onClick,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        // Said out loud: in light, Material takes this container for surfaceVariant (the same color) and
-        // would give it secondary text.
+        // Set here: in light this container is the same color as surfaceVariant, and Material would give
+        // it secondary text.
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.widthIn(max = MAX_WIDTH)
     ) {
