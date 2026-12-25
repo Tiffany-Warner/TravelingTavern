@@ -380,7 +380,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `another chat opened in full SillyTavern, this one is opened again and nothing is made of the other`() = runTest(dispatcher) {
+    fun `back from full SillyTavern with another chat open, this one is opened again`() = runTest(dispatcher) {
         listOf(OpenChat("Pip.png", "Pip - 1"), OpenChat("Mara.png", "Mara - 7")).forEach { other ->
             characters.requestedChatFiles.clear()
             chat.pageChat.value = OpenChat("Mara.png", "Mara - 1")
@@ -388,14 +388,38 @@ class ContinueChatNewMemoryTest {
             vm.onShown()
             assertEquals(emptyList<String?>(), characters.requestedChatFiles)
             chat.pageChat.value = other
-            vm.makeMemoryFirst()
-            assertTrue(memoryBooks.made.isEmpty())
             vm.onShown()
-            assertEquals("Mara - 1", characters.requestedChatFiles.first())
+            assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
             assertEquals(MemoriesCard.Rereading, vm.uiState.value.card)
             chat.pageChat.value = OpenChat("Mara.png", "Mara - 1")
             assertEquals(MemoryFirst.Offer(), first(vm))
         }
+    }
+
+    @Test
+    fun `a chat closed in full SillyTavern stays closed until this screen is back`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onHidden()
+        chat.pageChat.value = OpenChat(null, null)
+        assertEquals(emptyList<String?>(), characters.requestedChatFiles)
+        vm.onShown()
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+    }
+
+    @Test
+    fun `nothing is made of another chat, and Retry and Start open this one first`() = runTest(dispatcher) {
+        val vm = viewModel()
+        chat.pageChat.value = OpenChat("Pip.png", "Pip - 1")
+        vm.makeMemoryFirst()
+        assertTrue(memoryBooks.made.isEmpty())
+        // It couldn't be opened: a reply is still being written there.
+        advanceTimeBy(MemoriesToBring.READ_LIMIT + 1.seconds)
+        assertEquals(MemoriesCard.Failed, vm.uiState.value.card)
+        vm.readMemories()
+        assertEquals(2, characters.requestedChatFiles.size)
+        vm.onStart()
+        assertEquals(3, characters.requestedChatFiles.size)
+        assertEquals(1, newChats.starts.size)
     }
 
     @Test

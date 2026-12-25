@@ -116,6 +116,10 @@ internal class MemoriesToBring(
         load()
     }
 
+    fun readIfFailed() {
+        if (loaded.value == Loaded.Failed) read()
+    }
+
     /** Reads again behind what is shown; a failure keeps it. */
     fun refresh() = load()
 

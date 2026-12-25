@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.withNames
 import com.tiffles.travelingtavern.domain.model.chats.NewChatFailure
 import com.tiffles.travelingtavern.domain.model.chats.NewChatResult
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
@@ -77,6 +78,7 @@ class ContinueChatViewModel @Inject constructor(
 
     private var reopenJob: Job? = null
     private var startJob: Job? = null
+    private var isShown = true
 
     init {
         savedStateHandle[KEY_OPENED] = true
@@ -87,7 +89,7 @@ class ContinueChatViewModel @Inject constructor(
             chat.pageChat.collect { page ->
                 if (page?.characterId != null || startState.value.isRunning) return@collect
                 memories.onPageLost()
-                if (page != null) reopenChat()
+                if (page != null && isShown) reopenChat()
             }
         }
         viewModelScope.launch { memories.question.collect(::onNewMemoryChanged) }
@@ -95,35 +97,47 @@ class ContinueChatViewModel @Inject constructor(
     }
 
     /**
-     * The page was loaded again and shows no chat: opens this screen's own, as Chat does when it is on
+     * The page was loaded again and shows no chat, or shows another one: opens this screen's own, as Chat does when it is on
      * screen. Then reads again what couldn't be read without it.
      */
     private fun reopenChat() {
         if (reopenJob?.isActive == true) return
         reopenJob = viewModelScope.launch {
             characters.openChat(characterId, chatFile)
-            if (memories.card.value == MemoriesCard.Failed) memories.read()
+            memories.readIfFailed()
             if (characterCard.value == null) viewModelScope.launch { readGreetings() }
         }
     }
 
     /** The screen is on view, maybe again: another chat may have been opened in full SillyTavern meanwhile. */
     fun onShown() {
-        viewModelScope.launch { bringBackChat() }
+        isShown = true
+        viewModelScope.launch {
+            val page = chat.pageChat.first()
+            if (page != null && page.characterId == null && !startState.value.isRunning) reopenChat() else bringBackChat()
+        }
+    }
+
+    /** Full SillyTavern may be over the screen now: what the user opens or closes there stays. */
+    fun onHidden() {
+        isShown = false
     }
 
     /** Opens this screen's chat again if the page has another one open. True: it had. */
     private suspend fun bringBackChat(): Boolean {
-        val page = chat.pageChat.first()
-        val isElsewhere = page?.characterId != null && page.chatFile != null && (page.characterId != characterId || page.chatFile != chatFile)
-        if (!isElsewhere || startState.value.isRunning) return false
+        if (!chat.pageChat.first().isAnother() || startState.value.isRunning) return false
         memories.onPageLost()
         reopenChat()
         return true
     }
 
+    private fun OpenChat?.isAnother() =
+        this != null && characterId != null && chatFile != null && (characterId != this@ContinueChatViewModel.characterId || chatFile != this@ContinueChatViewModel.chatFile)
+
     /** Retry on the card. */
-    fun readMemories() = memories.read()
+    fun readMemories() {
+        viewModelScope.launch { if (!bringBackChat()) memories.read() }
+    }
 
     /** The chat's lorebook sheet was closed. */
     fun refreshMemories() = memories.refresh()
@@ -211,9 +225,10 @@ class ContinueChatViewModel @Inject constructor(
         if (page != null) reopenChat()
     }
 
-    /** While the page loads again it has no chat, and may not say so before a start was tapped. */
+    /** While the page loads again it has no chat, and may not say so before a start was tapped. Or it still has another one. */
     private suspend fun awaitOpenChat() {
-        if (chat.pageChat.filterNotNull().first().characterId == null) reopenChat()
+        val page = chat.pageChat.filterNotNull().first()
+        if (page.characterId == null || page.isAnother()) reopenChat()
         reopenJob?.join()
     }
 

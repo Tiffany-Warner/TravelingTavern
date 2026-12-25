@@ -106,6 +106,7 @@ fun ContinueChatScreen(
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onShown() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onHidden() }
     // Nothing opens over a start: it ends with another chat.
     LaunchedEffect(memoryReviewViewModel, uiState.isStarting) { memoryReviewViewModel.onChatShown(!uiState.isStarting) }
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
