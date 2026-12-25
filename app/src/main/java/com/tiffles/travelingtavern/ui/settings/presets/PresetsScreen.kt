@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.settings.presets
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +45,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -52,12 +57,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.presets.PresetNameError
+import com.tiffles.travelingtavern.domain.model.presets.RulesState
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.InfoSheet
 import com.tiffles.travelingtavern.ui.components.boldStart
 import com.tiffles.travelingtavern.ui.components.dialogs.NameDialog
+import com.tiffles.travelingtavern.ui.components.rememberFilePicker
+import com.tiffles.travelingtavern.ui.settings.presets.components.ImportEvents
+import com.tiffles.travelingtavern.ui.settings.presets.components.ImportPresetSheet
 import com.tiffles.travelingtavern.ui.settings.presets.components.PresetRow
 import com.tiffles.travelingtavern.ui.settings.presets.components.UnsavedChangesSheet
+import com.tiffles.travelingtavern.ui.settings.presets.components.text
+import com.tiffles.travelingtavern.ui.settings.presets.rules.TextRulesPage
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Presets, opened from its Settings row. Full-screen: no bottom bar. */
@@ -72,8 +83,10 @@ fun PresetsScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     LaunchedEffect(viewModel) {
-        viewModel.notices.collect { snackbar.showSnackbar(resources.getString(it.text())) }
+        viewModel.notices.collect { snackbar.showSnackbar(it.text(resources)) }
     }
+    val defaultName = stringResource(R.string.presets_add_default_name)
+    val filePicker = rememberFilePicker(onPicked = { viewModel.importFile(it, defaultName) })
     PresetsContent(
         uiState = uiState,
         actions = PresetsActions(
@@ -88,7 +101,19 @@ fun PresetsScreen(
             onRename = viewModel::startRename,
             onNameChange = viewModel::setName,
             onSaveName = viewModel::saveName,
-            onDismissRename = viewModel::dismissRename
+            onDismissRename = viewModel::dismissRename,
+            onOpenRules = viewModel::openRules,
+            onSwitchRules = viewModel::setRulesOn,
+            onRetryRules = viewModel::retryRules,
+            onCloseRules = viewModel::closeRules,
+            import = ImportEvents(
+                onNameChange = viewModel::setImportName,
+                onUseRulesChange = viewModel::setRulesOn,
+                onSeeRules = viewModel::showImportRules,
+                onAdd = viewModel::addImport,
+                onChooseFile = filePicker,
+                onClose = viewModel::closeImport
+            )
         ),
         snackbar = snackbar
     )
@@ -107,7 +132,12 @@ data class PresetsActions(
     val onRename: (String) -> Unit = {},
     val onNameChange: (String) -> Unit = {},
     val onSaveName: () -> Unit = {},
-    val onDismissRename: () -> Unit = {}
+    val onDismissRename: () -> Unit = {},
+    val onOpenRules: (String) -> Unit = {},
+    val onSwitchRules: (Boolean) -> Unit = {},
+    val onRetryRules: () -> Unit = {},
+    val onCloseRules: () -> Unit = {},
+    val import: ImportEvents = ImportEvents()
 )
 
 @Composable
@@ -118,10 +148,15 @@ fun PresetsContent(
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     var showsInfo by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val content = uiState as? PresetsUiState.Content
+    content?.rulesPage?.let {
+        return TextRulesPage(it, onSwitch = actions.onSwitchRules, onRetry = actions.onRetryRules, onBack = actions.onCloseRules, modifier, snackbar)
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = { PresetsTopBar(onBack = actions.onBack, onInfo = { showsInfo = true }) },
-        bottomBar = { if ((uiState as? PresetsUiState.Content)?.generating == true) GeneratingLine() },
+        bottomBar = { if (content != null) ImportBar(content, actions.import.onChooseFile) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -135,11 +170,11 @@ fun PresetsContent(
                     modifier = Modifier.padding(16.dp)
                 )
                 is PresetsUiState.OtherApi -> OtherApiText(uiState.apiName, actions.onOpenFullSillyTavern)
-                is PresetsUiState.Content -> PresetList(uiState, actions)
+                is PresetsUiState.Content -> PresetList(uiState, actions, listState)
             }
         }
     }
-    (uiState as? PresetsUiState.Content)?.let { PresetsDialogs(it, actions) }
+    if (content != null) PresetsDialogs(content, actions)
     if (showsInfo) PresetsInfo(onDismiss = { showsInfo = false })
 }
 
@@ -162,8 +197,8 @@ private fun PresetsTopBar(onBack: () -> Unit, onInfo: () -> Unit) {
 }
 
 @Composable
-private fun PresetList(content: PresetsUiState.Content, actions: PresetsActions) {
-    LazyColumn(modifier = Modifier.fillMaxSize().selectableGroup(), contentPadding = PaddingValues(vertical = 8.dp)) {
+private fun PresetList(content: PresetsUiState.Content, actions: PresetsActions, state: LazyListState) {
+    LazyColumn(state = state, modifier = Modifier.fillMaxSize().selectableGroup(), contentPadding = PaddingValues(vertical = 8.dp)) {
         item(contentType = "intro") {
             Text(
                 stringResource(R.string.presets_intro),
@@ -179,25 +214,45 @@ private fun PresetList(content: PresetsUiState.Content, actions: PresetsActions)
                 isSwitching = name == content.switchingTo,
                 enabled = content.canChange,
                 onUse = { actions.onUse(name) },
-                onRename = { actions.onRename(name) }
+                onRename = { actions.onRename(name) },
+                onOpenRules = { actions.onOpenRules(name) },
+                rules = content.rules[name]
             )
         }
     }
 }
 
 @Composable
-private fun GeneratingLine() {
-    Text(
-        stringResource(R.string.presets_generating),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(16.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-    )
+private fun ImportBar(content: PresetsUiState.Content, onImport: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(
+            onClick = onImport,
+            enabled = content.canChange,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
+            if (content.importing == ImportStep.Opening) OpeningSpinner() else Text(stringResource(R.string.presets_import))
+        }
+        if (content.generating) {
+            Text(
+                stringResource(R.string.presets_generating),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+    }
+}
+
+/** A file from an online drive can take a while to open. */
+@Composable
+private fun OpeningSpinner() {
+    val opening = stringResource(R.string.presets_import_opening)
+    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp).semantics { contentDescription = opening })
 }
 
 @Composable
@@ -221,6 +276,7 @@ private fun OtherApiText(apiName: String, onOpenFullSillyTavern: () -> Unit) {
 
 @Composable
 private fun PresetsDialogs(content: PresetsUiState.Content, actions: PresetsActions) {
+    ImportPresetSheet(content, actions.import)
     content.unsaved?.let { sheet ->
         UnsavedChangesSheet(
             sheet = sheet,
@@ -265,6 +321,7 @@ private fun PresetsInfo(onDismiss: () -> Unit) {
         title = stringResource(R.string.presets_info_title),
         paragraphs = listOf(
             AnnotatedString(stringResource(R.string.presets_info_what)),
+            AnnotatedString(stringResource(R.string.presets_info_files)),
             boldStart(stringResource(R.string.presets_info_same_bold), " " + stringResource(R.string.presets_info_same)),
             boldStart(stringResource(R.string.presets_info_profiles_bold), " " + stringResource(R.string.presets_info_profiles))
         ),
@@ -272,20 +329,21 @@ private fun PresetsInfo(onDismiss: () -> Unit) {
     )
 }
 
-private fun PresetNameError.text(): Int = when (this) {
-    PresetNameError.Empty -> R.string.preset_name_empty
-    PresetNameError.Taken -> R.string.preset_name_taken
-    PresetNameError.OnlyCaseOrAccents -> R.string.preset_name_same
+private fun PresetsNotice.text(resources: Resources): String = when (this) {
+    PresetsNotice.SwitchFailed -> resources.getString(R.string.presets_switch_failed)
+    PresetsNotice.CopyFailed -> resources.getString(R.string.presets_copy_failed)
+    PresetsNotice.BothThere -> resources.getString(R.string.presets_both_there)
+    PresetsNotice.NoAnswer -> resources.getString(R.string.presets_no_answer)
+    PresetsNotice.RulesNotChanged -> resources.getString(R.string.text_rules_change_failed)
+    is PresetsNotice.Added -> resources.getString(R.string.presets_added, name)
+    is PresetsNotice.AddedNotSwitched -> resources.getString(R.string.presets_added_not_switched, name)
 }
 
-private fun PresetsNotice.text(): Int = when (this) {
-    PresetsNotice.SwitchFailed -> R.string.presets_switch_failed
-    PresetsNotice.CopyFailed -> R.string.presets_copy_failed
-    PresetsNotice.BothThere -> R.string.presets_both_there
-    PresetsNotice.NoAnswer -> R.string.presets_no_answer
-}
-
-private val previewContent = PresetsUiState.Content(listOf("Default", "Evening Stories v3", "Short and Snappy"), selected = "Default")
+private val previewContent = PresetsUiState.Content(
+    listOf("Default", "Evening Stories v3", "Short and Snappy"),
+    selected = "Default",
+    rules = mapOf("Evening Stories v3" to RulesState(4, on = false))
+)
 
 @Preview(name = "List · light", showBackground = true)
 @Preview(name = "List · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

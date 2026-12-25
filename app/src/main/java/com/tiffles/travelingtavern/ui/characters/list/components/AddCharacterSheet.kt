@@ -1,7 +1,6 @@
 package com.tiffles.travelingtavern.ui.characters.list.components
 
 import android.content.res.Configuration
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -14,12 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,13 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,26 +34,19 @@ import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardImport
 import com.tiffles.travelingtavern.ui.characters.list.AddCharacterEvents
 import com.tiffles.travelingtavern.ui.characters.list.AddCharacterState
 import com.tiffles.travelingtavern.ui.characters.list.AddCharacterStep
-import com.tiffles.travelingtavern.ui.components.ErrorLine
-import com.tiffles.travelingtavern.ui.components.SheetOutlinedButton
-import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
+import com.tiffles.travelingtavern.ui.components.ImportFailed
+import com.tiffles.travelingtavern.ui.components.ImportRunning
+import com.tiffles.travelingtavern.ui.components.ImportSheet
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The + on Characters: make a new one or import a card, and in its place how the import goes. While it
  * imports, a tap outside or a swipe doesn't close it; Back and Cancel stop the import.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddCharacterSheet(state: AddCharacterState, events: AddCharacterEvents) {
     val importing = state.step == AddCharacterStep.Importing
-    ModalBottomSheet(
-        onDismissRequest = events.onDismiss,
-        sheetState = rememberExpandedSheetState(),
-        sheetGesturesEnabled = !importing,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !importing, shouldDismissOnClickOutside = !importing)
-    ) {
-        BackHandler(enabled = importing, onBack = events.onCancelImport)
+    ImportSheet(isRunning = importing, onCancel = events.onCancelImport, onDismiss = events.onDismiss) {
         AddCharacterSheetContent(state, events)
     }
 }
@@ -84,8 +69,10 @@ fun AddCharacterSheetContent(state: AddCharacterState, events: AddCharacterEvent
         )
         when (step) {
             AddCharacterStep.Choosing -> ChoosingContent(state.canImport, events)
-            AddCharacterStep.Importing -> ImportingContent(events.onCancelImport)
-            is AddCharacterStep.ImportFailed -> FailedContent(step.failure, state.canImport, events)
+            AddCharacterStep.Importing -> ImportRunning(stringResource(R.string.import_card_importing), events.onCancelImport)
+            is AddCharacterStep.ImportFailed -> ImportFailed(
+                stringResource(step.failure.textRes()), state.canImport, onChoose = events.onChooseFile, onClose = events.onDismiss
+            )
         }
     }
 }
@@ -133,27 +120,6 @@ private fun ChoiceRow(
             )
         }
     }
-}
-
-/** A locked phone would interrupt the import, so the screen stays on for it. */
-@Composable
-private fun ImportingContent(onCancel: () -> Unit) {
-    Text(
-        stringResource(R.string.import_card_importing),
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.keepScreenOn().semantics { liveRegion = LiveRegionMode.Polite }
-    )
-    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    SheetOutlinedButton(stringResource(R.string.import_card_cancel), onClick = onCancel)
-}
-
-@Composable
-private fun FailedContent(failure: CardImportFailure, canImport: Boolean, events: AddCharacterEvents) {
-    ErrorLine(stringResource(failure.textRes()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    Button(onClick = events.onChooseFile, enabled = canImport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text(stringResource(R.string.import_card_choose))
-    }
-    SheetOutlinedButton(stringResource(R.string.import_card_close), onClick = events.onDismiss)
 }
 
 @StringRes

@@ -56,12 +56,12 @@ fun rememberImagePickers(onPicked: (String) -> Unit): ImagePickers {
 }
 
 /**
- * Remembers what opens the system file browser for one file of any type, a character card; its content
- * URI goes to [onPicked], a cancel calls nothing. Cards come as several kinds, some without a type of
- * their own on Android, so the file's name decides later.
+ * Remembers what opens the system file browser for one file of any type, a character card or a preset; its
+ * content URI goes to [onPicked], a cancel calls nothing. Android often doesn't know the type of these, so
+ * what the file is, is decided later.
  */
 @Composable
-fun rememberCardFilePicker(onPicked: (String) -> Unit): () -> Unit {
+fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit {
     val callback by rememberUpdatedState(onPicked)
     val browser = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) callback(uri.toString())

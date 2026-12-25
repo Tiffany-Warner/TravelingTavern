@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,9 +37,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.presets.RulesState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** One preset: its mark (a spinner while SillyTavern [isSwitching] to it), its name and its ⋮. */
+/** One preset: its mark (a spinner while SillyTavern [isSwitching] to it), its name, its text [rules] if it has any, and its ⋮. */
 @Composable
 fun PresetRow(
     name: String,
@@ -47,7 +49,9 @@ fun PresetRow(
     enabled: Boolean,
     onUse: () -> Unit,
     onRename: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenRules: () -> Unit,
+    modifier: Modifier = Modifier,
+    rules: RulesState? = null
 ) {
     Row(modifier = modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -60,14 +64,22 @@ fun PresetRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             PresetMark(selected, isSwitching, enabled)
-            Text(
-                name,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).alpha(if (enabled || isSwitching) 1f else DISABLED_ALPHA)
-            )
+            Column(modifier = Modifier.weight(1f).alpha(if (enabled || isSwitching) 1f else DISABLED_ALPHA)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                rules?.let { RulesLine(it) }
+            }
         }
-        PresetMenu(name, enabled, onRename)
+        PresetMenu(name, enabled, onRename, onOpenRules.takeIf { rules != null })
     }
+}
+
+@Composable
+private fun RulesLine(rules: RulesState) {
+    Text(
+        pluralStringResource(if (rules.on) R.plurals.presets_rules_on else R.plurals.presets_rules_off, rules.count, rules.count),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
@@ -83,7 +95,7 @@ private fun PresetMark(selected: Boolean, isSwitching: Boolean, enabled: Boolean
 }
 
 @Composable
-private fun PresetMenu(name: String, enabled: Boolean, onRename: () -> Unit) {
+private fun PresetMenu(name: String, enabled: Boolean, onRename: () -> Unit, onOpenRules: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, enabled = enabled) {
@@ -91,6 +103,9 @@ private fun PresetMenu(name: String, enabled: Boolean, onRename: () -> Unit) {
         }
         DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.presets_rename)) }, onClick = { open = false; onRename() })
+            if (onOpenRules != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.text_rules_title)) }, onClick = { open = false; onOpenRules() })
+            }
         }
     }
 }
@@ -104,9 +119,12 @@ private fun PresetRowPreview() {
     TravelingTavernTheme {
         Surface {
             Column {
-                PresetRow("Default", selected = true, isSwitching = false, enabled = true, onUse = {}, onRename = {})
-                PresetRow("Evening Stories v3", selected = false, isSwitching = true, enabled = false, onUse = {}, onRename = {})
-                PresetRow("Short and Snappy", selected = false, isSwitching = false, enabled = false, onUse = {}, onRename = {})
+                PresetRow("Default", selected = true, isSwitching = false, enabled = true, onUse = {}, onRename = {}, onOpenRules = {})
+                PresetRow(
+                    "Evening Stories v3", selected = false, isSwitching = true, enabled = false, onUse = {}, onRename = {}, onOpenRules = {},
+                    rules = RulesState(4, on = false)
+                )
+                PresetRow("Short and Snappy", selected = false, isSwitching = false, enabled = false, onUse = {}, onRename = {}, onOpenRules = {})
             }
         }
     }

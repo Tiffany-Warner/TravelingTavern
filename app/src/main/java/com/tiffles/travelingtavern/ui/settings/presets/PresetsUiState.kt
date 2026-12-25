@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.settings.presets
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.presets.PresetNameError
 import com.tiffles.travelingtavern.domain.model.presets.PresetNames
+import com.tiffles.travelingtavern.domain.model.presets.PresetRules
+import com.tiffles.travelingtavern.domain.model.presets.RulesState
 
 sealed interface PresetsUiState {
     data object Loading : PresetsUiState
@@ -14,7 +16,8 @@ sealed interface PresetsUiState {
 
     /**
      * [names] in SillyTavern's order. [selected]: the one in use, null when it no longer exists. [switchingTo]: a
-     * switch is on its way. [generating]: SillyTavern writes something, so nothing can be changed.
+     * switch is on its way. [generating]: SillyTavern writes something, so nothing can be changed. [rules]: by name,
+     * the presets with text rules. [rulesPage]: what a preset's rules do, in place of the list.
      */
     data class Content(
         val names: List<String>,
@@ -22,16 +25,40 @@ sealed interface PresetsUiState {
         val switchingTo: String? = null,
         val generating: Boolean = false,
         val unsaved: UnsavedSheet? = null,
-        val renaming: RenameDialog? = null
+        val renaming: RenameDialog? = null,
+        val rules: Map<String, RulesState> = emptyMap(),
+        val importing: ImportStep? = null,
+        val rulesPage: TextRulesUiState? = null
     ) : PresetsUiState {
-        val canChange: Boolean get() = !generating && switchingTo == null && renaming?.isSaving != true
+        val canChange: Boolean
+            get() = !generating && switchingTo == null && renaming?.isSaving != true &&
+                importing != ImportStep.Opening && importing != ImportStep.Adding
 
         val nameError: PresetNameError?
             get() = renaming?.let { it.refusal ?: PresetNames.check(it.name, names, it.preset) }
 
         val canSaveName: Boolean
             get() = renaming != null && nameError == null && canChange && renaming.name.trim() != renaming.preset
+
+        val importNameError: PresetNameError?
+            get() = (importing as? ImportStep.Naming)?.let { PresetNames.check(it.name, names) }
+
+        val canAdd: Boolean get() = importing is ImportStep.Naming && importNameError == null && canChange
     }
+}
+
+/** What a preset's text rules do, and their switch. */
+sealed interface TextRulesUiState {
+    data object Loading : TextRulesUiState
+    data object LoadFailed : TextRulesUiState
+
+    /** [generating]: they can't be switched, because something is being written. [isChanging]: SillyTavern is still at the last tap. */
+    data class Content(
+        val rules: PresetRules,
+        val on: Boolean,
+        val generating: Boolean = false,
+        val isChanging: Boolean = false
+    ) : TextRulesUiState
 }
 
 /** The sheet that asks what to do with unsaved settings before a switch to [target]. */
@@ -47,4 +74,12 @@ data class RenameDialog(
 )
 
 /** What a snackbar says. */
-enum class PresetsNotice { SwitchFailed, CopyFailed, BothThere, NoAnswer }
+sealed interface PresetsNotice {
+    data object SwitchFailed : PresetsNotice
+    data object CopyFailed : PresetsNotice
+    data object BothThere : PresetsNotice
+    data object NoAnswer : PresetsNotice
+    data object RulesNotChanged : PresetsNotice
+    data class Added(val name: String) : PresetsNotice
+    data class AddedNotSwitched(val name: String) : PresetsNotice
+}

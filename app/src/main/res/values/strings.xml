@@ -781,10 +781,89 @@
     <string name="presets_no_answer">SillyTavern didn\'t answer in time. Look in the list before you try again.</string>
     <string name="presets_info_title">What is a preset?</string>
     <string name="presets_info_what">A preset is a set of instructions and settings that goes to the AI with your chat. It decides things like the writing style, how long replies can be and how surprising they get.</string>
+    <string name="presets_info_files">People share their presets as files. Download one to your phone, then import it here.</string>
     <string name="presets_info_same_bold">What stays the same:</string>
     <string name="presets_info_same">your API, your model, your characters and your chats.</string>
     <string name="presets_info_profiles_bold">Connection profiles:</string>
     <string name="presets_info_profiles">picking one can also switch to the preset saved in it.</string>
+    <plurals name="presets_rules_off">
+        <item quantity="one">%1$d text rule, off</item>
+        <item quantity="other">%1$d text rules, off</item>
+    </plurals>
+    <plurals name="presets_rules_on">
+        <item quantity="one">%1$d text rule, on</item>
+        <item quantity="other">%1$d text rules, on</item>
+    </plurals>
+    <string name="presets_import">Import a preset</string>
+    <string name="presets_import_opening">Opening the file…</string>
+    <string name="presets_add_title">Add this preset?</string>
+    <string name="presets_add_default_name">Imported preset</string>
+    <string name="presets_add_same">Your API and model stay the same.</string>
+    <string name="presets_add_and_use">Add and use it</string>
+    <string name="presets_only_add">Only add it</string>
+    <string name="presets_adding">Adding…</string>
+    <string name="presets_added">Added %1$s.</string>
+    <string name="presets_added_not_switched">Added %1$s, but couldn\'t switch to it.</string>
+    <string name="presets_not_a_preset">There\'s no preset in this file. Presets are JSON files.</string>
+    <string name="presets_for_text_completion">This preset is for Text Completion. You can import it in full SillyTavern.</string>
+    <string name="presets_is_character">This is a character, not a preset. Import it from the + on Characters.</string>
+    <string name="presets_too_big">This file is too big. The limit is 10 MB.</string>
+    <string name="presets_not_added">Couldn\'t add the preset. Try again.</string>
+    <string name="presets_use_rules">Use its text rules</string>
+    <plurals name="presets_comes_with_rules">
+        <item quantity="one">It comes with %1$d rule that changes text in your chats, such as hiding tags.</item>
+        <item quantity="other">It comes with %1$d rules that change text in your chats, such as hiding tags.</item>
+    </plurals>
+    <plurals name="presets_rules_saving">
+        <item quantity="one">One of them changes saved messages for good.</item>
+        <item quantity="other">%1$d of them change saved messages for good.</item>
+    </plurals>
+    <string name="presets_only_rule_saving">It changes saved messages for good.</string>
+    <plurals name="presets_see_rules">
+        <item quantity="one">See the rule</item>
+        <item quantity="other">See the %1$d rules</item>
+    </plurals>
+    <!-- A preset's text rules -->
+    <string name="text_rules_title">Text rules</string>
+    <string name="text_rules_use">Use these rules</string>
+    <string name="text_rules_use_line">Turn them on if you trust where the preset came from.</string>
+    <plurals name="text_rules_off_in_file">
+        <item quantity="one">%1$d more rule is switched off in this preset and won\'t run.</item>
+        <item quantity="other">%1$d more rules are switched off in this preset and won\'t run.</item>
+    </plurals>
+    <string name="text_rules_failed">Couldn\'t load the text rules.</string>
+    <string name="text_rules_try_again">Try again</string>
+    <string name="text_rules_change_failed">Couldn\'t change the text rules. Try again.</string>
+    <string name="text_rule_no_name">Rule without a name</string>
+    <string name="text_rule_removes">Removes the text it finds.</string>
+    <string name="text_rule_removes_in">Removes the text it finds in %1$s.</string>
+    <string name="text_rule_layout">Replaces the text it finds with its own layout.</string>
+    <string name="text_rule_layout_in">Replaces the text it finds in %1$s with its own layout.</string>
+    <string name="text_rule_changes">Changes the text it finds.</string>
+    <string name="text_rule_changes_in">Changes the text it finds in %1$s.</string>
+    <string name="text_rule_replaces">Replaces the text it finds with other text.</string>
+    <string name="text_rule_replaces_in">Replaces the text it finds in %1$s with other text.</string>
+    <string name="text_rule_place_yours">your messages</string>
+    <string name="text_rule_place_replies">the AI\'s replies</string>
+    <string name="text_rule_place_commands">slash commands</string>
+    <string name="text_rule_place_lorebooks">lorebook entries</string>
+    <string name="text_rule_place_thinking">the AI\'s thinking</string>
+    <string name="text_rule_list_and">%1$s and %2$s</string>
+    <string name="text_rule_more_hosts">more</string>
+    <string name="text_rule_shown">Only changes what you see.</string>
+    <string name="text_rule_sent">Only changes what the AI gets.</string>
+    <string name="text_rule_shown_and_sent">Changes what you see and what the AI gets, not the saved message.</string>
+    <string name="text_rule_saved">Changes the saved message for good.</string>
+    <string name="text_rule_link">Contains a link to %1$s.</string>
+    <string name="text_rule_show">Show exact rule</string>
+    <string name="text_rule_hide">Hide exact rule</string>
+    <string name="text_rule_finds">Finds</string>
+    <string name="text_rule_replaces_with">Replaces it with</string>
+    <string name="text_rule_nothing">Nothing</string>
+    <string name="text_rule_leaves_out">Leaves out</string>
+    <string name="text_rule_newest">Newest message it touches: %1$d</string>
+    <string name="text_rule_oldest">Oldest message it touches: %1$d</string>
+    <string name="text_rule_show_all">Show all</string>
 
     <!-- API connections -->
     <string name="api_title">API connections</string>

@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.presets
 
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakePresetImportRepository
 import com.tiffles.travelingtavern.domain.FakePresetRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.model.PageError
@@ -46,7 +47,7 @@ class PresetsViewModelTest {
 
     private fun test(presets: Presets? = Presets(listOf("A", "B", "C"), "A"), body: suspend TestScope.() -> Unit) = runTest(dispatcher) {
         repository.presets.value = presets
-        vm = PresetsViewModel(repository, IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
+        vm = PresetsViewModel(repository, FakePresetImportRepository(), IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
         backgroundScope.launch { vm.uiState.collect {} }
         backgroundScope.launch { vm.notices.collect { notices += it } }
         body()
@@ -67,7 +68,7 @@ class PresetsViewModelTest {
     @Test
     fun `loading, then the banner when no list came, and Retry asks again without loading the page`() = test(presets = null) {
         repository.refreshAnswer = CompletableDeferred()
-        vm = PresetsViewModel(repository, IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
+        vm = PresetsViewModel(repository, FakePresetImportRepository(), IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
         backgroundScope.launch { vm.uiState.collect {} }
         assertEquals(PresetsUiState.Loading, vm.uiState.value)
         repository.refreshAnswer.complete(false)
@@ -84,7 +85,7 @@ class PresetsViewModelTest {
     @Test
     fun `Retry loads a failed page again, also when the list didn't come before`() = test(presets = null) {
         repository.refreshAnswer = CompletableDeferred(false)
-        vm = PresetsViewModel(repository, IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
+        vm = PresetsViewModel(repository, FakePresetImportRepository(), IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
         backgroundScope.launch { vm.uiState.collect {} }
         assertEquals(PresetsUiState.Error(PageError.Unreachable), vm.uiState.value)
         repository.pageState.value = PageState.Error(PageError.Unreachable)

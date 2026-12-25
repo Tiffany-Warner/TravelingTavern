@@ -64,7 +64,7 @@ import com.tiffles.travelingtavern.ui.components.CharacterImage
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
-import com.tiffles.travelingtavern.ui.components.rememberCardFilePicker
+import com.tiffles.travelingtavern.ui.components.rememberFilePicker
 import com.tiffles.travelingtavern.ui.navigation.OnTabReselected
 import com.tiffles.travelingtavern.ui.navigation.TopLevelTab
 import com.tiffles.travelingtavern.ui.theme.OnImageScrim
@@ -87,7 +87,7 @@ fun CharactersScreen(
     val options by viewModel.optionsState.collectAsStateWithLifecycle()
     val add by viewModel.addState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
-    val filePicker = rememberCardFilePicker(onPicked = viewModel::importCard)
+    val filePicker = rememberFilePicker(onPicked = viewModel::importCard)
     val snackbarHostState = remember { SnackbarHostState() }
 
     CharactersEventSnackbars(viewModel = viewModel, snackbarHostState = snackbarHostState)

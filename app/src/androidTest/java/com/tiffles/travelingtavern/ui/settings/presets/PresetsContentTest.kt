@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.settings.presets
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -18,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.presets.PresetNameError
+import com.tiffles.travelingtavern.domain.model.presets.RulesState
+import com.tiffles.travelingtavern.ui.settings.presets.components.ImportEvents
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -34,6 +39,8 @@ class PresetsContentTest {
     private val content = PresetsUiState.Content(listOf("Default", "Evening", "Snappy"), selected = "Default")
 
     private fun text(id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
+    private fun plural(id: Int, count: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(id, count, count)
     private fun node(id: Int, vararg args: Any) = composeRule.onNodeWithText(text(id, *args))
     private fun menuOf(name: String) = composeRule.onNodeWithContentDescription(text(R.string.presets_more_options, name))
 
@@ -45,7 +52,7 @@ class PresetsContentTest {
                     onBack = { calls += "back" }, onRetry = { calls += "retry" }, onOpenFullSillyTavern = { calls += "full" },
                     onUse = { calls += "use $it" }, onSaveCopy = { calls += "copy" }, onDropChanges = { calls += "drop" },
                     onRename = { calls += "rename $it" }, onNameChange = { calls += "name $it" }, onSaveName = { calls += "save" },
-                    onDismissRename = { calls += "cancel" }
+                    onDismissRename = { calls += "cancel" }, onOpenRules = { calls += "rules $it" }
                 )
             )
         }
@@ -66,8 +73,39 @@ class PresetsContentTest {
     fun oneEntry_isANormalList_withRenameInItsMenu() {
         show(content.copy(names = listOf("Default")))
         menuOf("Default").performClick()
+        node(R.string.text_rules_title).assertDoesNotExist()
         node(R.string.presets_rename).performClick()
         assertEquals(listOf("rename Default"), calls)
+    }
+
+    @Test
+    fun aPresetWithRules_saysHowManyAndWhetherTheyAreOn_andOpensThem() {
+        show(content.copy(rules = mapOf("Evening" to RulesState(4, on = false), "Snappy" to RulesState(1, on = true))))
+        composeRule.onNodeWithText(plural(R.plurals.presets_rules_off, 4)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.presets_rules_on, 1)).assertIsDisplayed()
+        menuOf("Evening").performClick()
+        node(R.string.text_rules_title).performClick()
+        assertEquals(listOf("rules Evening"), calls)
+    }
+
+    @Test
+    fun import_choosesAFile_andWaitsWhileItOpens() {
+        var state by mutableStateOf(content)
+        composeRule.setContent {
+            TravelingTavernTheme { PresetsContent(state, PresetsActions(import = ImportEvents(onChooseFile = { calls += "file" }))) }
+        }
+        node(R.string.presets_import).assertIsEnabled().performClick()
+        assertEquals(listOf("file"), calls)
+        state = content.copy(importing = ImportStep.Opening)
+        composeRule.onNodeWithContentDescription(text(R.string.presets_import_opening), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Evening").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theRulesPage_isInPlaceOfTheList_andBackGoesToIt() {
+        show(content.copy(rulesPage = TextRulesUiState.LoadFailed))
+        node(R.string.text_rules_failed).assertIsDisplayed()
+        composeRule.onNodeWithText("Evening").assertDoesNotExist()
     }
 
     @Test
@@ -76,6 +114,7 @@ class PresetsContentTest {
         composeRule.onNodeWithContentDescription(text(R.string.presets_switching), useUnmergedTree = true).assertIsDisplayed()
         content.names.filter { it != "Evening" }.forEach { composeRule.onNodeWithText(it).assertIsNotEnabled() }
         content.names.forEach { menuOf(it).assertIsNotEnabled() }
+        node(R.string.presets_import).assertIsNotEnabled()
     }
 
     @Test
@@ -86,6 +125,7 @@ class PresetsContentTest {
             composeRule.onNodeWithText(it).assertIsNotEnabled()
             menuOf(it).assertIsNotEnabled()
         }
+        node(R.string.presets_import).assertIsNotEnabled()
     }
 
     @Test
@@ -150,11 +190,24 @@ class PresetsContentTest {
         show(content)
         composeRule.onNodeWithContentDescription(text(R.string.presets_info_title)).performClick()
         node(R.string.presets_info_what).assertIsDisplayed()
+        node(R.string.presets_info_files).assertIsDisplayed()
     }
 
     @Test
     fun rename_savesOnlyAUsableNewName() {
-        show(content.copy(renaming = RenameDialog("Evening", "Night")))
+        var state by mutableStateOf(content.copy(renaming = RenameDialog("Evening", "Night")))
+        composeRule.setContent {
+            TravelingTavernTheme {
+                PresetsContent(
+                    state,
+                    PresetsActions(
+                        // The field keeps what is typed, as it does in the app.
+                        onNameChange = { calls += "name $it"; state = content.copy(renaming = RenameDialog("Evening", it)) },
+                        onSaveName = { calls += "save" }, onDismissRename = { calls += "cancel" }
+                    )
+                )
+            }
+        }
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Nights")
         node(R.string.presets_save).assertIsEnabled().performClick()
         node(R.string.name_dialog_cancel).performClick()
