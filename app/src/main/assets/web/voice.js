@@ -133,8 +133,13 @@
         const FILE_LIMIT_MS = 30000;
         /** A service's audio can be some megabytes, and making it again costs the user money: its upload gets more time. */
         const SLOWEST_BYTES_PER_MS = 25;
-        /** Some services send sound uncompressed: 24,000 samples a second of 16 bit. */
-        const WAV_BYTES_PER_SECOND = 48000;
+
+        /** About how big a second of sound is in a service's file, for the time to fetch it. The phone's own are small enough without. */
+        function bytesPerSecond(path) {
+            if (path.endsWith(V.fileEnds[V.audioType])) return 0;
+            // Uncompressed: 24,000 samples a second of 16 bit. Else at most what an mp3 of 128 kbit/s takes.
+            return path.endsWith('.wav') ? 48000 : 16000;
+        }
         const SAVE_LIMIT_MS = 55000;
         const POLL_MS = 500;
         /** How long a clip's save waits for a reply or another save to end, before its next chance. */
@@ -570,7 +575,7 @@
                 if (response.status === 404) return null;
                 if (!response.ok) throw new Error('Not fetched');
                 return response.blob();
-            }, FILE_LIMIT_MS + (/\.wav$/.test(note.path) ? note.seconds * WAV_BYTES_PER_SECOND / SLOWEST_BYTES_PER_MS : 0));
+            }, FILE_LIMIT_MS + note.seconds * bytesPerSecond(note.path) / SLOWEST_BYTES_PER_MS);
             if (job.isCancelled) return false;
             if (blob === null) {
                 jobs.delete(key);
