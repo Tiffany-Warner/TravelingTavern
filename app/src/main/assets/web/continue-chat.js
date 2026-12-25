@@ -227,7 +227,7 @@
             // Again and again for a long chat on a slow link: each wait is shorter than this start's own limit.
             do {
                 await kit.whenChatLoaded();
-            } while (kit.chatLoading() && !isLate(run));
+            } while ((kit.chatLoading() || kit.chatIncomplete()) && !isLate(run));
             // Loads what tells whether a reply is on its way.
             await orStop('saveFailed', kit.scriptModule);
             check(run, 'saveFailed');

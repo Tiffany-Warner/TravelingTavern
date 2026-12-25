@@ -386,6 +386,14 @@
         isChatSaving: 'isChatSaving',
         isSendPress: 'is_send_press',
         /**
+         * script.js export and its flag: true from the start of any re-read of the open chat
+         * (reloadCurrentChat(), SillyTavern's and its extensions' own included) until CHAT_CHANGED's
+         * listeners are done. The re-read empties the chat and leaves `chat_metadata` as it was until
+         * the server answers. Verified in 1.19.1's script.js and util/SimpleMutex.js.
+         */
+        reloadChatMutex: 'reloadChatMutex',
+        mutexBusy: 'isBusy',
+        /**
          * script.js live export: the streamed reply's processor. A streamed reply (or its partial
          * text after Stop) clears is_send_press and hides the stop button first, then awaits
          * MESSAGE_RECEIVED and CHARACTER_MESSAGE_RENDERED, then saves; this is set to null only after

@@ -939,11 +939,17 @@
          * Memory Books' `/scenememory start-end` when [start] and [end] are both message ids, else
          * `/nextmemory`. Answers `memoryJobResult` tagged [requestId] once the command has started:
          * Memory Books may still show its own pop-up in the page (no book, a long scene) before its
-         * job starts. `failed` when the command isn't there or throws at once. After an ok,
+         * job starts. `busy` while the chat is being read again; `failed` when the command isn't there or throws at once. After an ok,
          * `memoryCommandOver` follows (see [commandOver]).
          */
         function makeMemory(requestId, start, end) {
+            // Memory Books saves the range in the chat; the app gives up before a slow chat is there again.
+            if (kit.chatIncomplete()) {
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'busy' });
+                return;
+            }
             try {
+                kit.noteChatWrite();
                 const parser = kit.context()[S.context.slashCommandParser];
                 const scene = Number.isInteger(start) && Number.isInteger(end);
                 const name = scene ? MB.commands.scene : MB.commands.next;
@@ -1043,6 +1049,7 @@
          * Books has marked its buttons (just after a chat opens): try again on the next drawer change.
          */
         function clearOwnScene(scene) {
+            if (kit.chatIncomplete()) return false;
             const G = MB.scene;
             const now = sceneRange();
             if (currentChatId() !== scene.chatId || now.start !== scene.start || now.end !== scene.end) return true;
@@ -1056,6 +1063,7 @@
             const startButton = markerButton(startMessage, G.startButton);
             // For a one-message range Memory Books marks only the start button until that is off.
             if (!startButton || (scene.start !== scene.end && !markerButton(endMessage, G.endButton))) return false;
+            kit.noteChatWrite();
             startButton.click();
             const endButton = markerButton(endMessage, G.endButton);
             if (endButton) endButton.click();

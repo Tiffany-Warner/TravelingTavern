@@ -431,9 +431,10 @@
             const chat = kit.openChat();
             if (!chat || chat.characterId !== characterId || chat.chatFile !== chatFile || kit.chatLoading()) return 'notFound';
             const ctx = kit.context();
-            if (kit.replyRunning(ctx) || script[S.isChatSaving]) return 'busy';
+            if (kit.replyRunning(ctx) || kit.chatIncomplete() || script[S.isChatSaving]) return 'busy';
             const metadata = ctx[S.context.chatMetadata];
             const putBack = rememberSwitch(metadata);
+            kit.noteChatWrite();
             let isSaved = false;
             try {
                 writeSwitch(ctx, metadata, on);
@@ -498,7 +499,7 @@
             const ctx = kit.context();
             if (!ctx || ACTIONS.indexOf(action) < 0) return 'failed';
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
-            if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatRereading() || messagesOf(ctx).length === 0) return 'busy';
+            if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatIncomplete() || messagesOf(ctx).length === 0) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
         }
 
@@ -512,7 +513,7 @@
 
         /** The chat [mine] was asked for in is still the open one, with every message it had. */
         function isChatIntact(mine) {
-            return isSameChat(kit.openChat(), mine.chat) && !kit.chatLoading() && !kit.chatRereading() &&
+            return isSameChat(kit.openChat(), mine.chat) && !kit.chatLoading() && !kit.chatIncomplete() &&
                 messagesOf(kit.context()).length >= mine.count;
         }
 
