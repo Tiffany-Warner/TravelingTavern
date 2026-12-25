@@ -6,21 +6,25 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -78,6 +82,9 @@ class RealTimeContentTest {
     private val away get() = text(R.string.real_time_away)
     private val card get() = text(R.string.real_time_now, "Haru")
 
+    /** On the switch itself: the info icon can sit in the middle of the row. */
+    private fun SemanticsNodeInteraction.tapSwitch() = performTouchInput { click(centerRight - Offset(20f, 0f)) }
+
     @Test
     fun loading_showsOnlyTheTitle() {
         show(RealTimeUiState())
@@ -92,7 +99,7 @@ class RealTimeContentTest {
         text(R.string.real_time_on_detail, "Haru").assertIsDisplayed()
         card.assertDoesNotExist()
         away.assertDoesNotExist()
-        on.assertIsOff().performClick()
+        on.assertIsOff().tapSwitch()
         assertEquals(listOf("on=true"), calls)
     }
 
@@ -102,8 +109,8 @@ class RealTimeContentTest {
         card.assertIsDisplayed()
         val clock = if (DateFormat.is24HourFormat(context)) "01:12" else "1:12 AM"
         listOf(clock, "Friday, December 25").forEach { composeRule.onNode(showsText(it)).assertIsDisplayed() }
-        away.assertIsOn().performClick()
-        on.assertIsOn().performClick()
+        away.assertIsOn().tapSwitch()
+        on.assertIsOn().tapSwitch()
         assertEquals(listOf("away=false", "on=false"), calls)
     }
 
@@ -138,8 +145,8 @@ class RealTimeContentTest {
     @Test
     fun saving_bothSwitchesAreDisabled() {
         show(RealTimeUiState(setting = RealTime(isOn = true), isSaving = true))
-        on.assertIsOn().assertIsNotEnabled().performClick()
-        away.assertIsNotEnabled().performClick()
+        on.assertIsOn().assertIsNotEnabled().tapSwitch()
+        away.assertIsNotEnabled().tapSwitch()
         assertEquals(emptyList<String>(), calls)
     }
 
@@ -184,7 +191,7 @@ class RealTimeContentTest {
         show(RealTimeUiState(setting = RealTime(isOn = true), problem = RealTimeProblem.NotSaved), fontScale = 2f)
         on.assertIsDisplayed()
         card.performScrollTo().assertIsDisplayed()
-        away.performScrollTo().performClick()
+        away.performScrollTo().tapSwitch()
         assertEquals(listOf("away=false"), calls)
     }
 

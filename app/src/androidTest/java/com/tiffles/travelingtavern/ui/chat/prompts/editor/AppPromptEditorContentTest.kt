@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -174,7 +176,8 @@ class AppPromptEditorContentTest {
         show(AppPromptKind.KnowsTheTime, editing(AppPromptKind.KnowsTheTime).copy(text = "New"))
         node(R.string.real_time_on).assertIsDisplayed()
         node(R.string.time_prompt_example).assertIsDisplayed()
-        node(R.string.time_prompt_label).performScrollTo().assertIsDisplayed()
+        // The field below has the same name, for TalkBack.
+        composeRule.onAllNodesWithText(text(R.string.time_prompt_label)).onFirst().performScrollTo().assertIsDisplayed()
         node(R.string.app_prompt_names).performScrollTo().assertIsDisplayed()
         node(R.string.scene_prompt_label).assertDoesNotExist()
         node(R.string.scene_prompt_bubble).assertDoesNotExist()
