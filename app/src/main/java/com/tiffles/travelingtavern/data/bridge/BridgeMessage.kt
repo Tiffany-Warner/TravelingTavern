@@ -262,6 +262,26 @@ sealed interface BridgeMessage {
     @Serializable
     data class MindReadResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /**
+     * The answer to `requestScenePrompts`: what Mind read, Stir things up and Their side ask for, and Mind read's
+     * thought in [every] Nth reply. [isNewer]: saved by a newer version of the app, so these are the originals.
+     * [toString] never shows a prompt.
+     */
+    @Serializable
+    data class ScenePrompts(
+        val requestId: String,
+        val ok: Boolean,
+        val isNewer: Boolean = false,
+        val every: Int? = null,
+        val prompts: List<ScenePromptDto> = emptyList()
+    ) : BridgeMessage {
+        override fun toString() = "ScenePrompts(requestId=$requestId, ok=$ok, isNewer=$isNewer, every=$every)"
+    }
+
+    /** The answer to `saveScenePrompt` and `resetScenePrompt`. [error]: `newer` or `failed`; nothing was changed then. */
+    @Serializable
+    data class ScenePromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
     /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
     @Serializable
     data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage {
@@ -686,6 +706,10 @@ data class MemoryEntryDto(
     val chatId: String? = null,
     val tier: Int? = null
 )
+
+/** One of the Scene sheet's prompts: [id] is `mindRead`, `stir` or `side`; [original] is the app's own text. */
+@Serializable
+data class ScenePromptDto(val id: String, val text: String, val original: String, val isEdited: Boolean = false)
 
 /** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */
 @Serializable

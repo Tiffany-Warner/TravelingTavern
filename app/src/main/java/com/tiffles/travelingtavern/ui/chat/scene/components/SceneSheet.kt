@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,13 +40,14 @@ import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** What the Scene chip opens. An action's tap closes it first, so the reply is in view. */
+/** What the Scene chip opens. A tap on an action or on Edit prompts closes it first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SceneSheet(
     state: SceneUiState,
     onMindReadChange: (Boolean) -> Unit,
     onAction: (SceneAction) -> Unit,
+    onEditPrompts: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
@@ -52,17 +57,26 @@ fun SceneSheet(
             onAction = { action ->
                 onDismiss()
                 onAction(action)
+            },
+            onEditPrompts = {
+                onDismiss()
+                onEditPrompts()
             }
         )
     }
 }
 
 /**
- * The sheet's content: title, what went wrong, Mind read's switch, and the two actions. They don't
- * need Mind read's state, so they work while it is loading or saving, or couldn't be loaded.
+ * The sheet's content: title, what went wrong, Mind read's switch, the two actions and Edit prompts. Those
+ * don't need Mind read's state, so they work while it is loading or saving, or couldn't be loaded.
  */
 @Composable
-fun SceneSheetContent(state: SceneUiState, onMindReadChange: (Boolean) -> Unit, onAction: (SceneAction) -> Unit) {
+fun SceneSheetContent(
+    state: SceneUiState,
+    onMindReadChange: (Boolean) -> Unit,
+    onAction: (SceneAction) -> Unit,
+    onEditPrompts: () -> Unit
+) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         Text(
             text = stringResource(R.string.scene_title),
@@ -88,6 +102,19 @@ fun SceneSheetContent(state: SceneUiState, onMindReadChange: (Boolean) -> Unit, 
             detail = stringResource(R.string.scene_side_detail, state.characterName),
             onClick = { onAction(SceneAction.TheirSide) }
         )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        EditPromptsRow(onEditPrompts)
+    }
+}
+
+@Composable
+private fun EditPromptsRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(R.string.scene_edit_prompts), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -134,7 +161,7 @@ private fun SceneProblemLine(problem: SceneProblem) {
 @Composable
 private fun SceneSheetPreview() {
     TravelingTavernTheme {
-        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true), onMindReadChange = {}, onAction = {}) }
+        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true), onMindReadChange = {}, onAction = {}, onEditPrompts = {}) }
     }
 }
 
@@ -146,7 +173,8 @@ private fun SceneSheetNotSavedPreview() {
             SceneSheetContent(
                 SceneUiState(isOpen = true, characterName = "Theo", mindRead = false, problem = SceneProblem.NotSaved),
                 onMindReadChange = {},
-                onAction = {}
+                onAction = {},
+                onEditPrompts = {}
             )
         }
     }

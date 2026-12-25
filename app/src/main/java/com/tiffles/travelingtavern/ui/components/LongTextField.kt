@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -32,6 +35,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.maxTextLength
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -63,7 +68,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * Without [showLabel] the screen shows its own label above the field, and [label] is only read out. [focusedActions] sits under the
  * field while it (or one of the actions) has the focus and the text can be edited; what it passes to
- * its `insert` goes in at the cursor, in place of any selected text.
+ * its `insert` goes in at the cursor, in place of any selected text. With [maxLength] the field takes no more
+ * than that: what is typed or pasted is cut off where it is full, and the text around it stays.
  */
 @Composable
 fun LongTextField(
@@ -77,6 +83,7 @@ fun LongTextField(
     supportingText: (@Composable () -> Unit)? = null,
     showLabel: Boolean = true,
     placeholder: String? = null,
+    maxLength: Int? = null,
     focusedActions: (@Composable (insert: (String) -> Unit) -> Unit)? = null
 ) {
     val state = rememberSyncedState(value, onValueChange)
@@ -99,6 +106,7 @@ fun LongTextField(
             prefix = if (showLabel) null else { { SpokenLabel(label) } },
             placeholder = placeholder?.let { { Text(it) } },
             readOnly = readOnly,
+            inputTransformation = remember(maxLength) { maxLength?.let(::CutAtLength) },
             lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
             keyboardOptions = keyboardOptions,
             onTextLayout = { getResult -> cursorKeeper.layout = getResult },
@@ -130,6 +138,26 @@ fun SpokenLabel(label: String) = Spacer(
         }
         .semantics { text = AnnotatedString(label) }
 )
+
+/** Takes away the end of what an edit put in, as far as it makes the text longer than [max]; never half an emoji. */
+private class CutAtLength(private val max: Int) : InputTransformation {
+    override fun SemanticsPropertyReceiver.applySemantics() {
+        maxTextLength = max
+    }
+
+    override fun TextFieldBuffer.transformInput() {
+        val inserted = List(changes.changeCount) { changes.getRange(it) }
+        // From the end, so the ranges still to come keep their place.
+        for (range in inserted.asReversed()) {
+            val excess = length - max
+            if (excess <= 0) return
+            var from = maxOf(range.min, range.max - excess)
+            val splitsPair = from > range.min && charAt(from).isLowSurrogate() && charAt(from - 1).isHighSurrogate()
+            if (splitsPair) from--
+            delete(from, range.max)
+        }
+    }
+}
 
 /** [text] in place of the selection (or at the cursor), with the cursor after it. */
 private fun TextFieldState.insertAtCursor(text: String) = edit {

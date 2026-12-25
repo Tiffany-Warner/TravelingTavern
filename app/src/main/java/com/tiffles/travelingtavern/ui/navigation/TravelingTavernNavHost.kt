@@ -55,6 +55,8 @@ import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
+import com.tiffles.travelingtavern.ui.chat.scene.prompts.ScenePromptsScreen
+import com.tiffles.travelingtavern.ui.chat.scene.prompts.editor.ScenePromptEditorScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.KeepScreenOnHost
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
@@ -357,11 +359,24 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
+            onOpenScenePrompts = { navController.navigate(Routes.FullScreen.SCENE_PROMPTS) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
             startPicking = startPicking,
             onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false }
         )
+    }
+    coveringComposable(Routes.FullScreen.SCENE_PROMPTS) { entry ->
+        ScenePromptsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { kind -> navController.navigate(Routes.FullScreen.ScenePrompt.create(kind.name)) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.ScenePrompt.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.ScenePrompt.ARG_KIND) { type = NavType.StringType })
+    ) { entry ->
+        ScenePromptEditorScreen(onBack = { navController.popIfTop(entry) })
     }
     coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
         ReviewMemoryScreen(

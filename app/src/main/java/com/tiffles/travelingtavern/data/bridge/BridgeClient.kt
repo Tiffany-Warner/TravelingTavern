@@ -35,7 +35,7 @@ import kotlin.coroutines.resume
  * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestScenePrompts] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -286,6 +286,21 @@ class BridgeClient @Inject constructor(
      */
     suspend fun writeScene(requestId: String, characterId: String, chatFile: String, action: String) =
         run(BridgeScript.call("writeScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
+
+    /** Asks for the Scene sheet's prompts; answered by `scenePrompts` tagged [requestId]. */
+    suspend fun requestScenePrompts(requestId: String) =
+        run(BridgeScript.call("requestScenePrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves [text] as prompt [id] (`mindRead`, `stir` or `side`) in SillyTavern's settings, and for Mind read a
+     * thought in [every] Nth reply. Answered by `scenePromptResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun saveScenePrompt(requestId: String, id: String, text: String, every: Int?) =
+        run(BridgeScript.call("saveScenePrompt", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(text), JsonPrimitive(every)))
+
+    /** Puts prompt [id] back to the app's own text; answered like [saveScenePrompt]. */
+    suspend fun resetScenePrompt(requestId: String, id: String) =
+        run(BridgeScript.call("resetScenePrompt", JsonPrimitive(requestId), JsonPrimitive(id)))
 
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =

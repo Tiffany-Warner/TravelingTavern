@@ -71,6 +71,26 @@ class LongTextFieldTest {
     }
 
     @Test
+    fun aFullFieldCutsAPasteWhereItGoesIn_neverHalfAnEmoji() {
+        var value by mutableStateOf("ab yz")
+        composeRule.setContent {
+            TravelingTavernTheme { LongTextField(value = value, onValueChange = { value = it }, label = "Prompt", minLines = 4, maxLength = 8) }
+        }
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextInputSelection(TextRange(3))
+        field.performTextInput("12345")
+        composeRule.runOnIdle { assertEquals("ab 123yz", value) }
+        field.performTextInput("4")
+        composeRule.runOnIdle { assertEquals("a full field takes nothing more", "ab 123yz", value) }
+
+        // In place of "123", with room for one and a half emoji.
+        field.performTextInputSelection(TextRange(3, 6))
+        field.performTextInput("💭💭")
+        composeRule.runOnIdle { assertEquals("ab 💭yz", value) }
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.MaxTextLength, 8))
+    }
+
+    @Test
     fun aValueFromOutsideReplacesTheTextAndEditsGoOut() {
         var value by mutableStateOf("")
         val sent = mutableListOf<String>()

@@ -34,13 +34,15 @@ class SceneSheetContentTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val changes = mutableListOf<Boolean>()
     private val actions = mutableListOf<SceneAction>()
+    private var edits = 0
 
     private fun show(state: SceneUiState) = composeRule.setContent {
         TravelingTavernTheme {
             SceneSheetContent(
                 state = state.copy(isOpen = true, characterName = "Theo"),
                 onMindReadChange = { changes += it },
-                onAction = { actions += it }
+                onAction = { actions += it },
+                onEditPrompts = { edits++ }
             )
         }
     }
@@ -104,7 +106,7 @@ class SceneSheetContentTest {
     }
 
     @Test
-    fun aTapOnAnActionClosesTheSheetThenStartsIt() {
+    fun aTapOnARowClosesTheSheetFirst() {
         val calls = mutableListOf<Any>()
         composeRule.setContent {
             TravelingTavernTheme {
@@ -112,13 +114,22 @@ class SceneSheetContentTest {
                     state = SceneUiState(isOpen = true, characterName = "Theo"),
                     onMindReadChange = {},
                     onAction = { calls += it },
+                    onEditPrompts = { calls += "edit" },
                     onDismiss = { calls += "closed" }
                 )
             }
         }
         line(R.string.scene_stir).performClick()
         line(R.string.scene_side).performClick()
-        assertEquals(listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide), calls)
+        line(R.string.scene_edit_prompts).performClick()
+        assertEquals(listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "edit"), calls)
+    }
+
+    @Test
+    fun editPrompts_isAButtonThatAlwaysWorks() {
+        show(SceneUiState(problem = SceneProblem.LoadFailed))
+        line(R.string.scene_edit_prompts).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        assertEquals(1, edits)
     }
 
     @Test

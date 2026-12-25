@@ -120,6 +120,17 @@ object Routes {
             fun create(characterId: String, chatFile: String): String = "chat-continue/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
         }
 
+        /** Scene prompts, from Edit prompts in Chat's Scene sheet: the same for all chats. */
+        const val SCENE_PROMPTS = "scene/prompts"
+
+        /** The editor for one of them: [ARG_KIND] is a `ScenePromptKind`'s name. */
+        object ScenePrompt {
+            const val ARG_KIND = "kind"
+            const val ROUTE = "scene/prompt/{$ARG_KIND}"
+
+            fun create(kind: String): String = "scene/prompt/$kind"
+        }
+
         /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object MakeSummary {
             const val ARG_CHARACTER_ID = "characterId"

@@ -149,6 +149,7 @@ fun ChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
+    onOpenScenePrompts: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
@@ -195,6 +196,7 @@ fun ChatScreen(
             state = scene,
             onMindReadChange = sceneViewModel::setMindRead,
             onAction = viewModel::onSceneAction,
+            onEditPrompts = onOpenScenePrompts,
             onDismiss = sceneViewModel::dismiss
         )
     }
