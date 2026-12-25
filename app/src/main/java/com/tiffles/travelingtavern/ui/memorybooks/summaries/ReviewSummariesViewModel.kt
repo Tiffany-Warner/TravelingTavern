@@ -45,8 +45,8 @@ sealed interface ReviewSummariesUiState {
     data object Waiting : ReviewSummariesUiState
 
     /**
-     * Memory Books' round of summaries [previewId], of [kind] (null: not known), with the user's edits. [choices]: each card can be
-     * kept or written again; false when only the whole round can be saved. [saved]: summaries earlier
+     * Memory Books' round of summaries [previewId], of [kind] (null: not known), with the user's edits.
+     * [choices]: each card can be kept or written again; false when only the whole round can be saved. [saved]: summaries earlier
      * rounds saved; [leftOver]: memories no summary took. [editing]: the card (by its
      * [SummaryDraft.index]) whose text is open full screen. [busy]: an answer is on its way.
      * [showDiscard]: Discard or Back asked first; [showTryAgain]: Try again did, since it drops edits.

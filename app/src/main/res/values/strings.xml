@@ -755,7 +755,7 @@
     <string name="memory_review_changed">This review was changed in SillyTavern. Open it in full SillyTavern.</string>
     <!-- Review summaries (Memory Books' consolidation preview) -->
     <string name="summary_review_title">Review summaries</string>
-    <!-- %1$s: the kind of summary in SillyTavern's language, for example Arc -->
+    <!-- %1$s: the kind of summary as Memory Books writes it, for example Arc -->
     <string name="summary_review_heading">%1$s %2$d of %3$d</string>
     <plurals name="summary_review_saved">
         <item quantity="one">%d summary already saved</item>

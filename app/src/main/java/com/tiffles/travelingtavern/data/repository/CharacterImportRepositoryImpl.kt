@@ -162,7 +162,10 @@ class CharacterImportRepositoryImpl @Inject constructor(
         }
     }
 
-    /** The characters that weren't there before [attempt], or null when that can't be told, also because the page is on another server now. */
+    /**
+     * The characters that weren't there before [attempt], or null when that can't be told, also because the
+     * page is on another server now.
+     */
     private suspend fun newCharacters(attempt: Attempt): List<String>? {
         val before = attempt.before ?: return null
         var added: List<String>? = null

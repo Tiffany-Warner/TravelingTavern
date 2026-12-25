@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.memoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.summaryCard
@@ -51,11 +52,12 @@ class ReviewSummariesViewModelTest {
 
     @Test
     fun `shows the open round and claims it`() = runTest(dispatcher) {
-        val (vm, _) = open(summaryPreview(saved = 2, leftOver = 1))
+        val (vm, _) = open(summaryPreview(saved = 2, leftOver = 1, kind = SummaryKind.Chapter))
 
         assertEquals(listOf("Arc title 0", "Arc title 1"), vm.reviewing.cards.map { it.title })
         assertEquals(listOf("[001] - The keeper", "[002] - A ship"), vm.reviewing.cards[0].sources)
         assertEquals(2, vm.reviewing.saved)
+        assertEquals(SummaryKind.Chapter, vm.reviewing.kind)
         assertTrue(1L in repository.claimed)
     }
 
