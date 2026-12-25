@@ -519,6 +519,8 @@
                     }
                     cards.forEach(function (card, i) { fillCard(found.cards[i], card, found.choices); });
                     current.cards = cardInfos(found);
+                    kit.noteChatWrite();
+                    reviewSavedAt = Date.now();
                     current.dialog.querySelector(P.save).click();
                 } else if (action === 'retry') {
                     if (!untouched(texts(cardInfos(found)), texts(current.cards))) return refuse('mismatch');
@@ -598,13 +600,15 @@
 
         /**
          * Memory Books is making or saving a memory, at whose end it hides messages and saves the chat:
-         * no re-read may empty it then. Not while one only waits for the user's review.
+         * no re-read may empty it then. Not while one only waits for the user's review, nor for those
+         * queued behind it.
          */
         async function writesChat() {
-            if (currentJobs.some(function (job) { return job.state === 'making' || job.state === 'waiting'; })) return true;
-            const isReview = (shown && shown.dialog.open) || currentJobs.some(function (job) { return job.state === 'review'; });
+            const hasJob = function (state) { return currentJobs.some(function (job) { return job.state === state; }); };
+            if (hasJob('making')) return true;
+            const isReview = (shown && shown.dialog.open) || hasJob('review');
             if (isReview && Date.now() - reviewSavedAt >= REVIEW_SAVE_LIMIT) return false;
-            return isProcessing();
+            return hasJob('waiting') || isProcessing();
         }
 
         /** Follows the Jobs drawer while Memory Books is on and a checked version; again after each chat change. */

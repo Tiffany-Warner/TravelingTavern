@@ -2857,6 +2857,8 @@
 
     function onAnnounceStart() {
         announcing = true;
+        // From the next announcement on, behind the listeners added since, too.
+        listenBehindAll(context());
     }
 
     function onAnnounceEnd() {
@@ -2935,8 +2937,6 @@
     const REPLY_START_WAIT_MS = 30000;
     /** Changes under way that end in a save of the open chat, after waits of their own ([asChatWrite]). */
     let chatWrites = 0;
-    /** How often a part at work is asked whether it is done. */
-    const PART_POLL_MS = 500;
     let chatWriteAt = -Infinity;
     /** performance.now() when the bridge last asked SillyTavern for a reply that hasn't shown Stop yet. */
     let replyAskedAt = -Infinity;
@@ -2960,8 +2960,13 @@
             !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
     }
 
-    /** How long a re-read waits at most for a part that saves the open chat at its end: longer than a memory takes a slow model. */
+    /**
+     * How long a re-read waits at most for a part that saves the open chat at its end: longer than a
+     * memory takes a slow model.
+     */
     const PART_WRITE_WAIT_MS = 600000;
+    /** How often a part at work is asked whether it is done. */
+    const PART_POLL_MS = 500;
 
     /** A part is making something that ends in a save of the open chat (Memory Books a memory). */
     async function partWritesChat() {
@@ -2974,19 +2979,21 @@
     /**
      * Resolves once a re-read of the open chat can't come between a change and its save: no reply
      * running or unsaved, no part at work on one ([partWritesChat], for at most PART_WRITE_WAIT_MS),
-     * nothing being saved ([chatWriteRunning], for at most REPLY_SAVE_WAIT_MS).
+     * nothing being saved ([chatWriteRunning], for at most REPLY_SAVE_WAIT_MS). The parts are asked
+     * after the reply: Memory Books starts an automatic memory when one ends.
      */
     async function whenNothingIsWritten() {
         let waited = 0;
-        const started = performance.now();
+        let waitedForPart = 0;
         for (;;) {
-            if (performance.now() - started < PART_WRITE_WAIT_MS && await partWritesChat()) {
+            await waitUntilNotGenerating();
+            if (waitedForPart < PART_WRITE_WAIT_MS && await partWritesChat()) {
                 // Its last save may come a second after its end.
                 noteChatWrite();
                 await delay(PART_POLL_MS);
+                waitedForPart += PART_POLL_MS;
                 continue;
             }
-            await waitUntilNotGenerating();
             if (!chatWriteRunning()) return;
             if (waited >= REPLY_SAVE_WAIT_MS) {
                 postError('Chat still being saved after ' + REPLY_SAVE_WAIT_MS + ' ms; reading it again');
@@ -3053,8 +3060,28 @@
             loaded = true;
         }
         if (reload && !loaded) {
-            await whenNothingIsWritten();
+            const file = currentChatFile(context());
+            await whenRereadLosesNothing(function () { return mine === openSerial; });
+            if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
+            if (currentCharacterId(context()) !== id || currentChatFile(context()) !== file) {
+                throw new Error('Another chat was opened meanwhile');
+            }
             await reread(context());
+        }
+    }
+
+    /**
+     * [whenNothingIsWritten], and a message editor opened during that wait has closed: the re-read
+     * would drop the typed text. One that was open before doesn't hold it. Ends early once [isWanted]
+     * says no.
+     */
+    async function whenRereadLosesNothing(isWanted) {
+        const wasEditing = isEditingMessage();
+        await whenNothingIsWritten();
+        while (!wasEditing && isWanted() && isEditingMessage()) {
+            await new Promise(whenEditorCloses);
+            noteChatWrite();
+            await whenNothingIsWritten();
         }
     }
 
@@ -3068,10 +3095,10 @@
      * from the server when it arrives; one that doesn't arrive in time is read again.
      */
     async function reloadOpenChat(wanted) {
-        await whenNothingIsWritten();
+        await whenRereadLosesNothing(wanted);
         while (openingSaved) {
             await openingSaved.catch(function () {});
-            await whenNothingIsWritten();
+            await whenRereadLosesNothing(wanted);
         }
         const ctx = context();
         if (!ctx) return;
