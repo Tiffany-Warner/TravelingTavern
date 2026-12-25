@@ -528,6 +528,21 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `voice messages, whose text stays out of logs`() {
+        assertEquals(BridgeMessage.VoiceSettings("phone"), parse("""{"v":1,"type":"voiceSettings","service":"phone"}"""))
+        assertEquals(
+            BridgeMessage.VoiceSettingsResult("v1", ok = false, error = "newer"),
+            parse("""{"v":1,"type":"voiceSettingsResult","requestId":"v1","ok":false,"error":"newer"}""")
+        )
+        val make = parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png","text":"Call me."}""")
+        assertEquals(BridgeMessage.VoiceMake("v2", "Theo.png", "Call me."), make)
+        assertFalse("Call me" in make.toString())
+        assertEquals(BridgeMessage.VoiceCancel("v2"), parse("""{"v":1,"type":"voiceCancel","requestId":"v2"}"""))
+        assertNull(parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png"}"""))
+        assertNull(parse("""{"v":1,"type":"voiceSettings"}"""))
+    }
+
+    @Test
     fun `a recent chat says whether SillyTavern marks it as changed`() {
         val raw = """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","tainted":true},{"characterId":"New.png"}]}"""
         assertEquals(listOf(true, false), (parse(raw) as BridgeMessage.RecentChats).items.map { it.tainted })

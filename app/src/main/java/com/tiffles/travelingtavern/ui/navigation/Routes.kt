@@ -34,6 +34,24 @@ object Routes {
         /** SillyTavern's Chat Completion presets, from its Settings row. */
         const val PRESETS = "settings/presets"
 
+        /** Voice notes' voices, from the Voice row in Settings and from the Scene sheet while there are none. */
+        const val VOICE_SETTINGS = "settings/voice"
+
+        /** Who gives the characters their voices, from the Voice page. */
+        const val CHARACTER_VOICES = "settings/voice/characters"
+
+        /**
+         * The list of voices: for everyone, from the Voice page, or with [ARG_CHARACTER_ID] (URL-encoded) for one
+         * character, from Edit character.
+         */
+        object VoicePick {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "settings/voice/pick?$ARG_CHARACTER_ID={$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String? = null): String =
+                if (characterId == null) "settings/voice/pick" else "settings/voice/pick?$ARG_CHARACTER_ID=${Uri.encode(characterId)}"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 

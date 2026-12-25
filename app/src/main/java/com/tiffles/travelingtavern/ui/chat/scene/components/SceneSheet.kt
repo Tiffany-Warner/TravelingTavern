@@ -45,6 +45,7 @@ fun SceneSheet(
     onMindReadChange: (Boolean) -> Unit,
     onAction: (SceneAction) -> Unit,
     onEditPrompts: () -> Unit,
+    onSetUpVoices: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
@@ -58,21 +59,27 @@ fun SceneSheet(
             onEditPrompts = {
                 onDismiss()
                 onEditPrompts()
+            },
+            onSetUpVoices = {
+                onDismiss()
+                onSetUpVoices()
             }
         )
     }
 }
 
 /**
- * The sheet's content: title, what went wrong, Mind read's switch, the two actions and Edit prompts. Those
- * don't need Mind read's state, so they work while it is loading or saving, or couldn't be loaded.
+ * The sheet's content: title, what went wrong, Mind read's switch, the three actions and Edit prompts. Those
+ * don't need Mind read's state, so they work while it is loading or saving, or couldn't be loaded. Without
+ * character voices, Voice note goes to where they are set up and asks for nothing.
  */
 @Composable
 fun SceneSheetContent(
     state: SceneUiState,
     onMindReadChange: (Boolean) -> Unit,
     onAction: (SceneAction) -> Unit,
-    onEditPrompts: () -> Unit
+    onEditPrompts: () -> Unit,
+    onSetUpVoices: () -> Unit = {}
 ) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         Text(
@@ -98,6 +105,11 @@ fun SceneSheetContent(
             label = stringResource(R.string.scene_side),
             detail = stringResource(R.string.scene_side_detail, state.characterName),
             onClick = { onAction(SceneAction.TheirSide) }
+        )
+        SceneActionRow(
+            label = stringResource(R.string.scene_voice),
+            detail = if (state.hasVoices) stringResource(R.string.scene_voice_detail, state.characterName) else stringResource(R.string.scene_voice_set_up),
+            onClick = { if (state.hasVoices) onAction(SceneAction.VoiceNote) else onSetUpVoices() }
         )
         EditPromptsRow(onEditPrompts)
     }
@@ -146,7 +158,7 @@ private fun SceneProblemLine(problem: SceneProblem) {
 @Composable
 private fun SceneSheetPreview() {
     TravelingTavernTheme {
-        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true), onMindReadChange = {}, onAction = {}, onEditPrompts = {}) }
+        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true, hasVoices = true), onMindReadChange = {}, onAction = {}, onEditPrompts = {}) }
     }
 }
 

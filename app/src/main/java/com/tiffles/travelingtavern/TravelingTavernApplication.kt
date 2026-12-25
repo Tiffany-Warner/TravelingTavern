@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
 import com.tiffles.travelingtavern.data.session.LoginRefusalReload
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.data.voice.VoiceNoteMaker
 import com.tiffles.travelingtavern.di.ImageClient
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
@@ -49,6 +50,10 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var appearance: AppearanceRepositoryImpl
 
+    /** Makes the audio of a voice note when the page asks for it. */
+    @Inject
+    lateinit var voiceNoteMaker: VoiceNoteMaker
+
     override fun onCreate() {
         super.onCreate()
         appearance.start()
@@ -57,6 +62,7 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
         personaSyncSwitch.start()
         leaseReportRecovery.start()
         loginRefusalReload.start()
+        voiceNoteMaker.start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

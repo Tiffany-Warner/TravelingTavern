@@ -284,6 +284,27 @@ sealed interface BridgeMessage {
     @Serializable
     data class AppPromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /** Who makes the audio of the characters' voice notes: `none` or `phone`. Posted at the start and after each change. */
+    @Serializable
+    data class VoiceSettings(val service: String) : BridgeMessage
+
+    /** The answer to `setVoiceService`. [error]: `newer` or `failed`; nothing was changed then. */
+    @Serializable
+    data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The user tapped Play on a voice note of character [characterId] that has no audio yet: [text] is what to read.
+     * Answered with `voiceAudioPiece` and `voiceAudioDone` tagged [requestId]. [toString] never shows the text.
+     */
+    @Serializable
+    data class VoiceMake(val requestId: String, val characterId: String, val text: String) : BridgeMessage {
+        override fun toString() = "VoiceMake(requestId=$requestId)"
+    }
+
+    /** The page doesn't want the audio of `voiceMake` [requestId] any more. */
+    @Serializable
+    data class VoiceCancel(val requestId: String) : BridgeMessage
+
     /**
      * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
      * live ([zone], [city]) and whether they notice that the user was [away]. [isNewer]: saved by a newer

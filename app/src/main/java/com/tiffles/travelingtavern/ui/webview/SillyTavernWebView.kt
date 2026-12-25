@@ -174,7 +174,8 @@ private fun ColorScheme.toPageTheme() = PageTheme(
         "outline" to outline.toHex(),
         "primary" to primary.toHex(),
         "primaryContainer" to primaryContainer.toHex(),
-        "onPrimaryContainer" to onPrimaryContainer.toHex()
+        "onPrimaryContainer" to onPrimaryContainer.toHex(),
+        "error" to error.toHex()
     )
 )
 

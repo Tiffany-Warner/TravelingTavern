@@ -79,6 +79,14 @@ import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
+import com.tiffles.travelingtavern.domain.repository.VoiceRepository
+import com.tiffles.travelingtavern.data.repository.VoiceRepositoryImpl
+import com.tiffles.travelingtavern.data.voice.AacEncoder
+import com.tiffles.travelingtavern.data.voice.AndroidPhoneSpeech
+import com.tiffles.travelingtavern.data.voice.AndroidSamplePlayer
+import com.tiffles.travelingtavern.data.voice.AudioEncoder
+import com.tiffles.travelingtavern.data.voice.PhoneSpeech
+import com.tiffles.travelingtavern.data.voice.SamplePlayer
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -166,6 +174,18 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindAppPromptRepository(impl: AppPromptRepositoryImpl): AppPromptRepository
+
+    @Binds
+    abstract fun bindVoiceRepository(impl: VoiceRepositoryImpl): VoiceRepository
+
+    @Binds
+    abstract fun bindPhoneSpeech(impl: AndroidPhoneSpeech): PhoneSpeech
+
+    @Binds
+    abstract fun bindAudioEncoder(impl: AacEncoder): AudioEncoder
+
+    @Binds
+    abstract fun bindSamplePlayer(impl: AndroidSamplePlayer): SamplePlayer
 
     @Binds
     abstract fun bindRealTimeRepository(impl: RealTimeRepositoryImpl): RealTimeRepository

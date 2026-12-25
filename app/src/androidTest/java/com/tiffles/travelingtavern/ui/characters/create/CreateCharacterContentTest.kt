@@ -50,9 +50,10 @@ class CreateCharacterContentTest {
     private var lastForm: CharacterCard? = null
     private var retries = 0
     private var lorebookOpens = 0
+    private var voiceOpens = 0
     private var openedList: CharacterTextList? = null
 
-    private fun show(state: CreateCharacterUiState) {
+    private fun show(state: CreateCharacterUiState, voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden) {
         composeRule.setContent {
             TravelingTavernTheme {
                 CreateCharacterContent(
@@ -65,7 +66,9 @@ class CreateCharacterContentTest {
                     onKeepEditing = { keptEditing++ },
                     onRetryLoad = { retries++ },
                     onOpenLorebooks = { lorebookOpens++ },
-                    onOpenList = { openedList = it }
+                    onOpenList = { openedList = it },
+                    voiceRow = voiceRow,
+                    onOpenVoice = { voiceOpens++ }
                 )
             }
         }
@@ -401,6 +404,38 @@ class CreateCharacterContentTest {
         composeRule.runOnIdle { state = editing().copy(counts = counts - CharacterField.Name) }
         composeRule.onNodeWithText(string(R.string.character_always_sent)).assertIsDisplayed()
         composeRule.onNodeWithText("8 tokens").assertDoesNotExist()
+    }
+
+    // Voice row
+
+    @Test
+    fun edit_showsTheVoiceRow_onlyOnceCharactersHaveVoices() {
+        show(editing())
+        composeRule.onNodeWithText(string(R.string.voice_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun edit_theVoiceRowNamesTheVoice_andTapOpensTheList() {
+        show(editing(), CharacterVoiceRow.Own(3))
+        composeRule.onNodeWithText(string(R.string.voice_name, 3)).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, voiceOpens)
+    }
+
+    @Test
+    fun edit_withoutAnOwnVoiceItSaysSameAsEveryone_andANewCharacterHasNoRow() {
+        var state by mutableStateOf(editing())
+        composeRule.setContent {
+            TravelingTavernTheme {
+                CreateCharacterContent(
+                    uiState = state,
+                    onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {},
+                    voiceRow = CharacterVoiceRow.SameAsEveryone
+                )
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.voice_same_as_everyone)).performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { state = CreateCharacterUiState() }
+        composeRule.onNodeWithText(string(R.string.voice_same_as_everyone)).assertDoesNotExist()
     }
 
     // Lorebooks row

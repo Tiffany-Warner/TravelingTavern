@@ -18,6 +18,13 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
+    <!-- Without it Android hides the phone's text-to-speech engine, which reads voice notes. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".TravelingTavernApplication"
         android:allowBackup="true"

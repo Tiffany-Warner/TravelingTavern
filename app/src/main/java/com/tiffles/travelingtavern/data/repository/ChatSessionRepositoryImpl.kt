@@ -163,6 +163,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         private fun SceneAction.wireName(): String = when (this) {
             SceneAction.StirThingsUp -> "stir"
             SceneAction.TheirSide -> "side"
+            SceneAction.VoiceNote -> "voice"
         }
     }
 }

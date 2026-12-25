@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.MindReadChange
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.SceneRepository
+import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -31,14 +33,15 @@ enum class SceneProblem { LoadFailed, NotSaved, Busy }
 
 /**
  * Chat's Scene chip and its sheet. [mindRead]: whether Mind read is on in the open chat, as the user last
- * set it while that [isSaving]; null while it isn't known.
+ * set it while that [isSaving]; null while it isn't known. [hasVoices]: characters can answer with a voice note.
  */
 data class SceneUiState(
     val isOpen: Boolean = false,
     val characterName: String = "",
     val mindRead: Boolean? = null,
     val isSaving: Boolean = false,
-    val problem: SceneProblem? = null
+    val problem: SceneProblem? = null,
+    val hasVoices: Boolean = false
 ) {
     val canSwitch: Boolean get() = mindRead != null && !isSaving
 }
@@ -52,7 +55,8 @@ data class SceneUiState(
 class SceneViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     characters: CharacterRepository,
-    private val scene: SceneRepository
+    private val scene: SceneRepository,
+    private val voices: VoiceRepository
 ) : ViewModel() {
 
     private val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -66,13 +70,14 @@ class SceneViewModel @Inject constructor(
     private val current: Flow<ChatMindRead?> = scene.mindRead.map(::ofThisCharacter)
 
     val uiState: StateFlow<SceneUiState> =
-        combine(sheet, current, characters.characters) { state, mindRead, library ->
+        combine(sheet, current, characters.characters, voices.service) { state, mindRead, library, voiceService ->
             SceneUiState(
                 isOpen = state.isOpen,
                 characterName = library?.find { it.id == characterId }?.name.orEmpty(),
                 mindRead = if (mindRead != null && state.saving?.chat == mindRead.chat) state.saving.isOn else mindRead?.isOn,
                 isSaving = state.saving != null,
-                problem = if (mindRead == null) SceneProblem.LoadFailed.takeIf { state.loadFailed } else state.problem
+                problem = if (mindRead == null) SceneProblem.LoadFailed.takeIf { state.loadFailed } else state.problem,
+                hasVoices = voiceService != null && voiceService != VoiceService.None
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), SceneUiState())
 
@@ -101,6 +106,9 @@ class SceneViewModel @Inject constructor(
         session++
         sheet.update { it.copy(isOpen = false, loadFailed = false, problem = null) }
     }
+
+    /** Chat isn't showing any more: a voice note that plays or is being made stops. */
+    fun onChatLeft() = voices.stopVoiceNote()
 
     /** Turns Mind read [on] or off in the chat the page has open now. Asks the model for nothing. */
     fun setMindRead(on: Boolean) {

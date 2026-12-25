@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.chat.scene
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeSceneRepository
+import com.tiffles.travelingtavern.domain.FakeVoiceRepository
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
@@ -33,6 +35,7 @@ class SceneViewModelTest {
 
     private val scene = FakeSceneRepository()
     private val characters = FakeCharacterRepository()
+    private val voices = FakeVoiceRepository(service = null)
     private val theo = character("Theo")
     private val first = ChatRef(theo.id, "Theo - 1")
     private val second = ChatRef(theo.id, "Theo - 2")
@@ -50,7 +53,7 @@ class SceneViewModelTest {
     }
 
     private fun TestScope.viewModel() = SceneViewModel(
-        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to theo.id)), characters, scene
+        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to theo.id)), characters, scene, voices
     ).also { vm -> backgroundScope.launch(dispatcher) { vm.uiState.collect {} } }
 
     private fun page(chat: ChatRef, on: Boolean) {
@@ -58,6 +61,18 @@ class SceneViewModelTest {
     }
 
     private val SceneViewModel.state get() = uiState.value
+
+    @Test
+    fun `voice notes need character voices, and stop when Chat is left`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertFalse(vm.state.hasVoices)
+        voices.service.value = VoiceService.None
+        assertFalse(vm.state.hasVoices)
+        voices.service.value = VoiceService.ThisPhone
+        assertTrue(vm.state.hasVoices)
+        vm.onChatLeft()
+        assertEquals(1, voices.stops)
+    }
 
     @Test
     fun `the chip follows the open chat and is off while its state is unknown`() = runTest(dispatcher) {

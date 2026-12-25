@@ -28,6 +28,7 @@ import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
@@ -52,6 +53,7 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit,
     onOpenMemoryBooks: () -> Unit,
     onOpenPresets: () -> Unit,
+    onOpenVoice: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -70,6 +72,7 @@ fun SettingsScreen(
         onOpenSource = { context.openInBrowser(ProjectLinks.APP_SOURCE_URL) },
         onOpenMemoryBooks = onOpenMemoryBooks,
         onOpenPresets = onOpenPresets,
+        onOpenVoice = onOpenVoice,
         appearance = appearance,
         onOpenAppearance = { choosingAppearance = true },
         modifier = modifier
@@ -102,6 +105,7 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     onOpenMemoryBooks: () -> Unit = {},
     onOpenPresets: () -> Unit = {},
+    onOpenVoice: () -> Unit = {},
     appearance: Appearance? = null,
     onOpenAppearance: () -> Unit = {}
 ) {
@@ -117,7 +121,7 @@ fun SettingsContent(
                 .padding(vertical = 8.dp)
         ) {
             YouGroup(uiState, onOpenPersonas)
-            ConnectionGroup(uiState, onOpenApiConnections, onOpenPresets, onOpenServer)
+            ConnectionGroup(uiState, onOpenApiConnections, onOpenPresets, onOpenVoice, onOpenServer)
             MemoriesGroup(uiState.memoryBooks, onOpenMemoryBooks)
             SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
             ThisAppGroup(appearance, onOpenAppearance)
@@ -143,12 +147,13 @@ private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
     )
 }
 
-/** Connection: API connections (with its status icon), Presets and Server. */
+/** Connection: API connections (with its status icon), Presets, Voice and Server. */
 @Composable
 private fun ConnectionGroup(
     uiState: SettingsUiState,
     onOpenApiConnections: () -> Unit,
     onOpenPresets: () -> Unit,
+    onOpenVoice: () -> Unit,
     onOpenServer: () -> Unit
 ) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_connection))
@@ -164,6 +169,12 @@ private fun ConnectionGroup(
         title = stringResource(R.string.presets_title),
         status = unavailableOr(uiState) { presetsStatus(uiState.presets) },
         onClick = onOpenPresets
+    )
+    SettingsRow(
+        icon = R.drawable.ic_mic,
+        title = stringResource(R.string.voice_title),
+        status = unavailableOr(uiState) { voiceStatus(uiState.voice) },
+        onClick = onOpenVoice
     )
     SettingsRow(
         icon = R.drawable.ic_dns,
@@ -241,6 +252,15 @@ private fun presetsStatus(presets: PresetsRow): String = when (presets) {
     PresetsRow.NoneInUse -> ""
     is PresetsRow.Using -> stringResource(R.string.settings_presets_using, presets.name)
 }
+
+@Composable
+private fun voiceStatus(service: VoiceService?): String = stringResource(
+    when (service) {
+        null -> R.string.settings_checking
+        VoiceService.None -> R.string.settings_voice_not_set_up
+        VoiceService.ThisPhone -> R.string.voice_this_phone
+    }
+)
 
 @Composable
 private fun personaStatus(persona: DefaultPersona): String = when (persona) {
@@ -337,6 +357,7 @@ private fun SettingsPreview(
                 sillyTavernUnavailable = sillyTavernUnavailable,
                 appVersion = "0.1.28",
                 presets = PresetsRow.Using("Default"),
+                voice = VoiceService.ThisPhone,
                 memoryBooks = if (sillyTavernUnavailable) MemoryBooksRow.Hidden else MemoryBooksRow.Named("Main")
             ),
             onOpenPersonas = {},

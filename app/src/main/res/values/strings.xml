@@ -340,6 +340,9 @@
     <string name="scene_stir_detail">Get a reply where something unexpected happens</string>
     <string name="scene_side">Their side</string>
     <string name="scene_side_detail">Get the last scene retold the way %1$s saw it</string>
+    <string name="scene_voice">Voice note</string>
+    <string name="scene_voice_detail">Get a voice note from %1$s</string>
+    <string name="scene_voice_set_up">Set up character voices first</string>
     <string name="app_prompts_edit">Edit prompts</string>
     <string name="scene_load_failed">Couldn\'t load this chat\'s setting. Close this and try again.</string>
     <string name="scene_not_saved">That change wasn\'t saved. Try again.</string>
@@ -751,6 +754,35 @@
     <!-- The dialog that asks for a name (connection profiles, presets) -->
     <string name="name_dialog_name">Name</string>
     <string name="name_dialog_cancel">Cancel</string>
+
+    <!-- Voice -->
+    <string name="voice_title">Voice</string>
+    <string name="settings_voice_not_set_up">Not set up</string>
+    <string name="voice_group_characters">Characters</string>
+    <string name="voice_characters_title">Character voices</string>
+    <string name="voice_characters_not_set_up">Not set up. Characters answer in text.</string>
+    <string name="voice_none">None</string>
+    <string name="voice_none_detail">Characters answer in text.</string>
+    <string name="voice_this_phone">This phone</string>
+    <string name="voice_phone_detail">The voices that come with your phone. Free, with nothing to set up. They sound more robotic than most services.</string>
+    <string name="voice_phone_other_phones">Other phones can have different voices, so you choose them on each phone.</string>
+    <string name="voice_use_this_phone">Use this phone</string>
+    <string name="voice_phone_none">This phone has no voices installed.</string>
+    <string name="voice_phone_settings">Phone settings</string>
+    <string name="voice_everyone_title">Voice for everyone</string>
+    <string name="voice_everyone_detail">%1$s. Pick a different one in Edit character.</string>
+    <string name="voice_everyone_detail_unknown">Pick a different one in Edit character.</string>
+    <string name="voice_pick_title">%1$s\'s voice</string>
+    <string name="voice_pick_intro">Tap Play to hear a voice.</string>
+    <string name="voice_same_as_everyone">Same as everyone</string>
+    <string name="voice_name">Voice %1$d</string>
+    <string name="voice_play_sample">Play %1$s</string>
+    <string name="voice_stop_sample">Stop %1$s</string>
+    <string name="voice_load_failed">Couldn\'t load the voices.</string>
+    <string name="voice_retry">Retry</string>
+    <string name="voice_save">Save</string>
+    <string name="voice_save_failed">Couldn\'t save. Try again.</string>
+    <string name="voice_sample_failed">Couldn\'t play this voice. Try again.</string>
 
     <!-- Presets -->
     <string name="presets_title">Presets</string>

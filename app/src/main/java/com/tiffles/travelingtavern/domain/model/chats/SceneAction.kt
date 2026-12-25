@@ -6,5 +6,8 @@ enum class SceneAction {
     StirThingsUp,
 
     /** The last scene retold the way the character saw it, in a message the model doesn't read back. */
-    TheirSide
+    TheirSide,
+
+    /** A reply of only spoken words, shown as a voice note. */
+    VoiceNote
 }

@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.Watchdog
+import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
@@ -60,6 +61,7 @@ class CharacterRepositoryImpl @Inject constructor(
     private val hiddenChats: HiddenChatsRepository,
     private val returnCheck: ReturnCheck,
     private val leaseStore: LeaseStateStore,
+    private val voices: PhoneVoiceStore,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -265,6 +267,7 @@ class CharacterRepositoryImpl @Inject constructor(
         }
         if (failure == null) {
             forgetHiddenChats(characterId)
+            forgetVoice(characterId)
             return Result.success(Unit)
         }
         Log.w(TAG, "Delete character failed: ${failure.second}")
@@ -279,6 +282,12 @@ class CharacterRepositoryImpl @Inject constructor(
     private suspend fun forgetHiddenChats(characterId: String) {
         runCatching { hiddenChats.unhideCharacter(characterId) }
             .onFailure { Log.w(TAG, "Couldn't forget the deleted character's hidden chats", it) }
+    }
+
+    /** SillyTavern may give the file name to a new character, who shouldn't start with this one's voice. */
+    private suspend fun forgetVoice(characterId: String) {
+        runCatching { voices.setCharacter(characterId, null) }
+            .onFailure { Log.w(TAG, "Couldn't forget the deleted character's voice", it) }
     }
 
     private fun <T> editFailure(action: String, reason: String): Result<T> {

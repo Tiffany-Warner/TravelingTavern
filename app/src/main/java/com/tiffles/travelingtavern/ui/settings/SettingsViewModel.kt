@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.presets.Presets
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
@@ -19,6 +20,7 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsReposito
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
+import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,8 +82,9 @@ data class ApiRowStatus(val connection: ApiConnection? = null)
  * The Settings list. [serverAddress]: the saved server's host and port, null when none
  * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
  * [sillyTavernUnavailable]: the page failed to load, so the rows SillyTavern reports
- * (Personas, API connections, Presets, Overwrite protection) say so instead of checking forever.
- * [memoryBooks]: the Memory Books row, with the default profile's name.
+ * (Personas, API connections, Presets, Voice, Overwrite protection) say so instead of checking forever.
+ * [memoryBooks]: the Memory Books row, with the default profile's name. [voice]: who gives the characters their
+ * voices, null while SillyTavern hasn't said.
  */
 data class SettingsUiState(
     val defaultPersona: DefaultPersona = DefaultPersona.Checking,
@@ -92,7 +95,8 @@ data class SettingsUiState(
     val sillyTavernUnavailable: Boolean = false,
     val appVersion: String = "",
     val memoryBooks: MemoryBooksRow = MemoryBooksRow.Hidden,
-    val presets: PresetsRow = PresetsRow.Checking
+    val presets: PresetsRow = PresetsRow.Checking,
+    val voice: VoiceService? = null
 )
 
 /** The Settings tab: one list of rows, each opening its own page, and a footer. */
@@ -105,6 +109,7 @@ class SettingsViewModel @Inject constructor(
     presets: PresetRepository,
     memoryBooks: MemoryBooksRepository,
     memoryBooksSettings: MemoryBooksSettingsRepository,
+    voices: VoiceRepository,
     private val appearanceRepository: AppearanceRepository
 ) : ViewModel() {
 
@@ -135,6 +140,7 @@ class SettingsViewModel @Inject constructor(
         }
             .combine(memoryBooksRow) { state, row -> state.copy(memoryBooks = row) }
             .combine(presets.presets) { state, list -> state.copy(presets = presetsRowOf(list)) }
+            .combine(voices.service) { state, service -> state.copy(voice = service) }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT),

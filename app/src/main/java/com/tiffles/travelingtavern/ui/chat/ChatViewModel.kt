@@ -562,7 +562,7 @@ class ChatViewModel @Inject constructor(
         startReply(tap.action) { chat.runAction(tap.messageId, tap.sendDate, tap.action, characterId) }
     }
 
-    /** Stir things up or Their side on the Scene sheet: starts that reply in the chat this screen shows. */
+    /** Stir things up, Their side or Voice note on the Scene sheet: starts that reply in the chat this screen shows. */
     fun onSceneAction(action: SceneAction) = startReply(MessageAction.Regenerate) {
         followedChatFile?.let { chat.writeScene(ChatRef(characterId, it), action) } ?: ChatActionResult.Stale
     }

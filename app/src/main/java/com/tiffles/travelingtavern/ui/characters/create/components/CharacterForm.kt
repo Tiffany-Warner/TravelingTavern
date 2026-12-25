@@ -46,6 +46,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
+import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceRow
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -60,7 +61,9 @@ fun CharacterForm(
     onOpenList: (CharacterTextList) -> Unit,
     onInfo: (CharacterInfo) -> Unit,
     modifier: Modifier = Modifier,
-    onDraft: () -> Unit = {}
+    onDraft: () -> Unit = {},
+    voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden,
+    onOpenVoice: () -> Unit = {}
 ) {
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -70,7 +73,12 @@ fun CharacterForm(
         PictureAndName(uiState, onFormChange, onChangePicture, onDraft)
         MainFields(uiState, onFormChange, onOpenList, onInfo)
         // Edit only: a new character has no lorebooks to show until it exists.
-        if (uiState.isEditing) LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
+        if (uiState.isEditing) {
+            Column {
+                LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
+                VoiceRow(voiceRow, enabled = !uiState.isSaving, onClick = onOpenVoice)
+            }
+        }
         MoreOptionsRow(form = uiState.form, open = moreOpen, onToggle = { moreOpen = !moreOpen })
         if (moreOpen) MoreOptions(uiState, onFormChange, onInfo)
     }
@@ -243,6 +251,24 @@ private fun LorebooksRow(enabled: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Opens the list of voices, whose own Save keeps the choice. Not there while characters have no voices. */
+@Composable
+private fun VoiceRow(row: CharacterVoiceRow, enabled: Boolean, onClick: () -> Unit) {
+    val voice = when (row) {
+        CharacterVoiceRow.Hidden -> return
+        CharacterVoiceRow.SameAsEveryone -> stringResource(R.string.voice_same_as_everyone)
+        is CharacterVoiceRow.Own -> stringResource(R.string.voice_name, row.number)
+    }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.voice_title)) },
+        supportingContent = { Text(voice) },
+        leadingContent = { Icon(painterResource(R.drawable.ic_mic), contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    )
+}
+
 private const val DESCRIPTION_LINES = 6
 private const val FIRST_MESSAGE_LINES = 4
 private const val SCENARIO_LINES = 2
@@ -260,7 +286,8 @@ private fun CharacterFormPreview() {
                 onChangePicture = {},
                 onOpenLorebooks = {},
                 onOpenList = {},
-                onInfo = {}
+                onInfo = {},
+                voiceRow = CharacterVoiceRow.Own(3)
             )
         }
     }

@@ -35,6 +35,7 @@ class SceneSheetContentTest {
     private val changes = mutableListOf<Boolean>()
     private val actions = mutableListOf<SceneAction>()
     private var edits = 0
+    private var setUps = 0
 
     private fun show(state: SceneUiState) = composeRule.setContent {
         TravelingTavernTheme {
@@ -42,7 +43,8 @@ class SceneSheetContentTest {
                 state = state.copy(isOpen = true, characterName = "Theo"),
                 onMindReadChange = { changes += it },
                 onAction = { actions += it },
-                onEditPrompts = { edits++ }
+                onEditPrompts = { edits++ },
+                onSetUpVoices = { setUps++ }
             )
         }
     }
@@ -106,6 +108,22 @@ class SceneSheetContentTest {
     }
 
     @Test
+    fun voiceNote_asksForOneOnceCharactersHaveVoices() {
+        show(SceneUiState(mindRead = false, hasVoices = true))
+        composeRule.onNodeWithText(context.getString(R.string.scene_voice_detail, "Theo")).assertIsDisplayed().performClick()
+        assertEquals(listOf(SceneAction.VoiceNote), actions)
+        assertEquals(0, setUps)
+    }
+
+    @Test
+    fun voiceNote_withoutVoicesOnlyOpensWhereTheyAreSetUp() {
+        show(SceneUiState(mindRead = false))
+        line(R.string.scene_voice_set_up).assertIsDisplayed().performClick()
+        assertEquals(1, setUps)
+        assertEquals(emptyList<SceneAction>(), actions)
+    }
+
+    @Test
     fun aTapOnARowClosesTheSheetFirst() {
         val calls = mutableListOf<Any>()
         composeRule.setContent {
@@ -115,14 +133,18 @@ class SceneSheetContentTest {
                     onMindReadChange = {},
                     onAction = { calls += it },
                     onEditPrompts = { calls += "edit" },
+                    onSetUpVoices = { calls += "voices" },
                     onDismiss = { calls += "closed" }
                 )
             }
         }
         line(R.string.scene_stir).performClick()
         line(R.string.scene_side).performClick()
+        line(R.string.scene_voice).performClick()
         line(R.string.app_prompts_edit).performClick()
-        assertEquals(listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "edit"), calls)
+        assertEquals(
+            listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "voices", "closed", "edit"), calls
+        )
     }
 
     @Test

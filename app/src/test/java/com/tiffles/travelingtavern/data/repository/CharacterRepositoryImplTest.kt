@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.data.session.ReturnCheck
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
+import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
@@ -100,6 +101,8 @@ class CharacterRepositoryImplTest {
         unmockkStatic(Log::class)
     }
 
+    private val voices: PhoneVoiceStore = mockk(relaxed = true)
+
     private fun TestScope.repository() = CharacterRepositoryImpl(
         bridge = bridge,
         client = client,
@@ -109,6 +112,7 @@ class CharacterRepositoryImplTest {
         hiddenChats = hiddenChats,
         returnCheck = returnCheck,
         leaseStore = leaseStore,
+        voices = voices,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -888,6 +892,7 @@ class CharacterRepositoryImplTest {
         assertEquals(Result.success(Unit), repository.deleteCharacter("Ash.png"))
         coVerify(exactly = 1) { client.deleteCharacter(any(), "Ash.png") }
         assertEquals(setOf(ChatRef("Bob.png", "Bob - 1")), hiddenChats.hiddenChats.value)
+        coVerify(exactly = 1) { voices.setCharacter("Ash.png", null) }
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
 

@@ -20,6 +20,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -52,6 +53,7 @@ class SettingsContentTest {
     private var memoryBooks = 0
     private var appearanceOpened = 0
     private var presets = 0
+    private var voice = 0
     private var appearance by mutableStateOf<Appearance?>(null)
 
     private fun show(state: SettingsUiState = SettingsUiState(serverAddress = SERVER, appVersion = VERSION)) {
@@ -68,6 +70,7 @@ class SettingsContentTest {
                     onOpenSource = { source++ },
                     onOpenMemoryBooks = { memoryBooks++ },
                     onOpenPresets = { presets++ },
+                    onOpenVoice = { voice++ },
                     appearance = appearance,
                     onOpenAppearance = { appearanceOpened++ }
                 )
@@ -93,6 +96,7 @@ class SettingsContentTest {
             R.string.settings_group_connection,
             R.string.api_title,
             R.string.presets_title,
+            R.string.voice_title,
             R.string.settings_server,
             R.string.settings_group_sillytavern,
             R.string.protection_title,
@@ -152,13 +156,14 @@ class SettingsContentTest {
 
     @Test
     fun personasRowIsCheckingUntilTheListArrives() {
-        // Protection, the connection and the presets known, so only the Personas row says "Checking SillyTavern…".
+        // Protection, the connection, the presets and the voices known, so only the Personas row says "Checking SillyTavern…".
         show(
             SettingsUiState(
                 defaultPersona = DefaultPersona.Checking,
                 apiConnection = ApiRowStatus(previewConnection()),
                 protection = known(ExtensionState.Installed),
                 presets = PresetsRow.Using("Default"),
+                voice = VoiceService.None,
                 appVersion = VERSION
             )
         )
@@ -275,7 +280,7 @@ class SettingsContentTest {
             )
         )
 
-        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(4)
+        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(5)
         composeRule.onNodeWithText(string(R.string.protection_on_version, "0.2.0")).assertDoesNotExist()
         composeRule.onNodeWithText(SERVER).assertIsDisplayed()
     }
@@ -291,7 +296,8 @@ class SettingsContentTest {
                         apiConnection = ApiRowStatus(previewConnection()),
                         protection = known(ExtensionState.Installed),
                         appVersion = VERSION,
-                        presets = row
+                        presets = row,
+                        voice = VoiceService.None
                     ),
                     onOpenPersonas = {},
                     onOpenApiConnections = {},
@@ -310,6 +316,19 @@ class SettingsContentTest {
         composeRule.onNodeWithText(string(R.string.settings_presets_other_api)).assertIsDisplayed()
         row = PresetsRow.Checking
         composeRule.onNodeWithText(string(R.string.settings_checking)).assertIsDisplayed()
+    }
+
+    @Test
+    fun voiceRowSaysWhetherItIsSetUpAndOpensItsPage() {
+        show(SettingsUiState(appVersion = VERSION, voice = VoiceService.None))
+        composeRule.onNodeWithText(string(R.string.settings_voice_not_set_up)).assertIsDisplayed().performClick()
+        assertEquals(1, voice)
+    }
+
+    @Test
+    fun voiceRowNamesThisPhone() {
+        show(SettingsUiState(appVersion = VERSION, voice = VoiceService.ThisPhone))
+        composeRule.onNodeWithText(string(R.string.voice_this_phone)).assertIsDisplayed()
     }
 
     @Test
@@ -355,6 +374,7 @@ class SettingsContentTest {
                         apiConnection = row,
                         protection = known(ExtensionState.Installed),
                         presets = PresetsRow.Using("Default"),
+                        voice = VoiceService.None,
                         appVersion = VERSION
                     ),
                     onOpenPersonas = {},

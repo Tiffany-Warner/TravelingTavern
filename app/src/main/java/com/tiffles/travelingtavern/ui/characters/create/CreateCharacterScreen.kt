@@ -70,10 +70,14 @@ fun CreateCharacterScreen(
     onCreated: (characterId: String) -> Unit,
     onOpenLorebooks: (characterId: String) -> Unit = {},
     onOpenApiConnections: () -> Unit = {},
-    viewModel: CreateCharacterViewModel = hiltViewModel()
+    onOpenVoice: (characterId: String) -> Unit = {},
+    viewModel: CreateCharacterViewModel = hiltViewModel(),
+    voiceViewModel: CharacterVoiceViewModel = hiltViewModel()
 ) {
     val currentOpenApiConnections by rememberUpdatedState(onOpenApiConnections)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val voiceRow by voiceViewModel.row.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.editingId) { voiceViewModel.onCharacter(uiState.editingId) }
     var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
     // A picked picture goes through the 2:3 crop step first; Cancel keeps the current picture.
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,6 +107,8 @@ fun CreateCharacterScreen(
         onRetryLoad = viewModel::retryLoad,
         onOpenLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
         onOpenList = viewModel::openList,
+        voiceRow = voiceRow,
+        onOpenVoice = { uiState.editingId?.let(onOpenVoice) },
         draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
     )
     uiState.cardLorebook?.let { offer ->
@@ -172,7 +178,9 @@ fun CreateCharacterContent(
     onRetryLoad: () -> Unit = {},
     onOpenLorebooks: () -> Unit = {},
     onOpenList: (CharacterTextList) -> Unit = {},
-    draftEvents: DraftEvents = DraftEvents()
+    draftEvents: DraftEvents = DraftEvents(),
+    voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden,
+    onOpenVoice: () -> Unit = {}
 ) {
     // Keeps the form's scroll position and open More options while a list or a draft is shown.
     val pages = rememberSaveableStateHolder()
@@ -194,6 +202,8 @@ fun CreateCharacterContent(
             onOpenLorebooks = onOpenLorebooks,
             onOpenList = onOpenList,
             onDraft = draftEvents.onOpen,
+            voiceRow = voiceRow,
+            onOpenVoice = onOpenVoice,
             modifier = rootModifier
         )
     }
@@ -223,6 +233,8 @@ private fun FormPage(
     onOpenLorebooks: () -> Unit,
     onOpenList: (CharacterTextList) -> Unit,
     onDraft: () -> Unit,
+    voiceRow: CharacterVoiceRow,
+    onOpenVoice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val openList = uiState.openList
@@ -268,7 +280,9 @@ private fun FormPage(
                         onOpenList = onOpenList,
                         onInfo = { info = it },
                         modifier = bodyModifier,
-                        onDraft = onDraft
+                        onDraft = onDraft,
+                        voiceRow = voiceRow,
+                        onOpenVoice = onOpenVoice
                     )
                 }
             }

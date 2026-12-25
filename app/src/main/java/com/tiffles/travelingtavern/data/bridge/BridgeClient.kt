@@ -1,12 +1,14 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.bridge.mappers.wireName
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +34,7 @@ import kotlin.coroutines.resume
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
- * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone] and [stopVoiceNote], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
@@ -306,6 +308,25 @@ class BridgeClient @Inject constructor(
     /** Puts prompt [id] of [set] back to the app's own text; answered like [saveAppPrompt]. */
     suspend fun resetAppPrompt(requestId: String, set: String, id: String) =
         run(BridgeScript.call("resetAppPrompt", JsonPrimitive(requestId), JsonPrimitive(set), JsonPrimitive(id)))
+
+    /** Saves who makes the audio of voice notes in SillyTavern's settings. Answered by `voiceSettingsResult` tagged [requestId]. */
+    suspend fun setVoiceService(requestId: String, service: VoiceService) =
+        run(BridgeScript.call("setVoiceService", JsonPrimitive(requestId), JsonPrimitive(service.wireName())))
+
+    /**
+     * Gives the page piece number [index] of the audio it asked for with `voiceMake`, and returns once it has it.
+     * False when the page doesn't want it any more or didn't answer. Not gated: it only fills the page's memory.
+     */
+    suspend fun voiceAudioPiece(requestId: String, index: Int, base64: String): Boolean = evaluateForAnswer(
+        BridgeScript.call("voiceAudioPiece", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(base64)), PIECE_ANSWER
+    ) == true
+
+    /** All pieces were given, with what to note [about] the audio; null: it couldn't be made. Not gated: the page checks before it saves. */
+    suspend fun voiceAudioDone(requestId: String, about: VoiceNoteAbout?) =
+        runUnchecked(BridgeScript.call("voiceAudioDone", JsonPrimitive(requestId), about?.toJson() ?: JsonNull))
+
+    /** Stops the voice note that plays or is being made. Not gated: it writes nothing. */
+    suspend fun stopVoiceNote() = runUnchecked(BridgeScript.call("stopVoiceNote"))
 
     /**
      * Reads character [characterId]'s Real time setting; answered by `realTime` tagged [requestId]. [fresh]: from the
@@ -964,4 +985,13 @@ class ApiConnectInput(
 
     override fun toString(): String =
         "ApiConnectInput(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"})"
+}
+
+/** What to note about a voice note's audio: its length, how loud each part is (0 to 100), and who made it. */
+data class VoiceNoteAbout(val seconds: Double, val wave: List<Int>, val by: String) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("seconds", JsonPrimitive(seconds))
+        put("wave", JsonArray(wave.map(::JsonPrimitive)))
+        put("by", JsonPrimitive(by))
+    }
 }

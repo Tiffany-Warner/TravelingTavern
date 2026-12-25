@@ -159,6 +159,7 @@ fun ChatScreen(
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
     onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
@@ -190,9 +191,14 @@ fun ChatScreen(
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
+    val activity = LocalActivity.current
     LifecycleStartEffect(viewModel) {
         viewModel.onScreenVisible(true)
-        onStopOrDispose { viewModel.onScreenVisible(false) }
+        onStopOrDispose {
+            viewModel.onScreenVisible(false)
+            // Its button is out of sight then. A rotation doesn't leave Chat.
+            if (activity?.isChangingConfigurations != true) sceneViewModel.onChatLeft()
+        }
     }
     // System Back leaves the same way as the top bar's arrow (to the Chats tab when the chat was
     // opened by link). Registered first so the page's own Back, while it has history, wins.
@@ -211,6 +217,7 @@ fun ChatScreen(
             onMindReadChange = sceneViewModel::setMindRead,
             onAction = viewModel::onSceneAction,
             onEditPrompts = { onOpenPrompts(AppPromptSet.Scene) },
+            onSetUpVoices = onOpenVoiceSettings,
             onDismiss = sceneViewModel::dismiss
         )
     }
