@@ -84,6 +84,7 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.Si
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
+import com.tiffles.travelingtavern.ui.settings.presets.PresetsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
@@ -310,6 +311,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // From Settings no chat is showing, so picking a persona locks no chat.
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
                 onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+                onOpenPresets = { navController.navigate(Routes.FullScreen.PRESETS) },
                 // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
@@ -552,6 +554,13 @@ private fun NavGraphBuilder.fullScreenDestinations(
         )
     }
     coveringComposable(Routes.FullScreen.API_MODELS) { entry -> ApiModelsScreen(onClose = { navController.popIfTop(entry) }) }
+    coveringComposable(Routes.FullScreen.PRESETS) { entry ->
+        PresetsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },

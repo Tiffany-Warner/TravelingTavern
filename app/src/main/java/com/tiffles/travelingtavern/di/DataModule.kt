@@ -32,6 +32,7 @@ import com.tiffles.travelingtavern.data.repository.RealTimeRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.SceneRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PresetRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
 import com.tiffles.travelingtavern.data.repository.UnsavedCharacterRepositoryImpl
@@ -72,6 +73,7 @@ import com.tiffles.travelingtavern.domain.repository.RealTimeRepository
 import com.tiffles.travelingtavern.domain.repository.SceneRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
@@ -141,6 +143,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindApiConnectionRepository(impl: ApiConnectionRepositoryImpl): ApiConnectionRepository
+
+    @Binds
+    abstract fun bindPresetRepository(impl: PresetRepositoryImpl): PresetRepository
 
     @Binds
     abstract fun bindPictureEncoder(impl: ContentPictureEncoder): PictureEncoder

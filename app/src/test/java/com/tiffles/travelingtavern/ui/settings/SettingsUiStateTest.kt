@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
+import com.tiffles.travelingtavern.domain.model.presets.Presets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,6 +53,14 @@ class SettingsUiStateTest {
     fun `a loading or loaded page leaves the rows as they are`() {
         assertFalse(state(page = PageState.Loading).sillyTavernUnavailable)
         assertFalse(state(page = PageState.Ready).sillyTavernUnavailable)
+    }
+
+    @Test
+    fun `the Presets row, not reported, for another API, in use and gone`() {
+        assertEquals(PresetsRow.Checking, presetsRowOf(null))
+        assertEquals(PresetsRow.OtherApi, presetsRowOf(Presets(emptyList(), "A", isChatCompletion = false)))
+        assertEquals(PresetsRow.Using("A"), presetsRowOf(Presets(listOf("A"), "A")))
+        assertEquals(PresetsRow.NoneInUse, presetsRowOf(Presets(listOf("A"), null)))
     }
 
     @Test

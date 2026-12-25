@@ -35,7 +35,7 @@ import kotlin.coroutines.resume
  * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -426,6 +426,25 @@ class BridgeClient @Inject constructor(
      */
     suspend fun requestPersonas(refreshPictures: Boolean) =
         run(BridgeScript.call("requestPersonas", JsonPrimitive(refreshPictures)), CommandOrigin.App)
+
+    /** Asks for a fresh `presets` message. */
+    suspend fun requestPresets() = run(BridgeScript.call("requestPresets"), CommandOrigin.App)
+
+    /**
+     * Uses Chat Completion preset [name], leaving the connection as it is. [changes]: what happens to unsaved
+     * settings, `keep` (saved as a copy first) or `drop`; null answers `unsaved` when there are any. Answered by
+     * `presetResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun selectPreset(requestId: String, name: String, changes: String?) =
+        run(BridgeScript.call("selectPreset", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(changes)))
+
+    /** Renames preset [name] to [newName], as typed; answered by `presetResult` tagged [requestId]. */
+    suspend fun renamePreset(requestId: String, name: String, newName: String) =
+        run(BridgeScript.call("renamePreset", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(newName)))
+
+    /** Asks how a rename without a clear answer ended; answered by `presetNames` tagged [requestId]. Changes nothing on the server. */
+    suspend fun requestRenameOutcome(requestId: String, name: String, newName: String) =
+        run(BridgeScript.call("requestRenameOutcome", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(newName)), CommandOrigin.App)
 
     /** Asks for a fresh `apiConnection` message. App-started (API connections' refresh on opening). */
     suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)

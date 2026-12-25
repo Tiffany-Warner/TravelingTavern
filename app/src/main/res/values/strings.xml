@@ -50,7 +50,7 @@
     <string name="settings_no_server">No server saved</string>
     <string name="settings_server_login_saved">%1$s · Login saved</string>
     <string name="settings_open_full">Open full SillyTavern</string>
-    <string name="settings_open_full_detail">Presets, extensions and everything else</string>
+    <string name="settings_open_full_detail">Extensions and everything else</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_same_as_phone">Same as phone</string>
     <string name="settings_appearance_light">Light</string>
@@ -749,6 +749,43 @@
     <string name="protection_uninstall_failed_title">Couldn\'t uninstall</string>
     <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in Manage extensions in full SillyTavern: delete TravelingTavern.</string>
     <!-- API connections -->
+    <string name="name_dialog_name">Name</string>
+    <string name="name_dialog_cancel">Cancel</string>
+
+    <!-- Presets -->
+    <string name="presets_title">Presets</string>
+    <string name="settings_presets_using">Using %1$s</string>
+    <string name="settings_presets_other_api">For Chat Completion only</string>
+    <string name="presets_intro">Used in all your chats, starting with the next reply.</string>
+    <string name="presets_switching">Switching…</string>
+    <string name="presets_saving">Saving…</string>
+    <string name="presets_generating">Wait for the reply to finish.</string>
+    <string name="presets_more_options">More options for %1$s</string>
+    <string name="presets_other_api">The presets here work with Chat Completion. You\'re connected with %1$s, and its presets are in full SillyTavern.</string>
+    <string name="presets_switch_failed">Couldn\'t switch the preset. Try again.</string>
+    <string name="presets_unsaved_title">Keep your changes to %1$s?</string>
+    <string name="presets_unsaved_text">You changed some settings and didn\'t save them to the preset. Switching to %1$s replaces them.</string>
+    <string name="presets_unsaved_title_none">Keep your current settings?</string>
+    <string name="presets_unsaved_text_none">They aren\'t saved in a preset. Switching to %1$s replaces them.</string>
+    <string name="presets_save_copy">Save a copy and switch</string>
+    <string name="presets_drop_changes">Switch without saving</string>
+    <string name="presets_copy_failed">Couldn\'t save the copy. Nothing was switched.</string>
+    <string name="presets_rename">Rename</string>
+    <string name="presets_rename_title">Rename preset</string>
+    <string name="presets_save">Save</string>
+    <string name="preset_name_empty">Enter a name.</string>
+    <string name="preset_name_taken">You already have a preset with this name.</string>
+    <string name="preset_name_same">Change more than capital letters or accents.</string>
+    <string name="presets_rename_failed">Couldn\'t rename the preset. Nothing changed.</string>
+    <string name="presets_both_there">Renamed, but the old one couldn\'t be removed. You now have both.</string>
+    <string name="presets_no_answer">SillyTavern didn\'t answer in time. Look in the list before you try again.</string>
+    <string name="presets_info_title">What is a preset?</string>
+    <string name="presets_info_what">A preset is a set of instructions and settings that goes to the AI with your chat. It decides things like the writing style, how long replies can be and how surprising they get.</string>
+    <string name="presets_info_same_bold">What stays the same:</string>
+    <string name="presets_info_same">your API, your model, your characters and your chats.</string>
+    <string name="presets_info_profiles_bold">Connection profiles:</string>
+    <string name="presets_info_profiles">picking one can also switch to the preset saved in it.</string>
+
     <string name="api_title">API connections</string>
     <string name="api_status_connected">Connected</string>
     <string name="api_status_connected_model">Connected · %1$s</string>
@@ -777,7 +814,7 @@
     <string name="api_model_server_connect_first">Connect to see the loaded model</string>
     <string name="api_auto_connect">Auto-connect when SillyTavern starts</string>
     <string name="api_connect">Connect</string>
-    <string name="api_full_note">Presets, samplers, templates and prompts are in full SillyTavern.</string>
+    <string name="api_full_note">Samplers, templates and prompts are in full SillyTavern.</string>
     <string name="api_error_check_key">Couldn\'t connect. Check the key and try again.</string>
     <string name="api_error_unreachable">Couldn\'t reach %1$s. Is it running?</string>
     <string name="api_error_key_save">Couldn\'t save the key.</string>
@@ -803,12 +840,10 @@
     <string name="api_profile_rename">Rename</string>
     <string name="api_profile_delete">Delete</string>
     <string name="api_profile_saved">Saved to %1$s</string>
-    <string name="api_profile_name">Name</string>
     <string name="api_profile_new_title">New profile</string>
     <string name="api_profile_rename_title">Rename profile</string>
     <string name="api_profile_create">Create</string>
     <string name="api_profile_save_name">Save</string>
-    <string name="api_profile_cancel">Cancel</string>
     <string name="api_profile_name_empty">Enter a name.</string>
     <string name="api_profile_name_taken">A profile with this name already exists.</string>
     <string name="api_profile_name_reserved">This name is reserved by SillyTavern.</string>

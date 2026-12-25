@@ -51,6 +51,7 @@ fun SettingsScreen(
     onOpenFullSillyTavern: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenMemoryBooks: () -> Unit,
+    onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -68,6 +69,7 @@ fun SettingsScreen(
         onOpenLicenses = onOpenLicenses,
         onOpenSource = { context.openInBrowser(ProjectLinks.APP_SOURCE_URL) },
         onOpenMemoryBooks = onOpenMemoryBooks,
+        onOpenPresets = onOpenPresets,
         appearance = appearance,
         onOpenAppearance = { choosingAppearance = true },
         modifier = modifier
@@ -99,6 +101,7 @@ fun SettingsContent(
     onOpenSource: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenMemoryBooks: () -> Unit = {},
+    onOpenPresets: () -> Unit = {},
     appearance: Appearance? = null,
     onOpenAppearance: () -> Unit = {}
 ) {
@@ -114,7 +117,7 @@ fun SettingsContent(
                 .padding(vertical = 8.dp)
         ) {
             YouGroup(uiState, onOpenPersonas)
-            ConnectionGroup(uiState, onOpenApiConnections, onOpenServer)
+            ConnectionGroup(uiState, onOpenApiConnections, onOpenPresets, onOpenServer)
             MemoriesGroup(uiState.memoryBooks, onOpenMemoryBooks)
             SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
             ThisAppGroup(appearance, onOpenAppearance)
@@ -140,9 +143,14 @@ private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
     )
 }
 
-/** Connection: API connections (with its status icon) and Server. */
+/** Connection: API connections (with its status icon), Presets and Server. */
 @Composable
-private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -> Unit, onOpenServer: () -> Unit) {
+private fun ConnectionGroup(
+    uiState: SettingsUiState,
+    onOpenApiConnections: () -> Unit,
+    onOpenPresets: () -> Unit,
+    onOpenServer: () -> Unit
+) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_connection))
     SettingsRow(
         icon = R.drawable.ic_cable,
@@ -150,6 +158,12 @@ private fun ConnectionGroup(uiState: SettingsUiState, onOpenApiConnections: () -
         status = unavailableOr(uiState) { apiStatus(uiState.apiConnection) },
         onClick = onOpenApiConnections,
         statusIcon = apiIcon(uiState.apiConnection).takeUnless { uiState.sillyTavernUnavailable }
+    )
+    SettingsRow(
+        icon = R.drawable.ic_description,
+        title = stringResource(R.string.presets_title),
+        status = unavailableOr(uiState) { presetsStatus(uiState.presets) },
+        onClick = onOpenPresets
     )
     SettingsRow(
         icon = R.drawable.ic_dns,
@@ -218,6 +232,14 @@ private fun unavailableOr(uiState: SettingsUiState, status: @Composable () -> St
 private fun apiStatus(row: ApiRowStatus): String {
     val connection = row.connection ?: return stringResource(R.string.settings_checking)
     return statusText(connection.status, connection.model)
+}
+
+@Composable
+private fun presetsStatus(presets: PresetsRow): String = when (presets) {
+    PresetsRow.Checking -> stringResource(R.string.settings_checking)
+    PresetsRow.OtherApi -> stringResource(R.string.settings_presets_other_api)
+    PresetsRow.NoneInUse -> ""
+    is PresetsRow.Using -> stringResource(R.string.settings_presets_using, presets.name)
 }
 
 @Composable
@@ -314,6 +336,7 @@ private fun SettingsPreview(
                 protection = protection,
                 sillyTavernUnavailable = sillyTavernUnavailable,
                 appVersion = "0.1.28",
+                presets = PresetsRow.Using("Default"),
                 memoryBooks = if (sillyTavernUnavailable) MemoryBooksRow.Hidden else MemoryBooksRow.Named("Main")
             ),
             onOpenPersonas = {},

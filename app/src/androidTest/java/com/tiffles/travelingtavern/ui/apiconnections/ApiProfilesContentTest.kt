@@ -147,7 +147,7 @@ class ApiProfilesContentTest {
 
         composeRule.onNodeWithText(string(R.string.api_profile_delete_title, "Mock")).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.api_profile_delete_warning)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_profile_cancel)).performClick()
+        composeRule.onNodeWithText(string(R.string.name_dialog_cancel)).performClick()
         composeRule.onNodeWithText(string(R.string.api_profile_delete)).performClick()
         assertEquals(listOf("dismissDelete", "confirmDelete"), calls)
     }
@@ -157,7 +157,7 @@ class ApiProfilesContentTest {
         show(withProfiles().copy(confirmDeleteProfile = true, generating = true))
 
         composeRule.onNodeWithText(string(R.string.api_profile_delete)).assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.api_profile_cancel)).assertIsEnabled().performClick()
+        composeRule.onNodeWithText(string(R.string.name_dialog_cancel)).assertIsEnabled().performClick()
         assertEquals(listOf("dismissDelete"), calls)
     }
 

@@ -469,6 +469,22 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `the presets, never logging a name, and the answers to a switch and a rename`() {
+        val presets = parse("""{"v":1,"type":"presets","isChatCompletion":true,"apiName":"Chat Completion","names":["Secret"],"selected":null}""")
+        assertEquals(BridgeMessage.Presets(true, "Chat Completion", listOf("Secret")), presets)
+        assertFalse("Secret" in presets.toString())
+        assertEquals(
+            BridgeMessage.PresetResult("p1", ok = false, error = "unsaved"),
+            parse("""{"v":1,"type":"presetResult","requestId":"p1","ok":false,"error":"unsaved"}""")
+        )
+        assertEquals(
+            BridgeMessage.PresetNames("p2", ok = true, hasOld = true),
+            parse("""{"v":1,"type":"presetNames","requestId":"p2","ok":true,"hasOld":true,"hasNew":false}""")
+        )
+        assertNull(parse("""{"v":1,"type":"presets","isChatCompletion":true}"""))
+    }
+
+    @Test
     fun `the app's prompts and the answer to a change, never logging a text`() {
         val prompts = parse(
             """{"v":1,"type":"appPrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +

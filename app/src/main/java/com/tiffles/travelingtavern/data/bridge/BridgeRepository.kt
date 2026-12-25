@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.presets.Presets
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
@@ -32,6 +33,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _lorebooks = MutableStateFlow<List<Lorebook>?>(null)
     private val _personas = MutableStateFlow<List<Persona>?>(null)
     private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
+    private val _presets = MutableStateFlow<Presets?>(null)
     private val _isReady = MutableStateFlow(false)
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
@@ -62,6 +64,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
 
     /** SillyTavern's model connection. Null until the page first reports it; kept across reloads until replaced. */
     val apiConnection: StateFlow<ApiConnection?> = _apiConnection.asStateFlow()
+
+    /** SillyTavern's Chat Completion presets. Null until the page first reports them; kept across reloads until replaced. */
+    val presets: StateFlow<Presets?> = _presets.asStateFlow()
 
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
@@ -147,6 +152,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _lorebooks.value = null
         _personas.value = null
         _apiConnection.value = null
+        _presets.value = null
     }
 
     private fun onMessage(message: BridgeMessage) {
@@ -162,6 +168,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Lorebooks -> _lorebooks.value = message.items.map { it.toDomain() }
             is BridgeMessage.Personas -> _personas.value = message.items.map { it.toDomain() }
             is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
+            is BridgeMessage.Presets -> _presets.value = Presets(message.names, message.selected, message.isChatCompletion, message.apiName)
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.ReplySaveStuck -> _replySaveStuck.value = message.stuck
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -189,6 +196,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
             is BridgeMessage.AppPrompts, is BridgeMessage.AppPromptResult,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
+            is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
@@ -224,6 +232,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.AppPromptResult -> if (ok) "appPromptResult ok" else "appPromptResult ${error.orEmpty()}"
         is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"
+        is BridgeMessage.Presets -> "presets (${names.size}) isChatCompletion=$isChatCompletion"
+        is BridgeMessage.PresetResult -> if (ok) "presetResult ok" else "presetResult ${error.orEmpty()}"
+        is BridgeMessage.PresetNames -> "presetNames ok=$ok hasOld=$hasOld hasNew=$hasNew"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"
         is BridgeMessage.ReplySaveStuck -> "replySaveStuck $stuck"

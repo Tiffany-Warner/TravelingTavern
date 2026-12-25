@@ -386,6 +386,37 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
+     * SillyTavern's Chat Completion presets, sent after `ready`, after every change of the list or of the one
+     * in use, and when asked. [selected]: null when the one in use no longer exists. [apiName]: the API that is
+     * on, as SillyTavern calls it.
+     */
+    @Serializable
+    data class Presets(
+        val isChatCompletion: Boolean,
+        val apiName: String,
+        val names: List<String>,
+        val selected: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "Presets(${names.size}, isChatCompletion=$isChatCompletion)"
+    }
+
+    /**
+     * The answer to `selectPreset` and `renamePreset`. [error]: `unsaved`, `copyFailed`, `busy` or `failed`; for a
+     * rename also `empty`, `same` or `taken` (nothing changed), `both` (the old one is still there) or `unsure`.
+     */
+    @Serializable
+    data class PresetResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /** The answer to `requestRenameOutcome`: whether the server has a preset of the old and of the new name. */
+    @Serializable
+    data class PresetNames(
+        val requestId: String,
+        val ok: Boolean,
+        val hasOld: Boolean = false,
+        val hasNew: Boolean = false
+    ) : BridgeMessage
+
+    /**
      * SillyTavern's model connection, sent after `ready` and (debounced) after its
      * connection, key, profile and settings events. [api] is `main_api`; [chatSource] / [textType]
      * the selected source and type. Keys appear only as a saved key's label, never a value.

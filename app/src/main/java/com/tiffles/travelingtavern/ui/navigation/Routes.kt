@@ -31,6 +31,9 @@ object Routes {
         /** API connections' model list, from its Model row. */
         const val API_MODELS = "api-connections/models"
 
+        /** SillyTavern's Chat Completion presets, from its Settings row. */
+        const val PRESETS = "settings/presets"
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 

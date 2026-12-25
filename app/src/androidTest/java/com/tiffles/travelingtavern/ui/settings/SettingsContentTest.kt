@@ -51,6 +51,7 @@ class SettingsContentTest {
     private var source = 0
     private var memoryBooks = 0
     private var appearanceOpened = 0
+    private var presets = 0
     private var appearance by mutableStateOf<Appearance?>(null)
 
     private fun show(state: SettingsUiState = SettingsUiState(serverAddress = SERVER, appVersion = VERSION)) {
@@ -66,6 +67,7 @@ class SettingsContentTest {
                     onOpenLicenses = { licenses++ },
                     onOpenSource = { source++ },
                     onOpenMemoryBooks = { memoryBooks++ },
+                    onOpenPresets = { presets++ },
                     appearance = appearance,
                     onOpenAppearance = { appearanceOpened++ }
                 )
@@ -90,6 +92,7 @@ class SettingsContentTest {
             R.string.settings_personas,
             R.string.settings_group_connection,
             R.string.api_title,
+            R.string.presets_title,
             R.string.settings_server,
             R.string.settings_group_sillytavern,
             R.string.protection_title,
@@ -149,12 +152,13 @@ class SettingsContentTest {
 
     @Test
     fun personasRowIsCheckingUntilTheListArrives() {
-        // Protection and the connection known, so only the Personas row says "Checking SillyTavern…".
+        // Protection, the connection and the presets known, so only the Personas row says "Checking SillyTavern…".
         show(
             SettingsUiState(
                 defaultPersona = DefaultPersona.Checking,
                 apiConnection = ApiRowStatus(previewConnection()),
                 protection = known(ExtensionState.Installed),
+                presets = PresetsRow.Using("Default"),
                 appVersion = VERSION
             )
         )
@@ -270,9 +274,41 @@ class SettingsContentTest {
             )
         )
 
-        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(3)
+        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(4)
         composeRule.onNodeWithText(string(R.string.protection_on_version, "0.2.0")).assertDoesNotExist()
         composeRule.onNodeWithText(SERVER).assertIsDisplayed()
+    }
+
+    @Test
+    fun presetsRow_showsEachStatus_andOpensItsScreen() {
+        var row by mutableStateOf<PresetsRow>(PresetsRow.Using("Evening"))
+        composeRule.setContent {
+            TravelingTavernTheme {
+                SettingsContent(
+                    uiState = SettingsUiState(
+                        defaultPersona = DefaultPersona.None,
+                        apiConnection = ApiRowStatus(previewConnection()),
+                        protection = known(ExtensionState.Installed),
+                        appVersion = VERSION,
+                        presets = row
+                    ),
+                    onOpenPersonas = {},
+                    onOpenApiConnections = {},
+                    onOpenServer = {},
+                    onOpenProtection = {},
+                    onOpenFullSillyTavern = {},
+                    onOpenLicenses = {},
+                    onOpenSource = {},
+                    onOpenPresets = { presets++ }
+                )
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.settings_presets_using, "Evening")).assertIsDisplayed().performClick()
+        assertEquals(1, presets)
+        row = PresetsRow.OtherApi
+        composeRule.onNodeWithText(string(R.string.settings_presets_other_api)).assertIsDisplayed()
+        row = PresetsRow.Checking
+        composeRule.onNodeWithText(string(R.string.settings_checking)).assertIsDisplayed()
     }
 
     @Test
@@ -317,6 +353,7 @@ class SettingsContentTest {
                         defaultPersona = DefaultPersona.None,
                         apiConnection = row,
                         protection = known(ExtensionState.Installed),
+                        presets = PresetsRow.Using("Default"),
                         appVersion = VERSION
                     ),
                     onOpenPersonas = {},

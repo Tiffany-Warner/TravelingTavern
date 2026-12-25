@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,10 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +41,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.apiconnections.ConnectionProfile
 import com.tiffles.travelingtavern.ui.apiconnections.ProfileNameDialog
 import com.tiffles.travelingtavern.ui.apiconnections.ProfileNameError
+import com.tiffles.travelingtavern.ui.components.dialogs.NameDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** What the profile section can ask for. */
@@ -162,27 +160,17 @@ fun ProfileNameDialogView(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(if (dialog.isRename) R.string.api_profile_rename_title else R.string.api_profile_new_title)) },
-        text = {
-            OutlinedTextField(
-                value = dialog.name,
-                onValueChange = onNameChange,
-                label = { Text(stringResource(R.string.api_profile_name)) },
-                supportingText = error?.let { { Text(nameErrorText(it)) } },
-                isError = error != null && error != ProfileNameError.Empty,
-                singleLine = true,
-                readOnly = busy,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = error == null && !busy) {
-                Text(stringResource(if (dialog.isRename) R.string.api_profile_save_name else R.string.api_profile_create))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.api_profile_cancel)) } }
+    NameDialog(
+        title = stringResource(if (dialog.isRename) R.string.api_profile_rename_title else R.string.api_profile_new_title),
+        name = dialog.name,
+        confirmLabel = stringResource(if (dialog.isRename) R.string.api_profile_save_name else R.string.api_profile_create),
+        canConfirm = error == null,
+        onNameChange = onNameChange,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        error = error?.let { nameErrorText(it) },
+        isQuietError = error == ProfileNameError.Empty,
+        busy = busy
     )
 }
 
