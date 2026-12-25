@@ -53,9 +53,10 @@ class CitySuggestionsTest {
     fun `places called like a word aren't suggested, their country still is`() {
         val places = listOf(
             City("Indian/Christmas", "Christmas", "Christmas Island"), City("Pacific/Easter", "Easter", "Chile"),
-            City("Antarctica/Troll", "Troll", "Antarctica"), City("Antarctica/Casey", "Casey", "Antarctica")
+            City("Antarctica/Troll", "Troll", "Antarctica"), City("Antarctica/Casey", "Casey", "Antarctica"),
+            City("Indian/Reunion", "Réunion", "Réunion")
         )
-        assertEquals(none, suggestCities(places, "Loves Christmas and Easter. A Troll called Casey", "Haru").map { it.name })
+        assertEquals(none, suggestCities(places, "Loves Christmas and Easter. A Troll called Casey. Reunion after ten years", "Haru").map { it.name })
         assertEquals(places.take(1), suggestCities(places, "Born on Christmas Island", "Haru"))
     }
 

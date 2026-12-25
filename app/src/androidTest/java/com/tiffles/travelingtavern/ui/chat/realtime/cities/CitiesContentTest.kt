@@ -183,6 +183,14 @@ class CitiesContentTest {
     }
 
     @Test
+    fun nameNotKnownYet_noTitle() {
+        composeRule.setContent {
+            TravelingTavernTheme { CitiesContent(RealTimeUiState(), CitiesUiState(), query = "", now = now, onBack = {}, onQueryChange = {}, onPick = {}) }
+        }
+        composeRule.onNodeWithText("Where", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun notRead_saysSo() {
         show(sheet = RealTimeUiState(problem = RealTimeProblem.LoadFailed))
         text(R.string.real_time_load_failed).assertIsDisplayed()

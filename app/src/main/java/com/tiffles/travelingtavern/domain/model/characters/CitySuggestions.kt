@@ -8,8 +8,10 @@ private const val MAX_SUGGESTIONS = 3
 /** A German village inside Switzerland, always on Berlin's time: Germany has one time zone all the same. */
 private const val BUSINGEN = "Europe/Busingen"
 
-/** Their cities are called Christmas, Easter, Midway and Wake: in a description those are seldom places. */
-private val ZONES_NAMED_LIKE_WORDS = setOf("Indian/Christmas", "Pacific/Easter", "Pacific/Midway", "Pacific/Wake")
+/** Their cities are called Christmas, Easter, Midway, Oral, Resolute, Reunion and Wake: seldom places in a description. */
+private val ZONES_NAMED_LIKE_WORDS = setOf(
+    "Indian/Christmas", "Pacific/Easter", "Pacific/Midway", "Asia/Oral", "America/Resolute", "Indian/Reunion", "Pacific/Wake"
+)
 
 /** Research stations, called Casey, Davis or Troll. */
 private const val ANTARCTICA = "Antarctica/"
@@ -47,9 +49,10 @@ private data class Match(val start: Int, val end: Int, val city: City)
 
 private fun City.isNamedLikeAWord(): Boolean = zone in ZONES_NAMED_LIKE_WORDS || zone.startsWith(ANTARCTICA)
 
-/** Each country with one time zone, and the city the phone names for that zone. */
+/** Each country with one time zone, and the city the phone names for that zone. Réunion is a word as a country too. */
 private fun oneZoneCountries(cities: List<City>): Map<String, City> =
     cities.filter { it.isZoneCity && it.zone != BUSINGEN }.groupBy { it.country }.filterValues { it.size == 1 }.mapValues { it.value.single() }
+        .filterNot { (country, city) -> country == city.name && city.isNamedLikeAWord() }
 
 /** Where [word] stands in this text on its own, not as a part of a longer word. */
 private fun String.findWord(word: String, ignoreCase: Boolean = false): Sequence<Int> =
