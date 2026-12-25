@@ -139,7 +139,7 @@ fun SpokenLabel(label: String) = Spacer(
         .semantics { text = AnnotatedString(label) }
 )
 
-/** Takes away the end of what an edit put in, as far as it makes the text longer than [max]; never half an emoji. */
+/** Takes away the end of what an edit put in, as far as it makes the text longer than [max]; never half a surrogate pair. */
 private class CutAtLength(private val max: Int) : InputTransformation {
     override fun SemanticsPropertyReceiver.applySemantics() {
         maxTextLength = max

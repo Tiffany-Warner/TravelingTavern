@@ -410,7 +410,6 @@
         async function saveOpenChat(ctx, deadline) {
             const left = deadline - Date.now();
             const watch = kit.watchUpload(S.api.chatSaves[0], left);
-            if (!watch) return false;
             let timer = null;
             try {
                 const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
@@ -418,7 +417,7 @@
                 return await watch.uploaded();
             } finally {
                 clearTimeout(timer);
-                watch.stop();
+                if (watch) watch.stop();
             }
         }
 
@@ -670,7 +669,7 @@
         /**
          * SillyTavern's own settings save; true once the server has what is in the page now. It swallows its
          * errors and only sends its event when it worked. That event could be an earlier save's, so the request
-         * must have worked too. Gives up at [deadline]; when the save gets there after all, the page's settings
+         * must have worked too; where that can't be seen, the save still runs but never counts. Gives up at [deadline]; when the save gets there after all, the page's settings
          * are saved again, since the caller has taken its change back by then.
          */
         async function saveSettings(script, deadline) {
@@ -695,7 +694,7 @@
                 const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
                 await Promise.race([script[N.saveSettings]().then(end, end), limit]);
                 isGivenUp = !isOver;
-                return isOver && isTold && await watch.uploaded();
+                return isOver && isTold && !!watch && await watch.uploaded();
             } finally {
                 clearTimeout(timer);
                 watch.stop();
@@ -768,7 +767,11 @@
             try {
                 isSaved = await saveSettings(script, deadline);
             } finally {
-                if (!isSaved) putBack();
+                if (!isSaved) {
+                    putBack();
+                    // The server may have the change although its answer was lost: this makes it match the page again.
+                    kit.context()[S.context.saveSettingsDebounced]();
+                }
             }
             return isSaved ? null : 'failed';
         }

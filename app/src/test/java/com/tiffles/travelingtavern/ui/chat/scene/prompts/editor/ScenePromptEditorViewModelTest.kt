@@ -179,4 +179,20 @@ class ScenePromptEditorViewModelTest {
         page.pageReady.emit(Unit)
         assertEquals("New", viewModel.editing().text)
     }
+
+    @Test
+    fun `a change of only How often follows a text changed elsewhere, and a reset with nothing left closes its dialog`() = runTest {
+        scene.saved = Result.success(scenePrompts(editedPrompt))
+        val viewModel = editor()
+        viewModel.updateHowOften(HowOften.EveryReply)
+        viewModel.askReset()
+        scene.saved = Result.success(scenePrompts(editedPrompt.copy(text = "From the desktop")))
+        page.pageReady.emit(Unit)
+        assertTrue(viewModel.editing().run { text == "From the desktop" && howOften == HowOften.EveryReply && confirmReset })
+
+        viewModel.updateHowOften(HowOften.EveryOther)
+        scene.saved = Result.success(scenePrompts())
+        page.pageReady.emit(Unit)
+        assertFalse(viewModel.editing().confirmReset)
+    }
 }

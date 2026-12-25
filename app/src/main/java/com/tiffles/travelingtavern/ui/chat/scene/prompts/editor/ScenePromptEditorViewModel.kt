@@ -103,12 +103,8 @@ class ScenePromptEditorViewModel @Inject constructor(
         val open = editing()
         val fresh = open?.copy(prompt = prompt, isNewer = isNewer)
             ?: ScenePromptEditorContentState.Editing(prompt, isNewer = isNewer)
-        val next = if (hasDraft()) {
-            fresh.copy(text = savedStateHandle[DRAFT_TEXT] ?: prompt.text, howOften = draftHowOften() ?: prompt.howOften)
-        } else {
-            fresh.copy(text = prompt.text, howOften = prompt.howOften)
-        }
-        setContent(next.copy(saveFailed = next.saveFailed && next.hasChanges))
+        val next = fresh.copy(text = savedStateHandle[DRAFT_TEXT] ?: prompt.text, howOften = draftHowOften() ?: prompt.howOften)
+        setContent(next.copy(saveFailed = next.saveFailed && next.hasChanges, confirmReset = next.confirmReset && next.canReset))
         keepDraft()
     }
 
@@ -168,11 +164,12 @@ class ScenePromptEditorViewModel @Inject constructor(
         _done.trySend(Unit)
     }
 
+    /** Only what the user changed, so the rest follows a prompt changed elsewhere. */
     private fun keepDraft() {
         val state = editing() ?: return
-        if (!state.hasChanges) return dropDraft()
-        savedStateHandle[DRAFT_TEXT] = state.text
-        savedStateHandle[DRAFT_EVERY] = state.howOften?.name
+        dropDraft()
+        if (state.text != state.prompt.text) savedStateHandle[DRAFT_TEXT] = state.text
+        if (state.howOften != state.prompt.howOften) savedStateHandle[DRAFT_EVERY] = state.howOften?.name
     }
 
     private fun dropDraft() {
@@ -180,7 +177,7 @@ class ScenePromptEditorViewModel @Inject constructor(
         savedStateHandle.remove<String>(DRAFT_EVERY)
     }
 
-    private fun hasDraft(): Boolean = savedStateHandle.contains(DRAFT_TEXT)
+    private fun hasDraft(): Boolean = savedStateHandle.contains(DRAFT_TEXT) || savedStateHandle.contains(DRAFT_EVERY)
 
     private fun draftHowOften(): HowOften? =
         savedStateHandle.get<String>(DRAFT_EVERY)?.let { name -> HowOften.entries.firstOrNull { it.name == name } }
