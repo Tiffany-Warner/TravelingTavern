@@ -1,6 +1,9 @@
 package com.tiffles.travelingtavern.ui.settings.voice
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -301,7 +304,8 @@ class VoiceContentTest {
         composeRule.runOnIdle { keyField.setTextAndPlaceCursorAtEnd("typed") }
         button(R.string.voice_connect).assertIsEnabled().performClick()
         assertEquals(listOf(VoiceServiceForm(quality = VoiceQuality.Natural), "connect"), calls)
-        composeRule.onNodeWithText("typed").assertDoesNotExist()
+        // The field keeps the text to itself; as a password field Android shows and reads out dots.
+        composeRule.onNodeWithText("typed").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
     }
 
     @Test

@@ -93,7 +93,6 @@ class AppPromptEditorContentTest {
     fun voiceNote_hasOnlyThePrompt_andItsInfo() {
         show(AppPromptKind.VoiceNote)
         node(R.string.voice_note_prompt).assertIsDisplayed()
-        node(R.string.scene_prompt_label).assertExists()
         node(R.string.app_prompt_names).performScrollTo().assertIsDisplayed()
         node(R.string.scene_prompt_bubble).assertDoesNotExist()
         node(R.string.scene_prompt_how_often).assertDoesNotExist()

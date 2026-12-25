@@ -218,11 +218,12 @@ class SettingsContentTest {
         composeRule.setContent {
             TravelingTavernTheme {
                 SettingsContent(
-                    // Personas, the connection and the preset known, so only the protection row can say "Checking SillyTavern…".
+                    // Personas, the connection, the preset and the voices known, so only the protection row can say "Checking SillyTavern…".
                     uiState = SettingsUiState(
                         defaultPersona = DefaultPersona.None,
                         apiConnection = ApiRowStatus(previewConnection()),
                         presets = PresetsRow.Using("Default"),
+                        voice = VoiceService.None,
                         serverAddress = SERVER,
                         protection = status,
                         appVersion = VERSION
