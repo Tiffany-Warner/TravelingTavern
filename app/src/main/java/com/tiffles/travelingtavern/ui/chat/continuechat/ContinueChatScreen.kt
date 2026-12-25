@@ -65,6 +65,7 @@ data class ContinueChatActions(
     val onMakeMemory: () -> Unit = {},
     val onReview: () -> Unit = {},
     val onChooseLorebook: () -> Unit = {},
+    val onOpenFullSillyTavern: () -> Unit = {},
     val onStart: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onCancelQuestion: () -> Unit = {}
@@ -73,7 +74,8 @@ data class ContinueChatActions(
 /**
  * Continue in a new chat, over Chat. [onStarted]: the page has the new chat open; [onOpenChat]: it is saved,
  * but Chat still has to open it. A memory preview for this chat opens Review memory here, as it does over Chat,
- * and Choose a lorebook opens Chat's lorebook sheet.
+ * and Choose a lorebook opens Chat's lorebook sheet. A SillyTavern pop-up is answered in full SillyTavern, over
+ * this screen, so what is written stays.
  */
 @Composable
 fun ContinueChatScreen(
@@ -81,6 +83,7 @@ fun ContinueChatScreen(
     onStarted: () -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenReview: (PendingReview) -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
     viewModel: ContinueChatViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
@@ -114,6 +117,7 @@ fun ContinueChatScreen(
             onMakeMemory = viewModel::makeMemoryFirst,
             onReview = viewModel::openReview,
             onChooseLorebook = { lorebookViewModel.open(viewModel.chatFile) },
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
             onStart = viewModel::onStart,
             onConfirm = viewModel::onConfirm,
             onCancelQuestion = viewModel::onCancelQuestion

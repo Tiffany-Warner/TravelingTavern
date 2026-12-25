@@ -40,14 +40,23 @@ internal fun MemoryFirstPart(first: MemoryFirst, uncovered: Int, enabled: Boolea
             QuietLine(
                 first.block?.let { stringResource(it.reasonRes()) } ?: pluralStringResource(R.plurals.continue_chat_make_first_line, uncovered)
             )
+            if (first.block == MakeMemoryBlock.PopupWaiting) AnswerButton(enabled, actions)
         }
-        is MemoryFirst.Making -> MakingRow(first)
+        is MemoryFirst.Making -> {
+            MakingRow(first)
+            if (first.isAsking) AnswerButton(enabled, actions)
+        }
         MemoryFirst.InReview -> {
             CardLine(stringResource(R.string.continue_chat_in_review))
             CardButton(stringResource(R.string.continue_chat_review), onClick = actions.onReview, enabled = enabled)
         }
     }
 }
+
+/** The way to the SillyTavern pop-up that waits for an answer. */
+@Composable
+private fun AnswerButton(enabled: Boolean, actions: ContinueChatActions) =
+    CardButton(stringResource(R.string.memory_jobs_open_full), onClick = actions.onOpenFullSillyTavern, enabled = enabled)
 
 @Composable
 private fun MakingRow(making: MemoryFirst.Making) {
@@ -93,6 +102,7 @@ private fun MemoryFirstPartPreview() {
                     MemoryFirst.Offer(hasFailed = true),
                     MemoryFirst.Offer(MakeMemoryBlock.ReplyRunning),
                     MemoryFirst.Making(lastMessages = 14, messages = null, isReviewed = true),
+                    MemoryFirst.Making(lastMessages = 14, messages = null, isReviewed = true, isAsking = true),
                     MemoryFirst.InReview
                 ).forEach { MemoryFirstPart(it, uncovered = 14, enabled = true, actions = ContinueChatActions()) }
             }

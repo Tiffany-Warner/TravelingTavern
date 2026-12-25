@@ -145,6 +145,7 @@ class MemoryBooksMessageParserTest {
     @Test
     fun `a memory command that is over`() {
         assertEquals(BridgeMessage.MemoryCommandOver("mbm1"), BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver","requestId":"mbm1"}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver"}"""))
     }
 
     @Test

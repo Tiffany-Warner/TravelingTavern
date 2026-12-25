@@ -90,7 +90,7 @@ class ContinueChatViewModel @Inject constructor(
                 if (page != null) reopenChat()
             }
         }
-        viewModelScope.launch { memories.card.collect { onCardChanged() } }
+        viewModelScope.launch { memories.question.collect(::onNewMemoryChanged) }
         viewModelScope.launch { readGreetings() }
     }
 
@@ -148,22 +148,21 @@ class ContinueChatViewModel @Inject constructor(
     /** The tap on Start new chat. */
     fun onStart() {
         if (!uiState.value.canStart) return
-        val newMemory = uiState.value.newMemoryQuestion
+        val newMemory = memories.question.value
         when {
-            uiState.value.card == MemoriesCard.Failed -> ask(ContinueChatQuestion.StartWithout)
             newMemory != null -> {
                 ask(newMemory)
                 // Without a job nothing may have told that it ended.
                 if (!newMemory.canStart) memories.refresh()
             }
+            uiState.value.card == MemoriesCard.Failed -> ask(ContinueChatQuestion.StartWithout)
             else -> start(withMemories = true)
         }
     }
 
     /** The question about the new memory goes once the memory isn't there any more, or became something else to wait for. */
-    private fun onCardChanged() {
+    private fun onNewMemoryChanged(now: ContinueChatQuestion.WithoutNewMemory?) {
         val asked = startState.value.question as? ContinueChatQuestion.WithoutNewMemory ?: return
-        val now = ContinueChatUiState(card = memories.card.value).newMemoryQuestion
         if (now != asked) ask(now?.takeIf { it.inReview == asked.inReview })
     }
 

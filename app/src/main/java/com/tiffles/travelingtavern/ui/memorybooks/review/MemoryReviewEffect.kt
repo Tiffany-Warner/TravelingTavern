@@ -12,7 +12,7 @@ import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
 
 /**
  * Opens Review memory or Review summaries for each Memory Books preview, once, and only while this screen is on view
- * (STARTED): a preview that opens elsewhere in the app waits for the return to Chat or Memories.
+ * (STARTED): a preview that opens elsewhere in the app waits for the return to Chat, Memories or Continue in a new chat.
  */
 @Composable
 fun MemoryReviewEffect(viewModel: ChatMemoryReviewViewModel, onOpenReview: (PendingReview) -> Unit) {

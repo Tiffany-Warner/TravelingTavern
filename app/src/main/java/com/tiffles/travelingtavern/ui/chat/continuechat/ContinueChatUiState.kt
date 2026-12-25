@@ -78,8 +78,9 @@ sealed interface ContinueChatQuestion {
     /**
      * Start, though a memory of this chat is being made, or waits for its review ([inReview]). [canStart] false:
      * without Memory Books' job queue it would be noted in the new chat, so the only answer is to wait.
+     * [isAsking]: it goes on only once a SillyTavern pop-up is answered.
      */
-    data class WithoutNewMemory(val inReview: Boolean, val canStart: Boolean) : ContinueChatQuestion
+    data class WithoutNewMemory(val inReview: Boolean = false, val canStart: Boolean = true, val isAsking: Boolean = false) : ContinueChatQuestion
 }
 
 /**
@@ -97,14 +98,6 @@ data class ContinueChatUiState(
 ) {
     val bringsMemories: Boolean get() = (card as? MemoriesCard.Book)?.isEmpty == false
     val canStart: Boolean get() = text.isNotBlank() && card != MemoriesCard.Loading && !isStarting
-
-    /** What Start asks first while a memory is on its way, or null. */
-    val newMemoryQuestion: ContinueChatQuestion.WithoutNewMemory?
-        get() = when (val first = (card as? MemoriesCard.Book)?.first) {
-            is MemoryFirst.Making -> ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = first.hasJob)
-            MemoryFirst.InReview -> ContinueChatQuestion.WithoutNewMemory(inReview = true, canStart = true)
-            is MemoryFirst.Offer, null -> null
-        }
 }
 
 /** One-shot events of the screen. */

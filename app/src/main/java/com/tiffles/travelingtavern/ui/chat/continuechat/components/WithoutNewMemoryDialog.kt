@@ -25,6 +25,7 @@ internal fun WithoutNewMemoryDialog(question: ContinueChatQuestion.WithoutNewMem
         text = {
             Text(
                 when {
+                    question.isAsking -> stringResource(R.string.memories_make_popup_waiting)
                     !question.canStart -> stringResource(R.string.continue_chat_new_memory_wait_line)
                     question.inReview -> stringResource(R.string.continue_chat_new_memory_review, name)
                     else -> stringResource(R.string.continue_chat_new_memory_making, name)
@@ -45,6 +46,6 @@ internal fun WithoutNewMemoryDialog(question: ContinueChatQuestion.WithoutNewMem
 @Composable
 private fun WithoutNewMemoryDialogPreview() {
     TravelingTavernTheme {
-        WithoutNewMemoryDialog(ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = true), name = "Mara", onStart = {}, onWait = {})
+        WithoutNewMemoryDialog(ContinueChatQuestion.WithoutNewMemory(), name = "Mara", onStart = {}, onWait = {})
     }
 }

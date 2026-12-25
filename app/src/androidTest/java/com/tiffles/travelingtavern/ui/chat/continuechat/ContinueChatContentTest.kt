@@ -48,6 +48,7 @@ class ContinueChatContentTest {
                     onRetry = { calls += "retry" },
                     onMakeMemory = { calls += "make" },
                     onReview = { calls += "review" },
+                    onOpenFullSillyTavern = { calls += "full" },
                     onChooseLorebook = { calls += "lorebook" },
                     onStart = { calls += "start" },
                     onConfirm = { calls += "yes" },
@@ -139,10 +140,11 @@ class ContinueChatContentTest {
         shows(making(null, 3..5), "Making a memory of messages 3–5")
         shows(making(null, isAsking = true), "Making a memory")
         composeRule.onNodeWithText("SillyTavern is waiting for an answer in the chat.").assertIsDisplayed()
+        composeRule.onNodeWithText("Open in full SillyTavern").performScrollTo().performClick()
 
         shows(book(memories = 24, uncovered = 14, first = MemoryFirst.InReview), "The new memory is waiting for your review.")
         composeRule.onNodeWithText("Review memory").performScrollTo().performClick()
-        assertEquals(listOf("review"), calls)
+        assertEquals(listOf("full", "review"), calls)
     }
 
     @Test
@@ -171,6 +173,9 @@ class ContinueChatContentTest {
         state = state.copy(question = ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = false))
         composeRule.onNodeWithText("It's still being made. Wait until it's done, then start.").assertIsDisplayed()
         hides("Start anyway")
+
+        state = state.copy(question = ContinueChatQuestion.WithoutNewMemory(canStart = false, isAsking = true))
+        composeRule.onNodeWithText("SillyTavern is waiting for an answer in the chat.").assertIsDisplayed()
     }
 
     @Test

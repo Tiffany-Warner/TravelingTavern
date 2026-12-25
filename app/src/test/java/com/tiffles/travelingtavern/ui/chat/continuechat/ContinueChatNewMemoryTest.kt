@@ -25,8 +25,10 @@ import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -37,6 +39,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Continue in a new chat: Make a memory first, and Start while a memory is on its way. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -239,6 +243,53 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
+    fun `discarded in its review, the button is back though Memory Books was busy a moment longer`() = runTest(dispatcher) {
+        val vm = viewModelMaking()
+        memoryBooks.book = book(processing = true)
+        memoryBooks.preview.value = memoryPreview()
+        memoryBooks.jobs.value = emptyList()
+        assertEquals(MemoryFirst.InReview, first(vm))
+        memoryBooks.preview.value = null
+        assertTrue(first(vm) is MemoryFirst.Making)
+        memoryBooks.book = book()
+        advanceTimeBy(MemoriesToBring.CHECK_AFTER + 1.milliseconds)
+        assertEquals(MemoryFirst.Offer(), first(vm))
+        val reads = memoryBooks.bookReads
+        advanceTimeBy(60.seconds)
+        assertEquals("nothing more to wait for", reads, memoryBooks.bookReads)
+    }
+
+    @Test
+    fun `ended without an answer to the read, or parked meanwhile, isn't called a failure`() = runTest(dispatcher) {
+        val unread = viewModel()
+        unread.makeMemoryFirst()
+        memoryBooks.bookFailure = MemoryBooksFailure.Failed
+        memoryBooks.memoryCommand.value = null
+        assertEquals(MemoryFirst.Offer(), first(unread))
+        memoryBooks.bookFailure = null
+
+        val parked = viewModel()
+        parked.makeMemoryFirst()
+        // No answer from a parked page; the card keeps what it had.
+        memoryBooks.beforeBookRead = { awaitCancellation() }
+        memoryBooks.memoryCommand.value = null
+        assertFalse((first(parked) as? MemoryFirst.Offer)?.hasFailed == true)
+        advanceTimeBy(MemoriesToBring.READ_LIMIT + 1.seconds)
+        assertEquals(MemoryFirst.Offer(), first(parked))
+    }
+
+    @Test
+    fun `failing after a pop-up was answered with yes says so`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.makeMemoryFirst()
+        memoryBooks.popupWaiting.value = true
+        memoryBooks.popupWaiting.value = false
+        advanceTimeBy(MemoriesToBring.ANSWER_LIMIT + 1.milliseconds)
+        memoryBooks.memoryCommand.value = null
+        assertEquals(MemoryFirst.Offer(hasFailed = true), first(vm))
+    }
+
+    @Test
     fun `a memory waiting for its review can be opened again`() = runTest(dispatcher) {
         memoryBooks.preview.value = memoryPreview(id = 4)
         val vm = viewModel()
@@ -256,6 +307,8 @@ class ContinueChatNewMemoryTest {
         vm.makeMemoryFirst()
         memoryBooks.popupWaiting.value = true
         assertTrue(making(vm).isAsking)
+        vm.onStart()
+        assertEquals(ContinueChatQuestion.WithoutNewMemory(canStart = false, isAsking = true), question(vm))
         memoryBooks.popupWaiting.value = false
         memoryBooks.memoryCommand.value = null
         // The answer was the user's own.
@@ -342,6 +395,31 @@ class ContinueChatNewMemoryTest {
         // Its job shows after all.
         memoryBooks.jobs.value = listOf(memoryJob())
         assertEquals(ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = true), question(vm))
+    }
+
+    @Test
+    fun `without a job it can only wait, also when the memories couldn't be read`() = runTest(dispatcher) {
+        memoryBooks.memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), null)
+        memoryBooks.bookFailure = MemoryBooksFailure.Failed
+        val vm = viewModel()
+        assertEquals(MemoriesCard.Failed, vm.uiState.value.card)
+        vm.onStart()
+        assertEquals(ContinueChatQuestion.WithoutNewMemory(canStart = false), question(vm))
+        memoryBooks.memoryCommand.value = null
+        assertNull(question(vm))
+        vm.onStart()
+        assertEquals(ContinueChatQuestion.StartWithout, question(vm))
+    }
+
+    @Test
+    fun `a tap on Start finds out that a memory without a job has ended`() = runTest(dispatcher) {
+        memoryBooks.book = book(processing = true)
+        val vm = viewModel()
+        memoryBooks.book = book(boundary = 23)
+        vm.onStart()
+        assertNull(question(vm))
+        assertNull(first(vm))
+        assertTrue(newChats.starts.isEmpty())
     }
 
     @Test

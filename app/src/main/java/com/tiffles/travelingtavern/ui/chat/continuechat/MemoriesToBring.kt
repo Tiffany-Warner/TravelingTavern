@@ -19,10 +19,11 @@ import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryActivity
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryMaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -62,10 +63,25 @@ internal class MemoriesToBring(
             }
         }.stateIn(scope, SharingStarted.Eagerly, MemoriesCard.Loading)
 
+    /**
+     * What Start asks first while a memory of this chat is on its way, or null. Also when the memories couldn't
+     * be read: without a job, a memory that ends in another chat is noted there.
+     */
+    val question: StateFlow<ContinueChatQuestion.WithoutNewMemory?> =
+        combine(card, maker.activity, memoryBooks.memoryCommand) { card, now, command ->
+            when (val first = (card as? MemoriesCard.Book)?.first) {
+                is MemoryFirst.Making -> ContinueChatQuestion.WithoutNewMemory(canStart = first.hasJob, isAsking = first.isAsking)
+                MemoryFirst.InReview -> ContinueChatQuestion.WithoutNewMemory(inReview = true)
+                is MemoryFirst.Offer, null ->
+                    if (command.isHere() && now.memoryJob == null) ContinueChatQuestion.WithoutNewMemory(canStart = false, isAsking = now.popupWaiting) else null
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
+
     /** The memory of this chat waiting for the user's review, or null. */
     val review: PendingReview? get() = memoryBooks.preview.value?.takeIf { it.isMemoryHere() }
 
     private var readJob: Job? = null
+    private var checkJob: Job? = null
 
     /** Whether the last read that wasn't replaced by another one found something. */
     private var isFresh = false
@@ -81,10 +97,16 @@ internal class MemoriesToBring(
         }
         scope.launch { watchForFailedJobs() }
         scope.launch { memoryBooks.memoryCommand.map { it.isHere() }.distinctUntilChanged().drop(1).collect { runs -> if (!runs) onCommandOver() } }
-        // A review or a pop-up tells its own story: when nothing is saved after it, that was the user's answer.
+        // Discard ends a job that shows nowhere any more.
+        scope.launch { memoryBooks.preview.map { it?.id }.distinctUntilChanged().drop(1).collect { refresh() } }
+        // A review or a pop-up tells its own story: when nothing is saved right after it, that was the user's answer.
         scope.launch {
             combine(memoryBooks.preview, memoryBooks.popupWaiting) { preview, waiting -> waiting || preview.isMemoryHere() }
-                .collect { asked -> if (asked) attempt.update { it.copy(asked = true) } }
+                .distinctUntilChanged()
+                .collectLatest { asked ->
+                    if (!asked) delay(ANSWER_LIMIT)
+                    attempt.update { it.copy(asked = asked) }
+                }
         }
     }
 
@@ -97,12 +119,28 @@ internal class MemoriesToBring(
     /** Reads again behind what is shown; a failure keeps it. */
     fun refresh() = load()
 
-    private fun load() {
+    /** [checks]: how often this was asked again because Memory Books was still busy. */
+    private fun load(checks: Int = 0) {
         readJob?.cancel()
+        checkJob?.cancel()
         readJob = scope.launch {
             val found = withTimeoutOrNull(READ_LIMIT) { memories() }
             isFresh = found != null
+            if ((found as? Loaded.Book)?.book?.processing == true) checkAgain(checks)
             if (found != null) loaded.value = found else if (loaded.value is Loaded.Reading) loaded.value = Loaded.Failed
+        }
+    }
+
+    /**
+     * Memory Books was still busy, and with nothing on show here nothing tells when it is done: asks again,
+     * each time after twice as long, for about 20 minutes.
+     */
+    private fun checkAgain(checks: Int) {
+        if (checks == CHECKS) return
+        checkJob = scope.launch {
+            delay(CHECK_AFTER * (1 shl checks))
+            val tellsItself = memoryBooks.memoryCommand.value.isHere() || review != null || memoryBooks.jobs.value.any { it.isMemoryHere() }
+            if (!tellsItself) load(checks + 1)
         }
     }
 
@@ -230,6 +268,11 @@ internal class MemoriesToBring(
     companion object {
         /** For one read, the page's loading included. */
         val READ_LIMIT = 20.seconds
+
+        /** How soon after the answer to a review or a pop-up its command ends when the answer was no. */
+        val ANSWER_LIMIT = 3.seconds
+        val CHECK_AFTER = 5.seconds
+        private const val CHECKS = 8
     }
 }
 
