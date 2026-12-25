@@ -28,8 +28,8 @@
     /** For turning text rules on or off. Shorter than the app's own wait. */
     const RULES_LIMIT_MS = 14000;
     const POST_DELAY_MS = 100;
-    /** SillyTavern cuts a file's name at 255 bytes, without asking and also when that makes it another preset's. Leaves room for `.json`. */
-    const NAME_LIMIT_BYTES = 240;
+    /** SillyTavern cuts a file's name at 255 bytes, without asking and also when that makes it another preset's. Leaves room for `.json` and the ending of its temporary file. */
+    const NAME_LIMIT_BYTES = 235;
     /** How long after a pick SillyTavern's own notice about text rules may still come. */
     const NOTICE_WAIT_MS = 2000;
     const COPY_SUFFIX = ' (my changes)';
@@ -144,15 +144,20 @@
             if (!name.trim()) return '';
             const answer = await send(ctx, P.cleanNamePath, { fileName: name.trim() }, deadline);
             if (!answer || typeof answer.fileName !== 'string') throw new Error('Name not checked');
-            return answer.fileName.trim();
+            return withoutEnd(answer.fileName.trim());
+        }
+
+        /** [name] without the dots and spaces at its end, which SillyTavern leaves out of a file's name, also after cutting it. */
+        function withoutEnd(name) {
+            return name.replace(/[. ]+$/, '');
         }
 
         /** [name] with [ending], cut in front of it so that SillyTavern keeps all of it: it cuts file names by bytes. */
         function fitted(name, ending) {
             const letters = Array.from(name);
-            const bytes = function () { return new Blob([letters.join('').trimEnd() + ending]).size; };
-            while (letters.length > 0 && bytes() > NAME_LIMIT_BYTES) letters.pop();
-            return letters.join('').trimEnd() + ending;
+            const whole = function () { return withoutEnd(letters.join('')) + ending; };
+            while (letters.length > 0 && new Blob([whole()]).size > NAME_LIMIT_BYTES) letters.pop();
+            return whole();
         }
 
         /** [wanted], or with " (2)", " (3)" … when the server has a preset of that name. [names]: the ones it has, if read already. */
@@ -343,7 +348,7 @@
             const watcher = new MutationObserver(function () {
                 document.querySelectorAll(T.info).forEach(function (notice) {
                     const title = notice.querySelector(T.title);
-                    if (!old.has(notice) && title && title.textContent.indexOf(name) >= 0) notice.remove();
+                    if (!old.has(notice) && title && title.textContent.indexOf("'" + name + "'") >= 0) notice.remove();
                 });
             });
             watcher.observe(document.body, { childList: true, subtree: true });
@@ -587,7 +592,8 @@
             const rules = await until(deadline, rulesModule());
             added.forEach(function (other) {
                 const preset = parsePreset(server.texts[server.names.indexOf(other)]);
-                if (preset && savedPreset(ctx, other) === undefined) addToPage(ctx, other, preset);
+                // While something else runs, another new name may be a rename that isn't over: its own end puts it in the list.
+                if (preset && savedPreset(ctx, other) === undefined && (other === name || !isRunning)) addToPage(ctx, other, preset);
                 if (preset && other === name) welcome(ctx, rules, other, preset, useRules);
             });
             return added.length === 1 && added[0] === name ? { name: name } : { error: 'unsure' };

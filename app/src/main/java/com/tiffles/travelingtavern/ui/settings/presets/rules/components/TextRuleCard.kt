@@ -112,7 +112,7 @@ private fun ExactText(label: Int, text: String) {
 private fun LongText(text: String) {
     val parts = remember(text) { text.inParts() }
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-        items(parts) { RuleText(it.removeSuffix("\n")) }
+        items(parts) { RuleText(it) }
     }
 }
 
