@@ -46,6 +46,8 @@
      #tt-typing               the "…" card while a reply hasn't appeared yet
      #tt-scroll-newest        scroll-to-newest button; .tt-visible when scrolled up
      #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
+     .tt-side                 a retelling of Their side (scene.js), with the character's name in its card's
+                              data-tt-side-name; it has its look only while it is hidden from the AI
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
@@ -221,6 +223,49 @@ body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote {
 
 body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote:last-child {
     margin-bottom: 0;
+}
+
+/* Their side: an outline and its own title instead of a filled card and a name, so nobody takes it for a
+   message of the story. Only while it is hidden: after Show it is a message like any other. */
+body.tt-clean #chat .mes.tt-side[is_system="true"] .mes_block {
+    display: flex;
+    flex-direction: column;
+    background: none;
+    border: 1px solid var(--tt-outline);
+}
+
+body.tt-clean #chat .mes.tt-side[is_system="true"] .mes_text {
+    color: inherit;
+}
+
+/* Not on the ends of a range chosen for a memory: their tag and check are drawn the same way. */
+body.tt-clean #chat .mes.tt-side[is_system="true"]:not(.tt-pick-first, .tt-pick-last) .mes_block::before {
+    content: attr(data-tt-side-name) "\2019s side of the scene";
+    order: -2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+body.tt-clean #chat .mes.tt-side[is_system="true"]:not(.tt-pick-first, .tt-pick-last) .mes_block::after {
+    content: "Just for you. The AI doesn\2019t read this.";
+    order: -1;
+    margin-bottom: 8px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--tt-on-surface-variant);
+}
+
+/* Without a fill its text stands on the picture's dark scrim, in both app themes. */
+body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block {
+    border-color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block::after,
+body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i) {
+    color: rgba(255, 255, 255, 0.8);
 }
 
 /* Reasoning: only the "Thought for …" bar shows, in the app's message-field colors (SillyTavern's
@@ -431,6 +476,12 @@ body.tt-clean #chat .mes.last_mes:not([is_user="true"]) .tt-latest-name,
 body.tt-clean #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-latest-actions):not(:has(#curEditTextarea)) .tt-latest-name {
     margin-top: -6px;
     padding-top: 0;
+}
+
+/* A retelling has its title instead of a name, and no swipes: another tap on Their side writes a new one. */
+body.tt-clean #chat .mes.tt-side[is_system="true"]::after,
+body.tt-clean #chat .mes.tt-side[is_system="true"] :is(.tt-latest-name, .swipe_left, .swipe_right, .swipes-counter) {
+    display: none !important;
 }
 
 #tt-latest-actions {

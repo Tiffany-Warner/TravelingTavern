@@ -2076,10 +2076,12 @@
 
     /**
      * True when SillyTavern would ignore a send, regenerate or continue now: Stop shown, its
-     * generating / swiping flags set, or a swipe or swipe-edit running.
+     * generating / swiping flags set, or a swipe or swipe-edit running. Also while a part's reply
+     * is starting, when it would take a second one.
      */
     function isSillyTavernBusy(ctx) {
         if (generating || isStopShown() || sendHiddenByFlags()) return true;
+        if (parts.some(function (part) { return !!part.isReplyStarting && part.isReplyStarting(); })) return true;
         const swipe = ctx ? ctx[S.context.swipe] : null;
         const state = swipe && typeof swipe[S.swipeState] === 'function' ? swipe[S.swipeState]() : S.swipeStateNone;
         return state !== S.swipeStateNone;
@@ -2201,13 +2203,17 @@
         return messages.length ? messages[messages.length - 1] : null;
     }
 
-    /** "…" on the character's side until SillyTavern adds the reply's own message. */
+    /**
+     * "…" on the character's side until SillyTavern adds the reply's own message: after a message of
+     * the user's, or whatever comes last when a part waits for its reply (Stir things up, Their side).
+     */
     function updateTypingCard() {
         const chatElement = document.querySelector(S.dom.chat);
         if (!chatElement) return;
         const last = lastMessageElement(chatElement);
         const waiting = generating && REPLY_TYPES.indexOf(generationType) >= 0 &&
-            (!last || last.getAttribute(C.isUserAttr) === 'true');
+            (!last || last.getAttribute(C.isUserAttr) === 'true' ||
+                parts.some(function (part) { return !!part.isReplyAwaited && part.isReplyAwaited(); }));
         let card = document.getElementById(TYPING_ID);
         if (!waiting) {
             if (card) card.remove();
@@ -2429,6 +2435,7 @@
         markSwipeEnd(ctx);
         updateLatestActions(ctx);
         updateLatestName(ctx);
+        parts.forEach(function (part) { if (part.onDecorate) part.onDecorate(); });
         updateTypingCard();
         scheduleScrollButton();
     }
@@ -3966,11 +3973,12 @@
 
     // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, scene.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
-    // something, onFullSillyTavern() runs when the user opens full SillyTavern, and memoryBook is what
-    // memory-books.js lets the other parts use (kit.memoryBook()).
+    // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
+    // memory-books.js lets the other parts use (kit.memoryBook()), isReplyStarting() / isReplyAwaited() tell
+    // of a reply the part started, and onDecorate() runs whenever the drawn messages may have changed.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {

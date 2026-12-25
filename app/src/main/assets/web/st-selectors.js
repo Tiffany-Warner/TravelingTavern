@@ -19,6 +19,8 @@
             messageReceived: 'MESSAGE_RECEIVED',
             /** (messageId, type) after a character message is drawn. */
             characterMessageRendered: 'CHARACTER_MESSAGE_RENDERED',
+            /** (messageId) after a message of the user's is drawn. */
+            userMessageRendered: 'USER_MESSAGE_RENDERED',
             /** (type, options, dryRun); also fires for quiet generations and dry runs. */
             generationStarted: 'GENERATION_STARTED',
             /** (text) once impersonate has written its result into #send_textarea. */
@@ -229,7 +231,7 @@
             bookPart: ' Part ',
         }),
         /**
-         * The Scene sheet's Mind read (scene.js). `chat_metadata.script_injects` holds a chat's saved prompt
+         * The Scene sheet (scene.js). `chat_metadata.script_injects` holds a chat's saved prompt
          * injections by id, as `/inject` writes them; slash-commands.js puts them in the page's prompts under
          * `script_inject_<id>` at every chat change. Only its own two entries are touched. Tried on 1.19.1.
          */
@@ -258,8 +260,22 @@
             slashCommandsPath: '/scripts/slash-commands.js',
             /** () puts the chat's saved injections in the page's prompts. */
             applySaved: 'processChatSlashCommands',
+            /** The page's prompt for Stir things up and Their side. SillyTavern saves none of its prompts by itself. */
+            once: 'tt_scene',
+            /**
+             * context: (type, options) writes a reply. With type `normal` and `automatic_trigger` it adds no user
+             * message. It reads and empties the message box all the same, and runs a `/command` in it. Resolves
+             * after the reply is saved, or after Stop; rejects when the request fails. Tried on 1.19.1.
+             */
+            generate: 'generate',
+            withoutMessage: 'automatic_trigger',
+            /** message.extra: the app's own part, `{ side: true }` on a retelling. */
+            ownExtra: 'travelingtavern',
+            /** context.swipe: () shows or hides the swipe arrows for what the messages are now. */
+            refreshSwipes: 'refresh',
             /** Request types, the first argument of GENERATION_STARTED; a plain send is `normal`. */
             types: Object.freeze({
+                normal: 'normal',
                 regenerate: 'regenerate',
                 swipe: 'swipe',
                 continue: 'continue',
@@ -430,6 +446,9 @@
             message: '.mes',
             messageIdAttr: 'mesid',
             isUserAttr: 'is_user',
+            isSystemAttr: 'is_system',
+            /** The message's card: its text and what belongs to it. */
+            messageCard: '.mes_block',
             /** The sender's name on a message element (what clean mode shows under the card). */
             nameAttr: 'ch_name',
             /** Present on a message while SillyTavern's inline editor is open in it. */
