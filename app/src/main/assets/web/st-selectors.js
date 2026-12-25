@@ -322,6 +322,35 @@
             }),
         }),
         /**
+         * Real time (real-time.js): a note in each reply's request while it is on for the character. Tried on
+         * 1.19.1: it stands right above the newest message, or above the message Continue adds to.
+         */
+        realTime: Object.freeze({
+            /** Path into the card to the app's own setting, `{ v, on, zone, city, away }`. */
+            setting: Object.freeze(['data', 'extensions', 'travelingtavern', 'realTime']),
+            /** The note among the page's prompts. SillyTavern drops them all when a chat closes. */
+            key: 'tt_real_time',
+            /** context: (key, text, position, depth, scan, role) sets one of the page's prompts. */
+            setPrompt: 'setExtensionPrompt',
+            /** context: the page's prompts by key. clearChat() replaces the object: read a fresh context. */
+            prompts: 'extensionPrompts',
+            /** extension_prompt_types.IN_CHAT and extension_prompt_roles.SYSTEM; one message from the end. */
+            inChat: 1,
+            system: 0,
+            depth: 1,
+            /** context: (send_date) gives a moment for every form of it; an invalid one (NaN) when unreadable. */
+            readTime: 'timestampToMoment',
+            /** (type, options, dryRun), waited for before the prompt is built and before a sent message is in the chat. */
+            requestStarted: 'GENERATION_AFTER_COMMANDS',
+            /** Waited for once the user's message is in the chat, before the prompt is built. */
+            messageSent: 'MESSAGE_SENT',
+            /** (data, dryRun) once a request's prompt is complete, before it is sent. */
+            requestBuilt: 'GENERATE_AFTER_DATA',
+            stopped: 'GENERATION_STOPPED',
+            /** A background request, for example another extension's. */
+            types: Object.freeze({ quiet: 'quiet' }),
+        }),
+        /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
          * (not exported) and redraw it the way the desktop character editor does after a save
          * (`createOrEditCharacter`). Verified in the 1.19.1 source.
