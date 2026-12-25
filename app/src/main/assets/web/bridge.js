@@ -2827,11 +2827,11 @@
         }
         if (reload && !loaded) {
             await waitUntilNotGenerating();
-            await context()[S.context.reloadCurrentChat]();
+            await reread(context());
         }
     }
 
-    /** The re-read of the open chat ([reloadOpenChat]) that is running. */
+    /** The re-read of the open chat ([reread]) that is running. */
     let reloading = null;
     /** The [openSavedChat] that is running. */
     let openingSaved = null;
@@ -2839,20 +2839,30 @@
     /**
      * Re-reads the open chat from the server; [wanted] false right before it: not. SillyTavern lets a
      * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
-     * for a running [openSavedChat], which in turn waits for this. A second re-read joins the running one:
-     * SillyTavern ignores it and answers at once. [openChat]'s own re-read isn't counted: no start runs then.
+     * for a running [openSavedChat], which in turn waits for this.
      */
     async function reloadOpenChat(wanted) {
         while (openingSaved) await openingSaved.catch(function () {});
         const ctx = context();
         if (!ctx || !wanted()) return;
-        const mine = reloading || Promise.resolve(ctx[S.context.reloadCurrentChat]());
-        reloading = mine;
-        try {
-            await mine;
-        } finally {
-            if (reloading === mine) reloading = null;
+        await reread(ctx);
+    }
+
+    /** SillyTavern's re-read of the open chat. A second one joins the running one: SillyTavern ignores it and answers at once. */
+    function reread(ctx) {
+        if (!reloading) {
+            const mine = Promise.resolve(ctx[S.context.reloadCurrentChat]()).finally(function () {
+                if (reloading === mine) reloading = null;
+            });
+            reloading = mine;
         }
+        return reloading;
+    }
+
+    /** How many messages the open chat has, once it has them again: a re-read empties it until the server answers. */
+    async function messageCount() {
+        while (reloading && chatOf(context()).length === 0) await delay(SWITCH_POLL_MS);
+        return chatOf(context()).length;
     }
 
     /**
@@ -4048,7 +4058,7 @@
         /** What memory-books.js shares: which book is Manual mode's, and an entry's kind. */
         memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
         utilsModule: utilsModule, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
-        whenChatLoaded: whenChatLoaded, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
+        whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
         isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,

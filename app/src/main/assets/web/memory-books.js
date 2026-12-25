@@ -845,7 +845,7 @@
                     book: data ? name : null,
                     manual: manual,
                     boundary: Number.isInteger(mine[MB.boundary]) ? mine[MB.boundary] : null,
-                    messageCount: (ctx[S.context.chat] || []).length,
+                    messageCount: await kit.messageCount(),
                     processing: await isProcessing(),
                     previews: settings[MB.previews] === true,
                     overlapAllowed: settings[MB.allowOverlap] === true,
