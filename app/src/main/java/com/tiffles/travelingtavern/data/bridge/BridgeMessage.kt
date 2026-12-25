@@ -400,13 +400,15 @@ sealed interface BridgeMessage {
 
     /**
      * Memory Books opened its consolidation preview in the page: one of [cards] per summary. [tier]:
-     * their kind ("Arc"). [choices]: each can be kept or written again. [saved]: summaries saved in
+     * their kind ("Arc"); [level]: its number, 1 Arc … 6 Epic, null for another name. [choices]: each
+     * can be kept or written again. [saved]: summaries saved in
      * earlier rounds; [leftOver]: memories no summary took. [chat]: the chat they are for.
      */
     @Serializable
     data class SummaryPreview(
         override val id: Int,
         val tier: String,
+        val level: Int? = null,
         val choices: Boolean,
         val saved: Int = 0,
         val leftOver: Int = 0,

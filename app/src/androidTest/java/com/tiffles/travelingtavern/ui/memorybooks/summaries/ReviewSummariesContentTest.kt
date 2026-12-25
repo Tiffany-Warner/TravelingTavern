@@ -1,5 +1,9 @@
 package com.tiffles.travelingtavern.ui.memorybooks.summaries
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,6 +24,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.components.SummaryCardEvents
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -47,7 +52,7 @@ class ReviewSummariesContentTest {
     )
 
     private val state = ReviewSummariesUiState.Reviewing(
-        previewId = 1, tier = "Arc", choices = true, saved = 0, leftOver = 0, cards = listOf(card(0), card(1))
+        previewId = 1, tier = "Arc", kind = SummaryKind.Arc, choices = true, saved = 0, leftOver = 0, cards = listOf(card(0), card(1))
     )
 
     private fun show(uiState: ReviewSummariesUiState) = composeRule.setContent {
@@ -107,20 +112,63 @@ class ReviewSummariesContentTest {
         show(state.copy(cards = listOf(card(0))))
         assertAbsent("[000] - A memory")
 
-        composeRule.onNodeWithText(plural(R.plurals.summary_review_sources, 2)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Made from 2 memories").performScrollTo().performClick()
 
         composeRule.onNodeWithText("[000] - A memory").performScrollTo().assertIsDisplayed()
+    }
+
+    /** One card per entry of [made]: a summary of [kind] made from that many. */
+    private fun madeFrom(kind: SummaryKind?, vararg made: Int) = state.copy(
+        tier = kind?.name ?: "Bogen",
+        kind = kind,
+        cards = made.mapIndexed { index, count -> card(index).copy(sources = List(count) { "[$it]" }) }
+    )
+
+    private fun hasClickLabel(label: String) = SemanticsMatcher("click label is $label") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+    }
+
+    private fun showsSources(state: ReviewSummariesUiState, vararg lines: Pair<String, String>) {
+        show(state)
+        lines.forEach { (line, noun) ->
+            val row = composeRule.onNodeWithText(line).performScrollTo()
+            row.assert(hasClickLabel("Show the $noun")).performClick()
+            row.assert(hasClickLabel("Hide the $noun"))
+        }
+    }
+
+    @Test
+    fun anArc_isMadeFromMemories() =
+        showsSources(madeFrom(SummaryKind.Arc, 1, 5), "Made from 1 memory" to "memory", "Made from 5 memories" to "memories")
+
+    @Test
+    fun aChapter_isMadeFromArcs() =
+        showsSources(madeFrom(SummaryKind.Chapter, 1, 3), "Made from 1 Arc" to "Arc", "Made from 3 Arcs" to "Arcs")
+
+    @Test
+    fun aBook_isMadeFromChapters() = showsSources(madeFrom(SummaryKind.Book, 2), "Made from 2 Chapters" to "Chapters")
+
+    @Test
+    fun anUnknownKind_isMadeFromEntries() =
+        showsSources(madeFrom(null, 1, 2), "Made from 1 entry" to "entry", "Made from 2 entries" to "entries")
+
+    @Test
+    fun theOtherLinesNameTheArcsOfAChapterToo() {
+        show(madeFrom(SummaryKind.Chapter, 2).copy(choices = false, showDiscard = true))
+
+        composeRule.onNodeWithText("Memory Books can't tell which Arcs belong to which summary, so they're saved together.").assertExists()
+        composeRule.onNodeWithText("Its Arcs stay as they are.", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun wholeRoundOnly_noChoicesNoSources_andSaveAll() {
         show(state.copy(choices = false))
 
-        composeRule.onNodeWithText(text(R.string.summary_review_unclear)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.summary_review_unclear, "memories")).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.summary_review_save_all)).assertIsEnabled()
         assertAbsent(text(R.string.summary_review_keep))
         assertAbsent(text(R.string.summary_review_write_again))
-        assertAbsent(plural(R.plurals.summary_review_sources, 2))
+        assertAbsent("Made from 2 memories")
     }
 
     @Test

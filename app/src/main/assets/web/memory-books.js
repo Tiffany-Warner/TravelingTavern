@@ -262,9 +262,11 @@
             shown = { id: ++lastId, dialog: dialog, chat: chat, tier: found.tier, saved: found.saved, leftOver: found.leftOver, cards: cards };
             dialog.addEventListener('close', check);
             watchAnswer(shown);
+            const level = J.summaryTitles.indexOf(found.tier) + 1;
             kit.post('summaryPreview', {
                 id: shown.id,
                 tier: found.tier,
+                level: level > 0 ? level : undefined,
                 choices: found.choices,
                 saved: found.saved,
                 leftOver: found.leftOver,

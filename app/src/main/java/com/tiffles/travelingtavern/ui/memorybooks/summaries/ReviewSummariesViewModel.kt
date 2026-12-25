@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -44,7 +45,7 @@ sealed interface ReviewSummariesUiState {
     data object Waiting : ReviewSummariesUiState
 
     /**
-     * Memory Books' round of summaries [previewId] with the user's edits. [choices]: each card can be
+     * Memory Books' round of summaries [previewId], of [kind] (null: not known), with the user's edits. [choices]: each card can be
      * kept or written again; false when only the whole round can be saved. [saved]: summaries earlier
      * rounds saved; [leftOver]: memories no summary took. [editing]: the card (by its
      * [SummaryDraft.index]) whose text is open full screen. [busy]: an answer is on its way.
@@ -53,6 +54,7 @@ sealed interface ReviewSummariesUiState {
     data class Reviewing(
         val previewId: Long,
         val tier: String,
+        val kind: SummaryKind?,
         val choices: Boolean,
         val saved: Int,
         val leftOver: Int,
@@ -203,6 +205,7 @@ class ReviewSummariesViewModel @Inject constructor(
         _uiState.value = ReviewSummariesUiState.Reviewing(
             previewId = preview.id,
             tier = preview.tier,
+            kind = preview.kind,
             choices = preview.choices,
             saved = preview.saved,
             leftOver = preview.leftOver,

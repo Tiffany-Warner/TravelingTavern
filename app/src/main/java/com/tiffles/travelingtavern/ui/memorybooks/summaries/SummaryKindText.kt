@@ -48,6 +48,15 @@ internal fun SummaryKind?.noun(count: Int): String = pluralStringResource(nounRe
 @Composable
 internal fun SummaryKind?.manyNoun(): String = noun(SEVERAL)
 
+/** The word for [count] of the entries a summary of this kind is made from: "memories" for an Arc, "Arcs" for a Chapter; "entries" when the kind isn't known. */
+@Composable
+internal fun SummaryKind?.sourceNoun(count: Int): String =
+    if (this == null) pluralStringResource(R.plurals.summary_review_entries, count) else source.noun(count)
+
+/** The word for several of them. */
+@Composable
+internal fun SummaryKind?.manySourcesNoun(): String = sourceNoun(SEVERAL)
+
 @PluralsRes
 private fun SummaryKind?.nounRes(): Int = when (this) {
     null -> R.plurals.make_summary_memories

@@ -2,7 +2,7 @@ package com.tiffles.travelingtavern.domain.model.memorybooks
 
 /**
  * One round of summaries (Arcs, Chapters …) Memory Books made from memories and shows for review.
- * [tier] is their kind in SillyTavern's language ("Arc"). [choices]: each summary can be kept or
+ * [tier] is their kind as Memory Books writes it ("Arc"); [kind] the same, null when the app doesn't know it. [choices]: each summary can be kept or
  * written again; false when Memory Books can't tell which memories belong to which summary, so only
  * the whole round can be saved. [saved]: how many summaries earlier rounds saved. [leftOver]: how many
  * memories none of these summaries took; Memory Books asks the model about them after a save.
@@ -10,6 +10,7 @@ package com.tiffles.travelingtavern.domain.model.memorybooks
 data class SummaryPreview(
     override val id: Long,
     val tier: String,
+    val kind: SummaryKind?,
     val choices: Boolean,
     val saved: Int,
     val leftOver: Int,

@@ -224,8 +224,8 @@ class MemoryBooksRepositoryImplTest {
         coVerify { client.answerMemoryPreview(any(), 2, "discard", any(), any(), any()) }
     }
 
-    private fun summaries(id: Int) = bridge.onRawMessage(
-        """{"v":1,"type":"summaryPreview","id":$id,"tier":"Arc","choices":true,"saved":1,"leftOver":2,""" +
+    private fun summaries(id: Int, kind: String = """"tier":"Arc","level":1""") = bridge.onRawMessage(
+        """{"v":1,"type":"summaryPreview","id":$id,$kind,"choices":true,"saved":1,"leftOver":2,""" +
             """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":true,""" +
             """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],""" +
             """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
@@ -245,7 +245,7 @@ class MemoryBooksRepositoryImplTest {
 
         assertEquals(
             SummaryPreview(
-                id = before + 1, tier = "Arc", choices = true, saved = 1, leftOver = 2,
+                id = before + 1, tier = "Arc", kind = SummaryKind.Arc, choices = true, saved = 1, leftOver = 2,
                 cards = listOf(SummaryCard(0, "T", "C", listOf("a"), keep = true, sources = listOf("[001] - One"))),
                 chat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
             ),
@@ -253,6 +253,20 @@ class MemoryBooksRepositoryImplTest {
         )
         bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":2}""")
         assertNull(repository.preview.value)
+    }
+
+    @Test
+    fun `a summary preview's kind comes from its number, and stays unknown without one`() = runTest {
+        val repository = repository()
+        fun kindOf(json: String): SummaryKind? {
+            summaries(3, json)
+            return (repository.preview.value as SummaryPreview).kind
+        }
+
+        assertEquals(SummaryKind.Chapter, kindOf(""""tier":"Chapter","level":2"""))
+        assertEquals(SummaryKind.Epic, kindOf(""""tier":"Epic","level":6"""))
+        assertNull(kindOf(""""tier":"Kapitel""""))
+        assertNull(kindOf(""""tier":"Tier 7","level":7"""))
     }
 
     @Test

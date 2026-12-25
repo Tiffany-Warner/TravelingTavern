@@ -761,19 +761,21 @@
         <item quantity="one">%d summary already saved</item>
         <item quantity="other">%d summaries already saved</item>
     </plurals>
-    <string name="summary_review_unclear">Memory Books can\'t tell which memories belong to which summary, so they\'re saved together.</string>
+    <!-- %1$s: what a summary is made from, for example memories or Arcs -->
+    <string name="summary_review_unclear">Memory Books can\'t tell which %1$s belong to which summary, so they\'re saved together.</string>
     <string name="summary_review_keep">Keep</string>
     <string name="summary_review_write_again">Write again</string>
     <string name="summary_review_field_summary">Summary</string>
     <string name="summary_review_edit_text">Edit the summary</string>
     <string name="summary_review_title_empty">Give it a title to save</string>
     <string name="summary_review_text_empty">The summary can\'t be empty</string>
-    <plurals name="summary_review_sources">
-        <item quantity="one">Made from %d memory</item>
-        <item quantity="other">Made from %d memories</item>
+    <!-- What a summary of a kind the app doesn't know is made from -->
+    <plurals name="summary_review_entries">
+        <item quantity="one">entry</item>
+        <item quantity="other">entries</item>
     </plurals>
-    <string name="summary_review_show_sources">Show the memories</string>
-    <string name="summary_review_hide_sources">Hide the memories</string>
+    <string name="summary_review_show_sources">Show the %1$s</string>
+    <string name="summary_review_hide_sources">Hide the %1$s</string>
     <string name="summary_review_save_all">Save all</string>
     <string name="summary_review_save_again_note">Saving sends the rest back to the model to write again.</string>
     <string name="summary_review_save_keywords_note">Saving asks the model to write the missing keywords.</string>
@@ -792,8 +794,8 @@
         <item quantity="other">Discard these summaries?</item>
     </plurals>
     <plurals name="summary_review_discard_message">
-        <item quantity="one">It won\'t be saved. Its memories stay as they are.</item>
-        <item quantity="other">They won\'t be saved. Their memories stay as they are.</item>
+        <item quantity="one">It won\'t be saved. Its %1$s stay as they are.</item>
+        <item quantity="other">They won\'t be saved. Their %1$s stay as they are.</item>
     </plurals>
     <plurals name="summary_review_discard_saved">
         <item quantity="one">The summary already saved stays.</item>

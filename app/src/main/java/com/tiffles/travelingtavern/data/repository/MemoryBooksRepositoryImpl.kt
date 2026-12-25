@@ -267,6 +267,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     private fun BridgeMessage.SummaryPreview.toDomain(id: Long) = SummaryPreview(
         id = id,
         tier = tier,
+        kind = SummaryKind.entries.find { it.tier == level },
         choices = choices,
         saved = saved,
         leftOver = leftOver,

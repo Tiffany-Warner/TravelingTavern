@@ -172,5 +172,6 @@ fun summaryPreview(
     saved: Int = 0,
     leftOver: Int = 0,
     cards: List<SummaryCard> = listOf(summaryCard(0), summaryCard(1)),
-    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
-) = SummaryPreview(id, tier = "Arc", choices, saved, leftOver, cards, chat)
+    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
+    kind: SummaryKind? = SummaryKind.Arc
+) = SummaryPreview(id, tier = kind?.name ?: "Bogen", kind, choices, saved, leftOver, cards, chat)

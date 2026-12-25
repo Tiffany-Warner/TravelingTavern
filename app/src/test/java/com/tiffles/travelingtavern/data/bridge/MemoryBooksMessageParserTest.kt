@@ -64,13 +64,13 @@ class MemoryBooksMessageParserTest {
 
     @Test
     fun `a summary preview with every field, unknown fields ignored`() {
-        val raw = """{"v":1,"type":"summaryPreview","id":4,"tier":"Arc","choices":true,"saved":2,"leftOver":1,"future":1,""" +
+        val raw = """{"v":1,"type":"summaryPreview","id":4,"tier":"Arc","level":1,"choices":true,"saved":2,"leftOver":1,"future":1,""" +
             """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":false,"x":1,""" +
             """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],$summaryChat}"""
 
         assertEquals(
             BridgeMessage.SummaryPreview(
-                id = 4, tier = "Arc", choices = true, saved = 2, leftOver = 1,
+                id = 4, tier = "Arc", level = 1, choices = true, saved = 2, leftOver = 1,
                 cards = listOf(
                     SummaryCardDto(
                         index = 0, heading = "Arc 1", title = "T", content = "C", keywords = listOf("a"), keep = false,

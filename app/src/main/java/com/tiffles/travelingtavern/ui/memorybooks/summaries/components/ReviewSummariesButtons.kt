@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesUiState
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.SummaryDraft
@@ -70,6 +71,7 @@ private fun ReviewSummariesButtonsPreview() {
             state = ReviewSummariesUiState.Reviewing(
                 previewId = 1,
                 tier = "Arc",
+                kind = SummaryKind.Arc,
                 choices = true,
                 saved = 0,
                 leftOver = 1,

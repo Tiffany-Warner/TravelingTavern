@@ -659,7 +659,7 @@
          * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
          *
          * `summaries`: its consolidation preview, the same kind of pop-up with one `card` per summary
-         * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (translated tier, place in the
+         * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (tier as in `jobs.summaryTitles`, place in the
          * round), `indexData` its `data-summary-index`. The two `choice` radios are drawn only when
          * Memory Books can tell which memories belong to which summary; otherwise the `unclear` warning
          * stands above the list and every card lists all the sources. A `count` block just before the
