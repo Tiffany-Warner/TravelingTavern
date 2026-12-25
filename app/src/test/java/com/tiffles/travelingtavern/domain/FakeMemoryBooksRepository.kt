@@ -23,6 +23,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration
 
 /** An in-memory [MemoryBooksRepository]: tests set [preview] and [jobs], and decide each answer's result ([failure]). */
 class FakeMemoryBooksRepository : MemoryBooksRepository {
@@ -129,7 +130,7 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     /** Runs before each [memoryBook] answer: lets a test hold a read open. */
     var beforeBookRead: suspend () -> Unit = {}
 
-    override suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook> {
+    override suspend fun memoryBook(characterId: String, chatFile: String, limit: Duration): Result<MemoryBook> {
         bookReads++
         beforeBookRead()
         bookFailure?.let { return Result.failure(MemoryBooksException(it)) }

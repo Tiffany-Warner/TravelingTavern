@@ -8,6 +8,8 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Why a lorebook action failed. */
 enum class LorebookFailure {
@@ -94,9 +96,9 @@ interface LorebookRepository {
 
     /**
      * Character [characterId]'s chat [chatFile]'s lorebook, read from the page.
-     * [LorebookFailure.NotFound]: that chat isn't the one the page has open.
+     * [LorebookFailure.NotFound]: that chat isn't the one the page has open. [limit]: the longest wait for the answer.
      */
-    suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook>
+    suspend fun chatLorebook(characterId: String, chatFile: String, limit: Duration = 10.seconds): Result<ChatLorebook>
 
     /**
      * Makes [lorebook] character [characterId]'s chat [chatFile]'s lorebook (null removes it),

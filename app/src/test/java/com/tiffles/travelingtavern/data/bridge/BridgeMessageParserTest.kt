@@ -419,6 +419,28 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `new chat results, opened, only saved and failed with a copy left behind`() {
+        assertEquals(
+            BridgeMessage.NewChatResult(requestId = "n1", ok = true, chatFile = "Mara - 2"),
+            parse("""{"v":1,"type":"newChatResult","requestId":"n1","ok":true,"chatFile":"Mara - 2"}""")
+        )
+        assertEquals(
+            BridgeMessage.NewChatResult(requestId = "n2", ok = false, chatFile = "Mara - 2", error = "notOpened"),
+            parse("""{"v":1,"type":"newChatResult","requestId":"n2","ok":false,"error":"notOpened","chatFile":"Mara - 2"}""")
+        )
+        val failed = parse("""{"v":1,"type":"newChatResult","requestId":"n3","ok":false,"error":"saveFailed","copy":"Harbor Part 2"}""")
+        assertEquals(BridgeMessage.NewChatResult(requestId = "n3", ok = false, error = "saveFailed", copy = "Harbor Part 2"), failed)
+        assertFalse("Harbor" in failed.toString())
+        assertNull(parse("""{"v":1,"type":"newChatResult","ok":true}"""))
+    }
+
+    @Test
+    fun `a recent chat says whether SillyTavern marks it as changed`() {
+        val raw = """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","tainted":true},{"characterId":"New.png"}]}"""
+        assertEquals(listOf(true, false), (parse(raw) as BridgeMessage.RecentChats).items.map { it.tainted })
+    }
+
+    @Test
     fun `malformed persona messages are dropped`() {
         assertNull(parse("""{"v":1,"type":"personas"}"""))
         assertNull(parse("""{"v":1,"type":"personas","items":[{"name":"No id"}]}"""))

@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration
 import java.time.Instant
 
 /** In-memory [CharacterRepository] for tests; set the flows directly. */
@@ -82,7 +83,7 @@ class FakeCharacterRepository : CharacterRepository {
     /** When set, [loadCharacterCard] suspends until it completes. */
     var loadGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+    override suspend fun loadCharacterCard(characterId: String, limit: Duration): Result<CharacterCard> {
         loadedCards += characterId
         loadGate?.await()
         return card?.let { Result.success(it) } ?: Result.failure(EditCharacterException("failed"))

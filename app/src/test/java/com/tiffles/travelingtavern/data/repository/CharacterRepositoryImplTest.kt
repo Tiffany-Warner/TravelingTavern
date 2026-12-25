@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
@@ -751,7 +752,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.requestCharacterCard(any(), any()) } returns true
 
         assertTrue(repository.loadCharacterCard("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
+        assertEquals(CharacterRepository.LOAD_CARD_LIMIT.inWholeMilliseconds, currentTime)
     }
 
     @Test
@@ -759,7 +760,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertTrue(repository.loadCharacterCard("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
+        assertEquals(CharacterRepository.LOAD_CARD_LIMIT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.requestCharacterCard(any(), any()) }
     }
 

@@ -134,6 +134,15 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
+    fun `a one-message chat the user began is kept, an untouched greeting isn't`() = runTest {
+        repository.characters.value = listOf(character("Bob", hasGreeting = true))
+        val chat = activity("Bob.png", "Three weeks later.", "2026-11-17T10:00:00Z", chatFile = "Bob - 2", messageCount = 1)
+        repository.chatActivity.value = listOf(chat.copy(isTouched = true), chat.copy(chatFile = "Bob - 1"))
+
+        assertEquals(listOf("Bob - 2"), useCase().first()!!.visible.map { it.chatFile })
+    }
+
+    @Test
     fun `chats without a message count are kept`() = runTest {
         repository.characters.value = listOf(character("Bob", hasGreeting = true))
         repository.chatActivity.value = listOf(activity("Bob.png", "Hi", "2026-11-17T10:00:00Z", chatFile = "Bob - 1"))

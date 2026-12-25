@@ -31,8 +31,8 @@ import kotlin.coroutines.resume
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport]
- * and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
+ * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
+ * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
@@ -252,6 +252,23 @@ class BridgeClient @Inject constructor(
      */
     suspend fun newChat(requestId: String, deleteCurrent: Boolean, characterId: String) =
         run(BridgeScript.call("newChat", JsonPrimitive(requestId), JsonPrimitive(deleteCurrent), JsonPrimitive(characterId)))
+
+    /**
+     * Starts a new chat with character [characterId], whose chat [chatFile] must be the open one, with [text] as
+     * its first message and a copy of the old chat's Memory Book; not [withMemories]: without any lorebook.
+     * Answered by `newChatResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun continueInNewChat(requestId: String, characterId: String, chatFile: String, text: String, withMemories: Boolean) = run(
+        BridgeScript.call(
+            "continueInNewChat", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(text), JsonPrimitive(withMemories)
+        )
+    )
+
+    /**
+     * Nobody waits for [continueInNewChat] [requestId] any more: it finishes a save it has begun, but opens
+     * nothing. Not gated: it only sets a flag in the page.
+     */
+    suspend fun leaveNewChat(requestId: String) = runUnchecked(BridgeScript.call("leaveNewChat", JsonPrimitive(requestId)))
 
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =

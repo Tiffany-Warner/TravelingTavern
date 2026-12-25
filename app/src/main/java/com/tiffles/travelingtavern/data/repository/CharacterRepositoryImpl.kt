@@ -36,6 +36,7 @@ import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -177,12 +178,12 @@ class CharacterRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Capped at [LOAD_CHARACTER_TIMEOUT] including the wait for the page, so a hung or
-     * never-ready page ends in the screen's error with Retry, never an endless spinner.
+     * Capped at [limit] including the wait for the page, so a hung or never-ready page ends in
+     * the screen's error with Retry, never an endless spinner.
      */
-    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+    override suspend fun loadCharacterCard(characterId: String, limit: Duration): Result<CharacterCard> {
         val requestId = UUID.randomUUID().toString()
-        val reply = withTimeoutOrNull(LOAD_CHARACTER_TIMEOUT) {
+        val reply = withTimeoutOrNull(limit) {
             bridge.isReady.first { it }
             BridgeReply.Answered(
                 bridge.messages.sendAndAwait({ client.requestCharacterCard(requestId, characterId) }) {
@@ -402,9 +403,6 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /** After a create timed out: how long the re-read of the list from the server may take. */
         val CREATE_RECHECK_TIMEOUT = 5.seconds
-
-        /** Edit character's fresh read of the card, including the wait for the page. */
-        val LOAD_CHARACTER_TIMEOUT = 10.seconds
 
         /** Like create: `/char-update` uploads a new picture as a second request. */
         val UPDATE_CHARACTER_TIMEOUT = 20.seconds

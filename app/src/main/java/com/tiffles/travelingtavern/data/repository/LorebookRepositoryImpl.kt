@@ -93,8 +93,8 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
         ask(CARD_TIMEOUT) { client.untiePrimaryLorebook(it, characterId, lorebook) }.toResult { }
 
-    override suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook> {
-        val answer = ask { client.requestChatLorebook(it, characterId, chatFile) } as? BridgeMessage.ChatLorebook
+    override suspend fun chatLorebook(characterId: String, chatFile: String, limit: Duration): Result<ChatLorebook> {
+        val answer = ask(limit) { client.requestChatLorebook(it, characterId, chatFile) } as? BridgeMessage.ChatLorebook
         return when {
             answer != null && answer.ok -> Result.success(ChatLorebook(answer.name, answer.memoryBooks))
             answer?.error == ERROR_NOT_FOUND -> Result.failure(LorebookException(LorebookFailure.NotFound))

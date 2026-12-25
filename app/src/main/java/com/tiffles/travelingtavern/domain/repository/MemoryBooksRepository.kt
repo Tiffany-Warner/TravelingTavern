@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Why answering a memory preview failed. */
 enum class MemoryBooksFailure {
@@ -142,9 +144,9 @@ interface MemoryBooksRepository {
 
     /**
      * Character [characterId]'s chat [chatFile]'s Memory Book, read fresh. [MemoryBooksFailure.NotOpen]:
-     * that chat isn't the page's open chat.
+     * that chat isn't the page's open chat. [limit]: the longest wait for it, the page's loading included.
      */
-    suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook>
+    suspend fun memoryBook(characterId: String, chatFile: String, limit: Duration = 10.seconds): Result<MemoryBook>
 
     /** Memory Books' entries in lorebook [book], read fresh. [MemoryBooksFailure.Gone]: no such lorebook. */
     suspend fun memories(book: String): Result<List<MemoryEntry>>

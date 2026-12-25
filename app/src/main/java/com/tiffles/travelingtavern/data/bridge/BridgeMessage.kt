@@ -239,6 +239,21 @@ sealed interface BridgeMessage {
         override fun toString() = "ImportResult(requestId=$requestId, ok=$ok, error=$error)"
     }
 
+    /**
+     * The answer to `continueInNewChat`: the new chat's [chatFile] when it is open, or with [error] `notOpened`
+     * when it is only saved. [copy]: the lorebook made for it before it failed.
+     */
+    @Serializable
+    data class NewChatResult(
+        val requestId: String,
+        val ok: Boolean,
+        val chatFile: String? = null,
+        val error: String? = null,
+        val copy: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "NewChatResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
     /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
     @Serializable
     data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage {
@@ -682,7 +697,8 @@ data class CharacterDto(
 /**
  * One chat file from SillyTavern's recent chats. [chatFile] is its name without `.jsonl`.
  * [lastMessage] is trimmed to 200 characters and null for a chat with no messages;
- * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported.
+ * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported. [tainted]: SillyTavern's
+ * mark for a chat someone changed, so its only message is more than the greeting it opened with.
  */
 @Serializable
 data class RecentChatDto(
@@ -690,7 +706,8 @@ data class RecentChatDto(
     val chatFile: String? = null,
     val lastMessage: String? = null,
     val lastMessageAt: Long? = null,
-    val messageCount: Int? = null
+    val messageCount: Int? = null,
+    val tainted: Boolean = false
 )
 
 /**

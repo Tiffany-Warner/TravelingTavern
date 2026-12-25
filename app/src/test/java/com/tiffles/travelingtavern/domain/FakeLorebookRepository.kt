@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration
 
 /** In-memory [LorebookRepository] for tests. Set the flows and results directly. */
 class FakeLorebookRepository : LorebookRepository {
@@ -95,7 +96,7 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
         act { primaryUnties += lorebook to characterId }
 
-    override suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook> {
+    override suspend fun chatLorebook(characterId: String, chatFile: String, limit: Duration): Result<ChatLorebook> {
         chatLorebookReads++
         chatLorebookFailure?.let { return fail(it) }
         return Result.success(chatBook)

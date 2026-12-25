@@ -30,6 +30,7 @@ import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
@@ -211,15 +212,15 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     override val bookChanged: Flow<String> =
         bridge.messages.filterIsInstance<BridgeMessage.MemoryBookChanged>().map { it.name }
 
-    override suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook> =
-        readBook { requestId -> client.requestMemoryBook(requestId, characterId, chatFile) }.map { it.toDomain() }
+    override suspend fun memoryBook(characterId: String, chatFile: String, limit: Duration): Result<MemoryBook> =
+        readBook(limit) { requestId -> client.requestMemoryBook(requestId, characterId, chatFile) }.map { it.toDomain() }
 
     override suspend fun memories(book: String): Result<List<MemoryEntry>> =
         readBook { requestId -> client.requestMemories(requestId, book) }.map { answer -> answer.entries.mapNotNull { it.toDomain() } }
 
-    private suspend fun readBook(send: suspend (requestId: String) -> Boolean): Result<BridgeMessage.MemoryBook> {
+    private suspend fun readBook(limit: Duration = ACTION_TIMEOUT, send: suspend (requestId: String) -> Boolean): Result<BridgeMessage.MemoryBook> {
         val requestId = "mbb${nextRequestId.incrementAndGet()}"
-        val reply = awaitReply({ send(requestId) }) {
+        val reply = awaitReply({ send(requestId) }, limit) {
             it is BridgeMessage.MemoryBook && it.requestId == requestId
         } as? BridgeMessage.MemoryBook
         return when {
@@ -234,8 +235,8 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     }
 
     /** Sends a command once the page is ready and waits for its answer; null when none came in time. */
-    private suspend fun awaitReply(send: suspend () -> Boolean, matches: (BridgeMessage) -> Boolean): BridgeMessage? =
-        withTimeoutOrNull(ACTION_TIMEOUT) {
+    private suspend fun awaitReply(send: suspend () -> Boolean, limit: Duration = ACTION_TIMEOUT, matches: (BridgeMessage) -> Boolean): BridgeMessage? =
+        withTimeoutOrNull(limit) {
             bridge.isReady.first { it }
             bridge.messages.sendAndAwait(send, matches)
         }

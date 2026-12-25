@@ -9,5 +9,6 @@ internal fun RecentChatDto.toDomain() = ChatActivity(
     chatFile = chatFile,
     lastMessage = lastMessage,
     lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli),
-    messageCount = messageCount
+    messageCount = messageCount,
+    isTouched = tainted
 )

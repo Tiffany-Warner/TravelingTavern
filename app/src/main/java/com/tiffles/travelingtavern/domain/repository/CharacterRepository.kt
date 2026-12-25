@@ -8,6 +8,8 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The user's characters and chats as SillyTavern reports them. Today the source is the JS
@@ -47,9 +49,9 @@ interface CharacterRepository {
     /**
      * Reads [characterId]'s card fresh from the server with SillyTavern's own code (so a change
      * made on the desktop shows). Fails with an [EditCharacterException] when it isn't known, the
-     * read failed, the session lease refused it or no answer came in time.
+     * read failed, the session lease refused it or no answer came within [limit].
      */
-    suspend fun loadCharacterCard(characterId: String): Result<CharacterCard>
+    suspend fun loadCharacterCard(characterId: String, limit: Duration = LOAD_CARD_LIMIT): Result<CharacterCard>
 
     /**
      * Saves [changes] to [characterId] with SillyTavern's own update code, which merges them into
@@ -96,6 +98,10 @@ interface CharacterRepository {
      * stale (re-read on the next open).
      */
     fun setChatVisible(visible: Boolean)
+
+    companion object {
+        val LOAD_CARD_LIMIT = 10.seconds
+    }
 }
 
 /** Why creating a character failed. */
