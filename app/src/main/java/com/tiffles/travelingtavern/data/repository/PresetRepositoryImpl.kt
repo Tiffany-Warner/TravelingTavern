@@ -37,10 +37,13 @@ class PresetRepositoryImpl @Inject constructor(
 
     override fun retry() = holder.retry()
 
-    override suspend fun refresh(): Boolean = withTimeoutOrNull(READ_LIMIT) {
+    override suspend fun refresh(): Boolean {
+        // A page that takes long to load has its own limits.
         bridge.isReady.first { it }
-        bridge.messages.sendAndAwait({ client.requestPresets() }) { it is BridgeMessage.Presets }
-    } != null
+        return withTimeoutOrNull(READ_LIMIT) {
+            bridge.messages.sendAndAwait({ client.requestPresets() }) { it is BridgeMessage.Presets }
+        } != null
+    }
 
     override suspend fun use(name: String, changes: UnsavedChanges?): PresetSwitch {
         val limit = if (changes == UnsavedChanges.SaveCopy) SWITCH_LIMIT + COPY_LIMIT else SWITCH_LIMIT

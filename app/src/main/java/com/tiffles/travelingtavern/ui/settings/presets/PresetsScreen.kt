@@ -226,6 +226,7 @@ private fun PresetsDialogs(content: PresetsUiState.Content, actions: PresetsActi
             sheet = sheet,
             current = content.selected,
             enabled = content.canChange,
+            generating = content.generating,
             onSaveCopy = actions.onSaveCopy,
             onDrop = actions.onDropChanges,
             onDismiss = actions.onDismissUnsaved
@@ -240,12 +241,22 @@ private fun PresetsDialogs(content: PresetsUiState.Content, actions: PresetsActi
             onNameChange = actions.onNameChange,
             onConfirm = actions.onSaveName,
             onDismiss = actions.onDismissRename,
-            error = (content.nameError?.text() ?: R.string.presets_rename_failed.takeIf { dialog.failed })?.let { stringResource(it) },
-            isQuietError = content.nameError == PresetNameError.Empty,
+            error = content.renameLine(dialog)?.let { stringResource(it) },
+            isQuietError = content.nameError == PresetNameError.Empty || content.waitsToRename(dialog),
             busy = dialog.isSaving,
             busyLabel = stringResource(R.string.presets_saving)
         )
     }
+}
+
+/** Save is off only because something is being written. */
+private fun PresetsUiState.Content.waitsToRename(dialog: RenameDialog) = generating && nameError == null && !dialog.isSaving
+
+/** The line under the name, null for none. */
+private fun PresetsUiState.Content.renameLine(dialog: RenameDialog): Int? = when {
+    waitsToRename(dialog) -> R.string.presets_generating
+    dialog.failed -> R.string.presets_rename_failed
+    else -> nameError?.text()
 }
 
 @Composable

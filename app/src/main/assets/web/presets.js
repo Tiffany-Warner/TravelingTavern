@@ -103,6 +103,11 @@
             }
         }
 
+        /** Every name in the page's list, in its order and exactly as saved: SillyTavern's own list of them loses double spaces. */
+        function namesInPage() {
+            return Array.from(document.querySelector(P.dropdown).options, function (option) { return option.textContent; });
+        }
+
         /** Every preset on the server now: `{ names, texts }`, in the same order. Throws when they can't be read. */
         async function readServer(ctx, deadline) {
             const answer = await send(ctx, S.api.settings, {}, deadline);
@@ -345,6 +350,8 @@
 
         /** Saves the settings as they are now, without the connection, as a new preset. */
         async function saveCopy(ctx, openai, keys, current, deadline) {
+            // Loaded first: once the copy is saved, nothing may make it count as failed.
+            const rules = current === null ? null : await rulesModule();
             const name = await freeName(ctx, current === null ? COPY_NAME : current + COPY_SUFFIX, deadline);
             const copy = openai[P.currentAsPreset]();
             removeConnection(copy, keys);
@@ -352,9 +359,7 @@
             if (saved && saved[P.extensions]) copy[P.extensions] = structuredClone(saved[P.extensions]);
             const savedAs = await saveUnselected(ctx, name, copy, deadline);
             noteRulesAsked(ctx, savedAs, copy);
-            if (current === null) return;
-            const rules = await rulesModule();
-            setRules(rules, savedAs, rules[P.rulesAllowed](P.api, current));
+            if (rules) setRules(rules, savedAs, rules[P.rulesAllowed](P.api, current));
         }
 
         function rulesModule() {
@@ -521,7 +526,7 @@
                 kit.post('presets', {
                     isChatCompletion: api === P.api,
                     apiName: option ? option.textContent.trim() : api,
-                    names: managerOf(ctx)[P.manager.names](),
+                    names: namesInPage(),
                     selected: inUse(ctx),
                 });
             } catch (e) {

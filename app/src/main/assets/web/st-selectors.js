@@ -256,8 +256,6 @@
             /** The presets' `apiId`, and Chat Completion's `mainApi`. */
             api: 'openai',
             manager: Object.freeze({
-                /** () → every name, in the order of SillyTavern's own list. */
-                names: 'getAllPresets',
                 selectedName: 'getSelectedPresetName',
                 /** (name) → its option's value, undefined when there is none. */
                 find: 'findPreset',

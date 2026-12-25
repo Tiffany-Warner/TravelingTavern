@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -63,9 +64,10 @@ class PresetsViewModel @Inject constructor(
         }
     }
 
-    /** Loads the page again when it failed; when only the list didn't come, asks for that again. */
+    /** Loads the page again when it failed. Asks for the list again when that didn't come. */
     fun retry() {
-        if (local.value.notRead) read() else repository.retry()
+        if (local.value.notRead) read()
+        viewModelScope.launch { if (repository.pageState.first() is PageState.Error) repository.retry() }
     }
 
     private fun read() {
@@ -183,7 +185,7 @@ internal fun presetsUiState(
     local: PresetsLocalState
 ): PresetsUiState = when {
     page is PageState.Error -> PresetsUiState.Error(page.error)
-    presets == null -> if (local.notRead) PresetsUiState.Error(PageError.Unreachable) else PresetsUiState.Loading
+    presets == null -> if (local.notRead && page == PageState.Ready) PresetsUiState.Error(PageError.Unreachable) else PresetsUiState.Loading
     !presets.isChatCompletion -> PresetsUiState.OtherApi(presets.apiName)
     else -> PresetsUiState.Content(presets.names, presets.selected, local.switchingTo, generating, local.unsaved, local.renaming)
 }

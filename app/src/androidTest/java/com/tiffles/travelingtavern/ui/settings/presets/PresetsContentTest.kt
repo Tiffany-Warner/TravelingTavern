@@ -131,6 +131,21 @@ class PresetsContentTest {
     }
 
     @Test
+    fun aReplyThatStarts_saysToWait_inTheSheetToo() {
+        show(content.copy(generating = true, unsaved = UnsavedSheet("Evening")))
+        // One behind the sheet, one in it.
+        composeRule.onAllNodesWithText(text(R.string.presets_generating)).assertCountEquals(2)
+        node(R.string.presets_save_copy).assertIsNotEnabled()
+    }
+
+    @Test
+    fun aReplyThatStarts_saysToWait_inTheRenameDialogToo() {
+        show(content.copy(generating = true, renaming = RenameDialog("Evening", "Night")))
+        composeRule.onAllNodesWithText(text(R.string.presets_generating)).assertCountEquals(2)
+        node(R.string.presets_save).assertIsNotEnabled()
+    }
+
+    @Test
     fun infoIcon_opensTheSheet() {
         show(content)
         composeRule.onNodeWithContentDescription(text(R.string.presets_info_title)).performClick()

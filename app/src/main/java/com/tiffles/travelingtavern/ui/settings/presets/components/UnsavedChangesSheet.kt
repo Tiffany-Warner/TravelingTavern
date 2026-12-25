@@ -20,8 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -34,7 +36,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * Before a switch that would replace settings which aren't saved in a preset. [current]: the preset in use, null
- * when it no longer exists. [enabled]: false while nothing can be switched.
+ * when it no longer exists. [enabled]: false while nothing can be switched. [generating]: because something is
+ * being written.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,18 +45,26 @@ fun UnsavedChangesSheet(
     sheet: UnsavedSheet,
     current: String?,
     enabled: Boolean,
+    generating: Boolean,
     onSaveCopy: () -> Unit,
     onDrop: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
-        UnsavedChangesContent(sheet, current, enabled, onSaveCopy, onDrop)
+        UnsavedChangesContent(sheet, current, enabled, generating, onSaveCopy, onDrop)
     }
 }
 
 /** What [UnsavedChangesSheet] holds. */
 @Composable
-fun UnsavedChangesContent(sheet: UnsavedSheet, current: String?, enabled: Boolean, onSaveCopy: () -> Unit, onDrop: () -> Unit) {
+fun UnsavedChangesContent(
+    sheet: UnsavedSheet,
+    current: String?,
+    enabled: Boolean,
+    generating: Boolean,
+    onSaveCopy: () -> Unit,
+    onDrop: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -72,6 +83,14 @@ fun UnsavedChangesContent(sheet: UnsavedSheet, current: String?, enabled: Boolea
             style = MaterialTheme.typography.bodyLarge
         )
         if (sheet.copyFailed) ErrorLine(stringResource(R.string.presets_copy_failed))
+        if (generating) {
+            Text(
+                stringResource(R.string.presets_generating),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
         Button(
             onClick = onSaveCopy,
             enabled = enabled,
@@ -95,6 +114,6 @@ private fun SavingCopySpinner() {
 @Composable
 private fun UnsavedChangesPreview() {
     TravelingTavernTheme {
-        Surface { UnsavedChangesContent(UnsavedSheet("Evening Stories v3", copyFailed = true), "Default", enabled = true, onSaveCopy = {}, onDrop = {}) }
+        Surface { UnsavedChangesContent(UnsavedSheet("Evening Stories v3", copyFailed = true), "Default", enabled = true, generating = false, onSaveCopy = {}, onDrop = {}) }
     }
 }

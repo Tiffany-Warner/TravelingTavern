@@ -82,6 +82,19 @@ class PresetsViewModelTest {
     }
 
     @Test
+    fun `Retry loads a failed page again, also when the list didn't come before`() = test(presets = null) {
+        repository.refreshAnswer = CompletableDeferred(false)
+        vm = PresetsViewModel(repository, IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
+        backgroundScope.launch { vm.uiState.collect {} }
+        assertEquals(PresetsUiState.Error(PageError.Unreachable), vm.uiState.value)
+        repository.pageState.value = PageState.Error(PageError.Unreachable)
+        vm.retry()
+        assertEquals(1, repository.retryCount)
+        repository.pageState.value = PageState.Loading
+        assertEquals(PresetsUiState.Loading, vm.uiState.value)
+    }
+
+    @Test
     fun `a page error and its Retry, and another API`() = test {
         repository.pageState.value = PageState.Error(PageError.AuthFailed)
         assertEquals(PresetsUiState.Error(PageError.AuthFailed), vm.uiState.value)

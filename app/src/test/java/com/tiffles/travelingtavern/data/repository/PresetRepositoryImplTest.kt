@@ -89,6 +89,17 @@ class PresetRepositoryImplTest {
     }
 
     @Test
+    fun `the time a page takes to load doesn't count`() = test {
+        val loading = BridgeRepository(LeaseStateStore())
+        val read = async { PresetRepositoryImpl(loading, client, mockk(relaxed = true)).refresh() }
+        advanceTimeBy(PresetRepositoryImpl.READ_LIMIT * 3)
+        assertTrue(read.isActive)
+        loading.onRawMessage("""{"v":1,"type":"ready"}""")
+        advanceTimeBy(PresetRepositoryImpl.READ_LIMIT + 1.milliseconds)
+        assertFalse(read.await())
+    }
+
+    @Test
     fun `a switch, each answer`() = test {
         val answers = mapOf(
             """"ok":true""" to PresetSwitch.Done,

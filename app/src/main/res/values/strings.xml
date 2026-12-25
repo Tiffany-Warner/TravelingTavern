@@ -748,7 +748,7 @@
     <string name="protection_uninstall_not_found">The extension isn\'t installed for your user. If it was installed for all users, an admin can remove it in Manage extensions in full SillyTavern.</string>
     <string name="protection_uninstall_failed_title">Couldn\'t uninstall</string>
     <string name="protection_uninstall_failed_text">Couldn\'t uninstall the extension. It may be partly removed. Finish in Manage extensions in full SillyTavern: delete TravelingTavern.</string>
-    <!-- API connections -->
+    <!-- The dialog that asks for a name (connection profiles, presets) -->
     <string name="name_dialog_name">Name</string>
     <string name="name_dialog_cancel">Cancel</string>
 
@@ -786,6 +786,7 @@
     <string name="presets_info_profiles_bold">Connection profiles:</string>
     <string name="presets_info_profiles">picking one can also switch to the preset saved in it.</string>
 
+    <!-- API connections -->
     <string name="api_title">API connections</string>
     <string name="api_status_connected">Connected</string>
     <string name="api_status_connected_model">Connected · %1$s</string>
