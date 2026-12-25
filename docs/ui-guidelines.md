@@ -81,6 +81,7 @@ Where each core feature lives in the app:
 | Tie a lorebook to a character | Lorebooks tab → a lorebook → Tied to (1.1.0) |
 | A character's lorebooks | Edit character → Lorebooks (1.1.0): Primary at a glance, Additional list, Add lorebooks |
 | A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
+| Real time | Chat → ⋮ → Real time (1.7.0): a sheet with a switch per character, saved in the character's card. While it's on, a card shows the character's day and time, and a second switch, Notices when you're away, tells them how long you were gone after 3 hours or more. An info icon on each |
 | Review a memory | Opens over Chat when Memory Books shows its preview (1.2.0) |
 | Review summaries | Opens over Chat when Memory Books shows its consolidation preview (Arc, Chapter …): one card per summary, Keep or Write again on each, a line before every tap that asks the model (1.2.0) |
 | Scene | Chat → the Scene chip next to the Persona chip (1.5.0; in the accent container while Mind read is on): a sheet with Mind read, a switch saved in the chat (while it's on, every other reply, or as often as you pick, shows what the character secretly thinks), and two rows that close the sheet and write at once: Stir things up (a reply where something unexpected happens) and Their side (the last scene retold the way the character saw it, in an outlined card under "…'s side of the scene"; the AI doesn't read it until you tap Show on it) |
