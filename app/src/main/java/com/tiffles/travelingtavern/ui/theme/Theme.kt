@@ -42,7 +42,7 @@ private val DarkColorScheme = darkColorScheme(
     inversePrimary = AmberLight
 )
 
-private val LightColorScheme = lightColorScheme(
+internal val LightColorScheme = lightColorScheme(
     primary = AmberLight,
     onPrimary = OnAmberLight,
     primaryContainer = AmberContainerLight,
@@ -64,6 +64,7 @@ private val LightColorScheme = lightColorScheme(
     surfaceContainerLow = SurfaceContainerLowLight,
     surfaceContainer = SurfaceContainerLight,
     surfaceContainerHigh = SurfaceContainerHighLight,
+    surfaceContainerHighest = SurfaceContainerHighestLight,
     outline = OutlineLight,
     outlineVariant = OutlineVariantLight,
     // Snackbars use the inverse roles: the dark theme's values, so their action stays amber.

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
@@ -49,6 +50,8 @@ class SettingsContentTest {
     private var licenses = 0
     private var source = 0
     private var memoryBooks = 0
+    private var appearanceOpened = 0
+    private var appearance by mutableStateOf<Appearance?>(null)
 
     private fun show(state: SettingsUiState = SettingsUiState(serverAddress = SERVER, appVersion = VERSION)) {
         composeRule.setContent {
@@ -62,7 +65,9 @@ class SettingsContentTest {
                     onOpenFullSillyTavern = { fullSillyTavern++ },
                     onOpenLicenses = { licenses++ },
                     onOpenSource = { source++ },
-                    onOpenMemoryBooks = { memoryBooks++ }
+                    onOpenMemoryBooks = { memoryBooks++ },
+                    appearance = appearance,
+                    onOpenAppearance = { appearanceOpened++ }
                 )
             }
         }
@@ -79,7 +84,7 @@ class SettingsContentTest {
     fun groupHeadersAreHeadingsAboveTheirRowsInOrder() {
         show()
 
-        // Each header, then the group's rows: You, Connection, SillyTavern.
+        // Each header, then the group's rows: You, Connection, SillyTavern, This app.
         val order = listOf(
             R.string.settings_group_you,
             R.string.settings_personas,
@@ -88,12 +93,18 @@ class SettingsContentTest {
             R.string.settings_server,
             R.string.settings_group_sillytavern,
             R.string.protection_title,
-            R.string.settings_open_full
+            R.string.settings_open_full,
+            R.string.settings_group_this_app,
+            R.string.settings_appearance
         ).map { string(it) }
         val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
-        listOf(R.string.settings_group_you, R.string.settings_group_connection, R.string.settings_group_sillytavern)
-            .forEach { header ->
+        listOf(
+            R.string.settings_group_you,
+            R.string.settings_group_connection,
+            R.string.settings_group_sillytavern,
+            R.string.settings_group_this_app
+        ).forEach { header ->
                 composeRule.onNodeWithText(string(header))
                     .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             }
@@ -262,6 +273,33 @@ class SettingsContentTest {
         composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(3)
         composeRule.onNodeWithText(string(R.string.protection_on_version, "0.2.0")).assertDoesNotExist()
         composeRule.onNodeWithText(SERVER).assertIsDisplayed()
+    }
+
+    @Test
+    fun appearanceRowShowsEachChoice_andNothingWhileItIsRead() {
+        show()
+        val labels = mapOf(
+            Appearance.SameAsPhone to R.string.settings_appearance_same_as_phone,
+            Appearance.Light to R.string.settings_appearance_light,
+            Appearance.Dark to R.string.settings_appearance_dark
+        )
+        composeRule.onNodeWithText(string(R.string.settings_appearance)).performScrollTo().assertIsDisplayed()
+        labels.values.forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
+
+        labels.forEach { (choice, label) ->
+            appearance = choice
+            composeRule.onNodeWithText(string(label)).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun appearanceRowWorksWhileSillyTavernIsUnavailable() {
+        appearance = Appearance.Dark
+        show(SettingsUiState(serverAddress = SERVER, sillyTavernUnavailable = true, appVersion = VERSION))
+
+        composeRule.onNodeWithText(string(R.string.settings_appearance_dark)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_appearance)).performClick()
+        assertEquals(1, appearanceOpened)
     }
 
     private companion object {

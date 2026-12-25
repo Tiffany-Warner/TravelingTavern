@@ -6,6 +6,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
 import com.tiffles.travelingtavern.data.session.LeaseLifecycle
 import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
 import com.tiffles.travelingtavern.data.session.LoginRefusalReload
@@ -44,8 +45,13 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var loginRefusalReload: LoginRefusalReload
 
+    /** The saved light or dark choice, applied at every start. */
+    @Inject
+    lateinit var appearance: AppearanceRepositoryImpl
+
     override fun onCreate() {
         super.onCreate()
+        appearance.start()
         foregroundTracker.start()
         leaseLifecycle.start()
         personaSyncSwitch.start()

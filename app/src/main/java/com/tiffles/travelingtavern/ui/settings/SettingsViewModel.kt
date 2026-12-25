@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
+import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
@@ -84,7 +86,8 @@ class SettingsViewModel @Inject constructor(
     lease: LeaseRepository,
     apiConnections: ApiConnectionRepository,
     memoryBooks: MemoryBooksRepository,
-    memoryBooksSettings: MemoryBooksSettingsRepository
+    memoryBooksSettings: MemoryBooksSettingsRepository,
+    private val appearanceRepository: AppearanceRepository
 ) : ViewModel() {
 
     /** Read again each time Memory Books reports on (a page load); the last known name shows meanwhile. */
@@ -116,6 +119,14 @@ class SettingsViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(STOP_TIMEOUT),
             SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
         )
+
+    /**
+     * The Appearance row's choice; null until it is read. On its own, not in [uiState]: that one waits
+     * for SillyTavern's answers, and this row works without them.
+     */
+    val appearance: StateFlow<Appearance?> = appearanceRepository.appearance
+
+    fun onAppearancePicked(appearance: Appearance) = appearanceRepository.choose(appearance)
 
     private companion object {
         val STOP_TIMEOUT = 5.seconds

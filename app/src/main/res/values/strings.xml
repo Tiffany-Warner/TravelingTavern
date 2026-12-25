@@ -40,6 +40,7 @@
     <string name="settings_group_you">You</string>
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_sillytavern">SillyTavern</string>
+    <string name="settings_group_this_app">This app</string>
     <string name="settings_personas">Personas</string>
     <string name="settings_personas_default">Default: %1$s</string>
     <string name="settings_personas_no_default">No default persona</string>
@@ -50,6 +51,11 @@
     <string name="settings_server_login_saved">%1$s · Login saved</string>
     <string name="settings_open_full">Open full SillyTavern</string>
     <string name="settings_open_full_detail">Presets, extensions and everything else</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_same_as_phone">Same as phone</string>
+    <string name="settings_appearance_light">Light</string>
+    <string name="settings_appearance_dark">Dark</string>
+    <string name="settings_appearance_note">Changes the app and its chats. Full SillyTavern keeps its own colors.</string>
     <string name="settings_licenses">Open-source licenses</string>
     <string name="settings_source_code">Source code</string>
     <string name="settings_version_value">Version %1$s</string>

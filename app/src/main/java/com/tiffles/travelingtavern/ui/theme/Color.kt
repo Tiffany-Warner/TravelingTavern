@@ -16,15 +16,17 @@ val OnAmberDark = Color(0xFF3D2A00)
 val AmberContainerDark = Color(0xFF5C4200)
 val OnAmberContainerDark = Color(0xFFFFDDB0)
 
-// Neutrals — light
+// Neutrals — light. BackgroundLight and BackgroundDark are also in res/values(-night)/colors.xml, for
+// the window behind the app: XML can't read these.
 val BackgroundLight = Color(0xFFF7F7F7)
 val SurfaceLight = Color(0xFFFFFFFF)
 val SurfaceContainerLowLight = Color(0xFFF9F9F9)
 val SurfaceContainerLight = Color(0xFFF2F2F2)
 val SurfaceContainerHighLight = Color(0xFFECECEC)
+val SurfaceContainerHighestLight = Color(0xFFE6E6E6)
 val SurfaceVariantLight = Color(0xFFE6E6E6)
 val OnSurfaceLight = Color(0xFF111111)
-val OnSurfaceVariantLight = Color(0xFF6B6B6B)
+val OnSurfaceVariantLight = Color(0xFF616161)
 val OutlineLight = Color(0xFFBDBDBD)
 val OutlineVariantLight = Color(0xFFE0E0E0)
 

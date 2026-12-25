@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the app and on the opening screen. The same color as BackgroundLight in ui/theme/Color.kt
+         (values-night: BackgroundDark), which XML can't read: change both together. -->
+    <color name="window_background">#F7F7F7</color>
+</resources>

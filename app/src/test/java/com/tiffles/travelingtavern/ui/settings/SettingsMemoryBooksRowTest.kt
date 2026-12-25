@@ -5,11 +5,14 @@ import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
+import com.tiffles.travelingtavern.domain.model.appearance.Appearance
+import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -37,7 +40,8 @@ class SettingsMemoryBooksRowTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel() = SettingsViewModel(
-        serverConfig, FakePersonaRepository(), FakeLeaseRepository(), FakeApiConnectionRepository(), memoryBooks, settings
+        serverConfig, FakePersonaRepository(), FakeLeaseRepository(), FakeApiConnectionRepository(), memoryBooks, settings,
+        mockk<AppearanceRepository> { every { appearance } returns MutableStateFlow(Appearance.Light) }
     )
 
     @Test

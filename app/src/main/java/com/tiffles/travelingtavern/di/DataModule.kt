@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
 import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
 import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterDraftRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
@@ -32,6 +33,8 @@ import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
 import com.tiffles.travelingtavern.data.repository.UnsavedCharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
+import com.tiffles.travelingtavern.data.settings.AndroidAppNightMode
+import com.tiffles.travelingtavern.data.settings.AppNightMode
 import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
@@ -45,6 +48,7 @@ import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
+import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
@@ -146,6 +150,12 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository
+
+    @Binds
+    abstract fun bindAppearanceRepository(impl: AppearanceRepositoryImpl): AppearanceRepository
+
+    @Binds
+    abstract fun bindAppNightMode(impl: AndroidAppNightMode): AppNightMode
 
     @Binds
     abstract fun bindPromptBackups(impl: PromptBackupStore): PromptBackups

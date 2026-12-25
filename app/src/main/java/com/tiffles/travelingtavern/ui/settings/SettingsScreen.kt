@@ -12,6 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.session.Protection
@@ -28,13 +32,15 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.components.openInBrowser
+import com.tiffles.travelingtavern.ui.settings.components.AppearanceSheet
 import com.tiffles.travelingtavern.ui.settings.components.SettingsFooter
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
+import com.tiffles.travelingtavern.ui.settings.components.appearanceLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The Settings tab: large rows in groups (You, Connection, Memories while Memory Books is on,
- * SillyTavern), each opening its own page, and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
+ * SillyTavern, This app), each opening its own page (Appearance: a sheet), and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
  */
 @Composable
 fun SettingsScreen(
@@ -49,6 +55,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+    var choosingAppearance by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     SettingsContent(
         uiState = uiState,
@@ -60,11 +68,24 @@ fun SettingsScreen(
         onOpenLicenses = onOpenLicenses,
         onOpenSource = { context.openInBrowser(ProjectLinks.APP_SOURCE_URL) },
         onOpenMemoryBooks = onOpenMemoryBooks,
+        appearance = appearance,
+        onOpenAppearance = { choosingAppearance = true },
         modifier = modifier
     )
+    if (choosingAppearance) {
+        AppearanceSheet(
+            selected = appearance,
+            onPick = {
+                // Closed first: new colors recreate the activity, which would open the sheet again.
+                choosingAppearance = false
+                viewModel.onAppearancePicked(it)
+            },
+            onDismiss = { choosingAppearance = false }
+        )
+    }
 }
 
-/** Stateless: the grouped Settings rows and the footer. */
+/** Stateless: the grouped Settings rows and the footer. [appearance]: null while the saved choice is read. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
@@ -77,7 +98,9 @@ fun SettingsContent(
     onOpenLicenses: () -> Unit,
     onOpenSource: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenMemoryBooks: () -> Unit = {}
+    onOpenMemoryBooks: () -> Unit = {},
+    appearance: Appearance? = null,
+    onOpenAppearance: () -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -94,6 +117,7 @@ fun SettingsContent(
             ConnectionGroup(uiState, onOpenApiConnections, onOpenServer)
             MemoriesGroup(uiState.memoryBooks, onOpenMemoryBooks)
             SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
+            ThisAppGroup(appearance, onOpenAppearance)
             SettingsFooter(
                 appVersion = uiState.appVersion,
                 onOpenLicenses = onOpenLicenses,
@@ -169,6 +193,18 @@ private fun SillyTavernGroup(uiState: SettingsUiState, onOpenProtection: () -> U
         title = stringResource(R.string.settings_open_full),
         status = stringResource(R.string.settings_open_full_detail),
         onClick = onOpenFullSillyTavern
+    )
+}
+
+/** This app: Appearance. It never needs SillyTavern. */
+@Composable
+private fun ThisAppGroup(appearance: Appearance?, onOpenAppearance: () -> Unit) {
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_this_app))
+    SettingsRow(
+        icon = R.drawable.ic_contrast,
+        title = stringResource(R.string.settings_appearance),
+        status = appearance?.let { appearanceLabel(it) }.orEmpty(),
+        onClick = onOpenAppearance
     )
 }
 
@@ -286,7 +322,8 @@ private fun SettingsPreview(
             onOpenProtection = {},
             onOpenFullSillyTavern = {},
             onOpenLicenses = {},
-            onOpenSource = {}
+            onOpenSource = {},
+            appearance = Appearance.SameAsPhone
         )
     }
 }

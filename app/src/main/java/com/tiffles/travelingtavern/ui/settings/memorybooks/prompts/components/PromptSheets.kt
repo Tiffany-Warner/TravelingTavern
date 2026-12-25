@@ -10,10 +10,10 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
+import com.tiffles.travelingtavern.ui.components.Choice
+import com.tiffles.travelingtavern.ui.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
-import com.tiffles.travelingtavern.ui.settings.memorybooks.components.Choice
-import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptConfirm
 
 /** Use in a profile: the profiles the app may change, those already using [prompt] marked. */

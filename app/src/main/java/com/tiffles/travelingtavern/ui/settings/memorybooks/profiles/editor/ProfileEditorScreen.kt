@@ -54,13 +54,13 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksLimits
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
+import com.tiffles.travelingtavern.ui.components.Choice
+import com.tiffles.travelingtavern.ui.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
-import com.tiffles.travelingtavern.ui.settings.memorybooks.components.Choice
-import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ValueRow
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.connectionName
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.promptName
