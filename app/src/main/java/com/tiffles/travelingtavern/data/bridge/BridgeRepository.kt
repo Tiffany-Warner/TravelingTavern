@@ -188,6 +188,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.CharacterDraft, is BridgeMessage.ImportResult, is BridgeMessage.CharacterIds,
             is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
             is BridgeMessage.ScenePrompts, is BridgeMessage.ScenePromptResult,
+            is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
@@ -221,6 +222,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.MindReadResult -> if (ok) "mindReadResult ok" else "mindReadResult ${error.orEmpty()}"
         is BridgeMessage.ScenePrompts -> if (ok) "scenePrompts ok" else "scenePrompts failed"
         is BridgeMessage.ScenePromptResult -> if (ok) "scenePromptResult ok" else "scenePromptResult ${error.orEmpty()}"
+        is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
+        is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"
         is BridgeMessage.ReplySaveStuck -> "replySaveStuck $stuck"

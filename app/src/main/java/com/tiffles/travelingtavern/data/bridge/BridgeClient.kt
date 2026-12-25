@@ -35,7 +35,7 @@ import kotlin.coroutines.resume
  * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestScenePrompts] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestScenePrompts], [requestRealTime] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -301,6 +301,17 @@ class BridgeClient @Inject constructor(
     /** Puts prompt [id] back to the app's own text; answered like [saveScenePrompt]. */
     suspend fun resetScenePrompt(requestId: String, id: String) =
         run(BridgeScript.call("resetScenePrompt", JsonPrimitive(requestId), JsonPrimitive(id)))
+
+    /** Reads character [characterId]'s Real time setting fresh from their card; answered by `realTime` tagged [requestId]. */
+    suspend fun requestRealTime(requestId: String, characterId: String) =
+        run(BridgeScript.call("requestRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId)), CommandOrigin.App)
+
+    /**
+     * Saves [change] (`on`, `away`) in character [characterId]'s Real time setting; the rest of the card stays.
+     * Answered by `realTimeResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun setRealTime(requestId: String, characterId: String, change: JsonObject) =
+        run(BridgeScript.call("setRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId), change))
 
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =

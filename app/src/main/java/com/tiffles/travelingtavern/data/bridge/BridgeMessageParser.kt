@@ -51,6 +51,8 @@ object BridgeMessageParser {
             "mindReadResult" -> decode(obj, BridgeMessage.MindReadResult.serializer())
             "scenePrompts" -> decode(obj, BridgeMessage.ScenePrompts.serializer())
             "scenePromptResult" -> decode(obj, BridgeMessage.ScenePromptResult.serializer())
+            "realTime" -> decode(obj, BridgeMessage.RealTime.serializer())
+            "realTimeResult" -> decode(obj, BridgeMessage.RealTimeResult.serializer())
             "characterIds" -> decode(obj, BridgeMessage.CharacterIds.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())

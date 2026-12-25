@@ -449,6 +449,26 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `Real time and the answer to a change, never logging where they live`() {
+        val setting = parse(
+            """{"v":1,"type":"realTime","requestId":"t1","characterId":"Haru.png","ok":true,"isNewer":false,"on":true,""" +
+                """"zone":"Asia/Tokyo","city":"Osaka","away":false}"""
+        )
+        assertEquals(BridgeMessage.RealTime("t1", "Haru.png", ok = true, on = true, zone = "Asia/Tokyo", city = "Osaka", away = false), setting)
+        assertFalse("Asia" in setting.toString() || "Osaka" in setting.toString())
+        assertEquals(
+            BridgeMessage.RealTime("t2", "Haru.png", ok = false),
+            parse("""{"v":1,"type":"realTime","requestId":"t2","characterId":"Haru.png","ok":false}""")
+        )
+        assertNull(parse("""{"v":1,"type":"realTime","requestId":"t3","ok":true}"""))
+        assertEquals(
+            BridgeMessage.RealTimeResult("t4", "Haru.png", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"realTimeResult","requestId":"t4","characterId":"Haru.png","ok":false,"error":"busy"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"realTimeResult","requestId":"t5","ok":true}"""))
+    }
+
+    @Test
     fun `the scene prompts and the answer to a change, never logging a text`() {
         val prompts = parse(
             """{"v":1,"type":"scenePrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +

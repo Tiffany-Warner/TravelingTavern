@@ -233,6 +233,7 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.continue_chat_title)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_restart)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.real_time_menu)).assertIsNotEnabled()
     }
 
     @Test
@@ -245,6 +246,19 @@ class ChatContentTest {
         }
         composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsEnabled().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun realTimeMenuItemOpensItsSheet() {
+        var opened = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = ChatActions(onOpenRealTime = { opened++ }))
+            }
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.real_time_menu)).assertIsEnabled().performClick()
         assertEquals(1, opened)
     }
 

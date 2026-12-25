@@ -1,0 +1,152 @@
+package com.tiffles.travelingtavern.ui.chat.realtime.components
+
+import android.text.format.DateFormat
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.characters.RealTime
+import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeProblem
+import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+@RunWith(AndroidJUnit4::class)
+class RealTimeContentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val now = ZonedDateTime.of(2026, 12, 25, 1, 12, 0, 0, ZoneId.of("UTC"))
+    private val calls = mutableListOf<String>()
+
+    private fun show(state: RealTimeUiState, fontScale: Float = 1f) = composeRule.setContent {
+        TravelingTavernTheme {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                RealTimeContent(
+                    state = state.copy(isOpen = true, characterName = "Haru"),
+                    now = now,
+                    onSetOn = { calls += "on=$it" },
+                    onSetNoticesAway = { calls += "away=$it" },
+                    onInfo = { calls += "$it" }
+                )
+            }
+        }
+    }
+
+    private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(context.getString(id, *args))
+    private val on get() = text(R.string.real_time_on)
+    private val away get() = text(R.string.real_time_away)
+    private val card get() = text(R.string.real_time_now, "Haru")
+
+    @Test
+    fun loading_showsOnlyTheTitle() {
+        show(RealTimeUiState())
+        text(R.string.real_time_title).assertIsDisplayed()
+        on.assertDoesNotExist()
+        text(R.string.real_time_load_failed).assertDoesNotExist()
+    }
+
+    @Test
+    fun off_onlyTheFirstSwitch_andATapTurnsItOn() {
+        show(RealTimeUiState(setting = RealTime()))
+        text(R.string.real_time_on_detail, "Haru").assertIsDisplayed()
+        card.assertDoesNotExist()
+        away.assertDoesNotExist()
+        on.assertIsOff().performClick()
+        assertEquals(listOf("on=true"), calls)
+    }
+
+    @Test
+    fun on_showsTheTimeAndTheSecondSwitch() {
+        show(RealTimeUiState(setting = RealTime(isOn = true)))
+        card.assertIsDisplayed()
+        val locale = context.resources.configuration.locales[0]
+        val clock = if (DateFormat.is24HourFormat(context)) "Hm" else "hma"
+        listOf(clock, "EEEEMMMMd").forEach { skeleton ->
+            val expected = now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+            composeRule.onNodeWithText(expected).assertIsDisplayed()
+        }
+        away.assertIsOn().performClick()
+        on.assertIsOn().performClick()
+        assertEquals(listOf("away=false", "on=false"), calls)
+    }
+
+    @Test
+    fun noticesAwayOff_showsOff() {
+        show(RealTimeUiState(setting = RealTime(isOn = true, noticesAway = false)))
+        away.assertIsOff()
+    }
+
+    @Test
+    fun saving_bothSwitchesAreDisabled() {
+        show(RealTimeUiState(setting = RealTime(isOn = true), isSaving = true))
+        on.assertIsOn().assertIsNotEnabled().performClick()
+        away.assertIsNotEnabled().performClick()
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun notSaved_saysSo_andCanBeTriedAgain() {
+        show(RealTimeUiState(setting = RealTime(), problem = RealTimeProblem.NotSaved))
+        text(R.string.real_time_not_saved).assertIsDisplayed()
+        on.assertIsOff().assertIsEnabled()
+    }
+
+    @Test
+    fun busy_saysToWaitForTheReply() {
+        show(RealTimeUiState(setting = RealTime(), problem = RealTimeProblem.Busy))
+        text(R.string.real_time_busy).assertIsDisplayed()
+        text(R.string.real_time_not_saved).assertDoesNotExist()
+    }
+
+    @Test
+    fun couldntRead_saysSo_withoutSwitches() {
+        show(RealTimeUiState(problem = RealTimeProblem.LoadFailed))
+        text(R.string.real_time_load_failed).assertIsDisplayed()
+        on.assertDoesNotExist()
+    }
+
+    @Test
+    fun newerVersion_saysSo_withoutSwitches() {
+        show(RealTimeUiState(setting = RealTime(isNewer = true)))
+        text(R.string.real_time_newer).assertIsDisplayed()
+        on.assertDoesNotExist()
+    }
+
+    @Test
+    fun infoIcons_areTheirOwnTapTargets() {
+        show(RealTimeUiState(setting = RealTime(isOn = true)))
+        composeRule.onNodeWithContentDescription(context.getString(R.string.real_time_on_info_label)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.real_time_away_info_label)).performClick()
+        assertEquals(listOf("KnowsTheTime", "NoticesAway"), calls)
+    }
+
+    @Test
+    fun largestFont_everythingCanBeReached() {
+        show(RealTimeUiState(setting = RealTime(isOn = true), problem = RealTimeProblem.NotSaved), fontScale = 2f)
+        on.assertIsDisplayed()
+        card.performScrollTo().assertIsDisplayed()
+        away.performScrollTo().performClick()
+        assertEquals(listOf("away=false"), calls)
+    }
+}

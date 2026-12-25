@@ -261,13 +261,12 @@
         // ---- The sheet
 
         /**
-         * Reads character [characterId]'s card fresh from the server and answers `realTime` tagged [requestId]
-         * with its setting; `isNewer`: saved by a newer version of the app, so it shows as off.
+         * Reads character [characterId]'s card fresh from the server, once a change being saved is over, and
+         * answers `realTime` tagged [requestId] with its setting; `isNewer`: saved by a newer version of the app, so it shows as off.
          */
         function requestRealTime(requestId, characterId) {
             const answer = { requestId: requestId, characterId: characterId, ok: false };
-            Promise.resolve()
-                .then(function () { return kit.rereadCard(kit.context(), characterId); })
+            last.then(function () { return kit.rereadCard(kit.context(), characterId); })
                 .then(function (card) {
                     if (!card) return;
                     const saved = savedIn(card);

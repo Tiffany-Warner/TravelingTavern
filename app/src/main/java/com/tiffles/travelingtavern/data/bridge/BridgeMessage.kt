@@ -283,6 +283,29 @@ sealed interface BridgeMessage {
     @Serializable
     data class ScenePromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
+    /**
+     * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
+     * live ([zone], [city]) and whether they notice that the user was [away]. [isNewer]: saved by a newer
+     * version of the app. [toString] never shows where.
+     */
+    @Serializable
+    data class RealTime(
+        val requestId: String,
+        val characterId: String,
+        val ok: Boolean,
+        val isNewer: Boolean = false,
+        val on: Boolean = false,
+        val zone: String? = null,
+        val city: String? = null,
+        val away: Boolean = true
+    ) : BridgeMessage {
+        override fun toString() = "RealTime(requestId=$requestId, ok=$ok, isNewer=$isNewer)"
+    }
+
+    /** The answer to `setRealTime`. [error]: `busy`, `notFound`, `newer` or `failed`. */
+    @Serializable
+    data class RealTimeResult(val requestId: String, val characterId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
     /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
     @Serializable
     data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage {

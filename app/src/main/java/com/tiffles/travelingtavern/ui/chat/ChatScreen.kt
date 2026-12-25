@@ -78,6 +78,8 @@ import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
+import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
+import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheet
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
 import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
@@ -113,6 +115,7 @@ data class ChatActions(
     val onRestartChat: () -> Unit = {},
     val onEditCharacter: () -> Unit = {},
     val onOpenLorebook: () -> Unit = {},
+    val onOpenRealTime: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onConfirmationDismissed: () -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
@@ -161,7 +164,8 @@ fun ChatScreen(
     memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
     pickViewModel: ChatPickViewModel = hiltViewModel(),
     displayViewModel: ChatDisplayViewModel = hiltViewModel(),
-    sceneViewModel: SceneViewModel = hiltViewModel()
+    sceneViewModel: SceneViewModel = hiltViewModel(),
+    realTimeViewModel: RealTimeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -200,6 +204,7 @@ fun ChatScreen(
             onDismiss = sceneViewModel::dismiss
         )
     }
+    RealTimeSheetHost(realTimeViewModel)
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -217,6 +222,7 @@ fun ChatScreen(
             onRestartChat = viewModel::onRestartChat,
             onEditCharacter = { onEditCharacter(viewModel.characterId) },
             onOpenLorebook = { lorebookViewModel.open(viewModel.followedChatFile) },
+            onOpenRealTime = realTimeViewModel::open,
             onConfirm = viewModel::onConfirm,
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
             onInputBarHeightChange = onInputBarHeightChange,
@@ -257,6 +263,23 @@ fun ChatScreen(
             onDismiss = lorebookViewModel::dismiss
         )
     }
+}
+
+/** The Real time sheet while it is open. It closes when Chat goes away for another screen or chat (not on a rotation). */
+@Composable
+private fun RealTimeSheetHost(viewModel: RealTimeViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.dismiss() }
+    }
+    if (!state.isOpen) return
+    RealTimeSheet(
+        state = state,
+        onSetOn = viewModel::setOn,
+        onSetNoticesAway = viewModel::setNoticesAway,
+        onDismiss = viewModel::dismiss
+    )
 }
 
 /**
@@ -678,7 +701,7 @@ private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, v
 /**
  * ⋮ with SillyTavern's Start new chat and Restart chat, and Continue in a new chat, which wait while a reply generates, Edit
  * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
- * the whole chat file. With Memory Books: Memories, Make a memory from messages and Chat display.
+ * the whole chat file. Real time waits like Lorebook. With Memory Books: Memories, Make a memory from messages and Chat display.
  */
 @Composable
 private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
@@ -708,6 +731,7 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
             ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
             ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
             ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
+            ChatMenuItem(stringResource(R.string.real_time_menu), enabled = enabled, onClick = actions.onOpenRealTime)
             if (state.memoryBooksOn) {
                 ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
                 ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
