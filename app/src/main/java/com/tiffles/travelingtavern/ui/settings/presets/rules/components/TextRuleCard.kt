@@ -101,7 +101,7 @@ private fun ExactText(label: Int, text: String) {
     Column(modifier = Modifier.padding(bottom = 8.dp)) {
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SelectionContainer {
-            if (isLong && showsAll) LongText(text) else RuleText(start)
+            if (isLong && showsAll) LongText(text) else RuleText(if (isLong) start.withoutLastBreak() else start)
         }
         if (isLong && !showsAll) LinkButton(R.string.text_rule_show_all, onClick = { showsAll = true })
     }
@@ -152,9 +152,14 @@ private fun TextRule.linkLine(resources: Resources): String? {
 private fun Resources.joinWithAnd(parts: List<String>): String =
     if (parts.size == 1) parts.single() else getString(R.string.text_rule_list_and, parts.dropLast(1).joinToString(", "), parts.last())
 
-private fun String.inParts(): List<String> =
-    generateSequence(partFrom(0) to 0) { (part, from) -> (from + part.length).takeIf { it < length }?.let { partFrom(it) to it } }
+private fun String.inParts(): List<String> {
+    val parts = generateSequence(partFrom(0) to 0) { (part, from) -> (from + part.length).takeIf { it < length }?.let { partFrom(it) to it } }
         .map { (part, _) -> part }.toList()
+    return parts.dropLast(1).map { it.withoutLastBreak() } + parts.last()
+}
+
+/** For a part with another one after it: it is a text of its own, and copying over both puts a line break between them. */
+private fun String.withoutLastBreak(): String = removeSuffix("\n")
 
 /** About [SHORT_LENGTH] characters from [start]: up to a line's end if one is near, and never half an emoji. */
 private fun String.partFrom(start: Int): String {

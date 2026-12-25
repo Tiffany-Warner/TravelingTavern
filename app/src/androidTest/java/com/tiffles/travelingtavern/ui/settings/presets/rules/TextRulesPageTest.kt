@@ -162,8 +162,19 @@ class TextRulesPageTest {
         showRule(TextRule("x", RuleChange.Replaces, emptyList(), RuleEffect.Shown, finds = "a".repeat(1_999) + "🌙b", replacesWith = "c".repeat(1_500) + "\n" + "d".repeat(900)))
         node(R.string.text_rule_show).performClick()
         composeRule.onNodeWithText("a".repeat(1_999)).assertExists()
-        composeRule.onNodeWithText("c".repeat(1_500) + "\n").assertExists()
+        composeRule.onNodeWithText("c".repeat(1_500)).assertExists()
         composeRule.onAllNodesWithText(text(R.string.text_rule_show_all)).onFirst().performScrollTo().performClick()
         composeRule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("🌙b"))
+    }
+
+    @Test
+    fun aLongRulesParts_leaveOutTheBreakBetweenThem_butKeepTheOthers() {
+        val first = "c".repeat(1_500) + "\n"
+        val last = "d".repeat(900) + "\n"
+        showRule(TextRule("x", RuleChange.Replaces, emptyList(), RuleEffect.Shown, finds = "a", replacesWith = first + "\n" + last))
+        node(R.string.text_rule_show).performClick()
+        node(R.string.text_rule_show_all).performScrollTo().performClick()
+        composeRule.onNodeWithText(first).assertExists()
+        composeRule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(last))
     }
 }
