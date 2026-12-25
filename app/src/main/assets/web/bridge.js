@@ -2739,7 +2739,8 @@
             if (!await whenChatFree(integrity)) return;
             const before = chatContent();
             noteChatWrite();
-            await context()[S.context.saveMetadata]();
+            // Given up on, it still counts as SillyTavern's own save, so no switch can come between.
+            await Promise.race([context()[S.context.saveMetadata](), delay(REPLY_SAVE_WAIT_MS)]);
             if (chatContent() === before) return;
         }
     }
