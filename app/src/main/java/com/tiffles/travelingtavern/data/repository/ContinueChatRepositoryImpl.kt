@@ -49,17 +49,24 @@ class ContinueChatRepositoryImpl @Inject constructor(
     }
 
     /** Sends once the page is ready, then waits for the answer or for the page to go away, whichever is first. */
-    private suspend fun awaitEnd(requestId: String, send: suspend () -> Boolean): NewChatResult = channelFlow {
+    private suspend fun awaitEnd(requestId: String, command: suspend () -> Boolean): NewChatResult = channelFlow {
         bridge.isReady.first { it }
-        launch {
-            bridge.isReady.first { !it }
-            send(noAnswer)
+        // Only a command that was sent can go unanswered.
+        val sendAndWatch: suspend () -> Boolean = {
+            command().also { isSent ->
+                if (isSent) {
+                    launch {
+                        bridge.isReady.first { !it }
+                        send(noAnswer)
+                    }
+                    launch {
+                        lease.status.first { it.isTakenOver() }
+                        send(noAnswer)
+                    }
+                }
+            }
         }
-        launch {
-            lease.status.first { it.isTakenOver() }
-            send(noAnswer)
-        }
-        val answer = bridge.messages.sendAndAwait(send) { it is BridgeMessage.NewChatResult && it.requestId == requestId }
+        val answer = bridge.messages.sendAndAwait(sendAndWatch) { it is BridgeMessage.NewChatResult && it.requestId == requestId }
         send((answer as BridgeMessage.NewChatResult?)?.toDomain() ?: NewChatResult.Failed(NewChatFailure.NotSent))
     }.first()
 

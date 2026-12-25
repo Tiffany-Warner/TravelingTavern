@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -100,7 +101,7 @@ class ContinueChatViewModel @Inject constructor(
         reopenJob = viewModelScope.launch {
             characters.openChat(characterId, chatFile)
             if (memoriesCard.value == MemoriesCard.Failed) readMemories()
-            if (characterCard.value == null) launch { readGreetings() }
+            if (characterCard.value == null) viewModelScope.launch { readGreetings() }
         }
     }
 
@@ -156,8 +157,11 @@ class ContinueChatViewModel @Inject constructor(
         if (startState.value.isRunning) return
         startState.value = Start(isRunning = true)
         startJob = viewModelScope.launch {
-            reopenJob?.join()
-            when (val result = newChats.start(characterId, chatFile, text.value, withMemories)) {
+            val result = withTimeoutOrNull(START_LIMIT) {
+                awaitOpenChat()
+                newChats.start(characterId, chatFile, text.value, withMemories)
+            } ?: NewChatResult.Failed(NewChatFailure.NoAnswer)
+            when (result) {
                 // The button stays off: the screen is about to go.
                 is NewChatResult.Opened -> _events.send(if (isRestored) ContinueChatEvent.OpenChat(result.chatFile) else ContinueChatEvent.Started)
                 is NewChatResult.NotOpened -> _events.send(ContinueChatEvent.OpenChat(result.chatFile))
@@ -165,6 +169,12 @@ class ContinueChatViewModel @Inject constructor(
                 is NewChatResult.Failed -> startState.value = Start(failure = result.takeIf { it.failure != NewChatFailure.NotSent })
             }
         }
+    }
+
+    /** While the page loads again it has no chat, and may not say so before a start was tapped. */
+    private suspend fun awaitOpenChat() {
+        if (chat.pageChat.filterNotNull().first().characterId == null) reopenChat()
+        reopenJob?.join()
     }
 
     /** The yes to the question on show. */
@@ -197,6 +207,9 @@ class ContinueChatViewModel @Inject constructor(
     internal companion object {
         /** For the memories and for the greetings, the page's loading included. */
         val READ_LIMIT = 20.seconds
+
+        /** For the whole start, the page's loading and opening this chat again included. */
+        val START_LIMIT = 90.seconds
         private const val KEY_OPENED = "opened"
         private const val KEY_NAME = "name"
         private const val KEY_TEXT = "text"

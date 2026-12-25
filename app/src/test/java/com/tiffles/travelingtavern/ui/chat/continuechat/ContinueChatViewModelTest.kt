@@ -369,6 +369,45 @@ class ContinueChatViewModelTest {
     }
 
     @Test
+    fun `Start tapped before the page says it has no chat opens the chat first`() = runTest(dispatcher) {
+        val vm = written()
+        characters.openGate = CompletableDeferred()
+        chat.pageChat.value = null
+        vm.onStart()
+        chat.pageChat.value = OpenChat(null, null)
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+        assertTrue(newChats.starts.isEmpty())
+        characters.openGate!!.complete(Unit)
+        assertEquals(1, newChats.starts.size)
+    }
+
+    @Test
+    fun `after a failure without a chat in the page, the next start opens it again`() = runTest(dispatcher) {
+        newChats.gate = CompletableDeferred()
+        newChats.result = NewChatResult.Failed(NewChatFailure.NoAnswer)
+        val vm = written()
+        vm.onStart()
+        chat.pageChat.value = OpenChat(null, null)
+        assertEquals(emptyList<String?>(), characters.requestedChatFiles)
+        newChats.gate!!.complete(Unit)
+        vm.onStart()
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+        assertEquals(2, newChats.starts.size)
+    }
+
+    @Test
+    fun `a page that never comes back ends the start after 90 seconds`() = runTest(dispatcher) {
+        val vm = written()
+        chat.pageChat.value = null
+        vm.onStart()
+        advanceTimeBy(ContinueChatViewModel.START_LIMIT)
+        runCurrent()
+        assertEquals(NewChatFailure.NoAnswer, vm.uiState.value.failure?.failure)
+        assertTrue(newChats.starts.isEmpty())
+        assertEquals("Hello.", vm.uiState.value.text)
+    }
+
+    @Test
     fun `another character's chat in the page is left alone`() = runTest(dispatcher) {
         viewModel()
         chat.pageChat.value = OpenChat("Pip.png", "Pip - 1")

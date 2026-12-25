@@ -2831,21 +2831,66 @@
         }
     }
 
+    /** The re-read of the open chat ([reloadOpenChat]) that is running. */
+    let reloading = null;
+    /** The [openSavedChat] that is running. */
+    let openingSaved = null;
+
+    /**
+     * Re-reads the open chat from the server; [wanted] false right before it: not. SillyTavern lets a
+     * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
+     * for a running [openSavedChat], which in turn waits for this.
+     */
+    async function reloadOpenChat(wanted) {
+        while (openingSaved) await openingSaved.catch(function () {});
+        const ctx = context();
+        if (!ctx || !wanted()) return;
+        const mine = Promise.resolve(ctx[S.context.reloadCurrentChat]());
+        reloading = mine;
+        try {
+            await mine;
+        } finally {
+            if (reloading === mine) reloading = null;
+        }
+    }
+
     /**
      * Opens [chatFile], a file of the open character that was just saved, unless [isWanted] says no first
-     * or a newer open replaces it. True once it is the open chat and loaded.
+     * or a newer open replaces it. True once it is the open chat and loaded; false too when [isLate] before.
      */
-    async function openSavedChat(chatFile, isWanted) {
+    function openSavedChat(chatFile, isWanted, isLate) {
+        const mine = openWhenFree(chatFile, isWanted, isLate).finally(function () {
+            if (openingSaved === mine) openingSaved = null;
+        });
+        openingSaved = mine;
+        return mine;
+    }
+
+    async function openWhenFree(chatFile, isWanted, isLate) {
         const mine = ++openSerial;
         await whenChatLoaded();
+        while (reloading && isWanted()) await delay(SWITCH_POLL_MS);
         if (mine !== openSerial || !isWanted()) return false;
         const id = currentCharacterId(context());
-        await openOtherChat(context(), chatFile, ++selectSerial, isWanted);
-        const ctx = context();
-        // SillyTavern doesn't say when the file couldn't be loaded: the chat is empty then.
-        if (!isOpenChat(ctx, id, chatFile) || chatLoading(ctx) || chatOf(ctx).length === 0) return false;
-        await whenChatSettledAsync();
+        let isOver = false;
+        openOtherChat(context(), chatFile, ++selectSerial, isWanted)
+            .catch(function () {}) // Whether it is open is asked below.
+            .then(function () { isOver = true; });
+        // Not SillyTavern's own end: it waits for every extension, and one may show a pop-up of its own first.
+        const isLoaded = function () {
+            const ctx = context();
+            return isOpenChat(ctx, id, chatFile) && !chatLoading(ctx) && chatOf(ctx).length > 0;
+        };
+        while (!isLoaded()) {
+            if (isOver || isLate()) return false;
+            await delay(SWITCH_POLL_MS);
+        }
+        await Promise.race([whenChatSettledAsync(), delay(SETTLE_MAX_MS)]);
         return true;
+    }
+
+    function delay(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
 
     // ---- Untouched greeting ----------------------------------------------------------
@@ -3096,9 +3141,7 @@
          */
         reloadChat: function (keepEdit) {
             whenNotGenerating(function () {
-                const ctx = context();
-                if (!ctx || (keepEdit === true && isEditingMessage())) return;
-                Promise.resolve(ctx[S.context.reloadCurrentChat]()).catch(function (e) {
+                reloadOpenChat(function () { return keepEdit !== true || !isEditingMessage(); }).catch(function (e) {
                     postError('reloadChat failed: ' + e);
                 });
             });

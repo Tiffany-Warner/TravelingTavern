@@ -114,9 +114,9 @@
 
         // ---- The start, step by step
 
-        /** Ends a start: thrown with the error the app gets. */
-        function stop(error) {
-            return Object.assign(new Error('Stopped'), { answer: error });
+        /** Ends a start: thrown with the error the app gets. [cause]: the kind of failure behind it, for the log. */
+        function stop(error, cause) {
+            return Object.assign(new Error('Stopped'), { answer: error, cause: cause });
         }
 
         function isLate(run) {
@@ -142,7 +142,7 @@
             try {
                 return await step();
             } catch (e) {
-                throw e && e.answer ? e : stop(error);
+                throw e && e.answer ? e : stop(error, e && e.name);
             }
         }
 
@@ -167,8 +167,14 @@
             const copy = copyBook(data, run.chatFile, await kit.isLinkedElsewhere(book.name));
             check(run, 'copyFailed');
             if (run.left) throw stop('copyFailed');
-            // From here on there may be a copy, whatever the save says.
-            await kit.saveNewLorebook(name, copy);
+            try {
+                await kit.saveNewLorebook(name, copy);
+            } catch (e) {
+                // It may have arrived all the same: then the app names it.
+                const now = await kit.serverLorebookNames(kit.context()).catch(function () { return []; });
+                if (now.indexOf(name) >= 0) run.copy = name;
+                throw e;
+            }
             run.copy = name;
             return { name: book.name, copy: name };
         }
@@ -210,7 +216,7 @@
         async function openChat(run, file) {
             const isWanted = function () { return !run.left && !isLate(run) && isStillOpen(run); };
             try {
-                return isWanted() && await kit.openSavedChat(file, isWanted);
+                return isWanted() && await kit.openSavedChat(file, isWanted, function () { return isLate(run); });
             } catch (e) {
                 return false;
             }
@@ -249,7 +255,9 @@
                 .then(function () { return start(run); })
                 .catch(function (e) {
                     const error = e && e.answer ? e.answer : 'saveFailed';
-                    kit.postError('New chat not started: ' + error, 'continueInNewChat');
+                    if (error === 'copyFailed' || error === 'saveFailed') {
+                        kit.postError('New chat not started: ' + error + ' ' + (e && e.cause || ''), 'continueInNewChat');
+                    }
                     return Object.assign({ ok: false, error: error }, run.copy ? { copy: run.copy } : {});
                 })
                 .then(function (result) {
