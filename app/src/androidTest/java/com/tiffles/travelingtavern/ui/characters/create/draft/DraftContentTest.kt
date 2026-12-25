@@ -161,6 +161,22 @@ class DraftContentTest {
     }
 
     @Test
+    fun failure_unknown_withTheServicesWords_doesntSayNobodySaidWhy() {
+        show(asking.copy(step = DraftStep.Asking(DraftFailure(DraftFailureCause.Unknown, "Bad gateway"))))
+        text(R.string.draft_failed).assertExists()
+        text(R.string.draft_service_said, "Bad gateway").assertExists()
+        text(R.string.draft_failed_unknown).assertDoesNotExist()
+    }
+
+    @Test
+    fun failure_unknown_withoutWords_saysWhatToCheck() {
+        show(asking.copy(step = DraftStep.Asking(DraftFailure(DraftFailureCause.Unknown))))
+        text(R.string.draft_failed_unknown).assertExists()
+        text(R.string.draft_failed).assertDoesNotExist()
+        composeRule.onAllNodesWithText("The AI service said:", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun failure_ofTheKey_linksToApiConnections() {
         show(asking.copy(step = DraftStep.Asking(DraftFailure(DraftFailureCause.KeyRejected))))
         text(R.string.draft_failed_key).assertExists()

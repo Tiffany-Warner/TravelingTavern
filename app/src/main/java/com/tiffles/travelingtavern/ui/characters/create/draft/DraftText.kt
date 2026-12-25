@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.characters.create.draft
 import androidx.annotation.StringRes
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.ExampleChats
+import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPart
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftedText
@@ -29,6 +30,11 @@ fun DraftFailureCause.textRes(): Int = when (this) {
     DraftFailureCause.MemoryBooksWorking -> R.string.draft_blocked_memory_books
     DraftFailureCause.Unknown -> R.string.draft_failed_unknown
 }
+
+/** The first line about a failed draft. An unknown cause doesn't say "didn't say why" above the AI service's own words. */
+@StringRes
+fun DraftFailure.textRes(): Int =
+    if (cause == DraftFailureCause.Unknown && serviceWords != null) R.string.draft_failed else cause.textRes()
 
 /** API connections is where the user can do something about it. */
 val DraftFailureCause.isAboutConnection: Boolean

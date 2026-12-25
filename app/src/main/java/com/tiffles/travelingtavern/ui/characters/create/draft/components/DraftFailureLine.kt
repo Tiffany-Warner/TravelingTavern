@@ -30,7 +30,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 @Composable
 fun DraftFailureLine(failure: DraftFailure, onOpenApiConnections: () -> Unit, modifier: Modifier = Modifier) {
     ErrorLine(
-        text = stringResource(failure.cause.textRes()),
+        text = stringResource(failure.textRes()),
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         failure.serviceWords?.let {

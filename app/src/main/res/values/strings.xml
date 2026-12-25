@@ -299,6 +299,8 @@
     <string name="draft_failed_background">The draft stopped because the app was in the background. Keep it open until it\'s done.</string>
     <string name="draft_failed_reloaded">SillyTavern reloaded before the draft was done. Try again.</string>
     <string name="draft_failed_stopped">Something else in SillyTavern stopped the draft. Try again.</string>
+    <!-- Above draft_service_said -->
+    <string name="draft_failed">The draft failed.</string>
     <string name="draft_failed_unknown">The draft failed, and SillyTavern didn\'t say why. Check that your AI is running, that your key and credit are fine, and that your text isn\'t too long.</string>
     <string name="edit_character_menu">Edit character</string>
     <string name="delete_character_menu">Delete character</string>
