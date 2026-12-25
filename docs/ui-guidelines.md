@@ -10,6 +10,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
     - Exception: the small Primary label on a lorebook's Tied to row uses the accent container, so a link saved in the card stands apart from Additional ones (1.1.0, approved mockup 2026-12-05)
     - Exception: a chat's lorebook sheet shows the chat's current book on the accent container, so it stands apart from the books to pick (1.1.0, approved mockup 4, 2026-12-05)
     - Exception: the line above a character's instructions for the AI, which warns that they replace the ones in the preset (1.3.0, approved mockup)
+    - Exception: a character's secret thought in a message (Mind read) has a line in the accent color on its left, in italics, so it reads apart from what is said (1.5.0, approved design)
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
 - **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
@@ -79,6 +80,7 @@ Where each core feature lives in the app:
 | A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
 | Review a memory | Opens over Chat when Memory Books shows its preview (1.2.0) |
 | Review summaries | Opens over Chat when Memory Books shows its consolidation preview (Arc, Chapter …): one card per summary, Keep or Write again on each, a line before every tap that asks the model (1.2.0) |
+| Scene | Chat → the Scene chip next to the Persona chip (1.5.0; in the accent container while Mind read is on): a sheet with Mind read, a switch saved in the chat. While it's on, every other reply shows what the character secretly thinks |
 | Memory jobs | The Memory jobs icon in the Chats and Chat top bars (shown only while there are jobs) → a sheet: making, ready to review, queued, failed with Retry; a notice in Chat while one is being made (1.2.0). The screen stays on meanwhile, 30 minutes at most (1.3.0) |
 | A chat's memories | Chat → ⋮ → Memories: the chat's Memory Book, with Make a memory and Choose messages at the bottom (1.2.0). Memories of other chats in the same book follow under From other chats, newest first (1.4.0) |
 | Continue in a new chat | Chat → ⋮ → Continue in a new chat (1.4.0): you write the character's first message, or start from a greeting, a card says which memories come along, with Make a memory first for messages that aren't in one yet (its review opens over the screen) and Choose a lorebook for a chat without a Memory Book. Start new chat copies the chat's Memory Book, saves the new chat and opens it; while a memory is being made or waits for its review it asks first. The old chat and its book stay as they are; nothing but Make a memory first sends anything to the model |
