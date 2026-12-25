@@ -8,6 +8,7 @@
 // The keys: SillyTavern keeps one list per slot and always sends the active one. ElevenLabs has a slot of its own.
 // OpenRouter and Other share one, and SillyTavern sends its active key to whatever address it is given. So the
 // settings remember by its id which key belongs to which of the two, and nothing is sent while another one is active.
+// Which one that is, is read from the server each time: the list SillyTavern keeps in the page can be out of date.
 // Kokoro's requests carry that key too, so Kokoro may only be on the user's own computer or network.
 //
 // Keys, addresses and texts are never logged or posted as an error. A key only goes from the app to SillyTavern.
@@ -37,6 +38,9 @@
     const MAX_SAMPLE_BYTES = 4000000;
     /** Stands in for a key where a service has none, so that another service's isn't sent there. */
     const NO_KEY = { value: 'none', label: 'TravelingTavern: no key' };
+    /** How the names of the keys start that the app saves; SillyTavern shows them in its list of keys. */
+    const OUR_LABEL = 'TravelingTavern: ';
+    const KEY_LABELS = { elevenlabs: OUR_LABEL + 'ElevenLabs', openrouter: OUR_LABEL + 'OpenRouter', other: OUR_LABEL + 'Other' };
     /** Enough to hear how long and how loud something is. */
     const DECODE_RATE = 8000;
 
@@ -164,6 +168,8 @@
         let models = null;
         /** The key typed at the last Connect that failed: `{ slot, service, endpoint, address, id }`. It is still in SillyTavern. */
         let tried = null;
+        /** Keys being saved or made active for a Connect. */
+        let writesRunning = 0;
         /** The Connect that runs: `{ requestId, controller }`. */
         let attempt = null;
         /** The end of the last Connect, with its clean-up. */
@@ -177,36 +183,75 @@
             return service === 'elevenlabs' ? V.elevenLabsSecret : V.customSecret;
         }
 
-        /** The keys saved in [slot]; their values are never read. */
-        function keysIn(slot) {
-            const entries = secrets ? secrets[A.secretState][secrets[A.secretKeys][slot]] : null;
+        /**
+         * [state], SillyTavern's list of keys, as just read by [readKeys]; or without it as SillyTavern's page has it. That one
+         * is only good for what the app shows: SillyTavern doesn't notice when reading it fails.
+         */
+        function keysIn(slot, state) {
+            const all = state || (secrets ? secrets[A.secretState] : null);
+            const entries = isObject(all) ? all[secrets[A.secretKeys][slot]] : null;
             return Array.isArray(entries) ? entries.filter(isObject) : [];
         }
 
-        function activeKey(slot) {
-            return keysIn(slot).find(function (entry) { return entry[A.secretActive]; }) || null;
+        function activeKey(slot, state) {
+            return keysIn(slot, state).find(function (entry) { return entry[A.secretActive]; }) || null;
+        }
+
+        function isStandIn(entry) {
+            return entry[A.secretLabel] === NO_KEY.label;
         }
 
         /** The active key's id; null when there is none, or only our stand-in for one. */
-        function activeId(slot) {
-            const entry = activeKey(slot);
-            return entry && entry[A.secretLabel] !== NO_KEY.label ? entry[V.secretId] : null;
+        function activeId(slot, state) {
+            const entry = activeKey(slot, state);
+            return entry && !isStandIn(entry) ? entry[V.secretId] : null;
+        }
+
+        function hasKey(slot, id, state) {
+            return !!id && keysIn(slot, state).some(function (entry) { return entry[V.secretId] === id; });
+        }
+
+        /** The active key was put there by the app, or there is none: the app may change it. One the user chose elsewhere stays. */
+        function isOurs(slot, state) {
+            const entry = activeKey(slot, state);
+            return !entry || String(entry[A.secretLabel]).indexOf(OUR_LABEL) === 0;
+        }
+
+        /**
+         * The key of [service] when it is in use, though another is active: one the app put there for a Connect that
+         * failed and couldn't put things right, because the connection or the page was gone.
+         */
+        function leftBehind(service, plan, state) {
+            const slot = slotOf(service);
+            return options.inUse() === service && isOurs(slot, state) && hasKey(slot, plan.keyId, state) ? plan.keyId : null;
         }
 
         /** The id of the key that is saved for [service] at [endpoint], or null: then it has to be typed. */
-        function savedKey(service, endpoint) {
+        function savedKey(service, endpoint, state) {
             const slot = slotOf(service);
-            const isTried = tried !== null && tried.service === service && tried.endpoint === endpoint;
-            if (isTried && keysIn(slot).some(function (entry) { return entry[V.secretId] === tried.id; })) return tried.id;
-            const active = activeId(slot);
-            if (service === 'elevenlabs' || active === null) return active;
+            const active = activeId(slot, state);
             const plan = planOf(service, saved(service));
-            return plan && plan.keyId === active && plan.endpoint === endpoint ? active : null;
+            const isSame = plan !== null && plan.endpoint === endpoint;
+            const own = isSame ? leftBehind(service, plan, state) : null;
+            if (own || service === 'elevenlabs') return own || active;
+            if (isSame && active !== null && plan.keyId === active) return active;
+            const isTried = tried !== null && tried.service === service && tried.endpoint === endpoint;
+            return isTried && hasKey(slot, tried.id, state) ? tried.id : null;
         }
 
         async function loadSecrets() {
             if (!secrets) secrets = await kit.secretsModule();
             return secrets;
+        }
+
+        /** SillyTavern's keys as they are now, without their values. Throws when they can't be read: that never counts as "no key". */
+        async function readKeys(signal) {
+            const response = await kit.postJson(kit.context(), V.readPath, {}, signal);
+            const state = response.ok ? await response.json() : null;
+            // SillyTavern answers `{}` when it can't read them, and null for a slot without a key.
+            const isWhole = isObject(state) && [V.customSecret, V.elevenLabsSecret].every(function (slot) { return secrets[A.secretKeys][slot] in state; });
+            if (!isWhole) throw new Error('Keys not read');
+            return state;
         }
 
         /** Saves [value] as [slot]'s active key; its id. Never called without a value: SillyTavern would delete the key. */
@@ -216,7 +261,7 @@
             return id;
         }
 
-        /** Makes key [id] the active one again. SillyTavern's own function for it would also connect the chat's model anew. */
+        /** Makes key [id] the active one. SillyTavern's own function for it would also connect the chat's model anew. */
         async function activate(slot, id) {
             await limited(KEY_LIMIT_MS, new AbortController(), async function (signal) {
                 const response = await kit.postJson(kit.context(), V.rotatePath, { [V.rotateKey]: secrets[A.secretKeys][slot], [V.rotateId]: id }, signal);
@@ -225,10 +270,40 @@
             });
         }
 
-        /** Throws unless what SillyTavern sends along now is [plan]'s own key. Only Kokoro, which is the user's own, gets any. */
-        function checkKey(plan) {
-            if (plan.service === 'elevenlabs' || plan.service === 'kokoro') return;
-            if (activeId(slotOf(plan.service)) !== plan.keyId) throw new Error('Another key');
+        /** Makes the stand-in for a key the active one. */
+        async function activateStandIn(slot, state) {
+            const entry = keysIn(slot, state).find(isStandIn);
+            if (entry) await activate(slot, entry[V.secretId]);
+            else await writeKey(slot, NO_KEY.value, NO_KEY.label);
+        }
+
+        /**
+         * Makes sure that what SillyTavern sends along now is the key of [plan], the service in use, or throws. Puts it back
+         * when a failed Connect left another one. Kokoro, which is the user's own, may get any.
+         */
+        async function holdKey(plan, signal) {
+            if (plan.service === 'kokoro') return;
+            await loadSecrets();
+            await connecting;
+            if (signal.aborted) throw new Error('Given up');
+            // One that hangs may still arrive at any moment.
+            if (writesRunning > 0) throw new Error('Another key');
+            const slot = slotOf(plan.service);
+            let state = await readKeys(signal);
+            if (hasItsKey(plan, state)) return;
+            if (leftBehind(plan.service, plan, state)) await activate(slot, plan.keyId);
+            else if (plan.service === 'other' && !plan.keyId && isOurs(slot, state)) await activateStandIn(slot, state);
+            else throw new Error('Another key');
+            state = await readKeys(signal);
+            if (!hasItsKey(plan, state)) throw new Error('Another key');
+        }
+
+        /** ElevenLabs has a slot of its own, so a key the user put there elsewhere is as good. */
+        function hasItsKey(plan, state) {
+            const slot = slotOf(plan.service);
+            const active = activeId(slot, state);
+            if (plan.service === 'elevenlabs') return active !== null && (active === plan.keyId || !leftBehind(plan.service, plan, state));
+            return active === plan.keyId;
         }
 
         // ---- What is set up
@@ -447,14 +522,15 @@
 
         // ---- Reading aloud
 
-        /** Has [plan]'s service read [text] in [voice]; the clip. Asks once. */
+        /** Has [plan]'s service, whose key is known to be the active one, read [text] in [voice]; the clip. Asks once. */
         async function speak(plan, voice, text, signal) {
-            await loadSecrets();
-            checkKey(plan);
             const response = plan.service === 'elevenlabs' ?
-                await kit.postJson(kit.context(), V.elevenLabsSpeech, { voiceId: voice, request: { model_id: plan.model, text: text } }, signal) :
+                await kit.postJson(kit.context(), V.elevenLabsSpeech, {
+                    [V.elevenLabsVoice]: voice, [V.elevenLabsRequest]: { [V.elevenLabsModel]: plan.model, [V.elevenLabsText]: text },
+                }, signal) :
                 await kit.postJson(kit.context(), V.customSpeech, {
-                    provider_endpoint: plan.endpoint, model: plan.model, input: text, voice: voice, response_format: plan.format, speed: 1,
+                    [V.speechAddress]: plan.endpoint, [V.speechModel]: plan.model, [V.speechText]: text,
+                    [V.speechVoice]: voice, [V.speechFormat]: plan.format, [V.speechSpeed]: 1,
                 }, signal);
             if (!response.ok) throw new Error('No audio');
             return clipOf(new Uint8Array(await response.arrayBuffer()), options.bars);
@@ -466,6 +542,7 @@
             const plan = planOf(service, saved(service));
             try {
                 return await limited(LIMITS[service].audio, controller, async function (signal) {
+                    await holdKey(plan, signal);
                     const voice = await voiceFor(plan, characterId);
                     return Object.assign(await speak(plan, voice, text, signal), { by: service + ':' + voice });
                 });
@@ -539,7 +616,7 @@
             if (!plan) throw new Error('Not filled in');
             if (service !== 'kokoro') {
                 plan.keyId = await useKey(plan, form, keys, signal);
-                if (plan.keyId && service !== 'elevenlabs') part.key = plan.keyId;
+                if (plan.keyId) part.key = plan.keyId;
             }
             if (service === 'elevenlabs') {
                 const voices = await fetchElevenVoices(signal);
@@ -565,39 +642,50 @@
             return part;
         }
 
-        /** Makes the key for [plan] the active one: the typed one, else the one saved for it. Its id; null for none, which only Other may do without. */
+        /**
+         * Makes the key for [plan] the active one: the typed one, else the one saved for it. Its id; null for none, which
+         * only Other may do without. Throws unless the server says that it is the active one now.
+         */
         async function useKey(plan, form, keys, signal) {
             const slot = slotOf(plan.service);
             const typed = trimmed(form.key);
-            const known = typed ? null : savedKey(plan.service, plan.endpoint);
+            if (writesRunning > 0) throw new Error('Key still being saved');
+            const state = await readKeys(signal);
+            const known = typed ? null : savedKey(plan.service, plan.endpoint, state);
             if (!typed && !known && plan.service !== 'other') throw new Error('No key');
-            const active = activeKey(slot);
-            const isActive = known !== null && activeId(slot) === known;
+            const active = activeKey(slot, state);
             // Nothing is sent along without an active key, nor with the stand-in.
-            if (isActive || (!typed && !known && activeId(slot) === null)) return known;
+            if (!typed && activeId(slot, state) === known) return known;
             if (signal.aborted) throw new Error('Given up');
             keys.slot = slot;
             keys.before = active ? active[V.secretId] : null;
             keys.writing = known ? activate(slot, known).then(function () { return known; }) :
-                typed ? writeKey(slot, typed) : writeKey(slot, NO_KEY.value, NO_KEY.label);
+                typed ? writeKey(slot, typed, KEY_LABELS[plan.service]) : activateStandIn(slot, state);
+            writesRunning++;
+            const writeEnded = function () { writesRunning--; };
+            keys.writing.then(writeEnded, writeEnded);
             if (typed) {
                 keys.writing.then(function (id) {
                     tried = { service: plan.service, endpoint: plan.endpoint, address: trimmed(form.address), id: id };
                 }, function () {});
             }
-            const id = await keys.writing;
-            return typed || known ? id : null;
+            const id = typed || known ? await keys.writing : (await keys.writing, null);
+            if (activeId(slot, await readKeys(signal)) !== id) throw new Error('Another key');
+            return id;
         }
 
         /**
          * The service didn't work: the key from before is active again, for what is in use. Where there was none, one
-         * without a key may be in use, so the stand-in takes its place. The new key stays in SillyTavern's list.
+         * without a key may be in use, so the stand-in takes its place. The new key stays in SillyTavern's list. When this
+         * fails too, [holdKey] does it before the service in use is asked for something.
          */
         async function putKeysBack(keys) {
             const isOver = keys.writing.then(function () {}, function () {});
             const putBack = function () {
-                if (keys.before) return activate(keys.slot, keys.before);
-                return keys.slot === V.customSecret ? writeKey(keys.slot, NO_KEY.value, NO_KEY.label) : null;
+                return limited(KEY_LIMIT_MS, new AbortController(), async function (signal) {
+                    if (keys.before) await activate(keys.slot, keys.before);
+                    else if (keys.slot === V.customSecret) await activateStandIn(keys.slot, await readKeys(signal));
+                });
             };
             // SillyTavern's own write has no limit; one that hangs is put right whenever it ends.
             const inTime = await Promise.race([
@@ -625,6 +713,9 @@
                 const service = options.inUse();
                 const plan = isSetUp(service) ? planOf(service, saved(service)) : null;
                 if (!plan) throw new Error('Not set up');
+                if (service === 'elevenlabs') {
+                    await limited(LIST_LIMIT_MS, new AbortController(), function (signal) { return holdKey(plan, signal); });
+                }
                 return { voices: await voicesOf(plan, true) };
             });
         }
@@ -645,7 +736,10 @@
                 try {
                     const service = options.inUse();
                     const plan = planOf(service, saved(service));
-                    const clip = await limited(LIMITS[service].connect, controller, function (signal) { return speak(plan, voice, SAMPLE_TEXT, signal); });
+                    const clip = await limited(LIMITS[service].connect, controller, async function (signal) {
+                        await holdKey(plan, signal);
+                        return speak(plan, voice, SAMPLE_TEXT, signal);
+                    });
                     return { audio: await sampleOf(clip) };
                 } finally {
                     samples.delete(requestId);

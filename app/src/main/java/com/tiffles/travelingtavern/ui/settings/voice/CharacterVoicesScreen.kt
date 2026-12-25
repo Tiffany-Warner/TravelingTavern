@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -133,10 +134,12 @@ private fun SaveBar(state: CharacterVoicesUiState.Content, keyField: TextFieldSt
 @Composable
 private fun ConnectButton(state: CharacterVoicesUiState.Content, keyField: TextFieldState, actions: VoiceServiceActions) {
     val isConnecting = state.service.isConnecting
+    // Kokoro may take minutes at first, and a screen that turns off would end it.
+    val awake = if (isConnecting) Modifier.keepScreenOn() else Modifier
     Button(
         onClick = actions.onConnect,
         enabled = !state.isBusy && state.service.canConnect(hasTypedKey = keyField.text.isNotBlank()),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }
+        modifier = awake.fillMaxWidth().heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         if (isConnecting) CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
         Text(stringResource(if (isConnecting) R.string.voice_connecting else R.string.voice_connect))

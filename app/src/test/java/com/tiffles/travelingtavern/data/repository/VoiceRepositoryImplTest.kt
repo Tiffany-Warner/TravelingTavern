@@ -139,6 +139,32 @@ class VoiceRepositoryImplTest {
         coEvery { player.play(any(), any()) } returns true
         assertTrue(repository.playSample(phoneVoice) {})
         coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
+
+        // During a call nothing is wrong with the file, and a new one may cost credits.
+        coEvery { player.play(any(), any()) } throws IllegalStateException("No sound")
+        assertFalse(repository.playSample(phoneVoice) {})
+        coEvery { player.play(any(), any()) } returns true
+        assertTrue(repository.playSample(phoneVoice) {})
+        coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
+    }
+
+    @Test
+    fun `another ElevenLabs account's voices are read, though the settings look the same`() = runTest(UnconfinedTestDispatcher()) {
+        use("elevenlabs")
+        var name = "Rachel"
+        coEvery { client.requestVoiceList(any()) } answers {
+            page("voiceList", ""","requestId":"${firstArg<String>()}","ok":true,"voices":[{"id":"r","name":"$name","key":"k"}]""")
+            true
+        }
+        repository.loadVoices()
+        assertEquals("Rachel", repository.voices.value?.all?.single()?.name)
+        name = "Adam"
+        coEvery { client.connectVoiceService(any(), any(), any(), any()) } answers {
+            page("voiceConnectResult", ""","requestId":"${firstArg<String>()}","ok":true""")
+            true
+        }
+        assertEquals(VoiceConnectResult.Connected, repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key"))
+        assertEquals("Adam", repository.voices.value?.all?.single()?.name)
     }
 
     @Test

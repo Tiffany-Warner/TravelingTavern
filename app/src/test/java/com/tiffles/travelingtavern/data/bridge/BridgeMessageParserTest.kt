@@ -545,6 +545,9 @@ class BridgeMessageParserTest {
         val sample = parse("""{"v":1,"type":"voiceSample","requestId":"v3","ok":true,"audio":"AQID"}""")
         assertEquals(BridgeMessage.VoiceSample("v3", ok = true, audio = "AQID"), sample)
         assertFalse(sample.toString().contains("AQID"))
+        assertNull(parse("""{"v":1,"type":"voiceConnectResult","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":true,"voices":[{"name":"No id","key":"k"}]}"""))
+        assertNull(parse("""{"v":1,"type":"voiceModels","requestId":"v5","ok":true,"models":[{"id":"a"}]}"""))
     }
 
     @Test

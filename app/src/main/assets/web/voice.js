@@ -6,9 +6,9 @@
 // any other, and a computer shows it as text. Only the app's clean chat draws it as a voice note. The request for
 // one goes through the Scene sheet's own path (scene.js), which asks this part for the note and hands it the reply.
 //
-// The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a file in SillyTavern. The file's path is
-// only ever in the mark: in SillyTavern's own places for media it would be sent to the model. SillyTavern's own
-// text-to-speech extension is never read or changed.
+// The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a
+// file in SillyTavern. The file's path is only ever in the mark: in SillyTavern's own places for media it would be
+// sent to the model. SillyTavern's own text-to-speech extension is never read or changed.
 //
 // Texts, prompts and paths are never logged or posted as an error. The text to read goes to the app, which needs it.
 (function () {
@@ -133,6 +133,8 @@
         const FILE_LIMIT_MS = 30000;
         /** A service's audio can be some megabytes, and making it again costs the user money: its upload gets more time. */
         const SLOWEST_BYTES_PER_MS = 25;
+        /** What a second of sound takes at most: some services send it uncompressed (24,000 samples of 16 bit). */
+        const LARGEST_BYTES_PER_SECOND = 48000;
         const SAVE_LIMIT_MS = 55000;
         const POLL_MS = 500;
         /** How long a clip's save waits for a reply or another save to end, before its next chance. */
@@ -568,7 +570,7 @@
                 if (response.status === 404) return null;
                 if (!response.ok) throw new Error('Not fetched');
                 return response.blob();
-            });
+            }, FILE_LIMIT_MS + note.seconds * LARGEST_BYTES_PER_SECOND / SLOWEST_BYTES_PER_MS);
             if (job.isCancelled) return false;
             if (blob === null) {
                 jobs.delete(key);

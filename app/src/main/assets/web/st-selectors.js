@@ -280,16 +280,31 @@
             elevenLabsVoices: '/api/speech/elevenlabs/voices',
             /** POST `{ voiceId, request: { model_id, text } }` answers the audio. */
             elevenLabsSpeech: '/api/speech/elevenlabs/synthesize',
+            elevenLabsVoice: 'voiceId',
+            elevenLabsRequest: 'request',
+            elevenLabsModel: 'model_id',
+            elevenLabsText: 'text',
             /**
              * POST `{ provider_endpoint, model, input, voice, response_format, speed }` answers what that address
              * sends, always called `audio/mpeg`. It gets the active key of `customSecret`, whatever the address.
              */
             customSpeech: '/api/openai/custom/generate-voice',
+            speechAddress: 'provider_endpoint',
+            speechModel: 'model',
+            speechText: 'input',
+            speechVoice: 'voice',
+            speechFormat: 'response_format',
+            speechSpeed: 'speed',
             /** SECRET_KEYS members. */
             elevenLabsSecret: 'ELEVENLABS',
             customSecret: 'CUSTOM_OPENAI_TTS',
             /** One secret_state entry's own id, which writeSecret answers. */
             secretId: 'id',
+            /**
+             * POST `{}` answers secret_state as it is on the server: an entry list per SECRET_KEYS value, null for none,
+             * and `{}` when it couldn't be read.
+             */
+            readPath: '/api/secrets/read',
             /** POST `{ key, id }` makes that entry the active one. */
             rotatePath: '/api/secrets/rotate',
             rotateKey: 'key',

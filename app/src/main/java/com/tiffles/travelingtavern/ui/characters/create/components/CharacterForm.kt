@@ -45,10 +45,10 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceRow
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
-import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
 import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme

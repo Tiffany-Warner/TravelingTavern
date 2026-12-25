@@ -93,6 +93,11 @@ class VoiceRepositoryImpl @Inject constructor(
         if (answer.ok && answer.sampleKey != null && answer.audio != null) {
             trying("Sample not kept") { withContext(Dispatchers.IO) { keepSample(answer.sampleKey) { it.writeSound(answer.audio) } } }
         }
+        if (answer.ok && service == VoiceService.ElevenLabs) {
+            // Another account has other voices, though the settings look the same.
+            serviceVoices.value = null
+            scope.launch { loadVoices() }
+        }
         return answer.toDomain()
     }
 
@@ -138,7 +143,7 @@ class VoiceRepositoryImpl @Inject constructor(
             files.sampleFile(key).takeIf { it.exists() } ?: keepSample(key) { fill(voice, from, it) }
         }
         val played = player.play(file, onStarted)
-        // Whatever was wrong with it, the next tap makes a new one.
+        // Whatever was wrong with the file, the next tap makes a new one. Without the sound, play throws and the file stays.
         if (!played) withContext(Dispatchers.IO) { file.delete() }
         played
     }.getOrDefault(false)

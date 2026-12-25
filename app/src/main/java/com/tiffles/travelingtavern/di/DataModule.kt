@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
 import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
+import com.tiffles.travelingtavern.data.remote.OkHttpSampleDownloader
 import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
 import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.AppPromptRepositoryImpl
@@ -88,7 +89,6 @@ import com.tiffles.travelingtavern.data.voice.AudioEncoder
 import com.tiffles.travelingtavern.data.voice.PhoneSpeech
 import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
-import com.tiffles.travelingtavern.data.remote.OkHttpSampleDownloader
 import dagger.Binds
 import dagger.Module
 import dagger.Provides

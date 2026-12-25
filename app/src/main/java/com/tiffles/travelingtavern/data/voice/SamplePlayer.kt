@@ -15,7 +15,10 @@ import javax.inject.Inject
 
 /** Plays a voice's sample. */
 interface SamplePlayer {
-    /** Plays [file] and returns when it ended or another app took the sound; cancel it to stop. False: it can't be played. */
+    /**
+     * Plays [file] and returns when it ended or another app took the sound; cancel it to stop. False: the file can't be
+     * played. Throws [IllegalStateException] when Android doesn't give the app the sound, during a call for example.
+     */
     suspend fun play(file: File, onStarted: () -> Unit): Boolean
 }
 
@@ -36,7 +39,7 @@ class AndroidSamplePlayer @Inject constructor(@param:ApplicationContext private 
             player.setOnErrorListener { _, _, _ -> ended.complete(false) }
             player.setDataSource(file.path)
             withContext(Dispatchers.IO) { player.prepare() }
-            if (sound.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return@withContext false
+            check(sound.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "No sound" }
             player.start()
             onStarted()
             ended.await()

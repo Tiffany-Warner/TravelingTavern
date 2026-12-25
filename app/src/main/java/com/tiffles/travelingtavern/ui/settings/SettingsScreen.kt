@@ -29,7 +29,6 @@ import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
-import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
@@ -38,6 +37,7 @@ import com.tiffles.travelingtavern.ui.settings.components.AppearanceSheet
 import com.tiffles.travelingtavern.ui.settings.components.SettingsFooter
 import com.tiffles.travelingtavern.ui.settings.components.SettingsRow
 import com.tiffles.travelingtavern.ui.settings.components.appearanceLabel
+import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
