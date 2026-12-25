@@ -92,6 +92,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
+| ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |

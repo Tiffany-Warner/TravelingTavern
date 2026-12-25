@@ -14,7 +14,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
 - **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
-    - Connecting a model is in the app (API connections, 1.11), and so is picking or renaming a preset (Presets, 1.8.0); editing one, with its samplers and prompts, stays in SillyTavern (full SillyTavern)
+    - Connecting a model is in the app (API connections, 1.11), and so is importing, picking or renaming a preset (Presets, 1.8.0); editing or deleting one, with its samplers and prompts, stays in SillyTavern (full SillyTavern)
     - Vibes (Phase 2) adds Response length, Creativity and a Custom instruction per vibe, saved in SillyTavern; everything else stays in full SillyTavern
 
 ## Color
@@ -46,7 +46,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, Scene prompts and Time prompts and their editors, Where does … live? (Real time's cities), Continue in a new chat, Review memory, Review summaries, Memories, Make a summary and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Presets, Create a character and Edit character (with their Other greetings and Example chats, and Draft with AI's Choose what to keep), a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, Scene prompts and Time prompts and their editors, Where does … live? (Real time's cities), Continue in a new chat, Review memory, Review summaries, Memories, Make a summary and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Presets and a preset's Text rules, Create a character and Edit character (with their Other greetings and Example chats, and Draft with AI's Choose what to keep), a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -108,5 +108,7 @@ Where each core feature lives in the app:
 | Side prompts | Settings tab → Memory Books → Side prompts (1.2.0): Memory Books' side prompts, with an on/off switch on those that run by themselves, and an editor for the name, prompt and response format; triggers, the lorebook entry and sets stay in full SillyTavern. The same Restore banner as Memory prompts |
 | Choose and connect a model | Settings tab → API connections screen (1.11). Saved in SillyTavern, so the desktop uses the same connection |
 | Pick a preset | Settings tab → Presets (1.8.0): SillyTavern's Chat Completion presets, the one in use marked; a tap uses another, for all chats, and never changes the API or model. Settings that were changed and not saved to a preset are asked about first, in a sheet (Save a copy and switch, Switch without saving). ⋮ → Rename on each. An info icon says what a preset is. With another API connected: one text and Open full SillyTavern |
+| Import a preset | Settings tab → Presets → Import a preset (1.8.0): Android's file browser, then a sheet with the name, the switch Use its text rules when the file has any (off), Add and use it, and Only add it. Always adds, never replaces. What is wrong with a file shows in the same sheet, with Choose a file |
+| A preset's text rules | The import's sheet → See the N rules, or Settings → Presets → ⋮ → Text rules (1.8.0): one switch for all of them, and a card per rule with what it does in plain words; Show exact rule unfolds the rule itself. A row in Presets says how many a preset has and whether they are on |
 | Choose a vibe | Chat → Vibe chip next to the Persona chip → Vibes screen (Phase 2) |
 | Connection status | Nothing when connected; a banner only when disconnected |
