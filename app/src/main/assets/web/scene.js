@@ -11,20 +11,38 @@
 // request and is only ever in this page's memory. Their side's reply is hidden from the model and marked before
 // SillyTavern saves it, and the mark gives it its own look. Nothing starts by itself or is tried again.
 //
+// Scene prompts: the user can change what each of the three asks for, and how often Mind read shows a thought. The
+// changes are in SillyTavern's settings, for all chats, and only what differs from the texts here is saved.
+//
 // Prompts, notes and messages are never logged or posted as an error.
 (function () {
     'use strict';
     if (window.__ttBridge) return;
 
-    /** What Mind read asks for. The user's `{{char}}` macros are filled in by SillyTavern. */
-    const MIND_READ_PROMPT = [
-        "In {{char}}'s reply, show what {{char}} is secretly thinking: the thing they would never say out loud. Put it wherever in the reply it fits best. Write one thought, in first person, in {{char}}'s own voice and the language of the chat. Keep it to a sentence or two, never more than one short paragraph. Don't repeat what the reply already shows.",
-        '',
-        'Write the thought on its own line, with an empty line before and after it, like this:',
-        '> 💭 the thought',
-        '',
-        'Lines like that are thoughts, not speech. {{char}} knows their own thoughts, but nobody else heard them.',
-    ].join('\n');
+    /**
+     * What Mind read, Stir things up and Their side ask for while the user hasn't changed it, by the names the
+     * app uses. Only here, so a better text in a later version reaches everyone who kept it. SillyTavern fills
+     * in the `{{char}}` and `{{user}}` macros.
+     */
+    const ORIGINAL_PROMPTS = {
+        mindRead: [
+            "In {{char}}'s reply, show what {{char}} is secretly thinking: the thing they would never say out loud. Put it wherever in the reply it fits best. Write one thought, in first person, in {{char}}'s own voice and the language of the chat. Keep it to a sentence or two, never more than one short paragraph. Don't repeat what the reply already shows.",
+            '',
+            'Write the thought on its own line, with an empty line before and after it, like this:',
+            '> 💭 the thought',
+            '',
+            'Lines like that are thoughts, not speech. {{char}} knows their own thoughts, but nobody else heard them.',
+        ].join('\n'),
+        stir: "Something unexpected happens now. In your next reply, bring in one new event that fits this story, its place and its mood: a person, a problem, a discovery, a piece of news or a change around {{user}} and {{char}}. Make it matter, show it happening, and let {{char}} react in character. Don't decide what {{user}} does, thinks or says, and stop where {{user}} can respond. Don't mention this note.",
+        side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling.",
+    };
+    /** The two of them that write a reply on a tap. */
+    const ACTIONS = ['stir', 'side'];
+    /** Mind read shows a thought in every reply, every other or every third; a saved value that isn't one of these is ignored. */
+    const EVERY_CHOICES = [1, 2, 3];
+    const ORIGINAL_EVERY = 2;
+    /** The shape of the saved prompts. One with a higher number comes from a newer app and is never written over. */
+    const PROMPTS_VERSION = 1;
     /** For replies without a thought, so the model doesn't copy the habit from earlier ones. */
     const NO_THOUGHT_NOTE = "[Some earlier replies may show {{char}}'s secret thoughts. They were never said out loud, so nobody else knows them. Don't write any in this reply.]";
     /** By how often: the line only the copy saved in the chat has, since on a computer nothing counts the replies. */
@@ -33,11 +51,6 @@
         3: "Only do this in every third reply: if either of {{char}}'s last two replies has a thought, leave it out this time.",
     };
 
-    /** What a tap on Stir things up or Their side asks for, by the name the app sends. */
-    const ACTION_PROMPTS = {
-        stir: "Something unexpected happens now. In your next reply, bring in one new event that fits this story, its place and its mood: a person, a problem, a discovery, a piece of news or a change around {{user}} and {{char}}. Make it matter, show it happening, and let {{char}} react in character. Don't decide what {{user}} does, thinks or says, and stop where {{user}} can respond. Don't mention this note.",
-        side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling.",
-    };
     /** On the element of a message with Their side's mark; the CSS gives it its look while it is also hidden. */
     const SIDE_CLASS = 'tt-side';
     /** On that message's card: the character's name, for the title the CSS writes. */
@@ -52,11 +65,15 @@
 
         /** Counted from the request, for the whole change. Shorter than the app's own wait. */
         const SAVE_LIMIT_MS = 55000;
+        /** The same for a changed prompt. */
+        const PROMPT_SAVE_LIMIT_MS = 30000;
         /** How long a reply's request may take to be complete before a tap no longer waits for it. */
         const REQUEST_START_LIMIT_MS = 30000;
 
-        /** The last change's end: two never run at once. */
+        /** The end of the switch's last change: two never run at once. */
         let last = Promise.resolve();
+        /** The same for changed prompts. */
+        let lastPrompt = Promise.resolve();
         /** The notes picked for the reply whose request is being put together ([pickNotes]), or null. */
         let replyNotes = null;
         /** A background request is being put together, maybe in the middle of a reply's. */
@@ -77,7 +94,7 @@
          * - `isTaken` once SillyTavern has told of its message ([takeReply])
          */
         let asked = null;
-        /** The last reply of Stir things up while it is the chat's latest message, or null: `{ chat, index, message, date, note }`. */
+        /** The last reply of Stir things up while it is the chat's latest message, or null: `{ chat, index, message, date }`. */
         let stirred = null;
 
         function isObject(value) {
@@ -88,22 +105,66 @@
             return Object.prototype.hasOwnProperty.call(object, key);
         }
 
-        // ---- The notes
+        // ---- The prompts, as saved or as they are here
+
+        /** What the user saved, in any version of the app; {} when that is nothing, or can't be read. */
+        function savedScene() {
+            const own = kit.context()[S.context.extensionSettings][N.ownSettings];
+            return isObject(own) && isObject(own.scene) ? own.scene : {};
+        }
+
+        function isNewer(scene) {
+            return Number(scene.v) > PROMPTS_VERSION;
+        }
+
+        /** What is saved for prompt [id]. */
+        function savedPart(id) {
+            const scene = savedScene();
+            return !isNewer(scene) && isObject(scene[id]) ? scene[id] : {};
+        }
+
+        function isPrompt(text) {
+            return typeof text === 'string' && text.trim() !== '';
+        }
+
+        function isEvery(value) {
+            return EVERY_CHOICES.indexOf(value) >= 0;
+        }
+
+        /** The text of prompt [id] now. */
+        function promptOf(id) {
+            const text = savedPart(id).prompt;
+            return isPrompt(text) ? text : ORIGINAL_PROMPTS[id];
+        }
 
         /** Mind read shows a thought in every Nth reply. */
         function every() {
-            return 2;
+            const saved = savedPart('mindRead').every;
+            return isEvery(saved) ? saved : ORIGINAL_EVERY;
         }
+
+        /** Something of the user's is saved for prompt [id]. */
+        function isEdited(id) {
+            const part = savedPart(id);
+            return isPrompt(part.prompt) || (id === 'mindRead' && isEvery(part.every));
+        }
+
+        /** The hidden note for a tap on [action]. */
+        function actionNote(action) {
+            return '[' + promptOf(action) + ']';
+        }
+
+        // ---- The notes
 
         /** The note for a reply with a thought, as this page sends it. */
         function thoughtNote() {
-            return '[' + MIND_READ_PROMPT + ']';
+            return '[' + promptOf('mindRead') + ']';
         }
 
         /** The copy of it for the chat's data. */
         function savedThoughtNote() {
             const line = TURN_LINES[every()];
-            return '[' + MIND_READ_PROMPT + (line ? '\n' + line : '') + ']';
+            return '[' + promptOf('mindRead') + (line ? '\n' + line : '') + ']';
         }
 
         /** A saved note as SillyTavern's own injections are saved: after the newest message, as System. */
@@ -188,7 +249,7 @@
             const isOurs = isAsked(type, options);
             let once = '';
             if (isOurs) once = asked.note;
-            else if (type === N.types.swipe && isStirredLatest(ctx)) once = stirred.note;
+            else if (type === N.types.swipe && isStirredLatest(ctx)) once = actionNote('stir');
             return { thought: noteFor(ctx, type, isOurs && asked.isSide), once: once };
         }
 
@@ -273,7 +334,7 @@
         // ---- The open chat
 
         /**
-         * Brings the open chat's copies up to date with this version's notes, in the page only: SillyTavern
+         * Brings the open chat's copies up to date with the notes as they are now, in the page only: SillyTavern
          * saves them with its next save of the chat. Everything else in an entry stays, its `start` too.
          */
         function refreshCopies() {
@@ -382,6 +443,8 @@
                 // Back to what the file still has, unless another chat is open by now.
                 if (!isSaved && kit.context()[S.context.chatMetadata] === metadata) {
                     putBack();
+                    // The prompt may have been changed since.
+                    refreshCopies();
                     if (replyNotes === null) showSavedNotes();
                 }
             }
@@ -433,7 +496,7 @@
 
         function refusal(chat, action) {
             const ctx = kit.context();
-            if (!ctx || !hasOwn(ACTION_PROMPTS, action)) return 'failed';
+            if (!ctx || ACTIONS.indexOf(action) < 0) return 'failed';
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
             if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatRereading() || messagesOf(ctx).length === 0) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
@@ -457,7 +520,7 @@
         async function ask(action) {
             const ctx = kit.context();
             const mine = {
-                isSide: action === 'side', note: '[' + ACTION_PROMPTS[action] + ']', chat: kit.openChat(),
+                isSide: action === 'side', note: actionNote(action), chat: kit.openChat(),
                 count: messagesOf(ctx).length, isStarting: true, isCalledOff: false, isTaken: false,
             };
             const events = ctx[S.context.eventSource];
@@ -513,7 +576,7 @@
             // After a message of the user's, a reply is an answer to that one.
             if (!isNew || message[M.isSystem] || messages.slice(mine.count).some(function (m) { return m[M.isUser]; })) return;
             if (mine.isSide) markSide(id, message);
-            else stirred = { chat: mine.chat, index: id, message: message, date: firstDate(message), note: mine.note };
+            else stirred = { chat: mine.chat, index: id, message: message, date: firstDate(message) };
         }
 
         /** The date of [message]'s first reply, which stays when it gets more of them. */
@@ -596,24 +659,140 @@
                 if (isThere && !scriptUnsaved) return;
                 if (!isThere) scripts.push(Object.assign({}, N.displayScript, { trimStrings: [], placement: N.displayScript.placement.slice() }));
                 scriptUnsaved = true;
-                await saveSettings(ctx);
+                if (await saveSettings(await kit.scriptModule(), Date.now() + SAVE_LIMIT_MS)) scriptUnsaved = false;
             } catch (e) {
                 kit.postError('Mind read display script not added: ' + (e && e.name));
             }
         }
 
-        /** SillyTavern's own settings save. It doesn't say when it failed, only sends its event when it worked. */
-        async function saveSettings(ctx) {
+        // ---- SillyTavern's settings
+
+        /**
+         * SillyTavern's own settings save; true once the server has what is in the page now. It swallows its
+         * errors and only sends its event when it worked. That event could be an earlier save's, so the request
+         * must have worked too. Gives up at [deadline]; when the save gets there after all, the page's settings
+         * are saved again, since the caller has taken its change back by then.
+         */
+        async function saveSettings(script, deadline) {
+            const ctx = kit.context();
             const events = ctx[S.context.eventSource];
             const name = ctx[S.context.eventTypes][N.settingsSaved];
-            const onSaved = function () { scriptUnsaved = false; };
-            const script = await kit.scriptModule();
-            events.on(name, onSaved);
+            const left = deadline - Date.now();
+            const watch = kit.watchUpload(S.api.settingsSave, left);
+            if (!watch) return false;
+            let isTold = false;
+            let isOver = false;
+            let isGivenUp = false;
+            let timer = null;
+            const onTold = function () { isTold = true; };
+            events.on(name, onTold);
+            const end = function () {
+                isOver = true;
+                events.removeListener(name, onTold);
+                if (isGivenUp && isTold) ctx[S.context.saveSettingsDebounced]();
+            };
             try {
-                await script[N.saveSettings]();
+                const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
+                await Promise.race([script[N.saveSettings]().then(end, end), limit]);
+                isGivenUp = !isOver;
+                return isOver && isTold && await watch.uploaded();
             } finally {
-                events.removeListener(name, onSaved);
+                clearTimeout(timer);
+                watch.stop();
             }
+        }
+
+        // ---- Scene prompts
+
+        /** Answers `scenePrompts` tagged [requestId]: each prompt's text, its original and whether it is edited. */
+        function requestScenePrompts(requestId) {
+            const answer = { requestId: requestId, ok: false };
+            safely(function () {
+                Object.assign(answer, {
+                    isNewer: isNewer(savedScene()), every: every(),
+                    prompts: Object.keys(ORIGINAL_PROMPTS).map(function (id) {
+                        return { id: id, text: promptOf(id), original: ORIGINAL_PROMPTS[id], isEdited: isEdited(id) };
+                    }),
+                });
+                answer.ok = true;
+            });
+            kit.post('scenePrompts', answer);
+        }
+
+        /**
+         * Saves [text] as prompt [id], and for Mind read [n] as how often. What is the same as the original is left
+         * out. Answers `scenePromptResult` tagged [requestId]: ok, or `newer` or `failed` with nothing changed.
+         */
+        function saveScenePrompt(requestId, id, text, n) {
+            answerPromptChange(requestId, id, function () {
+                if (!isPrompt(text) || (id === 'mindRead' && !isEvery(n))) return null;
+                const part = Object.assign({}, savedPart(id));
+                delete part.prompt;
+                delete part.every;
+                if (text !== ORIGINAL_PROMPTS[id]) part.prompt = text;
+                if (id === 'mindRead' && n !== ORIGINAL_EVERY) part.every = n;
+                return part;
+            });
+        }
+
+        /** Takes away everything saved for prompt [id]; answered like [saveScenePrompt]. */
+        function resetScenePrompt(requestId, id) {
+            answerPromptChange(requestId, id, function () { return {}; });
+        }
+
+        function answerPromptChange(requestId, id, newPart) {
+            const deadline = Date.now() + PROMPT_SAVE_LIMIT_MS;
+            lastPrompt = lastPrompt
+                .then(function () { return changePrompt(id, newPart, deadline); })
+                .catch(function (e) {
+                    kit.postError('Scene prompt not saved: ' + (e && e.name));
+                    return 'failed';
+                })
+                .then(function (error) {
+                    // The open chat's own copy follows at once; a request being put together keeps its notes.
+                    safely(refreshCopies);
+                    if (replyNotes === null) safely(showSavedNotes);
+                    kit.post('scenePromptResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+                });
+        }
+
+        /** Null once what [newPart] returns is saved for prompt [id], else why not, with the old settings back in the page. */
+        async function changePrompt(id, newPart, deadline) {
+            const script = await kit.scriptModule();
+            if (Date.now() >= deadline || !hasOwn(ORIGINAL_PROMPTS, id)) return 'failed';
+            if (isNewer(savedScene())) return 'newer';
+            const part = newPart();
+            if (part === null) return 'failed';
+            const putBack = writePart(id, part);
+            let isSaved = false;
+            try {
+                isSaved = await saveSettings(script, deadline);
+            } finally {
+                if (!isSaved) putBack();
+            }
+            return isSaved ? null : 'failed';
+        }
+
+        /** Puts [part] in the page's settings for prompt [id] (nothing when it is empty); the returned function takes it back. */
+        function writePart(id, part) {
+            const all = kit.context()[S.context.extensionSettings];
+            const had = hasOwn(all, N.ownSettings);
+            const before = all[N.ownSettings];
+            const own = isObject(before) ? before : {};
+            const hadScene = hasOwn(own, 'scene');
+            const oldScene = own.scene;
+            const scene = Object.assign({}, isObject(oldScene) ? oldScene : {}, { v: PROMPTS_VERSION });
+            if (Object.keys(part).length > 0) scene[id] = part;
+            else delete scene[id];
+            own.scene = scene;
+            all[N.ownSettings] = own;
+            return function () {
+                if (hadScene) own.scene = oldScene;
+                else delete own.scene;
+                if (own === before || Object.keys(own).length > 0) return;
+                if (had) all[N.ownSettings] = before;
+                else delete all[N.ownSettings];
+            };
         }
 
         return {
@@ -622,6 +801,9 @@
                 /** Posts `mindRead` for the open chat now, unless it is still loading. */
                 requestMindRead: report,
                 writeScene: writeScene,
+                requestScenePrompts: requestScenePrompts,
+                saveScenePrompt: saveScenePrompt,
+                resetScenePrompt: resetScenePrompt,
             },
             onReady: onReady,
             /** A tapped reply is on its way, but SillyTavern doesn't say so yet. */

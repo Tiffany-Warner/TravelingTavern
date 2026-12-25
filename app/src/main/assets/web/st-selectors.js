@@ -289,6 +289,8 @@
             /** script.js export: () saves the settings; swallows its errors, and SETTINGS_UPDATED follows only a save that worked. */
             saveSettings: 'saveSettings',
             settingsSaved: 'SETTINGS_UPDATED',
+            /** extensionSettings: the app's own settings; `scene` in it holds the changed prompts. */
+            ownSettings: 'travelingtavern',
             /** extensionSettings: the regex extension's scripts for every chat. */
             regexScripts: 'regex',
             /** The field that tells regex scripts apart. */
@@ -517,6 +519,8 @@
              * (`script.js` `saveChat`) and a group chat (`group-chats.js`). Verified in 1.19.1.
              */
             chatSaves: Object.freeze(['/api/chats/save', '/api/chats/group/save']),
+            /** Path of SillyTavern's settings save (script.js `saveSettings`). Verified in 1.19.1. */
+            settingsSave: '/api/settings/save',
             /**
              * Extension install and update (`src/endpoints/extensions.js`, verified in 1.19.1).
              * POST with getRequestHeaders(). Install body `{ url }` (no `branch`: the default
