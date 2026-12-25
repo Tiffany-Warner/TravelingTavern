@@ -1,8 +1,13 @@
 package com.tiffles.travelingtavern.ui.chat.realtime.components
 
+import android.content.res.Configuration
 import android.text.format.DateFormat
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -27,7 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class RealTimeContentTest {
@@ -40,8 +45,12 @@ class RealTimeContentTest {
     private val calls = mutableListOf<String>()
 
     private fun show(state: RealTimeUiState, fontScale: Float = 1f) = composeRule.setContent {
+        val english = Configuration(LocalConfiguration.current).apply { setLocale(Locale.US) }
         TravelingTavernTheme {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalConfiguration provides english
+            ) {
                 RealTimeContent(
                     state = state.copy(isOpen = true, characterName = "Haru"),
                     now = now,
@@ -51,6 +60,11 @@ class RealTimeContentTest {
                 )
             }
         }
+    }
+
+    /** [expected] as one of the node's texts; Android may put a narrow space before AM. */
+    private fun showsText(expected: String) = SemanticsMatcher("shows '$expected'") { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.replace('\u202F', ' ') == expected }
     }
 
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(context.getString(id, *args))
@@ -80,12 +94,8 @@ class RealTimeContentTest {
     fun on_showsTheTimeAndTheSecondSwitch() {
         show(RealTimeUiState(setting = RealTime(isOn = true)))
         card.assertIsDisplayed()
-        val locale = context.resources.configuration.locales[0]
-        val clock = if (DateFormat.is24HourFormat(context)) "Hm" else "hma"
-        listOf(clock, "EEEEMMMMd").forEach { skeleton ->
-            val expected = now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
-            composeRule.onNodeWithText(expected).assertIsDisplayed()
-        }
+        val clock = if (DateFormat.is24HourFormat(context)) "01:12" else "1:12 AM"
+        listOf(clock, "Friday, December 25").forEach { composeRule.onNode(showsText(it)).assertIsDisplayed() }
         away.assertIsOn().performClick()
         on.assertIsOn().performClick()
         assertEquals(listOf("away=false", "on=false"), calls)

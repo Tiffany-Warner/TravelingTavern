@@ -123,14 +123,16 @@
 
         /** After this long a change is no longer written: the app has given up on it by then. */
         const WRITE_LIMIT_MS = 14000;
+        /** The sheet's read waits at most this long for a change being saved. */
+        const READ_WAIT_MS = 5000;
+        /** A background request that isn't complete by then has failed: SillyTavern doesn't say so. */
+        const QUIET_LIMIT_MS = 60000;
 
         let isListening = false;
         /** A reply's request is being put together, so its note is needed until that is complete. */
         let isReplyStarting = false;
-        /** A background request is being put together, maybe in the middle of a reply's. */
-        let isQuiet = false;
-        /** A background request had started before the reply's, and isn't complete yet. */
-        let isQuietAhead = false;
+        /** When each background request being put together started. No reply gets a note meanwhile. */
+        let quietStarts = [];
         /** The end of the last change: two never run at once. */
         let last = Promise.resolve();
 
@@ -205,44 +207,42 @@
             }
         }
 
+        /** A background request may still be on its way to being complete. */
+        function isQuietRunning() {
+            const now = Date.now();
+            quietStarts = quietStarts.filter(function (start) { return start <= now && now - start < QUIET_LIMIT_MS; });
+            return quietStarts.length > 0;
+        }
+
         function onRequestStarted(type, options, dryRun) {
             if (dryRun) return;
-            const wasQuiet = isQuiet;
-            isQuiet = type === T.quiet;
-            if (isQuiet) {
+            if (type === T.quiet) {
+                quietStarts.push(Date.now());
                 clearNote();
                 return;
             }
-            isQuietAhead = wasQuiet;
             isReplyStarting = true;
-            showNote();
+            if (isQuietRunning()) clearNote(); else showNote();
         }
 
         /** The user's new message is in the chat now, so the time away is known. Not every one starts a reply. */
         function onMessageSent() {
-            if (isReplyStarting && !isQuiet) showNote();
+            if (isReplyStarting && !isQuietRunning()) showNote();
         }
 
         /**
-         * The request is complete and has its note. After a background request that ran while a reply's was
-         * being put together, the reply's note returns.
+         * A request is complete, and has its note if it gets one. SillyTavern doesn't say whose request it is:
+         * while a reply's and a background one are put together at once, neither gets a note from then on.
          */
         function onRequestBuilt(data, dryRun) {
             if (dryRun) return;
-            const wasQuiet = isQuiet || isQuietAhead;
-            isQuiet = false;
-            isQuietAhead = false;
-            if (wasQuiet && isReplyStarting) {
-                showNote();
-                return;
-            }
-            onRequestOver();
+            if (isReplyStarting) isReplyStarting = false; else quietStarts.shift();
+            clearNote();
         }
 
         function onRequestOver() {
             isReplyStarting = false;
-            isQuiet = false;
-            isQuietAhead = false;
+            quietStarts = [];
             clearNote();
         }
 
@@ -261,12 +261,14 @@
         // ---- The sheet
 
         /**
-         * Reads character [characterId]'s card fresh from the server, once a change being saved is over, and
+         * Reads character [characterId]'s card fresh from the server, after a change being saved if that is over soon, and
          * answers `realTime` tagged [requestId] with its setting; `isNewer`: saved by a newer version of the app, so it shows as off.
          */
         function requestRealTime(requestId, characterId) {
             const answer = { requestId: requestId, characterId: characterId, ok: false };
-            last.then(function () { return kit.rereadCard(kit.context(), characterId); })
+            const limit = new Promise(function (resolve) { setTimeout(resolve, READ_WAIT_MS); });
+            Promise.race([last, limit])
+                .then(function () { return kit.rereadCard(kit.context(), characterId); })
                 .then(function (card) {
                     if (!card) return;
                     const saved = savedIn(card);
@@ -277,8 +279,8 @@
                 .then(function () { kit.post('realTime', answer); });
         }
 
-        /** Null once [change] is saved in the card, else why not: `busy`, `notFound`, `newer` or `failed`. */
-        async function save(characterId, change, deadline) {
+        /** Null once [change] is saved in the card, else why not: `busy`, `notFound`, `newer` or `failed`. [signal] ends the write. */
+        async function save(characterId, change, deadline, signal) {
             const ctx = kit.context();
             const refusal = function () {
                 if (kit.replyRunning(kit.context())) return 'busy';
@@ -296,7 +298,7 @@
             const body = {};
             body[S.character.id] = characterId;
             kit.setCardValue(body, N.setting, setting);
-            const response = await kit.postJson(ctx, S.api.characterMerge, body);
+            const response = await kit.postJson(ctx, S.api.characterMerge, body, signal);
             if (!response.ok) return 'failed';
             const saved = await kit.rereadCard(ctx, characterId);
             // Its form still has the old card, and would write that back with its next change.
@@ -307,17 +309,27 @@
         /**
          * Saves [change] (any of `on`, `away`, `zone` and `city`) in character [characterId]'s card and leaves
          * the rest of the setting and of the card as it is. Answers `realTimeResult` tagged [requestId]: ok once
-         * the card, read again, has it.
+         * the card, read again, has it. Always answers within WRITE_LIMIT_MS, so a request that hangs holds up nothing after it.
          */
         function setRealTime(requestId, characterId, change) {
             const deadline = Date.now() + WRITE_LIMIT_MS;
-            last = last
-                .then(function () { return save(characterId, change, deadline); })
+            const controller = new AbortController();
+            let timer;
+            const limit = new Promise(function (resolve) {
+                timer = setTimeout(function () {
+                    controller.abort();
+                    resolve('failed');
+                }, WRITE_LIMIT_MS);
+            });
+            const saving = last
+                .then(function () { return save(characterId, change, deadline, controller.signal); })
                 .catch(function (e) {
                     kit.postError('Real time not saved: ' + (e && e.name));
                     return 'failed';
-                })
+                });
+            last = Promise.race([saving, limit])
                 .then(function (error) {
+                    clearTimeout(timer);
                     kit.post('realTimeResult', Object.assign({ requestId: requestId, characterId: characterId, ok: error === null }, error ? { error: error } : {}));
                 });
         }

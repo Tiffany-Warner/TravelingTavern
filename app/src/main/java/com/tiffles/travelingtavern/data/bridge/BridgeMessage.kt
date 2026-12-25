@@ -304,7 +304,9 @@ sealed interface BridgeMessage {
 
     /** The answer to `setRealTime`. [error]: `busy`, `notFound`, `newer` or `failed`. */
     @Serializable
-    data class RealTimeResult(val requestId: String, val characterId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+    data class RealTimeResult(val requestId: String, val characterId: String, val ok: Boolean, val error: String? = null) : BridgeMessage {
+        override fun toString() = "RealTimeResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
 
     /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
     @Serializable

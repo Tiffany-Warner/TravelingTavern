@@ -132,6 +132,8 @@
         character: Object.freeze({
             id: 'avatar',
             name: 'name',
+            /** The file name of the character's open chat, without .jsonl; getCurrentChatId() reads it from here. */
+            chatFile: 'chat',
             lastChatAt: 'date_last_chat',
             /** The card file's ctimeMs: changes whenever the card or its picture is written. */
             changedAt: 'date_added',

@@ -95,9 +95,9 @@
         return S.getContext();
     }
 
-    /** POSTs [body] as JSON to the SillyTavern endpoint [path] with SillyTavern's request headers. */
-    function postJson(ctx, path, body) {
-        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body) });
+    /** POSTs [body] as JSON to the SillyTavern endpoint [path] with SillyTavern's request headers. [signal] can end it. */
+    function postJson(ctx, path, body, signal) {
+        return fetch(path, { method: 'POST', headers: ctx[S.context.getRequestHeaders](), body: JSON.stringify(body), signal: signal });
     }
 
     function eventName(ctx, key) {
@@ -1507,7 +1507,9 @@
      * Re-reads character [id]'s card from the server with SillyTavern's own getOneCharacter, which
      * replaces the page's copy (the list may hold only a shallow one). Resolves the fresh card, or
      * null when the page has no such character. getOneCharacter fails silently, so this throws when
-     * the page's entry wasn't replaced.
+     * the page's entry wasn't replaced. The open character keeps the chat that is on screen: SillyTavern
+     * saves an opened chat's name in the card last, and until then the server names the one before, where
+     * the next save would go.
      */
     async function rereadCard(ctx, id) {
         const before = findCharacter(ctx, id);
@@ -1515,6 +1517,7 @@
         await ctx[S.context.getOneCharacter](id);
         const after = findCharacter(ctx, id);
         if (!after || after === before) throw new Error('Card not re-read');
+        if (currentCharacterId(context()) === id && before[S.character.chatFile]) after[S.character.chatFile] = before[S.character.chatFile];
         return after;
     }
 
