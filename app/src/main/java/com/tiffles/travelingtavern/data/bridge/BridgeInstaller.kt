@@ -58,10 +58,10 @@ class BridgeInstaller @Inject constructor(
         if (origin == registeredOrigin) return
         if (registeredOrigin != null) WebViewCompat.removeWebMessageListener(view, LISTENER_NAME)
         try {
-            WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(origin)) { _, message, _, isMainFrame, _ ->
+            WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(origin)) { _, message, sourceOrigin, isMainFrame, _ ->
                 // Frames inside the page (e.g. extension iframes) never speak for SillyTavern.
                 val data = message.data
-                if (isMainFrame && data != null) repository.onRawMessage(data)
+                if (isMainFrame && data != null) repository.onRawMessage(data, server = sourceOrigin.toString())
             }
             registeredOrigin = origin
         } catch (e: IllegalArgumentException) {

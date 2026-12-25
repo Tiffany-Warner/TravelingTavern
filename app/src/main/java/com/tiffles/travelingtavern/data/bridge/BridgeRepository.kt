@@ -32,6 +32,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _personas = MutableStateFlow<List<Persona>?>(null)
     private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
     private val _isReady = MutableStateFlow(false)
+    private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
     private val _generating = MutableStateFlow(false)
     private val _replySaveStuck = MutableStateFlow(false)
@@ -64,6 +65,13 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
 
     /**
+     * The server the page that is ready came from, also without a session lease: the message's own origin,
+     * so never an address that was only just saved. Null while no page [isReady]. Only to tell servers
+     * apart: never log or save it.
+     */
+    val server: StateFlow<String?> = _server.asStateFlow()
+
+    /**
      * True while SillyTavern's welcome popup holds its start (answered in full SillyTavern);
      * false again once it's ready and on every reload.
      */
@@ -93,19 +101,21 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** True once this page load has said whether Memory Books is on; false again on every reload. */
     val memoryBooksReported: StateFlow<Boolean> = _memoryBooksReported.asStateFlow()
 
-    /** Raw JSON from the page. Invalid input is logged and dropped. */
-    fun onRawMessage(raw: String) {
+    /** Raw JSON from the page at [server]. Invalid input is logged and dropped. */
+    fun onRawMessage(raw: String, server: String? = null) {
         val message = BridgeMessageParser.parse(raw)
         if (message == null) {
             Log.w(TAG, "Dropped a malformed bridge message")
             return
         }
+        if (message == BridgeMessage.Ready) _server.value = server
         onMessage(message)
     }
 
     /** The page is reloading: nothing it said before still holds. */
     fun onPageStarted() {
         _isReady.value = false
+        _server.value = null
         _setupNeeded.value = false
         _generating.value = false
         _replySaveStuck.value = false

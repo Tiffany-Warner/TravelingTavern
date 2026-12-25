@@ -66,7 +66,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
     }
 
     private suspend fun import(uri: String, type: String): CardImportResult {
-        val attempt = Attempt(newRequestId(), server = lease.lastState.value?.origin)
+        val attempt = Attempt(newRequestId())
         var ended = false
         try {
             val end = withTimeoutOrNull(IMPORT_LIMIT) { handOver(attempt, uri, type) } ?: ImportEnd.NoAnswer
@@ -130,6 +130,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
 
     /** The one place that sends the file on to SillyTavern. */
     private suspend fun awaitAnswer(attempt: Attempt, size: Long): ImportEnd {
+        attempt.server = bridge.server.value
         attempt.sent = true
         attempt.size = size
         val answer = bridge.messages.sendAndAwait({ client.sendImport(attempt.requestId, size) }) {
@@ -161,7 +162,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
         }
     }
 
-    /** The characters that weren't there before [attempt], or null when that can't be told. */
+    /** The characters that weren't there before [attempt], or null when that can't be told, also because the page is on another server now. */
     private suspend fun newCharacters(attempt: Attempt): List<String>? {
         val before = attempt.before ?: return null
         var added: List<String>? = null
@@ -169,7 +170,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
         for (wait in if (attempt.size > LARGE_BYTES) LANDING_LOOKS + LATE_LOOK else LANDING_LOOKS) {
             delay(wait)
             withTimeoutOrNull(PAGE_LIMIT) { bridge.isReady.first { it } } ?: return null
-            added = readCharacterIds()?.minus(before.toSet())
+            added = readCharacterIds()?.takeIf { isOnServerOf(attempt) }?.minus(before.toSet())
             if (added == null || added.isNotEmpty()) break
         }
         return added
@@ -177,24 +178,28 @@ class CharacterImportRepositoryImpl @Inject constructor(
 
     /**
      * The user was told to check Characters. Once this page may work again (the server is back, or Use here
-     * after another device), a character that did land is made safe to open.
+     * after another device), a character that did land is made safe to open. Never on another server than the
+     * one the file was sent to: its characters have nothing to do with the import.
      */
     private suspend fun settleLater(attempt: Attempt) {
         val before = attempt.before?.toSet() ?: return finish(emptyList())
-        val added = withTimeoutOrNull(SETTLE_LIMIT) { awaitAdded(before) }
+        val server = attempt.server
+        val added = if (server == null) null else withTimeoutOrNull(SETTLE_LIMIT) { awaitAdded(attempt, server, before) }
         when {
             added == null -> Log.w(TAG, "A lost import couldn't be settled")
-            // The user has switched servers: these characters have nothing to do with the import.
-            attempt.server != lease.lastState.value?.origin -> Unit
-            added.isNotEmpty() -> one.withLock { finish(added, late = true) }
+            // Another import can hold the lock for minutes: long enough to switch servers.
+            added.isNotEmpty() -> one.withLock { if (isOnServerOf(attempt)) finish(added, late = true) }
         }
     }
 
-    /** The characters that aren't in [before], however long it takes to read them. */
-    private suspend fun awaitAdded(before: Set<String>): List<String> {
+    /** Whether the page is on the server [attempt]'s file was sent to. False when either isn't known. */
+    private fun isOnServerOf(attempt: Attempt): Boolean = attempt.server != null && attempt.server == bridge.server.value
+
+    /** The characters on [attempt]'s [server] that aren't in [before], however long it takes to read them. */
+    private suspend fun awaitAdded(attempt: Attempt, server: String, before: Set<String>): List<String> {
         while (true) {
-            combine(bridge.isReady, lease.status) { ready, status -> ready && status.letsCommandsRun() }.first { it }
-            readCharacterIds(QUIET_READ_LIMIT)?.let { return it - before }
+            combine(bridge.server, lease.status) { now, status -> now == server && status.letsCommandsRun() }.first { it }
+            readCharacterIds(QUIET_READ_LIMIT)?.takeIf { isOnServerOf(attempt) }?.let { return it - before }
             delay(SETTLE_PAUSE)
         }
     }
@@ -227,9 +232,10 @@ class CharacterImportRepositoryImpl @Inject constructor(
 
     /**
      * One file on its way. [before]: the characters before it was sent, null when they couldn't be read.
-     * [sent]: it may have reached SillyTavern at [server], [size] bytes long.
+     * [sent]: it may have reached SillyTavern, [size] bytes long, on the page's [server] at that moment.
      */
-    private class Attempt(val requestId: String, val server: String?) {
+    private class Attempt(val requestId: String) {
+        @Volatile var server: String? = null
         @Volatile var before: List<String>? = null
         @Volatile var sent = false
         @Volatile var size = 0L

@@ -17,6 +17,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -49,8 +50,14 @@ class CharacterImportRepositoryImplTest {
 
     /** What the page answers to the send; null for no answer. */
     private var answer: String? = """"ok":true,"avatar":"Wren.png""""
+    private var lastSent = ""
     private val given = mutableListOf<String>()
     private val finished = mutableListOf<List<String>>()
+
+    private companion object {
+        const val HOME = "http://192.0.2.1:8000"
+        const val OTHER = "http://192.0.2.2:8000"
+    }
 
     private class FakeFiles : CardFileReader {
         var file: CardFile? = CardFile("Wren.png", 4)
@@ -80,7 +87,8 @@ class CharacterImportRepositoryImplTest {
         coEvery { client.startImport(any(), any()) } returns true
         coEvery { client.importPiece(any(), any(), any()) } answers { given += thirdArg<String>(); true }
         coEvery { client.sendImport(any(), any()) } answers {
-            answer?.let { post("importResult", firstArg(), it) }
+            lastSent = firstArg()
+            answer?.let { post("importResult", lastSent, it) }
             true
         }
         coEvery { client.requestCharacterIds(any()) } answers {
@@ -99,7 +107,12 @@ class CharacterImportRepositoryImplTest {
     @After
     fun tearDown() = unmockkStatic(Log::class)
 
-    private fun ready() = bridge.onRawMessage("""{"v":1,"type":"ready"}""")
+    private fun ready(server: String? = HOME) = bridge.onRawMessage("""{"v":1,"type":"ready"}""", server)
+
+    private fun switchTo(server: String?) {
+        bridge.onPageStarted()
+        ready(server)
+    }
 
     private fun post(type: String, id: String, body: String) = bridge.onRawMessage("""{"v":1,"type":"$type","requestId":"$id",$body}""")
 
@@ -236,9 +249,9 @@ class CharacterImportRepositoryImplTest {
         assertEquals(CardImportResult.Imported("Wren.png"), import.await())
     }
 
-    private fun holds(server: String = "192.0.2.1") = bridge.onRawMessage(
+    private fun holds(server: String = HOME) = bridge.onRawMessage(
         """{"v":1,"type":"leaseState","state":"holder","reason":null,"pageId":"t1.l1","epoch":1,""" +
-            """"busy":false,"connected":true,"origin":"http://$server:8000"}"""
+            """"busy":false,"connected":true,"origin":"$server"}"""
     )
 
     /** The file was sent, then the page stopped working because of [reason]; the character is there. */
@@ -274,8 +287,106 @@ class CharacterImportRepositoryImplTest {
     @Test
     fun `a lost import isn't settled on another server`() = scope.runTest {
         lost(ParkReason.Unreadable)
-        holds(server = "192.0.2.2")
+        switchTo(OTHER)
+        holds(server = OTHER)
+        advanceTimeBy(5.minutes)
+        assertEquals(emptyList<List<String>>(), finished)
+
+        switchTo(HOME)
+        holds()
         advanceTimeBy(1.seconds)
+        assertEquals(listOf(listOf("Wren.png")), finished)
+    }
+
+    /** Without any lease report: the file was sent, and the characters can't be read afterwards. */
+    private suspend fun TestScope.lostUnprotected() {
+        lease.onContinueWithoutProtection()
+        answer = """"ok":false,"error":"noAnswer""""
+        val import = importing()
+        characters = null
+        advanceTimeBy(5.seconds)
+        assertEquals(failed(CardImportFailure.MaybeAdded), import.await())
+    }
+
+    @Test
+    fun `without lease reports a lost import is settled on its own server`() = scope.runTest {
+        lostUnprotected()
+        characters = listOf("Ash.png", "Wren.png")
+        advanceTimeBy(1.minutes)
+        assertEquals(listOf(listOf("Wren.png")), finished)
+    }
+
+    @Test
+    fun `without lease reports a lost import isn't settled on another server either`() = scope.runTest {
+        lostUnprotected()
+        switchTo(OTHER)
+        characters = listOf("Ash.png", "Wren.png")
+        advanceTimeBy(5.minutes)
+        assertEquals(emptyList<List<String>>(), finished)
+    }
+
+    @Test
+    fun `an unknown server means check Characters, and nothing is settled later`() = scope.runTest {
+        switchTo(null)
+        answer = """"ok":false,"error":"noAnswer""""
+        val import = importing()
+        characters = listOf("Ash.png", "Wren.png")
+        advanceTimeBy(5.seconds)
+        assertEquals(failed(CardImportFailure.MaybeAdded), import.await())
+        advanceTimeBy(5.minutes)
+        assertEquals(emptyList<List<String>>(), finished)
+    }
+
+    @Test
+    fun `an import from before the first lease report is settled too`() = scope.runTest {
+        answer = """"ok":false,"error":"noAnswer""""
+        val import = importing()
+        characters = null
+        advanceTimeBy(5.seconds)
+        assertEquals(failed(CardImportFailure.MaybeAdded), import.await())
+        characters = listOf("Ash.png", "Wren.png")
+        holds()
+        advanceTimeBy(1.minutes)
+        assertEquals(listOf(listOf("Wren.png")), finished)
+    }
+
+    /** A lost import whose character was found, but another import holds the lock. */
+    private suspend fun TestScope.settlingBehindAnother(): Deferred<CardImportResult> {
+        lostUnprotected()
+        answer = null
+        characters = listOf("Ash.png", "Wren.png")
+        val other = importing()
+        advanceTimeBy(1.minutes)
+        assertFalse(other.isCompleted)
+        assertEquals(emptyList<List<String>>(), finished)
+        return other
+    }
+
+    @Test
+    fun `a lost import is settled once another import is done`() = scope.runTest {
+        val other = settlingBehindAnother()
+        post("importResult", lastSent, """"ok":true,"avatar":"Finn.png"""")
+        assertEquals(CardImportResult.Imported("Finn.png"), other.await())
+        assertEquals(listOf(listOf("Wren.png")), finished)
+    }
+
+    @Test
+    fun `a server switched while another import runs settles neither`() = scope.runTest {
+        val other = settlingBehindAnother()
+        characters = listOf("Ash.png", "Wren.png", "Ivy.png")
+        switchTo(OTHER)
+        assertEquals(failed(CardImportFailure.MaybeAdded), other.await())
+        advanceTimeBy(5.minutes)
+        assertEquals(emptyList<List<String>>(), finished)
+    }
+
+    @Test
+    fun `a server switched right after Cancel isn't taken for the one the file went to`() = scope.runTest {
+        answer = null
+        importing().cancelAndJoin()
+        switchTo(OTHER)
+        characters = listOf("Ivy.png")
+        advanceTimeBy(5.minutes)
         assertEquals(emptyList<List<String>>(), finished)
     }
 

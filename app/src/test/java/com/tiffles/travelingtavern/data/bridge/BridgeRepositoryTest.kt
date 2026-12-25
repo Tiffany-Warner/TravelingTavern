@@ -41,6 +41,17 @@ class BridgeRepositoryTest {
     }
 
     @Test
+    fun `the page's server is known from ready until the next page starts`() {
+        val repository = BridgeRepository(LeaseStateStore())
+        repository.onRawMessage("""{"v":1,"type":"generationState","running":false}""", "http://192.0.2.1:8000")
+        assertNull(repository.server.value)
+        repository.onRawMessage("""{"v":1,"type":"ready"}""", "http://192.0.2.1:8000")
+        assertEquals("http://192.0.2.1:8000", repository.server.value)
+        repository.onPageStarted()
+        assertNull(repository.server.value)
+    }
+
+    @Test
     fun `the sign-in page drops every list`() {
         repository.onPageState(PageState.Error(PageError.SignInRequired))
 
