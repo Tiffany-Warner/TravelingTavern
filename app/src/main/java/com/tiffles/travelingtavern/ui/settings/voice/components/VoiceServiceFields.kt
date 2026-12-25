@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -125,7 +126,9 @@ private fun KokoroFields(form: VoiceServiceForm, enabled: Boolean, onChange: (Vo
             infoLabel = stringResource(R.string.voice_info_address),
             onInfo = onInfo
         )
-        TextButton(onClick = { context.openInBrowser(KOKORO_PAGE) }) { Text(stringResource(R.string.voice_kokoro_setup)) }
+        TextButton(onClick = { context.openInBrowser(KOKORO_PAGE) }, contentPadding = PaddingValues()) {
+            Text(stringResource(R.string.voice_kokoro_setup))
+        }
     }
 }
 
