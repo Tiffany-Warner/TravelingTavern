@@ -46,6 +46,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
+import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme

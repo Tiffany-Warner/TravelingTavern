@@ -54,6 +54,7 @@ import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
 import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
+import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.KeepScreenOnHost
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
@@ -355,6 +356,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenReview = navController::openReview,
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
+            onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
             startPicking = startPicking,
@@ -408,6 +410,22 @@ private fun NavGraphBuilder.fullScreenDestinations(
         )
     ) { entry ->
         MakeSummaryScreen(onBack = { navController.popIfTop(entry) }, onStarted = { navController.popIfTop(entry) })
+    }
+    coveringComposable(
+        route = Routes.FullScreen.ContinueChat.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.ContinueChat.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.ContinueChat.ARG_CHAT_FILE) { type = NavType.StringType }
+        )
+    ) { entry ->
+        ContinueChatScreen(
+            onBack = { navController.popIfTop(entry) },
+            // Chat underneath follows the page to the new chat.
+            onStarted = { navController.popIfTop(entry) },
+            onOpenChat = { characterId, chatFile ->
+                if (navController.currentBackStackEntry?.id == entry.id) navController.openChatInPlace(characterId, chatFile)
+            }
+        )
     }
     coveringComposable(
         route = Routes.FullScreen.MemoryEditor.ROUTE,

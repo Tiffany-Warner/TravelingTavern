@@ -111,6 +111,15 @@ object Routes {
             fun create(characterId: String, chatFile: String): String = "memories/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
         }
 
+        /** Continue in a new chat, from Chat's ⋮: from character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        object ContinueChat {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "chat-continue/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+
+            fun create(characterId: String, chatFile: String): String = "chat-continue/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
         /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object MakeSummary {
             const val ARG_CHARACTER_ID = "characterId"

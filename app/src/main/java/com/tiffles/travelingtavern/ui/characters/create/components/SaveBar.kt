@@ -4,30 +4,21 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,6 +31,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterError
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.ErrorLine
+import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The tokens sent with every message, the inline error (if any) and the screen's one filled button. */
@@ -52,34 +44,6 @@ fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit, onInfo: (Charac
             if (uiState.isSaving) SavingSpinner() else Text(stringResource(R.string.create_character_save))
         }
     }
-}
-
-/**
- * The bar at the bottom of the form and its lists, riding above the keyboard. On a short screen
- * (landscape) there is no room for both it and the text being typed, so it steps aside while the
- * keyboard is open.
- */
-@Composable
-fun FormBottomBar(content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().imePadding()) {
-        if (isShortScreen() && isKeyboardOpen()) return@Column
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun isShortScreen(): Boolean = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
-
-@Composable
-private fun isKeyboardOpen(): Boolean {
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    return remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }.value
 }
 
 /**
@@ -126,9 +90,6 @@ private fun CreateCharacterError.text(isEditing: Boolean): Int = when (this) {
     CreateCharacterError.MaybeSaved -> R.string.create_character_maybe_saved
     CreateCharacterError.GreetingsNotSaved -> R.string.character_greetings_not_saved
 }
-
-/** Below this height (Android's "compact" height) a keyboard leaves room for a line or two. */
-private const val SHORT_SCREEN_DP = 480
 
 private val PROGRESS_SIZE = 20.dp
 

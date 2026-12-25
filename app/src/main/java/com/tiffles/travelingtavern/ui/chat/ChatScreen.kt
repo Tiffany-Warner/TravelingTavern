@@ -106,6 +106,7 @@ data class ChatActions(
     val onSheetShown: (coveredDp: Int) -> Unit = {},
     val onSheetDismissed: () -> Unit = {},
     val onStartNewChat: () -> Unit = {},
+    val onContinueInNewChat: () -> Unit = {},
     val onRestartChat: () -> Unit = {},
     val onEditCharacter: () -> Unit = {},
     val onOpenLorebook: () -> Unit = {},
@@ -143,6 +144,7 @@ fun ChatScreen(
     onOpenReview: (PendingReview) -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
+    onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
@@ -195,6 +197,7 @@ fun ChatScreen(
             onSheetShown = viewModel::onSheetShown,
             onSheetDismissed = viewModel::onSheetDismissed,
             onStartNewChat = viewModel::onStartNewChat,
+            onContinueInNewChat = { viewModel.followedChatFile?.let { onContinueInNewChat(viewModel.characterId, it) } },
             onRestartChat = viewModel::onRestartChat,
             onEditCharacter = { onEditCharacter(viewModel.characterId) },
             onOpenLorebook = { lorebookViewModel.open(viewModel.followedChatFile) },
@@ -644,7 +647,7 @@ private fun ChatTitle(character: CharacterSummary) {
 private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val memoryBooksOn: Boolean)
 
 /**
- * ⋮ with SillyTavern's Start new chat and Restart chat, which wait while a reply generates, Edit
+ * ⋮ with SillyTavern's Start new chat and Restart chat, and Continue in a new chat, which wait while a reply generates, Edit
  * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
  * the whole chat file. With Memory Books: Memories, Make a memory from messages and Chat display.
  */
@@ -672,6 +675,7 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ChatMenuItem(stringResource(R.string.chat_start_new), enabled = enabled, onClick = actions.onStartNewChat)
+            ChatMenuItem(stringResource(R.string.continue_chat_title), enabled = enabled, onClick = actions.onContinueInNewChat)
             ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
             ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
             ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
