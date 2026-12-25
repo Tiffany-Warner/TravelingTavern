@@ -4348,7 +4348,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-services.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -4448,7 +4448,7 @@
         memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
         /** What voice.js shares: a voice note's prompt, and what becomes of its reply. */
         voiceNotes: function () { return parts.map(function (part) { return part.voiceNotes; }).find(Boolean); },
-        utilsModule: utilsModule, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
+        utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */

@@ -33,7 +33,7 @@ class BridgeInstaller @Inject constructor(
 
     /**
      * Bridge scripts, then the clean-theme stylesheet (inert until `tt-clean` is set on the body). The
-     * bridge's parts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js, real-time.js, presets.js) come
+     * bridge's parts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice-services.js, voice.js, real-time.js, presets.js) come
      * before bridge.js, which starts them and adds their actions.
      */
     private val scripts: String by lazy(LazyThreadSafetyMode.NONE) {
@@ -128,7 +128,7 @@ class BridgeInstaller @Inject constructor(
     private companion object {
         const val TAG = "BridgeInstaller"
         const val LISTENER_NAME = "TravelingTavern"
-        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice.js", "web/real-time.js", "web/presets.js", "web/bridge.js")
+        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice-services.js", "web/voice.js", "web/real-time.js", "web/presets.js", "web/bridge.js")
         const val CLEAN_THEME_ASSET = "web/clean-theme.css"
         const val CLEAN_THEME_STYLE_ID = "tt-clean-theme"
         const val LEASE_ASSET = "web/session-lease.js"

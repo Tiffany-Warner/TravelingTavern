@@ -6,7 +6,7 @@
 // any other, and a computer shows it as text. Only the app's clean chat draws it as a voice note. The request for
 // one goes through the Scene sheet's own path (scene.js), which asks this part for the note and hands it the reply.
 //
-// The audio is made at the first tap on Play, by the app, and kept as a file in SillyTavern. The file's path is
+// The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a file in SillyTavern. The file's path is
 // only ever in the mark: in SillyTavern's own places for media it would be sent to the model. SillyTavern's own
 // text-to-speech extension is never read or changed.
 //
@@ -23,8 +23,9 @@
     const WAVE_BARS = 25;
     const MAX_READ_CHARS = 3000;
 
-    /** Who makes the characters' audio; anything else that is saved counts as none. */
-    const SERVICES = ['none', 'phone'];
+    /** Who makes the characters' audio without a service. */
+    const NO_SERVICE = 'none';
+    const PHONE = 'phone';
 
     const NOTE_CLASS = 'tt-voice-note';
     const WRITING_CLASS = 'tt-voice-writing';
@@ -130,12 +131,15 @@
         /** Longer than the app's own 60 s, after which it says so. */
         const MAKE_LIMIT_MS = 65000;
         const FILE_LIMIT_MS = 30000;
+        /** A service's audio can be some megabytes, and making it again costs the user money: its upload gets more time. */
+        const SLOWEST_BYTES_PER_MS = 25;
         const SAVE_LIMIT_MS = 55000;
         const POLL_MS = 500;
         /** How long a clip's save waits for a reply or another save to end, before its next chance. */
         const FREE_LIMIT_MS = 600000;
 
-        const set = window.__ttAppPrompts(kit, { key: 'voice', originals: { prompt: ORIGINAL_PROMPT }, values: ['service'], onChange: report });
+        const set = window.__ttAppPrompts(kit, { key: 'voice', originals: { prompt: ORIGINAL_PROMPT }, values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other'], onChange: report });
+        const services = window.__ttVoiceServices(kit, set, { bars: WAVE_BARS, inUse: service, onChange: function () { safely(report); } });
 
         /** The open chat the things below belong to. */
         let chat = null;
@@ -181,23 +185,37 @@
 
         // ---- The settings
 
+        /** Who makes the audio now. Anything this app doesn't know, or a service without all it needs, counts as none. */
         function service() {
             const saved = set.valueOf('service');
-            return SERVICES.indexOf(saved) >= 0 ? saved : 'none';
+            return saved === PHONE || services.isSetUp(saved) ? saved : NO_SERVICE;
         }
 
         function report() {
-            kit.post('voiceSettings', { service: service() });
+            const inUse = service();
+            kit.post('voiceSettings', Object.assign({ service: inUse }, services.state(), services.choicesOf(inUse)));
         }
 
-        /** Saves who makes the characters' audio. Answers `voiceSettingsResult` tagged [requestId]: ok, or `newer` or `failed`. */
-        function setVoiceService(requestId, name) {
-            window.__ttChangeSettings(kit, function () { return set; }, 'service', function () {
-                return SERVICES.indexOf(name) >= 0 ? name : null;
-            }).then(function (error) {
+        function answerChange(requestId, change) {
+            change.then(function (error) {
                 safely(report);
                 kit.post('voiceSettingsResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
             });
+        }
+
+        /**
+         * Saves that nobody or the phone makes the characters' audio; a service is only saved by its own Connect.
+         * Answers `voiceSettingsResult` tagged [requestId]: ok, or `newer` or `failed`.
+         */
+        function setVoiceService(requestId, name) {
+            answerChange(requestId, window.__ttChangeSettings(kit, function () { return set; }, 'service', function () {
+                return name === NO_SERVICE || name === PHONE ? name : null;
+            }));
+        }
+
+        /** Saves [voice] of the service in use for [characterId]; null: for everyone. Null [voice]: none of their own. Answered like [setVoiceService]. */
+        function chooseServiceVoice(requestId, characterId, voice) {
+            answerChange(requestId, services.chooseVoice(characterId, voice));
         }
 
         // ---- The mark
@@ -521,9 +539,9 @@
             request.end(null);
         }
 
-        /** [fetch] that gives up after FILE_LIMIT_MS, the body included, or with [controller]. */
-        async function withLimit(controller, step) {
-            const timer = setTimeout(function () { controller.abort(); }, FILE_LIMIT_MS);
+        /** [fetch] that gives up after [ms], the body included, or with [controller]. */
+        async function withLimit(controller, step, ms = FILE_LIMIT_MS) {
+            const timer = setTimeout(function () { controller.abort(); }, ms);
             try {
                 return await step(controller.signal);
             } finally {
@@ -562,8 +580,9 @@
         }
 
         async function makeClip(job, key, text) {
-            if (service() !== 'phone' || !text) return 'failed';
-            const made = await askApp(job, text);
+            const maker = service();
+            if (maker === NO_SERVICE || !text) return 'failed';
+            const made = await (maker === PHONE ? askApp(job, text) : services.make(text, chat.characterId, job.controller));
             if (job.isCancelled) return false;
             if (!made) return 'failed';
             let path = null;
@@ -631,24 +650,17 @@
             return Array.from(crypto.getRandomValues(new Uint8Array(8)), function (n) { return letters[n % letters.length]; }).join('');
         }
 
-        async function base64Of(blob) {
-            const bytes = new Uint8Array(await blob.arrayBuffer());
-            let text = '';
-            for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-            return btoa(text);
-        }
-
         /** Saves [blob] in SillyTavern under a new name; its path. A cancelled note's goes on to its end, so its file can be deleted. */
         async function upload(blob) {
-            const name = V.fileStart + Date.now() + '-' + randomName() + V.fileEnd;
-            const data = await base64Of(blob);
+            const name = V.fileStart + Date.now() + '-' + randomName() + (V.fileEnds[blob.type] || V.fileEnds[V.audioType]);
+            const data = await window.__ttBase64Of(blob);
             const saving = withLimit(new AbortController(), async function (signal) {
                 const response = await kit.postJson(kit.context(), V.uploadPath, { [V.fileName]: name, [V.fileData]: data }, signal);
                 if (!response.ok) throw new Error('Not uploaded');
                 const path = (await response.json())[V.filePath];
                 if (!V.ownFile.test(path)) throw new Error('Unknown path');
                 return path;
-            });
+            }, FILE_LIMIT_MS + blob.size / SLOWEST_BYTES_PER_MS);
             return saving.catch(function (e) {
                 // SillyTavern may have it all the same; the next try has another name.
                 deleteFile(V.folder + name);
@@ -782,6 +794,7 @@
             }
             onChatChanged();
             report();
+            services.onReady(ctx);
         }
 
         // ---- Its look
@@ -906,13 +919,14 @@
         }
 
         return {
-            actions: {
+            actions: Object.assign({
                 setVoiceService: setVoiceService,
+                chooseServiceVoice: chooseServiceVoice,
                 voiceAudioPiece: voiceAudioPiece,
                 voiceAudioDone: voiceAudioDone,
                 /** The user left Chat: nothing plays behind another screen. */
                 stopVoiceNote: quiet,
-            },
+            }, services.actions),
             onReady: onReady,
             onDecorate: function () { safely(draw); },
             onFullSillyTavern: function () { safely(quiet); },

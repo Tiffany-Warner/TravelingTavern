@@ -259,7 +259,10 @@
             filePath: 'path',
             folder: '/user/files/',
             fileStart: 'tt-voice-',
-            fileEnd: '.m4a',
+            /** A file's ending by what the sound is; SillyTavern goes by it when it sends the file. */
+            fileEnds: Object.freeze({
+                'audio/mp4': '.m4a', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/ogg': '.ogg', 'audio/flac': '.flac', 'audio/aac': '.aac',
+            }),
             audioType: 'audio/mp4',
             /** The only paths ever fetched or deleted. */
             ownFile: /^\/?user\/files\/tt-voice-[A-Za-z0-9_-]+\.[a-z0-9]+$/,
@@ -267,6 +270,37 @@
             edited: 'MESSAGE_EDITED',
             /** A message's text in its card. */
             messageText: '.mes_text',
+        }),
+        /**
+         * Voice services (voice-services.js). SillyTavern's server asks them and adds the key itself. Read in 1.19.1's
+         * src/endpoints/speech.js, openai.js and secrets.js, and scripts/secrets.js.
+         */
+        voiceServices: Object.freeze({
+            /** POST `{}` answers ElevenLabs' own answer, `{ voices: [{ voice_id, name, labels, preview_url }] }`. */
+            elevenLabsVoices: '/api/speech/elevenlabs/voices',
+            /** POST `{ voiceId, request: { model_id, text } }` answers the audio. */
+            elevenLabsSpeech: '/api/speech/elevenlabs/synthesize',
+            /**
+             * POST `{ provider_endpoint, model, input, voice, response_format, speed }` answers what that address
+             * sends, always called `audio/mpeg`. It gets the active key of `customSecret`, whatever the address.
+             */
+            customSpeech: '/api/openai/custom/generate-voice',
+            /** SECRET_KEYS members. */
+            elevenLabsSecret: 'ELEVENLABS',
+            customSecret: 'CUSTOM_OPENAI_TTS',
+            /** One secret_state entry's own id, which writeSecret answers. */
+            secretId: 'id',
+            /** POST `{ key, id }` makes that entry the active one. */
+            rotatePath: '/api/secrets/rotate',
+            rotateKey: 'key',
+            rotateId: 'id',
+            /** secrets.js export: reads secret_state again. */
+            readSecrets: 'readSecretState',
+            secretEvents: Object.freeze(['SECRET_WRITTEN', 'SECRET_DELETED', 'SECRET_ROTATED']),
+            /** ({ id, character }), and (old avatar file, new avatar file). */
+            characterDeleted: 'CHARACTER_DELETED',
+            deletedCharacter: 'character',
+            characterRenamed: 'CHARACTER_RENAMED',
         }),
         /**
          * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the

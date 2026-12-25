@@ -115,8 +115,8 @@
             return part;
         }
 
-        /** Puts [part] in the page's settings for prompt or value [id] (nothing for an empty object); the returned function takes it back. */
-        function writePart(id, part) {
+        /** Puts each of [parts] in the page's settings for the prompt or value it is named after (nothing for an empty object); the returned function takes them all back. */
+        function writeParts(parts) {
             const settings = kit.context()[S.context.extensionSettings];
             const name = S.appPrompts.ownSettings;
             const had = hasOwn(settings, name);
@@ -125,8 +125,11 @@
             const hadSet = hasOwn(own, key);
             const oldSet = own[key];
             const set = Object.assign({}, isObject(oldSet) ? oldSet : {}, { v: VERSION });
-            if (!isObject(part) || Object.keys(part).length > 0) set[id] = part;
-            else delete set[id];
+            Object.keys(parts).forEach(function (id) {
+                const part = parts[id];
+                if (!isObject(part) || Object.keys(part).length > 0) set[id] = part;
+                else delete set[id];
+            });
             own[key] = set;
             settings[name] = own;
             return function () {
@@ -139,7 +142,7 @@
         }
 
         const set = {
-            textOf: textOf, every: every, all: all, isNewer: isNewer, changedPart: changedPart, writePart: writePart, valueOf: valueOf,
+            textOf: textOf, every: every, all: all, isNewer: isNewer, changedPart: changedPart, writeParts: writeParts, valueOf: valueOf,
             has: function (id) { return hasOwn(originals, id) || values.indexOf(id) >= 0; },
             onChange: options.onChange || function () {},
         };
@@ -214,9 +217,17 @@
      * Null once it is saved, else `newer` or `failed`, with the old settings back in the page. Never rejects.
      */
     window.__ttChangeSettings = function (kit, set, id, newPart) {
+        return window.__ttChangeValues(kit, set, function (current) {
+            const part = newPart(current);
+            return part === null ? null : { [id]: part };
+        });
+    };
+
+    /** Like [__ttChangeSettings], for all the parts [newParts] returns by their id, in one save. */
+    window.__ttChangeValues = function (kit, set, newParts) {
         const deadline = Date.now() + SAVE_LIMIT_MS;
         const change = last
-            .then(function () { return changeSettings(kit, set(), id, newPart, deadline); })
+            .then(function () { return changeSettings(kit, set(), newParts, deadline); })
             .catch(function (e) {
                 kit.postError('Prompt not saved: ' + (e && e.name));
                 return 'failed';
@@ -225,15 +236,15 @@
         return change;
     };
 
-    async function changeSettings(kit, set, id, newPart, deadline) {
+    async function changeSettings(kit, set, newParts, deadline) {
         const S = window.__ttSelectors;
         // Loaded first, so nothing in the page changes while SillyTavern's save isn't there yet.
         await kit.scriptModule();
-        if (Date.now() >= deadline || !set.has(id)) return 'failed';
+        if (Date.now() >= deadline) return 'failed';
         if (set.isNewer()) return 'newer';
-        const part = newPart(set);
-        if (part === null) return 'failed';
-        const putBack = set.writePart(id, part);
+        const parts = newParts(set);
+        if (parts === null || !Object.keys(parts).every(set.has)) return 'failed';
+        const putBack = set.writeParts(parts);
         let isSaved = false;
         try {
             isSaved = await window.__ttSaveSettings(kit, deadline);
