@@ -2210,15 +2210,15 @@
 
     /**
      * "…" on the character's side until SillyTavern adds the reply's own message: after a message of
-     * the user's, or whatever comes last when a part waits for its reply (Stir things up, Their side).
+     * the user's, or whatever comes last when a part waits for its reply (Stir things up, Their side),
+     * then from the tap on, also while SillyTavern still checks the server and shows no Stop.
      */
     function updateTypingCard() {
         const chatElement = document.querySelector(S.dom.chat);
         if (!chatElement) return;
         const last = lastMessageElement(chatElement);
-        const waiting = generating && REPLY_TYPES.indexOf(generationType) >= 0 &&
-            (!last || last.getAttribute(C.isUserAttr) === 'true' ||
-                parts.some(function (part) { return !!part.isReplyAwaited && part.isReplyAwaited(); }));
+        const waiting = parts.some(function (part) { return !!part.isReplyAwaited && part.isReplyAwaited(); }) ||
+            (generating && REPLY_TYPES.indexOf(generationType) >= 0 && (!last || last.getAttribute(C.isUserAttr) === 'true'));
         let card = document.getElementById(TYPING_ID);
         if (!waiting) {
             if (card) card.remove();
@@ -4081,8 +4081,11 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat is being read again, so it can be empty for now, although [chatLoading] says no. */
         chatRereading: function () { return reloading !== null; },
-        /** A part's reply is over, perhaps before SillyTavern showed Stop: runs what waited for it. */
-        replyOver: function () { if (!replySettling) settleAfterReply(); },
+        /** A part's reply is over, perhaps before SillyTavern showed Stop: no "…" card, and runs what waited for it. */
+        replyOver: function () {
+            refreshChatDecorations();
+            if (!replySettling) settleAfterReply();
+        },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
         isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
     });
