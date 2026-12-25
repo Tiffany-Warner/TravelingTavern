@@ -52,7 +52,8 @@
      .tt-side                 a retelling of Their side (scene.js), with the character's name in its card's
                               data-tt-side-name; it has its look only while it is hidden from the AI
      .tt-voice-note           a message shown as a voice note (voice.js): .tt-voice is its row (.tt-voice-play, -wave,
-                              -label, -time, -arrow), .tt-voice-problem and .tt-voice-again say what went wrong;
+                              -label, -time, -arrow), .tt-voice-problem and .tt-voice-again say what went wrong,
+                              .tt-voice-redo has the buttons that put one of the user's right;
                               .tt-voice-open on the message while its text shows
      .tt-voice-writing        a voice note that is being written: .tt-voice-dots instead of its text
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
@@ -280,7 +281,8 @@ body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i
 .tt-voice,
 .tt-voice-dots,
 .tt-voice-problem,
-.tt-voice-again {
+.tt-voice-again,
+.tt-voice-redo {
     display: none;
 }
 
@@ -305,6 +307,7 @@ body.tt-clean #chat .mes.tt-voice-note .tt-voice {
 }
 
 body.tt-clean #chat .tt-voice button,
+body.tt-clean #chat .tt-voice-redo button,
 body.tt-clean #chat .tt-voice-again {
     margin: 0;
     padding: 0;
@@ -457,7 +460,20 @@ body.tt-clean #chat .mes.tt-voice-note .tt-voice-again:not([hidden]) {
     color: var(--tt-primary);
 }
 
-body.tt-clean.tt-picking #chat :is(.tt-voice, .tt-voice-again) {
+/* In the card's own text color; the space between them belongs to the buttons. */
+body.tt-clean #chat .mes.tt-voice-note:not(:has(#curEditTextarea)) .tt-voice-redo:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+body.tt-clean #chat .tt-voice-redo button:not([hidden]) {
+    min-height: 48px;
+    padding: 0 16px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+body.tt-clean.tt-picking #chat :is(.tt-voice, .tt-voice-again, .tt-voice-redo) {
     pointer-events: none;
 }
 

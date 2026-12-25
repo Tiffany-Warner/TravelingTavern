@@ -84,6 +84,8 @@
             reloadCurrentChat: 'reloadCurrentChat',
             /** (id) deletes the whole message, swipes included; no popup without askConfirmation. */
             deleteMessage: 'deleteMessage',
+            /** (id, message) draws a message's text again. */
+            updateMessageBlock: 'updateMessageBlock',
             stopGeneration: 'stopGeneration',
             /** { to(event, direction, { forceMesId, forceSwipeId }) }: past the last swipe it generates. */
             swipe: 'swipe',
@@ -303,8 +305,24 @@
             speechVoice: 'voice',
             speechFormat: 'response_format',
             speechSpeed: 'speed',
-            /** SECRET_KEYS members. */
+            /**
+             * Speech to text: POST a form with one file, `avatar`, and `model`; answers the service's own JSON, `{ text }`,
+             * 400 without a key and 500 when the service failed.
+             */
+            hear: Object.freeze({
+                elevenlabs: '/api/speech/elevenlabs/recognize',
+                groq: '/api/openai/groq/transcribe-audio',
+                mistral: '/api/openai/mistral/transcribe-audio',
+                openai: '/api/openai/transcribe-audio',
+            }),
+            hearFile: 'avatar',
+            hearModel: 'model',
+            hearText: 'text',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
+            /** SECRET_KEYS members. The last three are also the chats' keys for these services. */
             elevenLabsSecret: 'ELEVENLABS',
+            hearSecrets: Object.freeze({ groq: 'GROQ', mistral: 'MISTRALAI', openai: 'OPENAI' }),
             customSecret: 'CUSTOM_OPENAI_TTS',
             /** One secret_state entry's own id, which writeSecret answers. */
             secretId: 'id',
@@ -704,6 +722,8 @@
             /** Buttons inside a message, clicked to run SillyTavern's own handlers. */
             buttons: Object.freeze({
                 edit: '.mes_edit',
+                /** The check mark of the open editor: the text is in the page at once, then SillyTavern draws and saves it. */
+                editDone: '.mes_edit_done',
                 branch: '.mes_create_branch',
                 hide: '.mes_hide',
                 unhide: '.mes_unhide',

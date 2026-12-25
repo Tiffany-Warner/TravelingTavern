@@ -69,6 +69,13 @@
             return bytes !== null;
         }
 
+        /** The pieces of the recording handed over as [requestId], which the page then forgets; none when it isn't there. */
+        function takeRecording(requestId) {
+            const pieces = recording && recording.requestId === requestId ? recording.pieces : [];
+            recording = null;
+            return pieces;
+        }
+
         /**
          * Sends [text] with the recording handed over as [requestId] in character [characterId]'s chat [chatFile]; [about]
          * the recording: `{ seconds, wave }`. Answers `voiceNoteResult` tagged [requestId] once the message is in the chat,
@@ -76,8 +83,7 @@
          * `cancelled` or `failed`.
          */
         function sendVoiceNote(requestId, characterId, chatFile, text, about) {
-            const pieces = recording && recording.requestId === requestId ? recording.pieces : [];
-            recording = null;
+            const pieces = takeRecording(requestId);
             const words = String(text == null ? '' : text).trim();
             if (sending !== null || !words || pieces.length === 0 || !shared.isAbout(about)) {
                 answer(requestId, sending !== null ? 'busy' : 'failed');
@@ -215,6 +221,7 @@
 
         return {
             actions: { voiceNotePiece: voiceNotePiece, sendVoiceNote: sendVoiceNote, cancelVoiceNote: cancelVoiceNote },
+            takeRecording: takeRecording,
             onMessageSent: onMessageSent,
             beforeDelete: beforeDelete,
         };

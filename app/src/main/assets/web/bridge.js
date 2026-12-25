@@ -1616,7 +1616,7 @@
      * on resource entries, like the save watch), so the lease's fetch wrapper stays the only one.
      * `uploaded()` resolves true once that request answered 2xx, false on any other status, a
      * network error (status 0) or no entry within AVATAR_UPLOAD_WAIT_MS; `stop()` disarms it, and
-     * it disarms itself after [maxMs] (UPLOAD_WATCH_MAX_MS by default). Null when the page has no
+     * it disarms itself after [maxMs] (UPLOAD_WATCH_MAX_MS by default). `isDone()`: the request has ended. Null when the page has no
      * PerformanceObserver.
      * Fails closed: a WebView older than Chrome 109 has no `responseStatus`, so every upload
      * there counts as failed.
@@ -1655,7 +1655,7 @@
                 timer = setTimeout(finish, AVATAR_UPLOAD_WAIT_MS);
             });
         }
-        return { uploaded: uploaded, stop: stop };
+        return { uploaded: uploaded, stop: stop, isDone: function () { return status !== null; } };
     }
 
     /** Whether [card]'s file is a V1 card; null when the page's copy doesn't say (lazy-loaded). */
@@ -4352,7 +4352,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js and voice-services.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -4362,7 +4362,7 @@
     // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed,
     // writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it,
     // onAppHidden() runs when the app goes to the background, voiceNotes is what voice.js lets scene.js use,
-    // replies is what scene.js lets voice-own.js use, and beforeDelete(id) runs before the app deletes a message and returns
+    // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
     // what to run after it.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
@@ -4461,7 +4461,14 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
-        noteChatWrite: noteChatWrite, asChatSave: asChatSave,
+        noteChatWrite: noteChatWrite, asChatSave: asChatSave, clickMessageButton: clickMessageButton,
+        /** Deletes message [id] as the app's own Delete does. */
+        deleteMessage: function (id) { return MESSAGE_ACTIONS.delete(context(), id); },
+        /** Asks for another version of the latest message [id], or for a reply when it is the user's. The caller has checked that one can be asked for. */
+        regenerate: function (id) {
+            noteReplyAsked();
+            regenerate(context(), id);
+        },
         /** A part's reply is over, perhaps before SillyTavern showed Stop: no "…" card, and runs what waited for it. */
         replyOver: function () {
             refreshChatDecorations();

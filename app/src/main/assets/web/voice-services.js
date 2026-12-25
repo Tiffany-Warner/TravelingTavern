@@ -154,7 +154,7 @@
 
     /**
      * The voice services, for voice.js. [set]: its settings. [options]: `bars` in a wave, and `inUse()`, the name
-     * of what makes the audio now. `onChange()` runs when something the app shows has changed.
+     * of what makes the audio now; `isInUse(name)`, that is it, or it turns the user's recordings into text. `onChange()` runs when something the app shows has changed.
      */
     window.__ttVoiceServices = function (kit, set, options) {
         const S = window.__ttSelectors;
@@ -223,7 +223,7 @@
          */
         function leftBehind(service, plan, state) {
             const slot = slotOf(service);
-            return options.inUse() === service && isOurs(slot, state) && hasKey(slot, plan.keyId, state) ? plan.keyId : null;
+            return options.isInUse(service) && isOurs(slot, state) && hasKey(slot, plan.keyId, state) ? plan.keyId : null;
         }
 
         /** The id of the key that is saved for [service] at [endpoint], or null: then it has to be typed. */
@@ -304,6 +304,22 @@
             const active = activeId(slot, state);
             if (plan.service === 'elevenlabs') return active !== null && (active === plan.keyId || !leftBehind(plan.service, plan, state));
             return active === plan.keyId;
+        }
+
+        /**
+         * Saves [value] as [slot]'s active key, which replaces the one there, named [label] or else ElevenLabs. Throws while a
+         * Connect is still busy with one.
+         */
+        async function replaceKey(slot, value, label) {
+            await loadSecrets();
+            await connecting;
+            if (writesRunning > 0) throw new Error('Key still being saved');
+            writesRunning++;
+            const writing = writeKey(slot, value, label ? OUR_LABEL + label : KEY_LABELS.elevenlabs);
+            const writeEnded = function () { writesRunning--; };
+            writing.then(writeEnded, writeEnded);
+            await limited(KEY_LIMIT_MS, new AbortController(), function () { return writing; });
+            if (slot === V.elevenLabsSecret) elevenVoices = null;
         }
 
         // ---- What is set up
@@ -769,6 +785,16 @@
         }
 
         return {
+            /** For voice-to-text.js: who else needs a key asks for it here. */
+            keys: {
+                limited: limited, activeId: activeId, replace: replaceKey,
+                /** The keys as they are on the server now, within [ms]. */
+                read: async function (ms) {
+                    await loadSecrets();
+                    return limited(ms, new AbortController(), readKeys);
+                },
+                holdElevenLabs: function (signal) { return holdKey(planOf('elevenlabs', saved('elevenlabs')), signal); },
+            },
             names: NAMES, isSetUp: isSetUp, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice, make: make, onReady: onReady,
             actions: {
                 connectVoiceService: connect,

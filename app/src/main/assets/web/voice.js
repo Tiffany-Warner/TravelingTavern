@@ -7,8 +7,8 @@
 // one goes through the Scene sheet's own path (scene.js), which asks this part for the note and hands it the reply.
 //
 // The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a
-// file in SillyTavern. The user's own notes come with theirs (voice-own.js). The file's path is only ever in the mark:
-// in SillyTavern's own places for media it would be sent to the model. SillyTavern's own text-to-speech extension is
+// file in SillyTavern. The user's own notes come with theirs (voice-own.js), and can be put right (voice-fix.js).
+// The file's path is only ever in the mark: in SillyTavern's own places for media it would be sent to the model. SillyTavern's own text-to-speech extension is
 // never read or changed.
 //
 // Texts, prompts and paths are never logged or posted as an error. The text to read goes to the app, which needs it.
@@ -152,8 +152,13 @@
             upload: upload, deleteFile: deleteFile, onSent: takeOwn, onReplyOver: keepOwn, isFree: isFree, marksOf: marksOf,
             bytesOf: bytesOf, isAbout: isAbout, isSameChat: isSameChat, isSetUp: isSetUp,
         });
-        const set = window.__ttAppPrompts(kit, { key: 'voice', originals: { prompt: ORIGINAL_PROMPT }, values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other'], onChange: report });
-        const services = window.__ttVoiceServices(kit, set, { bars: WAVE_BARS, inUse: service, onChange: function () { safely(report); } });
+        const fixing = window.__ttFixVoiceNotes(kit, { isFromUser: isFromUser, isFree: isFree, moveNote: moveNote });
+        const set = window.__ttAppPrompts(kit, {
+            key: 'voice', originals: { prompt: ORIGINAL_PROMPT }, onChange: report,
+            values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other', 'toText'],
+        });
+        const services = window.__ttVoiceServices(kit, set, { bars: WAVE_BARS, inUse: service, isInUse: isInUse, onChange: function () { safely(report); } });
+        const hearing = window.__ttVoiceToText(kit, set, services.keys, own.takeRecording);
 
         /** The open chat the things below belong to. */
         let chat = null;
@@ -163,7 +168,11 @@
         const problems = new Map();
         /** Audio being made or fetched, by note: `{ requestId, isCancelled, controller }`. */
         const jobs = new Map();
-        /** Audio in memory until the chat closes, by note: `{ from, url, blob, seconds, wave, by, path, isMarked, isKept, isKeeping, isSaving }`. */
+        /**
+         * Audio in memory until the chat closes, by note: `{ from, url, blob, seconds, wave, by, path, isMarked, isKept, isKeeping,
+         * isSaving }`. One the user just sent also has `nextSave`, the watch on the save with its mark, and `isAwaited`: its
+         * reply isn't over, so nothing else saves it yet.
+         */
         const clips = new Map();
         /** What the app is making, by request: `{ pieces, end }`. */
         const requests = new Map();
@@ -205,13 +214,18 @@
             return saved === PHONE || services.isSetUp(saved) ? saved : NO_SERVICE;
         }
 
+        /** [name] makes the characters' audio or turns the user's recordings into text. */
+        function isInUse(name) {
+            return service() === name || hearing.inUse() === name;
+        }
+
         function isSetUp() {
             return service() !== NO_SERVICE;
         }
 
         function report() {
             const inUse = service();
-            kit.post('voiceSettings', Object.assign({ service: inUse }, services.state(), services.choicesOf(inUse)));
+            kit.post('voiceSettings', Object.assign({ service: inUse }, services.state(), hearing.state(), services.choicesOf(inUse)));
         }
 
         function answerChange(requestId, change) {
@@ -229,6 +243,14 @@
             answerChange(requestId, window.__ttChangeSettings(kit, function () { return set; }, 'service', function () {
                 return name === NO_SERVICE || name === PHONE ? name : null;
             }));
+        }
+
+        /**
+         * Saves who turns the user's voice notes into text: `phone`, or a service with its [key], typed or empty for the
+         * saved one. Answered like [setVoiceService].
+         */
+        function setTextService(requestId, name, key) {
+            answerChange(requestId, hearing.choose(name, key));
         }
 
         /** Saves [voice] of the service in use for [characterId]; null: for everyone. Null [voice]: none of their own. Answered like [setVoiceService]. */
@@ -337,6 +359,37 @@
             return [message[M.sendDate], shownSwipe(message), message[M.text]].join('\n');
         }
 
+        /** A note of the user's gets another text: `{ message, key }`, or null. */
+        let moving = null;
+
+        /** Runs [change], which gives the user's voice note [message] another text; what is shown, played or kept of it goes along. */
+        async function moveNote(message, change) {
+            const mine = moving = { message: message, key: keyOf(message) };
+            try {
+                await change();
+            } finally {
+                followNote();
+                if (moving === mine) moving = null;
+                draw();
+            }
+        }
+
+        function followNote() {
+            const from = moving ? moving.key : null;
+            const to = moving ? keyOf(moving.message) : null;
+            if (from === to) return;
+            moving.key = to;
+            cancelJob(from);
+            if (open.delete(from)) open.add(to);
+            [problems, clips].forEach(function (map) {
+                if (!map.has(from)) return;
+                map.set(to, map.get(from));
+                map.delete(from);
+            });
+            if (player && player.key === from) player.key = to;
+            if (wanted === from) wanted = to;
+        }
+
         function find(key) {
             return messages().find(function (message) { return !!message && keyOf(message) === key && noteOf(message) !== null; }) || null;
         }
@@ -442,6 +495,7 @@
         function onEdited(id) {
             safely(function () {
                 const message = messages()[Number(id)];
+                followNote();
                 if (message) dropAudio(message);
                 draw();
             });
@@ -605,6 +659,8 @@
             const clip = clips.get(key);
             if (!clip) return;
             clips.delete(key);
+            // Its save is of no use anymore, and could be waited for a long time.
+            if (clip.nextSave) clip.nextSave.stop();
             URL.revokeObjectURL(clip.url);
         }
 
@@ -941,7 +997,12 @@
             parts.again = button('tt-voice-again', null, function () { tapPlay(parts.key); });
             parts.again.textContent = 'Try again';
             text.before(row, parts.dots);
-            text.after(parts.problem, parts.again);
+            parts.redo = el('div', 'tt-voice-redo');
+            parts.fix = button('tt-voice-fix', parts.redo, function () { tapRedo('fix', parts.key); });
+            parts.fix.textContent = 'Fix the text';
+            parts.record = button('tt-voice-record', parts.redo, function () { tapRedo('again', parts.key); });
+            parts.record.textContent = 'Record again';
+            text.after(parts.problem, parts.again, parts.redo);
             card.ttVoice = parts;
             return parts;
         }
@@ -949,6 +1010,12 @@
         function toggleText(key) {
             if (!open.delete(key)) open.add(key);
             draw();
+        }
+
+        /** Fix the text or Record again under note [key]: the app asks for the rest. */
+        function tapRedo(action, key) {
+            const message = find(key);
+            if (message) fixing.tap(action, message);
         }
 
         function lengthText(seconds) {
@@ -971,11 +1038,11 @@
                 element.classList.toggle(WRITING_CLASS, isBeingWritten && hasText);
                 element.classList.toggle(NOTE_CLASS, note !== null && hasText);
                 if (hasText && isBeingWritten) rowOf(card);
-                if (hasText && note) drawNote(element, rowOf(card), message, note);
+                if (hasText && note) drawNote(element, rowOf(card), message, note, id);
             });
         }
 
-        function drawNote(element, row, message, note) {
+        function drawNote(element, row, message, note, id) {
             const key = row.key = keyOf(message);
             const problem = problems.get(key);
             const about = clips.get(key) || note;
@@ -993,6 +1060,8 @@
             setTextOf(row.reason, problem ? TEXTS[problem] : '');
             row.again.hidden = problem !== 'failed';
             row.problem.hidden = !problem;
+            row.redo.hidden = !(isOpen && note.from === 'user');
+            row.record.hidden = row.redo.hidden || fixing.replyTo(id) === undefined;
 
             const played = isPlaying ? player.audio.currentTime / about.seconds * WAVE_BARS : 0;
             row.bars.forEach(function (bar, i) {
@@ -1013,11 +1082,12 @@
             actions: Object.assign({
                 setVoiceService: setVoiceService,
                 chooseServiceVoice: chooseServiceVoice,
+                setTextService: setTextService,
                 voiceAudioPiece: voiceAudioPiece,
                 voiceAudioDone: voiceAudioDone,
                 /** The user left Chat: nothing plays behind another screen. */
                 stopVoiceNote: quiet,
-            }, services.actions, own.actions),
+            }, services.actions, own.actions, fixing.actions, hearing.actions),
             onReady: onReady,
             onDecorate: function () { safely(draw); },
             onFullSillyTavern: function () { safely(quiet); },
