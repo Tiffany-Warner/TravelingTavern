@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -228,7 +230,7 @@ private fun MemoryList(state: MemoriesUiState.Ready, actions: MemoriesActions) {
     ) {
         item(key = "status") { StatusLine(state) }
         if (state.kinds.size > 1) item(key = "chips") { KindChips(state, actions.onSelectKind) }
-        if (state.cards.isEmpty()) {
+        if (state.cards.isEmpty() && state.fromOtherChats.isEmpty()) {
             item(key = "empty") {
                 Text(
                     stringResource(R.string.memories_empty),
@@ -241,7 +243,21 @@ private fun MemoryList(state: MemoriesUiState.Ready, actions: MemoriesActions) {
         items(state.cards, key = { it.uid }) { entry ->
             MemoryCard(entry = entry, onClick = { actions.onOpenMemory(state.bookName, entry.uid) })
         }
+        if (state.fromOtherChats.isNotEmpty()) item(key = "other chats") { OtherChatsHeader() }
+        items(state.fromOtherChats, key = { it.uid }) { entry ->
+            MemoryCard(entry = entry, onClick = { actions.onOpenMemory(state.bookName, entry.uid) })
+        }
     }
+}
+
+@Composable
+private fun OtherChatsHeader() {
+    Text(
+        stringResource(R.string.memories_other_chats),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() }
+    )
 }
 
 /** A summary that failed, or that may or may not have been made, when Memory jobs can't show it. */
@@ -371,10 +387,11 @@ private fun MemoriesContentPreview() {
         MemoryEntry(4, MemoryKind.Memory, MemoryTitle("[004] - ", "The lighthouse keeper's warning", "", 4), "Mara reached the lighthouse at dusk.", listOf("lighthouse"), true, 120, 160),
         MemoryEntry(9, MemoryKind.Summary, MemoryTitle("[ARC 001] - ", "Harbor City", "", 1), "Mara came looking for her brother.", emptyList(), true, tier = 1)
     )
+    val otherChat = MemoryEntry(2, MemoryKind.Memory, MemoryTitle("[002] - ", "A ship with no crew", "", 2), "The Gull drifted in at dawn.", emptyList(), true, chatFile = "Mara - 2")
     val book = MemoryBook("Harbor Story", manual = false, boundary = 160, messageCount = 199, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries, canMakeSummary = true)
     TravelingTavernTheme {
         MemoriesContent(
-            uiState = MemoriesUiState.Ready(book, listOf(MemoryKind.Memory, MemoryKind.Summary), MemoryKind.Memory, entries.take(1), MemoryCoverage(1, 160, 38)),
+            uiState = MemoriesUiState.Ready(book, listOf(MemoryKind.Memory, MemoryKind.Summary), MemoryKind.Memory, entries.take(1), MemoryCoverage(1, 160, 38), fromOtherChats = listOf(otherChat)),
             actions = MemoriesActions()
         )
     }

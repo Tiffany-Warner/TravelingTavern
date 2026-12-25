@@ -68,14 +68,40 @@ class MemoriesViewModelTest {
         MemoryBook(name, manual, boundary, count, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries)
 
     @Test
-    fun `memories newest first, other chats' memories left out, coverage from this chat's`() = runTest(dispatcher) {
+    fun `memories newest first, other chats' apart, coverage from this chat's`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1, start = 0), memory(2, 3, start = 10), memory(3, 2, chat = "Pip - 1", start = 6)))
 
         val state = viewModel().uiState.value as MemoriesUiState.Ready
 
         assertEquals(listOf(2, 1), state.cards.map { it.uid })
+        assertEquals(listOf(3), state.fromOtherChats.map { it.uid })
         assertEquals(listOf(MemoryKind.Memory), state.kinds)
         assertEquals(MemoryCoverage(first = 0, last = 29, newSince = 2), state.coverage)
+    }
+
+    @Test
+    fun `memories brought from another chat show newest first and never count for this one`() = runTest(dispatcher) {
+        val brought = listOf(memory(1, 1, chat = "Mara - 0"), memory(2, 3, chat = "Mara - 0"), memory(3, 2, chat = "Pip - 1")).map { it.copy(firstMessage = null, lastMessage = null) }
+        repository.book = book(brought + entry(9, MemoryKind.Summary), boundary = null, count = 4)
+        val vm = viewModel()
+
+        val state = vm.uiState.value as MemoriesUiState.Ready
+        assertEquals(emptyList<MemoryEntry>(), state.cards)
+        assertEquals(listOf(2, 3, 1), state.fromOtherChats.map { it.uid })
+        assertNull(state.coverage)
+        assertEquals(0, state.make.from)
+
+        vm.selectKind(MemoryKind.Summary)
+        val summaries = vm.uiState.value as MemoriesUiState.Ready
+        assertEquals(listOf(9), summaries.cards.map { it.uid })
+        assertEquals(emptyList<MemoryEntry>(), summaries.fromOtherChats)
+    }
+
+    @Test
+    fun `the first covered message is this chat's own, whatever another chat's memory says`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1, chat = "Mara - 0", start = 0), memory(2, 2, start = 11, end = 29)))
+
+        assertEquals(MemoryCoverage(first = 11, last = 29, newSince = 2), (viewModel().uiState.value as MemoriesUiState.Ready).coverage)
     }
 
     @Test

@@ -77,7 +77,8 @@ sealed interface MemoriesUiState {
 
     /**
      * The chat's Memory Book. [kinds]: the kinds present, for the filter chips (shown only when
-     * more than one); [selected] the chip on; [cards] that kind's entries, newest first.
+     * more than one); [selected] the chip on; [cards] that kind's entries, newest first, without the
+     * memories of other chats in the same book, which are [fromOtherChats], newest first.
      * [coverage]: null when there are no memories yet. [make]: the Make a memory button.
      * [summaryRun]: a summary that failed, or may have, with no Memory jobs to show it in.
      */
@@ -88,7 +89,8 @@ sealed interface MemoriesUiState {
         val cards: List<MemoryEntry>,
         val coverage: MemoryCoverage?,
         val make: MakeMemoryState = MakeMemoryState(block = null, from = 0, profile = null),
-        val summaryRun: SummaryRun? = null
+        val summaryRun: SummaryRun? = null,
+        val fromOtherChats: List<MemoryEntry> = emptyList()
     ) : MemoriesUiState {
         val bookName: String get() = book.name.orEmpty()
     }
@@ -109,7 +111,8 @@ sealed interface MemoriesEvent {
 /**
  * A chat's Memories: Memory Books' entries in the chat's Memory Book, read fresh when the screen
  * opens and again whenever the book is saved or one of Memory Books' jobs ends. Memories of other
- * chats sharing the book are left out; summaries, trackers and clips carry no chat, so all show.
+ * chats sharing the book are a group of their own and never count for this chat; summaries, trackers and
+ * clips carry no chat, so all show.
  * Make a memory runs Memory Books' own command, only from the user's tap.
  */
 @HiltViewModel
@@ -258,14 +261,18 @@ class MemoriesViewModel @Inject constructor(
     }
 
     private fun ready(book: MemoryBook, kind: MemoryKind?, make: MakeMemoryState): MemoriesUiState.Ready {
-        val entries = book.entries.filter { it.kind != MemoryKind.Memory || isThisChat(it) }
-        val kinds = MemoryKind.entries.filter { k -> entries.any { it.kind == k } }
+        val kinds = MemoryKind.entries.filter { k -> book.entries.any { it.kind == k } }
         val selected = kind?.takeIf { it in kinds } ?: kinds.firstOrNull()
-        val cards = entries.filter { it.kind == selected }
-            .sortedWith(compareByDescending<MemoryEntry> { it.title.number ?: Int.MIN_VALUE }.thenByDescending { it.uid })
-        return MemoriesUiState.Ready(book, kinds, selected, cards, coverage(book, entries), make)
+        val (own, others) = book.entries.partition { it.kind != MemoryKind.Memory || isThisChat(it) }
+        return MemoriesUiState.Ready(
+            book, kinds, selected, own.newestFirst(selected), coverage(book, own), make, fromOtherChats = others.newestFirst(selected)
+        )
     }
 
+    private fun List<MemoryEntry>.newestFirst(kind: MemoryKind?): List<MemoryEntry> = filter { it.kind == kind }
+        .sortedWith(compareByDescending<MemoryEntry> { it.title.number ?: Int.MIN_VALUE }.thenByDescending { it.uid })
+
+    /** [entries]: this chat's. */
     private fun coverage(book: MemoryBook, entries: List<MemoryEntry>): MemoryCoverage? {
         val boundary = book.boundary ?: return null
         val first = entries.filter { it.kind == MemoryKind.Memory }.mapNotNull { it.firstMessage }.minOrNull() ?: 0

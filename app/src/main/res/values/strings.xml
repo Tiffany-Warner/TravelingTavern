@@ -818,6 +818,7 @@
     <string name="memories_up_to_date">nothing new since</string>
     <string name="memories_number">#%1$d</string>
     <string name="memories_off">Off</string>
+    <string name="memories_other_chats">From other chats</string>
     <string name="memories_kind_memories">Memories</string>
     <string name="memories_kind_summaries">Summaries</string>
     <string name="memories_kind_trackers">Trackers</string>
@@ -1206,4 +1207,77 @@
     <string name="make_summary_kinds_note">Start with an Arc. Chapters are for very long stories. Once you have a Chapter, Book shows up here too, and so on.</string>
     <string name="make_summary_originals_info">What does Turn off the originals do?</string>
     <string name="make_summary_originals_info_text">The AI reads the summary instead of the memories it was made from. The memories stay in your lorebook, and you can turn them back on there.</string>
+    <string name="continue_chat_title">Continue in a new chat</string>
+    <string name="continue_chat_with">with %1$s</string>
+    <string name="continue_chat_intro_memories">Start a fresh chat. %1$s keeps the memories from this one.</string>
+    <string name="continue_chat_intro">Start a fresh chat with a first message you write.</string>
+    <string name="continue_chat_info">How does this work?</string>
+    <string name="continue_chat_info_title">How this works</string>
+    <string name="continue_chat_info_intro">The messages stay behind and the memories come along, like skipping ahead in the story.</string>
+    <string name="continue_chat_info_along">Comes along:</string>
+    <string name="continue_chat_info_along_text">\u0020the memories, and what you set for this chat, such as its persona and background.</string>
+    <string name="continue_chat_info_behind">Stays behind:</string>
+    <string name="continue_chat_info_behind_text">\u0020the messages. %1$s only remembers what is in a memory.</string>
+    <string name="continue_chat_info_after">After that, the two chats are separate. New memories in one don\'t show up in the other.</string>
+    <string name="continue_chat_message">%1$s\'s first message</string>
+    <string name="continue_chat_message_line">Sets the scene for the new chat.</string>
+    <string name="continue_chat_message_hint">What does %1$s say first?</string>
+    <string name="continue_chat_greeting">Use a greeting</string>
+    <string name="continue_chat_greeting_line">Pick one and change it as you like.</string>
+    <string name="continue_chat_greeting_first">First message</string>
+    <string name="continue_chat_greeting_other">Other greeting %1$d</string>
+    <string name="continue_chat_replace_title">Replace what you wrote?</string>
+    <string name="continue_chat_replace">Replace</string>
+    <string name="continue_chat_memories_loading">Reading the memories</string>
+    <plurals name="continue_chat_memories_along">
+        <item quantity="one">%1$d memory comes along</item>
+        <item quantity="other">%1$d memories come along</item>
+    </plurals>
+    <plurals name="continue_chat_others_along">
+        <item quantity="one">%1$s comes along</item>
+        <item quantity="other">%1$s come along</item>
+    </plurals>
+    <string name="continue_chat_with_others">With %1$s</string>
+    <plurals name="continue_chat_summaries">
+        <item quantity="one">%1$d summary</item>
+        <item quantity="other">%1$d summaries</item>
+    </plurals>
+    <plurals name="continue_chat_trackers">
+        <item quantity="one">%1$d tracker</item>
+        <item quantity="other">%1$d trackers</item>
+    </plurals>
+    <plurals name="continue_chat_clips">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clips</item>
+    </plurals>
+    <string name="continue_chat_two">%1$s and %2$s</string>
+    <string name="continue_chat_three">%1$s, %2$s and %3$s</string>
+    <string name="continue_chat_covered">Every message is in a memory.</string>
+    <plurals name="continue_chat_uncovered">
+        <item quantity="one">The last message isn\'t in a memory, so %2$s won\'t remember it.</item>
+        <item quantity="other">The last %1$d messages aren\'t in a memory, so %2$s won\'t remember them.</item>
+    </plurals>
+    <plurals name="continue_chat_uncovered_all">
+        <item quantity="one">This chat\'s only message isn\'t in a memory, so %2$s won\'t remember it.</item>
+        <item quantity="other">This chat\'s %1$d messages aren\'t in a memory, so %2$s won\'t remember them.</item>
+    </plurals>
+    <string name="continue_chat_none_yet">No memories to bring yet</string>
+    <string name="continue_chat_none">No memories to bring</string>
+    <string name="continue_chat_no_book">This chat has no Memory Book yet, so %1$s starts fresh.</string>
+    <string name="continue_chat_no_book_manual">Memory Books picks it in full SillyTavern.</string>
+    <string name="continue_chat_memory_books_off">%1$s starts fresh. Memories come from Memory Books, a SillyTavern extension.</string>
+    <string name="continue_chat_lorebook_along">The lorebook %1$s comes along.</string>
+    <string name="continue_chat_starting">Starting…</string>
+    <string name="continue_chat_stays">This chat stays in your chat list.</string>
+    <string name="continue_chat_blank">Write a first message, or pick a greeting.</string>
+    <string name="continue_chat_without_title">Start without the memories?</string>
+    <string name="continue_chat_without_text">They couldn\'t be read, so %1$s starts fresh. The old chat keeps them.</string>
+    <string name="continue_chat_without_start">Start anyway</string>
+    <string name="continue_chat_busy">Wait until the reply is saved, then try again.</string>
+    <string name="continue_chat_editing">Finish editing your message first.</string>
+    <string name="continue_chat_not_open">This chat isn\'t open any more. Go back and open it again.</string>
+    <string name="continue_chat_copy_failed">Couldn\'t copy the memories, so nothing was started. Try again.</string>
+    <string name="continue_chat_save_failed">Couldn\'t start the new chat. Try again.</string>
+    <string name="continue_chat_copy_left">A copy named %1$s is in your lorebooks.</string>
+    <string name="continue_chat_no_answer">SillyTavern didn\'t answer. Check your chat list before you try again.</string>
 </resources>
