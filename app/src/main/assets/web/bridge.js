@@ -3964,7 +3964,7 @@
         return isSillyTavernBusy(ctx) || replySettling || replySavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, scene.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern

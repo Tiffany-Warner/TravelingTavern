@@ -229,6 +229,64 @@
             bookPart: ' Part ',
         }),
         /**
+         * The Scene sheet's Mind read (scene.js). `chat_metadata.script_injects` holds a chat's saved prompt
+         * injections by id, as `/inject` writes them; slash-commands.js puts them in the page's prompts under
+         * `script_inject_<id>` at every chat change. Only its own two entries are touched. Tried on 1.19.1.
+         */
+        scene: Object.freeze({
+            injections: 'script_injects',
+            /** The two entries: the note while Mind read is on, and the one after it was turned off. */
+            on: 'tt-mind-read',
+            off: 'tt-mind-read-off',
+            promptPrefix: 'script_inject_',
+            /** context: (key, text, position, depth, scan, role) sets one of the page's prompts. */
+            setPrompt: 'setExtensionPrompt',
+            /** context: the page's prompts by key. clearChat() replaces the object: read a fresh context. */
+            prompts: 'extensionPrompts',
+            /** extension_prompt_types.IN_CHAT and extension_prompt_roles.SYSTEM. */
+            inChat: 1,
+            system: 0,
+            slashCommandsPath: '/scripts/slash-commands.js',
+            /** () puts the chat's saved injections in the page's prompts. */
+            applySaved: 'processChatSlashCommands',
+            /** Request types, the first argument of GENERATION_STARTED; a plain send is `normal`. */
+            types: Object.freeze({
+                regenerate: 'regenerate',
+                swipe: 'swipe',
+                continue: 'continue',
+                impersonate: 'impersonate',
+                /** A background request, for example another extension's. */
+                quiet: 'quiet',
+            }),
+            /** (data, dryRun) once a request's prompt is complete, before it is sent. */
+            requestBuilt: 'GENERATE_AFTER_DATA',
+            stopped: 'GENERATION_STOPPED',
+            /** script.js export: () saves the settings; swallows its errors, and SETTINGS_UPDATED follows only a save that worked. */
+            saveSettings: 'saveSettings',
+            settingsSaved: 'SETTINGS_UPDATED',
+            /** extensionSettings: the regex extension's scripts for every chat. */
+            regexScripts: 'regex',
+            /**
+             * A regex script as that extension saves it: `placement` 2 is the character's messages, and
+             * `markdownOnly` means the text on the screen only, never the chat file or the prompt.
+             */
+            displayScript: Object.freeze({
+                id: 'tt-mind-read-lines',
+                scriptName: 'Mind read lines (TravelingTavern)',
+                findRegex: '/^([ \\t]*>[ \\t]*💭[^\\n]*)\\n(?!\\s*\\n|[ \\t]*>)/gmu',
+                replaceString: '$1\n\n',
+                trimStrings: Object.freeze([]),
+                placement: Object.freeze([2]),
+                disabled: false,
+                markdownOnly: true,
+                promptOnly: false,
+                runOnEdit: false,
+                substituteRegex: 0,
+                minDepth: null,
+                maxDepth: null,
+            }),
+        }),
+        /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
          * (not exported) and redraw it the way the desktop character editor does after a save
          * (`createOrEditCharacter`). Verified in the 1.19.1 source.

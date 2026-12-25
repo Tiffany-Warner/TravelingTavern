@@ -24,6 +24,7 @@
      .mes[is_user][is_system] one message; .mesAvatarWrapper, .swipe_left,
                               .mes_block (.ch_name, .mes_text, …), .swipeRightBlock
                               (.swipe_right, .swipes-counter)
+     .mes_text > blockquote   a quote in a message (a line that starts with >)
      .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …) inline editor buttons
      #curEditTextarea         SillyTavern's inline editor
      .mes_reasoning_details   the reasoning block; .mes_reasoning_header is its bar ("Thought for …") with
@@ -206,6 +207,16 @@ body.tt-clean #chat .mes[is_user="true"] .mes_text em,
 body.tt-clean #chat .mes[is_user="true"] .mes_text i {
     color: inherit;
     opacity: 0.75;
+}
+
+/* A quote in a character's message, which is how Mind read's thoughts are written: a line in the accent
+   color on its left, in italics, without SillyTavern's darker box. */
+body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote {
+    margin: 0;
+    padding: 0 0 0 12px;
+    border-left: 3px solid var(--tt-primary);
+    background: none;
+    font-style: italic;
 }
 
 /* Reasoning: only the "Thought for …" bar shows, in the app's message-field colors (SillyTavern's
