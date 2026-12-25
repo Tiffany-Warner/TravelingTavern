@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,8 @@ import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
+import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
+import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
 import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
@@ -114,6 +117,7 @@ data class ChatActions(
     val onConfirmationDismissed: () -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
     val onPersonaClick: () -> Unit = {},
+    val onSceneClick: () -> Unit = {},
     val onConnectModel: () -> Unit = {},
     val onOpenApiConnections: () -> Unit = {},
     val onRetryOpen: () -> Unit = {},
@@ -155,7 +159,8 @@ fun ChatScreen(
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
     memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
     pickViewModel: ChatPickViewModel = hiltViewModel(),
-    displayViewModel: ChatDisplayViewModel = hiltViewModel()
+    displayViewModel: ChatDisplayViewModel = hiltViewModel(),
+    sceneViewModel: SceneViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -163,6 +168,7 @@ fun ChatScreen(
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
     val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
+    val scene by sceneViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
     LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
@@ -184,6 +190,7 @@ fun ChatScreen(
     val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
     ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
     if (chatDisplay.open) ChatDisplaySheet(state = chatDisplay, onSet = displayViewModel::set, onDismiss = displayViewModel::dismiss)
+    if (scene.isOpen) SceneSheet(state = scene, onMindReadChange = sceneViewModel::setMindRead, onDismiss = sceneViewModel::dismiss)
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -205,6 +212,7 @@ fun ChatScreen(
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
             onInputBarHeightChange = onInputBarHeightChange,
             onPersonaClick = onOpenPersonas,
+            onSceneClick = sceneViewModel::open,
             onConnectModel = viewModel::onConnectModel,
             onOpenApiConnections = onOpenApiConnections,
             onRetryOpen = viewModel::onRetryOpen,
@@ -220,6 +228,7 @@ fun ChatScreen(
             onOpenChatDisplay = displayViewModel::open
         ),
         picking = picking,
+        mindReadOn = scene.mindRead == true,
         memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingReview = waitingReview,
         jobNotice = memoryJobs.notice,
@@ -392,6 +401,7 @@ fun ChatContent(
     jobNotice: MemoryJobNotice? = null,
     memoryBooksOn: Boolean = false,
     picking: ChatPickUiState? = null,
+    mindReadOn: Boolean = false,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -452,7 +462,7 @@ fun ChatContent(
                     modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
                 )
             } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
-                MeasuredInputBar(ready = ready, input = input, actions = actions, onTopChange = { inputBarTop = it })
+                MeasuredInputBar(ready = ready, input = input, mindReadOn = mindReadOn, actions = actions, onTopChange = { inputBarTop = it })
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).imePadding())
@@ -476,16 +486,19 @@ fun ChatContent(
 
 /**
  * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell
- * and its top edge's screen Y to [onTopChange].
+ * and its top edge's screen Y to [onTopChange]. Scene puts the keyboard away for good: closing the sheet
+ * doesn't bring it back.
  */
 @Composable
 private fun MeasuredInputBar(
     ready: ChatUiState.Ready?,
     input: String,
+    mindReadOn: Boolean,
     actions: ChatActions,
     onTopChange: (Float) -> Unit
 ) {
     val density = LocalDensity.current
+    val focus = LocalFocusManager.current
     ChatInputBar(
         text = input,
         generating = ready?.generating == true,
@@ -496,6 +509,13 @@ private fun MeasuredInputBar(
         onStop = actions.onStop,
         persona = ready?.persona,
         onPersonaClick = actions.onPersonaClick,
+        // Until this chat shows, the page may have another one open.
+        mindReadOn = mindReadOn && ready != null,
+        sceneEnabled = ready != null,
+        onSceneClick = {
+            focus.clearFocus()
+            actions.onSceneClick()
+        },
         modifier = Modifier
             .imePadding()
             .onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }

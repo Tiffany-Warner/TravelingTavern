@@ -47,6 +47,8 @@ object BridgeMessageParser {
             "characterDraft" -> decode(obj, BridgeMessage.CharacterDraft.serializer())
             "importResult" -> decode(obj, BridgeMessage.ImportResult.serializer())
             "newChatResult" -> decode(obj, BridgeMessage.NewChatResult.serializer())
+            "mindRead" -> decode(obj, BridgeMessage.MindRead.serializer())
+            "mindReadResult" -> decode(obj, BridgeMessage.MindReadResult.serializer())
             "characterIds" -> decode(obj, BridgeMessage.CharacterIds.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())

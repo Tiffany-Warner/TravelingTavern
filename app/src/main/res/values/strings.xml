@@ -326,6 +326,13 @@
     <string name="chat_delete_message_text">It\'s removed from the chat, with all its replies.</string>
     <string name="chat_input_placeholder">Message</string>
     <string name="chat_write_for_me">Write for me</string>
+    <string name="scene_title">Scene</string>
+    <string name="scene_chip_mind_read_on">Scene, Mind read is on</string>
+    <string name="scene_mind_read">Mind read</string>
+    <string name="scene_mind_read_detail">See what %1$s is secretly thinking</string>
+    <string name="scene_load_failed">Couldn\'t load this chat\'s setting. Close this and try again.</string>
+    <string name="scene_not_saved">That change wasn\'t saved. Try again.</string>
+    <string name="scene_busy">Wait until the reply is saved, then try again.</string>
     <string name="chat_send">Send</string>
     <string name="chat_stop">Stop</string>
     <string name="chat_sent_by">Sent by %1$s</string>

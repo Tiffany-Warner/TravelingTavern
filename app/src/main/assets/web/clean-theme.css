@@ -212,11 +212,15 @@ body.tt-clean #chat .mes[is_user="true"] .mes_text i {
 /* A quote in a character's message, which is how Mind read's thoughts are written: a line in the accent
    color on its left, in italics, without SillyTavern's darker box. */
 body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote {
-    margin: 0;
+    margin: 0 0 10px;
     padding: 0 0 0 12px;
     border-left: 3px solid var(--tt-primary);
     background: none;
     font-style: italic;
+}
+
+body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote:last-child {
+    margin-bottom: 0;
 }
 
 /* Reasoning: only the "Thought for …" bar shows, in the app's message-field colors (SillyTavern's

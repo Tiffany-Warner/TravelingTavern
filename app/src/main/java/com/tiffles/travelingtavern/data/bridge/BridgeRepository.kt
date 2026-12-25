@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
+import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.personas.Persona
@@ -37,6 +38,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _generating = MutableStateFlow(false)
     private val _replySaveStuck = MutableStateFlow(false)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
+    private val _mindRead = MutableStateFlow<ChatMindRead?>(null)
     private val _memoryPreview = MutableStateFlow<BridgeMessage.Preview?>(null)
     private val _memoryJobs = MutableStateFlow<BridgeMessage.MemoryJobs?>(null)
     private val _popupWaiting = MutableStateFlow(false)
@@ -86,6 +88,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** The chat open in the page (null for none, a group chat, or not known yet); null again on every reload. */
     val openChat: StateFlow<ChatRef?> = _openChat.asStateFlow()
 
+    /** Whether Mind read is on in the chat open in the page (null while not known); null again when another chat opens and on every reload. */
+    val mindRead: StateFlow<ChatMindRead?> = _mindRead.asStateFlow()
+
     /** Memory Books' preview open in the page (null for none); null again on every reload. */
     val memoryPreview: StateFlow<BridgeMessage.Preview?> = _memoryPreview.asStateFlow()
 
@@ -120,6 +125,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _generating.value = false
         _replySaveStuck.value = false
         _openChat.value = null
+        _mindRead.value = null
         _memoryPreview.value = null
         _memoryJobs.value = null
         _popupWaiting.value = false
@@ -158,8 +164,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.ReplySaveStuck -> _replySaveStuck.value = message.stuck
-            is BridgeMessage.ChatChanged -> _openChat.value = chatRef(message.characterId, message.chatFile)
-            is BridgeMessage.ChatOpened -> _openChat.value = chatRef(message.characterId, message.chatFile)
+            is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
+            is BridgeMessage.ChatOpened -> onOpenChat(chatRef(message.characterId, message.chatFile))
+            is BridgeMessage.MindRead -> _mindRead.value = ChatMindRead(ChatRef(message.characterId, message.chatFile), message.on)
             is BridgeMessage.Error -> Log.w(TAG, "Bridge reported an error")
             is BridgeMessage.Preview -> _memoryPreview.value = message
             is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
@@ -179,7 +186,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ChatLorebook,
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
             is BridgeMessage.CharacterDraft, is BridgeMessage.ImportResult, is BridgeMessage.CharacterIds,
-            is BridgeMessage.NewChatResult,
+            is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
@@ -209,6 +216,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.CharacterDraft -> if (ok) "characterDraft ok" else "characterDraft ${error.orEmpty()}"
         is BridgeMessage.ImportResult -> if (ok) "importResult ok" else "importResult ${error.orEmpty()}"
         is BridgeMessage.NewChatResult -> if (ok) "newChatResult ok" else "newChatResult ${error.orEmpty()}"
+        is BridgeMessage.MindRead -> "mindRead $on"
+        is BridgeMessage.MindReadResult -> if (ok) "mindReadResult ok" else "mindReadResult ${error.orEmpty()}"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"
         is BridgeMessage.ReplySaveStuck -> "replySaveStuck $stuck"
@@ -242,6 +251,12 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.SummaryStarted -> if (ok) "summaryStarted ok jobs=$jobs" else "summaryStarted ${error.orEmpty()}"
         is BridgeMessage.MemoryBook -> if (ok) "memoryBook ok (${entries.size})" else "memoryBook ${error.orEmpty()}"
         else -> this::class.simpleName.orEmpty()
+    }
+
+    /** What was known about the chat before it goes with it. */
+    private fun onOpenChat(chat: ChatRef?) {
+        _openChat.value = chat
+        _mindRead.update { it?.takeIf { known -> known.chat == chat } }
     }
 
     private fun chatRef(characterId: String?, chatFile: String?): ChatRef? =

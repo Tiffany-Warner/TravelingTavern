@@ -254,6 +254,14 @@ sealed interface BridgeMessage {
         override fun toString() = "NewChatResult(requestId=$requestId, ok=$ok, error=$error)"
     }
 
+    /** Whether Mind read is [on] in character [characterId]'s chat [chatFile], the page's open chat. */
+    @Serializable
+    data class MindRead(val characterId: String, val chatFile: String, val on: Boolean) : BridgeMessage
+
+    /** The answer to `setMindRead`. [error]: `busy`, `notFound` (another chat is open) or `failed`. */
+    @Serializable
+    data class MindReadResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
     /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
     @Serializable
     data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage {

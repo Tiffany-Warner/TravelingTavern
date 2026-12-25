@@ -1,0 +1,106 @@
+package com.tiffles.travelingtavern.ui.chat.scene.components
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.chat.scene.SceneProblem
+import com.tiffles.travelingtavern.ui.chat.scene.SceneUiState
+import com.tiffles.travelingtavern.ui.components.SwitchRow
+import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+
+/** What the Scene chip opens. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SceneSheet(state: SceneUiState, onMindReadChange: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
+        SceneSheetContent(state = state, onMindReadChange = onMindReadChange)
+    }
+}
+
+/** The sheet's content: title, what went wrong, and Mind read's switch. */
+@Composable
+fun SceneSheetContent(state: SceneUiState, onMindReadChange: (Boolean) -> Unit) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        Text(
+            text = stringResource(R.string.scene_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() }
+        )
+        state.problem?.let { SceneProblemLine(it) }
+        SwitchRow(
+            label = stringResource(R.string.scene_mind_read),
+            supporting = stringResource(R.string.scene_mind_read_detail, state.characterName),
+            checked = state.mindRead == true,
+            enabled = state.canSwitch,
+            onCheckedChange = onMindReadChange,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+/** A red line with its icon; TalkBack reads it when it appears. */
+@Composable
+private fun SceneProblemLine(problem: SceneProblem) {
+    val text = when (problem) {
+        SceneProblem.LoadFailed -> R.string.scene_load_failed
+        SceneProblem.NotSaved -> R.string.scene_not_saved
+        SceneProblem.Busy -> R.string.scene_busy
+    }
+    Row(
+        modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_error),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Preview(name = "Scene · light", showBackground = true)
+@Preview(name = "Scene · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SceneSheetPreview() {
+    TravelingTavernTheme {
+        Surface { SceneSheetContent(SceneUiState(isOpen = true, characterName = "Theo", mindRead = true), onMindReadChange = {}) }
+    }
+}
+
+@Preview(name = "Scene · not saved", showBackground = true)
+@Composable
+private fun SceneSheetNotSavedPreview() {
+    TravelingTavernTheme {
+        Surface {
+            SceneSheetContent(
+                SceneUiState(isOpen = true, characterName = "Theo", mindRead = false, problem = SceneProblem.NotSaved),
+                onMindReadChange = {}
+            )
+        }
+    }
+}

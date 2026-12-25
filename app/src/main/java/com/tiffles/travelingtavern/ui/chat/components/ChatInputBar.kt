@@ -29,11 +29,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.ui.chat.scene.components.SceneChip
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * The Chat screen's message bar: one rounded container holding the field, with Write for me and
- * Send pinned to its bottom-right corner, and the [persona] chip below it (once known). The field
+ * Send pinned to its bottom-right corner, and below it the [persona] chip (once known) and the Scene
+ * chip, which works only while [sceneEnabled] and no reply is written. The field
  * grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its last line. While a reply is
  * generating, Stop replaces Send and Write for me is disabled. There is no mic: voice typing is
  * the keyboard's.
@@ -49,12 +51,19 @@ fun ChatInputBar(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
     persona: Persona? = null,
-    onPersonaClick: () -> Unit = {}
+    onPersonaClick: () -> Unit = {},
+    mindReadOn: Boolean = false,
+    sceneEnabled: Boolean = true,
+    onSceneClick: () -> Unit = {}
 ) {
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MessageContainer(text, generating, canSend, onTextChange, onSend, onWriteForMe, onStop)
-            persona?.let { PersonaChip(persona = it, onClick = onPersonaClick) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The persona's name is cut short first, so Scene always shows whole.
+                persona?.let { PersonaChip(persona = it, onClick = onPersonaClick, modifier = Modifier.weight(1f, fill = false)) }
+                SceneChip(mindReadOn = mindReadOn, enabled = sceneEnabled && !generating, onClick = onSceneClick)
+            }
         }
     }
 }
@@ -155,7 +164,8 @@ private fun ChatInputBarTextPreview() {
             onSend = {},
             onWriteForMe = {},
             onStop = {},
-            persona = Persona("1-Mira.png", "Mira", "", "", null, isActive = true, isDefault = false)
+            persona = Persona("1-Mira.png", "Mira", "", "", null, isActive = true, isDefault = false),
+            mindReadOn = true
         )
     }
 }

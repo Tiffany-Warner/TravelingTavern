@@ -35,7 +35,7 @@ import kotlin.coroutines.resume
  * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection], [countTokens], [requestCharacterIds] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -269,6 +269,16 @@ class BridgeClient @Inject constructor(
      * nothing. Not gated: it only sets a flag in the page.
      */
     suspend fun leaveNewChat(requestId: String) = runUnchecked(BridgeScript.call("leaveNewChat", JsonPrimitive(requestId)))
+
+    /** Asks for `mindRead`, the open chat's state; nothing comes while the page has no chat open or is loading one. */
+    suspend fun requestMindRead() = run(BridgeScript.call("requestMindRead"), CommandOrigin.App)
+
+    /**
+     * Turns Mind read [on] or off in character [characterId]'s chat [chatFile], which must be the open one, and
+     * saves the chat. Answered by `mindReadResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun setMindRead(requestId: String, characterId: String, chatFile: String, on: Boolean) =
+        run(BridgeScript.call("setMindRead", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(on)))
 
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =

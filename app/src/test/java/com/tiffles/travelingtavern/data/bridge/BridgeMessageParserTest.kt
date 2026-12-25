@@ -435,6 +435,20 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `Mind read's state and the answer to its switch`() {
+        assertEquals(
+            BridgeMessage.MindRead(characterId = "Theo.png", chatFile = "Theo - 1", on = true),
+            parse("""{"v":1,"type":"mindRead","characterId":"Theo.png","chatFile":"Theo - 1","on":true}""")
+        )
+        assertNull(parse("""{"v":1,"type":"mindRead","characterId":"Theo.png","chatFile":"Theo - 1"}"""))
+        assertEquals(
+            BridgeMessage.MindReadResult(requestId = "m1", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"mindReadResult","requestId":"m1","ok":false,"error":"busy"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"mindReadResult","ok":true}"""))
+    }
+
+    @Test
     fun `a recent chat says whether SillyTavern marks it as changed`() {
         val raw = """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","tainted":true},{"characterId":"New.png"}]}"""
         assertEquals(listOf(true, false), (parse(raw) as BridgeMessage.RecentChats).items.map { it.tainted })
