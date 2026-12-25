@@ -2465,6 +2465,8 @@
             },
             onReady: onReady,
             onFullSillyTavern: onFullSillyTavern,
+            /** For the other parts (kit.memoryBook()). */
+            memoryBook: { manualBook: manualBook, entryKind: entryKind },
             busy: async function () { return starting || await memoryBusy(); },
             /** Calls [fn] once, at Memory Books' next jobs change or lorebook save. */
             onChange: function (fn) { busyWaiters.push(fn); },

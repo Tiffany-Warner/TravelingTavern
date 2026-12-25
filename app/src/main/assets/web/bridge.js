@@ -187,7 +187,8 @@
 
     /**
      * One /api/chats/recent row → { characterId, chatFile, lastMessage, lastMessageAt, messageCount }.
-     * messageCount is null when the row has no usable count, so the app shows the chat.
+     * messageCount is null when the row has no usable count, so the app shows the chat. `tainted`:
+     * the chat got past its greeting, or began with a message of the user's own.
      */
     function toRecentChat(row) {
         const F = S.recentChat;
@@ -202,6 +203,7 @@
             lastMessage: count !== 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
             lastMessageAt: isNaN(at) ? null : at,
             messageCount: count,
+            tainted: (row[F.metadata] || {})[S.chatMetadataTainted] === true,
         };
     }
 
@@ -210,7 +212,9 @@
         const ctx = context();
         if (!ctx) return;
         // One extra per character: the app drops untouched chats after the server's cut.
-        postJson(ctx, S.api.recentChats, { max: S.api.recentChatsMax + characterList(ctx).length })
+        const body = { max: S.api.recentChatsMax + characterList(ctx).length };
+        body[S.recentChat.withMetadata] = true;
+        postJson(ctx, S.api.recentChats, body)
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
@@ -654,7 +658,7 @@
      * `{ name, saved: true }`.
      */
     async function cardLorebookName(ctx, wi, card, converted, again) {
-        const utils = await import(new URL(W.utilsPath, location.href).href);
+        const utils = await utilsModule();
         const own = cardValue(card, W.characterBook)[W.bookName];
         const wanted = (typeof own === 'string' && own.trim()) || card[S.character.name] + "'s Lorebook";
         const base = Array.from(String(await utils[W.sanitizeName](wanted))).slice(0, LOREBOOK_NAME_MAX).join('').trim() || 'Lorebook';
@@ -830,7 +834,7 @@
                     return;
                 }
                 const wi = await worldInfo();
-                const utils = await import(new URL(W.utilsPath, location.href).href);
+                const utils = await utilsModule();
                 const saved = await utils[W.sanitizeName](name);
                 const existing = await serverLorebookNames(ctx);
                 if (existing.some(function (n) { return utils[W.sameName](n, saved); })) {
@@ -2705,14 +2709,20 @@
     }
 
     async function chatFileExists(ctx, id, chatFile) {
+        const files = await chatFiles(ctx, id);
+        return files !== null && files.indexOf(chatFile) >= 0;
+    }
+
+    /** The names of character [id]'s chat files on the server; null when it doesn't say. */
+    async function chatFiles(ctx, id) {
         const F = S.characterChats;
         const body = {};
         body[F.avatar] = id;
         body[F.simple] = true;
         const response = await postJson(ctx, S.characterChatsApi, body);
-        if (!response.ok) return false;
+        if (!response.ok) return null;
         const files = await response.json();
-        return Array.isArray(files) && files.some(function (f) { return f && f[F.chatFile] === chatFile; });
+        return Array.isArray(files) ? files.map(function (f) { return f && f[F.chatFile]; }) : null;
     }
 
     /**
@@ -2721,9 +2731,10 @@
      * opening it earlier clears the chat under the reply). Rejects if that takes longer than
      * SELECT_WAIT_MS (re-armed while [switchWaitGoesOn]: a reply's save pending, or the switch
      * about to start) or select [serial] is replaced (`superseded`), and never opens late: Chat
-     * covers the page meanwhile and opens again when the reply ends.
+     * covers the page meanwhile and opens again when the reply ends. [isWanted], optional: false
+     * ends the wait the same way.
      */
-    function openOtherChat(ctx, chatFile, serial) {
+    function openOtherChat(ctx, chatFile, serial, isWanted) {
         return new Promise(function (resolve, reject) {
             let done = false;
             let timer = null;
@@ -2736,7 +2747,7 @@
                 reject(new Error('Chat not opened within ' + SELECT_WAIT_MS + ' ms'));
             }
             timer = setTimeout(onTimeout, SELECT_WAIT_MS);
-            whenSwitchAllowed(serial, function () { return done; })
+            whenSwitchAllowed(serial, function () { return done || (!!isWanted && !isWanted()); })
                 .then(function (allowed) {
                     if (done) return null;
                     done = true;
@@ -2818,6 +2829,23 @@
             await waitUntilNotGenerating();
             await context()[S.context.reloadCurrentChat]();
         }
+    }
+
+    /**
+     * Opens [chatFile], a file of the open character that was just saved, unless [isWanted] says no first
+     * or a newer open replaces it. True once it is the open chat and loaded.
+     */
+    async function openSavedChat(chatFile, isWanted) {
+        const mine = ++openSerial;
+        await whenChatLoaded();
+        if (mine !== openSerial || !isWanted()) return false;
+        const id = currentCharacterId(context());
+        await openOtherChat(context(), chatFile, ++selectSerial, isWanted);
+        const ctx = context();
+        // SillyTavern doesn't say when the file couldn't be loaded: the chat is empty then.
+        if (!isOpenChat(ctx, id, chatFile) || chatLoading(ctx) || chatOf(ctx).length === 0) return false;
+        await whenChatSettledAsync();
+        return true;
     }
 
     // ---- Untouched greeting ----------------------------------------------------------
@@ -3882,18 +3910,66 @@
         return isSillyTavernBusy(ctx) || replySettling || replySavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js), injected before this one, each push a
-    // factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern? }`: its actions join window.__ttBridge
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js), injected before
+    // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
-    // something, and onFullSillyTavern() runs when the user opens full SillyTavern.
+    // something, onFullSillyTavern() runs when the user opens full SillyTavern, and memoryBook is what
+    // memory-books.js lets the other parts use (kit.memoryBook()).
 
-    /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. */
+    /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {
         const wi = await worldInfo();
         evict(wi, [name]);
-        return loadForEdit(wi, name);
+        const data = await loadForEdit(wi, name);
+        if (!data && lorebookNames(wi).indexOf(name) >= 0) throw new Error('Lorebook not read');
+        return data;
+    }
+
+    /** SillyTavern's utils.js. */
+    function utilsModule() {
+        return import(new URL(W.utilsPath, location.href).href);
+    }
+
+    /**
+     * Saves [data] as the new lorebook [name], which the caller knows is free, and reads it back. Throws unless
+     * the server then lists it and has exactly [data]: SillyTavern's save doesn't say when it failed.
+     */
+    async function saveNewLorebook(name, data) {
+        const wi = await worldInfo();
+        await wi[W.module.save](name, data, true);
+        await wi[W.module.updateList]();
+        if (lorebookNames(wi).indexOf(name) < 0 || !await isSavedAs(wi, name, data)) throw new Error('Lorebook not saved');
+        sendLorebooks(false);
+    }
+
+    /** Makes the page's list of lorebooks the server's when [name] isn't in it yet (made on another page since). */
+    async function learnLorebook(name) {
+        const wi = await worldInfo();
+        if (lorebookNames(wi).indexOf(name) < 0) await wi[W.module.updateList]();
+    }
+
+    /**
+     * Whether lorebook [name] reaches the prompt in any chat of the open character already: as its Primary or
+     * an Additional one, on for every chat, or through the persona in use.
+     */
+    async function isLinkedElsewhere(name) {
+        const wi = await worldInfo();
+        const ctx = context();
+        const id = currentCharacterId(ctx);
+        return primaryLorebook(findCharacter(ctx, id)) === name ||
+            extraLorebooks(wi, charLoreKey(id)).indexOf(name) >= 0 ||
+            (wi[W.module.globalSelected] || []).indexOf(name) >= 0 ||
+            powerUser(ctx)[S.powerUser.currentPersonaLorebook] === name;
+    }
+
+    /** A message from the open character with [text], built like a card's first message; `{ message, fileTime }`. */
+    async function firstMessageOf(text) {
+        const modules = await loadGreetingModules();
+        const card = {};
+        card[S.character.firstMessage] = text;
+        return { message: buildGreeting(context(), card, modules[0], modules[1]), fileTime: modules[1][S.newChat.fileTime]() };
     }
 
     /** SillyTavern's `translate(text, key)`: [text] in the page's language (itself when not translated). */
@@ -3925,6 +4001,13 @@
         /** Another part is making something (Memory Books a memory or a summary). */
         partBusy: function () { return busyPart().then(Boolean); },
         appInForeground: function () { return appState.foreground; },
+        /** What memory-books.js shares: which book is Manual mode's, and an entry's kind. */
+        memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
+        utilsModule: utilsModule, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
+        whenChatLoaded: whenChatLoaded, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
+        chatLoading: function () { return chatLoading(context()); },
+        serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
+        isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
     });
     const parts = startParts();
 

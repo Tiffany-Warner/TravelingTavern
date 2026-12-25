@@ -195,6 +195,40 @@
          */
         chatMetadataIntegrity: 'integrity',
         /**
+         * Continue in a new chat (continue-chat.js). script.js's saveChat({ chatName, withMetadata, chatData })
+         * writes another chat file of the open character: `chat_metadata` with `withMetadata` over it (a key set
+         * to undefined is left out) and the messages of `chatData`. The open chat stays as it is. It swallows
+         * its errors, and asks to type OVERWRITE when the file exists. Tried on 1.19.1.
+         */
+        newChat: Object.freeze({
+            save: 'saveChat',
+            options: Object.freeze({ file: 'chatName', metadata: 'withMetadata', messages: 'chatData' }),
+            /** RossAscends-mods.js export: () → the time as SillyTavern puts it in a new chat's file name. */
+            fileTime: 'humanizedDateTime',
+            /** utils.js export: () → a new `integrity`. Works on plain http, where crypto.randomUUID doesn't exist. */
+            newId: 'uuidv4',
+            /**
+             * What a new chat takes along from `chat_metadata`: what the user set for the chat, never what
+             * the story produced. Each is a path: a whole key, or one entry of an object. Anything not listed
+             * stays behind. The lorebook and Manual mode's pick may then be pointed to a copy.
+             */
+            carried: Object.freeze([
+                ['persona'],
+                ['world_info'],
+                ['note_prompt'], ['note_interval'], ['note_depth'], ['note_position'], ['note_role'],
+                ['custom_background'], ['chat_backgrounds'],
+                ['scenario'], ['mes_example'], ['system_prompt'],
+                ['cfg_guidance_scale'], ['cfg_negative_prompt'], ['cfg_positive_prompt'], ['cfg_prompt_combine'],
+                ['cfg_groupchat_individual_chars'], ['cfg_prompt_insertion_depth'], ['cfg_prompt_separator'],
+                // cfg-scale.js still reads these three older names and moves them to the ones above.
+                ['cfg_negative_combine'], ['cfg_negative_insertion_depth'], ['cfg_negative_separator'],
+                ['STMemoryBooks', 'memoryProfileKey'], ['STMemoryBooks', 'manualLorebook'],
+                ['script_injects', 'tt-mind-read'],
+            ]),
+            /** A copied lorebook's name ends in this and a number. */
+            bookPart: ' Part ',
+        }),
+        /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
          * (not exported) and redraw it the way the desktop character editor does after a save
          * (`createOrEditCharacter`). Verified in the 1.19.1 source.
@@ -436,6 +470,9 @@
             lastMessageAt: 'last_mes',
             /** Messages in the file, header line excluded: 1 for a greeting-only chat, 0 for an empty one. */
             messageCount: 'chat_items',
+            /** Request option: each row then has the chat's `chat_metadata` too. */
+            withMetadata: 'metadata',
+            metadata: 'chat_metadata',
         }),
 
         /**
@@ -929,6 +966,13 @@
                 oldTypeArc: 'arc',
                 trackerSuffix: ' (STMB SidePrompt)',
                 clipSuffix: ' [STMB Clip]',
+                /**
+                 * The last message a tracker or side prompt covered, and when it ran. Memory Books waits for that
+                 * message number again, so they mean nothing in another chat. A side prompt has its own pair,
+                 * with its key in between (`STMB_sp_<key>_lastMsgId`).
+                 */
+                progress: Object.freeze(['STMB_tracker_lastMsgId', 'STMB_tracker_lastRunAt', 'STMB_score_lastMsgId']),
+                sidePromptProgress: /^STMB_sp_.*_(lastMsgId|lastRunAt)$/,
             }),
             preview: Object.freeze({
                 popup: 'dialog.stmb-popup',
