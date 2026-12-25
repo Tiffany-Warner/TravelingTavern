@@ -42,7 +42,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Bottom navigation bar** with four tabs: **Chats**, **Characters**, **Lorebooks**, **Settings** (Settings stays last)
 - Never ship a placeholder tab
 - Icons with short labels, labels always shown
-- Bottom bar is hidden on full-screen destinations: Chat, Review memory, Review summaries, Memories, Make a summary and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character (with their Other greetings and Example chats, and Draft with AI's Choose what to keep), a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
+- Bottom bar is hidden on full-screen destinations: Chat, Continue in a new chat, Review memory, Review summaries, Memories, Make a summary and the memory editor, Memory Books settings, its Profiles and the profile editor, Memory prompts and the prompt editor, Side prompts and the side prompt editor, full SillyTavern, Connect, Personas, the persona editor, API connections and its model list, Create a character and Edit character (with their Other greetings and Example chats, and Draft with AI's Choose what to keep), a character's Lorebooks, a lorebook and its entry editor, Overwrite protection, Open-source licenses (and later creator flows, and the Vibes screen in Phase 2)
 - Tab state is preserved when switching tabs (scroll position, search text)
 
 ## Common Patterns
@@ -80,7 +80,8 @@ Where each core feature lives in the app:
 | Review a memory | Opens over Chat when Memory Books shows its preview (1.2.0) |
 | Review summaries | Opens over Chat when Memory Books shows its consolidation preview (Arc, Chapter …): one card per summary, Keep or Write again on each, a line before every tap that asks the model (1.2.0) |
 | Memory jobs | The Memory jobs icon in the Chats and Chat top bars (shown only while there are jobs) → a sheet: making, ready to review, queued, failed with Retry; a notice in Chat while one is being made (1.2.0). The screen stays on meanwhile, 30 minutes at most (1.3.0) |
-| A chat's memories | Chat → ⋮ → Memories: the chat's Memory Book, with Make a memory and Choose messages at the bottom (1.2.0) |
+| A chat's memories | Chat → ⋮ → Memories: the chat's Memory Book, with Make a memory and Choose messages at the bottom (1.2.0). Memories of other chats in the same book follow under From other chats, newest first (1.4.0) |
+| Continue in a new chat | Chat → ⋮ → Continue in a new chat (1.4.0): you write the character's first message, or start from a greeting, a card says which memories come along, and Start new chat copies the chat's Memory Book, saves the new chat and opens it. The old chat and its book stay as they are; nothing is sent to the model |
 | Edit or delete a memory | Memories → a memory → the memory editor (its number is a fixed label); ⋮ → Delete, after the red dialog (1.2.0) |
 | Choose messages for a memory | Chat → ⋮ → Make a memory from messages, or Memories → Choose messages: tap the first and last message in the chat, then Make memory (1.2.0) |
 | Make a summary | Memories → Make a summary (1.3.0): pick the kind (Arc, Chapter …) and the memories or summaries it is made from, whether to review it first and whether to turn off the originals; one button starts it |
