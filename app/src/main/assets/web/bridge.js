@@ -2273,7 +2273,7 @@
 
     /**
      * "…" on the character's side until SillyTavern adds the reply's own message: after a message of
-     * the user's, or whatever comes last when a part waits for its reply (Stir things up, Their side),
+     * the user's, or whatever comes last when a part waits for its reply (one asked for in the Scene sheet),
      * then from the tap on, also while SillyTavern still checks the server and shows no Stop.
      */
     function updateTypingCard() {
@@ -3426,6 +3426,7 @@
             appState.foreground = foreground === true;
             // Personas may have changed on the desktop while the app was away.
             if (returning) syncAndSendPersonas(false);
+            if (!appState.foreground) parts.forEach(function (part) { if (part.onAppHidden) part.onAppHidden(); });
         },
 
         /**
@@ -4268,15 +4269,16 @@
         return isSillyTavernBusy(ctx) || replySettling || replySavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
     // memory-books.js lets the other parts use (kit.memoryBook()), isReplyStarting() / isReplyAwaited() tell
     // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed,
-    // and writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it.
+    // writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it,
+    // onAppHidden() runs when the app goes to the background, and voiceNotes is what voice.js lets scene.js use.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {
@@ -4365,6 +4367,8 @@
         handedFile: function () { return parts.map(function (part) { return part.handedFile; }).find(Boolean); },
         /** What memory-books.js shares: which book is Manual mode's, and an entry's kind. */
         memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
+        /** What voice.js shares: a voice note's prompt, and what becomes of its reply. */
+        voiceNotes: function () { return parts.map(function (part) { return part.voiceNotes; }).find(Boolean); },
         utilsModule: utilsModule, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },

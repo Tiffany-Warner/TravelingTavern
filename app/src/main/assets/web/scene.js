@@ -11,6 +11,8 @@
 // request and is only ever in this page's memory. Their side's reply is hidden from the model and marked before
 // SillyTavern saves it, and the mark gives it its own look. Nothing starts by itself or is tried again.
 //
+// Voice note takes the same path: voice.js has its prompt, and marks and draws the reply.
+//
 // Scene prompts: the user can change what each of the three asks for, and how often Mind read shows a thought
 // (app-prompts.js, which comes before this one).
 //
@@ -36,8 +38,8 @@
         stir: "Something unexpected happens now. In your next reply, bring in one new event that fits this story, its place and its mood: a person, a problem, a discovery, a piece of news or a change around {{user}} and {{char}}. Make it matter, show it happening, and let {{char}} react in character. Don't decide what {{user}} does, thinks or says, and stop where {{user}} can respond. Don't mention this note.",
         side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling.",
     };
-    /** The two of them that write a reply on a tap. */
-    const ACTIONS = ['stir', 'side'];
+    /** What writes a reply on a tap: two of them, and a voice note (voice.js). */
+    const ACTIONS = ['stir', 'side', 'voice'];
     /** Mind read shows a thought in every reply, every other or every third; a saved value that isn't one of these is ignored. */
     const EVERY_CHOICES = [1, 2, 3];
     const ORIGINAL_EVERY = 2;
@@ -80,8 +82,8 @@
         /** A background request had started before the reply's, and isn't complete yet. */
         let isQuietAhead = false;
         /**
-         * The reply Stir things up or Their side asked for, until SillyTavern is done with it, or null:
-         * `{ isSide, note, chat, count, isStarting, isCalledOff, isTaken }`, with the open chat and its number
+         * The reply Stir things up, Their side or Voice note asked for, until SillyTavern is done with it, or null:
+         * `{ action, note, chat, count, isStarting, isCalledOff, isTaken }`, with the open chat and its number
          * of messages at the tap.
          * - `isStarting` until its request is complete: before that SillyTavern would still take another send
          * - `isCalledOff` once Stop or a chat that opened (also this one, read again) came before that
@@ -116,7 +118,7 @@
 
         /** The hidden note for a tap on [action]. */
         function actionNote(action) {
-            return '[' + promptOf(action) + ']';
+            return action === 'voice' ? kit.voiceNotes().note() : '[' + promptOf(action) + ']';
         }
 
         // ---- The notes
@@ -192,19 +194,19 @@
             });
         }
 
-        /** Mind read's note for a request of [type] in the open chat; null when the chat never had Mind read. */
-        function noteFor(ctx, type, isSide) {
+        /** Mind read's note for a request of [type] in the open chat ([isWithout]: one that never gets a thought); null when the chat never had Mind read. */
+        function noteFor(ctx, type, isWithout) {
             const metadata = ctx[S.context.chatMetadata];
             const on = savedEntry(metadata, N.on);
             if (!on && !savedEntry(metadata, N.off)) return null;
             if (type === N.types.quiet) return '';
-            if (!on || isSide || type === N.types.impersonate) return NO_THOUGHT_NOTE;
+            if (!on || isWithout || type === N.types.impersonate) return NO_THOUGHT_NOTE;
             const messages = ctx[S.context.chat] || [];
             const start = Number.isInteger(on.start) ? on.start : 0;
             return isTurn(messages, writtenIndex(messages, type), start, every()) ? thoughtNote() : NO_THOUGHT_NOTE;
         }
 
-        /** Whether a request is the one a tap on Stir things up or Their side asked for. */
+        /** Whether a request is the one a tap in the Scene sheet asked for. */
         function isAsked(type, options) {
             return asked !== null && type === N.types.normal && !!options && options[N.withoutMessage] === true;
         }
@@ -212,10 +214,13 @@
         /** The notes for a request: Mind read's (null: leave it alone) and the one-time one ('' for none). */
         function pickNotes(ctx, type, options) {
             const isOurs = isAsked(type, options);
+            // Another reply in a voice note's place is a voice note too, and what Continue adds is spoken as well.
+            const isInVoice = [N.types.swipe, N.types.regenerate, N.types.continue].indexOf(type) >= 0 && kit.voiceNotes().isLatest();
             let once = '';
             if (isOurs) once = asked.note;
+            else if (isInVoice) once = type === N.types.continue ? '' : actionNote('voice');
             else if (type === N.types.swipe && isStirredLatest(ctx)) once = actionNote('stir');
-            return { thought: noteFor(ctx, type, isOurs && asked.isSide), once: once };
+            return { thought: noteFor(ctx, type, isInVoice || (isOurs && asked.action !== 'stir')), once: once };
         }
 
         function showNotes(ctx, notes) {
@@ -371,22 +376,6 @@
             };
         }
 
-        /** Saves the open chat; true once the server has it. Gives up at [deadline]. */
-        async function saveOpenChat(ctx, deadline) {
-            const left = deadline - Date.now();
-            const watch = kit.watchUpload(S.api.chatSaves[0], left);
-            if (!watch) return false;
-            let timer = null;
-            try {
-                const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
-                await Promise.race([ctx[S.context.saveMetadata](), limit]);
-                return await watch.uploaded();
-            } finally {
-                clearTimeout(timer);
-                watch.stop();
-            }
-        }
-
         /** Null once Mind read is saved as [on] in the chat, else why not: `notFound`, `busy` or `failed`. */
         async function change(characterId, chatFile, on, deadline) {
             const script = await kit.scriptModule();
@@ -404,7 +393,7 @@
             try {
                 writeSwitch(ctx, metadata, on);
                 slash[N.applySaved]();
-                isSaved = await saveOpenChat(ctx, deadline);
+                isSaved = await window.__ttSaveChat(kit, deadline);
             } finally {
                 // Back to what the file still has, unless another chat is open by now.
                 if (!isSaved && kit.context()[S.context.chatMetadata] === metadata) {
@@ -437,7 +426,7 @@
                 });
         }
 
-        // ---- Stir things up and Their side
+        // ---- Stir things up, Their side and Voice note
 
         function isSameChat(a, b) {
             return !!a && !!b && a.characterId === b.characterId && a.chatFile === b.chatFile;
@@ -448,7 +437,7 @@
         }
 
         /**
-         * Starts the reply [action] (`stir`, `side`) asks for in character [characterId]'s chat [chatFile], and
+         * Starts the reply [action] (`stir`, `side`, `voice`) asks for in character [characterId]'s chat [chatFile], and
          * answers `chatResult` tagged [requestId]: ok once started, however long the reply then takes. Nothing
          * is sent on `stale` (that chat isn't the open one), `busy` (a reply is starting, written or being saved, or the
          * chat has no messages, as while it is read again: SillyTavern would save the reply as the whole chat),
@@ -486,7 +475,7 @@
         async function ask(action) {
             const ctx = kit.context();
             const mine = {
-                isSide: action === 'side', note: actionNote(action), chat: kit.openChat(),
+                action: action, note: actionNote(action), chat: kit.openChat(),
                 count: messagesOf(ctx).length, isStarting: true, isCalledOff: false, isTaken: false,
             };
             const events = ctx[S.context.eventSource];
@@ -501,6 +490,7 @@
             try {
                 events.on(drawn, onDrawn);
                 putDraftBack = takeDraft();
+                if (action === 'voice') kit.voiceNotes().begin(mine.count);
                 await ctx[N.generate](N.types.normal, { [N.withoutMessage]: true });
             } catch (e) {
                 // SillyTavern has shown why. The kind only: its text could quote the prompt.
@@ -514,6 +504,7 @@
                 // It failed before its request was complete: its notes are still in the page.
                 if (mine.isStarting) replyNotes = null;
                 if (asked === mine) asked = null;
+                if (action === 'voice') safely(kit.voiceNotes().end);
                 if (replyNotes === null) safely(clearNotes);
                 kit.replyOver();
             }
@@ -534,14 +525,15 @@
             box.dispatchEvent(new Event(S.inputEvent, { bubbles: true }));
         }
 
-        /** Message [id], if it is a reply [mine] wrote: marks a retelling, remembers an event. */
+        /** Message [id], if it is a reply [mine] wrote: marks a retelling or a voice note, remembers an event. */
         function takeReply(mine, id) {
             const messages = messagesOf(kit.context());
             const message = messages[id];
             const isNew = id >= mine.count && id === messages.length - 1 && isSameChat(kit.openChat(), mine.chat);
             // After a message of the user's, a reply is an answer to that one.
             if (!isNew || message[M.isSystem] || messages.slice(mine.count).some(function (m) { return m[M.isUser]; })) return;
-            if (mine.isSide) markSide(id, message);
+            if (mine.action === 'side') markSide(id, message);
+            else if (mine.action === 'voice') kit.voiceNotes().take(id);
             else stirred = { chat: mine.chat, index: id, message: message, date: firstDate(message) };
         }
 
@@ -577,7 +569,7 @@
             // Its swipes keep a copy each, some made before this.
             [message].concat(message[M.swipeInfo] || []).forEach(function (holder) {
                 if (!isObject(holder[M.extra])) holder[M.extra] = {};
-                holder[M.extra][N.ownExtra] = { side: true };
+                holder[M.extra][N.ownExtra] = Object.assign({}, holder[M.extra][N.ownExtra], { side: true });
             });
             const element = document.querySelector(S.dom.chat + ' ' + S.chatScreen.message + '[' + S.chatScreen.messageIdAttr + '="' + id + '"]');
             if (element) element.setAttribute(S.chatScreen.isSystemAttr, 'true');

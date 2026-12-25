@@ -247,6 +247,27 @@
             ownSettings: 'travelingtavern',
         }),
         /**
+         * Voice notes (voice.js). A character's audio is a file of the user's in SillyTavern, never part of
+         * `extra.media`, `extra.file` or `extra.files`, which SillyTavern sends to the model. Tried on 1.19.1.
+         */
+        voice: Object.freeze({
+            /** POST `{ name, data }` (Base64) answers `{ path }`; POST `{ path }`. */
+            uploadPath: '/api/files/upload',
+            deletePath: '/api/files/delete',
+            fileName: 'name',
+            fileData: 'data',
+            filePath: 'path',
+            fileStart: 'tt-voice-',
+            fileEnd: '.m4a',
+            audioType: 'audio/mp4',
+            /** The only paths ever fetched or deleted. */
+            ownFile: /^\/?user\/files\/tt-voice-[A-Za-z0-9_-]+\.[a-z0-9]+$/,
+            /** (messageId) once the user's change to a message is in the page, before SillyTavern saves it. */
+            edited: 'MESSAGE_EDITED',
+            /** A message's text in its card. */
+            messageText: '.mes_text',
+        }),
+        /**
          * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the
          * page. Read in 1.19.1's preset-manager.js, openai.js and PromptManager.js, and tried in a live page.
          */

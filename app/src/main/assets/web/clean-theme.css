@@ -51,6 +51,10 @@
      #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
      .tt-side                 a retelling of Their side (scene.js), with the character's name in its card's
                               data-tt-side-name; it has its look only while it is hidden from the AI
+     .tt-voice-note           a message shown as a voice note (voice.js): .tt-voice is its row (.tt-voice-play, -wave,
+                              -label, -time, -arrow), .tt-voice-problem and .tt-voice-again say what went wrong;
+                              .tt-voice-open on the message while its text shows
+     .tt-voice-writing        a voice note that is being written: .tt-voice-dots instead of its text
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
@@ -269,6 +273,198 @@ body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block {
 body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block::after,
 body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i) {
     color: rgba(255, 255, 255, 0.8);
+}
+
+/* ---- Voice notes: Play, the wave, the length and a small arrow that opens the text. */
+
+.tt-voice,
+.tt-voice-dots,
+.tt-voice-problem,
+.tt-voice-again {
+    display: none;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .mes_block {
+    width: 292px;
+    padding: 8px;
+}
+
+body.tt-clean #chat .mes.tt-voice-note:not(.tt-voice-open):not(:has(#curEditTextarea)) .mes_text,
+body.tt-clean #chat .mes.tt-voice-writing .mes_text {
+    display: none;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .mes_text {
+    padding: 4px 8px 8px;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+body.tt-clean #chat .tt-voice button,
+body.tt-clean #chat .tt-voice-again {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* A 44px circle in a 48px target. */
+body.tt-clean #chat .tt-voice-play {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+}
+
+body.tt-clean #chat .tt-voice-play::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.12;
+}
+
+body.tt-clean #chat .tt-voice-play svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+.tt-voice-spinner {
+    display: block;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 3px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-top-color: var(--tt-primary);
+    border-radius: 50%;
+    animation: tt-voice-spin 1s linear infinite;
+}
+
+@keyframes tt-voice-spin {
+    to { transform: rotate(360deg); }
+}
+
+body.tt-clean #chat .tt-voice-wave {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    height: 28px;
+}
+
+body.tt-clean #chat .tt-voice-wave span {
+    flex: 0 1 3px;
+    height: max(3px, calc(var(--tt-bar, 0) * 100%));
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.45;
+}
+
+body.tt-clean #chat .tt-voice-wave span.tt-played {
+    opacity: 1;
+}
+
+/* Before there is audio: one flat line. */
+body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave {
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave span,
+body.tt-clean #chat .tt-voice:is([data-state="making"], [data-state="problem"]) :is(.tt-voice-wave, .tt-voice-time),
+body.tt-clean #chat .tt-voice:is([data-state="empty"], [data-state="ready"]) .tt-voice-label,
+body.tt-clean #chat .tt-voice[data-state="problem"] .tt-voice-arrow {
+    display: none;
+}
+
+body.tt-clean #chat .tt-voice-label {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 20px;
+    opacity: 0.8;
+}
+
+body.tt-clean #chat .tt-voice-time {
+    flex: none;
+    margin-left: 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+}
+
+body.tt-clean #chat .tt-voice-time:empty {
+    display: none;
+}
+
+/* Small to look at, 48px to tap: the target reaches under the time and over the card's edge. */
+body.tt-clean #chat .tt-voice-arrow {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin: 0 -10px 0 -18px;
+}
+
+body.tt-clean #chat .tt-voice-arrow svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    opacity: 0.55;
+}
+
+body.tt-clean #chat .tt-voice-open .tt-voice-arrow svg {
+    transform: rotate(180deg);
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice-problem:not([hidden]) {
+    display: flex;
+    gap: 8px;
+    padding: 4px 8px 8px;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--tt-error);
+}
+
+.tt-voice-problem-icon svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+    fill: currentColor;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice-again:not([hidden]) {
+    display: block;
+    min-height: 48px;
+    padding: 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--tt-primary);
+}
+
+body.tt-clean.tt-picking #chat :is(.tt-voice, .tt-voice-again) {
+    pointer-events: none;
+}
+
+body.tt-clean #chat .mes.tt-voice-writing .tt-voice-dots {
+    display: flex;
+    gap: 6px;
+    padding: 2px 0;
 }
 
 /* ---- Light theme only: message parts that would keep SillyTavern's own colors, made for a dark page.
@@ -581,7 +777,8 @@ body.tt-clean #tt-typing {
     background: var(--tt-surface);
 }
 
-body.tt-clean #tt-typing span {
+body.tt-clean #tt-typing span,
+body.tt-clean .tt-voice-dots span {
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -590,8 +787,8 @@ body.tt-clean #tt-typing span {
     animation: tt-typing 1.2s infinite ease-in-out;
 }
 
-body.tt-clean #tt-typing span:nth-child(2) { animation-delay: 0.2s; }
-body.tt-clean #tt-typing span:nth-child(3) { animation-delay: 0.4s; }
+body.tt-clean :is(#tt-typing, .tt-voice-dots) span:nth-child(2) { animation-delay: 0.2s; }
+body.tt-clean :is(#tt-typing, .tt-voice-dots) span:nth-child(3) { animation-delay: 0.4s; }
 
 @keyframes tt-typing {
     0%, 60%, 100% { opacity: 0.4; }

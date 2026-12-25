@@ -38,13 +38,15 @@
      * Adds a set of prompts, saved under [options]' `key`, and returns what its part reads them with.
      * `originals`: the app's own texts by the names the app uses; SillyTavern fills in the `{{char}}` and
      * `{{user}}` macros. `every`, if any: `{ id, choices, original }`, a number that goes with prompt `id`.
-     * `onChange()` runs after each change to the set, saved or not.
+     * `values`, if any: names of the set's single values, which aren't prompts. `onChange()` runs after each change
+     * to the set, saved or not.
      */
     window.__ttAppPrompts = function (kit, options) {
         const S = window.__ttSelectors;
         const key = options.key;
         const originals = options.originals;
         const counted = options.every || { id: null, choices: [], original: null };
+        const values = options.values || [];
 
         /** What the user saved, in any version of the app; {} when that is nothing, or can't be read. */
         function saved() {
@@ -55,6 +57,11 @@
 
         function isNewer() {
             return Number(saved().v) > VERSION;
+        }
+
+        /** The single value [name] as saved, not checked; undefined for none, and in settings of a newer app. */
+        function valueOf(name) {
+            return !isNewer() && hasOwn(saved(), name) ? saved()[name] : undefined;
         }
 
         /** What is saved for prompt [id]. */
@@ -108,7 +115,7 @@
             return part;
         }
 
-        /** Puts [part] in the page's settings for prompt [id] (nothing when it is empty); the returned function takes it back. */
+        /** Puts [part] in the page's settings for prompt or value [id] (nothing for an empty object); the returned function takes it back. */
         function writePart(id, part) {
             const settings = kit.context()[S.context.extensionSettings];
             const name = S.appPrompts.ownSettings;
@@ -118,7 +125,7 @@
             const hadSet = hasOwn(own, key);
             const oldSet = own[key];
             const set = Object.assign({}, isObject(oldSet) ? oldSet : {}, { v: VERSION });
-            if (Object.keys(part).length > 0) set[id] = part;
+            if (!isObject(part) || Object.keys(part).length > 0) set[id] = part;
             else delete set[id];
             own[key] = set;
             settings[name] = own;
@@ -132,8 +139,8 @@
         }
 
         const set = {
-            textOf: textOf, every: every, all: all, isNewer: isNewer, changedPart: changedPart, writePart: writePart,
-            has: function (id) { return hasOwn(originals, id); },
+            textOf: textOf, every: every, all: all, isNewer: isNewer, changedPart: changedPart, writePart: writePart, valueOf: valueOf,
+            has: function (id) { return hasOwn(originals, id) || values.indexOf(id) >= 0; },
             onChange: options.onChange || function () {},
         };
         sets[key] = set;
@@ -177,10 +184,66 @@
         }
     };
 
+    /**
+     * Saves the open chat with SillyTavern's own save; true once the server has it. Gives up at [deadline].
+     * The caller has checked that nothing else is being written, and called the kit's `noteChatWrite`.
+     */
+    window.__ttSaveChat = async function (kit, deadline) {
+        const S = window.__ttSelectors;
+        const left = deadline - Date.now();
+        const watch = kit.watchUpload(S.api.chatSaves[0], left);
+        if (!watch) return false;
+        let timer = null;
+        try {
+            const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
+            await Promise.race([kit.context()[S.context.saveMetadata](), limit]);
+            return await watch.uploaded();
+        } finally {
+            clearTimeout(timer);
+            watch.stop();
+        }
+    };
+
+    /**
+     * Saves what [newPart] returns as prompt or value [id] of [set], after every change asked for before it.
+     * Null once it is saved, else `newer` or `failed`, with the old settings back in the page. Never rejects.
+     */
+    window.__ttChangeSettings = function (kit, set, id, newPart) {
+        const deadline = Date.now() + SAVE_LIMIT_MS;
+        const change = last
+            .then(function () { return changeSettings(kit, set(), id, newPart, deadline); })
+            .catch(function (e) {
+                kit.postError('Prompt not saved: ' + (e && e.name));
+                return 'failed';
+            });
+        last = change;
+        return change;
+    };
+
+    async function changeSettings(kit, set, id, newPart, deadline) {
+        const S = window.__ttSelectors;
+        // Loaded first, so nothing in the page changes while SillyTavern's save isn't there yet.
+        await kit.scriptModule();
+        if (Date.now() >= deadline || !set.has(id)) return 'failed';
+        if (set.isNewer()) return 'newer';
+        const part = newPart(set);
+        if (part === null) return 'failed';
+        const putBack = set.writePart(id, part);
+        let isSaved = false;
+        try {
+            isSaved = await window.__ttSaveSettings(kit, deadline);
+        } finally {
+            if (!isSaved) {
+                putBack();
+                // The server may have the change although its answer was lost: this makes it match the page again.
+                kit.context()[S.context.saveSettingsDebounced]();
+            }
+        }
+        return isSaved ? null : 'failed';
+    }
+
     const parts = window.__ttBridgeParts = window.__ttBridgeParts || [];
     parts.push(function (kit) {
-        const S = window.__ttSelectors;
-        const saveSettings = window.__ttSaveSettings;
 
         /** The set saved under [key]; throws when there is none. */
         function setOf(key) {
@@ -214,44 +277,15 @@
         }
 
         function answerChange(requestId, key, id, newPart) {
-            const deadline = Date.now() + SAVE_LIMIT_MS;
-            last = last
-                .then(function () { return change(setOf(key), id, newPart, deadline); })
-                .catch(function (e) {
-                    kit.postError('Prompt not saved: ' + (e && e.name));
-                    return 'failed';
-                })
-                .then(function (error) {
-                    // The answer goes out whatever happens here, so the app never waits for nothing.
-                    try {
-                        if (hasOwn(sets, key)) sets[key].onChange();
-                    } catch (e) {
-                        kit.postError('Prompt change not passed on: ' + (e && e.name));
-                    }
-                    kit.post('appPromptResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
-                });
-        }
-
-        /** Null once what [newPart] returns is saved for prompt [id] of [set], else why not, with the old settings back in the page. */
-        async function change(set, id, newPart, deadline) {
-            // Loaded first, so nothing in the page changes while SillyTavern's save isn't there yet.
-            await kit.scriptModule();
-            if (Date.now() >= deadline || !set.has(id)) return 'failed';
-            if (set.isNewer()) return 'newer';
-            const part = newPart(set);
-            if (part === null) return 'failed';
-            const putBack = set.writePart(id, part);
-            let isSaved = false;
-            try {
-                isSaved = await saveSettings(kit, deadline);
-            } finally {
-                if (!isSaved) {
-                    putBack();
-                    // The server may have the change although its answer was lost: this makes it match the page again.
-                    kit.context()[S.context.saveSettingsDebounced]();
+            window.__ttChangeSettings(kit, function () { return setOf(key); }, id, newPart).then(function (error) {
+                // The answer goes out whatever happens here, so the app never waits for nothing.
+                try {
+                    if (hasOwn(sets, key)) sets[key].onChange();
+                } catch (e) {
+                    kit.postError('Prompt change not passed on: ' + (e && e.name));
                 }
-            }
-            return isSaved ? null : 'failed';
+                kit.post('appPromptResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+            });
         }
 
         return { actions: { requestAppPrompts: requestAppPrompts, saveAppPrompt: saveAppPrompt, resetAppPrompt: resetAppPrompt } };
