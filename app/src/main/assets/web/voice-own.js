@@ -22,6 +22,8 @@
     /** How long SillyTavern may take to make a message of the text: it asks its server for a sign of life first. */
     const SEND_LIMIT_MS = 30000;
     const POLL_MS = 300;
+    /** SillyTavern puts the message in the chat and saves it 100 ms later: often enough to mark it in between. */
+    const TAKE_POLL_MS = 25;
     /** SillyTavern saves a second after a message was deleted. */
     const DELETE_SAVE_START_MS = 1500;
     const DELETE_SAVE_LIMIT_MS = 60000;
@@ -38,8 +40,9 @@
         let recording = null;
         /**
          * The note being sent, until its message is in the chat, or null: `{ requestId, chat, text, blob, about, path,
-         * count, reply, index, isCancelled, isSent, stop }`. From the press on it has its `reply` (scene.js) and the
-         * chat's number of messages then, `count`; once sent, its message's `index`.
+         * count, reply, isCancelled, isTaken, isSent, onSent, stop }`. From the press on it has its `reply` (scene.js), the
+         * chat's number of messages then, `count`, and `onSent`, called once its message is sent. `isTaken`: the message
+         * is in the chat and has its mark.
          */
         let sending = null;
 
@@ -83,15 +86,15 @@
             const mine = sending = {
                 requestId: requestId, chat: { characterId: characterId, chatFile: chatFile }, text: words,
                 blob: new Blob(pieces, { type: V.audioType }), about: { seconds: about.seconds, wave: about.wave.slice() },
-                path: null, count: 0, reply: null, index: -1, isCancelled: false, isSent: false, stop: new AbortController(),
+                path: null, count: 0, reply: null, isCancelled: false, isTaken: false, isSent: false, onSent: null, stop: new AbortController(),
             };
             send(mine).catch(function (e) {
                 if (!mine.isCancelled) kit.postError('Voice note not sent: ' + (e && e.name));
                 return 'failed';
             }).then(function (error) {
                 if (sending === mine) sending = null;
-                if (!mine.isSent && mine.path) shared.deleteFile(mine.path);
-                answer(requestId, mine.isSent ? null : mine.isCancelled ? 'cancelled' : error);
+                if (!mine.isTaken && mine.path) shared.deleteFile(mine.path);
+                answer(requestId, mine.isTaken ? null : mine.isCancelled ? 'cancelled' : error);
             });
         }
 
@@ -124,19 +127,23 @@
          */
         async function press(mine, script) {
             mine.count = messages().length;
+            const sent = new Promise(function (resolve) { mine.onSent = resolve; });
             const text = (mine.text.startsWith('/') ? NO_COMMAND : '') + mine.text;
             mine.reply = kit.replies().answer(text, shared.isSetUp(), function () { return script[V.send](); });
             const over = mine.reply.done.then(function () {
-                if (mine.isSent) shared.onReplyOver(mine.index, mine.path);
+                if (mine.isTaken) shared.onReplyOver(mine.path);
                 return true;
             });
             const until = Date.now() + SEND_LIMIT_MS;
             let isOver = false;
             while (!mine.isSent && !isOver && !mine.isCancelled) {
                 if (Date.now() >= until && mine.reply.callOff()) return 'failed';
-                isOver = await Promise.race([over, pause(POLL_MS).then(function () { return false; })]);
+                // Before SillyTavern's save of the message, the mark is in that save already.
+                if (!script[S.isChatSaving]) take(mine, messages().length - 1);
+                // At once when it is sent: the app has to know before the reply can be refused.
+                isOver = await Promise.race([over, sent, pause(mine.isTaken ? POLL_MS : TAKE_POLL_MS).then(function () { return false; })]);
             }
-            return mine.isSent ? null : 'failed';
+            return mine.isTaken ? null : 'failed';
         }
 
         /** The user doesn't want note [requestId] sent anymore. It is too late once its message is on its way into the chat. */
@@ -149,16 +156,24 @@
             mine.stop.abort();
         }
 
-        /** Message [id] was sent and saved, and isn't drawn yet: if it is the note's, it becomes a voice note. */
+        /** Message [id], not drawn yet, becomes a voice note if it is the one of [mine]. True once it is. */
+        function take(mine, id) {
+            const message = messages()[id];
+            if (mine.isTaken) return true;
+            if (!mine.reply || mine.isCancelled || !message || !message[M.isUser]) return false;
+            if (id < mine.count || id !== messages().length - 1 || !shared.isSameChat(kit.openChat(), mine.chat)) return false;
+            message[M.text] = String(message[M.text]).replace(NO_COMMAND, '');
+            mine.isTaken = true;
+            shared.onSent(message, Object.assign({ blob: mine.blob, path: mine.path }, mine.about));
+            return true;
+        }
+
+        /** SillyTavern has sent message [id] and tried to save it. */
         function onMessageSent(id) {
             const mine = sending;
-            const message = messages()[Number(id)];
-            if (!mine || !mine.reply || mine.isCancelled || mine.isSent || !message || !message[M.isUser]) return;
-            if (Number(id) < mine.count || Number(id) !== messages().length - 1 || !shared.isSameChat(kit.openChat(), mine.chat)) return;
-            message[M.text] = String(message[M.text]).replace(NO_COMMAND, '');
+            if (!mine || !take(mine, Number(id))) return;
             mine.isSent = true;
-            mine.index = Number(id);
-            shared.onSent(message, Object.assign({ blob: mine.blob, path: mine.path }, mine.about));
+            mine.onSent(false);
         }
 
         // ---- Deleting
@@ -174,8 +189,8 @@
 
         /**
          * Message [id] is about to be deleted. The returned function, called after that, deletes its audio files once
-         * the chat was saved without it; null when there is nothing to do. A file that another message or chat uses stays, and so does one whose chat
-         * couldn't be saved.
+         * the chat was saved without it; null when there is nothing to do. A file that another message or chat uses stays,
+         * and so does one whose chat couldn't be saved.
          */
         function beforeDelete(id) {
             const message = messages()[id];

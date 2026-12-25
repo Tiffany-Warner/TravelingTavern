@@ -64,7 +64,7 @@ class OwnVoiceNoteRepositoryImplTest {
     private val client: BridgeClient = mockk(relaxed = true)
     private val player: SamplePlayer = mockk()
     private val context: Context = mockk { every { cacheDir } answers { folder.root } }
-        private var hear: suspend () -> HeardResult = { HeardResult.Words("Hey") }
+    private var hear: suspend () -> HeardResult = { HeardResult.Words("Hey") }
     private val speechToText = object : SpeechToText {
         override suspend fun textOf(recording: File) = hear()
     }

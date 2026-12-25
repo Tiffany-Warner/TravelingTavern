@@ -65,16 +65,15 @@ fun RecordingBar(
     modifier: Modifier = Modifier
 ) {
     val isAtWork = state is VoiceNoteUiState.Recording || state is VoiceNoteUiState.Sending
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .then(if (isAtWork) Modifier.keepScreenOn() else Modifier)
-    ) {
+    Column(modifier.fillMaxWidth().then(if (isAtWork) Modifier.keepScreenOn() else Modifier)) {
         (state as? VoiceNoteUiState.Kept)?.problem?.let { ProblemLine(it) }
         Row(
-            modifier = Modifier.padding(4.dp).heightIn(min = 48.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(4.dp)
+                .heightIn(min = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -116,12 +115,12 @@ private fun ProblemLine(problem: VoiceNoteProblem) {
     }
     Row(
         modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
-        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

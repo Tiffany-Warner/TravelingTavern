@@ -115,20 +115,20 @@ class VoiceNoteViewModel @Inject constructor(
      */
     fun start(chatFile: String, mayRecord: Boolean) {
         if (state.value != VoiceNoteUiState.Idle || job?.isActive == true) return
+        chat = ChatRef(characterId, chatFile)
         job = viewModelScope.launch {
             // Not known yet: the page checks again before it sends.
             val connection = withTimeoutOrNull(CONNECTION_LIMIT) { connections.connection.first { it != null } }
             when {
                 connection?.connected == false -> _events.trySend(VoiceNoteEvent.NotConnected)
                 !mayRecord -> _events.trySend(VoiceNoteEvent.AskForMicrophone)
-                else -> record(ChatRef(characterId, chatFile))
+                else -> record()
             }
         }
     }
 
-    private suspend fun record(chat: ChatRef) {
+    private suspend fun record() {
         voices.stopVoiceNote()
-        this.chat = chat
         stop = CompletableDeferred()
         isSentAfterwards = false
         words = null
@@ -206,7 +206,9 @@ class VoiceNoteViewModel @Inject constructor(
         when (val now = state.value) {
             is VoiceNoteUiState.Recording -> stop.complete(Unit)
             is VoiceNoteUiState.Kept -> if (now.isPlaying) togglePlay()
-            VoiceNoteUiState.Idle, is VoiceNoteUiState.Sending -> Unit
+            // A tap that still waits for the connection must not open the microphone now.
+            VoiceNoteUiState.Idle -> job?.cancel()
+            is VoiceNoteUiState.Sending -> Unit
         }
     }
 

@@ -15,6 +15,7 @@ import androidx.annotation.RequiresApi
 import com.tiffles.travelingtavern.domain.model.voice.HeardResult
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -70,16 +71,9 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
         try {
             recognizer.setRecognitionListener(Listener(started, result))
             recognizer.startListening(requestFor(pipe.reader))
-            if (withTimeoutOrNull(START_LIMIT) { started.await() } == null && !pipe.isRead) {
-                Log.w(TAG, "The recognizer didn't start")
-                return@withContext HeardResult.Failed
-            }
-            withTimeoutOrNull(READ_LIMIT) { result.await() }?.let { return@withContext it }
-            if (!pipe.isRead) {
-                Log.w(TAG, "The recognizer didn't read the recording")
-                return@withContext HeardResult.Unavailable
-            }
-            result.await()
+            val heard = resultFrom(started, result, isRead = { pipe.isRead }, isReadToEnd = { pipe.isReadToEnd })
+            if (heard == HeardResult.Failed || heard == HeardResult.Unavailable) Log.w(TAG, "No text: $heard, read: ${pipe.isRead}")
+            heard
         } finally {
             recognizer.cancel()
             recognizer.destroy()
@@ -94,11 +88,11 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
         .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
         .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
         .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RECORDING_RATE)
-        // To the end of the recording, not only to the first pause.
+        // To the end of the recording, not only to the first pause. One that stops there all the same: see [resultFrom].
         .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
         .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
 
-    /** Puts the parts together. A recognizer that doesn't work in parts gives everything at the end. */
+    /** Puts the parts together. One that doesn't work in parts gives one result. */
     private class Listener(
         private val started: CompletableDeferred<Unit>,
         private val result: CompletableDeferred<HeardResult>
@@ -144,9 +138,27 @@ class AndroidSpeechToText @Inject constructor(@param:ApplicationContext private 
     }
 
     internal companion object {
-        private val START_LIMIT = 15.seconds
-        private val READ_LIMIT = 3.seconds
+        val START_LIMIT = 15.seconds
+        val READ_LIMIT = 3.seconds
         private const val TAG = "SpeechToText"
+
+        /**
+         * What the recognizer makes of the recording: it has begun once [started], and [result] is what it says itself.
+         * One that listens without reading is given up, since it may be hearing the microphone. Words from one that
+         * stopped before the end, for example at a pause, are only half a message, so they don't count.
+         */
+        suspend fun resultFrom(
+            started: Deferred<Unit>,
+            result: Deferred<HeardResult>,
+            isRead: () -> Boolean,
+            isReadToEnd: () -> Boolean
+        ): HeardResult {
+            if (withTimeoutOrNull(START_LIMIT) { started.await() } == null && !isRead()) return HeardResult.Failed
+            val early = withTimeoutOrNull(READ_LIMIT) { result.await() }
+            if (early == null && !isRead()) return HeardResult.Unavailable
+            val heard = early ?: result.await()
+            return if (heard is HeardResult.Words && !isReadToEnd()) HeardResult.Failed else heard
+        }
 
         fun heard(parts: List<String>): HeardResult {
             val text = parts.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")

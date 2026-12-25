@@ -117,6 +117,19 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
+    fun `a tap that still waits for the connection never records once the bar would be hidden or the chat has changed`() = runTest(dispatcher) {
+        connections.connection.value = null
+        val vm = recordingViewModel()
+        vm.onBarHidden()
+        advanceTimeBy(2.seconds)
+        vm.start(here.chatFile, mayRecord = true)
+        chats.chatChanges.emit(OpenChat(here.characterId, "Theo - 2"))
+        advanceTimeBy(2.seconds)
+        assertEquals(0, notes.recordings)
+        assertEquals(Idle, vm.state)
+    }
+
+    @Test
     fun `less than a second is thrown away without a word, and a microphone that fails says so`() = runTest(dispatcher) {
         notes.recorded = RecordingResult.TooShort
         val vm = recordingViewModel()

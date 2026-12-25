@@ -28,6 +28,11 @@ internal class RecordingPipe : Closeable {
     var isRead = false
         private set
 
+    /** Whether the recognizer took all of it, but for the little the pipe holds. */
+    @Volatile
+    var isReadToEnd = false
+        private set
+
     init {
         // So small that even a recording of a second doesn't fit, and never waiting inside a write, which can't be cancelled.
         Os.fcntlInt(writer.fileDescriptor, SET_PIPE_SIZE, PIPE_BYTES)
@@ -45,6 +50,7 @@ internal class RecordingPipe : Closeable {
                 val written = if (allowed > done) write(bytes, done, minOf(allowed - done, PIPE_BYTES)) else 0
                 done += written
                 if (done > PIPE_BYTES * MOST_PAGES) isRead = true
+                if (done == bytes.size) isReadToEnd = true
                 if (written == 0) delay(FULL_WAIT)
             }
         }

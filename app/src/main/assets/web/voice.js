@@ -7,8 +7,9 @@
 // one goes through the Scene sheet's own path (scene.js), which asks this part for the note and hands it the reply.
 //
 // The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a
-// file in SillyTavern. The user's own notes come with theirs (voice-own.js). The file's path is only ever in the mark: in SillyTavern's own places for media it would be
-// sent to the model. SillyTavern's own text-to-speech extension is never read or changed.
+// file in SillyTavern. The user's own notes come with theirs (voice-own.js). The file's path is only ever in the mark:
+// in SillyTavern's own places for media it would be sent to the model. SillyTavern's own text-to-speech extension is
+// never read or changed.
 //
 // Texts, prompts and paths are never logged or posted as an error. The text to read goes to the app, which needs it.
 (function () {
@@ -144,6 +145,8 @@
         const POLL_MS = 500;
         /** How long a clip's save waits for a reply or another save to end, before its next chance. */
         const FREE_LIMIT_MS = 600000;
+        /** How long the save with the mark of the user's voice note is looked out for: a local model's reply can take minutes. */
+        const REPLY_WATCH_MS = 1800000;
 
         const own = window.__ttOwnVoiceNotes(kit, {
             upload: upload, deleteFile: deleteFile, onSent: takeOwn, onReplyOver: keepOwn, isFree: isFree, marksOf: marksOf,
@@ -755,19 +758,26 @@
             return messages().find(function (message) { return !!message && message[M.isUser] && keyOf(message) === key; }) || null;
         }
 
-        /** The user's voice note was sent: [message] is in the chat, saved without the mark it gets here, and not drawn yet. */
+        /** The user's voice note is in the chat as [message], not drawn yet: it gets its mark. */
         function takeOwn(message, about) {
             const clip = Object.assign({ from: 'user' }, about);
             setShownMark(message, markFor(clip));
-            // SillyTavern saves the mark with the reply.
-            putClip(keyOf(message), Object.assign(clip, { isMarked: true, isKept: true }));
+            // SillyTavern's next save, of the message or else of the reply, has the mark, if it comes and works.
+            clip.nextSave = kit.watchUpload(S.api.chatSaves[0], REPLY_WATCH_MS);
+            putClip(keyOf(message), Object.assign(clip, { isMarked: true, isAwaited: true }));
         }
 
-        /** The reply to the user's voice note [path], message [index], is over. Without one, nothing has saved its mark yet. */
-        function keepOwn(index, path) {
+        /**
+         * The reply to the user's voice note [path] is over. If nothing saved the mark, the page saves the chat itself. A
+         * reply is no proof of a save: one that broke off stays in the page without one.
+         */
+        async function keepOwn(path) {
             const entry = Array.from(clips.entries()).find(function (one) { return one[1].path === path; });
-            if (!entry || messages().length > index + 1) return;
-            entry[1].isKept = false;
+            if (!entry) return;
+            const clip = entry[1];
+            // Held like a save: a chat opened before this is known would lose the mark.
+            clip.isKept = clip.nextSave !== null && await kit.asChatSave(clip.nextSave.uploaded);
+            clip.isAwaited = false;
             keep(entry[0]);
         }
 
@@ -783,7 +793,7 @@
          */
         async function keep(key) {
             const clip = clips.get(key);
-            if (!clip || clip.isKept || clip.isKeeping) return;
+            if (!clip || clip.isKept || clip.isKeeping || clip.isAwaited) return;
             const isHere = function () { return clips.get(key) === clip; };
             clip.isKeeping = true;
             try {
