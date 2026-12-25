@@ -94,6 +94,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
+| ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Character creator** | A guided, step-by-step creator with token estimates and Draft with AI |
 | 🔜 | **Voice notes and selfies** | Send a voice note, and get replies as voice notes or selfies |

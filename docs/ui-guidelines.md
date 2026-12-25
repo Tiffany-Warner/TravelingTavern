@@ -19,12 +19,15 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 
 ## Color
 
-- Dark theme (default): near-black background, slightly lighter surfaces for cards and sheets, high-contrast white text, muted gray secondary text
-- Light theme: off-white background, white surfaces, near-black text
+- The app follows the phone's dark mode unless **Appearance** (Settings) says Light or Dark (1.6.0). It covers the whole app and the clean chat; full SillyTavern keeps its own colors
+- Dark theme: near-black background, slightly lighter surfaces for cards and sheets, high-contrast white text, muted gray secondary text
+- Light theme: off-white background, white surfaces, near-black text; secondary text `#616161`, the strongest container (message field, chips) `#E6E6E6`
+    - That container is the same color as `surfaceVariant`, so a `Surface` on it needs its `contentColor` spelled out, or Material picks the secondary text color
+    - In a light chat, links, quotes, code, lines and table borders take the app's colors instead of SillyTavern's, which are made for a dark page
 - Accent: warm amber (one tone, plus its container variant for selected states)
 - Status colors (ok, error, warning) only for actual status — never decoration
 - No gradients, glows, particles, or colored card borders
-- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle comes with Appearance in Settings, a later nice-to-have
+- Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle isn't built; it is a later nice-to-have for Appearance
 
 ## Typography
 
@@ -95,7 +98,8 @@ Where each core feature lives in the app:
 | Draft with AI | New character or Edit character → Draft with AI (1.3.0): a sheet with your idea and the parts to write; Draft sends one request to the connected AI. Then Choose what to keep, in place of the form: a card per part to turn off, and what is on goes in the form, unsaved. An answer that can't be split shows as one text with Copy all. Failures stay in the sheet, above Draft |
 | Delete a character | Long-press a Characters card → Delete character, after a confirmation dialog (1.10c) |
 | Edit a character | Chat's ⋮ → Edit character, or long-press a Characters card → Edit character: the same screen, filled in (1.10b), with the character's Lorebooks row above More options; the name can be changed too (1.3.0). Nothing in its lists is saved before the form's Save |
-| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Memory Books (1.2.0, only while it's on), Overwrite protection, Open full SillyTavern; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; Appearance is later |
+| Settings (and profile) | **Settings** tab — one list of large rows (icon, name, one status line), each opening its own page: Personas, API connections (1.11), Server (opens Connect), Memory Books (1.2.0, only while it's on), Overwrite protection, Open full SillyTavern, and Appearance (1.6.0), which opens a sheet instead of a page; a quiet footer with licenses, source code and version (1.8b). Notifications return with Phase 8; "Use wallpaper colors" is later |
+| Light or dark | Settings tab → Appearance (1.6.0), in the last group, This app: a sheet with Same as phone (the default), Light and Dark. A pick applies at once, without a restart, and is kept on this phone only. It works without SillyTavern too |
 | Memory Books settings | Settings tab → Memory Books (shown while Memory Books is on, 1.2.0): the phone-sized settings; Setup → Profiles (new, duplicate, make default, delete after the red dialog) and the profile editor. Everything else stays in full SillyTavern |
 | Memory prompts | Settings tab → Memory Books → Memory prompts (1.2.0): Memory Books' summary prompts; New prompt (a copy of one you pick), the prompt editor, Duplicate, Use in a profile, Delete or Reset to original; saving reloads SillyTavern once nothing would be lost. A banner offers Restore from the phone's copy when Memory Books has reset its prompts |
 | Side prompts | Settings tab → Memory Books → Side prompts (1.2.0): Memory Books' side prompts, with an on/off switch on those that run by themselves, and an editor for the name, prompt and response format; triggers, the lorebook entry and sets stay in full SillyTavern. The same Restore banner as Memory prompts |
