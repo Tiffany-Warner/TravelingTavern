@@ -2839,13 +2839,14 @@
     /**
      * Re-reads the open chat from the server; [wanted] false right before it: not. SillyTavern lets a
      * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
-     * for a running [openSavedChat], which in turn waits for this.
+     * for a running [openSavedChat], which in turn waits for this. A second re-read joins the running one:
+     * SillyTavern ignores it and answers at once. [openChat]'s own re-read isn't counted: no start runs then.
      */
     async function reloadOpenChat(wanted) {
         while (openingSaved) await openingSaved.catch(function () {});
         const ctx = context();
         if (!ctx || !wanted()) return;
-        const mine = Promise.resolve(ctx[S.context.reloadCurrentChat]());
+        const mine = reloading || Promise.resolve(ctx[S.context.reloadCurrentChat]());
         reloading = mine;
         try {
             await mine;

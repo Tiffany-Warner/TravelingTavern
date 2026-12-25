@@ -109,6 +109,13 @@ class ContinueChatRepositoryImplTest {
     }
 
     @Test
+    fun `refused because another device took over nothing was sent either`() = scope.runTest {
+        coEvery { client.continueInNewChat(any(), any(), any(), any(), any()) } returns false
+        lease.onPreCheckFailed(ParkReason.Held)
+        assertEquals(NewChatResult.Failed(NewChatFailure.NotSent), starting().await())
+    }
+
+    @Test
     fun `without an answer it gives up at 90 seconds, tells the page and sends nothing again`() = scope.runTest {
         val start = starting()
         advanceTimeBy(90.seconds - 1.milliseconds)

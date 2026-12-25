@@ -224,7 +224,10 @@
 
         async function start(run) {
             if (!run.text.trim()) throw stop('saveFailed');
-            await kit.whenChatLoaded();
+            // Again and again for a long chat on a slow link: each wait is shorter than this start's own limit.
+            do {
+                await kit.whenChatLoaded();
+            } while (kit.chatLoading() && !isLate(run));
             // Loads what tells whether a reply is on its way.
             await orStop('saveFailed', kit.scriptModule);
             check(run, 'saveFailed');
