@@ -516,7 +516,11 @@ private fun KeywordChips(keywords: List<String>) {
         maxLines = 2
     ) {
         keywords.forEach { keyword ->
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
                 Text(
                     text = keyword,
                     style = MaterialTheme.typography.labelMedium,

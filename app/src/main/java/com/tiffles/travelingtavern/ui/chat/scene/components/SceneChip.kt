@@ -12,7 +12,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,14 +28,14 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /** "Scene" beside the persona chip and shaped like it; in the accent container while Mind read is on. */
 @Composable
 fun SceneChip(mindReadOn: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val color = if (mindReadOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    val colors = MaterialTheme.colorScheme
     val label = stringResource(if (mindReadOn) R.string.scene_chip_mind_read_on else R.string.scene_title)
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        color = color,
-        contentColor = contentColorFor(color),
+        color = if (mindReadOn) colors.primaryContainer else colors.surfaceContainerHighest,
+        contentColor = if (mindReadOn) colors.onPrimaryContainer else colors.onSurface,
         modifier = modifier
     ) {
         Row(
