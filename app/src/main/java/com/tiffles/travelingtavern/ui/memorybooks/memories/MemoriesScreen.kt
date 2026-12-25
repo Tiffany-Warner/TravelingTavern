@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.memorybooks.memories
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -362,14 +363,18 @@ private fun MakeMemoryBar(make: MakeMemoryState, canMakeSummary: Boolean, action
 private val TightButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
 @Composable
-private fun makeLine(make: MakeMemoryState): String = when (make.block) {
-    MakeMemoryBlock.PopupWaiting -> stringResource(R.string.memories_make_popup_waiting)
-    MakeMemoryBlock.OtherRunning -> stringResource(R.string.memories_make_working)
-    MakeMemoryBlock.ReplyRunning -> stringResource(R.string.memories_make_reply_running)
-    MakeMemoryBlock.MemoryRunning -> stringResource(R.string.memories_make_memory_running)
-    MakeMemoryBlock.NothingNew -> stringResource(R.string.memories_make_nothing_new)
-    null -> make.profile?.let { stringResource(R.string.memories_make_from_profile, make.from, it) }
-        ?: stringResource(R.string.memories_make_from, make.from)
+private fun makeLine(make: MakeMemoryState): String = make.block?.let { stringResource(it.reasonRes()) }
+    ?: make.profile?.let { stringResource(R.string.memories_make_from_profile, make.from, it) }
+    ?: stringResource(R.string.memories_make_from, make.from)
+
+/** The line that says why Make a memory is off. */
+@StringRes
+internal fun MakeMemoryBlock.reasonRes(): Int = when (this) {
+    MakeMemoryBlock.PopupWaiting -> R.string.memories_make_popup_waiting
+    MakeMemoryBlock.OtherRunning -> R.string.memories_make_working
+    MakeMemoryBlock.ReplyRunning -> R.string.memories_make_reply_running
+    MakeMemoryBlock.MemoryRunning -> R.string.memories_make_memory_running
+    MakeMemoryBlock.NothingNew -> R.string.memories_make_nothing_new
 }
 
 private fun MemoryKind.label(): Int = when (this) {
