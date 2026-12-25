@@ -168,7 +168,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Lorebooks -> _lorebooks.value = message.items.map { it.toDomain() }
             is BridgeMessage.Personas -> _personas.value = message.items.map { it.toDomain() }
             is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
-            is BridgeMessage.Presets -> _presets.value = Presets(message.names, message.selected, message.isChatCompletion, message.apiName)
+            is BridgeMessage.Presets -> _presets.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.ReplySaveStuck -> _replySaveStuck.value = message.stuck
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -197,6 +197,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.AppPrompts, is BridgeMessage.AppPromptResult,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
+            is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
@@ -234,6 +235,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"
         is BridgeMessage.Presets -> "presets (${names.size}) isChatCompletion=$isChatCompletion"
         is BridgeMessage.PresetResult -> if (ok) "presetResult ok" else "presetResult ${error.orEmpty()}"
+        is BridgeMessage.PresetAdding -> "presetAdding"
+        is BridgeMessage.PresetRules -> "presetRules ok=$ok (${rules.size}) on=$on"
         is BridgeMessage.PresetNames -> "presetNames ok=$ok hasOld=$hasOld hasNew=$hasNew"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"

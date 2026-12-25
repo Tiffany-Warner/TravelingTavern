@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.domain.model.presets.RulesState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -482,6 +484,21 @@ class BridgeMessageParserTest {
             parse("""{"v":1,"type":"presetNames","requestId":"p2","ok":true,"hasOld":true,"hasNew":false}""")
         )
         assertNull(parse("""{"v":1,"type":"presets","isChatCompletion":true}"""))
+    }
+
+    @Test
+    fun `an imported preset and its rules, never logging what they hold`() {
+        val added = parse("""{"v":1,"type":"presetResult","requestId":"p1","ok":true,"name":"Secret"}""")
+        val adding = parse("""{"v":1,"type":"presetAdding","requestId":"p1","name":"Secret","names":["Secret 0"]}""")
+        val rules = parse("""{"v":1,"type":"presetRules","requestId":"p2","ok":true,"on":true,"rules":[{"scriptName":"Secret"}]}""")
+        val list = parse(
+            """{"v":1,"type":"presets","isChatCompletion":true,"apiName":"x","names":["Secret"],"selected":null,"rules":[{"name":"Secret","count":4,"on":false}]}"""
+        )
+        assertEquals("Secret", (added as BridgeMessage.PresetResult).name)
+        assertEquals("Secret" to listOf("Secret 0"), (adding as BridgeMessage.PresetAdding).let { it.name to it.names })
+        assertEquals(1, (rules as BridgeMessage.PresetRules).rules.size)
+        assertEquals(mapOf("Secret" to RulesState(4, on = false)), (list as BridgeMessage.Presets).toDomain().rules)
+        listOf(added, adding, rules, list).forEach { assertFalse("Secret" in it.toString()) }
     }
 
     @Test

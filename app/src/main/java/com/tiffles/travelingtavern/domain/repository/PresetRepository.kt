@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.presets.PresetRename
 import com.tiffles.travelingtavern.domain.model.presets.PresetSwitch
 import com.tiffles.travelingtavern.domain.model.presets.Presets
+import com.tiffles.travelingtavern.domain.model.presets.SavedRules
 import com.tiffles.travelingtavern.domain.model.presets.UnsavedChanges
 import kotlinx.coroutines.flow.Flow
 
@@ -21,7 +22,7 @@ interface PresetRepository {
     /** Loads the page again after an error. */
     fun retry()
 
-    /** Asks SillyTavern for [presets]. False when it didn't answer in time. */
+    /** Asks SillyTavern for [presets], once its page is ready. False when it then didn't answer in time. */
     suspend fun refresh(): Boolean
 
     /**
@@ -32,4 +33,10 @@ interface PresetRepository {
 
     /** Gives preset [name] a [newName]. Everything else about it stays, and it is never lost on the way. */
     suspend fun rename(name: String, newName: String): PresetRename
+
+    /** What preset [name]'s text rules do. Whether they are on is in [presets]. */
+    suspend fun rules(name: String): SavedRules
+
+    /** Turns preset [name]'s text rules on or off and draws the open chat anew. Its file stays as it is. False when nothing changed. */
+    suspend fun setRules(name: String, on: Boolean): Boolean
 }

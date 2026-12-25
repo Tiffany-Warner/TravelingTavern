@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.bridge
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.session.toLeaseStatus
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -388,24 +389,46 @@ sealed interface BridgeMessage {
     /**
      * SillyTavern's Chat Completion presets, sent after `ready`, after every change of the list or of the one
      * in use, and when asked. [selected]: null when the one in use no longer exists. [apiName]: the API that is
-     * on, as SillyTavern calls it.
+     * on, as SillyTavern calls it. [rules]: the presets with text rules that count.
      */
     @Serializable
     data class Presets(
         val isChatCompletion: Boolean,
         val apiName: String,
         val names: List<String>,
-        val selected: String? = null
+        val selected: String? = null,
+        val rules: List<PresetRulesDto> = emptyList()
     ) : BridgeMessage {
         override fun toString() = "Presets(${names.size}, isChatCompletion=$isChatCompletion)"
     }
 
     /**
      * The answer to `selectPreset` and `renamePreset`. [error]: `unsaved`, `copyFailed`, `busy` or `failed`; for a
-     * rename also `empty`, `same` or `taken` (nothing changed), `both` (the old one is still there) or `unsure`.
+     * rename also `empty`, `same` or `taken` (nothing changed), `both` (the old one is still there) or `unsure`. Also
+     * the answer to `setPresetRules`, `addPreset` ([name]: what it is called; also `incomplete`, `notPreset` or
+     * `unsure`) and `requestAddOutcome` (also `nothing` or `unsure`).
      */
     @Serializable
-    data class PresetResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+    data class PresetResult(val requestId: String, val ok: Boolean, val error: String? = null, val name: String? = null) : BridgeMessage {
+        override fun toString() = "PresetResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** Before a preset is sent to the server as [name]: the [names] there were. From now on it may be there. */
+    @Serializable
+    data class PresetAdding(val requestId: String, val name: String, val names: List<String>) : BridgeMessage {
+        override fun toString() = "PresetAdding(requestId=$requestId, ${names.size} names)"
+    }
+
+    /** The answer to `requestPresetRules`: the text rules as they are in the preset's file. */
+    @Serializable
+    data class PresetRules(
+        val requestId: String,
+        val ok: Boolean,
+        val rules: JsonArray = JsonArray(emptyList()),
+        val on: Boolean = false
+    ) : BridgeMessage {
+        override fun toString() = "PresetRules(requestId=$requestId, ok=$ok, ${rules.size} rules, on=$on)"
+    }
 
     /** The answer to `requestRenameOutcome`: whether the server has a preset of the old and of the new name. */
     @Serializable
@@ -829,6 +852,10 @@ data class LorebookDto(
     val picture: JsonElement? = null,
     val primaryCharacterIds: List<String> = emptyList()
 )
+
+/** How many text rules preset [name] has that count, and whether they may run. */
+@Serializable
+data class PresetRulesDto(val name: String, val count: Int, val on: Boolean)
 
 /** One lorebook entry: only the fields the app shows or edits. */
 @Serializable

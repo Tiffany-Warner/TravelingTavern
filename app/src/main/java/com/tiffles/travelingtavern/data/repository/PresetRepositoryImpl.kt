@@ -6,16 +6,20 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.data.presets.TextRules
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.presets.PresetNameError
 import com.tiffles.travelingtavern.domain.model.presets.PresetRename
 import com.tiffles.travelingtavern.domain.model.presets.PresetSwitch
 import com.tiffles.travelingtavern.domain.model.presets.Presets
+import com.tiffles.travelingtavern.domain.model.presets.SavedRules
 import com.tiffles.travelingtavern.domain.model.presets.UnsavedChanges
 import com.tiffles.travelingtavern.domain.repository.PresetRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import javax.inject.Inject
@@ -93,6 +97,17 @@ class PresetRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun rules(name: String): SavedRules {
+        val reply = request(READ_LIMIT) { client.requestPresetRules(it, name) }
+        val answer = ((reply as? BridgeReply.Answered)?.message as? BridgeMessage.PresetRules)?.takeIf { it.ok } ?: return SavedRules.Failed
+        return SavedRules.Read(withContext(Dispatchers.Default) { TextRules.of(answer.rules) })
+    }
+
+    override suspend fun setRules(name: String, on: Boolean): Boolean {
+        val reply = request(READ_LIMIT) { client.setPresetRules(it, name, on) }
+        return ((reply as? BridgeReply.Answered)?.message as? BridgeMessage.PresetResult)?.ok == true
+    }
+
     /**
      * Sends a tagged request once the page is ready; a refusal answers null. A page that starts again has
      * forgotten the request, so its `ready` ends the wait too.
@@ -112,6 +127,7 @@ class PresetRepositoryImpl @Inject constructor(
     private fun BridgeMessage.requestId(): String? = when (this) {
         is BridgeMessage.PresetResult -> requestId
         is BridgeMessage.PresetNames -> requestId
+        is BridgeMessage.PresetRules -> requestId
         else -> null
     }
 

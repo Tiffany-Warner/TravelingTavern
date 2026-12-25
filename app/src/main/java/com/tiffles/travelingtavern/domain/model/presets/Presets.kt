@@ -3,16 +3,24 @@ package com.tiffles.travelingtavern.domain.model.presets
 /**
  * SillyTavern's Chat Completion presets: their [names] in its own order and the one in use, [selected]
  * (null when SillyTavern's settings name one that no longer exists). [apiName] is the connected API as
- * SillyTavern calls it; the presets only count while [isChatCompletion].
+ * SillyTavern calls it; the presets only count while [isChatCompletion]. [rules]: by name, the presets whose text rules
+ * count.
  */
 data class Presets(
     val names: List<String>,
     val selected: String?,
     val isChatCompletion: Boolean = true,
-    val apiName: String = ""
+    val apiName: String = "",
+    val rules: Map<String, RulesState> = emptyMap()
 ) {
     /** The user's own names stay out of every log. */
     override fun toString() = "Presets(${names.size}, isChatCompletion=$isChatCompletion)"
+}
+
+/** A preset's text rules as SillyTavern has them now, or why they aren't here. */
+sealed interface SavedRules {
+    data class Read(val rules: PresetRules) : SavedRules
+    data object Failed : SavedRules
 }
 
 /** What to do with settings that were changed and never saved to a preset. */

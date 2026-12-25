@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.presets.PresetNameError
 import com.tiffles.travelingtavern.domain.model.presets.PresetRename
 import com.tiffles.travelingtavern.domain.model.presets.PresetSwitch
 import com.tiffles.travelingtavern.domain.model.presets.Presets
+import com.tiffles.travelingtavern.domain.model.presets.SavedRules
 import com.tiffles.travelingtavern.domain.model.presets.UnsavedChanges
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -186,6 +187,33 @@ class PresetRepositoryImplTest {
         }
         coVerify(exactly = unclear.size * outcomes.size) { client.renamePreset(any(), "A", "B") }
         coVerify(exactly = unclear.size * outcomes.size) { client.requestRenameOutcome(any(), "A", "B") }
+    }
+
+    @Test
+    fun `a preset's rules, and why there are none`() = test {
+        coEvery { client.requestPresetRules(any(), any()) } answers { requestId = firstArg(); true }
+        val read = async { repository.rules("A") }
+        page("presetRules", ""","requestId":"$requestId","ok":true,"on":false,"rules":[{"scriptName":"Hide"},{"disabled":true}]""")
+        val rules = (read.await() as SavedRules.Read).rules
+        assertEquals("Hide" to 1, rules.rules.single().name to rules.offInFile)
+
+        val refused = async { repository.rules("A") }
+        page("presetRules", ""","requestId":"$requestId","ok":false""")
+        assertEquals(SavedRules.Failed, refused.await())
+        val silent = async { repository.rules("A") }
+        advanceTimeBy(PresetRepositoryImpl.READ_LIMIT + 1.milliseconds)
+        assertEquals(SavedRules.Failed, silent.await())
+    }
+
+    @Test
+    fun `turning the rules on or off`() = test {
+        coEvery { client.setPresetRules(any(), any(), any()) } answers { requestId = firstArg(); true }
+        listOf(true, false).forEach { ok ->
+            val change = async { repository.setRules("A", on = true) }
+            result(""""ok":$ok""")
+            assertEquals(ok, change.await())
+        }
+        coVerify(exactly = 2) { client.setPresetRules(any(), "A", true) }
     }
 
     @Test

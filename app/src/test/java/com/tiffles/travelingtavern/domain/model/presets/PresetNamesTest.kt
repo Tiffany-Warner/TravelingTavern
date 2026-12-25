@@ -36,5 +36,27 @@ class PresetNamesTest {
     }
 
     @Test
+    fun `the name to suggest is the file's, with a number when it is taken`() {
+        fun suggest(file: String, names: List<String> = this.names) = PresetNames.suggest(file, names, "Imported preset")
+        assertEquals("Story v1.2", suggest("Story v1.2.JSON"))
+        assertEquals("No ending", suggest("No ending"))
+        assertEquals("default (2)", suggest("default.json"))
+        assertEquals("default (3)", suggest("default.json", listOf("Default", "DEFAULT (2)")))
+        assertEquals("ab", suggest("a/b?.json"))
+        listOf(".json", "", "???.json", "con.json", " . .json").forEach { assertEquals(it, "Imported preset", suggest(it)) }
+        assertEquals("Imported preset (2)", suggest(".json", listOf("imported preset")))
+        val long = "a".repeat(120)
+        assertEquals("a".repeat(100), suggest(long))
+        assertEquals("a".repeat(96) + " (2)", suggest(long, listOf("a".repeat(100))))
+    }
+
+    @Test
+    fun `a name is checked as SillyTavern would save it`() {
+        assertEquals(PresetNameError.Taken, PresetNames.check("Short?", names))
+        assertEquals(PresetNameError.Empty, PresetNames.check("***", names))
+        assertEquals(PresetNameError.Empty, PresetNames.check("NUL.txt", names))
+    }
+
+    @Test
     fun `no name in the log`() = assertFalse("Short" in Presets(names, "Short").toString())
 }

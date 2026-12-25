@@ -70,6 +70,8 @@ object BridgeMessageParser {
             "extensionResult" -> decode(obj, BridgeMessage.ExtensionResult.serializer())
             "presets" -> decode(obj, BridgeMessage.Presets.serializer())
             "presetResult" -> decode(obj, BridgeMessage.PresetResult.serializer())
+            "presetAdding" -> decode(obj, BridgeMessage.PresetAdding.serializer())
+            "presetRules" -> decode(obj, BridgeMessage.PresetRules.serializer())
             "presetNames" -> decode(obj, BridgeMessage.PresetNames.serializer())
             "apiConnection" -> decode(obj, BridgeMessage.ApiConnection.serializer())
             "apiConnectResult" -> decode(obj, BridgeMessage.ApiConnectResult.serializer())

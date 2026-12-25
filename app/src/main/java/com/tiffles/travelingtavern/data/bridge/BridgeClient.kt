@@ -35,7 +35,8 @@ import kotlin.coroutines.resume
  * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
+ * [requestPresetRules] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -106,7 +107,7 @@ class BridgeClient @Inject constructor(
      */
     suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
 
-    /** Makes room in the page for a character card of [type] (its extension), given with [importPiece]. */
+    /** Makes room in the page for a file of [type] (its extension), a character card or a preset, given with [importPiece]. */
     suspend fun startImport(requestId: String, type: String) =
         run(BridgeScript.call("startImport", JsonPrimitive(requestId), JsonPrimitive(type)))
 
@@ -445,6 +446,33 @@ class BridgeClient @Inject constructor(
     /** Asks how a rename without a clear answer ended; answered by `presetNames` tagged [requestId]. Changes nothing on the server. */
     suspend fun requestRenameOutcome(requestId: String, name: String, newName: String) =
         run(BridgeScript.call("requestRenameOutcome", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(newName)), CommandOrigin.App)
+
+    /**
+     * Adds the file handed over with [startImport] and [importPiece], [size] bytes long, as a preset called [name],
+     * once. [useRules]: whether its text rules may run. Answered by `presetAdding` when it goes out and `presetResult`,
+     * both tagged [requestId]; stopped by [cancelImport].
+     */
+    suspend fun addPreset(requestId: String, size: Long, name: String, useRules: Boolean) =
+        run(BridgeScript.call("addPreset", JsonPrimitive(requestId), JsonPrimitive(size), JsonPrimitive(name), JsonPrimitive(useRules)))
+
+    /**
+     * Asks how an add without a clear answer ended: whether [name] is new since the server had the names [before].
+     * If so, its text rules are turned on or off as in [useRules]. Answered by `presetResult` tagged [requestId].
+     */
+    suspend fun requestAddOutcome(requestId: String, name: String, before: List<String>, useRules: Boolean) = run(
+        BridgeScript.call(
+            "requestAddOutcome", JsonPrimitive(requestId), JsonPrimitive(name), JsonArray(before.map(::JsonPrimitive)), JsonPrimitive(useRules)
+        ),
+        CommandOrigin.App
+    )
+
+    /** Asks for preset [name]'s text rules; answered by `presetRules` tagged [requestId]. */
+    suspend fun requestPresetRules(requestId: String, name: String) =
+        run(BridgeScript.call("requestPresetRules", JsonPrimitive(requestId), JsonPrimitive(name)), CommandOrigin.App)
+
+    /** Turns preset [name]'s text rules on or off; answered by `presetResult` tagged [requestId]. */
+    suspend fun setPresetRules(requestId: String, name: String, on: Boolean) =
+        run(BridgeScript.call("setPresetRules", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(on)))
 
     /** Asks for a fresh `apiConnection` message. App-started (API connections' refresh on opening). */
     suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)

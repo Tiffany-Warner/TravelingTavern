@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.presets.PresetRename
 import com.tiffles.travelingtavern.domain.model.presets.PresetSwitch
 import com.tiffles.travelingtavern.domain.model.presets.Presets
+import com.tiffles.travelingtavern.domain.model.presets.SavedRules
 import com.tiffles.travelingtavern.domain.model.presets.UnsavedChanges
 import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -22,6 +23,11 @@ class FakePresetRepository : PresetRepository {
     val renames = mutableListOf<Pair<String, String>>()
     var renameAnswer: CompletableDeferred<PresetRename> = CompletableDeferred(PresetRename.Done)
 
+    val rulesAsked = mutableListOf<String>()
+    var rulesAnswer: CompletableDeferred<SavedRules> = CompletableDeferred(SavedRules.Failed)
+    val rulesSet = mutableListOf<Pair<String, Boolean>>()
+    var rulesSetAnswer: CompletableDeferred<Boolean> = CompletableDeferred(true)
+
     override fun retry() {
         retryCount++
     }
@@ -39,5 +45,15 @@ class FakePresetRepository : PresetRepository {
     override suspend fun rename(name: String, newName: String): PresetRename {
         renames += name to newName
         return renameAnswer.await()
+    }
+
+    override suspend fun rules(name: String): SavedRules {
+        rulesAsked += name
+        return rulesAnswer.await()
+    }
+
+    override suspend fun setRules(name: String, on: Boolean): Boolean {
+        rulesSet += name to on
+        return rulesSetAnswer.await()
     }
 }

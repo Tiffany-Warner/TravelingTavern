@@ -3,7 +3,7 @@ package com.tiffles.travelingtavern.data.media
 /** What the phone knows about a picked file before reading it. [size] is null when the file's app doesn't say. */
 data class CardFile(val name: String, val size: Long?)
 
-/** Reads a picked character card as it is. */
+/** Reads a picked file, a character card or a preset, as it is. */
 interface CardFileReader {
 
     /** The file's name and size, or null when it can't be opened. */
