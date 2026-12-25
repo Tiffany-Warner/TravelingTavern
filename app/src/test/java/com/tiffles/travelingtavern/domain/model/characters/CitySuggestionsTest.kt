@@ -28,6 +28,38 @@ class CitySuggestionsTest {
     }
 
     @Test
+    fun `a country beside one of its cities adds nothing`() {
+        assertEquals(listOf("Osaka"), suggested("Osaka, Japan"))
+        assertEquals(listOf("Osaka"), suggested("Japan is home; Osaka most of all"))
+        assertEquals(listOf("Osaka", "Paris"), suggested("From Osaka, Japan to France"))
+    }
+
+    @Test
+    fun `Germany has one time zone, whatever the phone lists`() {
+        val german = listOf(City("Europe/Berlin", "Berlin", "Germany"), City("Europe/Busingen", "Busingen", "Germany"))
+        assertEquals(listOf("Berlin"), suggestCities(german, "from Germany", "Haru").map { it.name })
+        assertEquals(listOf("Busingen"), suggestCities(german, "from Busingen", "Haru").map { it.name })
+    }
+
+    @Test
+    fun `accents don't matter, on either side`() {
+        assertEquals(listOf("São Paulo"), suggested("Lives in Sao Paulo"))
+        val plain = listOf(City("America/Sao_Paulo", "Sao Paulo", "Brazil"))
+        assertEquals(plain, suggestCities(plain, "Vive em São Paulo.", "João"))
+        assertEquals(none, suggestCities(plain, "são paulo", "João").map { it.name })
+    }
+
+    @Test
+    fun `places called like a word aren't suggested, their country still is`() {
+        val places = listOf(
+            City("Indian/Christmas", "Christmas", "Christmas Island"), City("Pacific/Easter", "Easter", "Chile"),
+            City("Antarctica/Troll", "Troll", "Antarctica"), City("Antarctica/Casey", "Casey", "Antarctica")
+        )
+        assertEquals(none, suggestCities(places, "Loves Christmas and Easter. A Troll called Casey", "Haru").map { it.name })
+        assertEquals(places.take(1), suggestCities(places, "Born on Christmas Island", "Haru"))
+    }
+
+    @Test
     fun `the longer name wins, so a part of it isn't read as another country`() {
         assertEquals(listOf("Malabo"), suggested("Equatorial Guinea"))
         assertEquals(listOf("Malabo", "Conakry"), suggested("From Equatorial Guinea to Guinea"))

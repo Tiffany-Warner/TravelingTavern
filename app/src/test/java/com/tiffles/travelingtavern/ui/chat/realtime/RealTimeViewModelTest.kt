@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -30,6 +31,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RealTimeViewModelTest {
@@ -263,6 +265,72 @@ class RealTimeViewModelTest {
         assertEquals(open(inTokyo, home = TOKYO, clock = TOKYO).copy(isChoosingHome = true), vm.state)
         vm.onHomeListShown()
         assertEquals("once", 1, realTime.reads.size)
+    }
+
+    @Test
+    fun `after a restart the read waits for the page, but not forever`() = runTest(dispatcher) {
+        characters.characters.value = null
+        val vm = viewModel()
+        vm.onHomeListShown()
+        advanceTimeBy(20.seconds)
+        assertTrue("the page is still loading", realTime.reads.isEmpty())
+        characters.characters.value = listOf(haru)
+        assertEquals(listOf(haru.id), realTime.reads)
+        assertEquals(RealTime(), vm.state.setting)
+
+        characters.characters.value = null
+        val other = viewModel()
+        other.onHomeListShown()
+        advanceTimeBy(31.seconds)
+        assertEquals("read all the same, which says what is wrong", 2, realTime.reads.size)
+    }
+
+    @Test
+    fun `back from a list that couldn't read the card tries again`() = runTest(dispatcher) {
+        realTime.saved = Result.failure(IllegalStateException())
+        val vm = viewModel()
+        vm.onHomeListShown()
+        assertEquals(RealTimeProblem.LoadFailed, vm.state.problem)
+        vm.onChatResumed()
+        assertEquals("says so again", open(null, problem = RealTimeProblem.LoadFailed), vm.state)
+        vm.onChooseHome()
+        vm.dismiss()
+        vm.onHomeListShown()
+        realTime.saved = Result.success(inTokyo)
+        vm.onChatResumed()
+        assertEquals(open(inTokyo, home = TOKYO, clock = TOKYO), vm.state)
+    }
+
+    @Test
+    fun `the current choice is told by zone and name, and picking it only closes the list`() = runTest(dispatcher) {
+        realTime.saved = Result.success(inTokyo.copy(city = "Osaka"))
+        val vm = viewModel()
+        assertEquals("not known yet", false, vm.state.isHome(null))
+        vm.open()
+        assertEquals(listOf(true, false, false), listOf(OSAKA, TOKYO, null).map { vm.state.isHome(it) })
+        val closings = closings(vm)
+        vm.setHome(OSAKA)
+        assertEquals(1, closings.size)
+        assertTrue(realTime.changes.isEmpty())
+        vm.setHome(TOKYO)
+        assertEquals(listOf("${haru.id} home=Asia/Tokyo/Tokyo"), realTime.changes)
+
+        realTime.saved = Result.success(RealTime(isOn = true, zone = "Mars/Olympus", city = "Olympus"))
+        vm.open()
+        assertEquals("an unknown zone isn't the user's time", false, vm.state.isHome(null))
+        realTime.saved = Result.success(RealTime(isOn = true))
+        vm.open()
+        assertTrue(vm.state.isHome(null))
+    }
+
+    @Test
+    fun `a newer version's setting takes the clock line away`() = runTest(dispatcher) {
+        realTime.saved = Result.success(inTokyo)
+        val vm = viewModel()
+        vm.open()
+        realTime.result = RealTimeChange.Newer
+        vm.setOn(false)
+        assertNull(vm.state.clockCity)
     }
 
     @Test

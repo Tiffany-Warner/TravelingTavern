@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeProblem
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
@@ -56,6 +57,7 @@ class RealTimeContentTest {
                     now = now,
                     onSetOn = { calls += "on=$it" },
                     onSetNoticesAway = { calls += "away=$it" },
+                    onChooseHome = { calls += "home" },
                     onInfo = { calls += "$it" }
                 )
             }
@@ -99,6 +101,28 @@ class RealTimeContentTest {
         away.assertIsOn().performClick()
         on.assertIsOn().performClick()
         assertEquals(listOf("away=false", "on=false"), calls)
+    }
+
+    @Test
+    fun home_sameTimeAsYou_andATapOpensTheList() {
+        show(RealTimeUiState(setting = RealTime(isOn = true)))
+        text(R.string.real_time_same_time).assertIsDisplayed()
+        text(R.string.real_time_home).performClick()
+        assertEquals(listOf("home"), calls)
+    }
+
+    @Test
+    fun home_aCity_withItsTimeInTheCard() {
+        show(RealTimeUiState(setting = RealTime(isOn = true), home = City("Asia/Tokyo", "Osaka", "Japan")))
+        composeRule.onNodeWithText("Osaka, Japan").assertIsDisplayed()
+        text(R.string.real_time_same_time).assertDoesNotExist()
+        composeRule.onNode(showsText(if (DateFormat.is24HourFormat(context)) "10:12" else "10:12 AM")).assertIsDisplayed()
+    }
+
+    @Test
+    fun home_aCountryOfTheSameNameIsSaidOnce() {
+        show(RealTimeUiState(setting = RealTime(isOn = true), home = City("Asia/Singapore", "Singapore", "Singapore")))
+        composeRule.onNodeWithText("Singapore").assertIsDisplayed()
     }
 
     @Test

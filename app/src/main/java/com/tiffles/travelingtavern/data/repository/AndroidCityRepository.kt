@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import android.icu.text.TimeZoneNames
 import android.icu.util.TimeZone
 import android.icu.util.ULocale
+import android.util.Log
 import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.repository.CityRepository
 import kotlinx.coroutines.Dispatchers
@@ -18,9 +19,11 @@ class AndroidCityRepository @Inject constructor() : CityRepository {
     override suspend fun cities(): List<City> = withContext(Dispatchers.Default) {
         val locale = Locale.getDefault()
         val names = TimeZoneNames.getInstance(ULocale.forLocale(locale))
-        val zoneCities = TimeZone.getAvailableIDs(TimeZone.SystemTimeZoneType.CANONICAL_LOCATION, null, null)
+        val zones = TimeZone.getAvailableIDs(TimeZone.SystemTimeZoneType.CANONICAL_LOCATION, null, null)
+        val zoneCities = zones
             .mapNotNull { zone -> cityOf(zone, names.getExemplarLocationName(zone), locale) }
             .filter { it.country.isNotEmpty() }
+        if (zoneCities.size < zones.size) Log.i(TAG, "${zones.size - zoneCities.size} zones without a name or country left out")
         val collator = Collator.getInstance(locale)
         withAddedCities(zoneCities, TimeZone::getCanonicalID)
             .sortedWith(compareBy<City, String>(collator) { it.name }.thenBy(collator) { it.country })
@@ -45,6 +48,8 @@ class AndroidCityRepository @Inject constructor() : CityRepository {
     }
 
     private companion object {
+        const val TAG = "AndroidCityRepository"
+
         /** What Android gives as the region of a zone that belongs to no country. */
         const val WORLD = "001"
     }

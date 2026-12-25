@@ -19,11 +19,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** What the Real time sheet says went wrong. */
@@ -44,7 +47,10 @@ data class RealTimeUiState(
     val isSaving: Boolean = false,
     val problem: RealTimeProblem? = null,
     val clockCity: City? = null
-)
+) {
+    /** Whether [city] is the current choice, by zone and name; null is the user's own time. */
+    fun isHome(city: City?): Boolean = setting != null && if (city == null) setting.zone == null else city.isSamePlace(home)
+}
 
 /**
  * The Real time sheet: the open chat's character's setting, read from their card each time the sheet opens
@@ -54,7 +60,7 @@ data class RealTimeUiState(
 @HiltViewModel
 class RealTimeViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    characters: CharacterRepository,
+    private val characters: CharacterRepository,
     private val realTime: RealTimeRepository,
     private val cities: CityRepository
 ) : ViewModel() {
@@ -68,7 +74,7 @@ class RealTimeViewModel @Inject constructor(
 
     private val homeSavedChannel = Channel<Unit>(Channel.BUFFERED)
 
-    /** The picked city is saved: the list is done. */
+    /** The picked city is saved, or was the choice already: the list is done. */
     val homeSaved: Flow<Unit> = homeSavedChannel.receiveAsFlow()
 
     /** Main thread only. Bumped on every open and close, so an answer reaches only the sheet that asked for it. */
@@ -91,11 +97,15 @@ class RealTimeViewModel @Inject constructor(
         }
     }
 
-    fun open() {
+    fun open() = open(pageWait = Duration.ZERO)
+
+    /** [pageWait]: how long a page that is still loading may take before the read, with its own shorter limit, starts. */
+    private fun open(pageWait: Duration) {
         session++
         sheet.value = RealTimeUiState(isOpen = true)
         readJob?.cancel()
         readJob = viewModelScope.launch {
+            withTimeoutOrNull(pageWait) { characters.characters.first { it != null } }
             val setting = realTime.read(characterId).getOrNull()
             val home = setting?.let { homeIn(it) }
             if (setting != null) saved.value = Saved(setting, home)
@@ -113,13 +123,19 @@ class RealTimeViewModel @Inject constructor(
     /** The list is on view. After Android closed the app behind it, the sheet starts over from the card. */
     fun onHomeListShown() {
         if (sheet.value.isOpen) return
-        open()
-        onChooseHome()
+        open(pageWait = PAGE_WAIT)
+        // The read may have failed at once: its problem stays.
+        sheet.update { it.copy(isChoosingHome = true) }
     }
 
-    /** Chat is on view again, so the sheet is too. */
+    /** Chat is on view again, so the sheet is too. A card the list couldn't read is tried again. */
     fun onChatResumed() {
-        if (sheet.value.isChoosingHome) sheet.update { it.copy(isChoosingHome = false, problem = null) }
+        val state = sheet.value
+        when {
+            !state.isChoosingHome -> Unit
+            state.problem == RealTimeProblem.LoadFailed -> open()
+            else -> sheet.update { it.copy(isChoosingHome = false, problem = null) }
+        }
     }
 
     /** Chat made way for another screen or chat, which closes the sheet, but for its own list. */
@@ -139,10 +155,17 @@ class RealTimeViewModel @Inject constructor(
         change({ copy(setting = setting.copy(noticesAway = on)) }) { realTime.setNoticesAway(characterId, on) }
 
     /** Moves the character to [city], or to the user's own time when null. [homeSaved] follows once it is saved. */
-    fun setHome(city: City?) = change(
-        edit = { Saved(setting.copy(zone = city?.zone, city = city?.name), city) },
-        onSaved = { homeSavedChannel.trySend(Unit) }
-    ) { realTime.setHome(characterId, city) }
+    fun setHome(city: City?) {
+        val state = sheet.value
+        if (state.isHome(city) && !state.isSaving) {
+            homeSavedChannel.trySend(Unit)
+            return
+        }
+        change(
+            edit = { Saved(setting.copy(zone = city?.zone, city = city?.name), city) },
+            onSaved = { homeSavedChannel.trySend(Unit) }
+        ) { realTime.setHome(characterId, city) }
+    }
 
     /** Shows what [edit] makes of the setting at once, and puts the old one back when [save] fails. */
     private fun change(edit: Saved.() -> Saved, onSaved: () -> Unit = {}, save: suspend () -> RealTimeChange) {
@@ -155,7 +178,11 @@ class RealTimeViewModel @Inject constructor(
         viewModelScope.launch {
             val result = save()
             // The clock line follows also when the sheet was closed meanwhile.
-            if (result == RealTimeChange.Saved) saved.value = after
+            when (result) {
+                RealTimeChange.Saved -> saved.value = after
+                RealTimeChange.Newer -> saved.value = null
+                RealTimeChange.Busy, RealTimeChange.Failed -> Unit
+            }
             if (session != started) return@launch
             sheet.update {
                 when (result) {
@@ -179,5 +206,6 @@ class RealTimeViewModel @Inject constructor(
 
     private companion object {
         val STOP_TIMEOUT = 5.seconds
+        val PAGE_WAIT = 30.seconds
     }
 }

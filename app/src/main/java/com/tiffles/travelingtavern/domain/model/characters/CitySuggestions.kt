@@ -1,18 +1,35 @@
 package com.tiffles.travelingtavern.domain.model.characters
 
+import com.tiffles.travelingtavern.domain.model.withoutAccents
+
 /** More would push the list of all cities off the screen. */
 private const val MAX_SUGGESTIONS = 3
 
+/** A German village inside Switzerland, always on Berlin's time: Germany has one time zone all the same. */
+private const val BUSINGEN = "Europe/Busingen"
+
+/** Their cities are called Christmas, Easter, Midway and Wake: in a description those are seldom places. */
+private val ZONES_NAMED_LIKE_WORDS = setOf("Indian/Christmas", "Pacific/Easter", "Pacific/Midway", "Pacific/Wake")
+
+/** Research stations, called Casey, Davis or Troll. */
+private const val ANTARCTICA = "Antarctica/"
+
 /**
  * The cities named in [about], a character's own text: at most three, in the order they appear there. A name
- * counts as a whole word with the same capitals. A country counts for its only city when it has a single time zone. A
- * name that is also in [characterName] is left out, since it is most likely the character's.
+ * counts as a whole word with the same capitals, with or without its accents. A country counts for its zone's own
+ * city when it has a single time zone and no city in it is named too: "Osaka, Japan" is Osaka alone. A name that is
+ * also in [characterName] is left out, since it is most likely the character's.
  */
 fun suggestCities(cities: List<City>, about: String, characterName: String): List<City> {
-    val named = cities.groupBy { it.name }.mapValues { it.value.first() }
-    val matches = (oneZoneCountries(cities) + named)
-        .filterKeys { characterName.findWord(it, ignoreCase = true).none() }
-        .flatMap { (name, city) -> about.findWord(name).map { start -> Match(start, start + name.length, city) } }
+    val text = about.withoutAccents()
+    val ownName = characterName.withoutAccents()
+    fun matchesOf(places: Map<String, City>): List<Match> = places.mapKeys { it.key.withoutAccents() }
+        .filterKeys { ownName.findWord(it, ignoreCase = true).none() }
+        .flatMap { (name, city) -> text.findWord(name).map { start -> Match(start, start + name.length, city) } }
+
+    val named = matchesOf(cities.filterNot { it.isNamedLikeAWord() }.groupBy { it.name }.mapValues { it.value.first() })
+    val countriesOfNamed = named.map { it.city.country }.toSet()
+    val matches = (named + matchesOf(oneZoneCountries(cities) - countriesOfNamed))
         // The longest name first, so "Equatorial Guinea" isn't read as "Guinea".
         .sortedWith(compareBy<Match> { it.start }.thenByDescending { it.end })
     val found = LinkedHashSet<City>()
@@ -28,9 +45,11 @@ fun suggestCities(cities: List<City>, about: String, characterName: String): Lis
 
 private data class Match(val start: Int, val end: Int, val city: City)
 
+private fun City.isNamedLikeAWord(): Boolean = zone in ZONES_NAMED_LIKE_WORDS || zone.startsWith(ANTARCTICA)
+
 /** Each country with one time zone, and the city the phone names for that zone. */
 private fun oneZoneCountries(cities: List<City>): Map<String, City> =
-    cities.filter { it.isZoneCity }.groupBy { it.country }.filterValues { it.size == 1 }.mapValues { it.value.single() }
+    cities.filter { it.isZoneCity && it.zone != BUSINGEN }.groupBy { it.country }.filterValues { it.size == 1 }.mapValues { it.value.single() }
 
 /** Where [word] stands in this text on its own, not as a part of a longer word. */
 private fun String.findWord(word: String, ignoreCase: Boolean = false): Sequence<Int> =

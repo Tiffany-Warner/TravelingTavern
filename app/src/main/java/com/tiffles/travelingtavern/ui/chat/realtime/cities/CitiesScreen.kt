@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -75,12 +77,9 @@ fun CitiesScreen(onBack: () -> Unit, realTime: RealTimeViewModel, viewModel: Cit
         now = now,
         onBack = onBack,
         onQueryChange = viewModel::setQuery,
-        onPick = { city -> if (sheet.isHome(city)) onBack() else realTime.setHome(city) }
+        onPick = realTime::setHome
     )
 }
-
-/** Whether [city] is the current choice; null is the user's own time. */
-private fun RealTimeUiState.isHome(city: City?): Boolean = if (city == null) setting?.zone == null else city.isSamePlace(home)
 
 /** The screen at [now], the user's own time. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +96,12 @@ fun CitiesContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.cities_title, sheet.characterName), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    // The name can still be on its way after Android closed the app.
+                    if (sheet.characterName.isNotEmpty()) {
+                        Text(stringResource(R.string.cities_title, sheet.characterName), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
@@ -133,6 +137,8 @@ fun CitiesContent(
 @Composable
 private fun CityList(sheet: RealTimeUiState, cities: CitiesUiState, now: ZonedDateTime, onPick: (City?) -> Unit) {
     val format = rememberPhoneTimeFormat(now)
+    // Other results start at the top, not where the ones before were scrolled to.
+    val listState = rememberSaveable(cities.found, saver = LazyListState.Saver) { LazyListState() }
     fun LazyListScope.rows(group: String, cities: List<City>) = items(cities, key = { "$group/${it.zone}/${it.name}" }) { city ->
         CityRow(
             name = city.name,
@@ -151,7 +157,7 @@ private fun CityList(sheet: RealTimeUiState, cities: CitiesUiState, now: ZonedDa
         )
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         if (cities.found != null) {
             rows("found", cities.found)
             return@LazyColumn
