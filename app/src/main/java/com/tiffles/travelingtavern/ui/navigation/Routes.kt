@@ -120,15 +120,20 @@ object Routes {
             fun create(characterId: String, chatFile: String): String = "chat-continue/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
         }
 
-        /** Scene prompts, from Edit prompts in Chat's Scene sheet: the same for all chats. */
-        const val SCENE_PROMPTS = "scene/prompts"
+        /** Scene prompts or Time prompts, from Edit prompts in Chat's sheets: [ARG_SET] is an `AppPromptSet`'s name. */
+        object AppPrompts {
+            const val ARG_SET = "set"
+            const val ROUTE = "app-prompts/{$ARG_SET}"
 
-        /** The editor for one of them: [ARG_KIND] is a `ScenePromptKind`'s name. */
-        object ScenePrompt {
+            fun create(set: String): String = "app-prompts/$set"
+        }
+
+        /** The editor for one of them: [ARG_KIND] is an `AppPromptKind`'s name. */
+        object AppPrompt {
             const val ARG_KIND = "kind"
-            const val ROUTE = "scene/prompt/{$ARG_KIND}"
+            const val ROUTE = "app-prompt/{$ARG_KIND}"
 
-            fun create(kind: String): String = "scene/prompt/$kind"
+            fun create(kind: String): String = "app-prompt/$kind"
         }
 
         /** Where the character lives, from the Real time sheet of the chat it was opened over, which keeps the choice. */

@@ -7,6 +7,9 @@
 // and taken away once the request is complete. The switches are saved in the character's card. Nothing here
 // starts a reply.
 //
+// Time prompts: the user can change what the model is told to do with the time (app-prompts.js, which comes
+// before this one). The times themselves are always worked out here.
+//
 // The note, the times, the zone and the card's data are never logged or posted as an error.
 (function () {
     'use strict';
@@ -14,7 +17,7 @@
 
     /**
      * What the model is told to do with the time, and with the time the user was away. Only here, so a better
-     * text in a later version reaches everyone. SillyTavern fills in the `{{char}}` and `{{user}}` macros.
+     * text in a later version reaches everyone who kept it. SillyTavern fills in the `{{char}}` and `{{user}}` macros.
      */
     const ORIGINAL_PROMPTS = {
         time: 'Let the hour, the day and the season shape what {{char}} is doing and how they feel, and mention the time only when it comes up naturally.',
@@ -25,14 +28,6 @@
     const HOUR_MS = 3600000;
     /** A shorter time away isn't mentioned. */
     const MIN_AWAY_HOURS = 3;
-
-    function timePrompt() {
-        return ORIGINAL_PROMPTS.time;
-    }
-
-    function awayPrompt() {
-        return ORIGINAL_PROMPTS.away;
-    }
 
     // ---- The note's text
 
@@ -133,12 +128,16 @@
         let isReplyStarting = false;
         /** When each background request being put together started. No reply gets a note meanwhile. */
         let quietStarts = [];
+        /** The prompts as they were when the latest reply's request started: that reply keeps them. */
+        let texts = ORIGINAL_PROMPTS;
         /** The end of the last change: two never run at once. */
         let last = Promise.resolve();
 
         function isObject(value) {
             return !!value && typeof value === 'object' && !Array.isArray(value);
         }
+
+        const prompts = window.__ttAppPrompts(kit, { key: 'realTime', originals: ORIGINAL_PROMPTS });
 
         // ---- The setting in the card
 
@@ -183,8 +182,8 @@
                 messages: ctx[S.context.chat] || [],
                 readTime: function (message) { return ctx[N.readTime](message[S.message.sendDate]).valueOf(); },
                 noticesAway: setting.away,
-                timePrompt: timePrompt(),
-                awayPrompt: awayPrompt(),
+                timePrompt: texts.time,
+                awayPrompt: texts.away,
             });
         }
 
@@ -207,6 +206,16 @@
             }
         }
 
+        /** The prompts as they are now; the app's own when they can't be read, so the note is still sent. */
+        function currentTexts() {
+            try {
+                return { time: prompts.textOf('time'), away: prompts.textOf('away') };
+            } catch (e) {
+                kit.postError('Time prompts not read: ' + (e && e.name));
+                return ORIGINAL_PROMPTS;
+            }
+        }
+
         /** A background request may still be on its way to being complete. */
         function isQuietRunning() {
             const now = Date.now();
@@ -222,6 +231,7 @@
                 return;
             }
             isReplyStarting = true;
+            texts = currentTexts();
             if (isQuietRunning()) clearNote(); else showNote();
         }
 

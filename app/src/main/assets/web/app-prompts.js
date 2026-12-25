@@ -1,0 +1,259 @@
+// TravelingTavern bridge part for the prompts the app ships with and the user can change: the Scene sheet's
+// (Edit prompts in Chat → Scene) and Real time's (Edit prompts in Chat → ⋮ → Real time). Injected by the app
+// before the parts that own them, which add their set with window.__ttAppPrompts, and before bridge.js, which
+// calls the factory below once with its kit and adds the returned actions to window.__ttBridge.
+// SillyTavern's names come only from window.__ttSelectors (st-selectors.js).
+//
+// The changes are in SillyTavern's settings, for all chats and characters, one key per set. Only what differs from
+// the app's own texts is saved, so those can get better in a later version. Nothing here asks the model for anything.
+//
+// Prompts are never logged or posted as an error.
+(function () {
+    'use strict';
+    if (window.__ttBridge) return;
+
+    /** The shape of a saved set. One with a higher number comes from a newer app and is never written over. */
+    const VERSION = 1;
+    /** Counted from the request, for the whole change. Shorter than the app's own wait. */
+    const SAVE_LIMIT_MS = 30000;
+
+    /** The sets by their key. */
+    const sets = {};
+    /** The end of the last change, of any set: two never run at once. */
+    let last = Promise.resolve();
+
+    function isObject(value) {
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function hasOwn(object, key) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
+
+    function isPrompt(text) {
+        return typeof text === 'string' && text.trim() !== '';
+    }
+
+    /**
+     * Adds a set of prompts, saved under [options]' `key`, and returns what its part reads them with.
+     * `originals`: the app's own texts by the names the app uses; SillyTavern fills in the `{{char}}` and
+     * `{{user}}` macros. `every`, if any: `{ id, choices, original }`, a number that goes with prompt `id`.
+     * `onChange()` runs after each change to the set, saved or not.
+     */
+    window.__ttAppPrompts = function (kit, options) {
+        const S = window.__ttSelectors;
+        const key = options.key;
+        const originals = options.originals;
+        const counted = options.every || { id: null, choices: [], original: null };
+
+        /** What the user saved, in any version of the app; {} when that is nothing, or can't be read. */
+        function saved() {
+            const settings = kit.context()[S.context.extensionSettings];
+            const own = isObject(settings) ? settings[S.appPrompts.ownSettings] : null;
+            return isObject(own) && isObject(own[key]) ? own[key] : {};
+        }
+
+        function isNewer() {
+            return Number(saved().v) > VERSION;
+        }
+
+        /** What is saved for prompt [id]. */
+        function partOf(id) {
+            const part = isNewer() ? null : saved()[id];
+            return isObject(part) ? part : {};
+        }
+
+        function isEvery(value) {
+            return counted.choices.indexOf(value) >= 0;
+        }
+
+        /** The text of prompt [id] now. */
+        function textOf(id) {
+            const text = partOf(id).prompt;
+            return isPrompt(text) ? text : originals[id];
+        }
+
+        function every() {
+            const value = partOf(counted.id).every;
+            return isEvery(value) ? value : counted.original;
+        }
+
+        /** Something of the user's is saved for prompt [id]. */
+        function isEdited(id) {
+            const part = partOf(id);
+            return isPrompt(part.prompt) || (id === counted.id && isEvery(part.every));
+        }
+
+        /** Every prompt for the app: its text, its original and whether it is edited. */
+        function all() {
+            return {
+                isNewer: isNewer(), every: every(),
+                prompts: Object.keys(originals).map(function (id) {
+                    return { id: id, text: textOf(id), original: originals[id], isEdited: isEdited(id) };
+                }),
+            };
+        }
+
+        /**
+         * What to save for prompt [id] when it says [text], and [n] is its `every`: only what differs from
+         * the original. Null when they can't be saved.
+         */
+        function changedPart(id, text, n) {
+            if (!isPrompt(text) || (id === counted.id && !isEvery(n))) return null;
+            const part = Object.assign({}, partOf(id));
+            delete part.prompt;
+            delete part.every;
+            if (text !== originals[id]) part.prompt = text;
+            if (id === counted.id && n !== counted.original) part.every = n;
+            return part;
+        }
+
+        /** Puts [part] in the page's settings for prompt [id] (nothing when it is empty); the returned function takes it back. */
+        function writePart(id, part) {
+            const settings = kit.context()[S.context.extensionSettings];
+            const name = S.appPrompts.ownSettings;
+            const had = hasOwn(settings, name);
+            const before = settings[name];
+            const own = isObject(before) ? before : {};
+            const hadSet = hasOwn(own, key);
+            const oldSet = own[key];
+            const set = Object.assign({}, isObject(oldSet) ? oldSet : {}, { v: VERSION });
+            if (Object.keys(part).length > 0) set[id] = part;
+            else delete set[id];
+            own[key] = set;
+            settings[name] = own;
+            return function () {
+                if (hadSet) own[key] = oldSet;
+                else delete own[key];
+                if (own === before || Object.keys(own).length > 0) return;
+                if (had) settings[name] = before;
+                else delete settings[name];
+            };
+        }
+
+        const set = {
+            textOf: textOf, every: every, all: all, isNewer: isNewer, changedPart: changedPart, writePart: writePart,
+            has: function (id) { return hasOwn(originals, id); },
+            onChange: options.onChange || function () {},
+        };
+        sets[key] = set;
+        return set;
+    };
+
+    /**
+     * SillyTavern's own settings save; true once the server has what is in the page now. It swallows its
+     * errors and only sends its event when it worked. That event could be an earlier save's, so the request
+     * must have worked too; where that can't be seen, the save still runs but never counts. Gives up at
+     * [deadline]; when the save gets there after all, the page's settings are saved again, since the caller
+     * has taken its change back by then.
+     */
+    window.__ttSaveSettings = async function (kit, deadline) {
+        const S = window.__ttSelectors;
+        const script = await kit.scriptModule();
+        const ctx = kit.context();
+        const events = ctx[S.context.eventSource];
+        const name = ctx[S.context.eventTypes][S.appPrompts.settingsSaved];
+        const left = deadline - Date.now();
+        const watch = kit.watchUpload(S.api.settingsSave, left);
+        let isTold = false;
+        let isOver = false;
+        let isGivenUp = false;
+        let timer = null;
+        const onTold = function () { isTold = true; };
+        events.on(name, onTold);
+        const end = function () {
+            isOver = true;
+            events.removeListener(name, onTold);
+            if (isGivenUp && isTold) ctx[S.context.saveSettingsDebounced]();
+        };
+        try {
+            const limit = new Promise(function (resolve) { timer = setTimeout(resolve, left); });
+            await Promise.race([script[S.appPrompts.saveSettings]().then(end, end), limit]);
+            isGivenUp = !isOver;
+            return isOver && isTold && !!watch && await watch.uploaded();
+        } finally {
+            clearTimeout(timer);
+            if (watch) watch.stop();
+        }
+    };
+
+    const parts = window.__ttBridgeParts = window.__ttBridgeParts || [];
+    parts.push(function (kit) {
+        const S = window.__ttSelectors;
+        const saveSettings = window.__ttSaveSettings;
+
+        /** The set saved under [key]; throws when there is none. */
+        function setOf(key) {
+            if (!hasOwn(sets, key)) throw new Error('No such prompts');
+            return sets[key];
+        }
+
+        /** Answers `appPrompts` tagged [requestId]: each prompt of set [key], as saved or as the app's own. */
+        function requestAppPrompts(requestId, key) {
+            const answer = { requestId: requestId, ok: false };
+            try {
+                Object.assign(answer, setOf(key).all(), { ok: true });
+            } catch (e) {
+                kit.postError('Prompts not read: ' + (e && e.name));
+            }
+            kit.post('appPrompts', answer);
+        }
+
+        /**
+         * Saves [text] as prompt [id] of set [key], and [n] as the number that goes with it, if any. What is the
+         * same as the original is left out. Answers `appPromptResult` tagged [requestId]: ok, or `newer` or
+         * `failed` with nothing changed.
+         */
+        function saveAppPrompt(requestId, key, id, text, n) {
+            answerChange(requestId, key, id, function (set) { return set.changedPart(id, text, n); });
+        }
+
+        /** Takes away everything saved for prompt [id] of set [key]; answered like [saveAppPrompt]. */
+        function resetAppPrompt(requestId, key, id) {
+            answerChange(requestId, key, id, function () { return {}; });
+        }
+
+        function answerChange(requestId, key, id, newPart) {
+            const deadline = Date.now() + SAVE_LIMIT_MS;
+            last = last
+                .then(function () { return change(setOf(key), id, newPart, deadline); })
+                .catch(function (e) {
+                    kit.postError('Prompt not saved: ' + (e && e.name));
+                    return 'failed';
+                })
+                .then(function (error) {
+                    // The answer goes out whatever happens here, so the app never waits for nothing.
+                    try {
+                        if (hasOwn(sets, key)) sets[key].onChange();
+                    } catch (e) {
+                        kit.postError('Prompt change not passed on: ' + (e && e.name));
+                    }
+                    kit.post('appPromptResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+                });
+        }
+
+        /** Null once what [newPart] returns is saved for prompt [id] of [set], else why not, with the old settings back in the page. */
+        async function change(set, id, newPart, deadline) {
+            // Loaded first, so nothing in the page changes while SillyTavern's save isn't there yet.
+            await kit.scriptModule();
+            if (Date.now() >= deadline || !set.has(id)) return 'failed';
+            if (set.isNewer()) return 'newer';
+            const part = newPart(set);
+            if (part === null) return 'failed';
+            const putBack = set.writePart(id, part);
+            let isSaved = false;
+            try {
+                isSaved = await saveSettings(kit, deadline);
+            } finally {
+                if (!isSaved) {
+                    putBack();
+                    // The server may have the change although its answer was lost: this makes it match the page again.
+                    kit.context()[S.context.saveSettingsDebounced]();
+                }
+            }
+            return isSaved ? null : 'failed';
+        }
+
+        return { actions: { requestAppPrompts: requestAppPrompts, saveAppPrompt: saveAppPrompt, resetAppPrompt: resetAppPrompt } };
+    });
+})();

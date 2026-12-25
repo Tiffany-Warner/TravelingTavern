@@ -471,20 +471,20 @@ class BridgeMessageParserTest {
     @Test
     fun `the scene prompts and the answer to a change, never logging a text`() {
         val prompts = parse(
-            """{"v":1,"type":"scenePrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +
+            """{"v":1,"type":"appPrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +
                 """"prompts":[{"id":"stir","text":"A storm","original":"Something","isEdited":true}]}"""
         )
         assertEquals(
-            BridgeMessage.ScenePrompts("p1", ok = true, every = 3, prompts = listOf(ScenePromptDto("stir", "A storm", "Something", true))),
+            BridgeMessage.AppPrompts("p1", ok = true, every = 3, prompts = listOf(AppPromptDto("stir", "A storm", "Something", true))),
             prompts
         )
         assertFalse("storm" in prompts.toString())
-        assertEquals(BridgeMessage.ScenePrompts("p2", ok = false), parse("""{"v":1,"type":"scenePrompts","requestId":"p2","ok":false}"""))
+        assertEquals(BridgeMessage.AppPrompts("p2", ok = false), parse("""{"v":1,"type":"appPrompts","requestId":"p2","ok":false}"""))
         assertEquals(
-            BridgeMessage.ScenePromptResult("p3", ok = false, error = "newer"),
-            parse("""{"v":1,"type":"scenePromptResult","requestId":"p3","ok":false,"error":"newer"}""")
+            BridgeMessage.AppPromptResult("p3", ok = false, error = "newer"),
+            parse("""{"v":1,"type":"appPromptResult","requestId":"p3","ok":false,"error":"newer"}""")
         )
-        assertNull(parse("""{"v":1,"type":"scenePromptResult","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"appPromptResult","ok":true}"""))
     }
 
     @Test

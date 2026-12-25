@@ -48,45 +48,45 @@ import androidx.navigation.navDeepLink
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
-import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
 import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
-import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
+import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
+import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
+import com.tiffles.travelingtavern.ui.chat.prompts.AppPromptsScreen
+import com.tiffles.travelingtavern.ui.chat.prompts.editor.AppPromptEditorScreen
 import com.tiffles.travelingtavern.ui.chat.realtime.cities.CitiesScreen
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.ScenePromptsScreen
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.editor.ScenePromptEditorScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
-import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.KeepScreenOnHost
-import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
-import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
-import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
-import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryScreen
-import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
-import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
-import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
-import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScreen
+import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.KeepScreenOnHost
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
+import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryScreen
-import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
-import com.tiffles.travelingtavern.ui.settings.SettingsScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.MemoryBooksProfilesScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.MemoryPromptsScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.SidePromptsScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.SidePromptEditorScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
-import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
-import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
+import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
+import com.tiffles.travelingtavern.ui.session.protection.ProtectionScreen
+import com.tiffles.travelingtavern.ui.settings.SettingsScreen
+import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.MemoryBooksSettingsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.MemoryBooksProfilesScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
+import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.MemoryPromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.SidePromptsScreen
+import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.SidePromptEditorScreen
+import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
@@ -360,7 +360,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
-            onOpenScenePrompts = { navController.navigate(Routes.FullScreen.SCENE_PROMPTS) },
+            onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
             onOpenCities = { navController.navigate(Routes.FullScreen.CITIES) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
@@ -373,17 +373,20 @@ private fun NavGraphBuilder.fullScreenDestinations(
         val chat = remember(entry) { navController.getBackStackEntry(Routes.FullScreen.Chat.ROUTE) }
         CitiesScreen(onBack = { navController.popIfTop(entry) }, realTime = hiltViewModel(chat))
     }
-    coveringComposable(Routes.FullScreen.SCENE_PROMPTS) { entry ->
-        ScenePromptsScreen(
+    coveringComposable(
+        Routes.FullScreen.AppPrompts.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.AppPrompts.ARG_SET) { type = NavType.StringType })
+    ) { entry ->
+        AppPromptsScreen(
             onBack = { navController.popIfTop(entry) },
-            onOpenEditor = { kind -> navController.navigate(Routes.FullScreen.ScenePrompt.create(kind.name)) }
+            onOpenEditor = { kind -> navController.navigate(Routes.FullScreen.AppPrompt.create(kind.name)) }
         )
     }
     coveringComposable(
-        Routes.FullScreen.ScenePrompt.ROUTE,
-        arguments = listOf(navArgument(Routes.FullScreen.ScenePrompt.ARG_KIND) { type = NavType.StringType })
+        Routes.FullScreen.AppPrompt.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.AppPrompt.ARG_KIND) { type = NavType.StringType })
     ) { entry ->
-        ScenePromptEditorScreen(onBack = { navController.popIfTop(entry) })
+        AppPromptEditorScreen(onBack = { navController.popIfTop(entry) })
     }
     coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
         ReviewMemoryScreen(

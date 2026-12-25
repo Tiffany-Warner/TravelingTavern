@@ -121,14 +121,14 @@ class SceneSheetContentTest {
         }
         line(R.string.scene_stir).performClick()
         line(R.string.scene_side).performClick()
-        line(R.string.scene_edit_prompts).performClick()
+        line(R.string.app_prompts_edit).performClick()
         assertEquals(listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "edit"), calls)
     }
 
     @Test
     fun editPrompts_isAButtonThatAlwaysWorks() {
         show(SceneUiState(problem = SceneProblem.LoadFailed))
-        line(R.string.scene_edit_prompts).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        line(R.string.app_prompts_edit).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
         assertEquals(1, edits)
     }
 

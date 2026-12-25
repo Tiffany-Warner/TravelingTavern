@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.ui.chat.scene.prompts.editor
+package com.tiffles.travelingtavern.ui.chat.prompts.editor
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,9 +18,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.HowOften
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptKind
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.previewScenePrompts
+import com.tiffles.travelingtavern.ui.chat.prompts.previewAppPrompts
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -28,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ScenePromptEditorContentTest {
+class AppPromptEditorContentTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -38,15 +38,15 @@ class ScenePromptEditorContentTest {
     private fun text(id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
     private fun node(id: Int) = composeRule.onNodeWithText(text(id))
 
-    private fun editing(kind: ScenePromptKind) =
-        ScenePromptEditorContentState.Editing(previewScenePrompts().first { it.kind == kind })
+    private fun editing(kind: AppPromptKind) =
+        AppPromptEditorContentState.Editing(previewAppPrompts(kind.set).first { it.kind == kind })
 
-    private fun show(kind: ScenePromptKind, content: ScenePromptEditorContentState = editing(kind), showDiscard: Boolean = false) =
+    private fun show(kind: AppPromptKind, content: AppPromptEditorContentState = editing(kind), showDiscard: Boolean = false) =
         composeRule.setContent {
             TravelingTavernTheme {
-                ScenePromptEditorContent(
-                    ScenePromptEditorUiState(kind, content, showDiscard),
-                    ScenePromptEditorActions(
+                AppPromptEditorContent(
+                    AppPromptEditorUiState(kind, content, showDiscard),
+                    AppPromptEditorActions(
                         onBack = { calls += "back" },
                         onRetry = { calls += "retry" },
                         onText = { calls += it },
@@ -64,10 +64,10 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun mindRead_hasItsLinesAndHowOften_andSaveWaitsForAChange() {
-        show(ScenePromptKind.MindRead)
+        show(AppPromptKind.MindRead)
         node(R.string.scene_mind_read).assertIsDisplayed()
         node(R.string.mb_prompt_save).assertIsNotEnabled()
-        node(R.string.scene_prompt_names).performScrollTo().assertIsDisplayed()
+        node(R.string.app_prompt_names).performScrollTo().assertIsDisplayed()
         node(R.string.scene_prompt_bubble).performScrollTo().assertIsDisplayed()
         node(R.string.scene_prompt_every_other).performScrollTo().assertIsSelected()
         node(R.string.scene_prompt_every_reply).assertIsNotSelected().performClick()
@@ -77,9 +77,9 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun anAction_hasNoHowOften_andAChangeCanBeSaved() {
-        val state = editing(ScenePromptKind.StirThingsUp)
-        show(ScenePromptKind.StirThingsUp, state.copy(text = "Something new"))
-        node(R.string.scene_prompt_names).performScrollTo().assertIsDisplayed()
+        val state = editing(AppPromptKind.StirThingsUp)
+        show(AppPromptKind.StirThingsUp, state.copy(text = "Something new"))
+        node(R.string.app_prompt_names).performScrollTo().assertIsDisplayed()
         node(R.string.scene_prompt_bubble).assertDoesNotExist()
         node(R.string.scene_prompt_how_often).assertDoesNotExist()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Rain")
@@ -89,14 +89,14 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun reset_isOffForAnOriginal() {
-        show(ScenePromptKind.MindRead)
+        show(AppPromptKind.MindRead)
         composeRule.onNodeWithContentDescription(text(R.string.mb_prompt_more)).performClick()
         node(R.string.mb_prompts_reset).assertIsNotEnabled()
     }
 
     @Test
     fun reset_isOnForAnEditedPrompt() {
-        show(ScenePromptKind.StirThingsUp)
+        show(AppPromptKind.StirThingsUp)
         composeRule.onNodeWithContentDescription(text(R.string.mb_prompt_more)).performClick()
         node(R.string.mb_prompts_reset).assertIsEnabled().performClick()
         assertEquals(listOf<Any>("ask reset"), calls)
@@ -104,9 +104,9 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun resetDialog_namesThePrompt() {
-        show(ScenePromptKind.StirThingsUp, editing(ScenePromptKind.StirThingsUp).copy(confirmReset = true))
+        show(AppPromptKind.StirThingsUp, editing(AppPromptKind.StirThingsUp).copy(confirmReset = true))
         composeRule.onNodeWithText(text(R.string.mb_prompts_reset_title, text(R.string.scene_stir))).assertIsDisplayed()
-        node(R.string.scene_prompt_reset_message).assertIsDisplayed()
+        node(R.string.app_prompt_reset_message).assertIsDisplayed()
         node(R.string.mb_prompts_reset_confirm).performClick()
         node(R.string.lorebook_cancel).performClick()
         assertEquals(listOf<Any>("reset", "cancel reset"), calls)
@@ -114,36 +114,36 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun discardDialog_overAnyState() {
-        show(ScenePromptKind.MindRead, ScenePromptEditorContentState.LoadFailed, showDiscard = true)
+        show(AppPromptKind.MindRead, AppPromptEditorContentState.LoadFailed, showDiscard = true)
         node(R.string.discard_changes_title).assertIsDisplayed()
     }
 
     @Test
     fun saving_locksTheEditor() {
-        show(ScenePromptKind.MindRead, editing(ScenePromptKind.MindRead).copy(text = "New", isWorking = true))
+        show(AppPromptKind.MindRead, editing(AppPromptKind.MindRead).copy(text = "New", isWorking = true))
         node(R.string.chat_lorebook_saving).assertIsNotEnabled()
         node(R.string.scene_prompt_every_reply).performScrollTo().assertIsNotEnabled()
     }
 
     @Test
     fun saveFailed_saysSoAboveTheText() {
-        show(ScenePromptKind.TheirSide, editing(ScenePromptKind.TheirSide).copy(text = "New", saveFailed = true))
-        node(R.string.scene_prompt_save_failed).assertIsDisplayed()
+        show(AppPromptKind.TheirSide, editing(AppPromptKind.TheirSide).copy(text = "New", saveFailed = true))
+        node(R.string.app_prompt_save_failed).assertIsDisplayed()
         node(R.string.mb_prompt_save).assertIsEnabled()
     }
 
     @Test
     fun newer_hasNoSaveAndNoReset() {
-        show(ScenePromptKind.TheirSide, editing(ScenePromptKind.TheirSide).copy(isNewer = true))
-        node(R.string.scene_prompt_newer).assertIsDisplayed()
+        show(AppPromptKind.TheirSide, editing(AppPromptKind.TheirSide).copy(isNewer = true))
+        node(R.string.app_prompt_newer).assertIsDisplayed()
         node(R.string.mb_prompt_save).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(text(R.string.mb_prompt_more)).assertDoesNotExist()
     }
 
     @Test
     fun loadFailed_offersRetry() {
-        show(ScenePromptKind.MindRead, ScenePromptEditorContentState.LoadFailed)
-        node(R.string.scene_prompts_load_failed).assertIsDisplayed()
+        show(AppPromptKind.MindRead, AppPromptEditorContentState.LoadFailed)
+        node(R.string.app_prompts_load_failed).assertIsDisplayed()
         node(R.string.mb_settings_retry).performClick()
         node(R.string.mb_prompt_save).assertDoesNotExist()
         assertEquals(listOf<Any>("retry"), calls)
@@ -151,7 +151,7 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun mindReadsInfo() {
-        show(ScenePromptKind.MindRead)
+        show(AppPromptKind.MindRead)
         openInfo()
         node(R.string.scene_info_mind_read).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.scene_info_how_often_label) + text(R.string.scene_info_how_often)).assertExists()
@@ -162,15 +162,55 @@ class ScenePromptEditorContentTest {
 
     @Test
     fun anActionsInfoNamesIt() {
-        show(ScenePromptKind.TheirSide)
+        show(AppPromptKind.TheirSide)
         openInfo()
         composeRule.onNodeWithText(text(R.string.scene_info_action, text(R.string.scene_side))).assertIsDisplayed()
         node(R.string.scene_info_once).assertIsDisplayed()
         node(R.string.scene_info_note).assertIsDisplayed()
     }
 
+    @Test
+    fun aTimePrompt_hasItsExampleAndLabel_andNothingOfMindReads() {
+        show(AppPromptKind.KnowsTheTime, editing(AppPromptKind.KnowsTheTime).copy(text = "New"))
+        node(R.string.real_time_on).assertIsDisplayed()
+        node(R.string.time_prompt_example).assertIsDisplayed()
+        node(R.string.time_prompt_label).performScrollTo().assertIsDisplayed()
+        node(R.string.app_prompt_names).performScrollTo().assertIsDisplayed()
+        node(R.string.scene_prompt_label).assertDoesNotExist()
+        node(R.string.scene_prompt_bubble).assertDoesNotExist()
+        node(R.string.scene_prompt_how_often).assertDoesNotExist()
+        node(R.string.mb_prompt_save).assertIsEnabled().performClick()
+        assertEquals(listOf<Any>("save"), calls)
+    }
+
+    @Test
+    fun theAwayPrompt_hasItsOwnExample_andItsResetNamesIt() {
+        show(AppPromptKind.NoticesAway, editing(AppPromptKind.NoticesAway).copy(confirmReset = true))
+        node(R.string.time_prompt_example_away).assertExists()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_reset_title, text(R.string.real_time_away))).assertIsDisplayed()
+        node(R.string.mb_prompts_reset_confirm).performClick()
+        assertEquals(listOf<Any>("reset"), calls)
+    }
+
+    @Test
+    fun theTimePromptsInfo() {
+        show(AppPromptKind.KnowsTheTime)
+        openInfo()
+        composeRule.onNodeWithText(text(R.string.time_info_1, text(R.string.real_time_on))).assertIsDisplayed()
+        listOf(R.string.time_info_2, R.string.time_info_3, R.string.time_info_note).forEach { node(it).assertExists() }
+        node(R.string.scene_info_note).assertDoesNotExist()
+    }
+
+    @Test
+    fun theAwayPromptsInfo() {
+        show(AppPromptKind.NoticesAway)
+        openInfo()
+        node(R.string.time_info_away_1).assertIsDisplayed()
+        listOf(R.string.time_info_away_2, R.string.time_info_away_3, R.string.time_info_note).forEach { node(it).assertExists() }
+    }
+
     private fun openInfo() {
-        composeRule.onNodeWithContentDescription(text(R.string.scene_info_title)).performClick()
-        node(R.string.scene_info_title).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithContentDescription(text(R.string.app_prompt_info_title)).performClick()
+        node(R.string.app_prompt_info_title).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 }

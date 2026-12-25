@@ -89,6 +89,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Lorebooks** | Search, filter, create and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
+| ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
@@ -98,7 +99,6 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Character creator** | A guided, step-by-step creator with token estimates and Draft with AI |
 | 🔜 | **Voice notes and selfies** | Send a voice note, and get replies as voice notes or selfies |
-| 🔜 | **Real time** | Characters who know what time it is, in their time zone |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
 | 🔜 | **Avatar generation** | Pick a style, get avatar options from ComfyUI |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |

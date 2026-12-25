@@ -4,9 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import com.tiffles.travelingtavern.data.session.LeaseFileReader
-import com.tiffles.travelingtavern.data.session.ReleaseUploader
-import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.ContentCardFileReader
 import com.tiffles.travelingtavern.data.media.ContentPictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
@@ -14,63 +13,66 @@ import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
 import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
 import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
-import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
-import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.AndroidCityRepository
+import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AppPromptRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterDraftRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ContinueChatRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
-import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.RealTimeRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.SceneRepositoryImpl
-import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
-import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
 import com.tiffles.travelingtavern.data.repository.UnsavedCharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
+import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.data.session.LeaseFileReader
+import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.settings.AndroidAppNightMode
 import com.tiffles.travelingtavern.data.settings.AppNightMode
-import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
+import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
 import com.tiffles.travelingtavern.data.settings.PromptBackupStore
 import com.tiffles.travelingtavern.data.settings.PromptBackups
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
-import com.tiffles.travelingtavern.data.media.CardFileReader
-import com.tiffles.travelingtavern.data.media.ContentCardFileReader
-import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
+import com.tiffles.travelingtavern.domain.repository.AppPromptRepository
 import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
-import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
-import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.RealTimeRepository
 import com.tiffles.travelingtavern.domain.repository.SceneRepository
-import com.tiffles.travelingtavern.domain.repository.SummariesRepository
-import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
+import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
 import dagger.Binds
@@ -151,6 +153,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindSceneRepository(impl: SceneRepositoryImpl): SceneRepository
+
+    @Binds
+    abstract fun bindAppPromptRepository(impl: AppPromptRepositoryImpl): AppPromptRepository
 
     @Binds
     abstract fun bindRealTimeRepository(impl: RealTimeRepositoryImpl): RealTimeRepository

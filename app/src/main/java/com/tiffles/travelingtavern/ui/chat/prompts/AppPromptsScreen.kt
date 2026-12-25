@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.ui.chat.scene.prompts
+package com.tiffles.travelingtavern.ui.chat.prompts
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -35,37 +35,39 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.chats.ScenePrompt
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPrompt
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** Edit prompts in Chat's Scene sheet: what the app asks the model for, one row per prompt. */
+/** Edit prompts in Chat's Scene or Real time sheet: what the app tells the model, one row per prompt. */
 @Composable
-fun ScenePromptsScreen(
+fun AppPromptsScreen(
     onBack: () -> Unit,
-    onOpenEditor: (ScenePromptKind) -> Unit,
-    viewModel: ScenePromptsViewModel = hiltViewModel()
+    onOpenEditor: (AppPromptKind) -> Unit,
+    viewModel: AppPromptsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.load() }
-    ScenePromptsContent(uiState, onBack = onBack, onRetry = viewModel::load, onOpen = onOpenEditor)
+    AppPromptsContent(viewModel.set, uiState, onBack = onBack, onRetry = viewModel::load, onOpen = onOpenEditor)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScenePromptsContent(
-    uiState: ScenePromptsUiState,
+fun AppPromptsContent(
+    set: AppPromptSet,
+    uiState: AppPromptsUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onOpen: (ScenePromptKind) -> Unit,
+    onOpen: (AppPromptKind) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.scene_prompts_title)) },
+                title = { Text(stringResource(if (set == AppPromptSet.Scene) R.string.scene_prompts_title else R.string.time_prompts_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
@@ -76,9 +78,9 @@ fun ScenePromptsContent(
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (uiState) {
-                ScenePromptsUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                ScenePromptsUiState.LoadFailed -> ScenePromptsLoadFailed(onRetry)
-                is ScenePromptsUiState.Ready -> PromptRows(uiState.prompts, onOpen)
+                AppPromptsUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                AppPromptsUiState.LoadFailed -> AppPromptsLoadFailed(onRetry)
+                is AppPromptsUiState.Ready -> PromptRows(set, uiState.prompts, onOpen)
             }
         }
     }
@@ -86,21 +88,21 @@ fun ScenePromptsContent(
 
 /** The list and the editor say the same when nothing came in time. */
 @Composable
-internal fun ScenePromptsLoadFailed(onRetry: () -> Unit) {
+internal fun AppPromptsLoadFailed(onRetry: () -> Unit) {
     InlineBanner(
         modifier = Modifier.padding(16.dp),
         actions = { TextButton(onClick = onRetry) { Text(stringResource(R.string.mb_settings_retry)) } }
-    ) { Text(stringResource(R.string.scene_prompts_load_failed), style = MaterialTheme.typography.bodyMedium) }
+    ) { Text(stringResource(R.string.app_prompts_load_failed), style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
-private fun PromptRows(prompts: List<ScenePrompt>, onOpen: (ScenePromptKind) -> Unit) {
+private fun PromptRows(set: AppPromptSet, prompts: List<AppPrompt>, onOpen: (AppPromptKind) -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            stringResource(R.string.scene_prompts_intro),
+            stringResource(if (set == AppPromptSet.Scene) R.string.scene_prompts_intro else R.string.time_prompts_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -110,7 +112,7 @@ private fun PromptRows(prompts: List<ScenePrompt>, onOpen: (ScenePromptKind) -> 
 }
 
 @Composable
-private fun PromptRow(prompt: ScenePrompt, onClick: () -> Unit) {
+private fun PromptRow(prompt: AppPrompt, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
@@ -121,7 +123,7 @@ private fun PromptRow(prompt: ScenePrompt, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(prompt.kind.nameRes()), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(if (prompt.isEdited) R.string.scene_prompts_edited else R.string.scene_prompts_original),
+                    stringResource(if (prompt.isEdited) R.string.app_prompts_edited else R.string.app_prompts_original),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -138,12 +140,18 @@ private fun PromptRow(prompt: ScenePrompt, onClick: () -> Unit) {
 @Preview(name = "Scene prompts · light", showBackground = true)
 @Preview(name = "Scene prompts · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ScenePromptsPreview() {
-    TravelingTavernTheme { ScenePromptsContent(ScenePromptsUiState.Ready(previewScenePrompts()), {}, {}, {}) }
-}
+private fun ScenePromptsPreview() = PromptsPreview(AppPromptSet.Scene, AppPromptsUiState.Ready(previewAppPrompts()))
 
-@Preview(name = "Scene prompts · load failed", showBackground = true)
+@Preview(name = "Time prompts · light", showBackground = true)
+@Preview(name = "Time prompts · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ScenePromptsLoadFailedPreview() {
-    TravelingTavernTheme { ScenePromptsContent(ScenePromptsUiState.LoadFailed, {}, {}, {}) }
+private fun TimePromptsPreview() = PromptsPreview(AppPromptSet.RealTime, AppPromptsUiState.Ready(previewAppPrompts(AppPromptSet.RealTime)))
+
+@Preview(name = "Load failed", showBackground = true)
+@Composable
+private fun LoadFailedPreview() = PromptsPreview(AppPromptSet.Scene, AppPromptsUiState.LoadFailed)
+
+@Composable
+private fun PromptsPreview(set: AppPromptSet, state: AppPromptsUiState) {
+    TravelingTavernTheme { AppPromptsContent(set, state, onBack = {}, onRetry = {}, onOpen = {}) }
 }

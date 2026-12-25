@@ -1,14 +1,14 @@
-package com.tiffles.travelingtavern.ui.chat.scene.prompts.editor
+package com.tiffles.travelingtavern.ui.chat.prompts.editor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.chats.AppPrompt
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptChange
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.HowOften
-import com.tiffles.travelingtavern.domain.model.chats.ScenePrompt
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptChange
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptKind
+import com.tiffles.travelingtavern.domain.repository.AppPromptRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
-import com.tiffles.travelingtavern.domain.repository.SceneRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -23,29 +23,29 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** [kind] is known before anything is read. [showDiscard]: Back asks whether the changes may go. */
-data class ScenePromptEditorUiState(
-    val kind: ScenePromptKind,
-    val content: ScenePromptEditorContentState = ScenePromptEditorContentState.Loading,
+data class AppPromptEditorUiState(
+    val kind: AppPromptKind,
+    val content: AppPromptEditorContentState = AppPromptEditorContentState.Loading,
     val showDiscard: Boolean = false
 )
 
-sealed interface ScenePromptEditorContentState {
-    data object Loading : ScenePromptEditorContentState
-    data object LoadFailed : ScenePromptEditorContentState
+sealed interface AppPromptEditorContentState {
+    data object Loading : AppPromptEditorContentState
+    data object LoadFailed : AppPromptEditorContentState
 
     /**
      * [prompt]: as saved in SillyTavern; [text] and [howOften] as on the screen. [isNewer]: a newer version of
      * the app saved the prompts, so they can only be read. [isWorking]: a save or reset is running.
      */
     data class Editing(
-        val prompt: ScenePrompt,
+        val prompt: AppPrompt,
         val text: String = prompt.text,
         val howOften: HowOften? = prompt.howOften,
         val isNewer: Boolean = false,
         val isWorking: Boolean = false,
         val saveFailed: Boolean = false,
         val confirmReset: Boolean = false
-    ) : ScenePromptEditorContentState {
+    ) : AppPromptEditorContentState {
         val hasChanges: Boolean get() = text != prompt.text || howOften != prompt.howOften
         val canEdit: Boolean get() = !isNewer && !isWorking
         val canSave: Boolean get() = canEdit && hasChanges && text.isNotBlank()
@@ -57,21 +57,21 @@ sealed interface ScenePromptEditorContentState {
 }
 
 /**
- * The editor of one of the Scene sheet's prompts. Changes are kept through a rotation and through Android
+ * The editor of one of the Scene sheet's or Real time's prompts. Changes are kept through a rotation and through Android
  * closing the app, until they are saved or thrown away. Save and Reset go back to the list once SillyTavern
  * has them; until then the editor stays, so a text that couldn't be saved is never lost.
  */
 @HiltViewModel
-class ScenePromptEditorViewModel @Inject constructor(
+class AppPromptEditorViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val repository: SceneRepository,
+    private val repository: AppPromptRepository,
     page: PageRepository
 ) : ViewModel() {
 
-    private val kind = ScenePromptKind.valueOf(checkNotNull(savedStateHandle[Routes.FullScreen.ScenePrompt.ARG_KIND]))
+    private val kind = AppPromptKind.valueOf(checkNotNull(savedStateHandle[Routes.FullScreen.AppPrompt.ARG_KIND]))
 
-    private val _uiState = MutableStateFlow(ScenePromptEditorUiState(kind))
-    val uiState: StateFlow<ScenePromptEditorUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(AppPromptEditorUiState(kind))
+    val uiState: StateFlow<AppPromptEditorUiState> = _uiState.asStateFlow()
 
     private val _done = Channel<Unit>(Channel.BUFFERED)
 
@@ -88,21 +88,21 @@ class ScenePromptEditorViewModel @Inject constructor(
 
     /** Reads the prompt. An open editor stays as it is meanwhile, and when nothing comes. */
     fun load() {
-        if (editing() == null) setContent(ScenePromptEditorContentState.Loading)
+        if (editing() == null) setContent(AppPromptEditorContentState.Loading)
         loading?.cancel()
         loading = viewModelScope.launch {
-            repository.prompts().fold(
+            repository.prompts(kind.set).fold(
                 onSuccess = { show(it[kind], it.isNewer) },
-                onFailure = { if (editing() == null) setContent(ScenePromptEditorContentState.LoadFailed) }
+                onFailure = { if (editing() == null) setContent(AppPromptEditorContentState.LoadFailed) }
             )
         }
     }
 
     /** Shows [prompt] as saved now; changes the user made stay on top of it. */
-    private fun show(prompt: ScenePrompt, isNewer: Boolean) {
+    private fun show(prompt: AppPrompt, isNewer: Boolean) {
         val open = editing()
         val fresh = open?.copy(prompt = prompt, isNewer = isNewer)
-            ?: ScenePromptEditorContentState.Editing(prompt, isNewer = isNewer)
+            ?: AppPromptEditorContentState.Editing(prompt, isNewer = isNewer)
         val next = fresh.copy(text = savedStateHandle[DRAFT_TEXT] ?: prompt.text, howOften = draftHowOften() ?: prompt.howOften)
         setContent(next.copy(saveFailed = next.saveFailed && next.hasChanges, confirmReset = next.confirmReset && next.canReset))
         keepDraft()
@@ -112,7 +112,7 @@ class ScenePromptEditorViewModel @Inject constructor(
 
     fun updateHowOften(howOften: HowOften) = change { it.copy(howOften = howOften) }
 
-    private fun change(edit: (ScenePromptEditorContentState.Editing) -> ScenePromptEditorContentState.Editing) {
+    private fun change(edit: (AppPromptEditorContentState.Editing) -> AppPromptEditorContentState.Editing) {
         if (editing()?.canEdit != true) return
         updateEditing(edit)
         keepDraft()
@@ -133,16 +133,16 @@ class ScenePromptEditorViewModel @Inject constructor(
         write { repository.resetPrompt(kind) }
     }
 
-    private fun write(send: suspend () -> ScenePromptChange) {
+    private fun write(send: suspend () -> AppPromptChange) {
         updateEditing { it.copy(isWorking = true, saveFailed = false, confirmReset = false) }
         viewModelScope.launch {
             when (send()) {
-                ScenePromptChange.Saved -> {
+                AppPromptChange.Saved -> {
                     dropDraft()
                     _done.send(Unit)
                 }
-                ScenePromptChange.Newer -> updateEditing { it.copy(isWorking = false, isNewer = true) }
-                ScenePromptChange.Failed -> updateEditing { it.copy(isWorking = false, saveFailed = true) }
+                AppPromptChange.Newer -> updateEditing { it.copy(isWorking = false, isNewer = true) }
+                AppPromptChange.Failed -> updateEditing { it.copy(isWorking = false, saveFailed = true) }
             }
         }
     }
@@ -182,12 +182,12 @@ class ScenePromptEditorViewModel @Inject constructor(
     private fun draftHowOften(): HowOften? =
         savedStateHandle.get<String>(DRAFT_EVERY)?.let { name -> HowOften.entries.firstOrNull { it.name == name } }
 
-    private fun editing() = _uiState.value.content as? ScenePromptEditorContentState.Editing
+    private fun editing() = _uiState.value.content as? AppPromptEditorContentState.Editing
 
-    private fun setContent(content: ScenePromptEditorContentState) = _uiState.update { it.copy(content = content) }
+    private fun setContent(content: AppPromptEditorContentState) = _uiState.update { it.copy(content = content) }
 
-    private fun updateEditing(change: (ScenePromptEditorContentState.Editing) -> ScenePromptEditorContentState.Editing) =
-        _uiState.update { state -> (state.content as? ScenePromptEditorContentState.Editing)?.let { state.copy(content = change(it)) } ?: state }
+    private fun updateEditing(change: (AppPromptEditorContentState.Editing) -> AppPromptEditorContentState.Editing) =
+        _uiState.update { state -> (state.content as? AppPromptEditorContentState.Editing)?.let { state.copy(content = change(it)) } ?: state }
 
     private companion object {
         const val DRAFT_TEXT = "draftText"

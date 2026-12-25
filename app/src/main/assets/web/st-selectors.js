@@ -238,6 +238,14 @@
             /** A copied lorebook's name ends in this and a number. */
             bookPart: ' Part ',
         }),
+        /** The app's prompts the user can change (app-prompts.js). */
+        appPrompts: Object.freeze({
+            /** script.js export: () saves the settings; swallows its errors, and SETTINGS_UPDATED follows only a save that worked. */
+            saveSettings: 'saveSettings',
+            settingsSaved: 'SETTINGS_UPDATED',
+            /** extensionSettings: the app's own settings; `scene` and `realTime` in it hold the changed prompts. */
+            ownSettings: 'travelingtavern',
+        }),
         /**
          * The Scene sheet (scene.js). `chat_metadata.script_injects` holds a chat's saved prompt
          * injections by id, as `/inject` writes them; slash-commands.js puts them in the page's prompts under
@@ -294,11 +302,6 @@
             /** (data, dryRun) once a request's prompt is complete, before it is sent. */
             requestBuilt: 'GENERATE_AFTER_DATA',
             stopped: 'GENERATION_STOPPED',
-            /** script.js export: () saves the settings; swallows its errors, and SETTINGS_UPDATED follows only a save that worked. */
-            saveSettings: 'saveSettings',
-            settingsSaved: 'SETTINGS_UPDATED',
-            /** extensionSettings: the app's own settings; `scene` in it holds the changed prompts. */
-            ownSettings: 'travelingtavern',
             /** extensionSettings: the regex extension's scripts for every chat. */
             regexScripts: 'regex',
             /** The field that tells regex scripts apart. */

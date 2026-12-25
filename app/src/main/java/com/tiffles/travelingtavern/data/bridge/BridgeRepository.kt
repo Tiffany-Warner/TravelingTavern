@@ -187,7 +187,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
             is BridgeMessage.CharacterDraft, is BridgeMessage.ImportResult, is BridgeMessage.CharacterIds,
             is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
-            is BridgeMessage.ScenePrompts, is BridgeMessage.ScenePromptResult,
+            is BridgeMessage.AppPrompts, is BridgeMessage.AppPromptResult,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
@@ -220,8 +220,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.NewChatResult -> if (ok) "newChatResult ok" else "newChatResult ${error.orEmpty()}"
         is BridgeMessage.MindRead -> "mindRead $on"
         is BridgeMessage.MindReadResult -> if (ok) "mindReadResult ok" else "mindReadResult ${error.orEmpty()}"
-        is BridgeMessage.ScenePrompts -> if (ok) "scenePrompts ok" else "scenePrompts failed"
-        is BridgeMessage.ScenePromptResult -> if (ok) "scenePromptResult ok" else "scenePromptResult ${error.orEmpty()}"
+        is BridgeMessage.AppPrompts -> if (ok) "appPrompts ok" else "appPrompts failed"
+        is BridgeMessage.AppPromptResult -> if (ok) "appPromptResult ok" else "appPromptResult ${error.orEmpty()}"
         is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"

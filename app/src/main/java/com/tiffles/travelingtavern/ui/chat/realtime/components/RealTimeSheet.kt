@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
+import com.tiffles.travelingtavern.ui.chat.prompts.components.EditPromptsRow
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeProblem
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.rememberMinuteClock
@@ -49,7 +50,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Chat → ⋮ → Real time: whether this character knows the real time, saved in their card. */
+/** Chat → ⋮ → Real time: whether this character knows the real time, saved in their card. A tap on Edit prompts closes it first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RealTimeSheet(
@@ -57,6 +58,7 @@ fun RealTimeSheet(
     onSetOn: (Boolean) -> Unit,
     onSetNoticesAway: (Boolean) -> Unit,
     onChooseHome: () -> Unit,
+    onEditPrompts: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var info by rememberSaveable { mutableStateOf<RealTimeInfo?>(null) }
@@ -68,6 +70,10 @@ fun RealTimeSheet(
             onSetOn = onSetOn,
             onSetNoticesAway = onSetNoticesAway,
             onChooseHome = onChooseHome,
+            onEditPrompts = {
+                onDismiss()
+                onEditPrompts()
+            },
             onInfo = { info = it }
         )
     }
@@ -82,6 +88,7 @@ fun RealTimeContent(
     onSetOn: (Boolean) -> Unit,
     onSetNoticesAway: (Boolean) -> Unit,
     onChooseHome: () -> Unit,
+    onEditPrompts: () -> Unit,
     onInfo: (RealTimeInfo) -> Unit
 ) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -97,7 +104,7 @@ fun RealTimeContent(
             setting.isNewer -> SheetMessage(stringResource(R.string.real_time_newer), Modifier.padding(16.dp))
             else -> {
                 state.problem?.let { ProblemLine(it) }
-                RealTimeSwitches(state, setting, now, onSetOn, onSetNoticesAway, onChooseHome, onInfo)
+                RealTimeSwitches(state, setting, now, onSetOn, onSetNoticesAway, onChooseHome, onEditPrompts, onInfo)
             }
         }
     }
@@ -111,6 +118,7 @@ private fun RealTimeSwitches(
     onSetOn: (Boolean) -> Unit,
     onSetNoticesAway: (Boolean) -> Unit,
     onChooseHome: () -> Unit,
+    onEditPrompts: () -> Unit,
     onInfo: (RealTimeInfo) -> Unit
 ) {
     val rowModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
@@ -135,6 +143,7 @@ private fun RealTimeSwitches(
         modifier = rowModifier,
         info = { InfoIcon(label = stringResource(R.string.real_time_away_info_label), onClick = { onInfo(RealTimeInfo.NoticesAway) }) }
     )
+    EditPromptsRow(onClick = onEditPrompts, inset = 16.dp)
 }
 
 /** Where they live: opens the list of cities. [place]: null for the user's own time. */
@@ -183,6 +192,7 @@ private fun RealTimePreview(state: RealTimeUiState) {
                 onSetOn = {},
                 onSetNoticesAway = {},
                 onChooseHome = {},
+                onEditPrompts = {},
                 onInfo = {}
             )
         }

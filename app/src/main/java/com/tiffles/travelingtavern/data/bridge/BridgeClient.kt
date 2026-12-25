@@ -35,7 +35,7 @@ import kotlin.coroutines.resume
  * [leaveNewChat] and [stopCardLorebook], nor [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestScenePrompts], [requestRealTime] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -287,20 +287,24 @@ class BridgeClient @Inject constructor(
     suspend fun writeScene(requestId: String, characterId: String, chatFile: String, action: String) =
         run(BridgeScript.call("writeScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
 
-    /** Asks for the Scene sheet's prompts; answered by `scenePrompts` tagged [requestId]. */
-    suspend fun requestScenePrompts(requestId: String) =
-        run(BridgeScript.call("requestScenePrompts", JsonPrimitive(requestId)), CommandOrigin.App)
+    /** Asks for the prompts of [set] (`scene` or `realTime`); answered by `appPrompts` tagged [requestId]. */
+    suspend fun requestAppPrompts(requestId: String, set: String) =
+        run(BridgeScript.call("requestAppPrompts", JsonPrimitive(requestId), JsonPrimitive(set)), CommandOrigin.App)
 
     /**
-     * Saves [text] as prompt [id] (`mindRead`, `stir` or `side`) in SillyTavern's settings, and for Mind read a
-     * thought in [every] Nth reply. Answered by `scenePromptResult` tagged [requestId]. Asks the model for nothing.
+     * Saves [text] as prompt [id] of [set] in SillyTavern's settings, and for Mind read a thought in [every] Nth
+     * reply. Answered by `appPromptResult` tagged [requestId]. Asks the model for nothing.
      */
-    suspend fun saveScenePrompt(requestId: String, id: String, text: String, every: Int?) =
-        run(BridgeScript.call("saveScenePrompt", JsonPrimitive(requestId), JsonPrimitive(id), JsonPrimitive(text), JsonPrimitive(every)))
+    suspend fun saveAppPrompt(requestId: String, set: String, id: String, text: String, every: Int?) =
+        run(
+            BridgeScript.call(
+                "saveAppPrompt", JsonPrimitive(requestId), JsonPrimitive(set), JsonPrimitive(id), JsonPrimitive(text), JsonPrimitive(every)
+            )
+        )
 
-    /** Puts prompt [id] back to the app's own text; answered like [saveScenePrompt]. */
-    suspend fun resetScenePrompt(requestId: String, id: String) =
-        run(BridgeScript.call("resetScenePrompt", JsonPrimitive(requestId), JsonPrimitive(id)))
+    /** Puts prompt [id] of [set] back to the app's own text; answered like [saveAppPrompt]. */
+    suspend fun resetAppPrompt(requestId: String, set: String, id: String) =
+        run(BridgeScript.call("resetAppPrompt", JsonPrimitive(requestId), JsonPrimitive(set), JsonPrimitive(id)))
 
     /**
      * Reads character [characterId]'s Real time setting; answered by `realTime` tagged [requestId]. [fresh]: from the

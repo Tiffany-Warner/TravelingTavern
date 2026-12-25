@@ -1,6 +1,7 @@
-package com.tiffles.travelingtavern.ui.chat.scene.prompts.editor.components
+package com.tiffles.travelingtavern.ui.chat.prompts.editor.components
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -10,8 +11,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptKind
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.nameRes
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
+import com.tiffles.travelingtavern.ui.chat.prompts.nameRes
 import com.tiffles.travelingtavern.ui.components.InfoSheet
 import com.tiffles.travelingtavern.ui.components.InfoSheetContent
 import com.tiffles.travelingtavern.ui.components.boldStart
@@ -19,30 +21,50 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Where prompt [kind]'s text goes, in plain words. */
 @Composable
-fun ScenePromptInfoSheet(kind: ScenePromptKind, onDismiss: () -> Unit) {
+fun AppPromptInfoSheet(kind: AppPromptKind, onDismiss: () -> Unit) {
     InfoSheet(
-        title = stringResource(R.string.scene_info_title),
+        title = stringResource(R.string.app_prompt_info_title),
         paragraphs = infoParagraphs(kind),
-        note = stringResource(R.string.scene_info_note),
+        note = stringResource(noteRes(kind)),
         onDismiss = onDismiss
     )
 }
 
 @Composable
-private fun infoParagraphs(kind: ScenePromptKind): List<AnnotatedString> = when (kind) {
-    ScenePromptKind.MindRead -> listOf(
+private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (kind) {
+    AppPromptKind.MindRead -> listOf(
         AnnotatedString(stringResource(R.string.scene_info_mind_read)),
         boldStart(stringResource(R.string.scene_info_how_often_label), stringResource(R.string.scene_info_how_often)),
         boldStart(stringResource(R.string.scene_info_format_label), stringResource(R.string.scene_info_format)),
         AnnotatedString(stringResource(R.string.scene_info_stars))
     )
-    ScenePromptKind.StirThingsUp, ScenePromptKind.TheirSide -> {
+    AppPromptKind.StirThingsUp, AppPromptKind.TheirSide -> {
         val name = stringResource(kind.nameRes())
         listOf(
             withBold(stringResource(R.string.scene_info_action, name), name),
             AnnotatedString(stringResource(R.string.scene_info_once))
         )
     }
+    AppPromptKind.KnowsTheTime -> {
+        val name = stringResource(kind.nameRes())
+        listOf(
+            withBold(stringResource(R.string.time_info_1, name), name),
+            AnnotatedString(stringResource(R.string.time_info_2)),
+            AnnotatedString(stringResource(R.string.time_info_3))
+        )
+    }
+    AppPromptKind.NoticesAway -> listOf(
+        AnnotatedString(stringResource(R.string.time_info_away_1)),
+        AnnotatedString(stringResource(R.string.time_info_away_2)),
+        AnnotatedString(stringResource(R.string.time_info_away_3))
+    )
+}
+
+/** Where SillyTavern puts the text, for people who know it. */
+@StringRes
+private fun noteRes(kind: AppPromptKind): Int = when (kind.set) {
+    AppPromptSet.Scene -> R.string.scene_info_note
+    AppPromptSet.RealTime -> R.string.time_info_note
 }
 
 private fun withBold(text: String, bold: String): AnnotatedString = buildAnnotatedString {
@@ -54,28 +76,21 @@ private fun withBold(text: String, bold: String): AnnotatedString = buildAnnotat
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun MindReadInfoPreview() {
-    TravelingTavernTheme {
-        Surface {
-            InfoSheetContent(
-                stringResource(R.string.scene_info_title),
-                infoParagraphs(ScenePromptKind.MindRead),
-                note = stringResource(R.string.scene_info_note)
-            )
-        }
-    }
-}
+private fun MindReadInfoPreview() = InfoPreview(AppPromptKind.MindRead)
 
 @Preview(name = "An action", showBackground = true)
 @Composable
-private fun ActionInfoPreview() {
+private fun ActionInfoPreview() = InfoPreview(AppPromptKind.StirThingsUp)
+
+@Preview(name = "The time", showBackground = true)
+@Composable
+private fun TimeInfoPreview() = InfoPreview(AppPromptKind.KnowsTheTime)
+
+@Composable
+private fun InfoPreview(kind: AppPromptKind) {
     TravelingTavernTheme {
         Surface {
-            InfoSheetContent(
-                stringResource(R.string.scene_info_title),
-                infoParagraphs(ScenePromptKind.StirThingsUp),
-                note = stringResource(R.string.scene_info_note)
-            )
+            InfoSheetContent(stringResource(R.string.app_prompt_info_title), infoParagraphs(kind), note = stringResource(noteRes(kind)))
         }
     }
 }

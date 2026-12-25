@@ -3,6 +3,9 @@ package com.tiffles.travelingtavern.ui.chat.realtime.components
 import android.content.res.Configuration
 import android.text.format.DateFormat
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -58,6 +61,7 @@ class RealTimeContentTest {
                     onSetOn = { calls += "on=$it" },
                     onSetNoticesAway = { calls += "away=$it" },
                     onChooseHome = { calls += "home" },
+                    onEditPrompts = { calls += "prompts" },
                     onInfo = { calls += "$it" }
                 )
             }
@@ -182,5 +186,22 @@ class RealTimeContentTest {
         card.performScrollTo().assertIsDisplayed()
         away.performScrollTo().performClick()
         assertEquals(listOf("away=false"), calls)
+    }
+
+    @Test
+    fun editPrompts_showsOnlyWhileItIsOn_alsoWithoutNoticesAway() {
+        var isOn by mutableStateOf(true)
+        composeRule.setContent {
+            TravelingTavernTheme {
+                RealTimeContent(
+                    state = RealTimeUiState(isOpen = true, characterName = "Haru", setting = RealTime(isOn = isOn, noticesAway = false)),
+                    now = now, onSetOn = {}, onSetNoticesAway = {}, onChooseHome = {}, onEditPrompts = { calls += "prompts" }, onInfo = {}
+                )
+            }
+        }
+        text(R.string.app_prompts_edit).performScrollTo().performClick()
+        assertEquals(listOf("prompts"), calls)
+        isOn = false
+        text(R.string.app_prompts_edit).assertDoesNotExist()
     }
 }

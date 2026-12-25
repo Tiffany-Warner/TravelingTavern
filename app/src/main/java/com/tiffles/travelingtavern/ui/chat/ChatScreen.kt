@@ -65,11 +65,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.characters.City
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
-import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.ui.chat.components.ChatDisplaySheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
@@ -77,8 +78,8 @@ import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesHint
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
-import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
+import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
@@ -86,8 +87,8 @@ import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
 import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheet
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
-import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
@@ -97,8 +98,8 @@ import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNotic
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
-import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -156,7 +157,7 @@ fun ChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
-    onOpenScenePrompts: () -> Unit,
+    onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
@@ -209,11 +210,11 @@ fun ChatScreen(
             state = scene,
             onMindReadChange = sceneViewModel::setMindRead,
             onAction = viewModel::onSceneAction,
-            onEditPrompts = onOpenScenePrompts,
+            onEditPrompts = { onOpenPrompts(AppPromptSet.Scene) },
             onDismiss = sceneViewModel::dismiss
         )
     }
-    RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities)
+    RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities, onEditPrompts = { onOpenPrompts(AppPromptSet.RealTime) })
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -280,7 +281,12 @@ fun ChatScreen(
  * rotation); behind its own list of cities it stays open, and shows again once Chat is back.
  */
 @Composable
-private fun RealTimeSheetHost(state: RealTimeUiState, viewModel: RealTimeViewModel, onOpenCities: () -> Unit) {
+private fun RealTimeSheetHost(
+    state: RealTimeUiState,
+    viewModel: RealTimeViewModel,
+    onOpenCities: () -> Unit,
+    onEditPrompts: () -> Unit
+) {
     val activity = LocalActivity.current
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.onChatLeft() }
@@ -296,6 +302,7 @@ private fun RealTimeSheetHost(state: RealTimeUiState, viewModel: RealTimeViewMod
             viewModel.onChooseHome()
             onOpenCities()
         },
+        onEditPrompts = onEditPrompts,
         onDismiss = viewModel::dismiss
     )
 }

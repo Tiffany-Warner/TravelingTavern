@@ -1,7 +1,8 @@
-package com.tiffles.travelingtavern.ui.chat.scene.prompts.editor
+package com.tiffles.travelingtavern.ui.chat.prompts.editor
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -47,12 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.HowOften
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptKind
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.ScenePromptsLoadFailed
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.editor.components.ScenePromptInfoSheet
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.nameRes
-import com.tiffles.travelingtavern.ui.chat.scene.prompts.previewScenePrompts
+import com.tiffles.travelingtavern.ui.chat.prompts.AppPromptsLoadFailed
+import com.tiffles.travelingtavern.ui.chat.prompts.editor.components.AppPromptInfoSheet
+import com.tiffles.travelingtavern.ui.chat.prompts.nameRes
+import com.tiffles.travelingtavern.ui.chat.prompts.previewAppPrompts
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.components.InfoIcon
@@ -62,7 +64,7 @@ import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The editor's taps, grouped so previews and tests stay readable. */
-data class ScenePromptEditorActions(
+data class AppPromptEditorActions(
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onText: (String) -> Unit = {},
@@ -75,15 +77,15 @@ data class ScenePromptEditorActions(
     val onKeepEditing: () -> Unit = {}
 )
 
-/** The editor of Mind read's, Stir things up's or Their side's prompt. */
+/** The editor of one prompt, titled with its name. */
 @Composable
-fun ScenePromptEditorScreen(onBack: () -> Unit, viewModel: ScenePromptEditorViewModel = hiltViewModel()) {
+fun AppPromptEditorScreen(onBack: () -> Unit, viewModel: AppPromptEditorViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(onBack = viewModel::back)
     LaunchedEffect(viewModel) { viewModel.done.collect { onBack() } }
-    ScenePromptEditorContent(
+    AppPromptEditorContent(
         uiState = uiState,
-        actions = ScenePromptEditorActions(
+        actions = AppPromptEditorActions(
             onBack = viewModel::back,
             onRetry = viewModel::load,
             onText = viewModel::updateText,
@@ -100,8 +102,8 @@ fun ScenePromptEditorScreen(onBack: () -> Unit, viewModel: ScenePromptEditorView
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScenePromptEditorContent(uiState: ScenePromptEditorUiState, actions: ScenePromptEditorActions, modifier: Modifier = Modifier) {
-    val editing = uiState.content as? ScenePromptEditorContentState.Editing
+fun AppPromptEditorContent(uiState: AppPromptEditorUiState, actions: AppPromptEditorActions, modifier: Modifier = Modifier) {
+    val editing = uiState.content as? AppPromptEditorContentState.Editing
     val name = stringResource(uiState.kind.nameRes())
     // A prompt a newer version of the app saved can only be read: no Save, no Reset.
     val writable = editing?.takeUnless { it.isNewer }
@@ -122,16 +124,16 @@ fun ScenePromptEditorContent(uiState: ScenePromptEditorUiState, actions: ScenePr
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (val content = uiState.content) {
-                ScenePromptEditorContentState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                ScenePromptEditorContentState.LoadFailed -> ScenePromptsLoadFailed(actions.onRetry)
-                is ScenePromptEditorContentState.Editing -> Editor(uiState.kind, content, actions)
+                AppPromptEditorContentState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                AppPromptEditorContentState.LoadFailed -> AppPromptsLoadFailed(actions.onRetry)
+                is AppPromptEditorContentState.Editing -> Editor(uiState.kind, content, actions)
             }
         }
     }
     if (editing?.confirmReset == true) {
         ConfirmDialog(
             title = stringResource(R.string.mb_prompts_reset_title, name),
-            message = stringResource(R.string.scene_prompt_reset_message),
+            message = stringResource(R.string.app_prompt_reset_message),
             confirmLabel = stringResource(R.string.mb_prompts_reset_confirm),
             onConfirm = actions.onReset,
             onDismiss = actions.onCancelReset
@@ -168,20 +170,20 @@ private fun ResetMenu(enabled: Boolean, onReset: () -> Unit) {
 }
 
 @Composable
-private fun SaveBar(state: ScenePromptEditorContentState.Editing, onSave: () -> Unit) = FormBottomBar {
+private fun SaveBar(state: AppPromptEditorContentState.Editing, onSave: () -> Unit) = FormBottomBar {
     Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(if (state.isWorking) R.string.chat_lorebook_saving else R.string.mb_prompt_save))
     }
 }
 
 @Composable
-private fun Editor(kind: ScenePromptKind, state: ScenePromptEditorContentState.Editing, actions: ScenePromptEditorActions) {
+private fun Editor(kind: AppPromptKind, state: AppPromptEditorContentState.Editing, actions: AppPromptEditorActions) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
         // Above what scrolls, so it is seen wherever the cursor is.
         if (state.saveFailed) {
             ErrorLine(
-                stringResource(R.string.scene_prompt_save_failed),
+                stringResource(R.string.app_prompt_save_failed),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
@@ -189,27 +191,53 @@ private fun Editor(kind: ScenePromptKind, state: ScenePromptEditorContentState.E
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (state.isNewer) Note(stringResource(R.string.scene_prompt_newer))
+            if (state.isNewer) Note(stringResource(R.string.app_prompt_newer))
+            val example = kind.exampleRes()
+            example?.let { ExampleCard(stringResource(it)) }
+            val label = stringResource(if (example == null) R.string.scene_prompt_label else R.string.time_prompt_label)
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(stringResource(R.string.scene_prompt_label), Modifier.weight(1f))
-                InfoIcon(label = stringResource(R.string.scene_info_title), onClick = { showInfo = true })
+                Label(label, Modifier.weight(1f))
+                InfoIcon(label = stringResource(R.string.app_prompt_info_title), onClick = { showInfo = true })
             }
             LongTextField(
                 value = state.text,
                 onValueChange = actions.onText,
-                label = stringResource(R.string.scene_prompt_label),
+                label = label,
                 showLabel = false,
-                minLines = PROMPT_MIN_LINES,
+                minLines = if (example == null) PROMPT_MIN_LINES else PROMPT_MIN_LINES_UNDER_EXAMPLE,
                 maxLength = PROMPT_MAX_LENGTH,
                 readOnly = !state.canEdit,
                 modifier = Modifier.fillMaxWidth()
             )
-            Note(stringResource(R.string.scene_prompt_names))
-            if (kind == ScenePromptKind.MindRead) Note(stringResource(R.string.scene_prompt_bubble))
+            Note(stringResource(R.string.app_prompt_names))
+            if (kind == AppPromptKind.MindRead) Note(stringResource(R.string.scene_prompt_bubble))
             state.howOften?.let { HowOftenChips(selected = it, enabled = state.canEdit, onSelect = actions.onHowOften) }
         }
     }
-    if (showInfo) ScenePromptInfoSheet(kind, onDismiss = { showInfo = false })
+    if (showInfo) AppPromptInfoSheet(kind, onDismiss = { showInfo = false })
+}
+
+/** An example of what the app writes right before the prompt; null when it writes nothing there. */
+@StringRes
+private fun AppPromptKind.exampleRes(): Int? = when (this) {
+    AppPromptKind.KnowsTheTime -> R.string.time_prompt_example
+    AppPromptKind.NoticesAway -> R.string.time_prompt_example_away
+    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide -> null
+}
+
+@Composable
+private fun ExampleCard(example: String) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Note(stringResource(R.string.time_prompt_example_label))
+            Text(example, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
 }
 
 @Composable
@@ -253,42 +281,53 @@ private fun Note(text: String) {
 /** The field's height before it grows with its text: most of a phone screen. */
 private const val PROMPT_MIN_LINES = 12
 
+/** The same with an example card above it. */
+private const val PROMPT_MIN_LINES_UNDER_EXAMPLE = 9
+
 /** The longest prompt, in the units the text field counts (an emoji is two or more). */
 internal const val PROMPT_MAX_LENGTH = 4000
 
-private fun previewEditor(kind: ScenePromptKind): ScenePromptEditorContentState.Editing =
-    ScenePromptEditorContentState.Editing(previewScenePrompts().first { it.kind == kind })
+private fun previewEditor(kind: AppPromptKind): AppPromptEditorContentState.Editing =
+    AppPromptEditorContentState.Editing(previewAppPrompts(kind.set).first { it.kind == kind })
 
 @Preview(name = "Mind read · light", showBackground = true)
 @Preview(name = "Mind read · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun MindReadEditorPreview() {
-    val kind = ScenePromptKind.MindRead
-    TravelingTavernTheme { ScenePromptEditorContent(ScenePromptEditorUiState(kind, previewEditor(kind)), ScenePromptEditorActions()) }
+    val kind = AppPromptKind.MindRead
+    TravelingTavernTheme { AppPromptEditorContent(AppPromptEditorUiState(kind, previewEditor(kind)), AppPromptEditorActions()) }
+}
+
+@Preview(name = "Knows the real time · light", showBackground = true)
+@Preview(name = "Knows the real time · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun TimeEditorPreview() {
+    val kind = AppPromptKind.KnowsTheTime
+    TravelingTavernTheme { AppPromptEditorContent(AppPromptEditorUiState(kind, previewEditor(kind)), AppPromptEditorActions()) }
 }
 
 @Preview(name = "Not saved", showBackground = true)
 @Composable
 private fun SaveFailedPreview() {
-    val kind = ScenePromptKind.StirThingsUp
+    val kind = AppPromptKind.StirThingsUp
     val content = previewEditor(kind).copy(text = "The lights go out.", saveFailed = true)
-    TravelingTavernTheme { ScenePromptEditorContent(ScenePromptEditorUiState(kind, content), ScenePromptEditorActions()) }
+    TravelingTavernTheme { AppPromptEditorContent(AppPromptEditorUiState(kind, content), AppPromptEditorActions()) }
 }
 
 @Preview(name = "Set up in a newer version", showBackground = true)
 @Composable
 private fun NewerPreview() {
-    val kind = ScenePromptKind.TheirSide
+    val kind = AppPromptKind.TheirSide
     TravelingTavernTheme {
-        ScenePromptEditorContent(ScenePromptEditorUiState(kind, previewEditor(kind).copy(isNewer = true)), ScenePromptEditorActions())
+        AppPromptEditorContent(AppPromptEditorUiState(kind, previewEditor(kind).copy(isNewer = true)), AppPromptEditorActions())
     }
 }
 
 @Preview(name = "Reset?", showBackground = true)
 @Composable
 private fun ResetPreview() {
-    val kind = ScenePromptKind.StirThingsUp
+    val kind = AppPromptKind.StirThingsUp
     TravelingTavernTheme {
-        ScenePromptEditorContent(ScenePromptEditorUiState(kind, previewEditor(kind).copy(confirmReset = true)), ScenePromptEditorActions())
+        AppPromptEditorContent(AppPromptEditorUiState(kind, previewEditor(kind).copy(confirmReset = true)), AppPromptEditorActions())
     }
 }

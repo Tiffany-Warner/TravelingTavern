@@ -1,0 +1,155 @@
+package com.tiffles.travelingtavern.data.repository
+
+import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.chats.AppPrompt
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptChange
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
+import com.tiffles.travelingtavern.domain.model.chats.AppPrompts
+import com.tiffles.travelingtavern.domain.model.chats.HowOften
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppPromptRepositoryImplTest {
+
+    private val bridge = BridgeRepository(LeaseStateStore())
+    private val client: BridgeClient = mockk(relaxed = true)
+    private val repository = AppPromptRepositoryImpl(bridge, client)
+    private var requestId = ""
+
+    @Before
+    fun setUp() {
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } returns 0
+        every { Log.w(any(), any<String>()) } returns 0
+    }
+
+    @After
+    fun tearDown() = unmockkStatic(Log::class)
+
+    private fun page(type: String, body: String = "") = bridge.onRawMessage("""{"v":1,"type":"$type"$body}""")
+    private fun answer(type: String, body: String) = page(type, ""","requestId":"$requestId",$body""")
+
+    private fun all(every: Int = 3) = """"ok":true,"every":$every,"prompts":[""" +
+        """{"id":"mindRead","text":"Mine","original":"M","isEdited":true},""" +
+        """{"id":"stir","text":"S","original":"S"},{"id":"side","text":"T","original":"T"}]"""
+
+    @Test
+    fun `the prompts, once the page is ready`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
+        val read = async { repository.prompts(AppPromptSet.Scene) }
+        coVerify(exactly = 0) { client.requestAppPrompts(any(), any()) }
+        page("ready")
+        answer("appPrompts", all())
+        val expected = listOf(
+            AppPrompt(AppPromptKind.MindRead, "Mine", "M", isEdited = true, howOften = HowOften.EveryThird),
+            AppPrompt(AppPromptKind.StirThingsUp, "S", "S"),
+            AppPrompt(AppPromptKind.TheirSide, "T", "T")
+        )
+        assertEquals(AppPrompts(expected), read.await().getOrThrow())
+        assertFalse("Mine" in expected.toString())
+    }
+
+    @Test
+    fun `no prompts after 10 seconds, a failure or an answer with a part missing`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
+        val early = async { repository.prompts(AppPromptSet.Scene) }
+        advanceTimeBy(AppPromptRepositoryImpl.LOAD_LIMIT + 1.milliseconds)
+        assertTrue(early.await().isFailure)
+        page("ready")
+        listOf(""""ok":false""", all(every = 7), """"ok":true,"every":2,"prompts":[]""").forEach { body ->
+            val read = async { repository.prompts(AppPromptSet.Scene) }
+            answer("appPrompts", body)
+            assertTrue(body, read.await().isFailure)
+        }
+    }
+
+    @Test
+    fun `a prompt is sent as written, and its answer read`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
+        coEvery { client.resetAppPrompt(any(), any(), any()) } answers { requestId = firstArg(); true }
+        val written = " > \"Hi\"\n"
+
+        val save = async { repository.savePrompt(AppPromptKind.MindRead, written, HowOften.EveryReply) }
+        answer("appPromptResult", """"ok":true""")
+        assertEquals(AppPromptChange.Saved, save.await())
+        coVerify { client.saveAppPrompt(any(), "scene", "mindRead", written, 1) }
+
+        val newer = async { repository.savePrompt(AppPromptKind.StirThingsUp, "x", null) }
+        answer("appPromptResult", """"error":"newer","ok":false""")
+        assertEquals(AppPromptChange.Newer, newer.await())
+        coVerify { client.saveAppPrompt(any(), "scene", "stir", "x", null) }
+
+        val reset = async { repository.resetPrompt(AppPromptKind.TheirSide) }
+        answer("appPromptResult", """"error":"failed","ok":false""")
+        assertEquals(AppPromptChange.Failed, reset.await())
+        coVerify { client.resetAppPrompt(any(), "scene", "side") }
+    }
+
+    @Test
+    fun `a save without an answer fails after the page's own limit, and a page that starts again ends it`() =
+        runTest(UnconfinedTestDispatcher()) {
+            coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
+            val slow = async { repository.savePrompt(AppPromptKind.TheirSide, "x", null) }
+            advanceTimeBy(AppPromptRepositoryImpl.SAVE_LIMIT - 1.milliseconds)
+            runCurrent()
+            assertFalse(slow.isCompleted)
+            advanceTimeBy(2.milliseconds)
+            assertEquals(AppPromptChange.Failed, slow.await())
+            val late = requestId
+
+            val next = async { repository.savePrompt(AppPromptKind.TheirSide, "y", null) }
+            page("appPromptResult", ""","requestId":"$late","ok":true""")
+            assertFalse("a late answer is dropped", next.isCompleted)
+            page("ready")
+            assertEquals(AppPromptChange.Failed, next.await())
+        }
+
+    @Test
+    fun `Real time's prompts are read, saved and reset as their own set`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
+        coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
+        coEvery { client.resetAppPrompt(any(), any(), any()) } answers { requestId = firstArg(); true }
+        page("ready")
+        val time = """{"id":"time","text":"T","original":"T"}"""
+        val read = async { repository.prompts(AppPromptSet.RealTime) }
+        coVerify { client.requestAppPrompts(any(), "realTime") }
+        answer("appPrompts", """"ok":true,"isNewer":true,"every":null,"prompts":[$time,{"id":"away","text":"Mine","original":"A","isEdited":true}]""")
+        val expected = listOf(AppPrompt(AppPromptKind.KnowsTheTime, "T", "T"), AppPrompt(AppPromptKind.NoticesAway, "Mine", "A", isEdited = true))
+        assertEquals(AppPrompts(expected, isNewer = true), read.await().getOrThrow())
+
+        val half = async { repository.prompts(AppPromptSet.RealTime) }
+        answer("appPrompts", """"ok":true,"prompts":[$time]""")
+        assertTrue(half.await().isFailure)
+
+        val save = async { repository.savePrompt(AppPromptKind.KnowsTheTime, " x\n", null) }
+        answer("appPromptResult", """"ok":true""")
+        assertEquals(AppPromptChange.Saved, save.await())
+        coVerify { client.saveAppPrompt(any(), "realTime", "time", " x\n", null) }
+        val reset = async { repository.resetPrompt(AppPromptKind.NoticesAway) }
+        answer("appPromptResult", """"ok":true""")
+        assertEquals(AppPromptChange.Saved, reset.await())
+        coVerify { client.resetAppPrompt(any(), "realTime", "away") }
+    }
+}

@@ -6,12 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
-import com.tiffles.travelingtavern.domain.model.chats.HowOften
 import com.tiffles.travelingtavern.domain.model.chats.MindReadChange
-import com.tiffles.travelingtavern.domain.model.chats.ScenePrompt
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptChange
-import com.tiffles.travelingtavern.domain.model.chats.ScenePromptKind
-import com.tiffles.travelingtavern.domain.model.chats.ScenePrompts
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -28,7 +23,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.milliseconds
@@ -117,83 +111,6 @@ class SceneRepositoryImplTest {
         bridge.onPageStarted()
         assertNull(repository.mindRead.value)
     }
-
-    private fun answer(type: String, body: String) = page(type, ""","requestId":"$requestId",$body""")
-
-    private fun all(every: Int = 3) = """"ok":true,"every":$every,"prompts":[""" +
-        """{"id":"mindRead","text":"Mine","original":"M","isEdited":true},""" +
-        """{"id":"stir","text":"S","original":"S"},{"id":"side","text":"T","original":"T"}]"""
-
-    @Test
-    fun `the prompts, once the page is ready`() = runTest(UnconfinedTestDispatcher()) {
-        coEvery { client.requestScenePrompts(any()) } answers { requestId = firstArg(); true }
-        val read = async { repository.prompts() }
-        coVerify(exactly = 0) { client.requestScenePrompts(any()) }
-        page("ready")
-        answer("scenePrompts", all())
-        val expected = listOf(
-            ScenePrompt(ScenePromptKind.MindRead, "Mine", "M", isEdited = true, howOften = HowOften.EveryThird),
-            ScenePrompt(ScenePromptKind.StirThingsUp, "S", "S"),
-            ScenePrompt(ScenePromptKind.TheirSide, "T", "T")
-        )
-        assertEquals(ScenePrompts(expected), read.await().getOrThrow())
-        assertFalse("Mine" in expected.toString())
-    }
-
-    @Test
-    fun `no prompts after 10 seconds, a failure or an answer with a part missing`() = runTest(UnconfinedTestDispatcher()) {
-        coEvery { client.requestScenePrompts(any()) } answers { requestId = firstArg(); true }
-        val early = async { repository.prompts() }
-        advanceTimeBy(SceneRepositoryImpl.LOAD_LIMIT + 1.milliseconds)
-        assertTrue(early.await().isFailure)
-        page("ready")
-        listOf(""""ok":false""", all(every = 7), """"ok":true,"every":2,"prompts":[]""").forEach { body ->
-            val read = async { repository.prompts() }
-            answer("scenePrompts", body)
-            assertTrue(body, read.await().isFailure)
-        }
-    }
-
-    @Test
-    fun `a prompt is sent as written, and its answer read`() = runTest(UnconfinedTestDispatcher()) {
-        coEvery { client.saveScenePrompt(any(), any(), any(), any()) } answers { requestId = firstArg(); true }
-        coEvery { client.resetScenePrompt(any(), any()) } answers { requestId = firstArg(); true }
-        val written = " > \"Hi\"\n"
-
-        val save = async { repository.savePrompt(ScenePromptKind.MindRead, written, HowOften.EveryReply) }
-        answer("scenePromptResult", """"ok":true""")
-        assertEquals(ScenePromptChange.Saved, save.await())
-        coVerify { client.saveScenePrompt(any(), "mindRead", written, 1) }
-
-        val newer = async { repository.savePrompt(ScenePromptKind.StirThingsUp, "x", null) }
-        answer("scenePromptResult", """"error":"newer","ok":false""")
-        assertEquals(ScenePromptChange.Newer, newer.await())
-        coVerify { client.saveScenePrompt(any(), "stir", "x", null) }
-
-        val reset = async { repository.resetPrompt(ScenePromptKind.TheirSide) }
-        answer("scenePromptResult", """"error":"failed","ok":false""")
-        assertEquals(ScenePromptChange.Failed, reset.await())
-        coVerify { client.resetScenePrompt(any(), "side") }
-    }
-
-    @Test
-    fun `a save without an answer fails after the page's own limit, and a page that starts again ends it`() =
-        runTest(UnconfinedTestDispatcher()) {
-            coEvery { client.saveScenePrompt(any(), any(), any(), any()) } answers { requestId = firstArg(); true }
-            val slow = async { repository.savePrompt(ScenePromptKind.TheirSide, "x", null) }
-            advanceTimeBy(SceneRepositoryImpl.PROMPT_SAVE_LIMIT - 1.milliseconds)
-            runCurrent()
-            assertFalse(slow.isCompleted)
-            advanceTimeBy(2.milliseconds)
-            assertEquals(ScenePromptChange.Failed, slow.await())
-            val late = requestId
-
-            val next = async { repository.savePrompt(ScenePromptKind.TheirSide, "y", null) }
-            page("scenePromptResult", ""","requestId":"$late","ok":true""")
-            assertFalse("a late answer is dropped", next.isCompleted)
-            page("ready")
-            assertEquals(ScenePromptChange.Failed, next.await())
-        }
 
     @Test
     fun `a state that names no chat is dropped`() {

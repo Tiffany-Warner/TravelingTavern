@@ -264,24 +264,24 @@ sealed interface BridgeMessage {
     data class MindReadResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
-     * The answer to `requestScenePrompts`: what Mind read, Stir things up and Their side ask for, and Mind read's
-     * thought in [every] Nth reply. [isNewer]: saved by a newer version of the app, so these are the originals.
+     * The answer to `requestAppPrompts`: the prompts of the Scene sheet, with Mind read's thought in [every] Nth
+     * reply, or of Real time. [isNewer]: saved by a newer version of the app, so these are the originals.
      * [toString] never shows a prompt.
      */
     @Serializable
-    data class ScenePrompts(
+    data class AppPrompts(
         val requestId: String,
         val ok: Boolean,
         val isNewer: Boolean = false,
         val every: Int? = null,
-        val prompts: List<ScenePromptDto> = emptyList()
+        val prompts: List<AppPromptDto> = emptyList()
     ) : BridgeMessage {
-        override fun toString() = "ScenePrompts(requestId=$requestId, ok=$ok, isNewer=$isNewer, every=$every)"
+        override fun toString() = "AppPrompts(requestId=$requestId, ok=$ok, isNewer=$isNewer, every=$every)"
     }
 
-    /** The answer to `saveScenePrompt` and `resetScenePrompt`. [error]: `newer` or `failed`; nothing was changed then. */
+    /** The answer to `saveAppPrompt` and `resetAppPrompt`. [error]: `newer` or `failed`; nothing was changed then. */
     @Serializable
-    data class ScenePromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+    data class AppPromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
      * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
@@ -737,9 +737,9 @@ data class MemoryEntryDto(
     val tier: Int? = null
 )
 
-/** One of the Scene sheet's prompts: [id] is `mindRead`, `stir` or `side`; [original] is the app's own text. */
+/** One of the app's prompts: [id] is `mindRead`, `stir` or `side`, or `time` or `away`; [original] is the app's own text. */
 @Serializable
-data class ScenePromptDto(val id: String, val text: String, val original: String, val isEdited: Boolean = false)
+data class AppPromptDto(val id: String, val text: String, val original: String, val isEdited: Boolean = false)
 
 /** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */
 @Serializable
