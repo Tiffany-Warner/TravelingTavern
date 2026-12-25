@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
 import com.tiffles.travelingtavern.domain.model.characters.RealTimeChange
 import com.tiffles.travelingtavern.domain.repository.RealTimeRepository
@@ -20,6 +21,17 @@ class FakeRealTimeRepository : RealTimeRepository {
         readGate?.await()
         return saved
     }
+
+    /** What the page has, for the clock line; [saved] when null. */
+    var inPage: Result<RealTime>? = null
+    var pageReads = 0
+
+    override suspend fun current(characterId: String): Result<RealTime> {
+        pageReads++
+        return inPage ?: saved
+    }
+
+    override suspend fun setHome(characterId: String, city: City?): RealTimeChange = change("$characterId home=${city?.zone}/${city?.name}")
 
     override suspend fun setOn(characterId: String, on: Boolean): RealTimeChange = change("$characterId on=$on")
 

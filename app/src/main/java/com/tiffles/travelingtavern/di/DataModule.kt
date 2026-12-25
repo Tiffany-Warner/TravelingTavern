@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
 import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
 import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AndroidCityRepository
 import com.tiffles.travelingtavern.data.repository.CharacterDraftRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
@@ -59,6 +60,7 @@ import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
@@ -152,6 +154,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindRealTimeRepository(impl: RealTimeRepositoryImpl): RealTimeRepository
+
+    @Binds
+    abstract fun bindCityRepository(impl: AndroidCityRepository): CityRepository
 
     @Binds
     abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository

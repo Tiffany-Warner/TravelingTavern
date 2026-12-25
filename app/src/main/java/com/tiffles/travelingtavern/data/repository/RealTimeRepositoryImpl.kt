@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
 import com.tiffles.travelingtavern.domain.model.characters.RealTimeChange
 import com.tiffles.travelingtavern.domain.repository.RealTimeRepository
@@ -23,11 +24,15 @@ class RealTimeRepositoryImpl @Inject constructor(
     private val client: BridgeClient
 ) : RealTimeRepository {
 
-    override suspend fun read(characterId: String): Result<RealTime> {
+    override suspend fun read(characterId: String): Result<RealTime> = request(characterId, fresh = true)
+
+    override suspend fun current(characterId: String): Result<RealTime> = request(characterId, fresh = false)
+
+    private suspend fun request(characterId: String, fresh: Boolean): Result<RealTime> {
         val requestId = UUID.randomUUID().toString()
         val answer = withTimeoutOrNull(READ_LIMIT) {
             bridge.isReady.first { it }
-            bridge.messages.sendAndAwait({ client.requestRealTime(requestId, characterId) }) {
+            bridge.messages.sendAndAwait({ client.requestRealTime(requestId, characterId, fresh) }) {
                 it is BridgeMessage.RealTime && it.requestId == requestId && it.characterId == characterId
             }
         } as? BridgeMessage.RealTime
@@ -35,13 +40,18 @@ class RealTimeRepositoryImpl @Inject constructor(
             ?: Result.failure(IllegalStateException("Real time not read"))
     }
 
-    override suspend fun setOn(characterId: String, on: Boolean): RealTimeChange = change(characterId, "on", on)
+    override suspend fun setOn(characterId: String, on: Boolean): RealTimeChange =
+        change(characterId, mapOf("on" to JsonPrimitive(on)))
 
-    override suspend fun setNoticesAway(characterId: String, on: Boolean): RealTimeChange = change(characterId, "away", on)
+    override suspend fun setNoticesAway(characterId: String, on: Boolean): RealTimeChange =
+        change(characterId, mapOf("away" to JsonPrimitive(on)))
 
-    private suspend fun change(characterId: String, key: String, value: Boolean): RealTimeChange {
+    override suspend fun setHome(characterId: String, city: City?): RealTimeChange =
+        change(characterId, mapOf("zone" to JsonPrimitive(city?.zone), "city" to JsonPrimitive(city?.name)))
+
+    private suspend fun change(characterId: String, values: Map<String, JsonPrimitive>): RealTimeChange {
         val requestId = UUID.randomUUID().toString()
-        val change = JsonObject(mapOf(key to JsonPrimitive(value)))
+        val change = JsonObject(values)
         val answer = withTimeoutOrNull(SAVE_LIMIT) {
             // A page that starts again has forgotten the request, so it will never answer it.
             bridge.messages.sendAndAwait({ client.setRealTime(requestId, characterId, change) }) {
@@ -58,7 +68,7 @@ class RealTimeRepositoryImpl @Inject constructor(
     }
 
     private fun BridgeMessage.RealTime.toDomain() =
-        RealTime(isOn = on && !isNewer, noticesAway = away, zone = zone, city = city, isNewer = isNewer)
+        RealTime(isOn = on && !isNewer, noticesAway = away, zone = zone, city = city, about = about, isNewer = isNewer)
 
     internal companion object {
         val READ_LIMIT = 10.seconds

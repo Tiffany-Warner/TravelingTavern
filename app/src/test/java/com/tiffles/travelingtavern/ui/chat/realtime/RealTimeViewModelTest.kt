@@ -2,8 +2,12 @@ package com.tiffles.travelingtavern.ui.chat.realtime
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeCityRepository
 import com.tiffles.travelingtavern.domain.FakeRealTimeRepository
+import com.tiffles.travelingtavern.domain.OSAKA
+import com.tiffles.travelingtavern.domain.TOKYO
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
 import com.tiffles.travelingtavern.domain.model.characters.RealTimeChange
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -45,12 +49,12 @@ class RealTimeViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel() = RealTimeViewModel(
-        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to haru.id)), characters, realTime
+        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to haru.id)), characters, realTime, FakeCityRepository()
     ).also { vm -> backgroundScope.launch(dispatcher) { vm.uiState.collect {} } }
 
     private val RealTimeViewModel.state get() = uiState.value
-    private fun open(setting: RealTime?, isSaving: Boolean = false, problem: RealTimeProblem? = null) =
-        RealTimeUiState(isOpen = true, characterName = "Haru", setting = setting, isSaving = isSaving, problem = problem)
+    private fun open(setting: RealTime?, isSaving: Boolean = false, problem: RealTimeProblem? = null, home: City? = null, clock: City? = null) =
+        RealTimeUiState(isOpen = true, characterName = "Haru", setting = setting, home = home, isSaving = isSaving, problem = problem, clockCity = clock)
 
     @Test
     fun `reads the card each time it opens, and nothing before`() = runTest(dispatcher) {
@@ -112,13 +116,13 @@ class RealTimeViewModelTest {
         vm.open()
         realTime.result = RealTimeChange.Failed
         vm.setOn(false)
-        assertEquals(open(home, problem = RealTimeProblem.NotSaved), vm.state)
+        assertEquals(open(home, problem = RealTimeProblem.NotSaved, home = TOKYO, clock = TOKYO), vm.state)
         realTime.result = RealTimeChange.Busy
         vm.setNoticesAway(false)
-        assertEquals(open(home, problem = RealTimeProblem.Busy), vm.state)
+        assertEquals(open(home, problem = RealTimeProblem.Busy, home = TOKYO, clock = TOKYO), vm.state)
         realTime.result = RealTimeChange.Saved
         vm.setOn(false)
-        assertEquals(open(home.copy(isOn = false)), vm.state)
+        assertEquals(open(home.copy(isOn = false), home = TOKYO), vm.state)
     }
 
     @Test
@@ -145,6 +149,120 @@ class RealTimeViewModelTest {
         vm.open()
         first.complete(Unit)
         assertEquals(open(RealTime(isOn = true)), vm.state)
+    }
+
+    private val inTokyo = RealTime(isOn = true, zone = "Asia/Tokyo", city = "Tokyo")
+
+    /** How often the list was told to close; collecting starts now, as when the list opens. */
+    private fun TestScope.closings(vm: RealTimeViewModel) = mutableListOf<Unit>().also { list ->
+        backgroundScope.launch(dispatcher) { vm.homeSaved.collect { list += it } }
+    }
+
+    @Test
+    fun `the clock line shows once the chat is on view, from the page's copy, only while on and with a known zone`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertNull(vm.state.clockCity)
+        listOf(
+            inTokyo.copy(city = "Osaka") to OSAKA,
+            inTokyo.copy(city = null) to TOKYO,
+            inTokyo.copy(isOn = false) to null,
+            inTokyo.copy(zone = "Mars/Olympus", city = "Olympus") to null,
+            RealTime(isOn = true) to null
+        ).forEach { (setting, clock) ->
+            realTime.inPage = Result.success(setting)
+            vm.onChatShown()
+            assertEquals(RealTimeUiState(characterName = "Haru", clockCity = clock), vm.state)
+        }
+        assertTrue("the server isn't asked", realTime.reads.isEmpty())
+        realTime.inPage = Result.success(inTokyo)
+        vm.onChatShown()
+        realTime.inPage = Result.failure(IllegalStateException())
+        vm.onChatShown()
+        assertEquals("what was known stays", TOKYO, vm.state.clockCity)
+    }
+
+    @Test
+    fun `a picked city shows at once, closes the list once saved and moves the clock line then`() = runTest(dispatcher) {
+        realTime.saved = Result.success(RealTime(isOn = true, noticesAway = false))
+        val vm = viewModel()
+        vm.open()
+        vm.onChooseHome()
+        vm.onChatLeft()
+        assertTrue("open behind the list", vm.state.isOpen && vm.state.isChoosingHome)
+        val closings = closings(vm)
+        realTime.saveGate = CompletableDeferred()
+        vm.setHome(OSAKA)
+        val osaka = RealTime(isOn = true, noticesAway = false, zone = "Asia/Tokyo", city = "Osaka")
+        assertEquals(open(osaka, isSaving = true, home = OSAKA).copy(isChoosingHome = true), vm.state)
+        vm.setHome(TOKYO)
+        assertEquals("one at a time", listOf("${haru.id} home=Asia/Tokyo/Osaka"), realTime.changes)
+        assertEquals(0, closings.size)
+        realTime.saveGate?.complete(Unit)
+        assertEquals(1, closings.size)
+        vm.onChatResumed()
+        assertEquals(open(osaka, home = OSAKA, clock = OSAKA), vm.state)
+
+        vm.onChooseHome()
+        vm.setHome(null)
+        vm.onChatResumed()
+        assertEquals("${haru.id} home=null/null", realTime.changes.last())
+        assertEquals(open(RealTime(isOn = true, noticesAway = false)), vm.state)
+    }
+
+    @Test
+    fun `a city that isn't saved goes back and leaves the list open`() = runTest(dispatcher) {
+        realTime.saved = Result.success(inTokyo)
+        val vm = viewModel()
+        vm.open()
+        vm.onChooseHome()
+        val closings = closings(vm)
+        for ((result, problem) in listOf(RealTimeChange.Failed to RealTimeProblem.NotSaved, RealTimeChange.Busy to RealTimeProblem.Busy)) {
+            realTime.result = result
+            vm.setHome(OSAKA)
+            assertEquals(open(inTokyo, problem = problem, home = TOKYO, clock = TOKYO).copy(isChoosingHome = true), vm.state)
+        }
+        assertEquals(0, closings.size)
+        vm.onChatResumed()
+        assertEquals("the sheet doesn't repeat it", open(inTokyo, home = TOKYO, clock = TOKYO), vm.state)
+    }
+
+    @Test
+    fun `back while a city saves - the sheet shows the end, and the next list stays open`() = runTest(dispatcher) {
+        realTime.saved = Result.success(inTokyo)
+        val vm = viewModel()
+        vm.open()
+        vm.onChooseHome()
+        realTime.saveGate = CompletableDeferred()
+        vm.setHome(OSAKA)
+        vm.onChatResumed()
+        assertTrue(vm.state.isSaving && !vm.state.isChoosingHome)
+        realTime.saveGate?.complete(Unit)
+        assertEquals(OSAKA, vm.state.home)
+        vm.onChooseHome()
+        assertEquals(0, closings(vm).size)
+    }
+
+    @Test
+    fun `a sheet closed while a change saves still moves the clock line`() = runTest(dispatcher) {
+        realTime.saved = Result.success(inTokyo)
+        val vm = viewModel()
+        vm.open()
+        realTime.saveGate = CompletableDeferred()
+        vm.setOn(false)
+        assertEquals("not saved yet", TOKYO, vm.state.clockCity)
+        vm.onChatLeft()
+        realTime.saveGate?.complete(Unit)
+        assertEquals(RealTimeUiState(characterName = "Haru"), vm.state)
+    }
+
+    @Test
+    fun `the list opened by itself, after Android closed the app, reads the card`() = runTest(dispatcher) {
+        realTime.saved = Result.success(inTokyo)
+        val vm = viewModel()
+        vm.onHomeListShown()
+        assertEquals(open(inTokyo, home = TOKYO, clock = TOKYO).copy(isChoosingHome = true), vm.state)
+        vm.onHomeListShown()
+        assertEquals("once", 1, realTime.reads.size)
     }
 
     @Test

@@ -4376,6 +4376,8 @@
         },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
         isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
+        /** The page's own copy of a character's card, as last read; undefined when it has none. */
+        cardInPage: findCharacter,
         rereadCard: rereadCard, prepareCard: prepareCard, setCardValue: setCardValue, refreshOpenEditor: refreshOpenEditor,
     });
     const parts = startParts();

@@ -131,6 +131,9 @@ object Routes {
             fun create(kind: String): String = "scene/prompt/$kind"
         }
 
+        /** Where the character lives, from the Real time sheet of the chat it was opened over, which keeps the choice. */
+        const val CITIES = "real-time/cities"
+
         /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object MakeSummary {
             const val ARG_CHARACTER_ID = "characterId"

@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.OSAKA
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
 import com.tiffles.travelingtavern.domain.model.characters.RealTimeChange
 import io.mockk.coEvery
@@ -34,13 +35,14 @@ class RealTimeRepositoryImplTest {
     private val repository = RealTimeRepositoryImpl(bridge, client)
     private var requestId = ""
     private val sent = mutableListOf<String>()
+    private val fresh = mutableListOf<Boolean>()
 
     @Before
     fun setUp() {
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
-        coEvery { client.requestRealTime(any(), "Haru.png") } answers { requestId = firstArg(); true }
+        coEvery { client.requestRealTime(any(), "Haru.png", any()) } answers { requestId = firstArg(); fresh += thirdArg<Boolean>(); true }
         coEvery { client.setRealTime(any(), "Haru.png", any()) } answers {
             requestId = firstArg()
             sent += thirdArg<JsonObject>().toString()
@@ -60,8 +62,8 @@ class RealTimeRepositoryImplTest {
         page("ready")
         listOf(
             """"ok":true""" to RealTime(),
-            """"ok":true,"isNewer":false,"on":true,"zone":"Asia/Tokyo","city":"Osaka","away":false""" to
-                RealTime(isOn = true, noticesAway = false, zone = "Asia/Tokyo", city = "Osaka"),
+            """"ok":true,"isNewer":false,"on":true,"zone":"Asia/Tokyo","city":"Osaka","away":false,"about":"A baker"""" to
+                RealTime(isOn = true, noticesAway = false, zone = "Asia/Tokyo", city = "Osaka", about = "A baker"),
             """"ok":true,"on":true,"zone":null,"city":null,"away":true""" to RealTime(isOn = true),
             """"ok":true,"isNewer":true,"on":true""" to RealTime(isOn = false, isNewer = true)
         ).forEach { (body, expected) ->
@@ -72,6 +74,10 @@ class RealTimeRepositoryImplTest {
             answer("realTime", requestId, body)
             assertEquals(expected, read.await().getOrThrow())
         }
+        val current = async { repository.current("Haru.png") }
+        answer("realTime", requestId, """"ok":true,"on":true""")
+        assertEquals(RealTime(isOn = true), current.await().getOrThrow())
+        assertEquals("only the last from the page's own copy", listOf(true, true, true, true, false), fresh)
     }
 
     @Test
@@ -113,7 +119,13 @@ class RealTimeRepositoryImplTest {
         val away = async { repository.setNoticesAway("Haru.png", false) }
         answer("realTimeResult", requestId, """"ok":true""")
         assertEquals(RealTimeChange.Saved, away.await())
-        assertEquals(listOf("""{"on":true}""", """{"away":false}"""), sent.distinct())
+        for (city in listOf(OSAKA, null)) {
+            val home = async { repository.setHome("Haru.png", city) }
+            answer("realTimeResult", requestId, """"ok":true""")
+            assertEquals(RealTimeChange.Saved, home.await())
+        }
+        val expected = listOf("""{"on":true}""", """{"away":false}""", """{"zone":"Asia/Tokyo","city":"Osaka"}""", """{"zone":null,"city":null}""")
+        assertEquals(expected, sent.distinct())
     }
 
     @Test
@@ -141,7 +153,7 @@ class RealTimeRepositoryImplTest {
 
         coEvery { client.setRealTime(any(), any(), any()) } returns false
         assertEquals(RealTimeChange.Failed, repository.setOn("Haru.png", true))
-        coEvery { client.requestRealTime(any(), any()) } returns false
+        coEvery { client.requestRealTime(any(), any(), any()) } returns false
         assertTrue(repository.read("Haru.png").isFailure)
     }
 }

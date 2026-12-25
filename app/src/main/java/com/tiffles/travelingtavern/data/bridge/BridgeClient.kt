@@ -302,12 +302,15 @@ class BridgeClient @Inject constructor(
     suspend fun resetScenePrompt(requestId: String, id: String) =
         run(BridgeScript.call("resetScenePrompt", JsonPrimitive(requestId), JsonPrimitive(id)))
 
-    /** Reads character [characterId]'s Real time setting fresh from their card; answered by `realTime` tagged [requestId]. */
-    suspend fun requestRealTime(requestId: String, characterId: String) =
-        run(BridgeScript.call("requestRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId)), CommandOrigin.App)
+    /**
+     * Reads character [characterId]'s Real time setting; answered by `realTime` tagged [requestId]. [fresh]: from the
+     * card on the server, with the card's text; else from the page's own copy of the card.
+     */
+    suspend fun requestRealTime(requestId: String, characterId: String, fresh: Boolean) =
+        run(BridgeScript.call("requestRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(fresh)), CommandOrigin.App)
 
     /**
-     * Saves [change] (`on`, `away`) in character [characterId]'s Real time setting; the rest of the card stays.
+     * Saves [change] (`on`, `away`, `zone` with `city`) in character [characterId]'s Real time setting; the rest of the card stays.
      * Answered by `realTimeResult` tagged [requestId]. Asks the model for nothing.
      */
     suspend fun setRealTime(requestId: String, characterId: String, change: JsonObject) =

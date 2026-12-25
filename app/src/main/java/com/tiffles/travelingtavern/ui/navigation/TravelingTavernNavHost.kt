@@ -55,6 +55,7 @@ import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
+import com.tiffles.travelingtavern.ui.chat.realtime.cities.CitiesScreen
 import com.tiffles.travelingtavern.ui.chat.scene.prompts.ScenePromptsScreen
 import com.tiffles.travelingtavern.ui.chat.scene.prompts.editor.ScenePromptEditorScreen
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
@@ -360,11 +361,17 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
             onOpenScenePrompts = { navController.navigate(Routes.FullScreen.SCENE_PROMPTS) },
+            onOpenCities = { navController.navigate(Routes.FullScreen.CITIES) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
             startPicking = startPicking,
             onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false }
         )
+    }
+    coveringComposable(Routes.FullScreen.CITIES) { entry ->
+        // Always opened over Chat, whose sheet has the setting and saves it.
+        val chat = remember(entry) { navController.getBackStackEntry(Routes.FullScreen.Chat.ROUTE) }
+        CitiesScreen(onBack = { navController.popIfTop(entry) }, realTime = hiltViewModel(chat))
     }
     coveringComposable(Routes.FullScreen.SCENE_PROMPTS) { entry ->
         ScenePromptsScreen(

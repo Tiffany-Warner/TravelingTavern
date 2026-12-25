@@ -59,12 +59,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
@@ -78,7 +80,9 @@ import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
+import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
+import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
 import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheet
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
@@ -153,6 +157,7 @@ fun ChatScreen(
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
     onOpenScenePrompts: () -> Unit,
+    onOpenCities: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
@@ -174,9 +179,13 @@ fun ChatScreen(
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
     val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
     val scene by sceneViewModel.uiState.collectAsStateWithLifecycle()
+    val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
-    LaunchedEffect(chatShown) { memoryReviewViewModel.onChatShown(chatShown) }
+    LaunchedEffect(chatShown) {
+        memoryReviewViewModel.onChatShown(chatShown)
+        if (chatShown) realTimeViewModel.onChatShown()
+    }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
@@ -204,7 +213,7 @@ fun ChatScreen(
             onDismiss = sceneViewModel::dismiss
         )
     }
-    RealTimeSheetHost(realTimeViewModel)
+    RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities)
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -244,6 +253,7 @@ fun ChatScreen(
         ),
         picking = picking,
         mindReadOn = scene.mindRead == true,
+        clockCity = realTime.clockCity,
         memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingReview = waitingReview,
         jobNotice = memoryJobs.notice,
@@ -265,19 +275,27 @@ fun ChatScreen(
     }
 }
 
-/** The Real time sheet while it is open. It closes when Chat goes away for another screen or chat (not on a rotation). */
+/**
+ * The Real time sheet while it is open. It closes when Chat goes away for another screen or chat (not on a
+ * rotation); behind its own list of cities it stays open, and shows again once Chat is back.
+ */
 @Composable
-private fun RealTimeSheetHost(viewModel: RealTimeViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+private fun RealTimeSheetHost(state: RealTimeUiState, viewModel: RealTimeViewModel, onOpenCities: () -> Unit) {
     val activity = LocalActivity.current
     DisposableEffect(viewModel) {
-        onDispose { if (activity?.isChangingConfigurations != true) viewModel.dismiss() }
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onChatLeft() }
     }
-    if (!state.isOpen) return
+    // Not while a back gesture only shows a bit of Chat.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onChatResumed() }
+    if (!state.isOpen || state.isChoosingHome) return
     RealTimeSheet(
         state = state,
         onSetOn = viewModel::setOn,
         onSetNoticesAway = viewModel::setNoticesAway,
+        onChooseHome = {
+            viewModel.onChooseHome()
+            onOpenCities()
+        },
         onDismiss = viewModel::dismiss
     )
 }
@@ -434,6 +452,7 @@ fun ChatContent(
     memoryBooksOn: Boolean = false,
     picking: ChatPickUiState? = null,
     mindReadOn: Boolean = false,
+    clockCity: City? = null,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -455,6 +474,7 @@ fun ChatContent(
                 ChatTopBar(
                     character = character,
                     menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
+                    clockCity = clockCity,
                     actions = actions,
                     extraAction = topBarAction
                 )
@@ -663,7 +683,13 @@ private fun ChatWaitingForReply(onStop: () -> Unit, onOpenFullSillyTavern: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(character: CharacterSummary?, menu: ChatMenuState, actions: ChatActions, extraAction: @Composable () -> Unit) {
+private fun ChatTopBar(
+    character: CharacterSummary?,
+    menu: ChatMenuState,
+    clockCity: City?,
+    actions: ChatActions,
+    extraAction: @Composable () -> Unit
+) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
         navigationIcon = {
@@ -671,7 +697,13 @@ private fun ChatTopBar(character: CharacterSummary?, menu: ChatMenuState, action
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
             }
         },
-        title = { if (character != null) ChatTitle(character) },
+        title = {
+            if (character != null) {
+                ChatTitle(character) {
+                    clockCity?.let { ClockLine(it, characterName = character.name, enabled = menu.enabled, onClick = actions.onOpenRealTime) }
+                }
+            }
+        },
         actions = {
             extraAction()
             ChatMenu(state = menu, editEnabled = character != null, actions = actions)
@@ -679,8 +711,9 @@ private fun ChatTopBar(character: CharacterSummary?, menu: ChatMenuState, action
     )
 }
 
+/** The character's picture and name, with [underName] below it. */
 @Composable
-private fun ChatTitle(character: CharacterSummary) {
+private fun ChatTitle(character: CharacterSummary, underName: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         CharacterAvatar(
             imageUrl = character.avatarUrl,
@@ -688,7 +721,10 @@ private fun ChatTitle(character: CharacterSummary) {
             size = 32.dp,
             initialStyle = MaterialTheme.typography.labelLarge
         )
-        Text(text = character.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column {
+            Text(text = character.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            underName()
+        }
     }
 }
 

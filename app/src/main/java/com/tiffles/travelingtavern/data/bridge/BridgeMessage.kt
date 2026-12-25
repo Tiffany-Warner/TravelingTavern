@@ -286,7 +286,7 @@ sealed interface BridgeMessage {
     /**
      * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
      * live ([zone], [city]) and whether they notice that the user was [away]. [isNewer]: saved by a newer
-     * version of the app. [toString] never shows where.
+     * version of the app. [about]: the card's text, only when it was read fresh. [toString] shows neither where nor the text.
      */
     @Serializable
     data class RealTime(
@@ -297,7 +297,8 @@ sealed interface BridgeMessage {
         val on: Boolean = false,
         val zone: String? = null,
         val city: String? = null,
-        val away: Boolean = true
+        val away: Boolean = true,
+        val about: String = ""
     ) : BridgeMessage {
         override fun toString() = "RealTime(requestId=$requestId, ok=$ok, isNewer=$isNewer)"
     }

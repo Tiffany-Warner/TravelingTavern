@@ -260,20 +260,33 @@
 
         // ---- The sheet
 
+        /** What [card] says about the character, where a city or country could be named. */
+        function aboutIn(card) {
+            const C = S.character;
+            return [C.description, C.personality, C.scenario].map(function (key) { return card[key]; })
+                .filter(function (text) { return typeof text === 'string' && text; }).join('\n');
+        }
+
         /**
-         * Reads character [characterId]'s card fresh from the server, after a change being saved if that is over soon, and
-         * answers `realTime` tagged [requestId] with its setting; `isNewer`: saved by a newer version of the app, so it shows as off.
+         * Reads character [characterId]'s card, after a change being saved if that is over soon, and answers
+         * `realTime` tagged [requestId] with its setting; `isNewer`: saved by a newer version of the app, so it shows as off.
+         * [fresh]: from the server, and `about` has the card's text too. Else the page's own copy, which the note uses,
+         * without asking the server unless the page has no whole copy.
          */
-        function requestRealTime(requestId, characterId) {
+        function requestRealTime(requestId, characterId, fresh) {
             const answer = { requestId: requestId, characterId: characterId, ok: false };
             const limit = new Promise(function (resolve) { setTimeout(resolve, READ_WAIT_MS); });
             Promise.race([last, limit])
-                .then(function () { return kit.rereadCard(kit.context(), characterId); })
+                .then(function () {
+                    const own = fresh ? null : kit.cardInPage(kit.context(), characterId);
+                    return own && own[S.character.shallow] !== true ? own : kit.rereadCard(kit.context(), characterId);
+                })
                 .then(function (card) {
                     if (!card) return;
                     const saved = savedIn(card);
                     const setting = settingFrom(saved);
                     Object.assign(answer, { ok: true, isNewer: isNewer(saved), on: setting.on, zone: setting.zone, city: setting.city, away: setting.away });
+                    if (fresh) answer.about = aboutIn(card);
                 })
                 .catch(function (e) { kit.postError('Real time not read: ' + (e && e.name)); })
                 .then(function () { kit.post('realTime', answer); });
