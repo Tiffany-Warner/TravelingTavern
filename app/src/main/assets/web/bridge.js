@@ -2074,6 +2074,11 @@
         return !!body && (body.hasAttribute(C.generatingAttr) || body.hasAttribute(C.swipingAttr));
     }
 
+    /** A part's reply is on its way, but SillyTavern doesn't say so yet: it still checks the server first. */
+    function replyStarting() {
+        return parts.some(function (part) { return !!part.isReplyStarting && part.isReplyStarting(); });
+    }
+
     /**
      * True when SillyTavern would ignore a send, regenerate or continue now: Stop shown, its
      * generating / swiping flags set, or a swipe or swipe-edit running. Also while a part's reply
@@ -2081,7 +2086,7 @@
      */
     function isSillyTavernBusy(ctx) {
         if (generating || isStopShown() || sendHiddenByFlags()) return true;
-        if (parts.some(function (part) { return !!part.isReplyStarting && part.isReplyStarting(); })) return true;
+        if (replyStarting()) return true;
         const swipe = ctx ? ctx[S.context.swipe] : null;
         const state = swipe && typeof swipe[S.swipeState] === 'function' ? swipe[S.swipeState]() : S.swipeStateNone;
         return state !== S.swipeStateNone;
@@ -2158,7 +2163,7 @@
     }
 
     function whenNotGenerating(fn) {
-        if (generating || replySettling) afterGeneration.push(fn);
+        if (generating || replySettling || replyStarting()) afterGeneration.push(fn);
         else fn();
     }
 
@@ -2627,11 +2632,11 @@
     /**
      * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
      * only for a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
-     * save's answer and SillyTavern clearing its saving flag), or it may start right now and the
+     * save's answer and SillyTavern clearing its saving flag), for a reply that is starting, or it may start right now and the
      * next check starts it. Anything else blocking it (a running reply, another save) ends the wait.
      */
     function switchWaitGoesOn() {
-        if (replySavePending()) return true;
+        if (replySavePending() || replyStarting()) return true;
         if (!scriptExports || generating || switching || scriptExports[S.isSendPress]) return false;
         if (!scriptExports[S.isChatSaving]) return true;
         return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
@@ -2648,7 +2653,7 @@
             return new Promise(function (resolve) {
                 (function check() {
                     if (serial !== selectSerial || finished()) resolve(false);
-                    else if (!switching && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending()) resolve(true);
+                    else if (!switching && !script[S.isChatSaving] && !script[S.isSendPress] && !replySavePending() && !replyStarting()) resolve(true);
                     else setTimeout(check, SWITCH_POLL_MS);
                 })();
             });
@@ -3253,9 +3258,14 @@
 
         /**
          * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
-         * when no model is connected); the text arrives as `impersonateReady`.
+         * when no model is connected, `busy` while a part's reply is starting: SillyTavern would run
+         * both); the text arrives as `impersonateReady`.
          */
         impersonate: function (requestId) {
+            if (replyStarting()) {
+                postChatResult(requestId, false, 'busy');
+                return;
+            }
             if (!isModelConnected(context())) {
                 postChatResult(requestId, false, NOT_CONNECTED);
                 return;
@@ -4068,6 +4078,10 @@
         utilsModule: utilsModule, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },
+        /** The open chat is being read again, so it can be empty for now, although [chatLoading] says no. */
+        chatRereading: function () { return reloading !== null; },
+        /** A part's reply is over, perhaps before SillyTavern showed Stop: runs what waited for it. */
+        replyOver: function () { if (!replySettling) settleAfterReply(); },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
         isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
     });
@@ -4109,7 +4123,7 @@
      * "Leave site?" then, and the edit is lost).
      */
     function reloadBlocker() {
-        if (generating || replySettling || replySavePending()) return 'reply';
+        if (generating || replySettling || replySavePending() || replyStarting()) return 'reply';
         if (scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress])) return 'reply';
         return isEditingMessage() ? 'edit' : null;
     }

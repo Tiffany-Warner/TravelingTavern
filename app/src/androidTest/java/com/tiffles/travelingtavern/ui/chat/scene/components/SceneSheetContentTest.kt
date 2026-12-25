@@ -104,6 +104,24 @@ class SceneSheetContentTest {
     }
 
     @Test
+    fun aTapOnAnActionClosesTheSheetThenStartsIt() {
+        val calls = mutableListOf<Any>()
+        composeRule.setContent {
+            TravelingTavernTheme {
+                SceneSheet(
+                    state = SceneUiState(isOpen = true, characterName = "Theo"),
+                    onMindReadChange = {},
+                    onAction = { calls += it },
+                    onDismiss = { calls += "closed" }
+                )
+            }
+        }
+        line(R.string.scene_stir).performClick()
+        line(R.string.scene_side).performClick()
+        assertEquals(listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide), calls)
+    }
+
+    @Test
     fun eachActionIsReadAsOneButtonWithItsLine() {
         show(SceneUiState(mindRead = true))
         val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)

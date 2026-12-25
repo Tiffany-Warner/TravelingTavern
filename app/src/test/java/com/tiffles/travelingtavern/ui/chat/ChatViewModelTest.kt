@@ -975,6 +975,17 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `write for me while a scene reply is starting says it is busy`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        chat.impersonateResult = ChatActionResult.Busy
+
+        viewModel.onWriteForMe()
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ReplyBusy), events)
+    }
+
+    @Test
     fun `a scene reply that couldn't start offers no Regenerate and puts no text back`() = runTest {
         openSceneChat()
         val notices = mutableListOf<ReplyNotStartedNotice>()

@@ -194,10 +194,7 @@ fun ChatScreen(
         SceneSheet(
             state = scene,
             onMindReadChange = sceneViewModel::setMindRead,
-            onAction = { action ->
-                sceneViewModel.dismiss()
-                viewModel.onSceneAction(action)
-            },
+            onAction = viewModel::onSceneAction,
             onDismiss = sceneViewModel::dismiss
         )
     }

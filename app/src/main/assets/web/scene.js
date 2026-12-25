@@ -62,10 +62,15 @@
         let isListening = false;
         /** The display script is in the page, but its save failed: the next turn-on saves again. */
         let scriptUnsaved = false;
+        /** A background request had started before the reply's, and isn't complete yet. */
+        let isQuietAhead = false;
         /**
          * The reply Stir things up or Their side asked for, until SillyTavern is done with it, or null:
-         * `{ isSide, note, chat, count, isStarting, isTaken }`, with the open chat and its number of messages at
-         * the tap. `isTaken` once SillyTavern has told of its message ([takeReply]); `isStarting` until its request is complete: before that SillyTavern would still take another send.
+         * `{ isSide, note, chat, count, isStarting, isCalledOff, isTaken }`, with the open chat and its number
+         * of messages at the tap.
+         * - `isStarting` until its request is complete: before that SillyTavern would still take another send
+         * - `isCalledOff` once Stop or a chat that opened (also this one, read again) came before that
+         * - `isTaken` once SillyTavern has told of its message ([takeReply])
          */
         let asked = null;
         /** The last reply of Stir things up while it is the chat's latest message, or null: `{ chat, index, message, date, note }`. */
@@ -214,8 +219,12 @@
             if (dryRun) return;
             safely(function () {
                 const ctx = kit.context();
+                const wasQuiet = isQuiet;
                 isQuiet = type === N.types.quiet;
-                if (!isQuiet) replyNotes = null;
+                if (!isQuiet) {
+                    isQuietAhead = wasQuiet;
+                    replyNotes = null;
+                }
                 const notes = pickNotes(ctx, type, options);
                 showNotes(ctx, notes);
                 if (!isQuiet) replyNotes = notes;
@@ -226,25 +235,32 @@
         /**
          * The request is complete, so what happens to it later (an answer, Stop, a failure) no longer matters.
          * After a background request that ran while a reply's was being put together, the reply's note returns.
+         * SillyTavern sends the request right after this, so here a tapped reply can still be stopped: its own
+         * Stop is lost when it counts tokens in between.
          */
         function onRequestBuilt(data, dryRun) {
             if (dryRun) return;
             safely(function () {
-                const wasQuiet = isQuiet;
+                const wasQuiet = isQuiet || isQuietAhead;
                 isQuiet = false;
+                isQuietAhead = false;
                 if (wasQuiet && replyNotes !== null) {
                     showNotes(kit.context(), replyNotes);
                     return;
                 }
                 replyNotes = null;
-                if (asked) asked.isStarting = false;
                 clearNotes();
+                if (!asked || !asked.isStarting) return;
+                asked.isStarting = false;
+                if (asked.isCalledOff || !isChatIntact(asked)) kit.context()[S.context.stopGeneration]();
             });
         }
 
         function onRequestOver() {
+            if (asked && asked.isStarting) asked.isCalledOff = true;
             replyNotes = null;
             isQuiet = false;
+            isQuietAhead = false;
             safely(clearNotes);
         }
 
@@ -399,7 +415,8 @@
         /**
          * Starts the reply [action] (`stir`, `side`) asks for in character [characterId]'s chat [chatFile], and
          * answers `chatResult` tagged [requestId]: ok once started, however long the reply then takes. Nothing
-         * is sent on `stale` (that chat isn't the open one), `busy` (a reply is written or being saved),
+         * is sent on `stale` (that chat isn't the open one), `busy` (a reply is written or being saved, or the
+         * chat has no messages, as while it is read again: SillyTavern would save the reply as the whole chat),
          * `notConnected` (no model) or `failed` (an unknown action).
          */
         function writeScene(requestId, characterId, chatFile, action) {
@@ -412,8 +429,14 @@
             const ctx = kit.context();
             if (!ctx || !hasOwn(ACTION_PROMPTS, action)) return 'failed';
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
-            if (kit.replyRunning(ctx)) return 'busy';
+            if (kit.replyRunning(ctx) || kit.chatRereading() || messagesOf(ctx).length === 0) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
+        }
+
+        /** The chat [mine] was asked for in is still the open one, with every message it had. */
+        function isChatIntact(mine) {
+            return isSameChat(kit.openChat(), mine.chat) && !kit.chatLoading() && !kit.chatRereading() &&
+                messagesOf(kit.context()).length >= mine.count;
         }
 
         /** One request for a reply without a new user message, with the action's note. Cleans up however it ends. */
@@ -421,7 +444,7 @@
             const ctx = kit.context();
             const mine = {
                 isSide: action === 'side', note: '[' + ACTION_PROMPTS[action] + ']', chat: kit.openChat(),
-                count: messagesOf(ctx).length, isStarting: true, isTaken: false,
+                count: messagesOf(ctx).length, isStarting: true, isCalledOff: false, isTaken: false,
             };
             const events = ctx[S.context.eventSource];
             const drawn = ctx[S.context.eventTypes][S.events.characterMessageRendered];
@@ -430,22 +453,26 @@
                 mine.isTaken = true;
                 safely(function () { takeReply(mine, Number(id)); });
             };
-            const putDraftBack = takeDraft();
+            let putDraftBack = null;
             asked = mine;
-            events.on(drawn, onDrawn);
             try {
+                events.on(drawn, onDrawn);
+                putDraftBack = takeDraft();
                 await ctx[N.generate](N.types.normal, { [N.withoutMessage]: true });
             } catch (e) {
                 // SillyTavern has shown why. The kind only: its text could quote the prompt.
                 kit.postError('Scene reply failed: ' + (e && e.name));
             } finally {
                 events.removeListener(drawn, onDrawn);
-                putDraftBack();
+                if (putDraftBack) safely(putDraftBack);
                 // A stream that broke off keeps its message without waiting for the listener. Never a second
                 // time: during a slow save the user may have made the retelling part of the story already.
                 if (!mine.isTaken) safely(function () { takeReply(mine, messagesOf(kit.context()).length - 1); });
+                // It failed before its request was complete: its notes are still in the page.
+                if (mine.isStarting) replyNotes = null;
                 if (asked === mine) asked = null;
                 if (replyNotes === null) safely(clearNotes);
+                kit.replyOver();
             }
         }
 
@@ -494,14 +521,9 @@
             if (stirred && Number(id) > stirred.index) stirred = null;
         }
 
-        /**
-         * Another chat is open: the event is forgotten, and a reply whose request isn't complete yet is stopped,
-         * since SillyTavern would write it into this chat.
-         */
+        /** Another chat is open: the event is forgotten. */
         function leaveChat() {
-            const chat = kit.openChat();
-            if (stirred && !isSameChat(chat, stirred.chat)) stirred = null;
-            if (asked && asked.isStarting && !isSameChat(chat, asked.chat)) kit.context()[S.context.stopGeneration]();
+            if (stirred && !isSameChat(kit.openChat(), stirred.chat)) stirred = null;
         }
 
         // -- A retelling's mark

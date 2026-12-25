@@ -36,7 +36,7 @@ import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** What the Scene chip opens. */
+/** What the Scene chip opens. An action's tap closes it first, so the reply is in view. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SceneSheet(
@@ -46,7 +46,14 @@ fun SceneSheet(
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
-        SceneSheetContent(state = state, onMindReadChange = onMindReadChange, onAction = onAction)
+        SceneSheetContent(
+            state = state,
+            onMindReadChange = onMindReadChange,
+            onAction = { action ->
+                onDismiss()
+                onAction(action)
+            }
+        )
     }
 }
 

@@ -515,7 +515,11 @@ class ChatViewModel @Inject constructor(
         if (generating.value) return
         replyStart = null
         viewModelScope.launch {
-            if (chat.impersonate() == ChatActionResult.NotConnected) _events.trySend(ChatEvent.NotConnected)
+            when (chat.impersonate()) {
+                ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
+                ChatActionResult.Busy -> _events.trySend(ChatEvent.ReplyBusy)
+                else -> Unit
+            }
         }
     }
 
