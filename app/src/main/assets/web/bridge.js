@@ -1902,6 +1902,7 @@
             const current = context();
             rememberOpenChat(current);
             checkStuck();
+            branchAskedAt = -Infinity;
             post('chatChanged', { characterId: appState.characterId, chatFile: appState.chatFile });
             refreshChatDecorations();
         });
@@ -2569,7 +2570,10 @@
             return { text: String(chatOf(ctx)[id][S.message.text] || '') };
         },
         edit: function (ctx, id) { clickMessageButton(id, C.buttons.edit); },
-        branch: function (ctx, id) { clickMessageButton(id, C.buttons.branch); },
+        branch: function (ctx, id) {
+            branchAskedAt = performance.now();
+            clickMessageButton(id, C.buttons.branch);
+        },
         hide: function (ctx, id) { clickMessageButton(id, C.buttons.hide); },
         show: function (ctx, id) { clickMessageButton(id, C.buttons.unhide); },
         delete: function (ctx, id) { return ctx[S.context.deleteMessage](id); },
@@ -2702,16 +2706,65 @@
      * SillyTavern waits 100 ms, without showing that it saves, before it takes whichever chat is open then, and
      * a chat that is only just being opened would be saved empty. False, and nothing is saved, when the page is
      * switching already.
+     *
+     * The user goes on meanwhile, and on a slow link that can be long. SillyTavern drops a save of its own that
+     * has to wait more than a second for this one, without a word, so what was changed is saved here afterwards.
      */
     async function asChatSave(save) {
-        if (switching) return false;
+        if (switching || performance.now() - branchAskedAt < BRANCH_WAIT_MS) return false;
         partSaves++;
+        const integrity = integrityOf(context());
+        const before = chatContent();
         try {
             return await save();
         } finally {
-            partSaves--;
+            if (chatContent() === before || integrityOf(context()) !== integrity) partSaves--;
+            else {
+                saveLaterChanges(integrity)
+                    .catch(function (e) { postError('Later changes not saved: ' + (e && e.name)); })
+                    .then(function () { partSaves--; });
+            }
         }
     }
+
+    /** Everything a save of the open chat would send, to tell whether it changed. */
+    function chatContent() {
+        const ctx = context();
+        return JSON.stringify([chatOf(ctx), ctx[S.context.chatMetadata]]);
+    }
+
+    /** Saves the open chat, if it still is the one with [integrity], again until nothing changes meanwhile. */
+    async function saveLaterChanges(integrity) {
+        for (let round = 0; round < 3; round++) {
+            if (!await whenChatFree(integrity)) return;
+            const before = chatContent();
+            noteChatWrite();
+            await context()[S.context.saveMetadata]();
+            if (chatContent() === before) return;
+        }
+    }
+
+    /**
+     * True once no reply is written and nothing is saved in the chat with [integrity]; false when it isn't open
+     * anymore, or after REPLY_SAVE_WAIT_MS without a reply.
+     */
+    async function whenChatFree(integrity) {
+        const script = await scriptModule();
+        for (let waited = 0; waited < REPLY_SAVE_WAIT_MS;) {
+            const ctx = context();
+            if (integrityOf(ctx) !== integrity) return false;
+            const isReplying = isSillyTavernBusy(ctx) || replySettling;
+            if (!isReplying && !replySavePending() && !script[S.isChatSaving] && !script[S.isSendPress] && !chatIncomplete(ctx)) return true;
+            if (!isReplying) waited += SWITCH_POLL_MS;
+            await delay(SWITCH_POLL_MS);
+        }
+        return false;
+    }
+
+    /** How long a branch may take to open at most: SillyTavern saves its file first. */
+    const BRANCH_WAIT_MS = 60000;
+    /** performance.now() when the user asked for a branch that isn't open yet. */
+    let branchAskedAt = -Infinity;
 
     /** The open chat has something that isn't saved yet: a reply that just ended, or what a part is saving. */
     function chatSavePending() {
@@ -2720,15 +2773,15 @@
 
     /**
      * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
-     * only for a part's save (which has its own limit), a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
+     * only for a part's save (which has its own limit, and never holds it during a reply), a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
      * save's answer and SillyTavern clearing its saving flag) or for a reply that is starting, or
      * it may start right now and the next check starts it. Anything else blocking it (a running
      * reply, another save, a re-read) ends the wait.
      */
     function switchWaitGoesOn() {
-        if (chatSavePending() || replyStarting()) return true;
+        if (replySavePending() || replyStarting()) return true;
         if (!scriptExports || generating || switching || chatIncomplete(context()) || scriptExports[S.isSendPress]) return false;
-        if (!scriptExports[S.isChatSaving]) return true;
+        if (partSaves > 0 || !scriptExports[S.isChatSaving]) return true;
         return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
     }
 
@@ -2994,7 +3047,7 @@
     /** A save of the open chat is running or about to, or the page is switching chats. */
     function chatWriteRunning() {
         const now = performance.now();
-        return chatWrites > 0 || now - chatWriteAt < CHAT_WRITE_QUIET_MS || now - replyAskedAt < REPLY_START_WAIT_MS ||
+        return chatWrites > 0 || partSaves > 0 || now - chatWriteAt < CHAT_WRITE_QUIET_MS || now - replyAskedAt < REPLY_START_WAIT_MS ||
             switching || isSillyTavernBusy(context()) ||
             !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
     }
@@ -3502,7 +3555,8 @@
          * Runs [action] on message [messageId] if it still has [sendDate] and the page shows
          * character [expectedId] (else `stale`), and answers with a `chatResult` tagged [requestId].
          * Only copy runs during a generation; regenerate and continue answer `busy` whenever
-         * SillyTavern would ignore them (isSillyTavernBusy). While the chat is being read
+         * SillyTavern would ignore them (isSillyTavernBusy), and branch, which opens another chat, while the
+         * open one is being saved. While the chat is being read
          * ([chatIncomplete]) everything answers `busy`, a copy only when its message isn't there.
          */
         messageAction: function (requestId, messageId, sendDate, action, expectedId) {
@@ -3518,7 +3572,7 @@
                 postChatResult(requestId, false, 'busy');
             } else if (!message || sendDateOf(message) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
-            } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating)) {
+            } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating || (action === 'branch' && chatSavePending()))) {
                 postChatResult(requestId, false, 'busy');
             } else if (GENERATING_ACTIONS.indexOf(action) >= 0 && !isModelConnected(ctx)) {
                 postChatResult(requestId, false, NOT_CONNECTED);

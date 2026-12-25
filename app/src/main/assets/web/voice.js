@@ -45,7 +45,7 @@
     // ---- What is read aloud
 
     /** A pair of quotation marks and what is between them; an unclosed one runs to the end, as after Stop. */
-    const QUOTED = /"([^"]*)(?:"|$)|“([^“”]*)(?:”|$)|„([^“”"]*)(?:[“”"]|$)|«([^«»]*)(?:»|$)|»([^«»]*)(?:«|$)|「([^」]*)(?:」|$)|『([^』]*)(?:』|$)/g;
+    const QUOTED = /"([^"]*)(?:"|$)|“([^“”]*)(?:”|$)|„([^“”"]*)(?:[“”"]|$)|«([^«»]*)(?:»|$)|»([^«»]*)(?:[«»]|$)|「([^」]*)(?:」|$)|『([^』]*)(?:』|$)/g;
     const QUOTE_AT_EDGE = /^["“„«»「『]|["“”«»」』]$/;
 
     /**
@@ -86,7 +86,8 @@
             .replace(/\*{2,}|_{2,}/g, '')
             .replace(/\*(?=[^\s*])[^*\n]*(?:\n(?!\s*\n)[^*\n]*)*\*/g, function (part) { return /\s\*$/.test(part) ? part : ' '; })
             .replace(/(?<![\p{L}\p{N}_])_(?=[^\s_])[^_\n]*(?:\n(?!\s*\n)[^_\n]*)*(?<=\S)_(?![\p{L}\p{N}_])/gu, ' ')
-            .replace(/(^|\s)\*(?=[^\s*])[^*\n]*$/, '$1');
+            .replace(/(^|\s)\*(?=[^\s*])[^*\n]*(?:\n(?!\s*\n)[^*\n]*)*$/, '$1')
+            .replace(/(^|\s)_(?=[^\s_])[^_\n]*(?:\n(?!\s*\n)[^_\n]*)*$/, '$1');
     }
 
     function withoutSigns(text) {

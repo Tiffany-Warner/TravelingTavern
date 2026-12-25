@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -286,8 +287,11 @@ class CharacterRepositoryImpl @Inject constructor(
 
     /** SillyTavern may give the file name to a new character, who shouldn't start with this one's voice. */
     private suspend fun forgetVoice(characterId: String) {
-        runCatching { voices.setCharacter(characterId, null) }
-            .onFailure { Log.w(TAG, "Couldn't forget the deleted character's voice", it) }
+        try {
+            voices.setCharacter(characterId, null)
+        } catch (e: IOException) {
+            Log.w(TAG, "Couldn't forget the deleted character's voice: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun <T> editFailure(action: String, reason: String): Result<T> {
