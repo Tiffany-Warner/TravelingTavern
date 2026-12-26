@@ -1,6 +1,5 @@
 package com.tiffles.travelingtavern.ui.components
 
-import android.content.ClipData
 import android.content.res.Configuration
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -44,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,9 +57,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -77,7 +71,6 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.LorebookKeywords
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
-import kotlinx.coroutines.launch
 
 /**
  * The entry editor's keywords: one field with a chip per keyword and a line for typing new ones.
@@ -140,13 +133,11 @@ fun KeywordChipsField(
 /**
  * The "Keywords" label, accent while the line has focus, and with any [keywords] a Copy button at
  * its end. The row is always 48dp tall, so the field doesn't move when the first chip comes or the
- * last goes. Like Chat's Copy, no notice of its own: Android 13+ shows one.
+ * last goes.
  */
 @Composable
 private fun KeywordsLabelRow(focused: Boolean, keywords: List<String>) {
     val colors = MaterialTheme.colorScheme
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(
             text = stringResource(R.string.entry_keywords),
@@ -155,16 +146,7 @@ private fun KeywordsLabelRow(focused: Boolean, keywords: List<String>) {
             modifier = Modifier.weight(1f)
         )
         if (keywords.isNotEmpty()) {
-            IconButton(onClick = {
-                val text = LorebookKeywords.join(keywords)
-                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text))) }
-            }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_content_copy),
-                    contentDescription = stringResource(R.string.entry_keywords_copy),
-                    tint = colors.onSurfaceVariant
-                )
-            }
+            CopyButton(stringResource(R.string.entry_keywords_copy), text = { LorebookKeywords.join(keywords) })
         }
     }
 }

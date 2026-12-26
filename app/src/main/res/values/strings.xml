@@ -1002,6 +1002,9 @@
     <string name="text_rule_leaves_out">Leaves out</string>
     <string name="text_rule_newest">Newest message it touches: %1$d</string>
     <string name="text_rule_oldest">Oldest message it touches: %1$d</string>
+    <string name="text_rule_copy_finds">Copy what it finds</string>
+    <string name="text_rule_copy_replaces_with">Copy what it replaces it with</string>
+    <string name="text_rule_copy_too_long">This text is too long to copy.</string>
     <string name="text_rule_show_all">Show all</string>
 
     <!-- API connections -->

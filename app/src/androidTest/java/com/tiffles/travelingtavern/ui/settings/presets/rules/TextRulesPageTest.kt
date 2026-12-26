@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.settings.presets.rules
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -31,6 +33,7 @@ import com.tiffles.travelingtavern.domain.model.presets.RulePlace
 import com.tiffles.travelingtavern.domain.model.presets.TextRule
 import com.tiffles.travelingtavern.ui.settings.presets.TextRulesUiState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +45,7 @@ class TextRulesPageTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private lateinit var clipboard: Clipboard
     private val calls = mutableListOf<String>()
     private var state by mutableStateOf<TextRulesUiState>(TextRulesUiState.Loading)
     private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
@@ -52,6 +56,7 @@ class TextRulesPageTest {
     private fun show(uiState: TextRulesUiState) {
         state = uiState
         composeRule.setContent {
+            clipboard = LocalClipboard.current
             TravelingTavernTheme {
                 TextRulesPage(state, onSwitch = { calls += "switch $it" }, onRetry = { calls += "retry" }, onBack = { calls += "back" })
             }
@@ -176,5 +181,33 @@ class TextRulesPageTest {
         node(R.string.text_rule_show_all).performScrollTo().performClick()
         composeRule.onNodeWithText(first).assertExists()
         composeRule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(last))
+    }
+
+    private fun copied(): String? = runBlocking { clipboard.getClipEntry() }?.clipData?.getItemAt(0)?.text?.toString()
+
+    private fun copy(id: Int) = composeRule.onNodeWithContentDescription(text(id))
+
+    @Test
+    fun copyTakesTheWholeText_alsoWhenOnlyItsStartShows() {
+        val finds = "/^<b>\\s*\n/g"
+        val long = "c".repeat(1_500) + "\n" + "d".repeat(4_000) + "\n"
+        showRule(TextRule("x", RuleChange.Replaces, emptyList(), RuleEffect.Shown, finds = finds, replacesWith = long))
+        node(R.string.text_rule_show).performClick()
+        copy(R.string.text_rule_copy_finds).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(finds, copied())
+        copy(R.string.text_rule_copy_replaces_with).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(long, copied())
+        node(R.string.text_rule_copy_too_long).assertDoesNotExist()
+    }
+
+    @Test
+    fun anEmptyReplacementHasNoCopy_andATextTooLongForAndroidSaysSo() {
+        showRule(TextRule("x", RuleChange.Removes, emptyList(), RuleEffect.Shown, finds = "f".repeat(3_000_000), replacesWith = ""))
+        node(R.string.text_rule_show).performClick()
+        copy(R.string.text_rule_copy_replaces_with).assertDoesNotExist()
+        copy(R.string.text_rule_copy_finds).performClick()
+        node(R.string.text_rule_copy_too_long).performScrollTo().assertIsDisplayed()
     }
 }

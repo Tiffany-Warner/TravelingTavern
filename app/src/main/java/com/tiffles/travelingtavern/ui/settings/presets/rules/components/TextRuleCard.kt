@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -32,6 +34,7 @@ import com.tiffles.travelingtavern.domain.model.presets.RuleChange
 import com.tiffles.travelingtavern.domain.model.presets.RuleEffect
 import com.tiffles.travelingtavern.domain.model.presets.RulePlace
 import com.tiffles.travelingtavern.domain.model.presets.TextRule
+import com.tiffles.travelingtavern.ui.components.CopyButton
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** One text rule: the author's name for it, what it does in plain words, and the exact rule behind a tap. */
@@ -75,8 +78,11 @@ private fun EffectLine(effect: RuleEffect) {
 @Composable
 private fun ExactRule(rule: TextRule, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        rule.finds?.let { ExactText(R.string.text_rule_finds, it) }
-        rule.replacesWith?.let { ExactText(R.string.text_rule_replaces_with, it.ifEmpty { stringResource(R.string.text_rule_nothing) }) }
+        rule.finds?.let { ExactText(R.string.text_rule_finds, it, copyLabel = R.string.text_rule_copy_finds.takeIf { _ -> it.isNotEmpty() }) }
+        rule.replacesWith?.let {
+            if (it.isEmpty()) ExactText(R.string.text_rule_replaces_with, stringResource(R.string.text_rule_nothing))
+            else ExactText(R.string.text_rule_replaces_with, it, copyLabel = R.string.text_rule_copy_replaces_with)
+        }
         if (rule.leavesOut.isNotEmpty()) ExactText(R.string.text_rule_leaves_out, rule.leavesOut.joinToString("\n"))
         rule.newestMessage?.let { DepthLine(R.string.text_rule_newest, it) }
         rule.oldestMessage?.let { DepthLine(R.string.text_rule_oldest, it) }
@@ -93,17 +99,35 @@ private fun DepthLine(text: Int, depth: Int) {
     )
 }
 
+/** [copyLabel]: what TalkBack calls the Copy button, which copies all of [text]; null for none. */
 @Composable
-private fun ExactText(label: Int, text: String) {
+private fun ExactText(label: Int, text: String, copyLabel: Int? = null) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
     val start = remember(text) { text.partFrom(0) }
     val isLong = start.length < text.length
     Column(modifier = Modifier.padding(bottom = 8.dp)) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (copyLabel == null) LabelText(label) else LabelWithCopy(label, copyLabel, text)
         SelectionContainer {
             if (isLong && showsAll) LongText(text) else RuleText(if (isLong) start.withoutLastBreak() else start)
         }
         if (isLong && !showsAll) LinkButton(R.string.text_rule_show_all, onClick = { showsAll = true })
+    }
+}
+
+@Composable
+private fun LabelText(label: Int, modifier: Modifier = Modifier) {
+    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+@Composable
+private fun LabelWithCopy(label: Int, copyLabel: Int, text: String) {
+    var isTooLong by remember(text) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        LabelText(label, modifier = Modifier.weight(1f))
+        CopyButton(stringResource(copyLabel), text = { text }, onResult = { isTooLong = !it })
+    }
+    if (isTooLong) {
+        Text(stringResource(R.string.text_rule_copy_too_long), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
