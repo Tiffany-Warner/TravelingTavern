@@ -93,6 +93,9 @@ class RecordingBarTest {
     fun notHeard_saysSoWithTryAgain() = problem(VoiceNoteProblem.NotHeard, R.string.own_voice_not_heard)
 
     @Test
+    fun aChatThatDidNotLoad_saysSoWithTryAgain() = problem(VoiceNoteProblem.ChatNotLoaded, R.string.chat_send_not_loaded)
+
+    @Test
     fun aPhoneThatCannotHear_saysSoWithTryAgain() = problem(VoiceNoteProblem.CannotHear, R.string.own_voice_cannot_hear)
 
     @Test

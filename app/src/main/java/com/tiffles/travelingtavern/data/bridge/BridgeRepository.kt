@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.presets.Presets
@@ -40,7 +41,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
     private val _generating = MutableStateFlow(false)
-    private val _replySaveStuck = MutableStateFlow(false)
+    private val _stuckPage = MutableStateFlow<StuckPage?>(null)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _mindRead = MutableStateFlow<ChatMindRead?>(null)
     private val _memoryPreview = MutableStateFlow<BridgeMessage.Preview?>(null)
@@ -92,8 +93,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
 
-    /** True while SillyTavern is stuck saving the last reply (Send and Stop hidden); false again on every reload. */
-    val replySaveStuck: StateFlow<Boolean> = _replySaveStuck.asStateFlow()
+    /** What SillyTavern is stuck at, null for nothing; null again on every reload. */
+    val stuckPage: StateFlow<StuckPage?> = _stuckPage.asStateFlow()
 
     /** The chat open in the page (null for none, a group chat, or not known yet); null again on every reload. */
     val openChat: StateFlow<ChatRef?> = _openChat.asStateFlow()
@@ -133,7 +134,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _server.value = null
         _setupNeeded.value = false
         _generating.value = false
-        _replySaveStuck.value = false
+        _stuckPage.value = null
         _openChat.value = null
         _mindRead.value = null
         _memoryPreview.value = null
@@ -177,7 +178,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Presets -> _presets.value = message.toDomain()
             is BridgeMessage.VoiceSettings -> _voiceSettings.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
-            is BridgeMessage.ReplySaveStuck -> _replySaveStuck.value = message.stuck
+            is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
             is BridgeMessage.ChatOpened -> onOpenChat(chatRef(message.characterId, message.chatFile))
             is BridgeMessage.MindRead -> _mindRead.value = ChatMindRead(ChatRef(message.characterId, message.chatFile), message.on)
@@ -261,7 +262,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.PresetNames -> "presetNames ok=$ok hasOld=$hasOld hasNew=$hasNew"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"
-        is BridgeMessage.ReplySaveStuck -> "replySaveStuck $stuck"
+        is BridgeMessage.PageStuck -> "pageStuck $cause"
         is BridgeMessage.LeaseState -> "leaseState $state ${reason.orEmpty()}"
         is BridgeMessage.LeaseNotice -> "leaseNotice $kind"
         is BridgeMessage.ConnectResult -> "connectResult $outcome connected=$connected"

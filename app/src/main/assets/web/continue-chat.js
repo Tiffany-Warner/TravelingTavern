@@ -225,9 +225,12 @@
         async function start(run) {
             if (!run.text.trim()) throw stop('saveFailed');
             // Again and again for a long chat on a slow link: each wait is shorter than this start's own limit.
+            const isLoading = function () { return kit.chatLoading() || kit.chatIncomplete(); };
             do {
+                if (kit.chatLoadFailed()) throw stop('notLoaded');
                 await kit.whenChatLoaded();
-            } while ((kit.chatLoading() || kit.chatIncomplete()) && !isLate(run));
+            } while (isLoading() && !isLate(run));
+            if (isLoading()) throw stop('notLoaded');
             // Loads what tells whether a reply is on its way.
             await orStop('saveFailed', kit.scriptModule);
             check(run, 'saveFailed');
@@ -244,7 +247,7 @@
         /**
          * Starts a new chat with character [characterId], whose chat [chatFile] must be the open one, and the
          * first message [text]. [withMemories] false: without any lorebook. Answers `newChatResult` tagged
-         * [requestId] with the new `chatFile`, or an error: `notOpen`, `busy` (a reply runs or isn't saved),
+         * [requestId] with the new `chatFile`, or an error: `notOpen`, `notLoaded` (its messages didn't arrive), `busy` (a reply runs or isn't saved),
          * `editing` (a message is), `copyFailed` (the Memory Book), `saveFailed` (the chat file), or
          * `notOpened`: saved as `chatFile`, but not open. `copy`: a lorebook made before it failed.
          */

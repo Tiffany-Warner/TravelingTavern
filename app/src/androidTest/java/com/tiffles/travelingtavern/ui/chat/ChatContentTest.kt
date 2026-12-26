@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
@@ -283,7 +284,7 @@ class ChatContentTest {
 
     @Test
     fun stuckBannerShowsAndRefreshCallsBack() {
-        show(ChatUiState.Ready(bob, replySaveStuck = true))
+        show(ChatUiState.Ready(bob, stuckPage = StuckPage.ReplySave))
 
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()
@@ -327,7 +328,7 @@ class ChatContentTest {
 
     @Test
     fun stuckAndModelBannersShowTogether() {
-        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(), replySaveStuck = true))
+        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(), stuckPage = StuckPage.ReplySave))
 
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()

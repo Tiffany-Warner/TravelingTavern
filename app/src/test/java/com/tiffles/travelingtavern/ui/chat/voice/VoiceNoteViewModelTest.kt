@@ -174,6 +174,10 @@ class VoiceNoteViewModelTest {
         vm.send()
         assertEquals(Kept(notes.recording, VoiceNoteProblem.ChatLoading), vm.state)
 
+        notes.result = VoiceNoteSendResult.ChatNotLoaded
+        vm.send()
+        assertEquals(Kept(notes.recording, VoiceNoteProblem.ChatNotLoaded), vm.state)
+
         notes.result = VoiceNoteSendResult.NotConnected
         vm.send()
         assertEquals(Kept(notes.recording), vm.state)
@@ -182,7 +186,7 @@ class VoiceNoteViewModelTest {
         notes.result = VoiceNoteSendResult.Sent
         vm.send()
         assertEquals(Idle, vm.state)
-        assertEquals(List(4) { here to "I made it home." }, notes.sent)
+        assertEquals(List(5) { here to "I made it home." }, notes.sent)
         assertEquals(1, notes.heardTimes)
     }
 

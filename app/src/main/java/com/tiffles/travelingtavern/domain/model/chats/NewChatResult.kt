@@ -23,6 +23,9 @@ enum class NewChatFailure {
     /** The page has another chat open, or none. */
     NotOpen,
 
+    /** The old chat's messages didn't arrive, or SillyTavern couldn't load them. */
+    NotLoaded,
+
     /** The Memory Book couldn't be read, or its copy not be saved. */
     CopyFailed,
 

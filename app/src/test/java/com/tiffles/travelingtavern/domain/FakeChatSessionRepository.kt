@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** In-memory [ChatSessionRepository] for tests: emit page events, read back the commands. */
 class FakeChatSessionRepository : ChatSessionRepository {
     override val generating = MutableStateFlow(false)
-    override val replySaveStuck = MutableStateFlow(false)
+    override val stuckPage = MutableStateFlow<StuckPage?>(null)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
     override val impersonations = MutableSharedFlow<WrittenForMe>(extraBufferCapacity = 8)

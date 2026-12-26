@@ -47,6 +47,7 @@ private fun failureText(failed: NewChatResult.Failed): String {
         NewChatFailure.Busy -> R.string.continue_chat_busy
         NewChatFailure.Editing -> R.string.continue_chat_editing
         NewChatFailure.NotOpen -> R.string.continue_chat_not_open
+        NewChatFailure.NotLoaded -> R.string.continue_chat_not_loaded
         NewChatFailure.CopyFailed -> R.string.continue_chat_copy_failed
         NewChatFailure.SaveFailed, NewChatFailure.NotSent -> R.string.continue_chat_save_failed
         NewChatFailure.NoAnswer -> R.string.continue_chat_no_answer

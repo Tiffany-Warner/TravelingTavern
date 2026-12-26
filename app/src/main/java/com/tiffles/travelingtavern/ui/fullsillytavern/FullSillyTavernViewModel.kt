@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.fullsillytavern
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
@@ -16,9 +17,9 @@ import javax.inject.Inject
 
 /**
  * [showBanner]: the first-visit banner ("Changes here save to your SillyTavern…").
- * [replySaveStuck]: SillyTavern is stuck saving the last reply; the banner with Refresh shows.
+ * [stuckPage]: what SillyTavern is stuck at; the banner with Refresh shows.
  */
-data class FullSillyTavernUiState(val showBanner: Boolean = false, val replySaveStuck: Boolean = false)
+data class FullSillyTavernUiState(val showBanner: Boolean = false, val stuckPage: StuckPage? = null)
 
 /**
  * Full SillyTavern. Clean mode isn't switched here: the app shell turns it off while full SillyTavern is
@@ -44,7 +45,7 @@ class FullSillyTavernViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            chat.replySaveStuck.collect { stuck -> _uiState.update { it.copy(replySaveStuck = stuck) } }
+            chat.stuckPage.collect { stuck -> _uiState.update { it.copy(stuckPage = stuck) } }
         }
     }
 

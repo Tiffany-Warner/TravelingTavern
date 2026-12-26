@@ -630,6 +630,11 @@
         isChatSaving: 'isChatSaving',
         isSendPress: 'is_send_press',
         /**
+         * script.js live export, new in 1.20 (undefined before): a chat couldn't be loaded. SillyTavern then saves
+         * nothing until the page is loaded again, which the OK on its pop-up does.
+         */
+        chatLoadFailed: 'chatLoadFailed',
+        /**
          * script.js export and its flag: true from the start of any re-read of the open chat
          * (reloadCurrentChat(), SillyTavern's and its extensions' own included) until CHAT_CHANGED's
          * listeners are done. The re-read empties the chat, a moment after its start, and leaves
@@ -1613,7 +1618,7 @@
             /**
              * The statuses SillyTavern sets for a check it skips: Custom whenever its check fails, OpenAI and
              * Text Completion Generic / Text Generation WebUI with Bypass status check on. The second one is
-             * new in 1.20: Custom with a login method of its own (openai.js getStatusOpen). Compared through SillyTavern's own `translate`, so any UI
+             * new in 1.20: Custom with a provider from its own list (openai.js getStatusOpen). Compared through SillyTavern's own `translate`, so any UI
              * language matches.
              */
             i18nModulePath: '/scripts/i18n.js',

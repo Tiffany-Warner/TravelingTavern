@@ -69,7 +69,7 @@ object BridgeMessageParser {
             "characterIds" -> decode(obj, BridgeMessage.CharacterIds.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())
-            "replySaveStuck" -> decode(obj, BridgeMessage.ReplySaveStuck.serializer())
+            "pageStuck" -> decode(obj, BridgeMessage.PageStuck.serializer())
             "messageTapped" -> decode(obj, BridgeMessage.MessageTapped.serializer())
             "latestActionTapped" -> decode(obj, BridgeMessage.LatestActionTapped.serializer())
                 ?.takeIf { it.action in BridgeMessage.LatestActionTapped.ACTIONS }

@@ -86,7 +86,7 @@ class ContinueChatRepositoryImplTest {
     fun `each refusal is told apart`() = scope.runTest {
         val refusals = mapOf(
             "busy" to NewChatFailure.Busy, "editing" to NewChatFailure.Editing,
-            "notOpen" to NewChatFailure.NotOpen, "copyFailed" to NewChatFailure.CopyFailed
+            "notOpen" to NewChatFailure.NotOpen, "notLoaded" to NewChatFailure.NotLoaded, "copyFailed" to NewChatFailure.CopyFailed
         )
         refusals.forEach { (error, failure) ->
             answer = """"ok":false,"error":"$error""""

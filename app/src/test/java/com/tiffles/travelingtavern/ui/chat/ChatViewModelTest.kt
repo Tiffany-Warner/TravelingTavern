@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
@@ -761,6 +762,21 @@ class ChatViewModelTest {
         assertTrue(chat.sent.isEmpty())
     }
 
+    @Test
+    fun `the same in a chat SillyTavern couldn't load`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.NotLoaded
+        chat.impersonateResult = ChatActionResult.NotLoaded
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        viewModel.onWriteForMe()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.SendNotLoaded, ChatEvent.ChatNotLoaded), events)
+    }
+
     private val here = ChatRef("Tide Pods.png", "Tide Pods - 1")
     private val there = ChatRef("Tide Pods.png", "Tide Pods - 2")
 
@@ -1216,6 +1232,7 @@ class ChatViewModelTest {
         val answers = listOf(
             ChatActionResult.Busy to ChatEvent.ReplyBusy,
             ChatActionResult.Loading to ChatEvent.ChatLoading,
+            ChatActionResult.NotLoaded to ChatEvent.ChatNotLoaded,
             ChatActionResult.NotConnected to ChatEvent.NotConnected,
             ChatActionResult.TimedOut to ChatEvent.ActionFailed,
             ChatActionResult.Failed to ChatEvent.ActionFailed,
@@ -1328,19 +1345,19 @@ class ChatViewModelTest {
     @Test
     fun `the stuck banner shows in a ready chat and follows the repository`() = runTest {
         openReadyChat()
-        assertFalse(ready().replySaveStuck)
+        assertNull(ready().stuckPage)
 
-        chat.replySaveStuck.value = true
-        assertTrue(ready().replySaveStuck)
+        chat.stuckPage.value = StuckPage.ReplySave
+        assertEquals(StuckPage.ReplySave, ready().stuckPage)
 
-        chat.replySaveStuck.value = false
-        assertFalse(ready().replySaveStuck)
+        chat.stuckPage.value = null
+        assertNull(ready().stuckPage)
     }
 
     @Test
     fun `the stuck banner's Refresh reloads the page only when tapped`() = runTest {
         openReadyChat()
-        chat.replySaveStuck.value = true
+        chat.stuckPage.value = StuckPage.ReplySave
         assertTrue(lease.leaseCalls.isEmpty())
 
         viewModel.onRefreshStuckPage()

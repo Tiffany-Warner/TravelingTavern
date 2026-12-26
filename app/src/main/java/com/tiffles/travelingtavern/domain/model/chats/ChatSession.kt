@@ -48,6 +48,9 @@ sealed interface ChatActionResult {
     /** The open chat's messages are still being read, so nothing ran: a save now would replace them. */
     data object Loading : ChatActionResult
 
+    /** SillyTavern gave up on the open chat's messages, so nothing ran: only a page reload reads them again. */
+    data object NotLoaded : ChatActionResult
+
     /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
     data object NotConnected : ChatActionResult
 

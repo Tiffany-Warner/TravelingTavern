@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.fullsillytavern
 
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
@@ -13,6 +14,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -84,19 +86,19 @@ class FullSillyTavernViewModelTest {
     @Test
     fun `the stuck banner follows the repository`() {
         val viewModel = createViewModel(FakeBannerFlag(seen = true))
-        assertFalse(viewModel.uiState.value.replySaveStuck)
+        assertNull(viewModel.uiState.value.stuckPage)
 
-        chat.replySaveStuck.value = true
-        assertTrue(viewModel.uiState.value.replySaveStuck)
+        chat.stuckPage.value = StuckPage.ReplySave
+        assertEquals(StuckPage.ReplySave, viewModel.uiState.value.stuckPage)
 
-        chat.replySaveStuck.value = false
-        assertFalse(viewModel.uiState.value.replySaveStuck)
+        chat.stuckPage.value = null
+        assertNull(viewModel.uiState.value.stuckPage)
     }
 
     @Test
     fun `the stuck banner's Refresh reloads the page only when tapped`() {
         val viewModel = createViewModel(FakeBannerFlag(seen = true))
-        chat.replySaveStuck.value = true
+        chat.stuckPage.value = StuckPage.ReplySave
         assertTrue(lease.leaseCalls.isEmpty())
 
         viewModel.refreshStuckPage()

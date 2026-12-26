@@ -2132,8 +2132,8 @@
     const STUCK_AFTER_MS = 30000;
     /** The one timer for the current occurrence, or null. */
     let stuckTimer = null;
-    /** True once `replySaveStuck` true was posted, until it's posted false. */
-    let stuck = false;
+    /** The `cause` of the `pageStuck` posted last: `chat` or `reply`, null when nothing is stuck. */
+    let stuck = null;
 
     /** How often a reported stuck state is looked at again: a chat arriving changes no body flag. */
     const STUCK_POLL_MS = 1000;
@@ -2178,27 +2178,33 @@
         return sendHiddenByFlags() || (!!ctx && chatIncomplete(ctx));
     }
 
+    /** What is stuck while [isSendBlocked]: the open chat's messages don't arrive, or the last reply's save doesn't end. */
+    function stuckCause() {
+        const ctx = context();
+        return !!ctx && chatIncomplete(ctx) ? 'chat' : 'reply';
+    }
+
+    function reportStuck(cause) {
+        if (cause === stuck) return;
+        stuck = cause;
+        post('pageStuck', { cause: cause });
+    }
+
     /**
      * Called whenever [isSendBlocked] may have changed: one timer per occurrence; still so when it
-     * fires, `replySaveStuck` true, and the app offers Refresh. Posted false once it's over.
+     * fires, `pageStuck` with its cause, and the app offers Refresh. Posted with null once it's over.
      */
     function checkStuck() {
         if (!isSendBlocked()) {
             if (stuckTimer !== null) clearTimeout(stuckTimer);
             stuckTimer = null;
-            if (stuck) {
-                stuck = false;
-                post('replySaveStuck', { stuck: false });
-            }
+            reportStuck(null);
             return;
         }
         if (stuckTimer !== null) return;
         stuckTimer = setTimeout(function () {
             stuckTimer = null;
-            if (!stuck && isSendBlocked()) {
-                stuck = true;
-                post('replySaveStuck', { stuck: true });
-            }
+            if (isSendBlocked()) reportStuck(stuckCause());
             checkStuck();
         }, stuck ? STUCK_POLL_MS : STUCK_AFTER_MS);
     }
@@ -3044,12 +3050,23 @@
      * to empty the chat, or has. One that isn't ours is over once the listeners hear of it.
      */
     function chatIncomplete(ctx) {
+        if (chatLoadFailed()) return true;
         if (reloading !== null) {
             if (ctx[S.context.chatMetadata] === reloadingFrom) return true;
         } else if (chatRereading() && !announcing) {
             return true;
         }
         return chatOf(ctx).length === 0 && (chatLoading(ctx) || chatRereading());
+    }
+
+    /** SillyTavern has given up on the chat's messages (1.20): they don't come without a page reload. */
+    function chatLoadFailed() {
+        return !!(scriptExports && scriptExports[S.chatLoadFailed]);
+    }
+
+    /** The error for what the user asked for in a chat that is [chatIncomplete]. */
+    function incompleteError() {
+        return chatLoadFailed() ? 'notLoaded' : 'loading';
     }
 
     /** [chatIncomplete], for an action the user asked for: if that lasts, the app offers Refresh ([checkStuck]). */
@@ -3580,7 +3597,7 @@
             if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
             } else if (refusesChatWrite(ctx)) {
-                postChatResult(requestId, false, 'loading');
+                postChatResult(requestId, false, incompleteError());
             } else if (!last || !last[S.message.isUser]) {
                 postChatResult(requestId, false, 'stale');
             } else if (refusesReply(ctx)) {
@@ -3617,7 +3634,7 @@
             } else if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
             } else if ((action !== 'copy' || !message) && refusesChatWrite(ctx)) {
-                postChatResult(requestId, false, 'loading');
+                postChatResult(requestId, false, incompleteError());
             } else if (!message || sendDateOf(message) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
             } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? refusesReply(ctx) : generating || (action === 'branch' && chatSavePending()))) {
@@ -3653,7 +3670,7 @@
             if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
             } else if (refusesChatWrite(context())) {
-                postChatResult(requestId, false, 'loading');
+                postChatResult(requestId, false, incompleteError());
             } else if (refusesReply(context())) {
                 // SillyTavern would ignore the click and leave the text in its hidden field.
                 postChatResult(requestId, false, 'busy');
@@ -3676,7 +3693,7 @@
          * [expectedId]); the text arrives as `impersonateReady`, with its chat.
          */
         impersonate: function (requestId, expectedId) {
-            const refused = !showsCharacter(expectedId) ? 'stale' : refusesChatWrite(context()) ? 'loading' : refusesReply(context()) ? 'busy' : null;
+            const refused = !showsCharacter(expectedId) ? 'stale' : refusesChatWrite(context()) ? incompleteError() : refusesReply(context()) ? 'busy' : null;
             if (refused) {
                 postChatResult(requestId, false, refused);
                 return;
@@ -4509,6 +4526,8 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
+        chatLoadFailed: chatLoadFailed,
+        incompleteError: incompleteError,
         noteChatWrite: noteChatWrite, asChatSave: asChatSave, isChatChanging: isChatChanging, clickMessageButton: clickMessageButton,
         /** Deletes message [id] as the app's own Delete does. */
         deleteMessage: function (id) { return MESSAGE_ACTIONS.delete(context(), id); },

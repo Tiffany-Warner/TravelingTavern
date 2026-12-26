@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
@@ -65,8 +66,8 @@ sealed interface ChatUiState {
         val persona: Persona? = null,
         /** "Not connected to a model" after a takeover; null when not shown. */
         val modelBanner: ModelBanner? = null,
-        /** SillyTavern is stuck saving the last reply: the banner with Refresh shows. */
-        val replySaveStuck: Boolean = false
+        /** What SillyTavern is stuck at: the banner with Refresh shows. */
+        val stuckPage: StuckPage? = null
     ) : ChatUiState {
         /** Send needs text in the message field and no reply generating. */
         fun canSend(input: String): Boolean = input.isNotBlank() && !generating
@@ -119,6 +120,9 @@ sealed interface ChatEvent {
     /** Send found the chat still being read: nothing was sent, the text is back. */
     data object SendLoading : ChatEvent
 
+    /** SillyTavern couldn't load the chat: nothing was sent, the text is back. */
+    data object SendNotLoaded : ChatEvent
+
     /** Send ran out of time before SillyTavern had the message: nothing was sent, the text is back. */
     data object NotSent : ChatEvent
 
@@ -127,6 +131,9 @@ sealed interface ChatEvent {
 
     /** Anything else found the chat still being read: nothing ran. */
     data object ChatLoading : ChatEvent
+
+    /** Anything else, in a chat SillyTavern couldn't load: nothing ran. */
+    data object ChatNotLoaded : ChatEvent
 
     /** Send, Write for me, Regenerate or Continue found no model connected in SillyTavern: nothing ran. */
     data object NotConnected : ChatEvent
@@ -281,9 +288,9 @@ class ChatViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<ChatUiState> =
-        combine(chatState, activePersona, lease.modelBanner, chat.replySaveStuck) { state, persona, banner, stuck ->
+        combine(chatState, activePersona, lease.modelBanner, chat.stuckPage) { state, persona, banner, stuck ->
             if (state is ChatUiState.Ready) {
-                state.copy(persona = persona, modelBanner = banner, replySaveStuck = stuck)
+                state.copy(persona = persona, modelBanner = banner, stuckPage = stuck)
             } else {
                 state
             }
@@ -518,6 +525,7 @@ class ChatViewModel @Inject constructor(
                 ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
                 ChatActionResult.Busy -> _events.trySend(ChatEvent.SendBusy)
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.SendLoading)
+                ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.SendNotLoaded)
                 ChatActionResult.NotSent -> _events.trySend(ChatEvent.NotSent)
                 else -> Unit
             }
@@ -596,6 +604,7 @@ class ChatViewModel @Inject constructor(
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Busy -> _events.trySend(ChatEvent.ReplyBusy)
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
+                ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
                 else -> Unit
             }
         }
@@ -692,6 +701,7 @@ class ChatViewModel @Inject constructor(
             ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
             ChatActionResult.Busy -> _events.trySend(if (action in REPLY_ACTIONS) ChatEvent.ReplyBusy else ChatEvent.ActionFailed)
             ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
+            ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
             ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
         }
     }
@@ -725,6 +735,7 @@ class ChatViewModel @Inject constructor(
             when (chat.startNewChat(deleteCurrent, characterId)) {
                 is ChatActionResult.Done -> if (deleteCurrent && current != null) unsentTexts.keep(current, "")
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
+                ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
                 else -> _events.trySend(ChatEvent.ActionFailed)
             }
         }

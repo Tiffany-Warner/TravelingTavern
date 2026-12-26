@@ -475,14 +475,14 @@
             if (!ctx || ACTIONS.indexOf(action) < 0) return 'failed';
             // There is nothing to go on from in a chat without messages.
             if (messagesOf(ctx).length > 0 || !isSameChat(kit.openChat(), chat)) return replyRefusal(chat);
-            return kit.chatIncomplete() ? 'loading' : 'busy';
+            return kit.chatIncomplete() ? kit.incompleteError() : 'busy';
         }
 
-        /** Why no reply can be asked for in [chat] now: `stale`, `loading`, `busy` or `notConnected`; null when one can. */
+        /** Why no reply can be asked for in [chat] now: `stale`, `loading`, `notLoaded`, `busy` or `notConnected`; null when one can. */
         function replyRefusal(chat) {
             const ctx = kit.context();
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
-            if (kit.chatIncomplete()) return 'loading';
+            if (kit.chatIncomplete()) return kit.incompleteError();
             if (kit.replyRunning(ctx) || kit.refusesReply(ctx) || isRequestStarting()) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
         }

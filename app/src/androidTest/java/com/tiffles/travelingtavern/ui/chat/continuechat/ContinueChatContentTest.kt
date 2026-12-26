@@ -259,6 +259,7 @@ class ContinueChatContentTest {
             NewChatFailure.Busy to "Wait until the reply is saved, then try again.",
             NewChatFailure.Editing to "Finish editing your message first.",
             NewChatFailure.NotOpen to "This chat isn't open any more. Go back and open it again.",
+            NewChatFailure.NotLoaded to "This chat hasn't loaded, so nothing was started. Go back to it, and tap Refresh once it shows.",
             NewChatFailure.CopyFailed to "Couldn't copy the memories, so nothing was started. Try again.",
             NewChatFailure.SaveFailed to "Couldn't start the new chat. Try again.",
             NewChatFailure.NoAnswer to "SillyTavern didn't answer. Check your chat list before you try again."

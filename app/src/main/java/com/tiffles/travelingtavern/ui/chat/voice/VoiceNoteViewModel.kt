@@ -33,7 +33,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** Why a voice note wasn't sent. */
-enum class VoiceNoteProblem { NoWords, NotHeard, CannotHear, NotSent, ChatLoading }
+enum class VoiceNoteProblem { NoWords, NotHeard, CannotHear, NotSent, ChatLoading, ChatNotLoaded }
 
 /** What the recording bar shows, in place of the message field. */
 sealed interface VoiceNoteUiState {
@@ -179,6 +179,7 @@ class VoiceNoteViewModel @Inject constructor(
             }
             VoiceNoteSendResult.NotSent -> keep(recording, VoiceNoteProblem.NotSent)
             VoiceNoteSendResult.ChatLoading -> keep(recording, VoiceNoteProblem.ChatLoading)
+            VoiceNoteSendResult.ChatNotLoaded -> keep(recording, VoiceNoteProblem.ChatNotLoaded)
             VoiceNoteSendResult.NotConnected -> {
                 keep(recording)
                 _events.trySend(VoiceNoteEvent.NotConnected)

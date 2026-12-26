@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import kotlinx.coroutines.flow.Flow
@@ -20,11 +21,10 @@ interface ChatSessionRepository {
     val generating: Flow<Boolean>
 
     /**
-     * True while SillyTavern is stuck saving the last reply: Send and Stop hidden for longer than the
-     * bridge's bound. Also while the open chat's messages don't arrive for that long. Only a page
-     * reload ends it if the server never answers.
+     * What SillyTavern has been stuck at for longer than the bridge's bound, null for nothing. Only a
+     * page reload ends it if the server never answers.
      */
-    val replySaveStuck: Flow<Boolean>
+    val stuckPage: Flow<StuckPage?>
 
     /** Messages the user tapped in the page. */
     val messageTaps: Flow<TappedMessage>

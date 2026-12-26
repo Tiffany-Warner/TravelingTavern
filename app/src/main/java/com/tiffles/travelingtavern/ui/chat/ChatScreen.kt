@@ -70,6 +70,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
@@ -95,7 +96,7 @@ import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteEffects
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteViewModel
 import com.tiffles.travelingtavern.ui.chat.voice.mayRecord
-import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
+import com.tiffles.travelingtavern.ui.components.StuckPageBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
@@ -434,12 +435,16 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_busy))
                 ChatEvent.SendLoading ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_loading))
+                ChatEvent.SendNotLoaded ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_not_loaded))
                 ChatEvent.NotSent ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.own_voice_not_sent))
                 ChatEvent.ReplyBusy ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_reply_busy))
                 ChatEvent.ChatLoading ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
+                ChatEvent.ChatNotLoaded ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_loaded))
                 // Its action only opens API connections, never a send.
                 ChatEvent.NotConnected ->
                     if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
@@ -481,12 +486,12 @@ internal suspend fun SnackbarHostState.showReplyNotStarted(
 @Composable
 private fun ChatBanners(ready: ChatUiState.Ready, waitingReview: WaitingReview?, jobNotice: MemoryJobNotice?, actions: ChatActions) {
     // Nothing at all with no banner, so an idle Chat lays out as without banners.
-    if (!ready.replySaveStuck && ready.modelBanner == null && waitingReview == null && jobNotice == null) return
+    if (ready.stuckPage == null && ready.modelBanner == null && waitingReview == null && jobNotice == null) return
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (ready.replySaveStuck) ReplySaveStuckBanner(onRefresh = actions.onRefreshStuckPage)
+        ready.stuckPage?.let { StuckPageBanner(it, onRefresh = actions.onRefreshStuckPage) }
         ready.modelBanner?.let { banner ->
             ModelConnectionBanner(
                 banner = banner,
@@ -887,12 +892,12 @@ private fun ChatMemoryWaitingPreview() {
 
 @Preview(name = "Chat · stuck saving a reply", showBackground = true)
 @Composable
-private fun ChatReplySaveStuckPreview() {
+private fun ChatStuckPagePreview() {
     TravelingTavernTheme {
         ChatContent(
             uiState = ChatUiState.Ready(
                 character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
-                replySaveStuck = true
+                stuckPage = StuckPage.ReplySave
             ),
             input = "Hello?",
             actions = ChatActions()

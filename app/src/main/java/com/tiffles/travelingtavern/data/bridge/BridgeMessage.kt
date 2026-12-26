@@ -52,12 +52,12 @@ sealed interface BridgeMessage {
     data class GenerationState(val running: Boolean) : BridgeMessage
 
     /**
-     * SillyTavern has hidden Send and Stop for longer than the bridge's bound ([stuck] true): a reply's
-     * chat save after Stop that never answers, or the open chat's messages that don't arrive. False
-     * once it ends by itself.
+     * SillyTavern has hidden Send and Stop for longer than the bridge's bound. [cause] `reply`: a reply's
+     * chat save after Stop never answers; `chat`: the open chat's messages don't arrive. Null once it
+     * ends by itself.
      */
     @Serializable
-    data class ReplySaveStuck(val stuck: Boolean) : BridgeMessage
+    data class PageStuck(val cause: String? = null) : BridgeMessage
 
     /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. */
     @Serializable

@@ -80,6 +80,7 @@ class ContinueChatRepositoryImpl @Inject constructor(
         "busy" -> NewChatFailure.Busy
         "editing" -> NewChatFailure.Editing
         "notOpen" -> NewChatFailure.NotOpen
+        "notLoaded" -> NewChatFailure.NotLoaded
         "copyFailed" -> NewChatFailure.CopyFailed
         "saveFailed" -> NewChatFailure.SaveFailed
         else -> null

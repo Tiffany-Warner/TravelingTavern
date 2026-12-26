@@ -121,6 +121,7 @@
             const until = Date.now() + FREE_LIMIT_MS;
             for (;;) {
                 if (mine.isCancelled) return 'cancelled';
+                if (kit.chatLoadFailed()) return 'notLoaded';
                 const error = kit.chatIncomplete() ? 'loading' : kit.chatLoading() || !shared.isFree(script) ? 'busy' : kit.replies().refusal(mine.chat);
                 if ((error !== 'busy' && error !== 'loading') || Date.now() >= until) return error;
                 await pause(POLL_MS);

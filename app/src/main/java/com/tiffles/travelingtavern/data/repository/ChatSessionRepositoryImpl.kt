@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
@@ -35,7 +36,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
 ) : ChatSessionRepository {
 
     override val generating: Flow<Boolean> = bridge.generating
-    override val replySaveStuck: Flow<Boolean> = bridge.replySaveStuck
+    override val stuckPage: Flow<StuckPage?> = bridge.stuckPage
 
     override val messageTaps: Flow<TappedMessage> =
         bridge.messages.filterIsInstance<BridgeMessage.MessageTapped>().map { it.toDomain() }
@@ -128,6 +129,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         error == ERROR_STALE -> ChatActionResult.Stale
         error == ERROR_BUSY -> ChatActionResult.Busy
         error == ERROR_LOADING -> ChatActionResult.Loading
+        error == ERROR_NOT_LOADED -> ChatActionResult.NotLoaded
         error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
@@ -161,6 +163,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
         private const val ERROR_LOADING = "loading"
+        private const val ERROR_NOT_LOADED = "notLoaded"
         private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */

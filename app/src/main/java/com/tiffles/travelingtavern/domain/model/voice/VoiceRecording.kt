@@ -34,5 +34,5 @@ sealed interface HeardResult {
     data object Failed : HeardResult
 }
 
-/** How sending a voice note went. [NotSent]: nothing is in the chat, and the user can try again. [ChatLoading]: the same, as the chat was still being read. */
-enum class VoiceNoteSendResult { Sent, NotSent, ChatLoading, NotConnected }
+/** How sending a voice note went. [NotSent]: nothing is in the chat, and the user can try again. [ChatLoading]: the same, as the chat was still being read. [ChatNotLoaded]: the same, as SillyTavern couldn't load it. */
+enum class VoiceNoteSendResult { Sent, NotSent, ChatLoading, ChatNotLoaded, NotConnected }

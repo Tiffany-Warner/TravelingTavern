@@ -29,7 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.ui.components.ReplySaveStuckBanner
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
+import com.tiffles.travelingtavern.ui.components.StuckPageBanner
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -66,8 +67,8 @@ fun FullSillyTavernContent(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         FullSillyTavernTopBar(onBack = onBack)
-        if (uiState.replySaveStuck) {
-            ReplySaveStuckBanner(onRefresh = onRefreshStuckPage, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        uiState.stuckPage?.let {
+            StuckPageBanner(it, onRefresh = onRefreshStuckPage, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
         if (uiState.showBanner) {
             FullSillyTavernBanner(onDismiss = onDismissBanner, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -129,7 +130,7 @@ private fun FullSillyTavernFirstVisitPreview() {
 @Composable
 private fun FullSillyTavernStuckPreview() {
     TravelingTavernTheme {
-        FullSillyTavernContent(uiState = FullSillyTavernUiState(replySaveStuck = true), onBack = {}, onDismissBanner = {})
+        FullSillyTavernContent(uiState = FullSillyTavernUiState(stuckPage = StuckPage.ReplySave), onBack = {}, onDismissBanner = {})
     }
 }
 

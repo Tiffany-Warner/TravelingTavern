@@ -162,6 +162,7 @@ class OwnVoiceNoteRepositoryImplTest {
             """"ok":true""" to VoiceNoteSendResult.Sent,
             """"ok":false,"error":"notConnected"""" to VoiceNoteSendResult.NotConnected,
             """"ok":false,"error":"loading"""" to VoiceNoteSendResult.ChatLoading,
+            """"ok":false,"error":"notLoaded"""" to VoiceNoteSendResult.ChatNotLoaded,
             """"ok":false,"error":"busy"""" to VoiceNoteSendResult.NotSent
         )
         answers.forEach { (answer, expected) ->
@@ -174,7 +175,7 @@ class OwnVoiceNoteRepositoryImplTest {
             assertEquals(expected, withTimeout(5.seconds) { sending.await() })
             assertEquals(listOf(PIECE_BYTES, 1), pieces.map { it.size })
         }
-        coVerify(exactly = 4) { client.sendVoiceNote(any(), chat, "Hey", VoiceNoteAbout(6.0, recording.wave)) }
+        coVerify(exactly = answers.size) { client.sendVoiceNote(any(), chat, "Hey", VoiceNoteAbout(6.0, recording.wave)) }
         coVerify(exactly = 0) { client.cancelVoiceNote(any()) }
         assertEquals("the small file is gone, the recording isn't", listOf("${recording.id}.pcm"), leftFiles())
     }

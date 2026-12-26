@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -27,11 +28,11 @@ class FullSillyTavernContentTest {
     private var dismisses = 0
     private var refreshes = 0
 
-    private fun show(showBanner: Boolean, replySaveStuck: Boolean = false) {
+    private fun show(showBanner: Boolean, stuckPage: StuckPage? = null) {
         composeRule.setContent {
             TravelingTavernTheme {
                 FullSillyTavernContent(
-                    uiState = FullSillyTavernUiState(showBanner = showBanner, replySaveStuck = replySaveStuck),
+                    uiState = FullSillyTavernUiState(showBanner = showBanner, stuckPage = stuckPage),
                     onBack = { backs++ },
                     onDismissBanner = { dismisses++ },
                     onRefreshStuckPage = { refreshes++ }
@@ -60,7 +61,7 @@ class FullSillyTavernContentTest {
 
     @Test
     fun stuckBannerShowsAndRefreshCallsBack() {
-        show(showBanner = false, replySaveStuck = true)
+        show(showBanner = false, stuckPage = StuckPage.ReplySave)
 
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()

@@ -604,11 +604,10 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `reply save stuck`() {
-        assertEquals(BridgeMessage.ReplySaveStuck(true), parse("""{"v":1,"type":"replySaveStuck","stuck":true}"""))
-        assertEquals(BridgeMessage.ReplySaveStuck(false), parse("""{"v":1,"type":"replySaveStuck","stuck":false}"""))
-        assertNull(parse("""{"v":1,"type":"replySaveStuck"}"""))
-        assertNull(parse("""{"v":1,"type":"replySaveStuck","stuck":"yes"}"""))
+    fun `page stuck`() {
+        assertEquals(BridgeMessage.PageStuck("chat"), parse("""{"v":1,"type":"pageStuck","cause":"chat"}"""))
+        assertEquals(BridgeMessage.PageStuck(null), parse("""{"v":1,"type":"pageStuck","cause":null}"""))
+        assertNull(parse("""{"v":1,"type":"pageStuck","cause":[1]}"""))
     }
 
     @Test
