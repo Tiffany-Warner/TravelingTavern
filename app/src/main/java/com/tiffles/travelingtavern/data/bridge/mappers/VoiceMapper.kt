@@ -54,6 +54,7 @@ internal fun BridgeMessage.VoiceFixResult.toDomain(): OwnVoiceNoteChange = when 
     error == "noReply" -> OwnVoiceNoteChange.NoReply
     error == "notConnected" -> OwnVoiceNoteChange.NotConnected
     error == "busy" -> OwnVoiceNoteChange.Busy
+    error == "loading" -> OwnVoiceNoteChange.Loading
     error == "stale" -> OwnVoiceNoteChange.Stale
     else -> OwnVoiceNoteChange.Failed
 }

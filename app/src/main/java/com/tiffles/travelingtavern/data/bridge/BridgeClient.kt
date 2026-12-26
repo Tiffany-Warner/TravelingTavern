@@ -471,7 +471,7 @@ class BridgeClient @Inject constructor(
     /**
      * Sets lorebook [name] as character [characterId]'s chat [chatFile]'s lorebook (null removes
      * it) and saves the chat's metadata. Answered by `lorebookResult`: `busy` while a reply
-     * generates or isn't saved, `notFound` unless it is the page's open chat, `failed` when [name]
+     * generates or isn't saved, `loading` while the open chat is being read, `notFound` unless it is the page's open chat, `failed` when [name]
      * is gone or the save didn't answer 2xx.
      */
     suspend fun setChatLorebook(requestId: String, characterId: String, chatFile: String, name: String?) =

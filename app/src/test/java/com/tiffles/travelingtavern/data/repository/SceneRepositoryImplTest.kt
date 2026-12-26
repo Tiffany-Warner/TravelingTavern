@@ -56,6 +56,7 @@ class SceneRepositoryImplTest {
         listOf(
             """"ok":true""" to MindReadChange.Saved,
             """"ok":false,"error":"busy"""" to MindReadChange.Busy,
+            """"ok":false,"error":"loading"""" to MindReadChange.Loading,
             """"ok":false,"error":"failed"""" to MindReadChange.Failed,
             """"ok":false,"error":"notFound"""" to MindReadChange.Failed
         ).forEach { (body, expected) ->
@@ -65,7 +66,7 @@ class SceneRepositoryImplTest {
             result(requestId, body)
             assertEquals(expected, change.await())
         }
-        coVerify(exactly = 4) { client.setMindRead(any(), "Theo.png", "Theo - 1", true) }
+        coVerify(exactly = 5) { client.setMindRead(any(), "Theo.png", "Theo - 1", true) }
     }
 
     @Test

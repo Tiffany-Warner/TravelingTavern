@@ -29,7 +29,7 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /** What the Scene sheet says went wrong. */
-enum class SceneProblem { LoadFailed, NotSaved, Busy }
+enum class SceneProblem { LoadFailed, NotSaved, Busy, ChatLoading }
 
 /**
  * Chat's Scene chip and its sheet. [mindRead]: whether Mind read is on in the open chat, as the user last
@@ -120,6 +120,7 @@ class SceneViewModel @Inject constructor(
             val problem = when (scene.setMindRead(chat, on)) {
                 MindReadChange.Saved -> null
                 MindReadChange.Busy -> SceneProblem.Busy
+                MindReadChange.Loading -> SceneProblem.ChatLoading
                 MindReadChange.Failed -> SceneProblem.NotSaved
             }
             val isStillShown = session == started && isOpen(chat)

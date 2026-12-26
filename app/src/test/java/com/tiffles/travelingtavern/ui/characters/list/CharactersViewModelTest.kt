@@ -191,13 +191,18 @@ class CharactersViewModelTest {
         viewModel.onDelete()
         viewModel.onConfirmDelete()
 
+        repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.ChatLoading, "loading")
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+
         repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.Refused, "refused") // the scrim says why
         viewModel.onCharacterLongPress(ash)
         viewModel.onDelete()
         viewModel.onConfirmDelete()
 
         assertEquals(
-            listOf(CharactersEvent.DeleteFailed("Ash", busy = false), CharactersEvent.DeleteFailed("Ash", busy = true)),
+            listOf(CharactersEvent.DeleteFailed("Ash", busy = false), CharactersEvent.DeleteFailed("Ash", busy = true), CharactersEvent.ChatLoading),
             events
         )
         assertEquals(CharacterOptionsState(), options())

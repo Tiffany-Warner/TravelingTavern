@@ -101,6 +101,9 @@ enum class MakeSummaryEvent {
     /** Not started: a pop-up, a reply or another job is in the way. */
     Busy,
 
+    /** Not started: the chat is still being read. */
+    ChatLoading,
+
     /** Not started: the page has another chat open. */
     NotOpen,
 
@@ -222,6 +225,7 @@ class MakeSummaryViewModel @Inject constructor(
                 when ((failure as? MemoryBooksException)?.failure) {
                     MemoryBooksFailure.Changed -> MakeSummaryEvent.Changed
                     MemoryBooksFailure.Busy -> MakeSummaryEvent.Busy
+                    MemoryBooksFailure.ChatLoading -> MakeSummaryEvent.ChatLoading
                     MemoryBooksFailure.NotOpen -> MakeSummaryEvent.NotOpen
                     else -> MakeSummaryEvent.Failed
                 }

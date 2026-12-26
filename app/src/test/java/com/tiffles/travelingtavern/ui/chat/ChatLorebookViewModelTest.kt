@@ -157,6 +157,10 @@ class ChatLorebookViewModelTest {
 
         assertNull(vm.uiState.value.current)
         assertEquals(ChatLorebookError.Busy, vm.uiState.value.error)
+
+        lorebooks.failure = LorebookFailure.ChatLoading
+        vm.pick("Old Docks")
+        assertEquals(ChatLorebookError.ChatLoading, vm.uiState.value.error)
     }
 
     @Test

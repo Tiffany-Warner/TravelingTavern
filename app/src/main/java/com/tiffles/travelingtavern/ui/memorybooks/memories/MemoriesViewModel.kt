@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
+import com.tiffles.travelingtavern.domain.repository.isChatLoading
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -66,6 +67,9 @@ sealed interface MemoriesEvent {
 
     /** Memory Books didn't take the Make a memory tap. */
     data object MakeFailed : MemoriesEvent
+
+    /** Nothing was made: the chat is still being read. */
+    data object ChatLoading : MemoriesEvent
 
     /** The summary from Make a summary is in the book. */
     data class SummarySaved(val kind: SummaryKind) : MemoriesEvent
@@ -144,7 +148,10 @@ class MemoriesViewModel @Inject constructor(
     fun makeMemory() {
         val state = uiState.value as? MemoriesUiState.Ready ?: return
         if (!state.make.enabled) return
-        viewModelScope.launch { if (!maker.make(state.book)) _events.send(MemoriesEvent.MakeFailed) }
+        viewModelScope.launch {
+            val result = maker.make(state.book)
+            if (result.isFailure) _events.send(if (result.isChatLoading()) MemoriesEvent.ChatLoading else MemoriesEvent.MakeFailed)
+        }
     }
 
     private fun load(showLoading: Boolean) {

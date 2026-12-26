@@ -62,6 +62,8 @@ data class MemoryJobsUiState(
     val sheetOpen: Boolean = false,
     val confirmCancel: String? = null,
     val actionFailed: Boolean = false,
+    /** It failed because the chat is still being read. */
+    val isChatLoading: Boolean = false,
     val retrying: Set<String> = emptySet()
 ) {
     val count: Int get() = rows.size
@@ -147,7 +149,9 @@ class MemoryJobsViewModel @Inject constructor(
 
     private fun report(result: Result<Unit>) {
         val failure = (result.exceptionOrNull() as? MemoryBooksException)?.failure
-        if (result.isFailure && failure != MemoryBooksFailure.Gone) local.update { it.copy(actionFailed = true) }
+        if (result.isFailure && failure != MemoryBooksFailure.Gone) {
+            local.update { it.copy(actionFailed = true, isChatLoading = failure == MemoryBooksFailure.ChatLoading) }
+        }
     }
 
     private fun rows(jobs: List<MemoryJob>, preview: PendingReview?): List<MemoryJobRow> {

@@ -1011,14 +1011,14 @@
          * saveMetadata(). That save swallows its errors, so the answer is `ok` only when the chat
          * save request that follows answers 2xx; otherwise the old value goes back (if the chat is
          * still open) and the answer is `failed`. `busy` while a reply generates or isn't saved,
-         * or the chat is being read (the save writes the whole chat); `notFound` unless that chat is
+         * `loading` while the chat is being read (the save writes the whole chat); `notFound` unless that chat is
          * the page's open chat; `failed` when [name] is no longer a lorebook the page has.
          */
         setChatLorebook: function (requestId, characterId, chatFile, name) {
             answer(requestId, async function () {
-                const isBusy = function () { return generating || chatSavePending() || refusesChatWrite(context()); };
-                if (isBusy()) {
-                    postResult(requestId, false, { error: 'busy' });
+                const before = chatWriteRefusal();
+                if (before) {
+                    postResult(requestId, false, { error: before });
                     return;
                 }
                 const wi = await worldInfo();
@@ -1034,8 +1034,9 @@
                     return;
                 }
                 // Asked again: the lorebook code may have loaded for a while, and from here nothing waits.
-                if (isBusy()) {
-                    postResult(requestId, false, { error: 'busy' });
+                const refused = chatWriteRefusal();
+                if (refused) {
+                    postResult(requestId, false, { error: refused });
                     return;
                 }
                 const metadata = ctx[S.context.chatMetadata];
@@ -1812,8 +1813,9 @@
             answer(false, 'notFound');
             return;
         }
-        if (generating || chatSavePending() || refusesChatWrite(context())) {
-            answer(false, 'busy');
+        const refused = chatWriteRefusal();
+        if (refused) {
+            answer(false, refused);
             return;
         }
         scriptModule()
@@ -3031,6 +3033,15 @@
     }
 
     /**
+     * Why nothing that saves or closes the open chat may start now, or null: `loading` while its messages
+     * are being read, `busy` while a reply is written or something in it isn't saved yet.
+     */
+    function chatWriteRefusal() {
+        if (refusesChatWrite(context())) return 'loading';
+        return generating || chatSavePending() ? 'busy' : null;
+    }
+
+    /**
      * How long after [noteChatWrite] a re-read waits: SillyTavern waits 100 ms before it takes the
      * messages for a save, and a delayed one (its debounce) comes 1 s later and would be dropped.
      */
@@ -3532,8 +3543,8 @@
          * only while the chat's last message is the user's (else `stale`). With a user message last,
          * SillyTavern's regenerate neither deletes it nor adds it again; with a character's message
          * last it would delete that message, hence the check. Answers `chatResult` tagged [requestId];
-         * `stale` too when the page doesn't show character [expectedId]; `busy` while the chat is
-         * being read ([chatIncomplete]).
+         * `stale` too when the page doesn't show character [expectedId]; `busy` while SillyTavern
+         * would ignore it, `loading` while the chat is being read ([chatIncomplete]).
          */
         regenerateReply: function (requestId, expectedId) {
             const ctx = context();
@@ -3542,7 +3553,7 @@
             if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
             } else if (refusesChatWrite(ctx)) {
-                postChatResult(requestId, false, 'busy');
+                postChatResult(requestId, false, 'loading');
             } else if (!last || !last[S.message.isUser]) {
                 postChatResult(requestId, false, 'stale');
             } else if (isSillyTavernBusy(ctx)) {
@@ -3567,7 +3578,7 @@
          * Only copy runs during a generation; regenerate and continue answer `busy` whenever
          * SillyTavern would ignore them (isSillyTavernBusy), and branch, which opens another chat, while the
          * open one is being saved. While the chat is being read
-         * ([chatIncomplete]) everything answers `busy`, a copy only when its message isn't there.
+         * ([chatIncomplete]) everything answers `loading`, a copy only when its message isn't there.
          */
         messageAction: function (requestId, messageId, sendDate, action, expectedId) {
             const ctx = context();
@@ -3579,7 +3590,7 @@
             } else if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
             } else if ((action !== 'copy' || !message) && refusesChatWrite(ctx)) {
-                postChatResult(requestId, false, 'busy');
+                postChatResult(requestId, false, 'loading');
             } else if (!message || sendDateOf(message) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
             } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating || (action === 'branch' && chatSavePending()))) {
@@ -3604,7 +3615,7 @@
          * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
          * answers `chatResult` tagged [requestId]: ok once sent, `stale` (nothing sent) when the page
          * doesn't show character [expectedId], `busy` (before touching the textarea) while SillyTavern
-         * would ignore the click (isSillyTavernBusy) or the chat is being read ([chatIncomplete]:
+         * would ignore the click (isSillyTavernBusy), `loading` while the chat is being read ([chatIncomplete]:
          * the message would be saved as the whole chat), `notConnected` (before touching the textarea) when no
          * model is connected, `failed` without the textarea. A `/command` skips the connection check,
          * as in SillyTavern, which runs commands before checking.
@@ -3614,7 +3625,9 @@
             const input = document.querySelector(S.dom.sendTextarea);
             if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
-            } else if (refusesChatWrite(context()) || isSillyTavernBusy(context())) {
+            } else if (refusesChatWrite(context())) {
+                postChatResult(requestId, false, 'loading');
+            } else if (isSillyTavernBusy(context())) {
                 // SillyTavern would ignore the click and leave the text in its hidden field.
                 postChatResult(requestId, false, 'busy');
             } else if (!message.trim().startsWith('/') && !isModelConnected(context())) {
@@ -3633,11 +3646,12 @@
         /**
          * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
          * when no model is connected, `busy` while a part's reply is starting: SillyTavern would run
-         * both; or while the chat is being read); the text arrives as `impersonateReady`.
+         * both; `loading` while the chat is being read); the text arrives as `impersonateReady`.
          */
         impersonate: function (requestId) {
-            if (replyStarting() || refusesChatWrite(context())) {
-                postChatResult(requestId, false, 'busy');
+            const refused = refusesChatWrite(context()) ? 'loading' : replyStarting() ? 'busy' : null;
+            if (refused) {
+                postChatResult(requestId, false, refused);
                 return;
             }
             if (!isModelConnected(context())) {
@@ -3733,7 +3747,7 @@
          * returns without doing anything; with `stale` when the page shows another character than
          * [expectedId], so Restart chat can't delete that character's chat. `busy` while a reply
          * generates or isn't saved yet: SillyTavern's doNewChat() clears the chat without saving it;
-         * or while the chat is being read: its messages would land in the new one.
+         * `loading` while the chat is being read: its messages would land in the new one.
          */
         newChat: function (requestId, deleteCurrent, expectedId) {
             if (!showsCharacter(expectedId)) {
@@ -3741,8 +3755,9 @@
                 return;
             }
             const ctx = context();
-            if (generating || chatSavePending() || refusesChatWrite(ctx)) {
-                postChatResult(requestId, false, 'busy');
+            const refused = chatWriteRefusal();
+            if (refused) {
+                postChatResult(requestId, false, refused);
                 return;
             }
             if (!ctx || !currentCharacterId(ctx)) {
@@ -3762,8 +3777,8 @@
          * If it's the chat open in the page, the page's chat is closed first, so its messages
          * can't be saved under the character's next chat and no new greeting-only chat is made.
          * Answered with `chatResult`: `busy` while the open chat's reply generates or isn't saved
-         * yet (its late save could bring the deleted file back) or it is being read, or if SillyTavern wouldn't close
-         * the chat.
+         * yet (its late save could bring the deleted file back) or if SillyTavern wouldn't close
+         * the chat, `loading` while it is being read.
          */
         deleteChat: function (requestId, id, chatFile) {
             const ctx = context();
@@ -3773,8 +3788,9 @@
                 return;
             }
             const isOpen = isOpenChat(ctx, id, chatFile);
-            if (isOpen && (generating || chatSavePending() || refusesChatWrite(ctx))) {
-                postChatResult(requestId, false, 'busy');
+            const refused = isOpen ? chatWriteRefusal() : null;
+            if (refused) {
+                postChatResult(requestId, false, refused);
                 return;
             }
             const close = isOpen

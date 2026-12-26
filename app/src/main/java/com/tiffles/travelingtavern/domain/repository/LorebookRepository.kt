@@ -25,6 +25,9 @@ enum class LorebookFailure {
     /** A reply is generating or not saved yet, so the chat can't be saved now. */
     Busy,
 
+    /** The open chat is still being read, so it can't be saved now. */
+    ChatLoading,
+
     /**
      * A create (lorebook or new entry) got no answer in time: SillyTavern may still have saved it,
      * so a retry could make a second one.

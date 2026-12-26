@@ -76,7 +76,7 @@
     <string name="banner_auth_failed">Login failed</string>
     <string name="banner_sign_in">SillyTavern is asking you to sign in</string>
     <string name="banner_not_started">SillyTavern didn\'t start</string>
-    <string name="banner_reply_save_stuck">SillyTavern is stuck saving the last reply.</string>
+    <string name="banner_reply_save_stuck">SillyTavern is stuck.</string>
     <string name="banner_reply_save_stuck_detail">Refresh reloads the chat from your server. The stopped reply may be lost.</string>
     <string name="setup_needed">Finish setting up SillyTavern. It\'s asking for your name in full SillyTavern.</string>
 
@@ -408,6 +408,9 @@
     <string name="chat_action_failed">That didn\'t work. Try again.</string>
     <string name="chat_send_busy">SillyTavern is still finishing the last reply. Your message wasn\'t sent.</string>
     <string name="chat_reply_busy">SillyTavern is still finishing the last reply.</string>
+    <string name="chat_send_loading">SillyTavern is still loading this chat. Your message wasn\'t sent.</string>
+    <string name="chat_loading">SillyTavern is still loading this chat.</string>
+    <string name="chat_loading_try_again">SillyTavern is still loading this chat. Try again.</string>
     <string name="chat_action_regenerate">Regenerate</string>
     <string name="chat_action_continue">Continue</string>
     <string name="chat_action_copy">Copy</string>
@@ -1537,6 +1540,7 @@
     <string name="make_summary_needs">Needs %1$d more %2$s, or a lower minimum.</string>
     <string name="make_summary_nothing_ticked">Pick at least one of the %1$s.</string>
     <string name="make_summary_changed">The memories changed. Check the list and try again.</string>
+    <string name="make_summary_loading">SillyTavern is still loading this chat. Try again in a moment.</string>
     <string name="make_summary_busy">SillyTavern or Memory Books is busy, so nothing was started. Try again in a moment.</string>
     <string name="make_summary_not_open">This chat isn\'t open in SillyTavern any more. Nothing was started.</string>
     <string name="make_summary_failed">Memory Books didn\'t start the summary. Try again.</string>
@@ -1627,6 +1631,7 @@
     <string name="continue_chat_making">Making a memory</string>
     <string name="continue_chat_making_line">This can take a few minutes.</string>
     <string name="continue_chat_making_line_review">This can take a few minutes. It opens here when it\'s ready to review.</string>
+    <string name="continue_chat_make_loading">SillyTavern is still loading this chat. Try again, or start without it.</string>
     <string name="continue_chat_make_failed">The memory wasn\'t made. Try again, or start without it.</string>
     <string name="continue_chat_in_review">The new memory is waiting for your review.</string>
     <string name="continue_chat_review">Review memory</string>

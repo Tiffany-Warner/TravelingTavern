@@ -732,6 +732,25 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a send, Write for me and Start new chat while the chat is still being read say so, and the text stays`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.Loading
+        chat.impersonateResult = ChatActionResult.Loading
+        chat.newChatResult = ChatActionResult.Loading
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        viewModel.onWriteForMe()
+        viewModel.onStartNewChat()
+        viewModel.onConfirm()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.SendLoading, ChatEvent.ChatLoading, ChatEvent.ChatLoading), events)
+        assertTrue(chat.sent.isEmpty())
+    }
+
+    @Test
     fun `a busy send never puts the text over new typing`() = runTest {
         openReadyChat()
         chat.sendResult = ChatActionResult.Busy
@@ -958,6 +977,7 @@ class ChatViewModelTest {
         val events = collectEvents()
         val answers = listOf(
             ChatActionResult.Busy to ChatEvent.ReplyBusy,
+            ChatActionResult.Loading to ChatEvent.ChatLoading,
             ChatActionResult.NotConnected to ChatEvent.NotConnected,
             ChatActionResult.TimedOut to ChatEvent.ActionFailed,
             ChatActionResult.Failed to ChatEvent.ActionFailed,

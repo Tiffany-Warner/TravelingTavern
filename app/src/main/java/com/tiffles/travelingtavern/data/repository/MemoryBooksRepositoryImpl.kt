@@ -268,6 +268,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         ok == true -> Result.success(Unit)
         error == ERROR_GONE -> failure(MemoryBooksFailure.Gone)
         error == ERROR_MISMATCH -> failure(MemoryBooksFailure.Changed)
+        error == ERROR_LOADING -> failure(MemoryBooksFailure.ChatLoading)
         else -> {
             Log.w(TAG, "$what failed: ${error ?: "no answer"}")
             failure(MemoryBooksFailure.Failed)
@@ -352,6 +353,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         private const val ACTION_RETRY = "retry"
         private const val ERROR_GONE = "gone"
         private const val ERROR_MISMATCH = "mismatch"
+        private const val ERROR_LOADING = "loading"
         private const val ERROR_NOT_OPEN = "notOpen"
         private const val ERROR_NOT_FOUND = "notFound"
         private const val STATE_MAKING = "making"

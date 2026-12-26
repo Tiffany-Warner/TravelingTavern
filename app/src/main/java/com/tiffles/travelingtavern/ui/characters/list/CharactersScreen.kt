@@ -155,6 +155,7 @@ private fun CharactersEventSnackbars(viewModel: CharactersViewModel, snackbarHos
     LaunchedEffect(viewModel, snackbarHostState) {
         viewModel.events.collect { event ->
             when (event) {
+                CharactersEvent.ChatLoading -> snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
                 is CharactersEvent.DeleteFailed -> snackbarHostState.showSnackbar(
                     if (event.busy) {
                         resources.getString(R.string.delete_character_busy)

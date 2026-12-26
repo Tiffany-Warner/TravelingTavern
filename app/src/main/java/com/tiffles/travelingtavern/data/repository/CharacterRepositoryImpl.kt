@@ -111,7 +111,11 @@ class CharacterRepositoryImpl @Inject constructor(
         } as? BridgeMessage.ChatResult
         if (answer?.ok != true) {
             Log.w(TAG, "Delete chat failed: ${answer?.error ?: "timed out"}")
-            return if (answer?.error == ERROR_BUSY) DeleteChatResult.Busy else DeleteChatResult.Failed
+            return when (answer?.error) {
+                ERROR_BUSY -> DeleteChatResult.Busy
+                ERROR_LOADING -> DeleteChatResult.ChatLoading
+                else -> DeleteChatResult.Failed
+            }
         }
         refresh()
         return DeleteChatResult.Deleted
@@ -276,8 +280,11 @@ class CharacterRepositoryImpl @Inject constructor(
         return Result.failure(DeleteCharacterException(failure.first, failure.second))
     }
 
-    private fun String?.toDeleteFailure() =
-        if (this == ERROR_BUSY) DeleteCharacterFailure.Busy else DeleteCharacterFailure.Failed
+    private fun String?.toDeleteFailure() = when (this) {
+        ERROR_BUSY -> DeleteCharacterFailure.Busy
+        ERROR_LOADING -> DeleteCharacterFailure.ChatLoading
+        else -> DeleteCharacterFailure.Failed
+    }
 
     /** The character is gone either way; a failed settings write only leaves harmless stale keys. */
     private suspend fun forgetHiddenChats(characterId: String) {
@@ -425,6 +432,7 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /** `characterResult` errors: a reply is generating; anything else. */
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
         private const val ERROR_FAILED = "failed"
     }
 }

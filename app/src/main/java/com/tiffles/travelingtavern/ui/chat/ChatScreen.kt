@@ -366,6 +366,7 @@ private fun ChooseMessagesEffects(viewModel: ChatPickViewModel, snackbarHostStat
             val message = when (event) {
                 ChatPickEvent.LoadFailed -> R.string.choose_messages_load_failed
                 ChatPickEvent.MakeFailed -> R.string.memories_make_failed
+                ChatPickEvent.ChatLoading -> R.string.chat_loading_try_again
             }
             snackbarHostState.showSnackbar(resources.getString(message))
         }
@@ -431,8 +432,12 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_action_failed))
                 ChatEvent.SendBusy ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_busy))
+                ChatEvent.SendLoading ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_loading))
                 ChatEvent.ReplyBusy ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_reply_busy))
+                ChatEvent.ChatLoading ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
                 // Its action only opens API connections, never a send.
                 ChatEvent.NotConnected ->
                     if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()

@@ -77,6 +77,7 @@ fun MakeSummaryScreen(onBack: () -> Unit, onStarted: () -> Unit, viewModel: Make
                 }
                 MakeSummaryEvent.Changed -> R.string.make_summary_changed
                 MakeSummaryEvent.Busy -> R.string.make_summary_busy
+                MakeSummaryEvent.ChatLoading -> R.string.make_summary_loading
                 MakeSummaryEvent.NotOpen -> R.string.make_summary_not_open
                 MakeSummaryEvent.Failed -> R.string.make_summary_failed
                 MakeSummaryEvent.NotSaved -> R.string.make_summary_not_saved

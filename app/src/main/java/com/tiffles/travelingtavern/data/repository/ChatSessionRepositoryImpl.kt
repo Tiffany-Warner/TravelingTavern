@@ -117,6 +117,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         ok -> ChatActionResult.Done(text)
         error == ERROR_STALE -> ChatActionResult.Stale
         error == ERROR_BUSY -> ChatActionResult.Busy
+        error == ERROR_LOADING -> ChatActionResult.Loading
         error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
@@ -145,6 +146,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         val NEW_CHAT_TIMEOUT = 15.seconds
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
         private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */

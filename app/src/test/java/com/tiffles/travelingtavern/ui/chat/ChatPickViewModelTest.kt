@@ -137,7 +137,10 @@ class ChatPickViewModelTest {
 
         vm.makeMemory()
 
-        assertEquals(listOf(ChatPickEvent.MakeFailed), events)
+        repository.failure = MemoryBooksFailure.ChatLoading
+        vm.makeMemory()
+
+        assertEquals(listOf(ChatPickEvent.MakeFailed, ChatPickEvent.ChatLoading), events)
         assertEquals(14, vm.state().last)
         assertFalse(vm.state().working)
     }

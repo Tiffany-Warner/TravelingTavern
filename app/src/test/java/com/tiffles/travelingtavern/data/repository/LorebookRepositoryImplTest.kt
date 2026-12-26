@@ -170,7 +170,7 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
-    fun `a chat lorebook write sends the chat and the book (null removes), and maps busy`() = runTest {
+    fun `a chat lorebook write sends the chat and the book (null removes), and maps busy and loading`() = runTest {
         coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 1", "Eldoria") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
         }
@@ -180,10 +180,14 @@ class LorebookRepositoryImplTest {
         coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 2", "Eldoria") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
         }
+        coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 3", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"loading"}""")
+        }
 
         assertTrue(repository.setChatLorebook("Mara.png", "Mara - 1", "Eldoria").isSuccess)
         assertEquals(LorebookFailure.Busy, failureOf(repository.setChatLorebook("Mara.png", "Mara - 1", null)))
         assertEquals(LorebookFailure.Failed, failureOf(repository.setChatLorebook("Mara.png", "Mara - 2", "Eldoria")))
+        assertEquals(LorebookFailure.ChatLoading, failureOf(repository.setChatLorebook("Mara.png", "Mara - 3", "Eldoria")))
     }
 
     @Test

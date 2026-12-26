@@ -174,6 +174,7 @@ class LorebookRepositoryImpl @Inject constructor(
             ERROR_NOT_FOUND -> LorebookFailure.NotFound
             ERROR_EXISTS -> LorebookFailure.NameTaken
             ERROR_BUSY -> LorebookFailure.Busy
+            ERROR_LOADING -> LorebookFailure.ChatLoading
             else -> LorebookFailure.Failed
         }
         return Result.failure(LorebookException(reason))
@@ -185,6 +186,7 @@ class LorebookRepositoryImpl @Inject constructor(
         private const val ERROR_NOT_FOUND = "notFound"
         private const val ERROR_EXISTS = "exists"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
         val ACTION_TIMEOUT = 10.seconds
         val REFRESH_TIMEOUT = 15.seconds
         val PICTURE_TIMEOUT = 15.seconds

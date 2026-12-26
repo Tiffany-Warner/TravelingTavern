@@ -158,7 +158,12 @@ class MemoryJobsViewModelTest {
         repository.failure = MemoryBooksFailure.Failed
         vm.retry("f")
         assertTrue(vm.uiState.value.actionFailed)
-        assertEquals(listOf("f", "f"), repository.retried)
+        assertFalse(vm.uiState.value.isChatLoading)
+
+        repository.failure = MemoryBooksFailure.ChatLoading
+        vm.retry("f")
+        assertTrue(vm.uiState.value.actionFailed && vm.uiState.value.isChatLoading)
+        assertEquals(listOf("f", "f", "f"), repository.retried)
     }
 
     @Test

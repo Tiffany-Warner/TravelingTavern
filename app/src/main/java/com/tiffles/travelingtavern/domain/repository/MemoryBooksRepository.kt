@@ -28,6 +28,9 @@ enum class MemoryBooksFailure {
     /** SillyTavern has a pop-up open, or Memory Books is making something: nothing was started. */
     Busy,
 
+    /** The open chat is still being read: nothing was saved or started. */
+    ChatLoading,
+
     /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
     Unreadable,
 
@@ -49,6 +52,9 @@ enum class MemoryBooksFailure {
 
 /** Carries a [MemoryBooksFailure] inside a [Result]. */
 class MemoryBooksException(val failure: MemoryBooksFailure, val macros: List<String> = emptyList()) : Exception(failure.name)
+
+/** Whether it failed only because the open chat is still being read. */
+fun Result<*>.isChatLoading(): Boolean = (exceptionOrNull() as? MemoryBooksException)?.failure == MemoryBooksFailure.ChatLoading
 
 /**
  * The Memory Books extension, as its page shows it. The app never makes or saves a memory itself:

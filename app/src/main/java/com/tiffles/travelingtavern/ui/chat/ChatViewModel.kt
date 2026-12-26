@@ -113,8 +113,14 @@ sealed interface ChatEvent {
     /** Send found SillyTavern still finishing the last reply: nothing was sent, the text is back. */
     data object SendBusy : ChatEvent
 
+    /** Send found the chat still being read: nothing was sent, the text is back. */
+    data object SendLoading : ChatEvent
+
     /** Regenerate or Continue found SillyTavern still finishing the last reply: nothing ran. */
     data object ReplyBusy : ChatEvent
+
+    /** Anything else found the chat still being read: nothing ran. */
+    data object ChatLoading : ChatEvent
 
     /** Send, Write for me, Regenerate or Continue found no model connected in SillyTavern: nothing ran. */
     data object NotConnected : ChatEvent
@@ -441,14 +447,15 @@ class ChatViewModel @Inject constructor(
             // stays empty and nothing new shows.
             if (result is ChatActionResult.Done || result == ChatActionResult.TimedOut) return@launch
             // Not connected, the page on another character, SillyTavern still finishing the last
-            // reply, or refused by the session lease: nothing was sent, so the text comes back (only into an empty field). Never sent again
-            // by the app.
+            // reply or reading the chat, or refused by the session lease: nothing was sent, so the
+            // text comes back (only into an empty field). Never sent again by the app.
             replyStart = null
             if (input.isEmpty()) input = text
             when (result) {
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
                 ChatActionResult.Busy -> _events.trySend(ChatEvent.SendBusy)
+                ChatActionResult.Loading -> _events.trySend(ChatEvent.SendLoading)
                 else -> Unit
             }
         }
@@ -524,6 +531,7 @@ class ChatViewModel @Inject constructor(
             when (chat.impersonate()) {
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Busy -> _events.trySend(ChatEvent.ReplyBusy)
+                ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
                 else -> Unit
             }
         }
@@ -606,6 +614,7 @@ class ChatViewModel @Inject constructor(
             }
             ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
             ChatActionResult.Busy -> _events.trySend(if (action in REPLY_ACTIONS) ChatEvent.ReplyBusy else ChatEvent.ActionFailed)
+            ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
             ChatActionResult.Failed, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
         }
     }
@@ -635,7 +644,11 @@ class ChatViewModel @Inject constructor(
 
     private fun startNewChat(deleteCurrent: Boolean) {
         viewModelScope.launch {
-            if (chat.startNewChat(deleteCurrent, characterId) !is ChatActionResult.Done) _events.trySend(ChatEvent.ActionFailed)
+            when (chat.startNewChat(deleteCurrent, characterId)) {
+                is ChatActionResult.Done -> Unit
+                ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
+                else -> _events.trySend(ChatEvent.ActionFailed)
+            }
         }
     }
 

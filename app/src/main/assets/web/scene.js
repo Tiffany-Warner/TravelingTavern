@@ -396,7 +396,7 @@
             };
         }
 
-        /** Null once Mind read is saved as [on] in the chat, else why not: `notFound`, `busy` or `failed`. */
+        /** Null once Mind read is saved as [on] in the chat, else why not: `notFound`, `loading`, `busy` or `failed`. */
         async function change(characterId, chatFile, on, deadline) {
             const script = await kit.scriptModule();
             const slash = await import(new URL(N.slashCommandsPath, location.href).href);
@@ -405,7 +405,8 @@
             const chat = kit.openChat();
             if (!chat || chat.characterId !== characterId || chat.chatFile !== chatFile || kit.chatLoading()) return 'notFound';
             const ctx = kit.context();
-            if (kit.replyRunning(ctx) || kit.chatIncomplete() || script[S.isChatSaving]) return 'busy';
+            if (kit.chatIncomplete()) return 'loading';
+            if (kit.replyRunning(ctx) || script[S.isChatSaving]) return 'busy';
             const metadata = ctx[S.context.chatMetadata];
             const putBack = rememberSwitch(metadata);
             kit.noteChatWrite();
@@ -459,8 +460,8 @@
         /**
          * Starts the reply [action] (`stir`, `side`, `voice`) asks for in character [characterId]'s chat [chatFile], and
          * answers `chatResult` tagged [requestId]: ok once started, however long the reply then takes. Nothing
-         * is sent on `stale` (that chat isn't the open one), `busy` (a reply is starting, written or being saved, or the
-         * chat has no messages, as while it is read again: SillyTavern would save the reply as the whole chat),
+         * is sent on `stale` (that chat isn't the open one), `loading` (it is being read: SillyTavern would save the reply
+         * as the whole chat), `busy` (a reply is starting, written or being saved, or the chat has no messages),
          * `notConnected` (no model) or `failed` (an unknown action).
          */
         function writeScene(requestId, characterId, chatFile, action) {
@@ -473,14 +474,16 @@
             const ctx = kit.context();
             if (!ctx || ACTIONS.indexOf(action) < 0) return 'failed';
             // There is nothing to go on from in a chat without messages.
-            return messagesOf(ctx).length === 0 && isSameChat(kit.openChat(), chat) ? 'busy' : replyRefusal(chat);
+            if (messagesOf(ctx).length > 0 || !isSameChat(kit.openChat(), chat)) return replyRefusal(chat);
+            return kit.chatIncomplete() ? 'loading' : 'busy';
         }
 
-        /** Why no reply can be asked for in [chat] now: `stale`, `busy` or `notConnected`; null when one can. */
+        /** Why no reply can be asked for in [chat] now: `stale`, `loading`, `busy` or `notConnected`; null when one can. */
         function replyRefusal(chat) {
             const ctx = kit.context();
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
-            if (kit.replyRunning(ctx) || isRequestStarting() || kit.chatIncomplete()) return 'busy';
+            if (kit.chatIncomplete()) return 'loading';
+            if (kit.replyRunning(ctx) || isRequestStarting()) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
         }
 

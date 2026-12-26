@@ -39,6 +39,7 @@ class SceneRepositoryImpl @Inject constructor(
         return when {
             answer?.ok == true -> MindReadChange.Saved
             answer?.error == "busy" -> MindReadChange.Busy
+            answer?.error == "loading" -> MindReadChange.Loading
             else -> MindReadChange.Failed
         }
     }

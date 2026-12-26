@@ -126,6 +126,7 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
             return when {
                 answer?.ok == true -> VoiceNoteSendResult.Sent
                 answer?.error == "notConnected" -> VoiceNoteSendResult.NotConnected
+                answer?.error == "loading" -> VoiceNoteSendResult.ChatLoading
                 else -> VoiceNoteSendResult.NotSent
             }
         } finally {

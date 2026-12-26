@@ -129,6 +129,7 @@ class SummariesRepositoryImplTest {
     fun `a refused start leaves nothing running`() = scope.runTest {
         val reasons = mapOf(
             "changed" to MemoryBooksFailure.Changed, "waiting" to MemoryBooksFailure.Busy, "busy" to MemoryBooksFailure.Busy,
+            "loading" to MemoryBooksFailure.ChatLoading,
             "notOpen" to MemoryBooksFailure.NotOpen, "unchecked" to MemoryBooksFailure.Failed, "failed" to MemoryBooksFailure.Failed
         )
         for ((error, failure) in reasons) {

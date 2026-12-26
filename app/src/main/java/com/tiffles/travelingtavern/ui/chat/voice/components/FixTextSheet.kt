@@ -121,6 +121,7 @@ private fun SaveButtons(state: FixVoiceNoteUiState.FixingText, onSave: (wantsRep
 private fun OwnVoiceNoteChange.textRes(): Int = when (this) {
     OwnVoiceNoteChange.NotConnected -> R.string.chat_not_connected
     OwnVoiceNoteChange.Busy -> R.string.chat_reply_busy
+    OwnVoiceNoteChange.Loading -> R.string.chat_loading
     OwnVoiceNoteChange.Stale -> R.string.chat_message_changed
     OwnVoiceNoteChange.NoReply -> R.string.voice_fix_no_reply
     OwnVoiceNoteChange.Done, OwnVoiceNoteChange.Failed -> R.string.app_prompt_save_failed

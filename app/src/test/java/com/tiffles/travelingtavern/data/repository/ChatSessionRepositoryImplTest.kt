@@ -138,6 +138,7 @@ class ChatSessionRepositoryImplTest {
             """"ok":true""" to ChatActionResult.Done(),
             """"ok":false,"error":"stale"""" to ChatActionResult.Stale,
             """"ok":false,"error":"busy"""" to ChatActionResult.Busy,
+            """"ok":false,"error":"loading"""" to ChatActionResult.Loading,
             """"ok":false,"error":"notConnected"""" to ChatActionResult.NotConnected
         )
         answers.forEach { (answer, expected) ->

@@ -219,6 +219,7 @@ class MakeSummaryViewModelTest {
         val events = mapOf(
             MemoryBooksFailure.Changed to MakeSummaryEvent.Changed,
             MemoryBooksFailure.Busy to MakeSummaryEvent.Busy,
+            MemoryBooksFailure.ChatLoading to MakeSummaryEvent.ChatLoading,
             MemoryBooksFailure.NotOpen to MakeSummaryEvent.NotOpen,
             MemoryBooksFailure.Failed to MakeSummaryEvent.Failed
         )

@@ -109,14 +109,15 @@ class MemoryMaker(
     }
 
     /**
-     * Has Memory Books make one from the last memory in [book] to the newest message. False when it didn't
+     * Has Memory Books make one from the last memory in [book] to the newest message. A failure when it didn't
      * take the command. Returns once its job shows, or after a moment.
      */
-    suspend fun make(book: MemoryBook): Boolean {
+    suspend fun make(book: MemoryBook): Result<Unit> {
         working.value = true
         val before = memoryBooks.jobs.value.map { it.id }.toSet()
         try {
-            if (memoryBooks.makeMemory().isFailure) return false
+            val result = memoryBooks.makeMemory()
+            if (result.isFailure) return result
             if (!book.previews) awaitedAfter = memoriesOfThisChat(book)
             // Memory Books doesn't refuse a second /nextmemory while a job runs: stay off until
             // its job shows (or the book changes), with a bound.
@@ -124,7 +125,7 @@ class MemoryMaker(
                 val newJob = memoryBooks.jobs.filter { jobs -> jobs.any { it.id !in before && it.state != MemoryJobState.Failed && it.isHere() } }
                 merge<Any>(newJob, memoryBooks.bookChanged).first()
             }
-            return true
+            return result
         } finally {
             working.value = false
         }

@@ -40,6 +40,9 @@ enum class OwnVoiceNoteChange {
     /** Nothing was changed: a reply is being written or saved. */
     Busy,
 
+    /** Nothing was changed: the chat is still being read. */
+    Loading,
+
     /** The chat isn't as it was when the user tapped. A delete may have taken the reply already. */
     Stale,
 

@@ -132,7 +132,14 @@ class FixVoiceNoteViewModelTest {
     fun `a text that wasn't saved stays in the sheet, with why`() = runTest(dispatcher) {
         val vm = fixing()
         vm.onTextChange("I made it home.")
-        listOf(OwnVoiceNoteChange.Failed, OwnVoiceNoteChange.Busy, OwnVoiceNoteChange.Stale, OwnVoiceNoteChange.NotConnected).forEach {
+        val problems = listOf(
+            OwnVoiceNoteChange.Failed,
+            OwnVoiceNoteChange.Busy,
+            OwnVoiceNoteChange.Loading,
+            OwnVoiceNoteChange.Stale,
+            OwnVoiceNoteChange.NotConnected
+        )
+        problems.forEach {
             notes.change = it
             vm.save(wantsReply = true)
             assertEquals(FixingText(note, "I made it home.", problem = it), vm.state)

@@ -138,6 +138,7 @@ private fun SceneProblemLine(problem: SceneProblem) {
         SceneProblem.LoadFailed -> R.string.scene_load_failed
         SceneProblem.NotSaved -> R.string.scene_not_saved
         SceneProblem.Busy -> R.string.scene_busy
+        SceneProblem.ChatLoading -> R.string.chat_loading_try_again
     }
     Row(
         modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },

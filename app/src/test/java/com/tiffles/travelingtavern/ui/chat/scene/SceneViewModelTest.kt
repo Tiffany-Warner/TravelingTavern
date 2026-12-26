@@ -155,7 +155,11 @@ class SceneViewModelTest {
         val vm = viewModel()
         page(first, false)
         vm.open()
-        listOf(MindReadChange.Failed to SceneProblem.NotSaved, MindReadChange.Busy to SceneProblem.Busy).forEach { (result, problem) ->
+        listOf(
+            MindReadChange.Failed to SceneProblem.NotSaved,
+            MindReadChange.Busy to SceneProblem.Busy,
+            MindReadChange.Loading to SceneProblem.ChatLoading
+        ).forEach { (result, problem) ->
             scene.result = result
             vm.setMindRead(true)
             assertEquals(false, vm.state.mindRead)

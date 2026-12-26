@@ -86,7 +86,7 @@
         }
 
         /**
-         * Why message [id] in [chat] can't be changed now: `stale`, `busy`, or, when a reply is wanted too, `notConnected`.
+         * Why message [id] in [chat] can't be changed now: `stale`, `loading`, `busy`, or, when a reply is wanted too, `notConnected`.
          * Null when it can.
          */
         function refusal(script, chat, id, sendDate, wantsReply) {
@@ -94,6 +94,11 @@
             if (error && (error !== 'notConnected' || wantsReply)) return error;
             if (kit.isEditingMessage() || kit.isChatChanging() || !shared.isFree(script)) return 'busy';
             return noteAt(id, sendDate) && (!wantsReply || replyTo(id) !== undefined) ? null : 'stale';
+        }
+
+        /** A [refusal] that ends by itself. */
+        function isPassing(error) {
+            return error === 'busy' || error === 'loading';
         }
 
         /** Runs [change], after which SillyTavern saves the chat by itself; true once the server has that save. */
@@ -123,7 +128,7 @@
         /**
          * Gives the user's voice note [messageId] the text [text]; with [wantsReply] and once that is saved, asks for one
          * more version of the reply, or for the first when there is none. Answers `voiceFixResult` tagged [requestId]: ok,
-         * or `stale`, `busy`, `notConnected` or `failed` with the old text still there, or `noReply`: the text is saved,
+         * or `stale`, `loading`, `busy`, `notConnected` or `failed` with the old text still there, or `noReply`: the text is saved,
          * but no reply could be asked for.
          */
         function fixVoiceNote(requestId, characterId, chatFile, messageId, sendDate, text, wantsReply) {
@@ -185,7 +190,7 @@
                     kit.regenerate(messages().length - 1);
                     return null;
                 }
-                if (error !== 'busy' || Date.now() >= until) return 'noReply';
+                if (!isPassing(error) || Date.now() >= until) return 'noReply';
                 await pause(POLL_MS);
             }
         }
@@ -217,7 +222,7 @@
             const until = Date.now() + FREE_LIMIT_MS;
             for (;;) {
                 const error = refusal(script, chat, id, sendDate, false);
-                if (error !== 'busy' || Date.now() >= until) return error;
+                if (!isPassing(error) || Date.now() >= until) return error;
                 await pause(POLL_MS);
             }
         }

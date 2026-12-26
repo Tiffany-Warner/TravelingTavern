@@ -14,6 +14,7 @@ import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
+import com.tiffles.travelingtavern.domain.repository.isChatLoading
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryActivity
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryMaker
@@ -170,11 +171,14 @@ internal class MemoriesToBring(
         val offer = (card.value as? MemoriesCard.Book)?.first as? MemoryFirst.Offer ?: return
         if (offer.block != null) return
         attempt.value = Attempt(messages = book.newMessages, boundary = book.boundary, isRunning = true)
-        scope.launch { if (!maker.make(book)) onFailed() }
+        scope.launch {
+            val result = maker.make(book)
+            if (result.isFailure) onFailed(isChatLoading = result.isChatLoading())
+        }
     }
 
-    private fun onFailed() {
-        attempt.value = Attempt(boundary = bookRead?.boundary, failed = true)
+    private fun onFailed(isChatLoading: Boolean = false) {
+        attempt.value = Attempt(boundary = bookRead?.boundary, failed = true, chatLoading = isChatLoading)
     }
 
     /**
@@ -232,7 +236,12 @@ internal class MemoriesToBring(
     }
 
     private fun offer(book: MemoryBook, block: MakeMemoryBlock?, attempt: Attempt): MemoryFirst? =
-        if (book.newMessages == 0) null else MemoryFirst.Offer(block, hasFailed = attempt.failed && attempt.boundary == book.boundary)
+        if (book.newMessages == 0) {
+            null
+        } else {
+            val hasFailed = attempt.failed && attempt.boundary == book.boundary
+            MemoryFirst.Offer(block, hasFailed = hasFailed, isChatLoading = hasFailed && attempt.chatLoading)
+        }
 
     /** [messages]: the ones the memory is of, when Memory Books says so. Else it is of all that were in none when it started. */
     private fun making(book: MemoryBook, messages: IntRange?, attempt: Attempt): MemoryFirst.Making {
@@ -255,14 +264,16 @@ internal class MemoriesToBring(
 
     /**
      * The user's last Make a memory first: how many [messages] it is of, the Memory Book's [boundary] before
-     * it, and whether SillyTavern [asked] something meanwhile. [failed]: no memory came of it.
+     * it, and whether SillyTavern [asked] something meanwhile. [failed]: no memory came of it,
+     * [chatLoading] when the chat was still being read.
      */
     private data class Attempt(
         val messages: Int? = null,
         val boundary: Int? = null,
         val isRunning: Boolean = false,
         val asked: Boolean = false,
-        val failed: Boolean = false
+        val failed: Boolean = false,
+        val chatLoading: Boolean = false
     )
 
     /** What the last read found. */

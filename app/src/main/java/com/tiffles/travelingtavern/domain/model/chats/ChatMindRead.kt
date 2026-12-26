@@ -10,6 +10,9 @@ enum class MindReadChange {
     /** A reply is being written or saved, so nothing was changed. */
     Busy,
 
+    /** The chat is still being read, so nothing was changed. */
+    Loading,
+
     /** Not saved, or no answer in time. */
     Failed
 }

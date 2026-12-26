@@ -537,12 +537,14 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `deleteChat answers Busy when SillyTavern says busy`() = runTest(UnconfinedTestDispatcher()) {
+    fun `deleteChat tells a reply still saving from a chat still being read`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "busy") }
 
         assertEquals(DeleteChatResult.Busy, repository.deleteChat(bobChat))
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "loading") }
+        assertEquals(DeleteChatResult.ChatLoading, repository.deleteChat(bobChat))
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
     }
 
@@ -904,12 +906,13 @@ class CharacterRepositoryImplTest {
         mapOf(
             "notFound" to DeleteCharacterFailure.Failed,
             "busy" to DeleteCharacterFailure.Busy,
+            "loading" to DeleteCharacterFailure.ChatLoading,
             "failed" to DeleteCharacterFailure.Failed
         ).forEach { (error, failure) ->
             coEvery { client.deleteCharacter(any(), any()) } coAnswers { characterError(firstArg(), error) }
             assertEquals(error, failure, repository.deleteCharacter("Ash.png").deleteFailure().failure)
         }
-        coVerify(exactly = 3) { client.requestCharacters(fromServer = true) }
+        coVerify(exactly = 4) { client.requestCharacters(fromServer = true) }
         assertEquals(setOf(ChatRef("Ash.png", "Ash - 1")), hiddenChats.hiddenChats.value)
     }
 

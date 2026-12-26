@@ -98,7 +98,9 @@ fun MemoryJobsSheetContent(state: MemoryJobsUiState, actions: MemoryJobsSheetAct
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
         )
-        if (state.actionFailed) SheetErrorLine(stringResource(R.string.memory_jobs_failed))
+        if (state.actionFailed) {
+            SheetErrorLine(stringResource(if (state.isChatLoading) R.string.chat_loading_try_again else R.string.memory_jobs_failed))
+        }
         if (state.rows.isEmpty()) SheetMessage(stringResource(R.string.memory_jobs_empty), modifier = Modifier.padding(16.dp))
         state.rows.forEach { row ->
             when (row) {

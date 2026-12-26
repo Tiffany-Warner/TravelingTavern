@@ -94,6 +94,7 @@ private suspend fun SnackbarHostState.showNotDone(resources: Resources, change: 
         }
         OwnVoiceNoteChange.NoReply -> R.string.voice_fix_no_reply
         OwnVoiceNoteChange.Busy -> R.string.chat_reply_busy
+        OwnVoiceNoteChange.Loading -> R.string.chat_loading
         OwnVoiceNoteChange.Stale -> R.string.chat_message_changed
         OwnVoiceNoteChange.Failed -> R.string.chat_action_failed
     }

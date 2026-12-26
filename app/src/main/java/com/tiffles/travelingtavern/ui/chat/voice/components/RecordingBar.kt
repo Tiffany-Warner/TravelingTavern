@@ -115,6 +115,7 @@ private fun ProblemLine(problem: VoiceNoteProblem, onOpenVoiceSettings: () -> Un
         VoiceNoteProblem.NotHeard -> R.string.own_voice_not_heard
         VoiceNoteProblem.CannotHear -> R.string.own_voice_cannot_hear
         VoiceNoteProblem.NotSent -> R.string.own_voice_not_sent
+        VoiceNoteProblem.ChatLoading -> R.string.chat_send_loading
     }
     val offersSettings = problem == VoiceNoteProblem.CannotHear
     Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = if (offersSettings) 4.dp else 12.dp)) {

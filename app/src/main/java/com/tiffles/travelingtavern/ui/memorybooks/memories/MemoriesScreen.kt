@@ -112,6 +112,7 @@ fun MemoriesScreen(
             val message = when (event) {
                 MemoriesEvent.MemorySaved -> resources.getString(R.string.memories_saved)
                 MemoriesEvent.MakeFailed -> resources.getString(R.string.memories_make_failed)
+                MemoriesEvent.ChatLoading -> resources.getString(R.string.chat_loading_try_again)
                 is MemoriesEvent.SummarySaved -> resources.getString(R.string.memories_summary_saved, resources.getString(event.kind.nameRes()))
             }
             snackbar.showSnackbar(message)

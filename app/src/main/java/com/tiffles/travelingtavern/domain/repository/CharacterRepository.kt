@@ -129,6 +129,9 @@ enum class DeleteChatResult {
     /** The chat's reply is generating or not saved yet; nothing was deleted. */
     Busy,
 
+    /** It is the open chat, still being read; nothing was deleted. */
+    ChatLoading,
+
     /** Server unreachable, already gone, a SillyTavern error or no answer in time. */
     Failed
 }
@@ -137,6 +140,9 @@ enum class DeleteChatResult {
 enum class DeleteCharacterFailure {
     /** SillyTavern refused because a reply is generating. */
     Busy,
+
+    /** The open chat is still being read; nothing was deleted. */
+    ChatLoading,
 
     /** The session lease refused it before anything was sent; its scrim already says why. */
     Refused,

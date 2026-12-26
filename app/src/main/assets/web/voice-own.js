@@ -80,7 +80,7 @@
         /**
          * Sends [text] with the recording handed over as [requestId] in character [characterId]'s chat [chatFile]; [about]
          * the recording: `{ seconds, wave }`. Answers `voiceNoteResult` tagged [requestId] once the message is in the chat,
-         * or with why nothing was sent and nothing is left of it: `stale` (another chat is open), `busy`, `notConnected`,
+         * or with why nothing was sent and nothing is left of it: `stale` (another chat is open), `loading`, `busy`, `notConnected`,
          * `cancelled` or `failed`.
          */
         function sendVoiceNote(requestId, characterId, chatFile, text, about) {
@@ -121,8 +121,8 @@
             const until = Date.now() + FREE_LIMIT_MS;
             for (;;) {
                 if (mine.isCancelled) return 'cancelled';
-                const error = kit.chatLoading() || !shared.isFree(script) ? 'busy' : kit.replies().refusal(mine.chat);
-                if (error !== 'busy' || Date.now() >= until) return error;
+                const error = kit.chatIncomplete() ? 'loading' : kit.chatLoading() || !shared.isFree(script) ? 'busy' : kit.replies().refusal(mine.chat);
+                if ((error !== 'busy' && error !== 'loading') || Date.now() >= until) return error;
                 await pause(POLL_MS);
             }
         }

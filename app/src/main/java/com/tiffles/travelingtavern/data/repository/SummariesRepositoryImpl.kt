@@ -146,6 +146,7 @@ class SummariesRepositoryImpl @Inject constructor(
         ERROR_NOT_OPEN -> MemoryBooksFailure.NotOpen
         ERROR_CHANGED -> MemoryBooksFailure.Changed
         ERROR_WAITING, ERROR_BUSY -> MemoryBooksFailure.Busy
+        ERROR_LOADING -> MemoryBooksFailure.ChatLoading
         else -> MemoryBooksFailure.Failed
     }
 
@@ -212,6 +213,7 @@ class SummariesRepositoryImpl @Inject constructor(
         private const val ERROR_CHANGED = "changed"
         private const val ERROR_WAITING = "waiting"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
         val READ_TIMEOUT = 10.seconds
 
         /** How long the page may take before it presses Run; past it, it starts nothing any more. */

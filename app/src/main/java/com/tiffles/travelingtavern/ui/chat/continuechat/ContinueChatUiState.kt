@@ -40,8 +40,12 @@ sealed interface MemoriesCard {
 
 /** Make a memory first, on the Memories card. */
 sealed interface MemoryFirst {
-    /** The button; off while there is a [block]. [hasFailed]: the last one wasn't made. */
-    data class Offer(val block: MakeMemoryBlock? = null, val hasFailed: Boolean = false) : MemoryFirst
+    /** The button; off while there is a [block]. [hasFailed]: the last one wasn't made; [isChatLoading]: as the chat was still being read. */
+    data class Offer(
+        val block: MakeMemoryBlock? = null,
+        val hasFailed: Boolean = false,
+        val isChatLoading: Boolean = false
+    ) : MemoryFirst
 
     /**
      * It is being made: of the [lastMessages] last messages, or of [messages] when those aren't the last ones.

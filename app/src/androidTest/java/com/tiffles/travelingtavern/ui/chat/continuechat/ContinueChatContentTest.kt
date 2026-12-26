@@ -123,6 +123,11 @@ class ContinueChatContentTest {
             "The memory wasn't made. Try again, or start without it.", "The last 14 messages aren't in a memory, so Mara won't remember them."
         )
         composeRule.onNodeWithText("Make a memory first").assertIsEnabled()
+
+        shows(
+            book(memories = 24, uncovered = 14, first = MemoryFirst.Offer(hasFailed = true, isChatLoading = true)),
+            "SillyTavern is still loading this chat. Try again, or start without it."
+        )
     }
 
     @Test

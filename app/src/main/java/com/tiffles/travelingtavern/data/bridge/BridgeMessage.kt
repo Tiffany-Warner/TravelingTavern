@@ -84,7 +84,7 @@ sealed interface BridgeMessage {
     }
 
     /**
-     * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `notConnected` or `failed`;
+     * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `loading`, `notConnected` or `failed`;
      * [text] is set by the copy action.
      */
     @Serializable
@@ -115,7 +115,7 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy` or `failed`; [name] is
+     * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy`, `loading` or `failed`; [name] is
      * set by `createLorebook`, [uid] by `saveLorebookEntry`.
      */
     @Serializable
@@ -260,7 +260,7 @@ sealed interface BridgeMessage {
     @Serializable
     data class MindRead(val characterId: String, val chatFile: String, val on: Boolean) : BridgeMessage
 
-    /** The answer to `setMindRead`. [error]: `busy`, `notFound` (another chat is open) or `failed`. */
+    /** The answer to `setMindRead`. [error]: `busy`, `loading`, `notFound` (another chat is open) or `failed`. */
     @Serializable
     data class MindReadResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
@@ -368,7 +368,7 @@ sealed interface BridgeMessage {
     data class VoiceCancel(val requestId: String) : BridgeMessage
 
     /**
-     * The answer to `sendVoiceNote`: its message is in the chat. [error]: `stale`, `busy`, `notConnected`, `cancelled` or
+     * The answer to `sendVoiceNote`: its message is in the chat. [error]: `stale`, `busy`, `loading`, `notConnected`, `cancelled` or
      * `failed`; nothing was sent then, and its file is deleted.
      */
     @Serializable
@@ -406,7 +406,7 @@ sealed interface BridgeMessage {
     }
 
     /**
-     * The answer to `fixVoiceNote` and `deleteVoiceNote`: done and saved. [error]: `stale`, `busy`, `notConnected` or
+     * The answer to `fixVoiceNote` and `deleteVoiceNote`: done and saved. [error]: `stale`, `busy`, `loading`, `notConnected` or
      * `failed`, or `noReply` when the text was saved but no reply could be asked for.
      */
     @Serializable
@@ -659,7 +659,7 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`,
-     * `mismatch`, `busy` (a save while the open chat is being read) or `failed`.
+     * `mismatch`, `loading` (a save while the open chat is being read) or `failed`.
      */
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
@@ -833,7 +833,7 @@ sealed interface BridgeMessage {
     /**
      * The answer to `makeSummary`, tagged [requestId]. [ok]: Memory Books' Run was pressed ([jobs]: the
      * rest shows in its Jobs drawer). Otherwise nothing was started: [error] is `notOpen`,
-     * `unchecked`, `waiting`, `busy`, `changed` or `failed`.
+     * `unchecked`, `waiting`, `busy`, `loading`, `changed` or `failed`.
      */
     @Serializable
     data class SummaryStarted(val requestId: String, val ok: Boolean, val error: String? = null, val jobs: Boolean = false) : BridgeMessage

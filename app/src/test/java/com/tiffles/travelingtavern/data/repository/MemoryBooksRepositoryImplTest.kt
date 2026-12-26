@@ -296,6 +296,8 @@ class MemoryBooksRepositoryImplTest {
         answerSummariesWith(""""ok":false,"error":"mismatch"""")
 
         assertEquals(MemoryBooksFailure.Changed, failureOf(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain)))
+        answerSummariesWith(""""ok":false,"error":"loading"""")
+        assertEquals(MemoryBooksFailure.ChatLoading, failureOf(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain)))
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id, MemoryPreviewAnswer.Discard)))
         preview(2)
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answerSummaries(repository.preview.value!!.id, SummaryPreviewAnswer.Discard)))

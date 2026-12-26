@@ -161,6 +161,7 @@ class OwnVoiceNoteRepositoryImplTest {
         val answers = mapOf(
             """"ok":true""" to VoiceNoteSendResult.Sent,
             """"ok":false,"error":"notConnected"""" to VoiceNoteSendResult.NotConnected,
+            """"ok":false,"error":"loading"""" to VoiceNoteSendResult.ChatLoading,
             """"ok":false,"error":"busy"""" to VoiceNoteSendResult.NotSent
         )
         answers.forEach { (answer, expected) ->
@@ -173,7 +174,7 @@ class OwnVoiceNoteRepositoryImplTest {
             assertEquals(expected, withTimeout(5.seconds) { sending.await() })
             assertEquals(listOf(PIECE_BYTES, 1), pieces.map { it.size })
         }
-        coVerify(exactly = 3) { client.sendVoiceNote(any(), chat, "Hey", VoiceNoteAbout(6.0, recording.wave)) }
+        coVerify(exactly = 4) { client.sendVoiceNote(any(), chat, "Hey", VoiceNoteAbout(6.0, recording.wave)) }
         coVerify(exactly = 0) { client.cancelVoiceNote(any()) }
         assertEquals("the small file is gone, the recording isn't", listOf("${recording.id}.pcm"), leftFiles())
     }
@@ -280,6 +281,7 @@ class OwnVoiceNoteRepositoryImplTest {
             """"ok":false,"error":"noReply"""" to OwnVoiceNoteChange.NoReply,
             """"ok":false,"error":"notConnected"""" to OwnVoiceNoteChange.NotConnected,
             """"ok":false,"error":"busy"""" to OwnVoiceNoteChange.Busy,
+            """"ok":false,"error":"loading"""" to OwnVoiceNoteChange.Loading,
             """"ok":false,"error":"stale"""" to OwnVoiceNoteChange.Stale,
             """"ok":false,"error":"failed"""" to OwnVoiceNoteChange.Failed
         )
@@ -292,7 +294,7 @@ class OwnVoiceNoteRepositoryImplTest {
                 assertEquals(expected, withTimeout(5.seconds) { changing.await() })
             }
         }
-        coVerify(exactly = 6) { client.fixVoiceNote(any(), note, "Hi", true) }
+        coVerify(exactly = 7) { client.fixVoiceNote(any(), note, "Hi", true) }
         coEvery { client.deleteVoiceNote(any(), any()) } returns false
         assertEquals(OwnVoiceNoteChange.Failed, repository.delete(note))
     }

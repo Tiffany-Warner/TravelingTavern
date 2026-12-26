@@ -55,6 +55,9 @@ data class CharacterOptionsState(
 sealed interface CharactersEvent {
     /** Deleting [name] failed; [busy] when a reply was generating. */
     data class DeleteFailed(val name: String, val busy: Boolean) : CharactersEvent
+
+    /** Nothing was deleted: the open chat was still being read. */
+    data object ChatLoading : CharactersEvent
 }
 
 @HiltViewModel
@@ -146,6 +149,7 @@ class CharactersViewModel @Inject constructor(
                 when ((error as? DeleteCharacterException)?.failure) {
                     // The session lease's scrim already shows why.
                     DeleteCharacterFailure.Refused -> Unit
+                    DeleteCharacterFailure.ChatLoading -> _events.send(CharactersEvent.ChatLoading)
                     DeleteCharacterFailure.Busy -> _events.send(CharactersEvent.DeleteFailed(character.name, busy = true))
                     else -> _events.send(CharactersEvent.DeleteFailed(character.name, busy = false))
                 }

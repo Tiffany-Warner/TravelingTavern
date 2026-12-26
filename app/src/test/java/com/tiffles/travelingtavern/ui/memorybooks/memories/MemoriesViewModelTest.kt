@@ -222,7 +222,10 @@ class MemoriesViewModelTest {
 
         vm.makeMemory()
 
-        assertEquals(listOf(MemoriesEvent.MakeFailed), events)
+        repository.failure = MemoryBooksFailure.ChatLoading
+        vm.makeMemory()
+
+        assertEquals(listOf(MemoriesEvent.MakeFailed, MemoriesEvent.ChatLoading), events)
         assertTrue(vm.make().enabled)
     }
 

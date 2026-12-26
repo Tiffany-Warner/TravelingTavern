@@ -222,6 +222,9 @@ class ContinueChatNewMemoryTest {
         val refused = viewModel()
         refused.makeMemoryFirst()
         assertEquals(MemoryFirst.Offer(hasFailed = true), first(refused))
+        memoryBooks.failure = MemoryBooksFailure.ChatLoading
+        refused.makeMemoryFirst()
+        assertEquals(MemoryFirst.Offer(hasFailed = true, isChatLoading = true), first(refused))
         memoryBooks.failure = null
         val nothing = viewModel()
         nothing.makeMemoryFirst()

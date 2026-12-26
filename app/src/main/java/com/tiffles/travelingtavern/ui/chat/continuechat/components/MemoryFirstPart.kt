@@ -34,7 +34,8 @@ internal fun MemoryFirstPart(first: MemoryFirst, uncovered: Int, enabled: Boolea
     when (first) {
         is MemoryFirst.Offer -> {
             if (first.hasFailed) {
-                ErrorLine(stringResource(R.string.continue_chat_make_failed), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                val text = if (first.isChatLoading) R.string.continue_chat_make_loading else R.string.continue_chat_make_failed
+                ErrorLine(stringResource(text), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             CardButton(stringResource(R.string.continue_chat_make_first), onClick = actions.onMakeMemory, enabled = enabled && first.block == null)
             QuietLine(
