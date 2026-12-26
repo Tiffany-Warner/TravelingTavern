@@ -18,7 +18,8 @@
      #extensionTopBar         TopInfoBar extension's chat bar (chat name, search, new/rename/delete chat)
      #chat .drawer-opener     shortcut buttons inside the chat (welcome screen) that open a hidden drawer
      #sheld                   main column: chat + input; offset by the toolbar's height
-     #chat                    message list
+     #chat                    message list; .chat_opened while a chat is open, whose ::before is SillyTavern's text for
+                              a chat without messages (verified on 1.20.1)
      #form_sheld              SillyTavern's input area (input row, Quick Replies, delete-mode bar)
      #bg1                     SillyTavern's chat background
      .mes[is_user][is_system] one message; .mesAvatarWrapper, .swipe_left,
@@ -121,6 +122,16 @@ body.tt-clean #chat {
 
 body.tt-clean.tt-has-bg #chat {
     background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* SillyTavern's text in a chat without messages, made for a dark page. */
+body.tt-clean #chat.chat_opened:not(:has(> .mes))::before {
+    color: var(--tt-on-surface-variant);
+    opacity: 1;
+}
+
+body.tt-clean.tt-has-bg #chat.chat_opened:not(:has(> .mes))::before {
+    color: rgba(255, 255, 255, 0.8);
 }
 
 /* While the app's actions sheet covers the bottom of the chat, extra room below the messages lets
