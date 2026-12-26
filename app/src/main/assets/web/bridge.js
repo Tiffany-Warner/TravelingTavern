@@ -3979,7 +3979,7 @@
             const chatSource = String((ctx[A.chatSettings] || {})[A.chatSourceField] || '');
             const textType = String((ctx[A.textSettings] || {})[A.textTypeField] || '');
             const connected = isModelConnected(ctx);
-            const bypassed = connected && ctx[M.onlineStatus] === results[1][A.translate](A.bypassedStatus);
+            const bypassed = connected && A.bypassedStatuses.some(function (status) { return ctx[M.onlineStatus] === results[1][A.translate](status); });
             post('apiConnection', Object.assign({
                 api: api,
                 chatSource: chatSource,

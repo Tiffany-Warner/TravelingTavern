@@ -1611,14 +1611,14 @@
             autoConnectCheckbox: '#auto-connect-checkbox',
             autoConnectEvent: 'input',
             /**
-             * The status SillyTavern sets for a check it skips (`t\`Status check bypassed\``): Custom
-             * whenever its check fails, OpenAI and Text Completion Generic / Text Generation WebUI with
-             * Bypass status check on. Compared through SillyTavern's own `translate`, so any UI
+             * The statuses SillyTavern sets for a check it skips: Custom whenever its check fails, OpenAI and
+             * Text Completion Generic / Text Generation WebUI with Bypass status check on. The second one is
+             * new in 1.20: Custom with a login method of its own (openai.js getStatusOpen). Compared through SillyTavern's own `translate`, so any UI
              * language matches.
              */
             i18nModulePath: '/scripts/i18n.js',
             translate: 'translate',
-            bypassedStatus: 'Status check bypassed',
+            bypassedStatuses: Object.freeze(['Status check bypassed', 'Not checked; use Test Message']),
             secretsModulePath: '/scripts/secrets.js',
             /** secrets.js exports: SECRET_KEYS (name → key) and secret_state (live binding). */
             secretKeys: 'SECRET_KEYS',
