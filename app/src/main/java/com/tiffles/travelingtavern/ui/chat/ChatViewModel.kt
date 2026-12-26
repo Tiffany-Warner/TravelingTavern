@@ -27,6 +27,7 @@ import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -195,7 +196,7 @@ class ChatViewModel @Inject constructor(
     var input by mutableStateOf("")
         private set
 
-    /** Main thread only. The chat [input] belongs to, which keeps it when the user leaves; null until one is open. */
+    /** Main thread only. The chat [input] belongs to, which keeps it when the user leaves; null until its file is known. */
     private var inputChat: ChatRef? = null
 
     private val openStatus = MutableStateFlow(OpenStatus.Opening)
@@ -286,10 +287,12 @@ class ChatViewModel @Inject constructor(
 
     init {
         characters.setChatVisible(true)
+        // Before the chat is open: the user can type meanwhile, and that goes on from the kept text.
+        followedChatFile?.let(::showInputOf)
         viewModelScope.launch {
             chat.pageChat.collect { page ->
                 pageChat = page
-                if (isOpen) showInput()
+                if (isOpen) showInputOfPage()
                 guardCharacter()
             }
         }
@@ -324,7 +327,8 @@ class ChatViewModel @Inject constructor(
             chat.latestActionTaps.collect(::onLatestAction)
         }
         viewModelScope.launch {
-            chat.impersonations.collect(::changeInput)
+            // One that arrives before this chat is open was asked for in the chat the user came from.
+            chat.impersonations.collect { text -> if (isOpen) changeInput(text) }
         }
         // Last, so the open's outcome is judged with the page's chat and generation state known.
         reopen()
@@ -381,7 +385,6 @@ class ChatViewModel @Inject constructor(
         // Stored before it starts: on Main.immediate the body can finish (and reopen) synchronously.
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             openFollowedChat()
-            if (isOpen) showInput()
             openJob = null
             if (pageChangedWhileOpening) {
                 pageChangedWhileOpening = false
@@ -411,6 +414,7 @@ class ChatViewModel @Inject constructor(
             .onSuccess { opened ->
                 if (opened != null) followedChatFile = opened
                 openStatus.value = OpenStatus.Open
+                if (opened != null) showInputOf(opened) else showInputOfPage()
             }
             .onFailure { error ->
                 openStatus.value = when {
@@ -420,6 +424,8 @@ class ChatViewModel @Inject constructor(
                     pageChat?.characterId == characterId -> OpenStatus.Open
                     else -> OpenStatus.Failed
                 }
+                // Unconfirmed: the page may still show another chat of this character, and Send goes there.
+                if (isOpen) showInputOfPage()
             }
     }
 
@@ -445,27 +451,42 @@ class ChatViewModel @Inject constructor(
         inputChat?.let { unsentTexts.keep(it, text) }
     }
 
-    /** The open chat's unsent text is in the field, whichever way the page came to that chat. */
-    private fun showInput() {
-        val file = followedChatFile ?: pageChat?.takeIf { it.characterId == characterId }?.chatFile
-        if (file != null) showInputOf(file)
+    /** The field has the unsent text of the chat the page shows, which is the one Send goes to. */
+    private fun showInputOfPage() {
+        pageChat?.takeIf { it.characterId == characterId }?.chatFile?.let(::showInputOf)
     }
 
+    /** The unsent text of [chatFile] is in the field, followed by what was typed before any file was known. */
     private fun showInputOf(chatFile: String) {
         val shown = ChatRef(characterId, chatFile)
         if (inputChat == shown) return
         val typedBefore = input.takeIf { inputChat == null }.orEmpty()
         inputChat = shown
         restoredText = null
-        if (typedBefore.isEmpty()) input = unsentTexts.textOf(shown) else changeInput(typedBefore)
+        changeInput(listOf(unsentTexts.textOf(shown), typedBefore).filter { it.isNotEmpty() }.joinToString("\n"))
     }
 
     /** [text] wasn't sent after all: it is back in the field, or kept for [from] when another chat is open now. Never over new typing. */
     private fun putBack(text: String, from: ChatRef?) {
         if (from == inputChat) {
             if (input.isEmpty()) changeInput(text)
-        } else if (from != null && unsentTexts.textOf(from).isEmpty()) {
-            unsentTexts.keep(from, text)
+        } else {
+            keepUnsent(text, from)
+        }
+    }
+
+    private fun keepUnsent(text: String, from: ChatRef?) {
+        if (from != null && unsentTexts.textOf(from).isEmpty()) unsentTexts.keep(from, text)
+    }
+
+    /** Sends [text]. When the user leaves before it was on its way to SillyTavern, it stays unsent and is kept for [from]. */
+    private suspend fun sendOrKeep(text: String, from: ChatRef?): ChatActionResult {
+        var isOnItsWay = false
+        try {
+            return chat.send(text, characterId = characterId, onHandedOver = { isOnItsWay = true })
+        } catch (e: CancellationException) {
+            if (!isOnItsWay) keepUnsent(text, from)
+            throw e
         }
     }
 
@@ -478,7 +499,7 @@ class ChatViewModel @Inject constructor(
         // Set before sending, so a notice can't arrive before the app knows about the send.
         replyStart = ReplyStart.Send(text)
         viewModelScope.launch {
-            val result = chat.send(text, characterId = characterId)
+            val result = sendOrKeep(text, from)
             // Done, or sent with no answer in time (the message may be in the chat): the field
             // stays empty and nothing new shows.
             if (result is ChatActionResult.Done || result == ChatActionResult.TimedOut) return@launch

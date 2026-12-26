@@ -1810,7 +1810,7 @@
      * deleteCharacter would wait on a confirm popup in the hidden page. Answers `characterResult`
      * tagged [requestId]: ok only when SillyTavern returned true and its re-read list no longer has
      * [id]; `notFound` (not in the page's list), `busy` (a reply generating or not yet saved:
-     * closing the chat then would lose it; or the open chat being read), else `failed`.
+     * closing the chat then would lose it), `loading` (the open chat is being read), else `failed`.
      */
     function deleteCharacter(requestId, id) {
         function answer(ok, error) {

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.chat
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
@@ -20,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.tappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.cancel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -278,10 +280,15 @@ class ChatViewModelTest {
         repository.characters.value = listOf(character("Tide Pods"))
         chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - A")
         repository.openUnconfirmed = true
+        unsentTexts.keep(ChatRef("Tide Pods.png", "Tide Pods - A"), "For A")
+        unsentTexts.keep(ChatRef("Tide Pods.png", "Tide Pods - B"), "For B")
         createViewModel(chatFile = "Tide Pods - B")
         collectState()
 
         assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals("For A", viewModel.input) // Send goes to A
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - B")
+        assertEquals("For B", viewModel.input)
     }
 
     @Test
@@ -792,6 +799,67 @@ class ChatViewModelTest {
         assertEquals("", viewModel.input)
         chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
         assertEquals("Good morn", viewModel.input)
+    }
+
+    @Test
+    fun `what is typed while a chat opens goes on from its kept text, and is kept too`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.openGate = CompletableDeferred()
+        openReadyChat(here.chatFile)
+        assertEquals("Good morn", viewModel.input)
+        viewModel.onInputChange("Good morning")
+        assertEquals(mapOf(here to "Good morning"), unsentTexts.texts)
+        repository.openGate!!.complete(Unit)
+        assertEquals("Good morning", viewModel.input)
+    }
+
+    @Test
+    fun `what is typed before the chat's file is known comes after the kept text`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.currentChatFile = null
+        openReadyChat()
+        viewModel.onInputChange("Hi")
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        assertEquals("Good morn\nHi", viewModel.input)
+        assertEquals(mapOf(here to "Good morn\nHi"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me's text from the chat before never lands in the one that waits to open`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
+        chat.generating.value = true
+        repository.openUnconfirmed = true
+        createViewModel(here.chatFile)
+        collectState()
+        viewModel.onScreenVisible(true)
+        assertEquals(ChatUiState.WaitingForReply(character("Tide Pods")), viewModel.uiState.value)
+
+        chat.impersonations.emit("Bob's text")
+        repository.openUnconfirmed = false
+        chat.generating.value = false
+
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals("Good morn", viewModel.input)
+        assertEquals(mapOf(here to "Good morn"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `leaving right after Send keeps the text unless it was on its way`() = runTest {
+        openReadyChat(here.chatFile)
+        chat.sendSuspends = true
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        viewModel.viewModelScope.cancel()
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+
+        chat.sendSuspends = false
+        chat.sendAnswerSuspends = true
+        openReadyChat(here.chatFile)
+        viewModel.onSend()
+        viewModel.viewModelScope.cancel()
+        assertTrue(unsentTexts.texts.isEmpty())
     }
 
     @Test

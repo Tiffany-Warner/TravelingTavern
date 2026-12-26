@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -67,16 +68,21 @@ class FakeChatSessionRepository : ChatSessionRepository {
 
     /** True: [send] waits for [releaseSend] before answering (typing meanwhile). */
     var sendSuspends = false
+
+    /** True: [send] has reached the page, which never answers. */
+    var sendAnswerSuspends = false
     private val sendGate = CompletableDeferred<Unit>()
 
     fun releaseSend() {
         sendGate.complete(Unit)
     }
 
-    override suspend fun send(text: String, characterId: String): ChatActionResult {
+    override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult {
         sendCalls++
         actedFor += characterId
         if (sendSuspends) sendGate.await()
+        onHandedOver()
+        if (sendAnswerSuspends) awaitCancellation()
         if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
         return sendResult
     }

@@ -63,8 +63,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
             client.messageAction(requestId, messageId, sendDate, action.wireName(), characterId)
         }
 
-    override suspend fun send(text: String, characterId: String): ChatActionResult =
-        request(ACTION_TIMEOUT) { requestId -> client.sendMessage(requestId, text, characterId) }
+    override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.sendMessage(requestId, text, characterId).also { isSent -> if (isSent) onHandedOver() } }
 
     override suspend fun regenerateReply(characterId: String): ChatActionResult =
         request(ACTION_TIMEOUT) { requestId -> client.regenerateReply(requestId, characterId) }

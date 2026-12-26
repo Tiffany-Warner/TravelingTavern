@@ -55,8 +55,9 @@ interface ChatSessionRepository {
      * [ChatActionResult.NotConnected]: no model is connected, nothing sent.
      * [ChatActionResult.Failed]: refused by the session lease, nothing sent.
      * [ChatActionResult.TimedOut]: sent, no answer in time (the message may be in the chat).
+     * [onHandedOver]: the page has it now; a cancel before that means that nothing was sent.
      */
-    suspend fun send(text: String, characterId: String): ChatActionResult
+    suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit = {}): ChatActionResult
 
     /**
      * A reply to the user's message that's last in the chat, with SillyTavern's own regenerate
