@@ -483,7 +483,7 @@
             const ctx = kit.context();
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
             if (kit.chatIncomplete()) return 'loading';
-            if (kit.replyRunning(ctx) || isRequestStarting()) return 'busy';
+            if (kit.replyRunning(ctx) || kit.refusesReply(ctx) || isRequestStarting()) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
         }
 

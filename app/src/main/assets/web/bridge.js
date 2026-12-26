@@ -2162,6 +2162,15 @@
         return state !== S.swipeStateNone;
     }
 
+    /**
+     * Nothing may ask for a reply now. [isSillyTavernBusy], and also until the last reply is saved: SillyTavern shows Send
+     * again before that save. It then ignores a Send without a word, and skips the save of a reply that ends while
+     * another save runs.
+     */
+    function refusesReply(ctx) {
+        return isSillyTavernBusy(ctx) || replySavePending() || !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
+    }
+
     /** Send is refused with no Stop to end it: hidden by the flags, or the chat isn't all there ([chatIncomplete]). */
     function isSendBlocked() {
         if (isStopShown()) return false;
@@ -3562,7 +3571,7 @@
          * SillyTavern's regenerate neither deletes it nor adds it again; with a character's message
          * last it would delete that message, hence the check. Answers `chatResult` tagged [requestId];
          * `stale` too when the page doesn't show character [expectedId]; `busy` while SillyTavern
-         * would ignore it, `loading` while the chat is being read ([chatIncomplete]).
+         * would ignore it or a save runs ([refusesReply]), `loading` while the chat is being read ([chatIncomplete]).
          */
         regenerateReply: function (requestId, expectedId) {
             const ctx = context();
@@ -3574,7 +3583,7 @@
                 postChatResult(requestId, false, 'loading');
             } else if (!last || !last[S.message.isUser]) {
                 postChatResult(requestId, false, 'stale');
-            } else if (isSillyTavernBusy(ctx)) {
+            } else if (refusesReply(ctx)) {
                 postChatResult(requestId, false, 'busy');
             } else if (!isModelConnected(ctx)) {
                 postChatResult(requestId, false, NOT_CONNECTED);
@@ -3593,8 +3602,8 @@
         /**
          * Runs [action] on message [messageId] if it still has [sendDate] and the page shows
          * character [expectedId] (else `stale`), and answers with a `chatResult` tagged [requestId].
-         * Only copy runs during a generation; regenerate and continue answer `busy` whenever
-         * SillyTavern would ignore them (isSillyTavernBusy), and branch, which opens another chat, while the
+         * Only copy runs during a generation; regenerate and continue answer `busy` while
+         * [refusesReply], and branch, which opens another chat, while the
          * open one is being saved. While the chat is being read
          * ([chatIncomplete]) everything answers `loading`, a copy only when its message isn't there.
          */
@@ -3611,7 +3620,7 @@
                 postChatResult(requestId, false, 'loading');
             } else if (!message || sendDateOf(message) !== String(sendDate)) {
                 postChatResult(requestId, false, 'stale');
-            } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? isSillyTavernBusy(ctx) : generating || (action === 'branch' && chatSavePending()))) {
+            } else if (action !== 'copy' && (GENERATING_ACTIONS.indexOf(action) >= 0 ? refusesReply(ctx) : generating || (action === 'branch' && chatSavePending()))) {
                 postChatResult(requestId, false, 'busy');
             } else if (GENERATING_ACTIONS.indexOf(action) >= 0 && !isModelConnected(ctx)) {
                 postChatResult(requestId, false, NOT_CONNECTED);
@@ -3633,7 +3642,7 @@
          * Sends [text] through SillyTavern's own send (a `/command` runs as if typed there) and
          * answers `chatResult` tagged [requestId]: ok once sent, `stale` (nothing sent) when the page
          * doesn't show character [expectedId], `busy` (before touching the textarea) while SillyTavern
-         * would ignore the click (isSillyTavernBusy), `loading` while the chat is being read ([chatIncomplete]:
+         * would ignore the click ([refusesReply]), `loading` while the chat is being read ([chatIncomplete]:
          * the message would be saved as the whole chat), `notConnected` (before touching the textarea) when no
          * model is connected, `failed` without the textarea. A `/command` skips the connection check,
          * as in SillyTavern, which runs commands before checking.
@@ -3645,7 +3654,7 @@
                 postChatResult(requestId, false, 'stale');
             } else if (refusesChatWrite(context())) {
                 postChatResult(requestId, false, 'loading');
-            } else if (isSillyTavernBusy(context())) {
+            } else if (refusesReply(context())) {
                 // SillyTavern would ignore the click and leave the text in its hidden field.
                 postChatResult(requestId, false, 'busy');
             } else if (!message.trim().startsWith('/') && !isModelConnected(context())) {
@@ -3663,12 +3672,11 @@
 
         /**
          * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
-         * when no model is connected, `busy` while a part's reply is starting: SillyTavern would run
-         * both; `loading` while the chat is being read; `stale` when the page doesn't show character
+         * when no model is connected, `busy` while [refusesReply]; `loading` while the chat is being read; `stale` when the page doesn't show character
          * [expectedId]); the text arrives as `impersonateReady`, with its chat.
          */
         impersonate: function (requestId, expectedId) {
-            const refused = !showsCharacter(expectedId) ? 'stale' : refusesChatWrite(context()) ? 'loading' : replyStarting() ? 'busy' : null;
+            const refused = !showsCharacter(expectedId) ? 'stale' : refusesChatWrite(context()) ? 'loading' : refusesReply(context()) ? 'busy' : null;
             if (refused) {
                 postChatResult(requestId, false, refused);
                 return;
@@ -4482,7 +4490,7 @@
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
         readLorebook: readLorebookFresh, popupModule: popupModule, scriptModule: scriptModule,
-        modelConnected: isModelConnected, replyRunning: isReplyRunning, postJson: postJson,
+        modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson,
         /** Reads the characters from the server again and sends them to the app. */
         refreshCharacters: function () { return sendCharacters(true); },
         /** Another part is making something (Memory Books a memory or a summary). */
