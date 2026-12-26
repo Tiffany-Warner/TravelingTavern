@@ -669,7 +669,7 @@
                 answer = await limitedTry(mine, form, keys);
             } catch (e) {
                 if (!mine.controller.signal.aborted) kit.postError('Voice service not connected: ' + (e && e.name));
-                if (e && e.isUnreached && await mayBeBlocked(form)) answer = { ok: false, error: 'maybeBlocked' };
+                if (e && e.isUnreached && await mayBeBlocked(form).catch(function () { return false; })) answer = { ok: false, error: 'maybeBlocked' };
             }
             if (answer.ok) tried = null;
             if (attempt === mine) attempt = null;

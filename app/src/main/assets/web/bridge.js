@@ -2132,6 +2132,10 @@
     const STUCK_AFTER_MS = 30000;
     /** The one timer for the current occurrence, or null. */
     let stuckTimer = null;
+    /** How many times in a row [checkStuck] has found Send blocked. */
+    let stuckLooks = 0;
+    /** The user asked for a reply while the last one wasn't saved ([refusesReply]). */
+    let saveRefused = false;
     /** The `cause` of the `pageStuck` posted last: `chat` or `reply`, null when nothing is stuck. */
     let stuck = null;
 
@@ -2165,17 +2169,29 @@
     /**
      * Nothing may ask for a reply now. [isSillyTavernBusy], and also until the last reply is saved: SillyTavern shows Send
      * again before that save. It then ignores a Send without a word, and skips the save of a reply that ends while
-     * another save runs.
+     * another save runs. If the save lasts, the app offers Refresh ([checkStuck]).
      */
     function refusesReply(ctx) {
-        return isSillyTavernBusy(ctx) || replySavePending() || !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
+        if (isReplyUnsaved()) {
+            saveRefused = true;
+            checkStuck();
+            return true;
+        }
+        return isSillyTavernBusy(ctx);
     }
 
-    /** Send is refused with no Stop to end it: hidden by the flags, or the chat isn't all there ([chatIncomplete]). */
+    function isReplyUnsaved() {
+        return replySavePending() || !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
+    }
+
+    /**
+     * Send is refused with no Stop to end it: hidden by the flags, the chat isn't all there ([chatIncomplete]), or a
+     * save the user has been refused for still runs. A save nobody waits for doesn't count, however slow.
+     */
     function isSendBlocked() {
         if (isStopShown()) return false;
         const ctx = context();
-        return sendHiddenByFlags() || (!!ctx && chatIncomplete(ctx));
+        return sendHiddenByFlags() || (!!ctx && chatIncomplete(ctx)) || (saveRefused && isReplyUnsaved());
     }
 
     /** What is stuck while [isSendBlocked]: the open chat's messages don't arrive, or the last reply's save doesn't end. */
@@ -2191,22 +2207,26 @@
     }
 
     /**
-     * Called whenever [isSendBlocked] may have changed: one timer per occurrence; still so when it
-     * fires, `pageStuck` with its cause, and the app offers Refresh. Posted with null once it's over.
+     * Called whenever [isSendBlocked] may have changed: looks again every second, and once it has been so
+     * all the time for the bound, `pageStuck` with its cause, and the app offers Refresh. Posted with null
+     * once it's over.
      */
     function checkStuck() {
         if (!isSendBlocked()) {
             if (stuckTimer !== null) clearTimeout(stuckTimer);
             stuckTimer = null;
+            stuckLooks = 0;
+            saveRefused = false;
             reportStuck(null);
             return;
         }
         if (stuckTimer !== null) return;
         stuckTimer = setTimeout(function () {
             stuckTimer = null;
-            if (isSendBlocked()) reportStuck(stuckCause());
+            stuckLooks++;
+            if (isSendBlocked() && stuckLooks * STUCK_POLL_MS >= STUCK_AFTER_MS) reportStuck(stuckCause());
             checkStuck();
-        }, stuck ? STUCK_POLL_MS : STUCK_AFTER_MS);
+        }, STUCK_POLL_MS);
     }
 
     /** Arms the save watch for the reply that just ended; its first chat save ends [replySavePending]. */
@@ -3801,7 +3821,7 @@
             const ctx = context();
             const refused = chatWriteRefusal();
             if (refused) {
-                postChatResult(requestId, false, refused);
+                postChatResult(requestId, false, refused === 'loading' ? incompleteError() : refused);
                 return;
             }
             if (!ctx || !currentCharacterId(ctx)) {
@@ -4526,7 +4546,8 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
-        chatLoadFailed: chatLoadFailed,
+        /** For an action the user asked for, like `chatIncomplete`. */
+        chatLoadFailed: function () { return chatLoadFailed() && refusesChatWrite(context()); },
         incompleteError: incompleteError,
         noteChatWrite: noteChatWrite, asChatSave: asChatSave, isChatChanging: isChatChanging, clickMessageButton: clickMessageButton,
         /** Deletes message [id] as the app's own Delete does. */
