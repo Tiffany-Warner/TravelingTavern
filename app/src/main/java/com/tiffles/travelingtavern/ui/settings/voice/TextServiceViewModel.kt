@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.voice
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,7 +51,10 @@ class TextServiceViewModel @Inject constructor(
     private val page: PageRepository
 ) : ViewModel() {
 
-    /** The API key field. Not in the UI state or saved anywhere, and emptied by every save. */
+    /**
+     * The API key field. Not in the UI state or saved anywhere, and emptied by every save. A save that failed puts the key
+     * back, so trying again can't quietly go on without it.
+     */
     val keyField = TextFieldState()
 
     private val local = MutableStateFlow(LocalState(picked = savedStateHandle.get<String>(KEY_PICKED)?.let(TextService::valueOf)))
@@ -94,6 +98,8 @@ class TextServiceViewModel @Inject constructor(
         local.update { it.copy(picked = service, isSaving = true, problem = null) }
         viewModelScope.launch {
             val problem = voices.setTextService(service, key).problem()
+            // Nothing can be typed or picked while it saves, so the field is still this service's.
+            if (problem != null && keyField.text.isEmpty()) keyField.setTextAndPlaceCursorAtEnd(key)
             local.update { it.copy(isSaving = false, problem = problem) }
             if (problem == null) _saved.send(Unit)
         }

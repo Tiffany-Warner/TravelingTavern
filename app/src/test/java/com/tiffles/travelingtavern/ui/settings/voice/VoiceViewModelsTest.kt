@@ -191,6 +191,19 @@ class VoiceViewModelsTest {
     }
 
     @Test
+    fun `a key whose save failed is back in the field and goes along with the next try`() = runTest(dispatcher) {
+        val vm = textService(toText = TextService.Groq, keys = setOf(TextService.Groq))
+        vm.keyField.setTextAndPlaceCursorAtEnd("abc")
+        voiceRepository.change = VoiceServiceChange.Failed
+        vm.use()
+        assertEquals("abc", vm.keyField.text.toString())
+        voiceRepository.change = VoiceServiceChange.Saved
+        vm.use()
+        assertEquals("", vm.keyField.text.toString())
+        assertEquals(List(2) { TextService.Groq to "abc" }, voiceRepository.textServices)
+    }
+
+    @Test
     fun `a key typed for one service never goes to another, and the pick outlives Android closing the app`() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         val vm = textService(handle = handle)
