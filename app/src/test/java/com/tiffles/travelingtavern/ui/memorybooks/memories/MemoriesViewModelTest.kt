@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
@@ -185,6 +187,19 @@ class MemoriesViewModelTest {
         val reads = repository.bookReads
         advanceTimeBy(1.hours)
         assertEquals(reads, repository.bookReads)
+    }
+
+    @Test
+    fun `a command that ends without a job or a memory takes the line away`() = runTest(dispatcher) {
+        repository.book = book(emptyList()).copy(processing = true)
+        repository.memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), null)
+        val vm = viewModel()
+        advanceTimeBy(1.hours)
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.book = book(emptyList())
+        repository.memoryCommand.value = null
+        advanceTimeBy(1.milliseconds)
+        assertEquals(null, vm.make().block)
     }
 
     @Test

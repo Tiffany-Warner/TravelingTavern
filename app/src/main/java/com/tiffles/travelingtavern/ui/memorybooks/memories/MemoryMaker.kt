@@ -97,7 +97,11 @@ class MemoryMaker(
         memoryBooks.preview.map { it?.id }.distinctUntilChanged().drop(1)
     ).map { }
 
-    /** A command, a job or a review of this chat's memory shows, so [changes] or the command tells when it is over. */
+    /** Memory Books is done with a command for this chat. Without a job, nothing else tells that the memory failed. */
+    val commandOver: Flow<Unit> =
+        memoryBooks.memoryCommand.map { it?.chat.isHere() }.distinctUntilChanged().drop(1).filter { runs -> !runs }.map { }
+
+    /** A command, a job or a review of this chat's memory shows, so [changes] or [commandOver] tells when it is over. */
     private val tellsItself: Boolean
         get() = memoryBooks.memoryCommand.value?.chat.isHere() ||
             (memoryBooks.preview.value as? MemoryPreview)?.let { !it.titleLocked && it.chat.isHere() } == true ||

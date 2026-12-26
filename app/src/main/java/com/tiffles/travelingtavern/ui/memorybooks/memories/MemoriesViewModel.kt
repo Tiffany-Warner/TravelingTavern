@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.isChatLoading
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.merge
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -122,7 +123,7 @@ class MemoriesViewModel @Inject constructor(
                 if (shown == null || shown == name) load(showLoading = false)
             }
         }
-        viewModelScope.launch { maker.changes.collect { load(showLoading = false) } }
+        viewModelScope.launch { merge(maker.changes, maker.commandOver).collect { load(showLoading = false) } }
         viewModelScope.launch {
             summaries.run.collect { run ->
                 if (run?.state == SummaryRunState.Saved && run.chatFile == chatFile && run.characterId == characterId) {

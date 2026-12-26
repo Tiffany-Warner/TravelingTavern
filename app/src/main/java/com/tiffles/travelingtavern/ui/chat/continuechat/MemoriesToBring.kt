@@ -27,9 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -97,7 +95,7 @@ internal class MemoriesToBring(
             }
         }
         scope.launch { watchForFailedJobs() }
-        scope.launch { memoryBooks.memoryCommand.map { it.isHere() }.distinctUntilChanged().drop(1).collect { runs -> if (!runs) onCommandOver() } }
+        scope.launch { maker.commandOver.collect { onCommandOver() } }
         // A review or a pop-up tells its own story: when nothing is saved right after it, that was the user's answer.
         scope.launch {
             combine(memoryBooks.preview, memoryBooks.popupWaiting) { preview, waiting -> waiting || preview.isMemoryHere() }
