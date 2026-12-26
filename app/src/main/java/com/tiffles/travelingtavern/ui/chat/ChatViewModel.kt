@@ -28,8 +28,8 @@ import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -604,9 +604,10 @@ class ChatViewModel @Inject constructor(
     /**
      * SillyTavern wrote [written] for the user: it goes in the field of the chat it was asked for in, in place
      * of what is there. While that chat is being opened (again), or isn't the one in the field, it goes after
-     * that chat's text instead, which the user may be typing.
+     * that chat's text instead, which the user may be typing. Stopped before the first word, there is nothing to put in.
      */
     private fun onWrittenForMe(written: WrittenForMe) {
+        if (written.text.isBlank()) return
         val isInField = written.chat == inputChat
         val before = if (isInField) input.takeUnless { isOpen }.orEmpty() else unsentTexts.textOf(written.chat)
         val text = joined(before, written.text)

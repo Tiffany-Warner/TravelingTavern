@@ -2262,9 +2262,9 @@
     let impersonateChat = null;
 
     function onGenerationStarted(type, options, dryRun) {
-        if (dryRun || type === 'quiet') return;
+        if (dryRun || type === S.scene.types.quiet) return;
         generationType = type;
-        const ctx = type === 'impersonate' ? context() : null;
+        const ctx = type === S.scene.types.impersonate ? context() : null;
         if (ctx) impersonateChat = { characterId: currentCharacterId(ctx), chatFile: currentChatFile(ctx) };
         refreshChatDecorations();
     }

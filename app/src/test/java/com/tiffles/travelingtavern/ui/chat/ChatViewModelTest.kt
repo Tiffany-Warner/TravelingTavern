@@ -45,7 +45,7 @@ import org.junit.Test
 class ChatViewModelTest {
 
     private val repository = FakeCharacterRepository()
-    private val chat = FakeChatSessionRepository()
+    private var chat = FakeChatSessionRepository()
     private val personas = FakePersonaRepository()
     private val lease = FakeLeaseRepository()
     private lateinit var savedState: SavedStateHandle
@@ -881,6 +881,39 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `Write for me stopped before its first word leaves the typed text alone`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("wave")
+        viewModel.onWriteForMe()
+        chat.impersonations.emit(WrittenForMe(here, ""))
+        assertEquals("wave", viewModel.input)
+        assertEquals(mapOf(here to "wave"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me says so when the page shows another character`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.impersonateResult = ChatActionResult.Stale
+        viewModel.onWriteForMe()
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
+    }
+
+    @Test
+    fun `what is typed while a message is on its way stays, whether the message left or not`() = runTest {
+        listOf(ChatActionResult.Done(), ChatActionResult.NotSent).forEach { result ->
+            chat = FakeChatSessionRepository().apply { sendSuspends = true; sendResult = result }
+            openReadyChat(here.chatFile)
+            viewModel.onInputChange("Good morning!")
+            viewModel.onSend()
+            viewModel.onInputChange("Something else")
+            chat.releaseSend()
+            assertEquals("Something else", viewModel.input)
+            assertEquals(mapOf(here to "Something else"), unsentTexts.texts)
+        }
+    }
+
+    @Test
     fun `Write for me's text for another chat of this character waits there`() = runTest {
         openReadyChat(here.chatFile)
         viewModel.onInputChange("Good morn")
@@ -903,7 +936,7 @@ class ChatViewModelTest {
         assertEquals(1, chat.sendCalls)
         assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
 
-        // Never over new typing, and never into another chat.
+        // Never into another chat.
         chat.sendSuspends = true
         viewModel.onSend()
         chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
