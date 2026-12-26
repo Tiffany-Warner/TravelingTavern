@@ -36,6 +36,7 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -63,6 +64,7 @@ class CharacterRepositoryImpl @Inject constructor(
     private val returnCheck: ReturnCheck,
     private val leaseStore: LeaseStateStore,
     private val voices: PhoneVoiceStore,
+    private val unsentTexts: UnsentTextRepository,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -117,6 +119,7 @@ class CharacterRepositoryImpl @Inject constructor(
                 else -> DeleteChatResult.Failed
             }
         }
+        unsentTexts.keep(chat, "")
         refresh()
         return DeleteChatResult.Deleted
     }
@@ -273,6 +276,7 @@ class CharacterRepositoryImpl @Inject constructor(
         if (failure == null) {
             forgetHiddenChats(characterId)
             forgetVoice(characterId)
+            unsentTexts.forgetCharacter(characterId)
             return Result.success(Unit)
         }
         Log.w(TAG, "Delete character failed: ${failure.second}")

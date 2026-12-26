@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
+import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
@@ -57,6 +58,8 @@ class ChatViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val unsentTexts = FakeUnsentTextRepository()
+
     private fun createViewModel(chatFile: String? = null, saved: Map<String, Any?> = emptyMap()) {
         savedState = SavedStateHandle(
             mapOf(
@@ -64,7 +67,7 @@ class ChatViewModelTest {
                 Routes.FullScreen.Chat.ARG_CHAT_FILE to chatFile
             ) + saved
         )
-        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease)
+        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease, unsentTexts)
     }
 
     private fun TestScope.collectState() {
@@ -748,6 +751,73 @@ class ChatViewModelTest {
         assertEquals("Good morning!", viewModel.input)
         assertEquals(listOf<ChatEvent>(ChatEvent.SendLoading, ChatEvent.ChatLoading, ChatEvent.ChatLoading), events)
         assertTrue(chat.sent.isEmpty())
+    }
+
+    private val here = ChatRef("Tide Pods.png", "Tide Pods - 1")
+    private val there = ChatRef("Tide Pods.png", "Tide Pods - 2")
+
+    @Test
+    fun `unsent text comes back in its own chat only, until it is sent or cleared`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        openReadyChat(there.chatFile)
+        assertEquals("", viewModel.input)
+        viewModel.onInputChange("Other")
+        openReadyChat(here.chatFile)
+        assertEquals("Good morn", viewModel.input)
+
+        viewModel.onSend()
+        assertEquals("", viewModel.input)
+        assertEquals(mapOf(there to "Other"), unsentTexts.texts)
+        openReadyChat(there.chatFile)
+        viewModel.onInputChange("")
+        assertTrue(unsentTexts.texts.isEmpty())
+    }
+
+    @Test
+    fun `the page going to another chat of this character swaps the text, and a new chat starts empty`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
+        assertEquals("", viewModel.input)
+        chat.chatChanges.emit(OpenChat(here.characterId, here.chatFile))
+        assertEquals("Good morn", viewModel.input)
+    }
+
+    @Test
+    fun `a chat opened without a file name takes its text once the page names it`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.currentChatFile = null
+        openReadyChat()
+        assertEquals("", viewModel.input)
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        assertEquals("Good morn", viewModel.input)
+    }
+
+    @Test
+    fun `a refused send puts the text back for the chat it was typed in`() = runTest {
+        openReadyChat(here.chatFile)
+        chat.sendResult = ChatActionResult.Busy
+        chat.sendSuspends = true
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
+        chat.releaseSend()
+
+        assertEquals("", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Restart chat takes the deleted chat's text along, Start new chat leaves it`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        viewModel.onStartNewChat()
+        viewModel.onConfirm()
+        assertEquals(mapOf(here to "Good morn"), unsentTexts.texts)
+        viewModel.onRestartChat()
+        viewModel.onConfirm()
+        assertTrue(unsentTexts.texts.isEmpty())
     }
 
     @Test

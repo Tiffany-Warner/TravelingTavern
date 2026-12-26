@@ -23,6 +23,7 @@ import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -172,7 +173,8 @@ class ChatViewModel @Inject constructor(
     private val chat: ChatSessionRepository,
     private val getMessageActions: GetMessageActionsUseCase,
     personas: PersonaRepository,
-    private val lease: LeaseRepository
+    private val lease: LeaseRepository,
+    private val unsentTexts: UnsentTextRepository
 ) : ViewModel() {
 
     val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -192,6 +194,9 @@ class ChatViewModel @Inject constructor(
      */
     var input by mutableStateOf("")
         private set
+
+    /** Main thread only. The chat [input] belongs to, which keeps it when the user leaves; null until one is open. */
+    private var inputChat: ChatRef? = null
 
     private val openStatus = MutableStateFlow(OpenStatus.Opening)
     /** Main thread only. The running open, if any. */
@@ -284,6 +289,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             chat.pageChat.collect { page ->
                 pageChat = page
+                if (isOpen) showInput()
                 guardCharacter()
             }
         }
@@ -305,6 +311,7 @@ class ChatViewModel @Inject constructor(
                 if (isOpen && open.characterId == characterId && open.chatFile != null) {
                     if (open.chatFile != followedChatFile) replyStart = null
                     followedChatFile = open.chatFile
+                    showInputOf(open.chatFile)
                 }
             }
         }
@@ -317,7 +324,7 @@ class ChatViewModel @Inject constructor(
             chat.latestActionTaps.collect(::onLatestAction)
         }
         viewModelScope.launch {
-            chat.impersonations.collect { text -> input = text }
+            chat.impersonations.collect(::changeInput)
         }
         // Last, so the open's outcome is judged with the page's chat and generation state known.
         reopen()
@@ -374,6 +381,7 @@ class ChatViewModel @Inject constructor(
         // Stored before it starts: on Main.immediate the body can finish (and reopen) synchronously.
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             openFollowedChat()
+            if (isOpen) showInput()
             openJob = null
             if (pageChangedWhileOpening) {
                 pageChangedWhileOpening = false
@@ -430,14 +438,42 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch { lease.refresh() }
     }
 
-    fun onInputChange(text: String) {
+    fun onInputChange(text: String) = changeInput(text)
+
+    private fun changeInput(text: String) {
         input = text
+        inputChat?.let { unsentTexts.keep(it, text) }
+    }
+
+    /** The open chat's unsent text is in the field, whichever way the page came to that chat. */
+    private fun showInput() {
+        val file = followedChatFile ?: pageChat?.takeIf { it.characterId == characterId }?.chatFile
+        if (file != null) showInputOf(file)
+    }
+
+    private fun showInputOf(chatFile: String) {
+        val shown = ChatRef(characterId, chatFile)
+        if (inputChat == shown) return
+        val typedBefore = input.takeIf { inputChat == null }.orEmpty()
+        inputChat = shown
+        restoredText = null
+        if (typedBefore.isEmpty()) input = unsentTexts.textOf(shown) else changeInput(typedBefore)
+    }
+
+    /** [text] wasn't sent after all: it is back in the field, or kept for [from] when another chat is open now. Never over new typing. */
+    private fun putBack(text: String, from: ChatRef?) {
+        if (from == inputChat) {
+            if (input.isEmpty()) changeInput(text)
+        } else if (from != null && unsentTexts.textOf(from).isEmpty()) {
+            unsentTexts.keep(from, text)
+        }
     }
 
     fun onSend() {
         val text = input
         if (text.isBlank() || generating.value) return
-        input = ""
+        val from = inputChat
+        changeInput("")
         restoredText = null
         // Set before sending, so a notice can't arrive before the app knows about the send.
         replyStart = ReplyStart.Send(text)
@@ -450,7 +486,7 @@ class ChatViewModel @Inject constructor(
             // reply or reading the chat, or refused by the session lease: nothing was sent, so the
             // text comes back (only into an empty field). Never sent again by the app.
             replyStart = null
-            if (input.isEmpty()) input = text
+            putBack(text, from)
             when (result) {
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
@@ -494,7 +530,7 @@ class ChatViewModel @Inject constructor(
     /**
      * The screen is showing [notice]. After a send, SillyTavern has already saved the user's
      * message: its text goes back in the field (only into an empty one), so the user can edit and
-     * send it again, or use the snackbar's Regenerate instead.
+     * send it again, or use the snackbar's Regenerate instead. Not kept for later: it was sent.
      */
     fun onReplyNotStartedShown(notice: ReplyNotStartedNotice) {
         val text = (notice as? ReplyNotStartedNotice.MessageSaved)?.text ?: return
@@ -515,7 +551,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             val result = chat.regenerateReply(characterId)
             if (result is ChatActionResult.Done) {
-                if (restoredText != null && input == restoredText) input = ""
+                if (restoredText != null && input == restoredText) changeInput("")
                 restoredText = null
                 return@launch
             }
@@ -644,8 +680,9 @@ class ChatViewModel @Inject constructor(
 
     private fun startNewChat(deleteCurrent: Boolean) {
         viewModelScope.launch {
+            val current = inputChat
             when (chat.startNewChat(deleteCurrent, characterId)) {
-                is ChatActionResult.Done -> Unit
+                is ChatActionResult.Done -> if (deleteCurrent && current != null) unsentTexts.keep(current, "")
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
                 else -> _events.trySend(ChatEvent.ActionFailed)
             }

@@ -38,6 +38,7 @@ import com.tiffles.travelingtavern.data.repository.PresetRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
 import com.tiffles.travelingtavern.data.repository.UnsavedCharacterRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.UnsentTextRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
 import com.tiffles.travelingtavern.data.settings.AndroidAppNightMode
 import com.tiffles.travelingtavern.data.settings.AppNightMode
@@ -82,6 +83,7 @@ import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
+import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import com.tiffles.travelingtavern.data.repository.VoiceRepositoryImpl
 import com.tiffles.travelingtavern.data.voice.AacEncoder
@@ -146,6 +148,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindUnsavedCharacterRepository(impl: UnsavedCharacterRepositoryImpl): UnsavedCharacterRepository
+
+    @Binds
+    abstract fun bindUnsentTextRepository(impl: UnsentTextRepositoryImpl): UnsentTextRepository
 
     @Binds
     abstract fun bindCharacterDraftRepository(impl: CharacterDraftRepositoryImpl): CharacterDraftRepository

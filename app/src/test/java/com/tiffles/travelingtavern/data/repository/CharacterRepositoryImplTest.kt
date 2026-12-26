@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
+import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
@@ -102,6 +103,7 @@ class CharacterRepositoryImplTest {
     }
 
     private val voices: PhoneVoiceStore = mockk(relaxed = true)
+    private val unsentTexts = FakeUnsentTextRepository()
 
     private fun TestScope.repository() = CharacterRepositoryImpl(
         bridge = bridge,
@@ -113,6 +115,7 @@ class CharacterRepositoryImplTest {
         returnCheck = returnCheck,
         leaseStore = leaseStore,
         voices = voices,
+        unsentTexts = unsentTexts,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -534,6 +537,29 @@ class CharacterRepositoryImplTest {
 
         assertEquals(DeleteChatResult.Failed, repository.deleteChat(bobChat))
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
+    }
+
+    @Test
+    fun `a deleted chat or character takes its unsent text along, one that stays keeps it`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        val ash = ChatRef("Ash.png", "Ash - 1")
+        listOf(bobChat, ash).forEach { unsentTexts.keep(it, "Hey") }
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "busy") }
+        repository.deleteChat(bobChat)
+        coEvery { client.deleteCharacter(any(), any()) } coAnswers { characterError(firstArg(), "busy") }
+        repository.deleteCharacter("Ash.png")
+        assertEquals(setOf(bobChat, ash), unsentTexts.texts.keys)
+
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = true) }
+        repository.deleteChat(bobChat)
+        assertEquals(setOf(ash), unsentTexts.texts.keys)
+        coEvery { client.deleteCharacter(any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        repository.deleteCharacter("Ash.png")
+        assertTrue(unsentTexts.texts.isEmpty())
     }
 
     @Test
