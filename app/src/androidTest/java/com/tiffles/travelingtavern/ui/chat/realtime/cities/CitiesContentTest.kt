@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,9 +19,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +36,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
+import com.tiffles.travelingtavern.domain.model.characters.citiesByCountry
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeProblem
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -57,7 +62,7 @@ class CitiesContentTest {
     private val all = listOf(accra, osaka, tokyo)
     private val calls = mutableListOf<String>()
 
-    private fun show(sheet: RealTimeUiState = inTokyo(), cities: CitiesUiState = CitiesUiState(all = all, suggested = emptyList()), query: String = "", fontScale: Float = 1f) =
+    private fun show(sheet: RealTimeUiState = inTokyo(), cities: CitiesUiState = groups(), query: String = "", fontScale: Float = 1f) =
         composeRule.setContent {
             val english = Configuration(LocalConfiguration.current).apply { setLocale(Locale.US) }
             TravelingTavernTheme {
@@ -69,11 +74,15 @@ class CitiesContentTest {
                         now = now,
                         onBack = { calls += "back" },
                         onQueryChange = { calls += "query=$it" },
+                        onToggleCountry = { calls += "toggle=$it" },
                         onPick = { calls += "pick=${it?.name}" }
                     )
                 }
             }
         }
+
+    private fun groups(open: Set<String> = setOf("Japan"), suggested: List<City> = emptyList(), found: List<City>? = null) =
+        CitiesUiState(countries = citiesByCountry(all), open = open, suggested = suggested, found = found)
 
     private fun inTokyo(isSaving: Boolean = false, problem: RealTimeProblem? = null) = RealTimeUiState(
         setting = RealTime(isOn = true, zone = "Asia/Tokyo", city = "Tokyo"), home = tokyo, isSaving = isSaving, problem = problem
@@ -81,6 +90,7 @@ class CitiesContentTest {
 
     private fun string(id: Int, vararg args: Any) = context.getString(id, *args)
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(string(id, *args))
+    private fun country(name: String) = composeRule.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     private fun row(name: String) = composeRule.onNode(hasText(name) and isSelectable())
     private val sameTime get() = row(string(R.string.real_time_same_time))
 
@@ -90,11 +100,11 @@ class CitiesContentTest {
     }
 
     @Test
-    fun noSuggestions_theirTimeAndAllCities_withTheCurrentOneSelected() {
+    fun noSuggestions_theirTimeAndTheCountries_withTheCurrentCitySelected() {
         show()
         text(R.string.cities_title, "Haru").assertIsDisplayed()
         text(R.string.cities_suggested).assertDoesNotExist()
-        text(R.string.cities_all).assertIsDisplayed()
+        text(R.string.cities_countries).assertIsDisplayed()
         sameTime.assertIsNotSelected()
         row("Osaka").assertIsNotSelected()
         row("Tokyo").assertIsSelected()
@@ -107,18 +117,55 @@ class CitiesContentTest {
     }
 
     @Test
-    fun suggestions_haveTheirOwnGroup_andStayInTheFullList() {
-        show(sheet = RealTimeUiState(setting = RealTime(isOn = true)), cities = CitiesUiState(all = all, suggested = listOf(osaka)))
+    fun suggestions_haveTheirOwnGroup_andStayUnderTheirCountry() {
+        show(sheet = RealTimeUiState(setting = RealTime(isOn = true)), cities = groups(suggested = listOf(osaka)))
         text(R.string.cities_suggested).assertIsDisplayed()
         composeRule.onAllNodes(hasText("Osaka") and isSelectable()).assertCountEquals(2)
         sameTime.assertIsSelected()
     }
 
     @Test
+    fun aCountry_opensAndCloses_whereItIs() {
+        var open by mutableStateOf(emptySet<String>())
+        composeRule.setContent {
+            TravelingTavernTheme {
+                CitiesContent(
+                    inTokyo().copy(characterName = "Haru"), groups(open), query = "", now = now, onBack = {}, onQueryChange = {},
+                    onToggleCountry = { open = if (it in open) open - it else open + it }, onPick = {}
+                )
+            }
+        }
+        row("Tokyo").assertDoesNotExist()
+        val top = country("Japan").getUnclippedBoundsInRoot().top
+        country("Japan").assert(isSelected()).assert(hasText("2", substring = true)).assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).performClick()
+        row("Osaka").assertIsDisplayed()
+        row("Tokyo").assertIsSelected()
+        country("Japan").assert(SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse))
+        assertEquals(top, country("Japan").getUnclippedBoundsInRoot().top)
+        country("Japan").performClick()
+        row("Tokyo").assertDoesNotExist()
+    }
+
+    @Test
+    fun aCountryWithOneCity_isPickedAtOnce() {
+        show()
+        country("Ghana").assertDoesNotExist()
+        row("Ghana").assert(hasText("Accra")).performClick()
+        assertEquals(listOf("pick=Accra"), calls)
+    }
+
+    @Test
+    fun aPlaceWithoutACountry_isAPlainRowAtTheEnd() {
+        show(cities = groups().copy(countries = citiesByCountry(all + City("Etc/UTC", "Nowhere", ""))))
+        row("Nowhere").performClick()
+        assertEquals(listOf("pick=Nowhere"), calls)
+    }
+
+    @Test
     fun searching_onlyTheMatches_andTheFieldCanBeCleared() {
-        show(cities = CitiesUiState(all = all, suggested = listOf(osaka), found = listOf(osaka, tokyo)), query = "jap")
+        show(cities = groups(suggested = listOf(osaka), found = listOf(osaka, tokyo)), query = "jap")
         sameTime.assertDoesNotExist()
-        listOf(R.string.cities_suggested, R.string.cities_all, R.string.cities_no_match).forEach { text(it).assertDoesNotExist() }
+        listOf(R.string.cities_suggested, R.string.cities_countries, R.string.cities_no_match).forEach { text(it).assertDoesNotExist() }
         row("Accra").assertDoesNotExist()
         row("Osaka").performClick()
         composeRule.onNodeWithContentDescription(string(R.string.cities_search_clear)).performClick()
@@ -136,10 +183,10 @@ class CitiesContentTest {
     @Test
     fun otherResults_startAtTheTop() {
         val many = (10..90).map { City("Asia/Tokyo", "City $it", "Japan", isZoneCity = false) }
-        var cities by mutableStateOf(CitiesUiState(all = many, suggested = emptyList()))
+        var cities by mutableStateOf(CitiesUiState(countries = citiesByCountry(many), open = setOf("Japan"), suggested = emptyList()))
         composeRule.setContent {
             TravelingTavernTheme {
-                CitiesContent(inTokyo().copy(characterName = "Haru"), cities, query = "", now = now, onBack = {}, onQueryChange = {}, onPick = {})
+                CitiesContent(inTokyo().copy(characterName = "Haru"), cities, query = "", now = now, onBack = {}, onQueryChange = {}, onToggleCountry = {}, onPick = {})
             }
         }
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("City 60"))
@@ -151,7 +198,7 @@ class CitiesContentTest {
 
     @Test
     fun noMatch_saysWhatToTry() {
-        show(cities = CitiesUiState(all = all, suggested = emptyList(), found = emptyList()), query = "Riverdale")
+        show(cities = groups(found = emptyList()), query = "Riverdale")
         text(R.string.cities_no_match).assertIsDisplayed()
         sameTime.assertDoesNotExist()
     }
@@ -160,6 +207,7 @@ class CitiesContentTest {
     fun saving_noRowCanBeTapped() {
         show(sheet = inTokyo(isSaving = true))
         listOf(sameTime, row("Accra"), row("Tokyo")).forEach { it.assertIsNotEnabled().performClick() }
+        country("Japan").assertIsNotEnabled().performClick()
         assertEquals(emptyList<String>(), calls)
     }
 
@@ -185,7 +233,7 @@ class CitiesContentTest {
     @Test
     fun nameNotKnownYet_noTitle() {
         composeRule.setContent {
-            TravelingTavernTheme { CitiesContent(RealTimeUiState(), CitiesUiState(), query = "", now = now, onBack = {}, onQueryChange = {}, onPick = {}) }
+            TravelingTavernTheme { CitiesContent(RealTimeUiState(), CitiesUiState(), query = "", now = now, onBack = {}, onQueryChange = {}, onToggleCountry = {}, onPick = {}) }
         }
         composeRule.onNodeWithText("Where", substring = true).assertDoesNotExist()
     }
@@ -207,6 +255,8 @@ class CitiesContentTest {
     @Test
     fun largestFont_theLastCityCanBeReached() {
         show(sheet = inTokyo(problem = RealTimeProblem.NotSaved), fontScale = 2f)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Japan"))
+        country("Japan").assertIsDisplayed()
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Tokyo") and isSelectable())
         row("Tokyo").assertIsDisplayed()
     }

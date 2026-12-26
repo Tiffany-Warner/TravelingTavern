@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.characters.CitySearch
+import com.tiffles.travelingtavern.domain.model.characters.Country
+import com.tiffles.travelingtavern.domain.model.characters.citiesByCountry
+import com.tiffles.travelingtavern.domain.model.characters.countryKey
 import com.tiffles.travelingtavern.domain.model.characters.suggestCities
 import com.tiffles.travelingtavern.domain.repository.CityRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,11 +25,13 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * The cities to choose from. [all] and [suggested], those the character's text names, are null until worked
- * out. [found]: what the search finds; null while it has no word to look for.
+ * The cities to choose from. [countries], with all of them, and [suggested], those the character's text names, are
+ * null until worked out. [open]: the keys of the countries whose cities show. [found]: what the search finds; null
+ * while it has no word to look for.
  */
 data class CitiesUiState(
-    val all: List<City>? = null,
+    val countries: List<Country>? = null,
+    val open: Set<String> = emptySet(),
     val suggested: List<City>? = null,
     val found: List<City>? = null
 )
@@ -40,16 +45,17 @@ class CitiesViewModel @Inject constructor(
 
     /** On its own, so the search field always has what was just typed. */
     val query: StateFlow<String> = savedStateHandle.getStateFlow(KEY_QUERY, "")
-    private val search = MutableStateFlow<CitySearch?>(null)
+    private val phoneCities = MutableStateFlow<PhoneCities?>(null)
+    private val open: StateFlow<ArrayList<String>?> = savedStateHandle.getStateFlow(KEY_OPEN, null)
     private val suggested = MutableStateFlow<List<City>?>(null)
     private var suggestJob: Job? = null
 
-    val uiState: StateFlow<CitiesUiState> = combine(query, search, suggested) { query, search, suggested ->
-        CitiesUiState(all = search?.cities, suggested = suggested, found = search?.find(query))
+    val uiState: StateFlow<CitiesUiState> = combine(query, phoneCities, open, suggested) { query, cities, open, suggested ->
+        CitiesUiState(cities?.countries, open.orEmpty().toSet(), suggested, found = cities?.search?.find(query))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, CitiesUiState())
 
     private val loading: Job = viewModelScope.launch {
-        search.value = withContext(Dispatchers.Default) { CitySearch(readCities()) }
+        phoneCities.value = withContext(Dispatchers.Default) { readCities().let { PhoneCities(CitySearch(it), citiesByCountry(it)) } }
     }
 
     /** Looks for cities in [about], the text on the card of the character called [name]. */
@@ -57,9 +63,19 @@ class CitiesViewModel @Inject constructor(
         suggestJob?.cancel()
         suggestJob = viewModelScope.launch {
             loading.join()
-            val cities = search.value?.cities.orEmpty()
+            val cities = phoneCities.value?.search?.cities.orEmpty()
             suggested.value = withContext(Dispatchers.Default) { suggestCities(cities, about, name) }
         }
+    }
+
+    /** The country of [home], where the character lives now, starts open; later calls change nothing. */
+    fun onHomeRead(home: City?) {
+        if (open.value == null) savedStateHandle[KEY_OPEN] = ArrayList(listOfNotNull(home?.countryKey))
+    }
+
+    fun toggleCountry(key: String) {
+        val now = open.value.orEmpty()
+        savedStateHandle[KEY_OPEN] = ArrayList(if (key in now) now - key else now + key)
     }
 
     fun setQuery(query: String) {
@@ -76,8 +92,11 @@ class CitiesViewModel @Inject constructor(
         emptyList()
     }
 
+    private class PhoneCities(val search: CitySearch, val countries: List<Country>)
+
     private companion object {
         const val TAG = "CitiesViewModel"
         const val KEY_QUERY = "query"
+        const val KEY_OPEN = "openCountries"
     }
 }

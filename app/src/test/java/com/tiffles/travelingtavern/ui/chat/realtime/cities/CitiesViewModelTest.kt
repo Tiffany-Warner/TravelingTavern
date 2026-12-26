@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCityRepository
 import com.tiffles.travelingtavern.domain.SOME_CITIES
 import com.tiffles.travelingtavern.domain.TOKYO
+import com.tiffles.travelingtavern.domain.model.characters.citiesByCountry
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
@@ -43,7 +44,7 @@ class CitiesViewModelTest {
     @Test
     fun `reads the list once, then finds what is typed`() = runTest {
         val vm = CitiesViewModel(SavedStateHandle(), repository)
-        assertEquals(SOME_CITIES, vm.uiState.first { it.all != null }.all)
+        assertEquals(citiesByCountry(SOME_CITIES), vm.uiState.first { it.countries != null }.countries)
         assertNull(vm.uiState.value.found)
         vm.setQuery("tok")
         assertEquals("tok", vm.query.value)
@@ -69,10 +70,26 @@ class CitiesViewModelTest {
     }
 
     @Test
+    fun `their country starts open, and what is opened stays, also after a search and with the screen`() = runTest {
+        val saved = SavedStateHandle()
+        val vm = CitiesViewModel(saved, repository)
+        vm.onHomeRead(TOKYO)
+        assertEquals(setOf("Japan"), vm.uiState.first { it.countries != null }.open)
+        vm.toggleCountry("Canada")
+        vm.toggleCountry("Japan")
+        vm.setQuery("tok")
+        vm.setQuery("")
+        assertEquals(setOf("Canada"), vm.uiState.first { it.found == null }.open)
+        val again = CitiesViewModel(saved, repository)
+        again.onHomeRead(TOKYO)
+        assertEquals(setOf("Canada"), again.uiState.first { it.countries != null }.open)
+    }
+
+    @Test
     fun `without the phone's list there is nothing to suggest, and it says so by an empty list`() = runTest {
         repository.fails = true
         val vm = CitiesViewModel(SavedStateHandle(), repository)
         vm.onCharacterRead("Haru", "Tokyo")
-        assertEquals(CitiesUiState(all = emptyList(), suggested = emptyList()), vm.uiState.first { it.suggested != null })
+        assertEquals(CitiesUiState(countries = emptyList(), suggested = emptyList()), vm.uiState.first { it.suggested != null })
     }
 }

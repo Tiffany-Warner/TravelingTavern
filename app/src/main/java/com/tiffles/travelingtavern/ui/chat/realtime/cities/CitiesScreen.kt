@@ -37,11 +37,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.City
+import com.tiffles.travelingtavern.domain.model.characters.Country
 import com.tiffles.travelingtavern.domain.model.characters.RealTime
+import com.tiffles.travelingtavern.domain.model.characters.citiesByCountry
+import com.tiffles.travelingtavern.domain.model.characters.countryKey
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeProblem
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.cities.components.CityRow
+import com.tiffles.travelingtavern.ui.chat.realtime.cities.components.CountryRow
 import com.tiffles.travelingtavern.ui.chat.realtime.components.ProblemLine
 import com.tiffles.travelingtavern.ui.chat.realtime.rememberMinuteClock
 import com.tiffles.travelingtavern.ui.chat.realtime.rememberPhoneTimeFormat
@@ -70,6 +74,7 @@ fun CitiesScreen(onBack: () -> Unit, realTime: RealTimeViewModel, viewModel: Cit
     }
     val about = sheet.setting?.about
     LaunchedEffect(sheet.characterName, about) { if (about != null) viewModel.onCharacterRead(sheet.characterName, about) }
+    LaunchedEffect(sheet.setting != null) { if (sheet.setting != null) viewModel.onHomeRead(sheet.home) }
     CitiesContent(
         sheet = sheet,
         cities = cities,
@@ -77,6 +82,7 @@ fun CitiesScreen(onBack: () -> Unit, realTime: RealTimeViewModel, viewModel: Cit
         now = now,
         onBack = onBack,
         onQueryChange = viewModel::setQuery,
+        onToggleCountry = viewModel::toggleCountry,
         onPick = realTime::setHome
     )
 }
@@ -91,6 +97,7 @@ fun CitiesContent(
     now: ZonedDateTime,
     onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
+    onToggleCountry: (String) -> Unit,
     onPick: (City?) -> Unit
 ) {
     Scaffold(
@@ -114,7 +121,7 @@ fun CitiesContent(
             when {
                 sheet.problem == RealTimeProblem.LoadFailed -> SheetMessage(stringResource(R.string.real_time_load_failed), Modifier.padding(16.dp))
                 sheet.setting?.isNewer == true -> SheetMessage(stringResource(R.string.real_time_newer), Modifier.padding(16.dp))
-                sheet.setting == null || cities.all == null || cities.suggested == null ->
+                sheet.setting == null || cities.countries == null || cities.suggested == null ->
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 else -> Column {
                     SheetSearchField(
@@ -124,7 +131,7 @@ fun CitiesContent(
                         clearLabel = stringResource(R.string.cities_search_clear)
                     )
                     sheet.problem?.let { ProblemLine(it) }
-                    CityList(sheet, cities, now, onPick)
+                    CityList(sheet, cities, now, onToggleCountry, onPick)
                 }
             }
             // Over the list, so nothing moves under the finger.
@@ -133,22 +140,31 @@ fun CitiesContent(
     }
 }
 
-/** What the search finds, or the groups: the user's own time, the cities the character's text names, and all of them. */
+/** What the search finds, or the groups: the user's own time, the cities the character's text names, and all by country. */
 @Composable
-private fun CityList(sheet: RealTimeUiState, cities: CitiesUiState, now: ZonedDateTime, onPick: (City?) -> Unit) {
+private fun CityList(
+    sheet: RealTimeUiState,
+    cities: CitiesUiState,
+    now: ZonedDateTime,
+    onToggleCountry: (String) -> Unit,
+    onPick: (City?) -> Unit
+) {
     val format = rememberPhoneTimeFormat(now)
     // Other results start at the top, not where the ones before were scrolled to.
     val listState = rememberSaveable(cities.found, saver = LazyListState.Saver) { LazyListState() }
-    fun LazyListScope.rows(group: String, cities: List<City>) = items(cities, key = { "$group/${it.zone}/${it.name}" }) { city ->
+    val cityRow: @Composable (City, String, String, Boolean) -> Unit = { city, name, detail, isInCountry ->
         CityRow(
-            name = city.name,
-            detail = city.country,
+            name = name,
+            detail = detail,
             time = format.timeInList(city.timeAt(now), now),
             selected = sheet.isHome(city),
             enabled = !sheet.isSaving,
-            onClick = { onPick(city) }
+            onClick = { onPick(city) },
+            isInCountry = isInCountry
         )
     }
+    fun LazyListScope.rows(group: String, cities: List<City>) =
+        items(cities, key = { it.rowKey(group) }) { cityRow(it, it.name, it.country, false) }
     if (cities.found?.isEmpty() == true) {
         SheetMessage(
             text = stringResource(R.string.cities_no_match),
@@ -176,10 +192,40 @@ private fun CityList(sheet: RealTimeUiState, cities: CitiesUiState, now: ZonedDa
             item(key = "suggestedHeader") { SettingsGroupHeader(stringResource(R.string.cities_suggested)) }
             rows("suggested", cities.suggested)
         }
-        item(key = "allHeader") { SettingsGroupHeader(stringResource(R.string.cities_all)) }
-        rows("all", cities.all.orEmpty())
+        item(key = "countriesHeader") { SettingsGroupHeader(stringResource(R.string.cities_countries)) }
+        cities.countries.orEmpty().forEach { country ->
+            val only = country.cities.singleOrNull()
+            when {
+                country.name.isEmpty() -> rows("country", country.cities)
+                only != null -> item(key = only.rowKey("country")) { cityRow(only, country.name, only.name, false) }
+                else -> country(country, sheet, isOpen = country.key in cities.open, onToggleCountry) { cityRow(it, it.name, "", true) }
+            }
+        }
     }
 }
+
+/** A [country] with several cities, and those below it while it [isOpen]. */
+private fun LazyListScope.country(
+    country: Country,
+    sheet: RealTimeUiState,
+    isOpen: Boolean,
+    onToggle: (String) -> Unit,
+    cityRow: @Composable (City) -> Unit
+) {
+    item(key = "country/${country.key}") {
+        CountryRow(
+            name = country.name,
+            cityCount = country.cities.size,
+            isOpen = isOpen,
+            isHome = sheet.home?.countryKey == country.key,
+            enabled = !sheet.isSaving,
+            onToggle = { onToggle(country.key) }
+        )
+    }
+    if (isOpen) items(country.cities, key = { it.rowKey("country") }) { cityRow(it) }
+}
+
+private fun City.rowKey(group: String) = "$group/$zone/$name"
 
 private val previewCities = listOf(City("Africa/Accra", "Accra", "Ghana"), City("Asia/Tokyo", "Osaka", "Japan"), City("Asia/Tokyo", "Tokyo", "Japan"))
 
@@ -188,11 +234,12 @@ private fun CitiesPreview(query: String, found: List<City>?) {
     TravelingTavernTheme {
         CitiesContent(
             sheet = RealTimeUiState(characterName = "Haru", setting = RealTime(isOn = true, zone = "Asia/Tokyo", city = "Tokyo"), home = previewCities[2]),
-            cities = CitiesUiState(all = previewCities, suggested = previewCities.takeLast(1), found = found),
+            cities = CitiesUiState(countries = citiesByCountry(previewCities), open = setOf("Japan"), suggested = previewCities.takeLast(1), found = found),
             query = query,
             now = ZonedDateTime.of(2026, 12, 24, 8, 12, 0, 0, ZoneId.of("America/Los_Angeles")),
             onBack = {},
             onQueryChange = {},
+            onToggleCountry = {},
             onPick = {}
         )
     }

@@ -513,7 +513,11 @@
     <string name="cities_search">City or country</string>
     <string name="cities_search_clear">Clear search</string>
     <string name="cities_suggested">Mentioned in their description</string>
-    <string name="cities_all">All cities</string>
+    <string name="cities_countries">Countries</string>
+    <plurals name="cities_count">
+        <item quantity="one">%1$d city</item>
+        <item quantity="other">%1$d cities</item>
+    </plurals>
     <string name="cities_no_match">No match. Try the country, or a big city nearby.</string>
     <string name="clock_line">%1$s in %2$s</string>
     <string name="clock_line_label">It\'s %1$s in %2$s for %3$s. Real time</string>
