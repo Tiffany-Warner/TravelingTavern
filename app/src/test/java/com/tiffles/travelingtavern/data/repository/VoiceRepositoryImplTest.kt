@@ -191,6 +191,10 @@ class VoiceRepositoryImplTest {
         assertEquals(VoiceConnectResult.Connected, repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key"))
         assertEquals("Adam", repository.voices.value?.all?.single()?.name)
 
+        // The page tells of another quality only after its voices were read.
+        page("voiceSettings", ""","service":"elevenlabs","quality":"natural"""")
+        assertEquals("Adam", repository.voices.value?.all?.single()?.name)
+
         // After a switch the new settings make whoever shows the voices read them.
         use("kokoro")
         repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key")
@@ -238,6 +242,8 @@ class VoiceRepositoryImplTest {
         assertEquals(VoiceSampleFrom.Missing, voices.all[1].sample)
         assertEquals(voices, repository.voices.value)
         use("elevenlabs", ""","quality":"natural"""")
+        assertEquals(voices, repository.voices.value)
+        use("kokoro")
         assertNull(repository.voices.value)
         use("phone")
         assertEquals("onPhone", repository.choices.first().everyone)

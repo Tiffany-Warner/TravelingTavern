@@ -174,6 +174,8 @@
         let attempt = null;
         /** The end of the last Connect, with its clean-up. */
         let connecting = Promise.resolve();
+        /** Requests that SillyTavern sends on with the key OpenRouter and Other share, from the look at that key until their answer. */
+        const withSharedKey = new Set();
         /** Samples being made, by request. */
         const samples = new Map();
 
@@ -284,8 +286,42 @@
         async function holdKey(plan, signal) {
             if (plan.service === 'kokoro') return;
             await loadSecrets();
-            await connecting;
+            await connectOver();
             if (signal.aborted) throw new Error('Given up');
+            await lookAtKey(plan, signal);
+        }
+
+        /** Resolves when no Connect runs, also none that was started while this waited for another one. */
+        async function connectOver() {
+            let last = null;
+            while (last !== connecting) {
+                last = connecting;
+                await last;
+            }
+        }
+
+        /**
+         * Runs [send], which has [plan]'s service asked for something, once its key is the one that goes along. A Connect
+         * changes the shared key only when this is over, so it can't come between the look at the key and the request.
+         */
+        async function sendWithKey(plan, signal, send) {
+            if (plan.service === 'kokoro') return send();
+            await loadSecrets();
+            await connectOver();
+            if (signal.aborted) throw new Error('Given up');
+            const sending = (async function () {
+                await lookAtKey(plan, signal);
+                if (signal.aborted) throw new Error('Given up');
+                return send();
+            })();
+            if (slotOf(plan.service) === V.customSecret) {
+                const over = sending.then(function () {}, function () {}).then(function () { withSharedKey.delete(over); });
+                withSharedKey.add(over);
+            }
+            return sending;
+        }
+
+        async function lookAtKey(plan, signal) {
             // One that hangs may still arrive at any moment.
             if (writesRunning > 0) throw new Error('Another key');
             const slot = slotOf(plan.service);
@@ -561,8 +597,8 @@
                     // ElevenLabs' list needs the key too. The lists can take a while, so the last look is right before the text goes.
                     if (service === 'elevenlabs' && !elevenVoices) await holdKey(plan, signal);
                     const voice = await voiceFor(plan, characterId);
-                    await holdKey(plan, signal);
-                    return Object.assign(await speak(plan, voice, text, signal), { by: service + ':' + voice });
+                    const clip = await sendWithKey(plan, signal, function () { return speak(plan, voice, text, signal); });
+                    return Object.assign(clip, { by: service + ':' + voice });
                 });
             } catch (e) {
                 // A voice or a model may be gone since the lists were read.
@@ -667,6 +703,8 @@
         async function useKey(plan, form, keys, signal) {
             const slot = slotOf(plan.service);
             const typed = trimmed(form.key);
+            if (slot === V.customSecret) await Promise.all(Array.from(withSharedKey));
+            if (signal.aborted) throw new Error('Given up');
             if (writesRunning > 0) throw new Error('Key still being saved');
             const state = await readKeys(signal);
             const known = typed ? null : savedKey(plan.service, plan.endpoint, state);
@@ -754,9 +792,8 @@
                 try {
                     const service = options.inUse();
                     const plan = planOf(service, saved(service));
-                    const clip = await limited(LIMITS[service].connect, controller, async function (signal) {
-                        await holdKey(plan, signal);
-                        return speak(plan, voice, SAMPLE_TEXT, signal);
+                    const clip = await limited(LIMITS[service].connect, controller, function (signal) {
+                        return sendWithKey(plan, signal, function () { return speak(plan, voice, SAMPLE_TEXT, signal); });
                     });
                     return { audio: await sampleOf(clip) };
                 } finally {

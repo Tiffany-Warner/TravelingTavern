@@ -81,7 +81,7 @@ class VoiceRepositoryImpl @Inject constructor(
 
     override val voices: StateFlow<Voices?> = combine(settings, reader.latest, serviceVoices) { settings, onPhone, ofService ->
         val setup = settings?.setup
-        if (setup?.service?.isOutsidePhone == true) ofService?.takeIf { it.first == setup }?.second else onPhone
+        if (setup?.service?.isOutsidePhone == true) ofService?.takeIf { it.first.hasVoicesOf(setup) }?.second else onPhone
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override suspend fun setService(service: VoiceService): VoiceServiceChange = change { client.setVoiceService(it, service) }
@@ -115,6 +115,9 @@ class VoiceRepositoryImpl @Inject constructor(
         val setup = withTimeoutOrNull(LIST_LIMIT) { settings.filterNotNull().first() }?.setup ?: throw IOException("No settings")
         if (setup.service.isOutsidePhone) readServiceVoices(setup) else reader.read()
     }
+
+    /** The same voices to pick from. ElevenLabs has them in either quality; the page may tell of a new one only after its voices were read. */
+    private fun VoiceSetup.hasVoicesOf(other: VoiceSetup) = this == other.copy(form = other.form.copy(quality = form.quality))
 
     private suspend fun readServiceVoices(setup: VoiceSetup): Voices {
         val answer = ask<BridgeMessage.VoiceList>(LIST_LIMIT, { it.requestId }) { client.requestVoiceList(it) }
