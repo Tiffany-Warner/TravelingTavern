@@ -936,6 +936,7 @@
     <string name="picture_profile_delete">Delete</string>
     <string name="picture_profile_delete_title">Delete this profile?</string>
     <string name="picture_profile_delete_message">%1$s is removed. Pictures you made with it stay.</string>
+    <string name="picture_profile_not_deleted">Couldn\'t delete the profile. Try again.</string>
     <!-- Presets -->
     <string name="presets_title">Presets</string>
     <string name="settings_presets_using">Using %1$s</string>

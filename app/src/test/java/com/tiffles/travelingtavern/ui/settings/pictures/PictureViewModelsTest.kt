@@ -317,6 +317,21 @@ class PictureViewModelsTest {
     }
 
     @Test
+    fun `a failed Delete says so, a failed Use by default couldn't save`() = runTest(dispatcher) {
+        have(good, fast)
+        val vm = editor("a")
+        pictures.change = PictureChange.Failed
+
+        vm.askToDelete()
+        vm.delete()
+        assertEquals(PictureProfileProblem.NotDeleted, vm.content.problem)
+
+        vm.useByDefault()
+        assertEquals(PictureProfileProblem.Failed, vm.content.problem)
+        assertEquals(listOf(good, fast), pictures.settings.value?.profiles)
+    }
+
+    @Test
     fun `Back asks only when something would be lost, also a typed key`() = runTest(dispatcher) {
         have(fast)
         val vm = editor("a")

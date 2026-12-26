@@ -305,6 +305,7 @@ private fun PictureProfileProblem.textRes(): Int = when (this) {
     PictureProfileProblem.NameTaken -> R.string.picture_profile_name_taken
     PictureProfileProblem.Newer -> R.string.app_prompt_newer
     PictureProfileProblem.Failed -> R.string.voice_save_failed
+    PictureProfileProblem.NotDeleted -> R.string.picture_profile_not_deleted
 }
 
 private val previewState = PictureProfileUiState.Content(

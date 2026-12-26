@@ -41,7 +41,7 @@ data class PictureProfileDraft(
     val style: String = ""
 )
 
-enum class PictureProfileProblem { NameTaken, Newer, Failed }
+enum class PictureProfileProblem { NameTaken, Newer, Failed, NotDeleted }
 
 enum class PictureProfileDialog { Delete, Discard }
 
@@ -170,7 +170,7 @@ class PictureProfileViewModel @Inject constructor(
     fun delete() {
         if (content()?.dialog != PictureProfileDialog.Delete) return
         show(null)
-        work(closes = true) { pictures.delete(local.value.id) }
+        work(closes = true, failure = PictureProfileProblem.NotDeleted) { pictures.delete(local.value.id) }
     }
 
     /** Back: asks first when something would be lost. While something is saved it waits for that. */
@@ -220,11 +220,15 @@ class PictureProfileViewModel @Inject constructor(
         }
     }
 
-    private fun work(closes: Boolean, change: suspend () -> PictureChange) {
+    private fun work(
+        closes: Boolean,
+        failure: PictureProfileProblem = PictureProfileProblem.Failed,
+        change: suspend () -> PictureChange
+    ) {
         if (local.value.isWorking) return
         local.update { it.copy(isWorking = true, problem = null) }
         viewModelScope.launch {
-            val problem = change().problem()
+            val problem = change().problem(failure)
             local.update { it.copy(isWorking = false, problem = problem) }
             if (closes && problem == null) close() else pictures.settings.value?.let(::follow)
         }
@@ -287,10 +291,11 @@ class PictureProfileViewModel @Inject constructor(
     }
 }
 
-private fun PictureChange.problem(): PictureProfileProblem? = when (this) {
+/** [failure]: what to say when it failed. */
+private fun PictureChange.problem(failure: PictureProfileProblem): PictureProfileProblem? = when (this) {
     PictureChange.Saved -> null
     PictureChange.Newer -> PictureProfileProblem.Newer
-    PictureChange.Failed -> PictureProfileProblem.Failed
+    PictureChange.Failed -> failure
 }
 
 private fun PictureProfile.toDraft() = PictureProfileDraft(name, service, model, shape, style)

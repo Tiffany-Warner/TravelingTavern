@@ -213,6 +213,12 @@ class PictureContentTest {
     }
 
     @Test
+    fun aFailedDelete_saysSo() {
+        showEditor(filledIn.copy(problem = PictureProfileProblem.NotDeleted))
+        text(R.string.picture_profile_not_deleted).assertIsDisplayed()
+    }
+
+    @Test
     fun deleting_asksFirst() {
         showEditor(filledIn.copy(dialog = PictureProfileDialog.Delete))
         text(R.string.picture_profile_delete_message, "Fast").assertIsDisplayed()
