@@ -2177,7 +2177,8 @@
             checkStuck();
             return true;
         }
-        return isSillyTavernBusy(ctx);
+        // Until SillyTavern has checked its server it hasn't read the last message yet, and another one would replace it.
+        return isSillyTavernBusy(ctx) || performance.now() - replyAskedAt < REPLY_START_WAIT_MS;
     }
 
     function isReplyUnsaved() {
