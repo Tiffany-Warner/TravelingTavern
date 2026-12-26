@@ -1518,20 +1518,33 @@
         await ctx[S.context.getOneCharacter](id);
         const after = findCharacter(ctx, id);
         if (!after || after === before) throw new Error('Card not re-read');
+        const replaced = newestCard(before);
+        if (replaced !== after) replacedBy.set(replaced, after);
         const now = context();
         if (currentCharacterId(now) === id) {
-            const onScreen = settledChatFile(now) || before[S.character.chatFile];
+            const onScreen = settledChatFile(now) || replaced[S.character.chatFile];
             if (onScreen) after[S.character.chatFile] = onScreen;
         }
         return after;
     }
 
+    /** Each card that [rereadCard] took out of SillyTavern's list, and the one it put there. */
+    const replacedBy = new WeakMap();
+
+    /** The card in [card]'s place after the reads that ended meanwhile. SillyTavern names a chat it opens only in that one. */
+    function newestCard(card) {
+        let newest = card;
+        while (replacedBy.has(newest)) newest = replacedBy.get(newest);
+        return newest;
+    }
+
     /**
-     * The open chat's file as last announced, or null while a chat is still being opened: only the card
-     * names the new one then. A read that took long can't tell from its own old copy of the card.
+     * The open character's chat file, as last announced. Null while a chat is still being opened, or when what was
+     * announced last is another character's: then only the card in SillyTavern's list names the open one.
      */
     function settledChatFile(ctx) {
-        return chatLoading(ctx) || chatAnnouncing(ctx) ? null : appState.chatFile;
+        const isSettled = !chatLoading(ctx) && !chatAnnouncing(ctx) && appState.characterId === currentCharacterId(ctx);
+        return isSettled ? appState.chatFile : null;
     }
 
     /** [card]'s text fields under the app's names, all as text; '' for one that is missing. */
