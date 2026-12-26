@@ -5,6 +5,6 @@ enum class StuckPage {
     /** The open chat's messages don't arrive, or it gave up on them. */
     ChatNotLoaded,
 
-    /** The last reply's save doesn't end: Send and Stop stay hidden. */
+    /** The last reply's save doesn't end, and nothing can be sent before it does. */
     ReplySave
 }

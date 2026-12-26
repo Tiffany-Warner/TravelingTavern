@@ -786,6 +786,8 @@
              * (`script.js` `saveChat`) and a group chat (`group-chats.js`). Verified in 1.19.1.
              */
             chatSaves: Object.freeze(['/api/chats/save', '/api/chats/group/save']),
+            /** SillyTavern's check of its server before a reply (script.js `pingServer`): any answer but a 2xx, or none, and it gives up. Same in 1.19.1 and 1.20.1. */
+            ping: '/api/ping',
             /** Path of SillyTavern's settings save (script.js `saveSettings`). Verified in 1.19.1. */
             settingsSave: '/api/settings/save',
             /**

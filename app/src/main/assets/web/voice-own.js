@@ -116,13 +116,16 @@
             return late !== null ? late : press(mine, script);
         }
 
-        /** Why nothing can be sent now, or null. Waits a little while something else is at work in the chat. */
+        /**
+         * Why nothing can be sent now, or null. Waits a little while something else is at work in the chat.
+         * [refusesReply] comes first: it makes the app offer Refresh when a save never ends.
+         */
         async function refusal(mine, script) {
             const until = Date.now() + FREE_LIMIT_MS;
             for (;;) {
                 if (mine.isCancelled) return 'cancelled';
                 if (kit.chatLoadFailed()) return 'notLoaded';
-                const error = kit.chatIncomplete() ? 'loading' : kit.chatLoading() || !shared.isFree(script) ? 'busy' : kit.replies().refusal(mine.chat);
+                const error = kit.chatIncomplete() ? 'loading' : kit.refusesReply(kit.context()) || kit.chatLoading() || !shared.isFree(script) ? 'busy' : kit.replies().refusal(mine.chat);
                 if ((error !== 'busy' && error !== 'loading') || Date.now() >= until) return error;
                 await pause(POLL_MS);
             }

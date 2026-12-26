@@ -483,7 +483,8 @@
             const ctx = kit.context();
             if (!isSameChat(kit.openChat(), chat) || kit.chatLoading()) return 'stale';
             if (kit.chatIncomplete()) return kit.incompleteError();
-            if (kit.replyRunning(ctx) || kit.refusesReply(ctx) || isRequestStarting()) return 'busy';
+            // Asked first: it makes the app offer Refresh when a save never ends.
+            if (kit.refusesReply(ctx) || kit.replyRunning(ctx) || isRequestStarting()) return 'busy';
             return kit.modelConnected(ctx) ? null : 'notConnected';
         }
 

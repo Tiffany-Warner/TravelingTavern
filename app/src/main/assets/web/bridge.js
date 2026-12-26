@@ -41,33 +41,44 @@
     const SAVE_WATCH_MAX_MS = 10000;
     let saveWatch = null;
 
-    function isChatSave(url) {
-        let path;
+    /** [url]'s path as in st-selectors.js (lower case, no trailing slash), or null. */
+    function pathOf(url) {
         try {
-            path = new URL(url, location.href).pathname.toLowerCase().replace(/\/+$/, '');
+            return new URL(url, location.href).pathname.toLowerCase().replace(/\/+$/, '');
         } catch (e) {
-            return false;
+            return null;
         }
-        return S.api.chatSaves.indexOf(path) >= 0;
+    }
+
+    function isChatSave(entry) {
+        return S.api.chatSaves.indexOf(pathOf(entry.name)) >= 0;
     }
 
     /**
      * Calls [onSaved] once, when the page's own chat save request that started after this call
-     * has completed (any status), or never; disarms itself after [maxMs]. Passive: a
-     * PerformanceObserver on resource entries, so the lease's fetch wrapper stays the only one.
-     * Returns the disarm function, or null without PerformanceObserver.
+     * has completed (any status), or never; disarms itself after [maxMs]. Returns the disarm
+     * function, or null without PerformanceObserver.
      */
     function observeChatSave(onSaved, maxMs) {
+        return observeRequest(isChatSave, onSaved, maxMs);
+    }
+
+    /**
+     * Calls [onDone] once, when a request that started after this call and whose resource entry
+     * [matches] is over. Passive: a PerformanceObserver on resource entries, so the lease's fetch
+     * wrapper stays the only one.
+     */
+    function observeRequest(matches, onDone, maxMs) {
         if (typeof PerformanceObserver !== 'function') return null;
         const armedAt = performance.now();
         let timer = null;
         const observer = new PerformanceObserver(function (list) {
-            const saved = list.getEntries().some(function (entry) {
-                return entry.startTime >= armedAt && isChatSave(entry.name);
+            const isDone = list.getEntries().some(function (entry) {
+                return entry.startTime >= armedAt && matches(entry);
             });
-            if (!saved) return;
+            if (!isDone) return;
             disarm();
-            onSaved();
+            onDone();
         });
         function disarm() {
             observer.disconnect();
@@ -2039,6 +2050,12 @@
     let replySaveDone = false;
     /** Disarms the last reply's save watch ([observeChatSave]), or null. */
     let replySaveWatch = null;
+    /** How long a save can stay without an answer: SillyTavern's server ends a request after five minutes. */
+    const SAVE_ANSWER_MAX_MS = 300000;
+    /** How long after a reply's end its save starts at most. */
+    const REPLY_SAVE_START_MS = 5000;
+    /** The chat whose last reply is being saved ([followReplySave]), as [openChatKey]; null when none was seen. */
+    let replySaveChat = null;
     /** The reply end already reported as not saved in time. */
     let replySaveReportedFor = null;
     /** True from a reply's end until the actions queued for it ran (after its save or the wait). */
@@ -2112,6 +2129,7 @@
         if (running === generating) return;
         generating = running;
         replyAskedAt = -Infinity;
+        unreadMessage = null;
         if (!running) {
             generationType = null;
             replyEndedAt = performance.now();
@@ -2169,15 +2187,15 @@
     /**
      * Nothing may ask for a reply now. [isSillyTavernBusy], and also until the last reply is saved: SillyTavern shows Send
      * again before that save. It then ignores a Send without a word, and skips the save of a reply that ends while
-     * another save runs. If the save lasts, the app offers Refresh ([checkStuck]).
+     * another save runs. If the save, or its check of the server, lasts, the app offers Refresh ([checkStuck]).
      */
     function refusesReply(ctx) {
-        if (isReplyUnsaved()) {
+        // Until SillyTavern has checked its server it hasn't read the last message yet, and another one would replace it.
+        if (isReplyUnsaved() || isMessageUnread()) {
             saveRefused = true;
             checkStuck();
             return true;
         }
-        // Until SillyTavern has checked its server it hasn't read the last message yet, and another one would replace it.
         return isSillyTavernBusy(ctx) || performance.now() - replyAskedAt < REPLY_START_WAIT_MS;
     }
 
@@ -2187,12 +2205,12 @@
 
     /**
      * Send is refused with no Stop to end it: hidden by the flags, the chat isn't all there ([chatIncomplete]), or a
-     * save the user has been refused for still runs. A save nobody waits for doesn't count, however slow.
+     * save (or an unread message) the user has been refused for is still there. A save nobody waits for doesn't count, however slow.
      */
     function isSendBlocked() {
         if (isStopShown()) return false;
         const ctx = context();
-        return sendHiddenByFlags() || (!!ctx && chatIncomplete(ctx)) || (saveRefused && isReplyUnsaved());
+        return sendHiddenByFlags() || (!!ctx && chatIncomplete(ctx)) || (saveRefused && (isReplyUnsaved() || isMessageUnread()));
     }
 
     /** What is stuck while [isSendBlocked]: the open chat's messages don't arrive, or the last reply's save doesn't end. */
@@ -2237,7 +2255,29 @@
         replySaveWatch = observeChatSave(function () {
             replySaveDone = true;
             replySaveWatch = null;
-        }, REPLY_SAVE_WAIT_MS);
+        }, SAVE_ANSWER_MAX_MS);
+        replySaveChat = null;
+        if (replySaveWatch) followReplySave(replyEndedAt);
+    }
+
+    /** Notes the chat of the reply that ended at [endedAt] once SillyTavern is saving it. */
+    function followReplySave(endedAt) {
+        if (endedAt !== replyEndedAt || replySaveDone || performance.now() - endedAt > REPLY_SAVE_START_MS) return;
+        if (scriptExports && scriptExports[S.isChatSaving]) replySaveChat = openChatKey();
+        else setTimeout(followReplySave, SWITCH_POLL_MS, endedAt);
+    }
+
+    function openChatKey() {
+        const ctx = context();
+        return ctx ? JSON.stringify([currentCharacterId(ctx), currentChatFile(ctx)]) : null;
+    }
+
+    /**
+     * The open chat's last reply is still on its way to the server. SillyTavern 1.20 stops waiting for a save
+     * after 60 s, but the save goes on: the page is newer than the file then, and reading it again would drop the reply.
+     */
+    function isReplySaveUnanswered() {
+        return replySaveChat !== null && !replySaveDone && performance.now() - replyEndedAt < SAVE_ANSWER_MAX_MS && replySaveChat === openChatKey();
     }
 
     /**
@@ -3127,13 +3167,38 @@
     /** [noteChatWrite] for a send or another reply, whose save comes after SillyTavern's check of the server. */
     function noteReplyAsked() {
         noteChatWrite();
-        replyAskedAt = performance.now();
+        const askedAt = replyAskedAt = performance.now();
+        if (pingWatch) pingWatch();
+        pingWatch = observeRequest(isFailedPing, function () {
+            pingWatch = null;
+            unreadMessage = null;
+            if (replyAskedAt === askedAt) replyAskedAt = -Infinity;
+            checkStuck();
+        }, SAVE_ANSWER_MAX_MS);
+    }
+
+    /** Disarms the watch for the check of the server that the last request starts with, or null. */
+    let pingWatch = null;
+
+    /** SillyTavern couldn't reach its server, so it asks for no reply. It says so itself. */
+    function isFailedPing(entry) {
+        return pathOf(entry.name) === S.api.ping && typeof entry.responseStatus === 'number' && !(entry.responseStatus >= 200 && entry.responseStatus < 300);
+    }
+
+    /** What [sendMessage] put in SillyTavern's own field, until SillyTavern takes it from there. */
+    let unreadMessage = null;
+
+    function isMessageUnread() {
+        if (unreadMessage === null) return false;
+        const input = document.querySelector(S.dom.sendTextarea);
+        if (!input || input.value !== unreadMessage) unreadMessage = null;
+        return unreadMessage !== null;
     }
 
     /** A save of the open chat is running or about to, or the page is switching chats. */
     function chatWriteRunning() {
         const now = performance.now();
-        return chatWrites > 0 || partSaves > 0 || now - chatWriteAt < CHAT_WRITE_QUIET_MS || now - replyAskedAt < REPLY_START_WAIT_MS ||
+        return chatWrites > 0 || partSaves > 0 || now - chatWriteAt < CHAT_WRITE_QUIET_MS || now - replyAskedAt < REPLY_START_WAIT_MS || isMessageUnread() ||
             switching || isSillyTavernBusy(context()) ||
             !!(scriptExports && (scriptExports[S.isChatSaving] || scriptExports[S.isSendPress]));
     }
@@ -3244,7 +3309,7 @@
             if (currentCharacterId(context()) !== id || currentChatFile(context()) !== file) {
                 throw new Error('Another chat was opened meanwhile');
             }
-            await reread(context());
+            if (!isReplySaveUnanswered()) await reread(context());
         }
     }
 
@@ -3270,7 +3335,8 @@
      * Re-reads the open chat from the server; [wanted] false right before it: not. SillyTavern lets a
      * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
      * for a running [openSavedChat], which in turn waits for this. A chat that is still loading is new
-     * from the server when it arrives; one that doesn't arrive in time is read again.
+     * from the server when it arrives; one that doesn't arrive in time is read again. Nothing is read while
+     * [isReplySaveUnanswered].
      */
     async function reloadOpenChat(wanted) {
         await whenRereadLosesNothing(wanted);
@@ -3284,7 +3350,7 @@
             await whenChatLoaded();
             if (!chatIncomplete(context())) return;
         }
-        if (!wanted()) return;
+        if (!wanted() || isReplySaveUnanswered()) return;
         await reread(context());
     }
 
@@ -3701,8 +3767,11 @@
                 postChatResult(requestId, false, 'failed');
             } else {
                 // A command may not ask for a reply at all.
-                if (message.trim().startsWith('/')) noteChatWrite(); else noteReplyAsked();
+                const isCommand = message.trim().startsWith('/');
+                if (isCommand) noteChatWrite(); else noteReplyAsked();
                 setInputText(input, message);
+                // The field's own copy: it changes line breaks.
+                unreadMessage = isCommand ? null : input.value;
                 clickElement(S.dom.sendButton);
                 postChatResult(requestId, true);
             }

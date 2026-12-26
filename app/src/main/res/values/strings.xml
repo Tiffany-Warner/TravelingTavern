@@ -77,9 +77,9 @@
     <string name="banner_sign_in">SillyTavern is asking you to sign in</string>
     <string name="banner_not_started">SillyTavern didn\'t start</string>
     <string name="banner_reply_save_stuck">SillyTavern is stuck.</string>
-    <string name="banner_reply_save_stuck_detail">Refresh reloads the chat from your server. The last reply may be lost.</string>
+    <string name="banner_reply_save_stuck_detail">Refresh reloads the chat from your server. Messages that aren\'t saved yet may be lost.</string>
     <string name="banner_chat_not_loaded">This chat hasn\'t loaded.</string>
-    <string name="banner_chat_not_loaded_detail">Refresh loads it again from your server.</string>
+    <string name="banner_chat_not_loaded_detail">Refresh loads it again from your server. A message that isn\'t saved yet may be lost.</string>
     <string name="setup_needed">Finish setting up SillyTavern. It\'s asking for your name in full SillyTavern.</string>
 
     <string name="time_just_now">now</string>
