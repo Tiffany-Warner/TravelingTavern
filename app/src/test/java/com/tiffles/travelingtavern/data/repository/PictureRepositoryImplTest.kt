@@ -127,9 +127,9 @@ class PictureRepositoryImplTest {
         val models = async { repository.loadModels(PictureService.OpenRouter) }
         coVerify(exactly = 0) { client.requestPictureModels(any(), any()) }
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
-        val item = """{"id":"m","name":"M","takesPortrait":false}"""
+        val item = """{"id":"m","name":"M","takesPortrait":false,"answersText":true}"""
         page("pictureModels", """"requestId":"$requestId","ok":true,"models":[$item,$item]""")
-        assertEquals(listOf(PictureModel("m", "M", takesPortrait = false)), models.await().getOrNull())
+        assertEquals(listOf(PictureModel("m", "M", takesPortrait = false, answersText = true)), models.await().getOrNull())
         val failed = async { repository.loadModels(PictureService.Google) }
         page("pictureModels", """"requestId":"$requestId","ok":false""")
         assertTrue(failed.await().isFailure)

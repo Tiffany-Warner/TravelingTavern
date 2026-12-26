@@ -37,13 +37,14 @@ import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** What the Scene chip opens. A tap on an action or on Edit prompts closes it first. */
+/** What the Scene chip opens. A tap on an action, on Picture or on Edit prompts closes it first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SceneSheet(
     state: SceneUiState,
     onMindReadChange: (Boolean) -> Unit,
     onAction: (SceneAction) -> Unit,
+    onPicture: () -> Unit,
     onEditPrompts: () -> Unit,
     onSetUpVoices: () -> Unit,
     onDismiss: () -> Unit
@@ -55,6 +56,10 @@ fun SceneSheet(
             onAction = { action ->
                 onDismiss()
                 onAction(action)
+            },
+            onPicture = {
+                onDismiss()
+                onPicture()
             },
             onEditPrompts = {
                 onDismiss()
@@ -69,7 +74,7 @@ fun SceneSheet(
 }
 
 /**
- * The sheet's content: title, what went wrong, Mind read's switch, the three actions and Edit prompts. Those
+ * The sheet's content: title, what went wrong, Mind read's switch, the three actions, Picture and Edit prompts. Those
  * don't need Mind read's state, so they work while it is loading or saving, or couldn't be loaded. Without
  * character voices, Voice note goes to where they are set up and asks for nothing.
  */
@@ -79,7 +84,8 @@ fun SceneSheetContent(
     onMindReadChange: (Boolean) -> Unit,
     onAction: (SceneAction) -> Unit,
     onEditPrompts: () -> Unit,
-    onSetUpVoices: () -> Unit = {}
+    onSetUpVoices: () -> Unit = {},
+    onPicture: () -> Unit = {}
 ) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         Text(
@@ -111,11 +117,14 @@ fun SceneSheetContent(
             detail = if (state.hasVoices) stringResource(R.string.scene_voice_detail, state.characterName) else stringResource(R.string.scene_voice_set_up),
             onClick = { if (state.hasVoices) onAction(SceneAction.VoiceNote) else onSetUpVoices() }
         )
+        if (state.canHavePictures) {
+            SceneActionRow(label = stringResource(R.string.make_picture_title), detail = stringResource(R.string.scene_picture_detail), onClick = onPicture)
+        }
         EditPromptsRow(onEditPrompts)
     }
 }
 
-/** A tap writes one reply; laid out like the switch row above it. */
+/** One of the things to ask for; laid out like the switch row above it. */
 @Composable
 private fun SceneActionRow(label: String, detail: String, onClick: () -> Unit) {
     Column(

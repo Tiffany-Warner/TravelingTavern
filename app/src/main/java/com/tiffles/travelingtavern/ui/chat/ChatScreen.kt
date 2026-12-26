@@ -84,6 +84,8 @@ import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.chat.components.VoiceNoteActions
+import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureHost
+import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
@@ -170,6 +172,7 @@ fun ChatScreen(
     onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
+    onSetUpPictures: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
@@ -184,7 +187,8 @@ fun ChatScreen(
     sceneViewModel: SceneViewModel = hiltViewModel(),
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
     voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel(),
-    fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel()
+    fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel(),
+    pictureViewModel: MakePictureViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -219,6 +223,14 @@ fun ChatScreen(
         onReplyAsked = viewModel::onVoiceNoteSent,
         onOpenApiConnections = onOpenApiConnections
     )
+    MakePictureHost(
+        viewModel = pictureViewModel,
+        isChatReady = chatShown,
+        snackbarHostState = snackbarHostState,
+        chatFile = { viewModel.followedChatFile },
+        onSetUpPictures = onSetUpPictures,
+        onOpenApiConnections = onOpenApiConnections
+    )
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
     val activity = LocalActivity.current
@@ -246,6 +258,7 @@ fun ChatScreen(
             state = scene,
             onMindReadChange = sceneViewModel::setMindRead,
             onAction = viewModel::onSceneAction,
+            onPicture = pictureViewModel::open,
             onEditPrompts = { onOpenPrompts(AppPromptSet.Scene) },
             onSetUpVoices = onOpenVoiceSettings,
             onDismiss = sceneViewModel::dismiss

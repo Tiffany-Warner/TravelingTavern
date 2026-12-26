@@ -9,8 +9,11 @@ enum class PictureService(val title: String) {
 /** The form of a picture: 2:3, 1:1 or 3:2. */
 enum class PictureShape { Tall, Square, Wide }
 
-/** A model that makes pictures. [takesPortrait]: it can be given a character's picture; the others only read words. */
-data class PictureModel(val id: String, val name: String, val takesPortrait: Boolean)
+/**
+ * A model that makes pictures. [takesPortrait]: it can be given a character's picture; the others only read words.
+ * [answersText]: it can write as well, which a request to it has to say.
+ */
+data class PictureModel(val id: String, val name: String, val takesPortrait: Boolean, val answersText: Boolean = false)
 
 /**
  * How pictures are made: by which service and model, in which shape and [style] (empty: as the character's portrait).

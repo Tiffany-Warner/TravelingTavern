@@ -154,10 +154,10 @@
 
         // ---- Whose turn it is
 
-        /** How many of the character's messages before [index] the model reads: hidden ones don't count. */
+        /** How many of the character's messages before [index] the model reads: hidden ones don't count, and pictures are no replies. */
         function repliesBefore(messages, index) {
             return messages.slice(0, index).filter(function (message) {
-                return !!message && !message[M.isUser] && !message[M.isSystem];
+                return !!message && !message[M.isUser] && !message[M.isSystem] && !kit.isPicture(message);
             }).length;
         }
 

@@ -17,6 +17,7 @@ fun promptReloadLine(reload: PromptReload): String? = when (reload) {
             PromptReloadWait.Reply -> R.string.mb_prompt_reload_reply
             PromptReloadWait.Memory, PromptReloadWait.Review -> R.string.mb_prompt_reload_memory
             PromptReloadWait.Edit -> R.string.mb_prompt_reload_edit
+            PromptReloadWait.Picture -> R.string.mb_prompt_reload_picture
         }
     )
 }

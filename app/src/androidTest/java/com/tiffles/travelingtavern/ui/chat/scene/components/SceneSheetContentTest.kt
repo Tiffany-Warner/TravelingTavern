@@ -132,6 +132,7 @@ class SceneSheetContentTest {
                     state = SceneUiState(isOpen = true, characterName = "Theo"),
                     onMindReadChange = {},
                     onAction = { calls += it },
+                    onPicture = { calls += "picture" },
                     onEditPrompts = { calls += "edit" },
                     onSetUpVoices = { calls += "voices" },
                     onDismiss = { calls += "closed" }
@@ -141,10 +142,19 @@ class SceneSheetContentTest {
         line(R.string.scene_stir).performClick()
         line(R.string.scene_side).performClick()
         line(R.string.scene_voice).performClick()
+        line(R.string.make_picture_title).performClick()
         line(R.string.app_prompts_edit).performClick()
         assertEquals(
-            listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "voices", "closed", "edit"), calls
+            listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "voices", "closed", "picture", "closed", "edit"),
+            calls
         )
+    }
+
+    @Test
+    fun picture_isMissingWhenSillyTavernIsTooOld() {
+        show(SceneUiState(canHavePictures = false))
+        line(R.string.make_picture_title).assertDoesNotExist()
+        line(R.string.scene_voice).assertExists()
     }
 
     @Test

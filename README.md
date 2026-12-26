@@ -93,6 +93,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
 | ✅ | **Voice notes** | Send a voice note, and get one back: tap **Voice note** or **Scene** under a chat. Free with your phone's own voices and speech recognition, or use a voice service like ElevenLabs. The AI only gets the text, never your recording. Your phone's speech recognition may use the internet |
+| ✅ | **Pictures** | Get a selfie from your character, a picture of the scene, or one you describe: tap **Scene** under a chat, then **Picture**. Needs a key for OpenRouter or Google AI Studio, set up in **Settings → Image generation**. The service may charge for each picture |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
@@ -100,7 +101,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
-| 🔜 | **Pictures** | Get selfies from your character, pictures of the scene, and portraits for new characters, through OpenRouter or Google AI Studio |
+| 🔜 | **Portraits** | Make a picture for a new character, through OpenRouter or Google AI Studio |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 

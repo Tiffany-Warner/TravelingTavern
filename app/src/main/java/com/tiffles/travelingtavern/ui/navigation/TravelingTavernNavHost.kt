@@ -375,6 +375,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
             onOpenCities = { navController.navigate(Routes.FullScreen.CITIES) },
             onOpenVoiceSettings = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
+            onSetUpPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
             startPicking = startPicking,

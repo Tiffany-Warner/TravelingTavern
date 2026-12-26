@@ -13,6 +13,8 @@
 
     /** The first version that can pass a character's portrait on to a service. */
     const OLDEST_VERSION = [1, 19, 1];
+    /** The first version that can ask OpenRouter for a picture where it asks for replies, and passes the service's reason on. */
+    const CHAT_ROUTE_VERSION = [1, 20, 1];
     const MAX_PROFILES = 20;
     const KEY_LIMIT_MS = 30000;
     const LIST_LIMIT_MS = 20000;
@@ -20,9 +22,9 @@
     const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/models?output_modalities=image';
     /** Google has no public list. All of them can be given the portrait. */
     const GOOGLE_MODELS = [
-        { id: 'gemini-3.1-flash-image', name: 'Gemini 3.1 Flash Image', takesPortrait: true },
-        { id: 'gemini-3-pro-image', name: 'Gemini 3 Pro Image', takesPortrait: true },
-        { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image', takesPortrait: true },
+        { id: 'gemini-3.1-flash-image', name: 'Gemini 3.1 Flash Image', takesPortrait: true, answersText: true },
+        { id: 'gemini-3-pro-image', name: 'Gemini 3 Pro Image', takesPortrait: true, answersText: true },
+        { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image', takesPortrait: true, answersText: true },
     ];
     const SHAPES = ['tall', 'square', 'wide'];
 
@@ -57,13 +59,17 @@
                 !/^openrouter\/|:batch$|vector/i.test(model.id);
         }).map(function (model) {
             const name = trimmed(model.name).replace(/^[^:]+: +/, '');
-            return { id: model.id, name: name || model.id, takesPortrait: inputsOf(model).indexOf('image') >= 0 };
+            return { id: model.id, name: name || model.id, takesPortrait: inputsOf(model).indexOf('image') >= 0, answersText: modalities(model, 'output_modalities').indexOf('text') >= 0 };
         }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     }
 
     function inputsOf(model) {
-        const inputs = isObject(model.architecture) ? model.architecture.input_modalities : null;
-        return Array.isArray(inputs) ? inputs : [];
+        return modalities(model, 'input_modalities');
+    }
+
+    function modalities(model, name) {
+        const list = isObject(model.architecture) ? model.architecture[name] : null;
+        return Array.isArray(list) ? list : [];
     }
 
     (window.__ttBridgeParts = window.__ttBridgeParts || []).push(function (kit) {
@@ -91,7 +97,7 @@
             const profile = {
                 id: trimmed(value.id), name: trimmed(value.name), service: value.service,
                 model: trimmed(value.model), modelName: trimmed(value.modelName) || trimmed(value.model),
-                takesPortrait: value.takesPortrait === true,
+                takesPortrait: value.takesPortrait === true, answersText: value.answersText === true,
                 shape: SHAPES.indexOf(value.shape) >= 0 ? value.shape : SHAPES[0],
                 style: trimmed(value.style),
             };
@@ -236,6 +242,17 @@
         return {
             onReady: onReady,
             actions: { changePictureProfiles: changePictureProfiles, requestPictureModels: requestPictureModels },
+            /** For pictures.js. */
+            pictureProfiles: {
+                /** The profile with [id]; null when it is gone, or was saved by a newer version of the app. */
+                find: function (id) {
+                    if (set.isNewer()) return null;
+                    return shownProfiles(savedProfiles()).find(function (profile) { return profile.id === id; }) || null;
+                },
+                isSupported: isSupported,
+                /** OpenRouter is asked where the chat asks for replies; before that version SillyTavern has another address for it. */
+                asksByChatRoute: async function () { return isAtLeast(await sillyTavernVersion(), CHAT_ROUTE_VERSION); },
+            },
         };
     });
 })();

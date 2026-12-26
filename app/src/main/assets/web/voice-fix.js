@@ -48,7 +48,7 @@
         function replyTo(id) {
             const after = messages().slice(id + 1);
             if (after.length === 0) return null;
-            return after.length === 1 && after[0] && !after[0][M.isUser] && !after[0][M.isSystem] ? after[0] : undefined;
+            return after.length === 1 && after[0] && !after[0][M.isUser] && !after[0][M.isSystem] && !kit.isPicture(after[0]) ? after[0] : undefined;
         }
 
         /** Tells the app of a tap on [action], `fix` or `again`, under voice note [message], with what its sheet or dialog needs. */

@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
+import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
@@ -373,6 +374,26 @@ class BridgeClient @Inject constructor(
     /** Asks for [service]'s models that make pictures. Answered by `pictureModels` tagged [requestId]. */
     suspend fun requestPictureModels(requestId: String, service: PictureService) =
         run(BridgeScript.call("requestPictureModels", JsonPrimitive(requestId), JsonPrimitive(service.wireName())), CommandOrigin.App)
+
+    /**
+     * Makes a picture in the open chat [chat]: one request to the picture service, for a selfie or the scene after one to the
+     * chat's AI. Answered by `pictureResult` tagged [requestId] once it is begun.
+     */
+    suspend fun makePicture(requestId: String, chat: ChatRef, wish: PictureWish) = run(
+        BridgeScript.call(
+            "makePicture", JsonPrimitive(requestId), JsonPrimitive(chat.characterId), JsonPrimitive(chat.chatFile),
+            buildJsonObject {
+                put("kind", wish.kind.wireName())
+                put("description", wish.description)
+                put("isInIt", wish.isCharacterInIt)
+                put("profileId", wish.profileId)
+            }
+        )
+    )
+
+    /** Gives picture card [id] the [lines] that say why the chat's AI didn't describe the moment. */
+    suspend fun explainPicture(id: String, lines: List<String>) =
+        run(BridgeScript.call("explainPicture", JsonPrimitive(id), JsonArray(lines.map(::JsonPrimitive))), CommandOrigin.App)
 
     /** Has the service in use say a few words in [voice]. Answered by `voiceSample` tagged [requestId]. */
     suspend fun makeVoiceSample(requestId: String, voice: String) =

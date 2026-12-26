@@ -171,6 +171,7 @@ class PromptReloader @Inject constructor(
         "reply" -> PromptReloadWait.Reply
         "edit" -> PromptReloadWait.Edit
         "memory" -> PromptReloadWait.Memory
+        "picture" -> PromptReloadWait.Picture
         else -> null
     }
 

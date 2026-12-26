@@ -42,6 +42,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _isReady = MutableStateFlow(false)
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
+    private val _pictureState = MutableStateFlow(BridgeMessage.PictureState())
     private val _generating = MutableStateFlow(false)
     private val _stuckPage = MutableStateFlow<StuckPage?>(null)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
@@ -95,6 +96,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
      */
     val setupNeeded: StateFlow<Boolean> = _setupNeeded.asStateFlow()
 
+    /** The picture the page is making; none again on every reload. */
+    val pictureState: StateFlow<BridgeMessage.PictureState> = _pictureState.asStateFlow()
+
     /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
 
@@ -139,6 +143,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _server.value = null
         _setupNeeded.value = false
         _generating.value = false
+        _pictureState.value = BridgeMessage.PictureState()
         _stuckPage.value = null
         _openChat.value = null
         _mindRead.value = null
@@ -184,6 +189,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Presets -> _presets.value = message.toDomain()
             is BridgeMessage.VoiceSettings -> _voiceSettings.value = message.toDomain()
             is BridgeMessage.PictureSettings -> _pictureSettings.value = message.toDomain()
+            is BridgeMessage.PictureState -> _pictureState.value = message
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -215,6 +221,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VoiceNoteResult, is BridgeMessage.VoiceTextResult,
             is BridgeMessage.VoiceNoteTapped, is BridgeMessage.VoiceFixResult,
             is BridgeMessage.PictureSettingsResult, is BridgeMessage.PictureModels,
+            is BridgeMessage.PictureResult, BridgeMessage.PictureStopped, is BridgeMessage.PictureRefused, BridgeMessage.PictureDescribe,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -257,6 +264,11 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.PictureSettings -> "pictureSettings (${profiles.size})"
         is BridgeMessage.PictureSettingsResult -> if (ok) "pictureSettingsResult ok" else "pictureSettingsResult ${error.orEmpty()}"
         is BridgeMessage.PictureModels -> "pictureModels ok=$ok (${models.size})"
+        is BridgeMessage.PictureResult -> if (ok) "pictureResult ok" else "pictureResult ${error.orEmpty()}"
+        is BridgeMessage.PictureState -> "pictureState making=$isMaking describing=$isDescribing ${problem?.error.orEmpty()}"
+        BridgeMessage.PictureStopped -> "pictureStopped"
+        is BridgeMessage.PictureRefused -> "pictureRefused $error"
+        BridgeMessage.PictureDescribe -> "pictureDescribe"
         is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
         is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"

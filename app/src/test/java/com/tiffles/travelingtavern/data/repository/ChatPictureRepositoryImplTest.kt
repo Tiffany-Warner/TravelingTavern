@@ -1,0 +1,194 @@
+package com.tiffles.travelingtavern.data.repository
+
+import android.util.Log
+import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
+import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.pictures.PictureCardTap
+import com.tiffles.travelingtavern.domain.model.pictures.PictureKind
+import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
+import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.UndescribedMoment
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatPictureRepositoryImplTest {
+
+    private val lease = LeaseStateStore()
+    private val bridge = BridgeRepository(lease)
+    private val client: BridgeClient = mockk(relaxed = true)
+    private val logged = mutableListOf<String>()
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val chat = ChatRef("Theo.png", "Theo - 1")
+    private val wish = PictureWish(PictureKind.Other, "a", "a red boat at night", isCharacterInIt = false)
+    private var requestId = ""
+
+    @Before
+    fun setUp() {
+        mockkStatic(Log::class)
+        every { Log.d(any(), any()) } answers { logged += secondArg<String>(); 0 }
+        every { Log.w(any(), any<String>()) } answers { logged += secondArg<String>(); 0 }
+        coEvery { client.makePicture(any(), any(), any()) } answers { requestId = firstArg(); true }
+    }
+
+    @After
+    fun tearDown() = unmockkStatic(Log::class)
+
+    private fun TestScope.repository() = ChatPictureRepositoryImpl(bridge, client, lease, backgroundScope)
+
+    private fun page(type: String, body: String = """"x":0""") = bridge.onRawMessage("""{"v":1,"type":"$type",$body}""")
+
+    private fun state(making: Boolean, describing: Boolean = false, problem: String? = null) =
+        page("pictureState", """"isMaking":$making,"isDescribing":$describing""" + problem?.let { ""","problem":$it""" }.orEmpty())
+
+    @Test
+    fun `a tap asks the page once, and every refusal has its name`() = runTest(dispatcher) {
+        val repository = repository()
+        val ends = mapOf(
+            """"ok":true""" to PictureStart.Begun,
+            """"ok":false,"error":"making"""" to PictureStart.AlreadyMaking,
+            """"ok":false,"error":"stale"""" to PictureStart.Stale,
+            """"ok":false,"error":"loading"""" to PictureStart.ChatLoading,
+            """"ok":false,"error":"notLoaded"""" to PictureStart.ChatNotLoaded,
+            """"ok":false,"error":"busy"""" to PictureStart.Busy,
+            """"ok":false,"error":"notConnected"""" to PictureStart.NotConnected,
+            """"ok":false,"error":"memoryBusy"""" to PictureStart.MemoryBooksWorking,
+            """"ok":false,"error":"failed"""" to PictureStart.Failed,
+            """"ok":false,"error":"something new"""" to PictureStart.Failed
+        )
+        ends.forEach { (answer, expected) ->
+            val start = async { repository.make(chat, wish) }
+            page("pictureResult", """"requestId":"another","ok":true""")
+            assertTrue(start.isActive)
+            page("pictureResult", """"requestId":"$requestId",$answer""")
+            assertEquals(expected, start.await())
+        }
+        coVerify(exactly = ends.size) { client.makePicture(any(), chat, wish) }
+    }
+
+    @Test
+    fun `no answer, a page that starts again and a page that isn't the holder begin nothing`() = runTest(dispatcher) {
+        val repository = repository()
+        val late = async { repository.make(chat, wish) }
+        advanceTimeBy(ChatPictureRepositoryImpl.START_LIMIT + 1.seconds)
+        assertEquals(PictureStart.Failed, late.await())
+        val reloaded = async { repository.make(chat, wish) }
+        page("ready")
+        assertEquals(PictureStart.Failed, reloaded.await())
+        coEvery { client.makePicture(any(), any(), any()) } returns false
+        assertEquals(PictureStart.Failed, repository.make(chat, wish))
+    }
+
+    @Test
+    fun `what the page is making, until it loads again`() = runTest(dispatcher) {
+        val repository = repository()
+        assertFalse(repository.isMaking.first())
+        state(making = true, describing = true)
+        assertTrue(repository.isMaking.first())
+        bridge.onPageStarted()
+        assertFalse(repository.isMaking.first())
+    }
+
+    @Test
+    fun `why the moment wasn't described`() = runTest(dispatcher) {
+        val repository = repository()
+        val causes = mapOf(
+            """"error":"background"""" to DraftFailure(DraftFailureCause.InBackground),
+            """"error":"late"""" to DraftFailure(DraftFailureCause.TimedOut),
+            """"error":"noAnswer"""" to DraftFailure(DraftFailureCause.ConnectionLost),
+            """"error":"reloaded"""" to DraftFailure(DraftFailureCause.PageReloaded),
+            """"error":"empty"""" to DraftFailure(DraftFailureCause.Empty),
+            """"error":"failed"""" to DraftFailure(DraftFailureCause.Unknown),
+            """"error":"failed","status":429,"words":"Slow down, please"""" to DraftFailure(DraftFailureCause.TooManyRequests, "Slow down, please"),
+            """"error":"failed","serverStatus":500,"words":"Internal Server Error"""" to DraftFailure(DraftFailureCause.Unknown)
+        )
+        causes.forEach { (facts, failure) ->
+            state(making = false, problem = """{"id":"p1","ok":false,$facts}""")
+            assertEquals(UndescribedMoment("p1", failure), repository.undescribed.first())
+        }
+        // The same failure again is news: its card needs the words again.
+        state(making = false, problem = """{"id":"p1","tries":2,"ok":false,"error":"empty"}""")
+        assertEquals(UndescribedMoment("p1", DraftFailure(DraftFailureCause.Empty), tries = 2), repository.undescribed.first())
+        state(making = false)
+        assertNull(repository.undescribed.first())
+        assertFalse(logged.any { "Slow down" in it })
+        repository.explain(UndescribedMoment("p1", DraftFailure(DraftFailureCause.Empty)), listOf("One", "Two"))
+        coVerify { client.explainPicture("p1", listOf("One", "Two")) }
+    }
+
+    @Test
+    fun `taps on a card`() = runTest(dispatcher) {
+        val taps = mutableListOf<PictureCardTap>()
+        val repository = repository()
+        backgroundScope.launch(dispatcher) { repository.cardTaps.collect { taps += it } }
+        page("pictureStopped")
+        page("pictureDescribe")
+        page("pictureRefused", """"error":"busy"""")
+        assertEquals(listOf(PictureCardTap.Stopped, PictureCardTap.DescribeIt, PictureCardTap.Refused(PictureStart.Busy)), taps)
+    }
+
+    @Test
+    fun `the app's own stop isn't called a cut-off reply when it hit a picture`() = runTest(dispatcher) {
+        repository()
+        state(making = true, describing = true)
+        lease.onReplyInterrupted()
+        assertFalse(lease.replyInterrupted.value)
+
+        // The page said so first.
+        state(making = true, describing = false)
+        state(making = true, describing = true)
+        state(making = false, problem = """{"id":"p1","error":"background"}""")
+        lease.onReplyInterrupted()
+        assertFalse(lease.replyInterrupted.value)
+
+        // Making it, with nothing else running.
+        state(making = true)
+        lease.onReplyInterrupted()
+        assertFalse(lease.replyInterrupted.value)
+    }
+
+    @Test
+    fun `a reply that is cut off is still told, also while a picture is made or after one was stopped`() = runTest(dispatcher) {
+        repository()
+        state(making = true)
+        page("generationState", """"running":true""")
+        lease.onReplyInterrupted()
+        assertTrue(lease.replyInterrupted.value)
+        lease.onReplyInterruptedShown()
+
+        state(making = true, describing = true)
+        lease.onReplyInterrupted()
+        state(making = false, problem = """{"id":"p1","error":"background"}""")
+        lease.onReplyInterrupted()
+        assertTrue(lease.replyInterrupted.value)
+    }
+
+    @Test
+    fun `a description is in no log`() {
+        assertFalse("red boat" in wish.toString())
+    }
+}

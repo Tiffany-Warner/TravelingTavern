@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.MindReadChange
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import com.tiffles.travelingtavern.domain.repository.SceneRepository
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -34,6 +35,7 @@ enum class SceneProblem { LoadFailed, NotSaved, Busy, ChatLoading }
 /**
  * Chat's Scene chip and its sheet. [mindRead]: whether Mind read is on in the open chat, as the user last
  * set it while that [isSaving]; null while it isn't known. [hasVoices]: characters can answer with a voice note.
+ * [canHavePictures]: false once SillyTavern is known to be too old for pictures.
  */
 data class SceneUiState(
     val isOpen: Boolean = false,
@@ -41,7 +43,8 @@ data class SceneUiState(
     val mindRead: Boolean? = null,
     val isSaving: Boolean = false,
     val problem: SceneProblem? = null,
-    val hasVoices: Boolean = false
+    val hasVoices: Boolean = false,
+    val canHavePictures: Boolean = true
 ) {
     val canSwitch: Boolean get() = mindRead != null && !isSaving
 }
@@ -56,7 +59,8 @@ class SceneViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     characters: CharacterRepository,
     private val scene: SceneRepository,
-    private val voices: VoiceRepository
+    private val voices: VoiceRepository,
+    pictures: PictureRepository
 ) : ViewModel() {
 
     private val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -70,14 +74,15 @@ class SceneViewModel @Inject constructor(
     private val current: Flow<ChatMindRead?> = scene.mindRead.map(::ofThisCharacter)
 
     val uiState: StateFlow<SceneUiState> =
-        combine(sheet, current, characters.characters, voices.service) { state, mindRead, library, voiceService ->
+        combine(sheet, current, characters.characters, voices.service, pictures.settings) { state, mindRead, library, voiceService, pictureSettings ->
             SceneUiState(
                 isOpen = state.isOpen,
                 characterName = library?.find { it.id == characterId }?.name.orEmpty(),
                 mindRead = if (mindRead != null && state.saving?.chat == mindRead.chat) state.saving.isOn else mindRead?.isOn,
                 isSaving = state.saving != null,
                 problem = if (mindRead == null) SceneProblem.LoadFailed.takeIf { state.loadFailed } else state.problem,
-                hasVoices = voiceService != null && voiceService != VoiceService.None
+                hasVoices = voiceService != null && voiceService != VoiceService.None,
+                canHavePictures = pictureSettings?.isSupported != false
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), SceneUiState())
 

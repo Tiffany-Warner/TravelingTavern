@@ -2177,6 +2177,11 @@
         return !!body && (body.hasAttribute(C.generatingAttr) || body.hasAttribute(C.swipingAttr));
     }
 
+    /** [message] is a picture the app added to the chat (pictures.js). */
+    function isPicture(message) {
+        return parts.some(function (part) { return !!part.isPicture && part.isPicture(message); });
+    }
+
     /** A part's reply is on its way, but SillyTavern doesn't say so yet: it still checks the server first. */
     function replyStarting() {
         return parts.some(function (part) { return !!part.isReplyStarting && part.isReplyStarting(); });
@@ -2432,8 +2437,9 @@
         const chatElement = document.querySelector(S.dom.chat);
         if (!chatElement) return;
         const last = lastMessageElement(chatElement);
+        const asksQuietly = parts.some(function (part) { return !!part.isAskingQuietly && part.isAskingQuietly(); });
         const waiting = parts.some(function (part) { return !!part.isReplyAwaited && part.isReplyAwaited(); }) ||
-            (generating && REPLY_TYPES.indexOf(generationType) >= 0 && (!last || last.getAttribute(C.isUserAttr) === 'true'));
+            (generating && !asksQuietly && REPLY_TYPES.indexOf(generationType) >= 0 && (!last || last.getAttribute(C.isUserAttr) === 'true'));
         let card = document.getElementById(TYPING_ID);
         if (!waiting) {
             if (card) card.remove();
@@ -2563,11 +2569,12 @@
 
     /**
      * Which icons go under the latest message: Regenerate unless it's an untouched greeting,
-     * Continue unless it's the user's. Hidden from the AI and being edited are left to the CSS
+     * Continue unless it's the user's; none under a picture, which both would replace or change. Hidden from the AI and being edited are left to the CSS
      * (SillyTavern fires no event for either), so the row is rendered for them and hidden there.
      */
     function latestActionNames(ctx, id, message) {
         const names = [];
+        if (isPicture(message)) return names;
         if (!isPristineGreeting(ctx, id)) names.push('regenerate');
         if (!message[S.message.isUser]) names.push('continue');
         return names;
@@ -3702,6 +3709,9 @@
         return !!ctx && currentCharacterId(ctx) === expectedId;
     }
 
+    /** How often the app has stopped what is written ([interruptReply]); the user's own Stop doesn't count. */
+    let appStops = 0;
+
     const chatActions = {
         /** The page's view of the app (foreground, open chat). Nothing reads it yet; kept for the desktop Bridge. */
         appState: appState,
@@ -3772,7 +3782,7 @@
             const run = hasOwn(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
             const id = Number(messageId);
             const message = ctx ? chatOf(ctx)[id] : null;
-            if (!run) {
+            if (!run || (GENERATING_ACTIONS.indexOf(action) >= 0 && isPicture(message))) {
                 postChatResult(requestId, false, 'failed');
             } else if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
@@ -3900,6 +3910,7 @@
          * once SillyTavern's save of the partial reply has completed.
          */
         interruptReply: function () {
+            appStops++;
             watchChatSave();
             const ctx = context();
             if (ctx) ctx[S.context.stopGeneration]();
@@ -4563,9 +4574,9 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, drafts?, pictureProfiles? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -4574,7 +4585,9 @@
     // writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it,
     // onAppHidden() runs when the app goes to the background, voiceNotes is what voice.js lets scene.js use,
     // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
-    // what to run after it.
+    // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
+    // part asks the model for something that is no reply; isPicture, drafts and pictureProfiles are what pictures.js, character-draft.js and
+    // picture-services.js let the others use.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {
@@ -4656,9 +4669,11 @@
         modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson,
         /** Reads the characters from the server again and sends them to the app. */
         refreshCharacters: function () { return sendCharacters(true); },
-        /** Another part is making something (Memory Books a memory or a summary). */
-        partBusy: function () { return busyPart().then(Boolean); },
+        /** Memory Books is making a memory or a summary. */
+        partBusy: function () { return busyPart(function (part) { return !part.busyWith; }).then(Boolean); },
         appInForeground: function () { return appState.foreground; },
+        /** How often the app itself has stopped what is written: it can do that before it says that it is in the background. */
+        appStops: function () { return appStops; },
         /** What character-import.js shares: a file the app handed over in pieces. */
         handedFile: function () { return parts.map(function (part) { return part.handedFile; }).find(Boolean); },
         /** What memory-books.js shares: which book is Manual mode's, and an entry's kind. */
@@ -4667,6 +4682,11 @@
         voiceNotes: function () { return parts.map(function (part) { return part.voiceNotes; }).find(Boolean); },
         /** What scene.js shares: sending a voice note of the user's, and following its reply. */
         replies: function () { return parts.map(function (part) { return part.replies; }).find(Boolean); },
+        /** What character-draft.js shares: asking the model in the background, and why that failed. */
+        drafts: function () { return parts.map(function (part) { return part.drafts; }).find(Boolean); },
+        /** What picture-services.js shares: a picture profile, and what this SillyTavern can do. */
+        pictureProfiles: function () { return parts.map(function (part) { return part.pictureProfiles; }).find(Boolean); },
+        isPicture: isPicture,
         /** Saves [key] as the active key of Chat Completion source [source], as API connections does; true once SillyTavern has it. */
         saveApiKey: function (source, key) { return writeKey({ rule: A.chatSources[source] }, key); },
         /** SillyTavern has an active key for Chat Completion source [source], as far as the page knows. */
@@ -4751,9 +4771,10 @@
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    /** The first part that is busy now, or null. */
-    async function busyPart() {
+    /** The first part that is busy now, of those [counts] is true for when given; or null. */
+    async function busyPart(counts) {
         for (const part of parts) {
+            if (counts && !counts(part)) continue;
             if (typeof part.busy === 'function' && typeof part.onChange === 'function' && await part.busy()) return part;
         }
         return null;
@@ -4761,10 +4782,10 @@
 
     /**
      * Answers `reloadable` tagged [requestId] once a page reload would lose nothing: no blocker
-     * (reloadBlocker) and no busy part (Memory Books making a memory). Each wait ends on what ends
+     * (reloadBlocker) and no busy part (Memory Books making a memory, a picture being made). Each wait ends on what ends
      * it: the reply's save (the queue run after a reply, else SillyTavern's own short save flags),
      * the editor closing, the busy part's next change. While waiting it posts `reloadWaiting` with
-     * the reason (reply, edit, memory) each time the reason changes. Reloads nothing itself.
+     * the reason (reply, edit, memory, picture) each time the reason changes. Reloads nothing itself.
      */
     function awaitReloadable(requestId) {
         let told = null;
@@ -4788,7 +4809,7 @@
                         post('reloadable', { requestId: requestId });
                         return;
                     }
-                    tell('memory');
+                    tell(part.busyWith || 'memory');
                     part.onChange(check);
                 }, function (e) {
                     postError('Reload check failed: ' + e, 'awaitReloadable');

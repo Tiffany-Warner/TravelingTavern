@@ -324,17 +324,18 @@ private const val KEY_BASE = "pictureProfileBase"
 
 /** The draft as a list of texts, which Android can keep. */
 private fun PictureProfileDraft.toTexts(): ArrayList<String> = arrayListOf(
-    name, shape.name, style, service?.name.orEmpty(), model?.id.orEmpty(), model?.name.orEmpty(), (model?.takesPortrait == true).toString()
+    name, shape.name, style, service?.name.orEmpty(), model?.id.orEmpty(), model?.name.orEmpty(), (model?.takesPortrait == true).toString(),
+    (model?.answersText == true).toString()
 )
 
 private fun SavedStateHandle.draft(key: String): PictureProfileDraft? {
     val texts = get<ArrayList<String>>(key) ?: return null
     val (name, shape, style, service, modelId) = texts
-    val (modelName, takesPortrait) = texts.drop(MODEL_NAME_AT)
+    val (modelName, takesPortrait, answersText) = texts.drop(MODEL_NAME_AT)
     return PictureProfileDraft(
         name = name,
         service = PictureService.entries.firstOrNull { it.name == service },
-        model = if (modelId.isEmpty()) null else PictureModel(modelId, modelName, takesPortrait.toBoolean()),
+        model = if (modelId.isEmpty()) null else PictureModel(modelId, modelName, takesPortrait.toBoolean(), answersText.toBoolean()),
         shape = PictureShape.valueOf(shape),
         style = style
     )

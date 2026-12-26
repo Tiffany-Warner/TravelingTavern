@@ -372,6 +372,7 @@
     <string name="voice_again_confirm">Delete and record</string>
     <string name="voice_again_bar_in_use">Send or throw away your new recording first.</string>
     <string name="app_prompts_edit">Edit prompts</string>
+    <string name="scene_picture_detail">Get a selfie, the scene, or what you describe</string>
     <string name="scene_load_failed">Couldn\'t load this chat\'s setting. Close this and try again.</string>
     <string name="scene_not_saved">That change wasn\'t saved. Try again.</string>
     <string name="scene_busy">Wait until the reply is saved, then try again.</string>
@@ -936,6 +937,31 @@
     <string name="picture_profile_delete">Delete</string>
     <string name="picture_profile_delete_title">Delete this profile?</string>
     <string name="picture_profile_delete_message">%1$s is removed. Pictures you made with it stay.</string>
+    <string name="make_picture_title">Picture</string>
+    <string name="make_picture_selfie">A selfie</string>
+    <string name="make_picture_selfie_detail">The way %1$s looks in the chat right now</string>
+    <string name="make_picture_scene">The scene</string>
+    <string name="make_picture_scene_detail">What is happening in the chat right now</string>
+    <string name="make_picture_other">I\'ll describe it</string>
+    <string name="make_picture_other_detail">You write what the picture shows. Your chat AI isn\'t asked.</string>
+    <string name="make_picture_in_it">%1$s is in it</string>
+    <string name="make_picture_words_only">This model can\'t be given %1$s\'s portrait. It only reads words, so the picture may not look like %1$s.</string>
+    <string name="make_picture_make">Make picture</string>
+    <string name="make_picture_cost_both">Your chat AI describes the moment, then the picture service makes one picture. Both may charge for it.</string>
+    <string name="make_picture_cost_service">Your picture service may charge for it.</string>
+    <string name="make_picture_no_service">Pictures come from a separate service, so you need to pick one first. Some cost a few cents per picture. Some are free and run on your own computer.</string>
+    <string name="make_picture_set_up">Set up pictures</string>
+    <string name="make_picture_busy">A picture is being made.</string>
+    <string name="make_picture_stopped">Stopped. Your picture service may still charge for it.</string>
+    <!-- Why the chat's AI didn't describe the moment, where Draft with AI's own words don't fit -->
+    <string name="make_picture_failed_refused">The AI couldn\'t take this request. The chat may be too long for this model.</string>
+    <string name="make_picture_failed_no_room">The AI used up its reply length before it wrote anything, probably on thinking. Raise the response length in full SillyTavern.</string>
+    <string name="make_picture_failed_empty">The AI sent back an empty answer. Some models do that when they don\'t want to write something.</string>
+    <string name="make_picture_failed_timed_out">No answer after 10 minutes, so the app stopped waiting. A faster model may help.</string>
+    <string name="make_picture_failed_background">It stopped because the app was in the background. Keep the app open until it\'s done.</string>
+    <string name="make_picture_failed_reloaded">SillyTavern reloaded before it was done.</string>
+    <string name="make_picture_failed_stopped">Something else in SillyTavern stopped it.</string>
+    <string name="make_picture_failed_unknown">SillyTavern didn\'t say why. Check that your AI is running, and that your key and credit are fine.</string>
     <string name="picture_profile_not_deleted">Couldn\'t delete the profile. Try again.</string>
     <!-- Presets -->
     <string name="presets_title">Presets</string>
@@ -1493,6 +1519,7 @@
     <string name="mb_prompt_reload_reloading">Saved. SillyTavern is reloading…</string>
     <string name="mb_prompt_reload_reply">Saved. SillyTavern reloads when the reply finishes.</string>
     <string name="mb_prompt_reload_memory">Saved. SillyTavern reloads when the memory is done.</string>
+    <string name="mb_prompt_reload_picture">Saved. SillyTavern reloads when the picture is done.</string>
     <string name="mb_prompt_reload_edit">Saved. SillyTavern reloads when you finish editing the message.</string>
     <string name="mb_prompt_reload_next_load">Saved. SillyTavern uses it the next time it loads.</string>
     <string name="mb_settings_side_prompts">Side prompts</string>

@@ -114,6 +114,11 @@ object BridgeMessageParser {
             "pictureSettings" -> decode(obj, BridgeMessage.PictureSettings.serializer())
             "pictureSettingsResult" -> decode(obj, BridgeMessage.PictureSettingsResult.serializer())
             "pictureModels" -> decode(obj, BridgeMessage.PictureModels.serializer())
+            "pictureResult" -> decode(obj, BridgeMessage.PictureResult.serializer())
+            "pictureState" -> decode(obj, BridgeMessage.PictureState.serializer())
+            "pictureStopped" -> BridgeMessage.PictureStopped
+            "pictureRefused" -> decode(obj, BridgeMessage.PictureRefused.serializer())
+            "pictureDescribe" -> BridgeMessage.PictureDescribe
             else -> BridgeMessage.Unknown(type)
         }
     }

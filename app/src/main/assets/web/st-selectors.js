@@ -359,6 +359,69 @@
             sources: Object.freeze({ openrouter: 'openrouter', google: 'makersuite' }),
             secretEvents: Object.freeze(['SECRET_WRITTEN', 'SECRET_DELETED', 'SECRET_ROTATED']),
         }),
+        /** A picture in the chat (pictures.js, picture-request.js). Tried in a live page of 1.19.1 and 1.20.1. */
+        pictures: Object.freeze({
+            /**
+             * getContext(): ({ quietPrompt, responseLength }) asks the model in the background, with the whole chat, and resolves to
+             * its text. The chat, the drawn messages and the typed text stay as they are. Rejects on Stop and on errors.
+             */
+            askQuietly: 'generateQuietPrompt',
+            quietPrompt: 'quietPrompt',
+            replyLength: 'responseLength',
+            userName: 'name1',
+            /** The server's address for replies, which also makes pictures; and the one for OpenRouter's before 1.20.1. */
+            chatRoute: '/api/backends/chat-completions/generate',
+            oldRoute: '/api/openrouter/image/generate',
+            /** ({ avatarId, oldFileName, newFileName }); both names with `.jsonl`. */
+            chatRenamed: 'CHAT_RENAMED',
+            renamedCharacter: 'avatarId',
+            oldChatFile: 'oldFileName',
+            newChatFile: 'newFileName',
+            /** What oldRoute takes. */
+            oldPrompt: 'prompt',
+            oldRatio: 'aspect_ratio',
+            /** What chatRoute takes; `model` both. extraBody is YAML that OpenRouter gets as it is, the ones after it are Google's. */
+            model: 'model',
+            source: 'chat_completion_source',
+            stream: 'stream',
+            messages: 'messages',
+            extraParameters: 'additional_parameters',
+            extraBody: 'include_body',
+            asksForPicture: 'request_images',
+            ratio: 'request_image_aspect_ratio',
+            resolution: 'request_image_resolution',
+            thinking: 'reasoning_effort',
+            showsThinking: 'include_reasoning',
+            /** POST { image: base64, format, ch_name: folder, filename } → { path }. */
+            uploadPath: '/api/images/upload',
+            uploadData: 'image',
+            uploadFormat: 'format',
+            uploadFolder: 'ch_name',
+            uploadName: 'filename',
+            uploadedPath: 'path',
+            fileStart: 'tt-picture-',
+            ownFile: /^\/?user\/images\/[^?#]*tt-picture-[^/?#]+$/,
+            /** (message) draws a message at the end of the chat; the caller has added it to `chat`. */
+            drawMessage: 'addOneMessage',
+            /** () scrolls down once the pictures in the chat have loaded. */
+            scrollToMedia: 'scrollOnMediaLoad',
+            /** What SillyTavern's own picture extension gives the message events as their type. */
+            announcedAs: 'extension',
+            /** message.extra: its files, how they show, and whether the text shows beside them. */
+            media: 'media',
+            mediaDisplay: 'media_display',
+            gallery: 'gallery',
+            mediaIndex: 'media_index',
+            showsText: 'inline_image',
+            /** One file. SillyTavern sends those of its type `image` to the model; one it doesn't know it only draws. */
+            mediaUrl: 'url',
+            mediaType: 'type',
+            ownType: 'tt-picture',
+            mediaTitle: 'title',
+            mediaSource: 'source',
+            generated: 'generated',
+            image: '.mes_img',
+        }),
         /**
          * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the
          * page. Read in 1.19.1's preset-manager.js, openai.js and PromptManager.js, and tried in a live page.

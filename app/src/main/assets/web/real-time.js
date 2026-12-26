@@ -179,7 +179,8 @@
                 now: Date.now(),
                 userZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
                 characterZone: setting.zone,
-                messages: ctx[S.context.chat] || [],
+                // A picture that was made isn't somebody who wrote.
+                messages: (ctx[S.context.chat] || []).filter(function (message) { return !kit.isPicture(message); }),
                 readTime: function (message) { return ctx[N.readTime](message[S.message.sendDate]).valueOf(); },
                 noticesAway: setting.away,
                 timePrompt: texts.time,

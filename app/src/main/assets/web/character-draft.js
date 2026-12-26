@@ -269,6 +269,10 @@
             popup[S.popups.pressOk]();
         }
 
-        return { actions: { draftCharacter: draftCharacter, stopDraft: stopDraft } };
+        return {
+            actions: { draftCharacter: draftCharacter, stopDraft: stopDraft },
+            /** For pictures.js, which asks the same AI in the background. */
+            drafts: { replyLength: replyLength, watchPage: watchPage, readError: readError, isQuotaError: isQuotaError },
+        };
     });
 })();

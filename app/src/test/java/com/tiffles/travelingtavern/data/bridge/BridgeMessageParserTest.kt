@@ -575,6 +575,14 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `malformed picture messages are dropped`() {
+        assertNull(parse("""{"v":1,"type":"pictureState","isMaking":"yes"}"""))
+        assertNull(parse("""{"v":1,"type":"pictureState","problem":{"error":"late"}}"""))
+        assertNull(parse("""{"v":1,"type":"pictureResult","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"pictureRefused","error":[]}"""))
+    }
+
+    @Test
     fun `malformed persona messages are dropped`() {
         assertNull(parse("""{"v":1,"type":"personas"}"""))
         assertNull(parse("""{"v":1,"type":"personas","items":[{"name":"No id"}]}"""))

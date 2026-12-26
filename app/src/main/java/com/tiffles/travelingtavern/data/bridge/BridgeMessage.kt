@@ -369,7 +369,8 @@ sealed interface BridgeMessage {
             val modelName: String,
             val takesPortrait: Boolean,
             val shape: String,
-            val style: String
+            val style: String,
+            val answersText: Boolean = false
         ) {
             override fun toString() = "Profile(service=$service)"
         }
@@ -385,10 +386,54 @@ sealed interface BridgeMessage {
     @Serializable
     data class PictureModels(val requestId: String, val ok: Boolean, val models: List<Item> = emptyList()) : BridgeMessage {
         @Serializable
-        data class Item(val id: String, val name: String, val takesPortrait: Boolean)
+        data class Item(val id: String, val name: String, val takesPortrait: Boolean, val answersText: Boolean = false)
 
         override fun toString() = "PictureModels(requestId=$requestId, ok=$ok, size=${models.size})"
     }
+
+    /**
+     * The answer to `makePicture`: ok once it is begun. Otherwise nothing was asked for, and [error] says why: `making`, `stale`,
+     * `loading`, `notLoaded`, `busy`, `notConnected`, `memoryBusy` or `failed`.
+     */
+    @Serializable
+    data class PictureResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The picture that is being made, posted at the start and on each change. [isDescribing]: the chat's AI is being asked what
+     * it shows. [problem]: that failed in the open chat, and its card waits for the app's words (`explainPicture`).
+     */
+    @Serializable
+    data class PictureState(
+        val isMaking: Boolean = false,
+        val isDescribing: Boolean = false,
+        val problem: Problem? = null
+    ) : BridgeMessage {
+        /**
+         * [tries]: how often this picture has failed. [error]: `background`, `late`, `noAnswer`, `reloaded`, `empty` or `failed`; the last with what is known about the request.
+         * [words] are the AI service's own; [toString] never shows them.
+         */
+        @Serializable
+        data class Problem(
+            val id: String,
+            val tries: Int = 1,
+            val error: String? = null,
+            val status: Int? = null,
+            val serverStatus: Int? = null,
+            val words: String? = null
+        ) {
+            override fun toString() = "Problem(error=$error, status=$status, serverStatus=$serverStatus)"
+        }
+    }
+
+    /** The user stopped a picture that its service had been asked for already. */
+    data object PictureStopped : BridgeMessage
+
+    /** Try again on a picture's card began nothing; [error] as in [PictureResult]. */
+    @Serializable
+    data class PictureRefused(val error: String = "") : BridgeMessage
+
+    /** A tap on Describe it yourself on a picture's card. */
+    data object PictureDescribe : BridgeMessage
 
     /** The answer to `makeVoiceSample`: a few words in a service's voice (base64). */
     @Serializable
