@@ -520,6 +520,12 @@ body.tt-clean #chat .mes.tt-voice-writing .tt-voice-dots {
     border-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
+/* The accent is hard to read on the user's own card, which is a light tone of it. */
+:where(body.tt-clean:not(.tt-dark) #chat .mes[is_user="true"]) .mes_text :is(a, u) {
+    color: inherit;
+    text-decoration: underline;
+}
+
 /* A retelling's text stands on the picture's dark scrim, where the light theme's accent is too dark. */
 :where(body.tt-clean.tt-has-bg:not(.tt-dark) #chat .mes.tt-side[is_system="true"]) .mes_text :is(a, u) {
     color: inherit;
