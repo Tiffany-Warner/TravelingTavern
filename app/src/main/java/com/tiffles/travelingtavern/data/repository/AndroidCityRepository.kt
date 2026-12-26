@@ -44,7 +44,7 @@ class AndroidCityRepository @Inject constructor() : CityRepository {
         // A made-up offset such as GMT+09:00 has no region, and the page doesn't know it either.
         val region = runCatching { TimeZone.getRegion(zone) }.getOrNull() ?: return null
         val country = if (region == WORLD) "" else Locale.Builder().setRegion(region).build().getDisplayCountry(locale)
-        return City(zone, name, country)
+        return City(zone, name, country, region = region)
     }
 
     private companion object {
