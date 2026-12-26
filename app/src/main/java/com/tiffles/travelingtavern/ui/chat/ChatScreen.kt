@@ -434,6 +434,8 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_busy))
                 ChatEvent.SendLoading ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_send_loading))
+                ChatEvent.NotSent ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.own_voice_not_sent))
                 ChatEvent.ReplyBusy ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_reply_busy))
                 ChatEvent.ChatLoading ->
@@ -621,7 +623,7 @@ private fun MeasuredInputBar(
         onPersonaClick = actions.onPersonaClick,
         // Until this chat shows, the page may have another one open.
         mindReadOn = mindReadOn && ready != null,
-        chipsEnabled = ready != null,
+        chatShown = ready != null,
         onSceneClick = {
             focus.clearFocus()
             actions.onSceneClick()

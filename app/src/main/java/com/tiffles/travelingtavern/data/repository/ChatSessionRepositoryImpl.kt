@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -42,8 +43,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
     override val latestActionTaps: Flow<LatestActionTap> =
         bridge.messages.filterIsInstance<BridgeMessage.LatestActionTapped>().mapNotNull { it.toDomain() }
 
-    override val impersonations: Flow<String> =
-        bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().map { it.text }
+    override val impersonations: Flow<WrittenForMe> =
+        bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().mapNotNull { it.toDomain() }
 
     override val chatChanges: Flow<OpenChat> =
         bridge.messages.filterIsInstance<BridgeMessage.ChatChanged>().map { OpenChat(it.characterId, it.chatFile) }
@@ -63,14 +64,23 @@ class ChatSessionRepositoryImpl @Inject constructor(
             client.messageAction(requestId, messageId, sendDate, action.wireName(), characterId)
         }
 
-    override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult =
-        request(ACTION_TIMEOUT) { requestId -> client.sendMessage(requestId, text, characterId).also { isSent -> if (isSent) onHandedOver() } }
+    override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult {
+        var isHandedOver = false
+        val result = request(ACTION_TIMEOUT) { requestId ->
+            client.sendMessage(requestId, text, characterId) {
+                isHandedOver = true
+                onHandedOver()
+            }
+        }
+        // The lease pre-check used up the time: the command was called off with it.
+        return if (result == ChatActionResult.TimedOut && !isHandedOver) ChatActionResult.NotSent else result
+    }
 
     override suspend fun regenerateReply(characterId: String): ChatActionResult =
         request(ACTION_TIMEOUT) { requestId -> client.regenerateReply(requestId, characterId) }
 
-    override suspend fun impersonate(): ChatActionResult =
-        request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId) }
+    override suspend fun impersonate(characterId: String): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId, characterId) }
 
     override suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult =
         request(ACTION_TIMEOUT) { requestId -> client.writeScene(requestId, chat.characterId, chat.chatFile, action.wireName()) }
@@ -130,6 +140,10 @@ class ChatSessionRepositoryImpl @Inject constructor(
         isLatest = isLatest,
         isHidden = isHidden
     )
+
+    private fun BridgeMessage.ImpersonateReady.toDomain(): WrittenForMe? {
+        return WrittenForMe(ChatRef(characterId ?: return null, chatFile ?: return null), text)
+    }
 
     /** The parser lets only the two wire names through. */
     private fun BridgeMessage.LatestActionTapped.toDomain(): LatestActionTap? {

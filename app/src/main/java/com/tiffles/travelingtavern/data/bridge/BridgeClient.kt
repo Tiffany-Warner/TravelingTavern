@@ -18,6 +18,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -217,11 +218,14 @@ class BridgeClient @Inject constructor(
      * Sends [text] into character [characterId]'s chat through SillyTavern's own send, answered by
      * `chatResult` tagged [requestId] (`stale`, nothing sent, when the page shows another character).
      */
-    suspend fun sendMessage(requestId: String, text: String, characterId: String) =
-        run(BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text), JsonPrimitive(characterId)))
+    suspend fun sendMessage(requestId: String, text: String, characterId: String, onHandedOver: () -> Unit = {}) = run(
+        BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text), JsonPrimitive(characterId)),
+        onHandedOver = onHandedOver
+    )
 
-    /** SillyTavern's impersonate, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
-    suspend fun impersonate(requestId: String) = run(BridgeScript.call("impersonate", JsonPrimitive(requestId)))
+    /** SillyTavern's impersonate in [characterId]'s chat, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
+    suspend fun impersonate(requestId: String, characterId: String) =
+        run(BridgeScript.call("impersonate", JsonPrimitive(requestId), JsonPrimitive(characterId)))
 
     suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
 
@@ -962,12 +966,22 @@ class BridgeClient @Inject constructor(
         }
     }
 
-    /** Runs [script] if the lease pre-check allows it; true when it was sent. */
-    private suspend fun run(script: String, origin: CommandOrigin = CommandOrigin.User): Boolean =
+    /**
+     * Runs [script] if the lease pre-check allows it; true when it was sent. A caller that gave up during
+     * the check sends nothing. [onHandedOver] is called in the same step as the hand-over: a caller that gives
+     * up right after it gets no result, and still has to know.
+     */
+    private suspend fun run(
+        script: String,
+        origin: CommandOrigin = CommandOrigin.User,
+        onHandedOver: () -> Unit = {}
+    ): Boolean =
         withContext(Dispatchers.Main) {
             when (gate.check(origin)) {
                 LeaseCheck.Allowed -> {
+                    ensureActive()
                     holder.webView.evaluateJavascript(script, null)
+                    onHandedOver()
                     true
                 }
                 LeaseCheck.Refused -> false

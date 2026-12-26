@@ -18,6 +18,7 @@ import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.tappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -836,13 +837,79 @@ class ChatViewModelTest {
         viewModel.onScreenVisible(true)
         assertEquals(ChatUiState.WaitingForReply(character("Tide Pods")), viewModel.uiState.value)
 
-        chat.impersonations.emit("Bob's text")
+        chat.impersonations.emit(WrittenForMe(ChatRef("Bob.png", "Bob - 1"), "Bob's text"))
         repository.openUnconfirmed = false
         chat.generating.value = false
 
         assertTrue(viewModel.uiState.value is ChatUiState.Ready)
         assertEquals("Good morn", viewModel.input)
-        assertEquals(mapOf(here to "Good morn"), unsentTexts.texts)
+        assertEquals(mapOf(here to "Good morn", ChatRef("Bob.png", "Bob - 1") to "Bob's text"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me waits until the chat is open, and asks for this character's chat`() = runTest {
+        repository.openGate = CompletableDeferred()
+        openReadyChat(here.chatFile)
+        viewModel.onWriteForMe()
+        assertEquals(0, chat.impersonateCalls)
+
+        repository.openGate!!.complete(Unit)
+        viewModel.onWriteForMe()
+        assertEquals(1, chat.impersonateCalls)
+        assertEquals(listOf(here.characterId), chat.actedFor)
+    }
+
+    @Test
+    fun `Write for me's text that arrives while its chat opens again goes after what is typed`() = runTest {
+        openReadyChat(here.chatFile)
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        viewModel.onScreenVisible(true)
+        viewModel.onWriteForMe()
+        repository.openGate = CompletableDeferred()
+        chat.pageChat.value = OpenChat(null, null)
+        assertTrue(viewModel.uiState.value is ChatUiState.Loading)
+
+        viewModel.onInputChange("Hold on")
+        chat.impersonations.emit(WrittenForMe(here, "I wave back."))
+        assertEquals("Hold on\nI wave back.", viewModel.input)
+
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        repository.openGate!!.complete(Unit)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals("Hold on\nI wave back.", viewModel.input)
+        assertEquals(mapOf(here to "Hold on\nI wave back."), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me's text for another chat of this character waits there`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        chat.impersonations.emit(WrittenForMe(there, "I wave back."))
+        assertEquals("Good morn", viewModel.input)
+        assertEquals(mapOf(here to "Good morn", there to "I wave back."), unsentTexts.texts)
+    }
+
+    @Test
+    fun `a send that ran out of time before the page had it comes back and says so`() = runTest {
+        openReadyChat(here.chatFile)
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.NotSent
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotSent), events)
+        assertEquals(1, chat.sendCalls)
+        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
+
+        // Never over new typing, and never into another chat.
+        chat.sendSuspends = true
+        viewModel.onSend()
+        chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
+        chat.releaseSend()
+        assertEquals("", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
     }
 
     @Test
@@ -1203,10 +1270,11 @@ class ChatViewModelTest {
 
     @Test
     fun `Write for me fills the field with impersonate's text`() = runTest {
-        openReadyChat()
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("wave")
 
         viewModel.onWriteForMe()
-        chat.impersonations.emit("I wave back.")
+        chat.impersonations.emit(WrittenForMe(here, "I wave back."))
 
         assertEquals(1, chat.impersonateCalls)
         assertEquals("I wave back.", viewModel.input)

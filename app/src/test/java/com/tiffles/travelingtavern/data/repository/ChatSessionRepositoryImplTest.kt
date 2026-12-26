@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.tappedMessage
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -18,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -94,7 +96,7 @@ class ChatSessionRepositoryImplTest {
 
     @Test
     fun `a send matches its own answer and tells not connected apart`() = runTest {
-        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } coAnswers {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"other","ok":true}""")
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
             true
@@ -105,24 +107,24 @@ class ChatSessionRepositoryImplTest {
 
     @Test
     fun `a send that reached the page is done, a refused one fails at once`() = runTest {
-        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } coAnswers {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
             true
         }
         assertEquals(ChatActionResult.Done(), repository.send("Hi", "Bob.png"))
 
-        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } returns false
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } returns false
         assertEquals(ChatActionResult.Failed, repository.send("Hi", "Bob.png"))
     }
 
     @Test
     fun `impersonate answers not connected`() = runTest {
-        coEvery { client.impersonate(any()) } coAnswers {
+        coEvery { client.impersonate(any(), "Bob.png") } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
             true
         }
 
-        assertEquals(ChatActionResult.NotConnected, repository.impersonate())
+        assertEquals(ChatActionResult.NotConnected, repository.impersonate("Bob.png"))
     }
 
     @Test
@@ -165,11 +167,31 @@ class ChatSessionRepositoryImplTest {
 
     @Test
     fun `no answer in time is a timeout, not a refusal`() = runTest {
-        coEvery { client.sendMessage(any(), "Hi", "Bob.png") } returns true
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } coAnswers { arg<() -> Unit>(3)(); true }
         coEvery { client.messageAction(any(), any(), any(), any(), any()) } returns true
 
         assertEquals(ChatActionResult.TimedOut, repository.send("Hi", "Bob.png"))
         assertEquals(ChatActionResult.TimedOut, repository.runAction(3, tappedMessage().sendDate, MessageAction.Hide, "Bob.png"))
+    }
+
+    @Test
+    fun `a send given up before the page has it wasn't sent, one given up right after it may have been`() = runTest {
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } coAnswers { awaitCancellation() }
+        assertEquals(ChatActionResult.NotSent, repository.send("Hi", "Bob.png"))
+
+        coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } coAnswers { arg<() -> Unit>(3)(); awaitCancellation() }
+        assertEquals(ChatActionResult.TimedOut, repository.send("Hi", "Bob.png"))
+    }
+
+    @Test
+    fun `what impersonate wrote comes with its chat, and is dropped without one`() = runTest {
+        val written = mutableListOf<WrittenForMe>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.impersonations.toList(written) }
+
+        bridge.onRawMessage("""{"v":1,"type":"impersonateReady","text":"I wave.","characterId":"Bob.png","chatFile":"Bob - 1"}""")
+        bridge.onRawMessage("""{"v":1,"type":"impersonateReady","text":"We wave.","characterId":null,"chatFile":"A group"}""")
+
+        assertEquals(listOf(WrittenForMe(ChatRef("Bob.png", "Bob - 1"), "I wave.")), written)
     }
 
     @Test

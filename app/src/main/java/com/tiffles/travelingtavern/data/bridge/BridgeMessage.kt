@@ -95,9 +95,9 @@ sealed interface BridgeMessage {
         val text: String? = null
     ) : BridgeMessage
 
-    /** Impersonate finished; [text] is what it wrote for the user. */
+    /** Impersonate finished; [text] is what it wrote for the user, in the chat it was asked for in (null when that isn't a character's). */
     @Serializable
-    data class ImpersonateReady(val text: String) : BridgeMessage
+    data class ImpersonateReady(val text: String, val characterId: String? = null, val chatFile: String? = null) : BridgeMessage
 
     @Serializable
     data class MessageReceived(val characterId: String? = null, val messageId: Int) : BridgeMessage

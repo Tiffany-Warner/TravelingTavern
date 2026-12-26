@@ -19,6 +19,9 @@ data class TappedMessage(
     val isHidden: Boolean
 )
 
+/** What SillyTavern's impersonate (Write for me) wrote as the user, for [chat]. */
+data class WrittenForMe(val chat: ChatRef, val text: String)
+
 /**
  * A tap on Regenerate or Continue under the latest message ([action] is one of those two).
  * [messageId] and [sendDate] identify the message for the stale check, as for [TappedMessage].
@@ -50,6 +53,9 @@ sealed interface ChatActionResult {
 
     /** Sent, but no answer in time: the page may still have done it. */
     data object TimedOut : ChatActionResult
+
+    /** Given up before the page had it: it wasn't done, and won't be any more. */
+    data object NotSent : ChatActionResult
 
     /** Refused before sending (the session lease), or SillyTavern answered with an error. */
     data object Failed : ChatActionResult

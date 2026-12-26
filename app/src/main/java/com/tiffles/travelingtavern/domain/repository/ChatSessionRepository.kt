@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -31,8 +32,8 @@ interface ChatSessionRepository {
     /** Taps on Regenerate or Continue under the latest message. */
     val latestActionTaps: Flow<LatestActionTap>
 
-    /** Text impersonate wrote for the user. */
-    val impersonations: Flow<String>
+    /** Text impersonate wrote for the user, with the chat it is for. */
+    val impersonations: Flow<WrittenForMe>
 
     /** Each time the page switches chats (branch, new chat, restart, another character). */
     val chatChanges: Flow<OpenChat>
@@ -54,6 +55,7 @@ interface ChatSessionRepository {
      * [ChatActionResult.Stale]: the page shows another character, nothing sent.
      * [ChatActionResult.NotConnected]: no model is connected, nothing sent.
      * [ChatActionResult.Failed]: refused by the session lease, nothing sent.
+     * [ChatActionResult.NotSent]: it took too long to get it to the page, and it won't be sent any more.
      * [ChatActionResult.TimedOut]: sent, no answer in time (the message may be in the chat).
      * [onHandedOver]: the page has it now; a cancel before that means that nothing was sent.
      */
@@ -66,8 +68,8 @@ interface ChatSessionRepository {
      */
     suspend fun regenerateReply(characterId: String): ChatActionResult
 
-    /** SillyTavern's impersonate (Write for me); its text arrives on [impersonations]. */
-    suspend fun impersonate(): ChatActionResult
+    /** SillyTavern's impersonate (Write for me) in character [characterId]'s chat; its text arrives on [impersonations]. */
+    suspend fun impersonate(characterId: String): ChatActionResult
 
     /**
      * Starts the one reply [action] asks for in [chat]; done once it started, however long it then takes.

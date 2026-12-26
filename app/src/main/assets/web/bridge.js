@@ -2258,9 +2258,14 @@
         });
     }
 
+    /** The chat SillyTavern's running or last impersonate is for: by the time its text is there, another one may be opening. */
+    let impersonateChat = null;
+
     function onGenerationStarted(type, options, dryRun) {
         if (dryRun || type === 'quiet') return;
         generationType = type;
+        const ctx = type === 'impersonate' ? context() : null;
+        if (ctx) impersonateChat = { characterId: currentCharacterId(ctx), chatFile: currentChatFile(ctx) };
         refreshChatDecorations();
     }
 
@@ -3444,7 +3449,7 @@
     }
 
     function onImpersonateReady(text) {
-        post('impersonateReady', { text: String(text || '') });
+        post('impersonateReady', Object.assign({ text: String(text || '') }, impersonateChat));
         // The text now lives in the app's field; don't leave it behind as SillyTavern's draft.
         const input = document.querySelector(S.dom.sendTextarea);
         if (input) setInputText(input, '');
@@ -3659,10 +3664,11 @@
         /**
          * SillyTavern's impersonate, answered by `chatResult` tagged [requestId] (`notConnected`
          * when no model is connected, `busy` while a part's reply is starting: SillyTavern would run
-         * both; `loading` while the chat is being read); the text arrives as `impersonateReady`.
+         * both; `loading` while the chat is being read; `stale` when the page doesn't show character
+         * [expectedId]); the text arrives as `impersonateReady`, with its chat.
          */
-        impersonate: function (requestId) {
-            const refused = refusesChatWrite(context()) ? 'loading' : replyStarting() ? 'busy' : null;
+        impersonate: function (requestId, expectedId) {
+            const refused = !showsCharacter(expectedId) ? 'stale' : refusesChatWrite(context()) ? 'loading' : replyStarting() ? 'busy' : null;
             if (refused) {
                 postChatResult(requestId, false, refused);
                 return;

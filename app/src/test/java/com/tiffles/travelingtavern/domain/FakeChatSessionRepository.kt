@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -19,7 +20,7 @@ class FakeChatSessionRepository : ChatSessionRepository {
     override val replySaveStuck = MutableStateFlow(false)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
-    override val impersonations = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val impersonations = MutableSharedFlow<WrittenForMe>(extraBufferCapacity = 8)
     override val chatChanges = MutableSharedFlow<OpenChat>(extraBufferCapacity = 8)
     override val pageChat = MutableStateFlow<OpenChat?>(null)
 
@@ -81,6 +82,7 @@ class FakeChatSessionRepository : ChatSessionRepository {
         sendCalls++
         actedFor += characterId
         if (sendSuspends) sendGate.await()
+        if (sendResult == ChatActionResult.NotSent) return sendResult
         onHandedOver()
         if (sendAnswerSuspends) awaitCancellation()
         if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
@@ -101,8 +103,9 @@ class FakeChatSessionRepository : ChatSessionRepository {
     /** What [impersonate] answers. */
     var impersonateResult: ChatActionResult = ChatActionResult.Done()
 
-    override suspend fun impersonate(): ChatActionResult {
+    override suspend fun impersonate(characterId: String): ChatActionResult {
         impersonateCalls++
+        actedFor += characterId
         return impersonateResult
     }
 

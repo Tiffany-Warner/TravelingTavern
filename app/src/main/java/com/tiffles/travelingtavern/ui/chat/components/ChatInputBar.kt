@@ -37,9 +37,9 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * The Chat screen's message bar: one rounded container holding the field, with Write for me and
  * Send pinned to its bottom-right corner, and below it the [persona] chip (once known), the Scene
- * chip and the Voice note chip; the last two work only while [chipsEnabled], no reply is written and no [voiceNote] is
+ * chip and the Voice note chip; the last two work only while [chatShown], no reply is written and no [voiceNote] is
  * in the bar. The field grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its last line. While a reply is
- * generating, Stop replaces Send and Write for me is disabled. While the user records a [voiceNote], its bar stands in
+ * generating, Stop replaces Send and Write for me is disabled, as it is until [chatShown]. While the user records a [voiceNote], its bar stands in
  * for the container. Voice typing is the keyboard's.
  */
 @Composable
@@ -55,7 +55,7 @@ fun ChatInputBar(
     persona: Persona? = null,
     onPersonaClick: () -> Unit = {},
     mindReadOn: Boolean = false,
-    chipsEnabled: Boolean = true,
+    chatShown: Boolean = true,
     onSceneClick: () -> Unit = {},
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     voiceNoteActions: VoiceNoteActions = VoiceNoteActions()
@@ -63,7 +63,7 @@ fun ChatInputBar(
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (voiceNote == VoiceNoteUiState.Idle) {
-                MessageContainer(text, generating, canSend, onTextChange, onSend, onWriteForMe, onStop)
+                MessageContainer(text, generating, canSend, canWriteForMe = chatShown && !generating, onTextChange, onSend, onWriteForMe, onStop)
             } else {
                 RecordingBar(
                     state = voiceNote,
@@ -73,7 +73,7 @@ fun ChatInputBar(
                     onOpenVoiceSettings = voiceNoteActions.onOpenVoiceSettings
                 )
             }
-            val areEnabled = chipsEnabled && !generating && voiceNote == VoiceNoteUiState.Idle
+            val areEnabled = chatShown && !generating && voiceNote == VoiceNoteUiState.Idle
             InputBarChipRow(first = persona?.let { { PersonaChip(persona = it, onClick = onPersonaClick) } }) {
                 SceneChip(mindReadOn = mindReadOn, enabled = areEnabled, onClick = onSceneClick)
                 InputBarChip(R.drawable.ic_mic, stringResource(R.string.own_voice_chip), enabled = areEnabled, onClick = voiceNoteActions.onStart)
@@ -97,6 +97,7 @@ private fun MessageContainer(
     text: String,
     generating: Boolean,
     canSend: Boolean,
+    canWriteForMe: Boolean,
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onWriteForMe: () -> Unit,
@@ -114,7 +115,7 @@ private fun MessageContainer(
             modifier = Modifier.padding(end = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            WriteForMeButton(enabled = !generating, onClick = onWriteForMe)
+            WriteForMeButton(enabled = canWriteForMe, onClick = onWriteForMe)
             if (generating) StopButton(onClick = onStop) else SendButton(enabled = canSend, onClick = onSend)
         }
     }

@@ -18,6 +18,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
@@ -117,6 +118,9 @@ sealed interface ChatEvent {
 
     /** Send found the chat still being read: nothing was sent, the text is back. */
     data object SendLoading : ChatEvent
+
+    /** Send ran out of time before SillyTavern had the message: nothing was sent, the text is back. */
+    data object NotSent : ChatEvent
 
     /** Regenerate or Continue found SillyTavern still finishing the last reply: nothing ran. */
     data object ReplyBusy : ChatEvent
@@ -327,8 +331,7 @@ class ChatViewModel @Inject constructor(
             chat.latestActionTaps.collect(::onLatestAction)
         }
         viewModelScope.launch {
-            // One that arrives before this chat is open was asked for in the chat the user came from.
-            chat.impersonations.collect { text -> if (isOpen) changeInput(text) }
+            chat.impersonations.collect(::onWrittenForMe)
         }
         // Last, so the open's outcome is judged with the page's chat and generation state known.
         reopen()
@@ -463,8 +466,10 @@ class ChatViewModel @Inject constructor(
         val typedBefore = input.takeIf { inputChat == null }.orEmpty()
         inputChat = shown
         restoredText = null
-        changeInput(listOf(unsentTexts.textOf(shown), typedBefore).filter { it.isNotEmpty() }.joinToString("\n"))
+        changeInput(joined(unsentTexts.textOf(shown), typedBefore))
     }
+
+    private fun joined(first: String, second: String) = listOf(first, second).filter { it.isNotEmpty() }.joinToString("\n")
 
     /** [text] wasn't sent after all: it is back in the field, or kept for [from] when another chat is open now. Never over new typing. */
     private fun putBack(text: String, from: ChatRef?) {
@@ -504,8 +509,8 @@ class ChatViewModel @Inject constructor(
             // stays empty and nothing new shows.
             if (result is ChatActionResult.Done || result == ChatActionResult.TimedOut) return@launch
             // Not connected, the page on another character, SillyTavern still finishing the last
-            // reply or reading the chat, or refused by the session lease: nothing was sent, so the
-            // text comes back (only into an empty field). Never sent again by the app.
+            // reply or reading the chat, out of time before the page had it, or refused by the
+            // session lease: nothing was sent, so the text comes back (only into an empty field). Never sent again by the app.
             replyStart = null
             putBack(text, from)
             when (result) {
@@ -513,6 +518,7 @@ class ChatViewModel @Inject constructor(
                 ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
                 ChatActionResult.Busy -> _events.trySend(ChatEvent.SendBusy)
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.SendLoading)
+                ChatActionResult.NotSent -> _events.trySend(ChatEvent.NotSent)
                 else -> Unit
             }
         }
@@ -582,16 +588,29 @@ class ChatViewModel @Inject constructor(
     }
 
     fun onWriteForMe() {
-        if (generating.value) return
+        if (!isOpen || generating.value) return
         replyStart = null
         viewModelScope.launch {
-            when (chat.impersonate()) {
+            when (chat.impersonate(characterId)) {
+                ChatActionResult.Stale -> _events.trySend(ChatEvent.ActionFailed)
                 ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
                 ChatActionResult.Busy -> _events.trySend(ChatEvent.ReplyBusy)
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
                 else -> Unit
             }
         }
+    }
+
+    /**
+     * SillyTavern wrote [written] for the user: it goes in the field of the chat it was asked for in, in place
+     * of what is there. While that chat is being opened (again), or isn't the one in the field, it goes after
+     * that chat's text instead, which the user may be typing.
+     */
+    private fun onWrittenForMe(written: WrittenForMe) {
+        val isInField = written.chat == inputChat
+        val before = if (isInField) input.takeUnless { isOpen }.orEmpty() else unsentTexts.textOf(written.chat)
+        val text = joined(before, written.text)
+        if (isInField) changeInput(text) else unsentTexts.keep(written.chat, text)
     }
 
     fun onStop() {
@@ -672,7 +691,7 @@ class ChatViewModel @Inject constructor(
             ChatActionResult.NotConnected -> _events.trySend(ChatEvent.NotConnected)
             ChatActionResult.Busy -> _events.trySend(if (action in REPLY_ACTIONS) ChatEvent.ReplyBusy else ChatEvent.ActionFailed)
             ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
-            ChatActionResult.Failed, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
+            ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
         }
     }
 

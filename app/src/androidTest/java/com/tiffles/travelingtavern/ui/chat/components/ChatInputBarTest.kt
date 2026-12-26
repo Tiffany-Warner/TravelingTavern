@@ -57,7 +57,7 @@ class ChatInputBarTest {
                     modifier = Modifier.width(WIDTH),
                     persona = personaName?.let { Persona("1.png", it, "", "", null, isActive = true, isDefault = false) },
                     onPersonaClick = { calls += "persona" },
-                    mindReadOn = mindReadOn, chipsEnabled = enabled,
+                    mindReadOn = mindReadOn, chatShown = enabled,
                     onSceneClick = { calls += "scene" },
                     voiceNote = voiceNote,
                     voiceNoteActions = VoiceNoteActions(onStart = { calls += "voice" })
@@ -89,9 +89,10 @@ class ChatInputBarTest {
     }
 
     @Test
-    fun beforeTheChatShows_itIsDisabledAndStandsAlone() {
+    fun beforeTheChatShows_itIsDisabledAndStandsAlone_andSoIsWriteForMe() {
         show(personaName = null, enabled = false)
         scene().assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.chat_write_for_me)).assertIsNotEnabled()
     }
 
     @Test

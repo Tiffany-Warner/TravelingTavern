@@ -667,10 +667,10 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `impersonate ready carries its text`() {
+    fun `impersonate ready carries its text and chat`() {
         assertEquals(
-            BridgeMessage.ImpersonateReady("I wave back."),
-            parse("""{"v":1,"type":"impersonateReady","text":"I wave back."}""")
+            BridgeMessage.ImpersonateReady("I wave back.", "Bob.png", "Bob - 1"),
+            parse("""{"v":1,"type":"impersonateReady","text":"I wave back.","characterId":"Bob.png","chatFile":"Bob - 1"}""")
         )
         assertNull(parse("""{"v":1,"type":"impersonateReady"}"""))
     }
