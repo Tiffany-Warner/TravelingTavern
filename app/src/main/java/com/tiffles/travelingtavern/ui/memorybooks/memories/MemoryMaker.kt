@@ -1,16 +1,20 @@
 package com.tiffles.travelingtavern.ui.memorybooks.memories
 
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -85,12 +89,30 @@ class MemoryMaker(
     /**
      * Something ended or started that can change the chat's Memory Book, so it has to be read again: a job
      * that ends (saved, failed or canceled) moves the boundary or adds an entry, and the answer to a pop-up
-     * can end what Memory Books was doing.
+     * can end what Memory Books was doing. So can Discard in a review, whose job shows nowhere any more.
      */
     val changes: Flow<Unit> = merge(
         memoryBooks.jobs.map { jobs -> jobs.map { it.id to it.state }.toSet() }.distinctUntilChanged().drop(1),
-        memoryBooks.popupWaiting.drop(1)
+        memoryBooks.popupWaiting.drop(1),
+        memoryBooks.preview.map { it?.id }.distinctUntilChanged().drop(1)
     ).map { }
+
+    /** A command, a job or a review of this chat's memory shows, so [changes] or the command tells when it is over. */
+    private val tellsItself: Boolean
+        get() = memoryBooks.memoryCommand.value?.chat.isHere() ||
+            (memoryBooks.preview.value as? MemoryPreview)?.let { !it.titleLocked && it.chat.isHere() } == true ||
+            memoryBooks.jobs.value.any { it.kind == MemoryJobKind.Memory && it.state != MemoryJobState.Failed && it.isHere() }
+
+    /**
+     * For a book read while Memory Books was still busy, with nothing on show here that tells when it is done: waits,
+     * each time twice as long, for about 20 minutes in all, and says whether to read it again. [checks]: how often it
+     * was read again for this already.
+     */
+    suspend fun shouldCheckAgain(checks: Int): Boolean {
+        if (checks == CHECKS) return false
+        delay(CHECK_AFTER * (1 shl checks))
+        return !tellsItself
+    }
 
     fun state(book: MemoryBook, now: MemoryActivity): MakeMemoryState {
         val running = now.jobs.filter { it.state != MemoryJobState.Failed }
@@ -145,7 +167,15 @@ class MemoryMaker(
 
     private fun MemoryJob.isHere(): Boolean = chat.chatFile == chatFile && chat.characterId == characterId
 
-    private companion object {
-        val JOB_SHOW_LIMIT = 10.seconds
+    private fun MemoryChat.isHere(): Boolean = characterId == this@MemoryMaker.characterId && chatFile == this@MemoryMaker.chatFile
+
+    private fun OpenChat?.isHere(): Boolean = this != null && characterId == this@MemoryMaker.characterId && chatFile == this@MemoryMaker.chatFile
+
+    companion object {
+        private val JOB_SHOW_LIMIT = 10.seconds
+
+        /** The first wait before a busy Memory Books is asked again, and how often it is asked. */
+        val CHECK_AFTER = 5.seconds
+        const val CHECKS = 8
     }
 }

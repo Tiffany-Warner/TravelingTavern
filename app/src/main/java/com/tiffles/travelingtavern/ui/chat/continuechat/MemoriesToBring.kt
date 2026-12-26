@@ -98,8 +98,6 @@ internal class MemoriesToBring(
         }
         scope.launch { watchForFailedJobs() }
         scope.launch { memoryBooks.memoryCommand.map { it.isHere() }.distinctUntilChanged().drop(1).collect { runs -> if (!runs) onCommandOver() } }
-        // Discard ends a job that shows nowhere any more.
-        scope.launch { memoryBooks.preview.map { it?.id }.distinctUntilChanged().drop(1).collect { refresh() } }
         // A review or a pop-up tells its own story: when nothing is saved right after it, that was the user's answer.
         scope.launch {
             combine(memoryBooks.preview, memoryBooks.popupWaiting) { preview, waiting -> waiting || preview.isMemoryHere() }
@@ -136,17 +134,8 @@ internal class MemoriesToBring(
         }
     }
 
-    /**
-     * Memory Books was still busy, and with nothing on show here nothing tells when it is done: asks again,
-     * each time after twice as long, for about 20 minutes.
-     */
     private fun checkAgain(checks: Int) {
-        if (checks == CHECKS) return
-        checkJob = scope.launch {
-            delay(CHECK_AFTER * (1 shl checks))
-            val tellsItself = memoryBooks.memoryCommand.value.isHere() || review != null || hasJob
-            if (!tellsItself) load(checks + 1)
-        }
+        checkJob = scope.launch { if (maker.shouldCheckAgain(checks)) load(checks + 1) }
     }
 
     /** The page is loading, or has another chat open: whatever was read, or was being made, is from before. */
@@ -293,10 +282,6 @@ internal class MemoriesToBring(
          * than the 5 seconds the page may still wait for a job to show.
          */
         val ANSWER_LIMIT = 8.seconds
-
-        /** The first wait before asking a busy Memory Books again, and how often it is asked. */
-        val CHECK_AFTER = 5.seconds
-        const val CHECKS = 8
     }
 }
 

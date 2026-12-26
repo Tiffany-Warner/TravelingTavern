@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryMaker
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -262,7 +263,7 @@ class ContinueChatNewMemoryTest {
         memoryBooks.preview.value = null
         assertTrue(first(vm) is MemoryFirst.Making)
         memoryBooks.book = book()
-        advanceTimeBy(MemoriesToBring.CHECK_AFTER + 1.milliseconds)
+        advanceTimeBy(MemoryMaker.CHECK_AFTER + 1.milliseconds)
         assertEquals(MemoryFirst.Offer(), first(vm))
         val reads = memoryBooks.bookReads
         advanceTimeBy(60.seconds)
@@ -293,7 +294,7 @@ class ContinueChatNewMemoryTest {
         memoryBooks.book = book(processing = true)
         val vm = viewModel()
         advanceTimeBy(1.hours)
-        assertEquals(1 + MemoriesToBring.CHECKS, memoryBooks.bookReads)
+        assertEquals(1 + MemoryMaker.CHECKS, memoryBooks.bookReads)
         memoryBooks.book = book()
         vm.onStart()
         assertEquals(MemoryFirst.Offer(), first(vm))

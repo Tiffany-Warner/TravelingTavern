@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.memoryJob
+import com.tiffles.travelingtavern.domain.memoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +38,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoriesViewModelTest {
@@ -165,6 +169,34 @@ class MemoriesViewModelTest {
         repository.jobs.value = listOf(memoryJob(id = "a"))
         repository.jobs.value = emptyList()
         assertEquals(reads + 3, repository.bookReads)
+    }
+
+    @Test
+    fun `after Discard the line about a memory being made goes once Memory Books is done`() = runTest(dispatcher) {
+        repository.book = book(emptyList()).copy(processing = true)
+        repository.preview.value = memoryPreview(chat = MemoryChat("Mara.png", "Mara - 1", "Mara"))
+        val vm = viewModel()
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.preview.value = null // Discard, while Memory Books is still finishing
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.book = book(emptyList())
+        advanceTimeBy(MemoryMaker.CHECK_AFTER + 1.milliseconds)
+        assertEquals(null, vm.make().block)
+        val reads = repository.bookReads
+        advanceTimeBy(1.hours)
+        assertEquals(reads, repository.bookReads)
+    }
+
+    @Test
+    fun `Memory Books that stays busy is asked a few more times, not for ever, and not while its job shows`() = runTest(dispatcher) {
+        repository.book = book(emptyList()).copy(processing = true)
+        viewModel()
+        advanceTimeBy(2.hours)
+        assertEquals(1 + MemoryMaker.CHECKS, repository.bookReads)
+        repository.jobs.value = listOf(memoryJob())
+        val reads = repository.bookReads
+        advanceTimeBy(2.hours)
+        assertEquals(reads, repository.bookReads)
     }
 
     private fun TestScope.events(vm: MemoriesViewModel): MutableList<MemoriesEvent> {

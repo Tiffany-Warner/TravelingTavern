@@ -112,6 +112,7 @@ class MemoriesViewModel @Inject constructor(
     val events: Flow<MemoriesEvent> = _events.receiveAsFlow()
 
     private var loadJob: Job? = null
+    private var checkJob: Job? = null
 
     init {
         load(showLoading = true)
@@ -154,20 +155,27 @@ class MemoriesViewModel @Inject constructor(
         }
     }
 
-    private fun load(showLoading: Boolean) {
+    /** [checks]: how often this was read again because Memory Books was still busy. */
+    private fun load(showLoading: Boolean, checks: Int = 0) {
         loadJob?.cancel()
+        checkJob?.cancel()
         if (showLoading) loaded.value = null
         loadJob = viewModelScope.launch {
             val book = memoryBooks.memoryBook(characterId, chatFile).getOrNull()
             when {
                 book != null -> {
                     loaded.value = Loaded.Book(book)
+                    if (book.processing) checkAgain(checks)
                     if (maker.noticeSaved(book)) _events.send(MemoriesEvent.MemorySaved)
                 }
                 // A failed re-read keeps what is shown.
                 showLoading || loaded.value !is Loaded.Book -> loaded.value = Loaded.Failed
             }
         }
+    }
+
+    private fun checkAgain(checks: Int) {
+        checkJob = viewModelScope.launch { if (maker.shouldCheckAgain(checks)) load(showLoading = false, checks + 1) }
     }
 
     private fun ready(book: MemoryBook, kind: MemoryKind?, make: MakeMemoryState): MemoriesUiState.Ready {
