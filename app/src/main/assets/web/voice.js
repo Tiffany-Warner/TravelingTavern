@@ -412,10 +412,14 @@
             return mark !== null && mark.from === 'user';
         }
 
-        /** A request of [type] writes a voice note because of the chat: in one's place, or in answer to the user's. */
+        /**
+         * A request of [type] writes a voice note because of the chat: in one's place, or in answer to the user's. Without
+         * character voices another reply is ordinary text; what Continue adds still belongs to the voice note.
+         */
         function isNext(type) {
             if (type === TYPES.regenerate && isFromUser(messages().slice(-1)[0])) return isSetUp();
-            return [TYPES.swipe, TYPES.regenerate, TYPES.continue].indexOf(type) >= 0 && isLatestVoiceNote();
+            if (!isLatestVoiceNote()) return false;
+            return type === TYPES.continue || (isSetUp() && [TYPES.swipe, TYPES.regenerate].indexOf(type) >= 0);
         }
 
         /** A tap asked for one: it will be message [index]. [endNote] ends it. */
@@ -441,9 +445,16 @@
                 // One that a tap asked for is told of by scene.js. The user's own message may still have to come before it.
                 if (type === TYPES.normal && writing && writing.type === TYPES.normal && writing.index <= messages().length + 1) return;
                 writing = null;
-                if (!isNext(type)) return;
                 const latest = messages().length - 1;
                 const message = messages()[latest];
+                if (!isNext(type)) {
+                    // SillyTavern begins a swipe with what the one before it had: this one is text.
+                    if (type === TYPES.swipe && isLatestVoiceNote()) {
+                        setMark(message, null);
+                        draw();
+                    }
+                    return;
+                }
                 // After the user's own note the reply is a new message.
                 writing = { type: type, index: isLatestVoiceNote() ? latest : latest + 1, swipe: shownSwipe(message), text: message[M.text] };
                 // SillyTavern begins a swipe with what the one before it had, its audio too.
