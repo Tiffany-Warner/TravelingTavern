@@ -250,7 +250,7 @@ private fun apiStatus(row: ApiRowStatus): String {
 private fun presetsStatus(presets: PresetsRow): String = when (presets) {
     PresetsRow.Checking -> stringResource(R.string.settings_checking)
     PresetsRow.OtherApi -> stringResource(R.string.settings_presets_other_api)
-    PresetsRow.NoneInUse -> ""
+    PresetsRow.NoneInUse -> stringResource(R.string.settings_presets_none)
     is PresetsRow.Using -> stringResource(R.string.settings_presets_using, presets.name)
 }
 

@@ -893,6 +893,7 @@
     <!-- Presets -->
     <string name="presets_title">Presets</string>
     <string name="settings_presets_using">Using %1$s</string>
+    <string name="settings_presets_none">None in use</string>
     <string name="settings_presets_other_api">For Chat Completion only</string>
     <string name="presets_intro">Used in all your chats, starting with the next reply.</string>
     <string name="presets_switching">Switching…</string>

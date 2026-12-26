@@ -313,6 +313,8 @@ class SettingsContentTest {
         }
         composeRule.onNodeWithText(string(R.string.settings_presets_using, "Evening")).assertIsDisplayed().performClick()
         assertEquals(1, presets)
+        row = PresetsRow.NoneInUse
+        composeRule.onNodeWithText(string(R.string.settings_presets_none)).assertIsDisplayed()
         row = PresetsRow.OtherApi
         composeRule.onNodeWithText(string(R.string.settings_presets_other_api)).assertIsDisplayed()
         row = PresetsRow.Checking
