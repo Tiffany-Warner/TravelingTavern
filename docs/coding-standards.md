@@ -35,6 +35,8 @@
 - All ST reads and actions (select character, send, generate) go through JS bridge (later: TravelingTavern-Bridge endpoints for reads)
 - `bridge.js` must work in any ST page: without `TravelingTavern` port it still hooks events and runs commands; only `post()` no-ops (the final phase also runs it in a headless SillyTavern page on the desktop)
 - Chats keyed by ST's avatar file + chat file name; times from `send_date`. No app chat IDs or copies
+- Anything in a page script that can end in a save of the open chat asks `chatIncomplete` right before it
+- Text typed in a chat and not sent is kept in memory only, per server, character and chat file (`UnsentTextRepository`): never on disk, never logged, and gone with the chat or character
 - Anything affecting generation is saved in ST, never WebView-session-only. Exception: a deferred texting/story style, if it returns, is stored per chat in the app. Vibes (Phase 2) keep generation settings in ST (profile + preset copy); only name, icon, chips and description live on the phone
 - Mind read keeps its note to the model in the chat's own metadata, under one of two entries of SillyTavern's `script_injects` (`tt-mind-read` while on, `tt-mind-read-off` once turned off). Turning it on also adds one display-only regex script to SillyTavern, which keeps the line after a thought out of its quote; it never changes a message or a prompt
 - Stir things up and Their side (Chat's Scene sheet) add their note to one request and take it away again; it is never saved. A retelling is an ordinary reply that `scene.js` hides from the AI (`is_system`) and marks (`extra.travelingtavern.side`) in the page, before SillyTavern's own save of that reply; the app never saves the chat for it

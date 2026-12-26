@@ -85,13 +85,14 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to hide a chat (app only) or delete it |
 | ✅ | **Chat** | Message cards over the chat's background. Regenerate, Continue and swipes under the latest message; tap any message to copy, edit, branch, hide or delete. Write for me, new chat, delete and restart |
 | ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create a character; long press to edit or delete one |
+| ✅ | **Character creator** | Every part of a character on one form, with token estimates and Draft with AI. Or import a character card |
 | ✅ | **Personas** | Tap the chip with your persona's name under the message box to switch persona for that chat, or create, edit and delete personas |
 | ✅ | **Lorebooks** | Search, filter, create and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
-| ✅ | **Voice notes** | Send a voice note, and get one back: tap **Voice note** or **Scene** under a chat. Free with your phone's own voices and speech recognition, or use a voice service like ElevenLabs. The AI only gets the text, never your recording |
+| ✅ | **Voice notes** | Send a voice note, and get one back: tap **Voice note** or **Scene** under a chat. Free with your phone's own voices and speech recognition, or use a voice service like ElevenLabs. The AI only gets the text, never your recording. Your phone's speech recognition may use the internet |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
@@ -99,7 +100,6 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
-| 🔜 | **Character creator** | A guided, step-by-step creator with token estimates and Draft with AI |
 | 🔜 | **Selfies** | Get a selfie from your character as a reply |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
 | 🔜 | **Avatar generation** | Pick a style, get avatar options from ComfyUI |
