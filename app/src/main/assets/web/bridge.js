@@ -65,12 +65,12 @@
 
     /**
      * Calls [onDone] once, when a request that started after this call and whose resource entry
-     * [matches] is over. Passive: a PerformanceObserver on resource entries, so the lease's fetch
-     * wrapper stays the only one.
+     * [matches] is over. With null as [maxMs] there is no limit, and [matches] looks at the start itself.
+     * Passive: a PerformanceObserver on resource entries, so the lease's fetch wrapper stays the only one.
      */
     function observeRequest(matches, onDone, maxMs) {
         if (typeof PerformanceObserver !== 'function') return null;
-        const armedAt = performance.now();
+        const armedAt = maxMs === null ? 0 : performance.now();
         let timer = null;
         const observer = new PerformanceObserver(function (list) {
             const isDone = list.getEntries().some(function (entry) {
@@ -84,7 +84,7 @@
             observer.disconnect();
             clearTimeout(timer);
         }
-        timer = setTimeout(disarm, maxMs);
+        if (maxMs !== null) timer = setTimeout(disarm, maxMs);
         observer.observe({ type: 'resource' });
         return disarm;
     }
@@ -1925,6 +1925,9 @@
         const events = ctx[S.context.eventSource];
         watchAnnouncements(ctx);
         events.on(eventName(ctx, S.events.chatChanged), function () {
+            // Its messages are the server's now.
+            if (unsavedChat) unsavedChat.stop();
+            unsavedChat = null;
             const current = context();
             rememberOpenChat(current);
             checkStuck();
@@ -2054,8 +2057,15 @@
     const SAVE_ANSWER_MAX_MS = 300000;
     /** How long after a reply's end its save starts at most. */
     const REPLY_SAVE_START_MS = 5000;
-    /** The chat whose last reply is being saved ([followReplySave]), as [openChatKey]; null when none was seen. */
-    let replySaveChat = null;
+    /** How often [followChatSaves] looks. A save shorter than this doesn't matter to it. */
+    const SAVE_FOLLOW_MS = 500;
+    let saveFollowTimer = null;
+    /** performance.now() when [followChatSaves] last saw no save running. */
+    let noSaveAt = 0;
+    /** The running save started after this; null while none runs. */
+    let saveSeenFrom = null;
+    /** The chat whose last seen save hasn't worked yet: its `key` ([openChatKey]), when it was seen, and whether it failed. */
+    let unsavedChat = null;
     /** The reply end already reported as not saved in time. */
     let replySaveReportedFor = null;
     /** True from a reply's end until the actions queued for it ran (after its save or the wait). */
@@ -2129,13 +2139,13 @@
         if (running === generating) return;
         generating = running;
         replyAskedAt = -Infinity;
-        unreadMessage = null;
         if (!running) {
             generationType = null;
             replyEndedAt = performance.now();
             watchReplySave();
             settleAfterReply();
         }
+        followChatSaves();
         post('generationState', { running: running });
         refreshChatDecorations();
     }
@@ -2255,16 +2265,46 @@
         replySaveWatch = observeChatSave(function () {
             replySaveDone = true;
             replySaveWatch = null;
-        }, SAVE_ANSWER_MAX_MS);
-        replySaveChat = null;
-        if (replySaveWatch) followReplySave(replyEndedAt);
+        }, REPLY_SAVE_WAIT_MS);
     }
 
-    /** Notes the chat of the reply that ended at [endedAt] once SillyTavern is saving it. */
-    function followReplySave(endedAt) {
-        if (endedAt !== replyEndedAt || replySaveDone || performance.now() - endedAt > REPLY_SAVE_START_MS) return;
-        if (scriptExports && scriptExports[S.isChatSaving]) replySaveChat = openChatKey();
-        else setTimeout(followReplySave, SWITCH_POLL_MS, endedAt);
+    /** Looks for a running save of the open chat ([isChatSaving]) from a reply's request until it is over. */
+    function followChatSaves() {
+        if (saveFollowTimer !== null) return;
+        const now = performance.now();
+        const isSaving = !!(scriptExports && scriptExports[S.isChatSaving]);
+        if (!isSaving) saveSeenFrom = null;
+        else if (saveSeenFrom === null) noteSave(noSaveAt);
+        if (!isSaving) noSaveAt = now;
+        const isReplying = generating || replyStarting() || isMessageUnread() ||
+            now - replyAskedAt < REPLY_START_WAIT_MS || !!(scriptExports && scriptExports[S.isSendPress]);
+        if (!isReplying && !isSaving && now - replyEndedAt > REPLY_SAVE_START_MS) return;
+        saveFollowTimer = setTimeout(function () {
+            saveFollowTimer = null;
+            followChatSaves();
+        }, SAVE_FOLLOW_MS);
+    }
+
+    /** A save that started after [from] runs: the open chat is [unsavedChat] until one of its saves worked. */
+    function noteSave(from) {
+        saveSeenFrom = from;
+        if (unsavedChat) unsavedChat.stop();
+        const mine = { key: openChatKey(), at: performance.now(), hasFailed: false };
+        mine.stop = observeRequest(function (entry) {
+            if (!isChatSave(entry) || entry.startTime < from) return false;
+            mine.hasFailed = isFailed(entry);
+            return !mine.hasFailed;
+        }, function () {
+            if (unsavedChat === mine) unsavedChat = null;
+            // Another one may be running already.
+            saveSeenFrom = null;
+        }, null);
+        unsavedChat = mine.stop && mine;
+    }
+
+    /** The entry's request got no answer, or another than a 2xx. False where the WebView doesn't tell. */
+    function isFailed(entry) {
+        return typeof entry.responseStatus === 'number' && !(entry.responseStatus >= 200 && entry.responseStatus < 300);
     }
 
     function openChatKey() {
@@ -2273,11 +2313,14 @@
     }
 
     /**
-     * The open chat's last reply is still on its way to the server. SillyTavern 1.20 stops waiting for a save
-     * after 60 s, but the save goes on: the page is newer than the file then, and reading it again would drop the reply.
+     * The open chat has something its file doesn't: a message SillyTavern hasn't taken yet, or a save that is still
+     * on its way or failed. SillyTavern 1.20 stops waiting for a save after 60 s, but the save goes on. Reading the
+     * chat again would drop what is new.
      */
-    function isReplySaveUnanswered() {
-        return replySaveChat !== null && !replySaveDone && performance.now() - replyEndedAt < SAVE_ANSWER_MAX_MS && replySaveChat === openChatKey();
+    function isChatNewerThanFile() {
+        if (isMessageUnread()) return true;
+        return unsavedChat !== null && unsavedChat.key === openChatKey() &&
+            (unsavedChat.hasFailed || performance.now() - unsavedChat.at < SAVE_ANSWER_MAX_MS);
     }
 
     /**
@@ -3175,14 +3218,15 @@
             if (replyAskedAt === askedAt) replyAskedAt = -Infinity;
             checkStuck();
         }, SAVE_ANSWER_MAX_MS);
+        followChatSaves();
     }
 
     /** Disarms the watch for the check of the server that the last request starts with, or null. */
     let pingWatch = null;
 
-    /** SillyTavern couldn't reach its server, so it asks for no reply. It says so itself. */
+    /** SillyTavern couldn't reach its server, so it asks for no reply. It says so itself. Its timer's own check has a query. */
     function isFailedPing(entry) {
-        return pathOf(entry.name) === S.api.ping && typeof entry.responseStatus === 'number' && !(entry.responseStatus >= 200 && entry.responseStatus < 300);
+        return pathOf(entry.name) === S.api.ping && entry.name.indexOf('?') < 0 && isFailed(entry);
     }
 
     /** What [sendMessage] put in SillyTavern's own field, until SillyTavern takes it from there. */
@@ -3309,7 +3353,7 @@
             if (currentCharacterId(context()) !== id || currentChatFile(context()) !== file) {
                 throw new Error('Another chat was opened meanwhile');
             }
-            if (!isReplySaveUnanswered()) await reread(context());
+            if (!isChatNewerThanFile()) await reread(context());
         }
     }
 
@@ -3336,7 +3380,7 @@
      * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
      * for a running [openSavedChat], which in turn waits for this. A chat that is still loading is new
      * from the server when it arrives; one that doesn't arrive in time is read again. Nothing is read while
-     * [isReplySaveUnanswered].
+     * [isChatNewerThanFile].
      */
     async function reloadOpenChat(wanted) {
         await whenRereadLosesNothing(wanted);
@@ -3350,7 +3394,7 @@
             await whenChatLoaded();
             if (!chatIncomplete(context())) return;
         }
-        if (!wanted() || isReplySaveUnanswered()) return;
+        if (!wanted() || isChatNewerThanFile()) return;
         await reread(context());
     }
 
