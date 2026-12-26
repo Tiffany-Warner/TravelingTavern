@@ -1924,6 +1924,7 @@
     function listen(ctx) {
         const events = ctx[S.context.eventSource];
         watchAnnouncements(ctx);
+        watchFailedSaves();
         events.on(eventName(ctx, S.events.chatChanged), function () {
             // Its messages are the server's now.
             if (unsavedChat) unsavedChat.stop();
@@ -2057,7 +2058,7 @@
     const SAVE_ANSWER_MAX_MS = 300000;
     /** How long after a reply's end its save starts at most. */
     const REPLY_SAVE_START_MS = 5000;
-    /** How often [followChatSaves] looks. A save shorter than this doesn't matter to it. */
+    /** How often [followChatSaves] looks. A shorter save is over before it matters; [watchFailedSaves] sees it fail. */
     const SAVE_FOLLOW_MS = 500;
     let saveFollowTimer = null;
     /** performance.now() when [followChatSaves] last saw no save running. */
@@ -2300,6 +2301,17 @@
             saveSeenFrom = null;
         }, null);
         unsavedChat = mine.stop && mine;
+    }
+
+    /** A save that fails before [followChatSaves] looked leaves the open chat unsaved too. */
+    function watchFailedSaves() {
+        observeRequest(function (entry) {
+            if (!unsavedChat && isChatSave(entry) && isFailed(entry)) {
+                noteSave(entry.startTime);
+                if (unsavedChat) unsavedChat.hasFailed = true;
+            }
+            return false;
+        }, function () {}, null);
     }
 
     /** The entry's request got no answer, or another than a 2xx. False where the WebView doesn't tell. */
