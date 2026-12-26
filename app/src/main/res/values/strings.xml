@@ -1142,7 +1142,7 @@
         <item quantity="one">The summary already saved stays.</item>
         <item quantity="other">The %d summaries already saved stay.</item>
     </plurals>
-    <string name="summary_review_not_saved">These summaries weren\'t saved: SillyTavern reloaded or closed them. Their memories stay as they are.</string>
+    <string name="summary_review_not_saved">These summaries weren\'t saved: SillyTavern reloaded or closed them. What they were made from stays as it is.</string>
     <string name="memory_waiting">A memory for %1$s is waiting</string>
     <string name="memory_waiting_unnamed">A memory for another chat is waiting</string>
     <string name="summaries_waiting">Summaries for %1$s are waiting</string>
