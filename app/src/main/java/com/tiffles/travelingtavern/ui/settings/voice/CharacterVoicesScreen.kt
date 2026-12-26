@@ -118,8 +118,12 @@ fun CharacterVoicesContent(
 private fun SaveBar(state: CharacterVoicesUiState.Content, keyField: TextFieldState, actions: CharacterVoicesActions) {
     if (!state.offersThisPhone && !state.offersConnect && state.problem == null) return
     FormBottomBar {
-        state.problem?.let {
-            ErrorLine(stringResource(it.textRes()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        state.problem?.let { problem ->
+            ErrorLine(stringResource(problem.textRes()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (problem is VoiceSaveProblem.NotConnected && problem.maybeBlocked) {
+                    Text(stringResource(R.string.voice_check_blocked), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
         if (state.offersThisPhone) {
             Button(onClick = actions.onUseThisPhone, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

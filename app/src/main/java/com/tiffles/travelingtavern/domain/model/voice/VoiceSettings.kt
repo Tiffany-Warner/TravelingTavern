@@ -54,6 +54,9 @@ enum class VoiceConnectResult {
     /** The service didn't answer, or not with a voice. */
     Failed,
 
+    /** [Failed], at an address on another device that SillyTavern may be blocking. */
+    MaybeBlocked,
+
     /** Kokoro may only be on the user's own computer or network. */
     NotLocal,
 

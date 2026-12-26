@@ -306,6 +306,14 @@
             speechFormat: 'response_format',
             speechSpeed: 'speed',
             /**
+             * What it answers with status 500 when it couldn't reach the address, the service's own words otherwise.
+             * Also when SillyTavern blocks the address (src/private-request-filter.js, on by itself since 1.20 when
+             * the server listens on the network); the reason is only in SillyTavern's console.
+             */
+            speechUnreached: 'Internal server error',
+            /** script.js live export: "SillyTavern 1.20.1 …", without a number until the server has said it. */
+            version: 'displayVersion',
+            /**
              * Speech to text: POST a form with one file, `avatar`, and `model`; answers the service's own JSON, `{ text }`,
              * 400 without a key and 500 when the service failed.
              */

@@ -31,8 +31,8 @@ sealed interface VoiceSaveProblem {
     /** The voice settings come from a newer version of the app. */
     data object Newer : VoiceSaveProblem
 
-    /** [service] didn't work. */
-    data class NotConnected(val service: VoiceService) : VoiceSaveProblem
+    /** [service] didn't work. [maybeBlocked]: SillyTavern may be blocking its address. */
+    data class NotConnected(val service: VoiceService, val maybeBlocked: Boolean = false) : VoiceSaveProblem
 
     /** Kokoro can't be at the address that was typed. */
     data object NotLocal : VoiceSaveProblem

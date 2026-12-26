@@ -71,6 +71,32 @@
         return host === 'host.docker.internal' || host.indexOf('.') < 0 || /\.(local|ts\.net)$/.test(host);
     }
 
+    /** The IPv4 address an IPv6 [host] stands for (IPv4-mapped or NAT64), as the browser writes them; [host] itself otherwise. */
+    function carriedAddress(host) {
+        const parts = /^\[(?:::ffff|64:ff9b:):([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/.exec(host);
+        if (!parts) return host;
+        const high = parseInt(parts[1], 16);
+        const low = parseInt(parts[2], 16);
+        return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+    }
+
+    /**
+     * SillyTavern may block [host] as an address of another device: the ranges in 1.20.1's
+     * src/private-request-filter.js, without the ones that are the server's own computer. It looks names up first, so
+     * one that is only known in the user's own network counts too; Docker's names for the host are allowed by themselves.
+     */
+    function isOtherDevice(host) {
+        const address = carriedAddress(host);
+        if (/^(127|0)\.\d+\.\d+\.\d+$/.test(address) || /(^|\.)localhost$/.test(address) || /^(host|gateway)\.docker\.internal$/.test(address)) return false;
+        return isLocal(address) || /^169\.254\.\d+\.\d+$/.test(address) || /^\[(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):/.test(address);
+    }
+
+    /** SillyTavern [version] ("SillyTavern 1.20.1 …") blocks such addresses unless told otherwise: 1.20 and newer. */
+    function blocksOtherDevices(version) {
+        const number = /^SillyTavern (\d+)\.(\d+)/.exec(String(version));
+        return !!number && (Number(number[1]) > 1 || (Number(number[1]) === 1 && Number(number[2]) >= 20));
+    }
+
     /** What the user typed as a URL; http for one of their own, else https, when they left that out. Null when it isn't one. */
     function urlOf(address) {
         const text = trimmed(address);
@@ -584,7 +610,10 @@
                     [V.speechAddress]: plan.endpoint, [V.speechModel]: plan.model, [V.speechText]: text,
                     [V.speechVoice]: voice, [V.speechFormat]: plan.format, [V.speechSpeed]: 1,
                 }, signal);
-            if (!response.ok) throw new Error('No audio');
+            if (!response.ok) {
+                const isUnreached = plan.service !== 'elevenlabs' && (await response.text()) === V.speechUnreached;
+                throw Object.assign(new Error('No audio'), { isUnreached: isUnreached });
+            }
             return clipOf(new Uint8Array(await response.arrayBuffer()), options.bars);
         }
 
@@ -617,7 +646,7 @@
         /**
          * Tries the service in [form] (`service`, `key`, and its fields) and saves it as the one in use when it
          * works. Answers `voiceConnectResult` tagged [requestId]: ok, with a sample where one was made, or
-         * `error`: `failed`, `notLocal`, `newer` or `notSaved`. Then what was in use before still is, with its key.
+         * `error`: `failed`, `maybeBlocked` (the same, and SillyTavern may be blocking the address), `notLocal`, `newer` or `notSaved`. Then what was in use before still is, with its key.
          */
         function connect(requestId, form) {
             cancelConnect();
@@ -640,11 +669,19 @@
                 answer = await limitedTry(mine, form, keys);
             } catch (e) {
                 if (!mine.controller.signal.aborted) kit.postError('Voice service not connected: ' + (e && e.name));
+                if (e && e.isUnreached && await mayBeBlocked(form)) answer = { ok: false, error: 'maybeBlocked' };
             }
             if (answer.ok) tried = null;
             if (attempt === mine) attempt = null;
             kit.post('voiceConnectResult', Object.assign({ requestId: mine.requestId }, answer));
             if (!answer.ok && keys.slot) await putKeysBack(keys);
+        }
+
+        /** The typed address in [form] is one this SillyTavern blocks until it is allowed in its config.yaml. */
+        async function mayBeBlocked(form) {
+            if (form.service !== 'kokoro' && form.service !== 'other') return false;
+            const url = urlOf(form.address);
+            return !!url && isOtherDevice(url.hostname) && blocksOtherDevices((await kit.scriptModule())[V.version]);
         }
 
         async function limitedTry(mine, form, keys) {

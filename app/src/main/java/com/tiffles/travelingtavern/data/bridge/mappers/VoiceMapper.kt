@@ -78,6 +78,7 @@ internal fun BridgeMessage.VoiceList.toDomain(service: VoiceService) = Voices(
 
 internal fun BridgeMessage.VoiceConnectResult.toDomain(): VoiceConnectResult = when {
     ok -> VoiceConnectResult.Connected
+    error == "maybeBlocked" -> VoiceConnectResult.MaybeBlocked
     error == "notLocal" -> VoiceConnectResult.NotLocal
     error == "newer" -> VoiceConnectResult.Newer
     error == "notSaved" -> VoiceConnectResult.NotSaved

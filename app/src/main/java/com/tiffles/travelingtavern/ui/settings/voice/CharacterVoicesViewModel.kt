@@ -142,6 +142,7 @@ class CharacterVoicesViewModel @Inject constructor(
     private fun problemOf(result: VoiceConnectResult, service: VoiceService): VoiceSaveProblem? = when (result) {
         VoiceConnectResult.Connected -> null
         VoiceConnectResult.Failed -> VoiceSaveProblem.NotConnected(service)
+        VoiceConnectResult.MaybeBlocked -> VoiceSaveProblem.NotConnected(service, maybeBlocked = true)
         VoiceConnectResult.NotLocal -> VoiceSaveProblem.NotLocal
         VoiceConnectResult.Newer -> VoiceSaveProblem.Newer
         VoiceConnectResult.NotSaved -> VoiceSaveProblem.Failed

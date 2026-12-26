@@ -352,9 +352,17 @@ class VoiceContentTest {
         showService(VoiceServiceState(VoiceService.Other), VoiceSaveProblem.NotConnected(VoiceService.Other))
         listOf(R.string.voice_address_hint, R.string.voice_key_paste, R.string.voice_model_name, R.string.voice_names_hint).forEach { text(it).assertExists() }
         text(R.string.voice_check_key_address).assertIsDisplayed()
+        text(R.string.voice_check_blocked).assertDoesNotExist()
         button(R.string.voice_connect).assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(string(R.string.voice_info_key)).performScrollTo().performClick()
         text(R.string.voice_info_key_where).assertIsDisplayed()
+    }
+
+    @Test
+    fun service_other_anAddressThatMayBeBlocked_addsAHintToTheError() {
+        showService(VoiceServiceState(VoiceService.Other), VoiceSaveProblem.NotConnected(VoiceService.Other, maybeBlocked = true))
+        text(R.string.voice_check_key_address).assertIsDisplayed()
+        text(R.string.voice_check_blocked).assertIsDisplayed()
     }
 
     @Test

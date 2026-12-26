@@ -277,7 +277,7 @@ class VoiceRepositoryImplTest {
 
         val problems = mapOf(
             "failed" to VoiceConnectResult.Failed, "notLocal" to VoiceConnectResult.NotLocal,
-            "newer" to VoiceConnectResult.Newer, "notSaved" to VoiceConnectResult.NotSaved
+            "maybeBlocked" to VoiceConnectResult.MaybeBlocked, "newer" to VoiceConnectResult.Newer, "notSaved" to VoiceConnectResult.NotSaved
         )
         problems.forEach { (error, expected) ->
             coEvery { client.connectVoiceService(any(), any(), any(), any()) } answers {

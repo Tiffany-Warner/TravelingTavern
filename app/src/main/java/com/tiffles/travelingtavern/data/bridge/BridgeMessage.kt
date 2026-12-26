@@ -317,7 +317,7 @@ sealed interface BridgeMessage {
     data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
-     * The answer to `connectVoiceService`. [error]: `failed`, `notLocal`, `newer` or `notSaved`. [audio]: the sample
+     * The answer to `connectVoiceService`. [error]: `failed`, `maybeBlocked`, `notLocal`, `newer` or `notSaved`. [audio]: the sample
      * that was made to try it (base64), of the voice whose samples have [sampleKey].
      */
     @Serializable

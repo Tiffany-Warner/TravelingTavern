@@ -848,6 +848,7 @@
     <string name="voice_check_key">Couldn\'t connect. Check the key.</string>
     <string name="voice_check_key_address">Couldn\'t connect. Check the key and the address.</string>
     <string name="voice_check_kokoro">Couldn\'t connect. Check that Kokoro is running and the address is right.</string>
+    <string name="voice_check_blocked">If it runs on another device, SillyTavern may be blocking its address. To allow it, add the address to allowedRanges under privateAddressWhitelist in SillyTavern\'s config.yaml.</string>
     <string name="voice_kokoro_not_local">Use Other for this address.</string>
     <string name="voice_info_key">What\'s an API key?</string>
     <string name="voice_info_key_what">A kind of password that lets SillyTavern use your account with this service. You make one on the service\'s website.</string>

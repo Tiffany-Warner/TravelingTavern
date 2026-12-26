@@ -360,6 +360,7 @@ class VoiceViewModelsTest {
         vm.changeForm(filledIn)
         val ends = mapOf(
             VoiceConnectResult.Failed to VoiceSaveProblem.NotConnected(VoiceService.Other),
+            VoiceConnectResult.MaybeBlocked to VoiceSaveProblem.NotConnected(VoiceService.Other, maybeBlocked = true),
             VoiceConnectResult.NotLocal to VoiceSaveProblem.NotLocal,
             VoiceConnectResult.Newer to VoiceSaveProblem.Newer,
             VoiceConnectResult.NotSaved to VoiceSaveProblem.Failed
