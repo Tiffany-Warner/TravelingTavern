@@ -347,6 +347,49 @@ sealed interface BridgeMessage {
         data class Item(val id: String, val name: String, val hasVoices: Boolean)
     }
 
+    /**
+     * The picture profiles in SillyTavern's settings, and the services it has a key for (`openrouter`, `google`). [defaultId]
+     * is empty without profiles. Posted at the start and after each change. [toString] shows no names.
+     */
+    @Serializable
+    data class PictureSettings(
+        val isSupported: Boolean = false,
+        val isNewer: Boolean = false,
+        val profiles: List<Profile> = emptyList(),
+        val defaultId: String = "",
+        val keys: List<String> = emptyList()
+    ) : BridgeMessage {
+        /** [shape]: `tall`, `square` or `wide`. Also what the app sends to save one. */
+        @Serializable
+        data class Profile(
+            val id: String,
+            val name: String,
+            val service: String,
+            val model: String,
+            val modelName: String,
+            val takesPortrait: Boolean,
+            val shape: String,
+            val style: String
+        ) {
+            override fun toString() = "Profile(service=$service)"
+        }
+
+        override fun toString() = "PictureSettings(isSupported=$isSupported, isNewer=$isNewer, size=${profiles.size})"
+    }
+
+    /** The answer to `changePictureProfiles`. [error]: `newer` or `failed`; the profiles weren't changed then. */
+    @Serializable
+    data class PictureSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /** The answer to `requestPictureModels`: a service's models that make pictures. */
+    @Serializable
+    data class PictureModels(val requestId: String, val ok: Boolean, val models: List<Item> = emptyList()) : BridgeMessage {
+        @Serializable
+        data class Item(val id: String, val name: String, val takesPortrait: Boolean)
+
+        override fun toString() = "PictureModels(requestId=$requestId, ok=$ok, size=${models.size})"
+    }
+
     /** The answer to `makeVoiceSample`: a few words in a service's voice (base64). */
     @Serializable
     data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null) : BridgeMessage {

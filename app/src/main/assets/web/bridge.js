@@ -4563,7 +4563,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -4667,6 +4667,10 @@
         voiceNotes: function () { return parts.map(function (part) { return part.voiceNotes; }).find(Boolean); },
         /** What scene.js shares: sending a voice note of the user's, and following its reply. */
         replies: function () { return parts.map(function (part) { return part.replies; }).find(Boolean); },
+        /** Saves [key] as the active key of Chat Completion source [source], as API connections does; true once SillyTavern has it. */
+        saveApiKey: function (source, key) { return writeKey({ rule: A.chatSources[source] }, key); },
+        /** SillyTavern has an active key for Chat Completion source [source], as far as the page knows. */
+        hasApiKey: async function (source) { return activeKeyLabel(await secretsApi(), A.chatSources[source].secret) !== null; },
         utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },

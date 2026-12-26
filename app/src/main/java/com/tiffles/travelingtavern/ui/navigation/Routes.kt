@@ -55,6 +55,26 @@ object Routes {
                 if (characterId == null) "settings/voice/pick" else "settings/voice/pick?$ARG_CHARACTER_ID=${Uri.encode(characterId)}"
         }
 
+        /** Image generation with its picture profiles, from its Settings row. */
+        const val PICTURE_SETTINGS = "settings/pictures"
+
+        /** The editor of picture profile [ARG_ID] (URL-encoded), or without it of a new one. */
+        object PictureProfile {
+            const val ARG_ID = "id"
+            const val ROUTE = "settings/pictures/profile?$ARG_ID={$ARG_ID}"
+
+            fun create(id: String? = null): String =
+                if (id == null) "settings/pictures/profile" else "settings/pictures/profile?$ARG_ID=${Uri.encode(id)}"
+        }
+
+        /** The models of [ARG_SERVICE] (a `PictureService`'s name) that make pictures, always opened over the profile editor. */
+        object PictureModels {
+            const val ARG_SERVICE = "service"
+            const val ROUTE = "settings/pictures/models/{$ARG_SERVICE}"
+
+            fun create(service: String): String = "settings/pictures/models/$service"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 

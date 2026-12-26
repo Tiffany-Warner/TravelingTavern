@@ -351,6 +351,14 @@
             deletedCharacter: 'character',
             characterRenamed: 'CHARACTER_RENAMED',
         }),
+        /** Picture profiles (picture-services.js). Read in 1.19.1's and 1.20.1's source, and tried in a live page of both. */
+        pictureServices: Object.freeze({
+            /** script.js live export: "SillyTavern 1.20.1 …", without a number until the server has said it. */
+            version: 'displayVersion',
+            /** Our names for the services → the Chat Completion source (apiConnection.chatSources) whose key they use. */
+            sources: Object.freeze({ openrouter: 'openrouter', google: 'makersuite' }),
+            secretEvents: Object.freeze(['SECRET_WRITTEN', 'SECRET_DELETED', 'SECRET_ROTATED']),
+        }),
         /**
          * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the
          * page. Read in 1.19.1's preset-manager.js, openai.js and PromptManager.js, and tried in a live page.

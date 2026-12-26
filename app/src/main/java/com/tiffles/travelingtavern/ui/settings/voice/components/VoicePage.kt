@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -31,7 +32,7 @@ import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The frame of the Voice pages: a title with Back, the [content], and a [bottomBar] where one has a button. */
+/** The frame of the Voice and Image generation pages: a title with Back and [actions], the [content], and a [bottomBar] where one has a button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoicePage(
@@ -39,6 +40,7 @@ fun VoicePage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     Scaffold(
@@ -50,7 +52,8 @@ fun VoicePage(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
                     }
-                }
+                },
+                actions = actions
             )
         },
         bottomBar = bottomBar

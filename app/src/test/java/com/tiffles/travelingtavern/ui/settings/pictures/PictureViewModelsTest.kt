@@ -1,0 +1,397 @@
+package com.tiffles.travelingtavern.ui.settings.pictures
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakePageRepository
+import com.tiffles.travelingtavern.domain.FakePictureRepository
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
+import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
+import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.pictures.PictureShape
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileDialog
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileDraft
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileProblem
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileUiState
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileViewModel
+import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsUiState
+import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** The Image generation page, the profile editor and the model page, on one fake repository. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PictureViewModelsTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val page = FakePageRepository()
+    private val pictures = FakePictureRepository()
+    private val model = PictureModel("v/m", "Model M", takesPortrait = true)
+    private val fast = PictureProfile("a", "Fast", PictureService.OpenRouter, model, PictureShape.Wide, "ink")
+    private val good = PictureProfile("b", "Good", PictureService.Google, model.copy(id = "g"))
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun <T> TestScope.watch(flow: Flow<T>): List<T> =
+        mutableListOf<T>().also { seen -> backgroundScope.launch(dispatcher) { flow.collect { seen += it } } }
+
+    private fun have(vararg profiles: PictureProfile, default: String? = profiles.firstOrNull()?.id) {
+        pictures.settings.value = PictureSettings(profiles = profiles.toList(), defaultId = default, keys = setOf(PictureService.OpenRouter))
+    }
+
+    private fun editor(id: String? = null, handle: SavedStateHandle = SavedStateHandle(mapOf(Routes.FullScreen.PictureProfile.ARG_ID to id))) =
+        PictureProfileViewModel(handle, pictures, page)
+
+    private val PictureProfileViewModel.content get() = uiState.value as PictureProfileUiState.Content
+
+    @Test
+    fun `the page waits for SillyTavern, and shows why it can't be reached`() = runTest(dispatcher) {
+        pictures.settings.value = null
+        val vm = PictureSettingsViewModel(pictures, page)
+        watch(vm.uiState)
+        assertEquals(PictureSettingsUiState.Loading, vm.uiState.value)
+        have(fast)
+        assertEquals(PictureSettingsUiState.Content(pictures.settings.value!!), vm.uiState.value)
+        page.pageState.value = PageState.Error(PageError.AuthFailed)
+        assertEquals(PictureSettingsUiState.Error(PageError.AuthFailed), vm.uiState.value)
+    }
+
+    @Test
+    fun `a new profile needs a name, a service, a key and a model`() = runTest(dispatcher) {
+        val vm = editor()
+        assertEquals(PictureProfileUiState.Content(), vm.content)
+        vm.pickService(PictureService.OpenRouter)
+        assertEquals("OpenRouter", vm.content.draft.name)
+        assertFalse(vm.content.canSave(hasTypedKey = true))
+        vm.pickModel(PictureService.OpenRouter, model)
+        assertFalse(vm.content.canSave(hasTypedKey = false))
+        assertTrue(vm.content.canSave(hasTypedKey = true))
+        vm.setName(" ")
+        assertFalse(vm.content.canSave(hasTypedKey = true))
+        vm.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        vm.save()
+        assertTrue(pictures.saves.isEmpty())
+    }
+
+    @Test
+    fun `Save hands over the typed key once, empties the field and closes, and the first profile is the default`() = runTest(dispatcher) {
+        val vm = editor()
+        val closes = watch(vm.closed)
+        vm.pickService(PictureService.Google)
+        vm.pickModel(PictureService.Google, model)
+        vm.setName(" Mine ")
+        vm.setShape(PictureShape.Square)
+        vm.setStyle(" ink ")
+        vm.keyField.setTextAndPlaceCursorAtEnd(" made-up ")
+        pictures.gate = CompletableDeferred()
+        vm.save()
+        vm.save()
+        vm.setName("Other")
+        vm.back()
+        assertEquals("", vm.keyField.text.toString())
+        assertTrue(vm.content.isWorking)
+        assertTrue(closes.isEmpty())
+        pictures.gate?.complete(Unit)
+        val (saved, key) = pictures.saves.single()
+        assertEquals(PictureProfile(saved.id, "Mine", PictureService.Google, model, PictureShape.Square, "ink"), saved)
+        assertEquals("made-up", key)
+        assertEquals(1, closes.size)
+        assertEquals(saved.id, pictures.settings.value?.defaultId)
+    }
+
+    @Test
+    fun `a failed save stays open, and trying again saves the same profile`() = runTest(dispatcher) {
+        have(good)
+        val vm = editor()
+        vm.pickService(PictureService.OpenRouter)
+        vm.pickModel(PictureService.OpenRouter, model)
+        pictures.change = PictureChange.Failed
+        vm.save()
+        assertEquals(PictureProfileProblem.Failed, vm.content.problem)
+        pictures.change = PictureChange.Newer
+        vm.save()
+        assertEquals(PictureProfileProblem.Newer, vm.content.problem)
+        vm.setStyle("ink")
+        assertNull(vm.content.problem)
+        assertEquals(1, pictures.saves.map { it.first.id }.distinct().size)
+    }
+
+    @Test
+    fun `a key whose save failed is back in the field and goes along with the next try`() = runTest(dispatcher) {
+        have(fast)
+        val vm = editor("a")
+        vm.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        pictures.change = PictureChange.Failed
+        vm.save()
+        assertEquals("made-up", vm.keyField.text.toString())
+        pictures.change = PictureChange.Saved
+        vm.save()
+        assertEquals(listOf("made-up", "made-up"), pictures.saves.map { it.second })
+        assertEquals("", vm.keyField.text.toString())
+    }
+
+    @Test
+    fun `a profile changed elsewhere is taken over, except what was changed here`() = runTest(dispatcher) {
+        have(fast)
+        val handle = SavedStateHandle(mapOf(Routes.FullScreen.PictureProfile.ARG_ID to "a"))
+        val vm = editor(handle = handle)
+        val closes = watch(vm.closed)
+        val elsewhere = fast.copy(name = "Quick", service = PictureService.Google, model = good.model, style = "oil")
+        have(elsewhere)
+        assertEquals(PictureProfileDraft("Quick", PictureService.Google, good.model, PictureShape.Wide, "oil"), vm.content.draft)
+        vm.setShape(PictureShape.Square)
+        val restored = editor(handle = handle)
+        have(fast)
+        listOf(vm, restored).forEach {
+            assertEquals(PictureProfileDraft("Fast", PictureService.OpenRouter, model, PictureShape.Square, "ink"), it.content.draft)
+        }
+        vm.setShape(PictureShape.Wide)
+        vm.back()
+        assertEquals(1, closes.size)
+    }
+
+    @Test
+    fun `a picked model or a typed key keeps its service when the profile changed elsewhere`() = runTest(dispatcher) {
+        have(fast)
+        val picked = editor("a")
+        val typed = editor("a")
+        typed.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        val untouched = editor("a")
+        have(fast.copy(service = PictureService.Google, model = good.model))
+        assertEquals(PictureService.OpenRouter to model, typed.content.draft.let { it.service to it.model })
+        assertEquals(PictureService.Google to good.model, untouched.content.draft.let { it.service to it.model })
+        picked.pickModel(PictureService.OpenRouter, model)
+        assertEquals(PictureService.OpenRouter to model, picked.content.draft.let { it.service to it.model })
+    }
+
+    @Test
+    fun `a profile deleted elsewhere closes, or stays as a new one when it has changes`() = runTest(dispatcher) {
+        have(fast, good)
+        val untouched = editor("a")
+        val edited = editor("a")
+        val closes = watch(untouched.closed)
+        val stays = watch(edited.closed)
+        edited.setStyle("oil")
+        pictures.settings.value = PictureSettings(isNewer = true)
+        assertTrue(closes.isEmpty())
+        have(good)
+        assertEquals(1, closes.size)
+        assertTrue(stays.isEmpty())
+        assertFalse(edited.content.isSaved)
+        edited.back()
+        assertEquals(PictureProfileDialog.Discard, edited.content.dialog)
+        edited.closeDialog()
+        edited.save()
+        assertTrue(pictures.saves.single().first.id != "a")
+    }
+
+    @Test
+    fun `values reported during a save that then fails don't count as saved`() = runTest(dispatcher) {
+        have(fast)
+        val vm = editor("a")
+        vm.setStyle("oil")
+        pictures.change = PictureChange.Failed
+        pictures.gate = CompletableDeferred()
+        vm.save()
+        have(fast.copy(style = "oil"))
+        have(fast)
+        pictures.gate?.complete(Unit)
+        assertEquals("oil", vm.content.draft.style)
+        assertEquals(PictureProfileProblem.Failed, vm.content.problem)
+        have(fast.copy(shape = PictureShape.Square))
+        assertEquals("oil" to PictureShape.Square, vm.content.draft.let { it.style to it.shape })
+    }
+
+    @Test
+    fun `a name another profile has isn't saved, its own is`() = runTest(dispatcher) {
+        have(fast, good)
+        val vm = editor("a")
+        vm.setName("good")
+        vm.save()
+        assertEquals(PictureProfileProblem.NameTaken, vm.content.problem)
+        assertTrue(pictures.saves.isEmpty())
+        vm.setName("Fast")
+        vm.save()
+        assertEquals(listOf(fast to ""), pictures.saves)
+    }
+
+    @Test
+    fun `another service empties the model and the typed key, the same one changes nothing`() = runTest(dispatcher) {
+        have(fast)
+        val vm = editor("a")
+        vm.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        vm.pickService(PictureService.OpenRouter)
+        assertEquals(model, vm.content.draft.model)
+        assertEquals("made-up", vm.keyField.text.toString())
+        vm.pickService(PictureService.Google)
+        assertEquals(PictureProfileDraft("Fast", PictureService.Google, null, PictureShape.Wide, "ink"), vm.content.draft)
+        assertEquals("", vm.keyField.text.toString())
+        assertFalse(vm.content.hasSavedKey)
+    }
+
+    @Test
+    fun `a service's name that is taken gets a number`() = runTest(dispatcher) {
+        have(fast.copy(name = "OpenRouter"))
+        val vm = editor()
+        vm.pickService(PictureService.OpenRouter)
+        assertEquals("OpenRouter 2", vm.content.draft.name)
+    }
+
+    @Test
+    fun `Use by default saves only that, and unsaved changes stay`() = runTest(dispatcher) {
+        have(fast, good)
+        val vm = editor("b")
+        val closes = watch(vm.closed)
+        vm.setStyle("oil")
+        vm.useByDefault()
+        assertEquals("b", pictures.settings.value?.defaultId)
+        assertTrue(vm.content.isDefault)
+        assertEquals("oil", vm.content.draft.style)
+        assertTrue(pictures.saves.isEmpty() && closes.isEmpty())
+    }
+
+    @Test
+    fun `Duplicate goes on with a copy that Save adds`() = runTest(dispatcher) {
+        have(fast)
+        val vm = editor("a")
+        assertTrue(vm.content.canDuplicate)
+        vm.duplicate()
+        assertEquals("Fast 2", vm.content.draft.name)
+        assertFalse(vm.content.isSaved)
+        assertEquals(1, pictures.settings.value?.profiles?.size)
+        vm.back()
+        assertEquals(PictureProfileDialog.Discard, vm.content.dialog)
+        vm.closeDialog()
+        vm.save()
+        assertEquals(listOf("Fast", "Fast 2"), pictures.settings.value?.profiles?.map { it.name })
+        assertEquals("a", pictures.settings.value?.defaultId)
+    }
+
+    @Test
+    fun `with twenty profiles there is no duplicate`() = runTest(dispatcher) {
+        have(*Array(20) { fast.copy(id = "p$it", name = "P$it") })
+        val vm = editor("p3")
+        assertFalse(vm.content.canDuplicate)
+        vm.duplicate()
+        assertEquals("P3", vm.content.draft.name)
+    }
+
+    @Test
+    fun `Delete asks first, then the next one is the default`() = runTest(dispatcher) {
+        have(fast, good)
+        val vm = editor("a")
+        val closes = watch(vm.closed)
+        vm.delete()
+        assertEquals(2, pictures.settings.value?.profiles?.size)
+        vm.setName("Unsaved")
+        vm.askToDelete()
+        assertEquals(PictureProfileDialog.Delete, vm.content.dialog)
+        assertEquals("Fast", vm.content.savedName)
+        vm.delete()
+        assertEquals(listOf(good), pictures.settings.value?.profiles)
+        assertEquals("b", pictures.settings.value?.defaultId)
+        assertEquals(1, closes.size)
+    }
+
+    @Test
+    fun `Back asks only when something would be lost, also a typed key`() = runTest(dispatcher) {
+        have(fast)
+        val vm = editor("a")
+        val closes = watch(vm.closed)
+        vm.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        vm.back()
+        assertEquals(PictureProfileDialog.Discard, vm.content.dialog)
+        vm.discard()
+        assertEquals(1, closes.size)
+        val untouched = editor("a")
+        val closesToo = watch(untouched.closed)
+        untouched.back()
+        assertEquals(1, closesToo.size)
+    }
+
+    @Test
+    fun `what is filled in outlives Android closing the app, the key doesn't`() = runTest(dispatcher) {
+        have(fast)
+        val handle = SavedStateHandle()
+        val before = editor(handle = handle)
+        before.pickService(PictureService.Google)
+        before.pickModel(PictureService.Google, model.copy(takesPortrait = false))
+        before.setStyle("ink")
+        before.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        assertTrue(handle.keys().none { "made-up" in handle.get<Any>(it).toString() })
+        val after = editor(handle = handle)
+        assertEquals(before.content.draft, after.content.draft)
+        assertEquals("", after.keyField.text.toString())
+        after.keyField.setTextAndPlaceCursorAtEnd("made-up")
+        before.save()
+        after.save()
+        assertEquals(1, pictures.saves.map { it.first.id }.distinct().size)
+    }
+
+    @Test
+    fun `the editor waits for SillyTavern, and an error later keeps what was typed`() = runTest(dispatcher) {
+        pictures.settings.value = null
+        val vm = editor("a")
+        assertEquals(PictureProfileUiState.Loading, vm.uiState.value)
+        page.pageState.value = PageState.Error(PageError.AuthFailed)
+        assertEquals(PictureProfileUiState.Error(PageError.AuthFailed), vm.uiState.value)
+        have(fast)
+        assertEquals("Fast", vm.content.draft.name)
+    }
+
+    @Test
+    fun `the models in two groups, searched by name and id, with the profile's own picked at first`() = runTest(dispatcher) {
+        val words = PictureModel("x/words", "Words", takesPortrait = false)
+        pictures.models = listOf(model, words)
+        val handle = SavedStateHandle(mapOf(Routes.FullScreen.PictureModels.ARG_SERVICE to PictureService.Google.name))
+        val vm = PictureModelsViewModel(handle, pictures)
+        fun content() = vm.uiState.value as PictureModelsUiState.Content
+        assertEquals(listOf(PictureService.Google), pictures.loads)
+        assertEquals(listOf(model) to listOf(words), content().takingPortrait to content().onlyWords)
+        assertEquals(model, content().selected("v/m"))
+        assertNull(content().selected("gone"))
+        vm.search(" X/W ")
+        assertEquals(emptyList<PictureModel>() to listOf(words), content().takingPortrait to content().onlyWords)
+        vm.pick("x/words")
+        vm.search("nothing")
+        assertEquals(words, content().selected("v/m"))
+        assertEquals(words, (PictureModelsViewModel(handle, pictures).uiState.value as PictureModelsUiState.Content).selected("v/m"))
+    }
+
+    @Test
+    fun `models that can't be loaded are asked for again only by Retry`() = runTest(dispatcher) {
+        pictures.models = null
+        val vm = PictureModelsViewModel(SavedStateHandle(mapOf(Routes.FullScreen.PictureModels.ARG_SERVICE to "OpenRouter")), pictures)
+        assertEquals(PictureModelsUiState.Failed, vm.uiState.value)
+        assertEquals(1, pictures.loads.size)
+        pictures.models = listOf(model)
+        pictures.gate = CompletableDeferred()
+        vm.load()
+        assertEquals(PictureModelsUiState.Loading, vm.uiState.value)
+        pictures.gate?.complete(Unit)
+        assertEquals(PictureModelsUiState.Content(listOf(model)), vm.uiState.value)
+    }
+}

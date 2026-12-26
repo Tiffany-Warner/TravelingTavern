@@ -100,9 +100,8 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
-| 🔜 | **Selfies** | Get a selfie from your character as a reply |
+| 🔜 | **Pictures** | Get selfies from your character, pictures of the scene, and portraits for new characters, through OpenRouter or Google AI Studio |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
-| 🔜 | **Avatar generation** | Pick a style, get avatar options from ComfyUI |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 
 <p align="right"><a href="#travelingtavern">↑ Back to top</a></p>

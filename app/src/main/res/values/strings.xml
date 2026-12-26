@@ -899,6 +899,43 @@
     <string name="voice_save_failed">Couldn\'t save. Try again.</string>
     <string name="voice_sample_failed">Couldn\'t play this voice. Try again.</string>
 
+    <!-- Image generation -->
+    <string name="pictures_title">Image generation</string>
+    <string name="settings_pictures_not_set_up">Not set up</string>
+    <string name="pictures_too_old">Pictures need SillyTavern 1.19.1 or newer. Update SillyTavern on your computer.</string>
+    <string name="pictures_profiles">Picture profiles</string>
+    <string name="pictures_new_profile">New profile</string>
+    <string name="pictures_used_by_default">Used by default</string>
+    <string name="pictures_info_profile">What\'s a picture profile?</string>
+    <string name="pictures_info_profile_what">It says which service and model make your pictures. You can have several, like a good one and a fast one, and switch when you ask for a picture.</string>
+    <string name="pictures_info_profile_separate">It\'s separate from the AI you chat with.</string>
+    <string name="picture_profile_title">Picture profile</string>
+    <string name="picture_profile_more">More options</string>
+    <string name="picture_profile_name">Name</string>
+    <string name="picture_profile_name_taken">You already have a profile with this name.</string>
+    <string name="picture_service_openrouter_about">Online. One account, many models. Most can be given the portrait</string>
+    <string name="picture_service_google_about">Online. Can be given the portrait</string>
+    <string name="picture_model_portrait">Can be given the portrait</string>
+    <string name="picture_model_words">Only reads words</string>
+    <string name="picture_model_words_detail">Only reads words. Pictures may not look like your character.</string>
+    <string name="picture_model_prices">Prices are on the service\'s website.</string>
+    <string name="picture_model_search">Search</string>
+    <string name="picture_model_nothing_found">Nothing found</string>
+    <string name="picture_info_portrait">Why does this matter?</string>
+    <string name="picture_info_portrait_what">These models can look at your character\'s picture, so a selfie shows the same face and art style. The others only read a description, so every picture looks a bit like someone else.</string>
+    <string name="picture_shape">Shape</string>
+    <string name="picture_shape_tall">Tall</string>
+    <string name="picture_shape_square">Square</string>
+    <string name="picture_shape_wide">Wide</string>
+    <string name="picture_style">Art style</string>
+    <string name="picture_style_detail">Leave it empty to follow the portrait.</string>
+    <string name="picture_style_example">For example: watercolor</string>
+    <string name="picture_info_style">Pictures normally copy the style of the character\'s portrait. Write something here to get another one, like \"watercolor\" or \"black and white photo\".</string>
+    <string name="picture_profile_use_by_default">Use by default</string>
+    <string name="picture_profile_duplicate">Duplicate</string>
+    <string name="picture_profile_delete">Delete</string>
+    <string name="picture_profile_delete_title">Delete this profile?</string>
+    <string name="picture_profile_delete_message">%1$s is removed. Pictures you made with it stay.</string>
     <!-- Presets -->
     <string name="presets_title">Presets</string>
     <string name="settings_presets_using">Using %1$s</string>

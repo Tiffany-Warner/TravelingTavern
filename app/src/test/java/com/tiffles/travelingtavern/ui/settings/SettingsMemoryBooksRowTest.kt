@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.FakePresetRepository
+import com.tiffles.travelingtavern.domain.FakePictureRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository
 import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
@@ -45,7 +46,7 @@ class SettingsMemoryBooksRowTest {
 
     private fun viewModel() = SettingsViewModel(
         serverConfig, FakePersonaRepository(), FakeLeaseRepository(), FakeApiConnectionRepository(), presets, memoryBooks, settings,
-        FakeVoiceRepository(),
+        FakeVoiceRepository(), FakePictureRepository(),
         mockk<AppearanceRepository> { every { appearance } returns MutableStateFlow(Appearance.Light) }
     )
 

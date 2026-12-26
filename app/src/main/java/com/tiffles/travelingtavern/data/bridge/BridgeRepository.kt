@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.presets.Presets
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,6 +38,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _apiConnection = MutableStateFlow<ApiConnection?>(null)
     private val _presets = MutableStateFlow<Presets?>(null)
     private val _voiceSettings = MutableStateFlow<VoiceSettings?>(null)
+    private val _pictureSettings = MutableStateFlow<PictureSettings?>(null)
     private val _isReady = MutableStateFlow(false)
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
@@ -73,6 +75,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
 
     /** The voice settings. Null until the page first reports them; kept across reloads until replaced. */
     val voiceSettings: StateFlow<VoiceSettings?> = _voiceSettings.asStateFlow()
+
+    /** The picture profiles. Null until the page first reports them; kept across reloads until replaced. */
+    val pictureSettings: StateFlow<PictureSettings?> = _pictureSettings.asStateFlow()
 
     /** True once SillyTavern has loaded and the bridge is listening; false again on every reload. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
@@ -160,6 +165,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _apiConnection.value = null
         _presets.value = null
         _voiceSettings.value = null
+        _pictureSettings.value = null
     }
 
     private fun onMessage(message: BridgeMessage) {
@@ -177,6 +183,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ApiConnection -> _apiConnection.value = message.toDomain()
             is BridgeMessage.Presets -> _presets.value = message.toDomain()
             is BridgeMessage.VoiceSettings -> _voiceSettings.value = message.toDomain()
+            is BridgeMessage.PictureSettings -> _pictureSettings.value = message.toDomain()
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -207,6 +214,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VoiceModels, is BridgeMessage.VoiceSample, is BridgeMessage.VoiceMake, is BridgeMessage.VoiceCancel,
             is BridgeMessage.VoiceNoteResult, is BridgeMessage.VoiceTextResult,
             is BridgeMessage.VoiceNoteTapped, is BridgeMessage.VoiceFixResult,
+            is BridgeMessage.PictureSettingsResult, is BridgeMessage.PictureModels,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -246,6 +254,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.VoiceSettings -> "voiceSettings $service"
         is BridgeMessage.VoiceSettingsResult -> if (ok) "voiceSettingsResult ok" else "voiceSettingsResult ${error.orEmpty()}"
         is BridgeMessage.VoiceConnectResult -> if (ok) "voiceConnectResult ok" else "voiceConnectResult ${error.orEmpty()}"
+        is BridgeMessage.PictureSettings -> "pictureSettings (${profiles.size})"
+        is BridgeMessage.PictureSettingsResult -> if (ok) "pictureSettingsResult ok" else "pictureSettingsResult ${error.orEmpty()}"
+        is BridgeMessage.PictureModels -> "pictureModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
         is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"

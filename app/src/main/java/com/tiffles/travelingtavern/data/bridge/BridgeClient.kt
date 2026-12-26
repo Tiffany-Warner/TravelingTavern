@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.bridge.mappers.toDto
 import com.tiffles.travelingtavern.data.bridge.mappers.toJson
 import com.tiffles.travelingtavern.data.bridge.mappers.wireName
 import com.tiffles.travelingtavern.data.session.CommandOrigin
@@ -10,6 +11,8 @@ import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
@@ -22,12 +25,15 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -47,7 +53,7 @@ import kotlin.coroutines.resume
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
- * [requestPresetRules], [requestVoiceList], [requestVoiceModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -340,6 +346,33 @@ class BridgeClient @Inject constructor(
     /** Asks for OpenRouter's speech models. Answered by `voiceModels` tagged [requestId]. */
     suspend fun requestVoiceModels(requestId: String) =
         run(BridgeScript.call("requestVoiceModels", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves picture profile [profile]: a new one, or in place of the one with its id. [key]: a new key for its service; empty:
+     * the one SillyTavern has. This and the next two are answered by `pictureSettingsResult` tagged [requestId].
+     */
+    suspend fun savePictureProfile(requestId: String, profile: PictureProfile, key: String) =
+        changePictureProfiles(requestId) {
+            put("put", Json.encodeToJsonElement(BridgeMessage.PictureSettings.Profile.serializer(), profile.toDto()))
+            if (key.isNotEmpty()) put("key", key)
+        }
+
+    suspend fun setDefaultPictureProfile(requestId: String, id: String) =
+        changePictureProfiles(requestId) { put("defaultId", id) }
+
+    /** Deletes picture profile [id]. [defaultId]: the one used by default afterwards, null when none is left. */
+    suspend fun deletePictureProfile(requestId: String, id: String, defaultId: String?) =
+        changePictureProfiles(requestId) {
+            put("remove", id)
+            put("defaultId", defaultId.orEmpty())
+        }
+
+    private suspend fun changePictureProfiles(requestId: String, change: JsonObjectBuilder.() -> Unit) =
+        run(BridgeScript.call("changePictureProfiles", JsonPrimitive(requestId), buildJsonObject(change)))
+
+    /** Asks for [service]'s models that make pictures. Answered by `pictureModels` tagged [requestId]. */
+    suspend fun requestPictureModels(requestId: String, service: PictureService) =
+        run(BridgeScript.call("requestPictureModels", JsonPrimitive(requestId), JsonPrimitive(service.wireName())), CommandOrigin.App)
 
     /** Has the service in use say a few words in [voice]. Answered by `voiceSample` tagged [requestId]. */
     suspend fun makeVoiceSample(requestId: String, voice: String) =

@@ -253,18 +253,23 @@ internal fun KeyField(
             modifier = Modifier.fillMaxWidth()
         )
         if (hasSavedKey) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val color = MaterialTheme.extendedColors.statusOk
-                Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.voice_key_saved), style = MaterialTheme.typography.bodyMedium, color = color)
-            }
+            OkLine(stringResource(R.string.voice_key_saved))
         }
     }
 }
 
-/** A box to type one line in, with its [label] above and a [hint] below. */
+/** A check and [text] in green, under a box. */
 @Composable
-private fun TypeField(
+internal fun OkLine(text: String) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val color = MaterialTheme.extendedColors.statusOk
+        Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
+    }
+
+/** A box to type one line in, with its [label] and a [detail] above and a [hint] below. */
+@Composable
+internal fun TypeField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -273,13 +278,17 @@ private fun TypeField(
     keyboardType: KeyboardType = KeyboardType.Text,
     hint: String? = null,
     infoLabel: String? = null,
-    onInfo: () -> Unit = {}
+    onInfo: () -> Unit = {},
+    detail: String? = null,
+    isError: Boolean = false
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (infoLabel != null) LabelWithInfo(label, infoLabel, onInfo) else Label(label)
+        detail?.let { Hint(it) }
         OutlinedTextField(
             state = rememberSyncedState(value, onValueChange),
             enabled = enabled,
+            isError = isError,
             prefix = { SpokenLabel(label) },
             placeholder = { Text(placeholder) },
             shape = MaterialTheme.shapes.medium,
@@ -337,7 +346,7 @@ private fun LabelWithInfo(label: String, infoLabel: String, onInfo: () -> Unit) 
 
 /** A label above a box. TalkBack skips it ([hidden]) where the box says it itself. */
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier, hidden: Boolean = true) = Text(
+internal fun Label(text: String, modifier: Modifier = Modifier, hidden: Boolean = true) = Text(
     text = text,
     style = MaterialTheme.typography.labelLarge,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -345,7 +354,7 @@ private fun Label(text: String, modifier: Modifier = Modifier, hidden: Boolean =
 )
 
 @Composable
-private fun Hint(text: String) =
+internal fun Hint(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private const val KOKORO_PAGE = "https://github.com/remsky/Kokoro-FastAPI"

@@ -177,6 +177,7 @@
     }
 
     window.__ttBase64Of = base64Of;
+    window.__ttLimited = limited;
 
     /**
      * The voice services, for voice.js. [set]: its settings. [options]: `bars` in a wave, and `inUse()`, the name

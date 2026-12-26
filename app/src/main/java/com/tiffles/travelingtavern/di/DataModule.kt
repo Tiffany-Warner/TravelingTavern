@@ -34,6 +34,7 @@ import com.tiffles.travelingtavern.data.repository.SceneRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PresetImportRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PresetRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
@@ -79,6 +80,7 @@ import com.tiffles.travelingtavern.domain.repository.SceneRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
+import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
@@ -187,6 +189,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindAppPromptRepository(impl: AppPromptRepositoryImpl): AppPromptRepository
+
+    @Binds
+    abstract fun bindPictureRepository(impl: PictureRepositoryImpl): PictureRepository
 
     @Binds
     abstract fun bindVoiceRepository(impl: VoiceRepositoryImpl): VoiceRepository

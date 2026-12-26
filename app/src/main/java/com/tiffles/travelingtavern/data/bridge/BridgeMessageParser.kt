@@ -111,6 +111,9 @@ object BridgeMessageParser {
             "sidePrompts" -> decode(obj, BridgeMessage.SidePrompts.serializer())
             "reloadable" -> decode(obj, BridgeMessage.Reloadable.serializer())
             "reloadWaiting" -> decode(obj, BridgeMessage.ReloadWaiting.serializer())
+            "pictureSettings" -> decode(obj, BridgeMessage.PictureSettings.serializer())
+            "pictureSettingsResult" -> decode(obj, BridgeMessage.PictureSettingsResult.serializer())
+            "pictureModels" -> decode(obj, BridgeMessage.PictureModels.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

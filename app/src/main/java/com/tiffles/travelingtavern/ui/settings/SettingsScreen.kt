@@ -28,6 +28,7 @@ import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.ProjectLinks
 import com.tiffles.travelingtavern.domain.model.session.Protection
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
+import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.apiconnections.components.statusText
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
@@ -55,6 +56,7 @@ fun SettingsScreen(
     onOpenMemoryBooks: () -> Unit,
     onOpenPresets: () -> Unit,
     onOpenVoice: () -> Unit,
+    onOpenPictures: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -74,6 +76,7 @@ fun SettingsScreen(
         onOpenMemoryBooks = onOpenMemoryBooks,
         onOpenPresets = onOpenPresets,
         onOpenVoice = onOpenVoice,
+        onOpenPictures = onOpenPictures,
         appearance = appearance,
         onOpenAppearance = { choosingAppearance = true },
         modifier = modifier
@@ -107,6 +110,7 @@ fun SettingsContent(
     onOpenMemoryBooks: () -> Unit = {},
     onOpenPresets: () -> Unit = {},
     onOpenVoice: () -> Unit = {},
+    onOpenPictures: () -> Unit = {},
     appearance: Appearance? = null,
     onOpenAppearance: () -> Unit = {}
 ) {
@@ -122,7 +126,7 @@ fun SettingsContent(
                 .padding(vertical = 8.dp)
         ) {
             YouGroup(uiState, onOpenPersonas)
-            ConnectionGroup(uiState, onOpenApiConnections, onOpenPresets, onOpenVoice, onOpenServer)
+            ConnectionGroup(uiState, onOpenApiConnections, onOpenPresets, onOpenVoice, onOpenPictures, onOpenServer)
             MemoriesGroup(uiState.memoryBooks, onOpenMemoryBooks)
             SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
             ThisAppGroup(appearance, onOpenAppearance)
@@ -148,13 +152,14 @@ private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
     )
 }
 
-/** Connection: API connections (with its status icon), Presets, Voice and Server. */
+/** Connection: API connections (with its status icon), Presets, Voice, Image generation and Server. */
 @Composable
 private fun ConnectionGroup(
     uiState: SettingsUiState,
     onOpenApiConnections: () -> Unit,
     onOpenPresets: () -> Unit,
     onOpenVoice: () -> Unit,
+    onOpenPictures: () -> Unit,
     onOpenServer: () -> Unit
 ) {
     SettingsGroupHeader(text = stringResource(R.string.settings_group_connection))
@@ -176,6 +181,12 @@ private fun ConnectionGroup(
         title = stringResource(R.string.voice_title),
         status = unavailableOr(uiState) { voiceStatus(uiState.voice) },
         onClick = onOpenVoice
+    )
+    SettingsRow(
+        icon = R.drawable.ic_image,
+        title = stringResource(R.string.pictures_title),
+        status = unavailableOr(uiState) { picturesStatus(uiState.pictures) },
+        onClick = onOpenPictures
     )
     SettingsRow(
         icon = R.drawable.ic_dns,
@@ -262,6 +273,13 @@ private fun voiceStatus(service: VoiceService?): String = stringResource(
         else -> service.nameRes()
     }
 )
+
+@Composable
+private fun picturesStatus(pictures: PictureSettings?): String = when {
+    pictures == null -> stringResource(R.string.settings_checking)
+    pictures.isNewer -> stringResource(R.string.app_prompt_newer)
+    else -> pictures.default?.name ?: stringResource(R.string.settings_pictures_not_set_up)
+}
 
 @Composable
 private fun personaStatus(persona: DefaultPersona): String = when (persona) {

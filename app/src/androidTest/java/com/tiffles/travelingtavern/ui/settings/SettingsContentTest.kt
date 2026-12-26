@@ -20,6 +20,10 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
+import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
@@ -54,6 +58,7 @@ class SettingsContentTest {
     private var appearanceOpened = 0
     private var presets = 0
     private var voice = 0
+    private var picturesOpened = 0
     private var appearance by mutableStateOf<Appearance?>(null)
 
     private fun show(state: SettingsUiState = SettingsUiState(serverAddress = SERVER, appVersion = VERSION)) {
@@ -71,6 +76,7 @@ class SettingsContentTest {
                     onOpenMemoryBooks = { memoryBooks++ },
                     onOpenPresets = { presets++ },
                     onOpenVoice = { voice++ },
+                    onOpenPictures = { picturesOpened++ },
                     appearance = appearance,
                     onOpenAppearance = { appearanceOpened++ }
                 )
@@ -164,6 +170,7 @@ class SettingsContentTest {
                 protection = known(ExtensionState.Installed),
                 presets = PresetsRow.Using("Default"),
                 voice = VoiceService.None,
+                pictures = PICTURES,
                 appVersion = VERSION
             )
         )
@@ -224,6 +231,7 @@ class SettingsContentTest {
                         apiConnection = ApiRowStatus(previewConnection()),
                         presets = PresetsRow.Using("Default"),
                         voice = VoiceService.None,
+                        pictures = PICTURES,
                         serverAddress = SERVER,
                         protection = status,
                         appVersion = VERSION
@@ -281,7 +289,7 @@ class SettingsContentTest {
             )
         )
 
-        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(5)
+        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(6)
         composeRule.onNodeWithText(string(R.string.protection_on_version, "0.2.0")).assertDoesNotExist()
         composeRule.onNodeWithText(SERVER).assertIsDisplayed()
     }
@@ -329,6 +337,32 @@ class SettingsContentTest {
     }
 
     @Test
+    fun picturesRowNamesTheDefaultProfileAndOpensItsPage() {
+        var pictures by mutableStateOf(PictureSettings())
+        composeRule.setContent {
+            TravelingTavernTheme {
+                SettingsContent(
+                    uiState = SettingsUiState(appVersion = VERSION, voice = VoiceService.ThisPhone, pictures = pictures),
+                    onOpenPersonas = {},
+                    onOpenApiConnections = {},
+                    onOpenServer = {},
+                    onOpenProtection = {},
+                    onOpenFullSillyTavern = {},
+                    onOpenLicenses = {},
+                    onOpenSource = {},
+                    onOpenPictures = { picturesOpened++ }
+                )
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.settings_pictures_not_set_up)).assertIsDisplayed().performClick()
+        assertEquals(1, picturesOpened)
+        pictures = PICTURES
+        composeRule.onNodeWithText("Fast").assertIsDisplayed()
+        pictures = PictureSettings(isNewer = true)
+        composeRule.onNodeWithText(string(R.string.app_prompt_newer)).assertIsDisplayed()
+    }
+
+    @Test
     fun voiceRowNamesThisPhone() {
         show(SettingsUiState(appVersion = VERSION, voice = VoiceService.ThisPhone))
         composeRule.onNodeWithText(string(R.string.voice_this_phone)).assertIsDisplayed()
@@ -364,6 +398,10 @@ class SettingsContentTest {
     private companion object {
         const val SERVER = "192.0.2.1:8000"
         const val VERSION = "0.1.26"
+        val PICTURES = PictureSettings(
+            profiles = listOf(PictureProfile("a", "Fast", PictureService.OpenRouter, PictureModel("m", "M", takesPortrait = true))),
+            defaultId = "a"
+        )
     }
 
     @Test
@@ -378,6 +416,7 @@ class SettingsContentTest {
                         protection = known(ExtensionState.Installed),
                         presets = PresetsRow.Using("Default"),
                         voice = VoiceService.None,
+                        pictures = PICTURES,
                         appVersion = VERSION
                     ),
                     onOpenPersonas = {},

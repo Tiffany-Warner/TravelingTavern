@@ -85,6 +85,9 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.Si
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
+import com.tiffles.travelingtavern.ui.settings.pictures.PictureSettingsScreen
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileScreen
+import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsScreen
 import com.tiffles.travelingtavern.ui.settings.presets.PresetsScreen
 import com.tiffles.travelingtavern.ui.settings.voice.CharacterVoicesScreen
 import com.tiffles.travelingtavern.ui.settings.voice.TextServiceScreen
@@ -318,6 +321,7 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
                 onOpenPresets = { navController.navigate(Routes.FullScreen.PRESETS) },
                 onOpenVoice = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
+                onOpenPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
                 // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
@@ -611,6 +615,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
     lorebookDestinations(navController)
     personaDestinations(navController)
     voiceDestinations(navController)
+    pictureDestinations(navController)
 }
 
 private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) {
@@ -651,6 +656,44 @@ private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) 
             }
         )
     ) { entry -> VoicePickScreen(onBack = { navController.popIfTop(entry) }) }
+}
+
+private fun NavGraphBuilder.pictureDestinations(navController: NavHostController) {
+    val openServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+    val openFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+    coveringComposable(Routes.FullScreen.PICTURE_SETTINGS) { entry ->
+        PictureSettingsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenProfile = { id -> navController.navigate(Routes.FullScreen.PictureProfile.create(id)) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.PictureProfile.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.PictureProfile.ARG_ID) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { entry ->
+        PictureProfileScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenModels = { service -> navController.navigate(Routes.FullScreen.PictureModels.create(service.name)) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.PictureModels.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.PictureModels.ARG_SERVICE) { type = NavType.StringType })
+    ) { entry ->
+        // Always opened over the editor, which has the profile and saves it.
+        val editor = remember(entry) { navController.getBackStackEntry(Routes.FullScreen.PictureProfile.ROUTE) }
+        PictureModelsScreen(onBack = { navController.popIfTop(entry) }, editor = hiltViewModel(editor))
+    }
 }
 
 private fun NavGraphBuilder.personaDestinations(navController: NavHostController) {
