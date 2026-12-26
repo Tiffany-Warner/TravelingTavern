@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -380,8 +381,12 @@ class BridgeClient @Inject constructor(
     suspend fun setTextService(requestId: String, service: TextService, key: String) =
         run(BridgeScript.call("setTextService", JsonPrimitive(requestId), JsonPrimitive(service.wireName()), JsonPrimitive(key)))
 
-    /** Has the service in use turn the recording given as [requestId], a WAV file, into text. Answered by `voiceTextResult`. */
-    suspend fun turnIntoText(requestId: String) = run(BridgeScript.call("turnIntoText", JsonPrimitive(requestId)))
+    /**
+     * Has the service in use turn the recording given as [requestId], a WAV file, into text. The page gives it more time
+     * for a longer one ([length]). Answered by `voiceTextResult`.
+     */
+    suspend fun turnIntoText(requestId: String, length: Duration) =
+        run(BridgeScript.call("turnIntoText", JsonPrimitive(requestId), JsonPrimitive(length.toDouble(DurationUnit.SECONDS))))
 
     /** Nobody waits for the text of [requestId] any more. Not gated: it only stops something. */
     suspend fun cancelVoiceText(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceText", JsonPrimitive(requestId)))

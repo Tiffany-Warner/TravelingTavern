@@ -212,7 +212,7 @@ class OwnVoiceNoteRepositoryImplTest {
         hear = { error("not the phone") }
         val pieces = mutableListOf<ByteArray>()
         coEvery { client.voiceNotePiece(any(), any(), any()) } answers { pieces += Base64.getDecoder().decode(thirdArg<String>()); true }
-        coEvery { client.turnIntoText(any()) } answers { requestId.complete(firstArg()); true }
+        coEvery { client.turnIntoText(any(), any()) } answers { requestId.complete(firstArg()); true }
         val recording = recorded()
         val answers = mapOf(
             """"ok":true,"text":"Hey there"""" to "Hey there",
@@ -231,7 +231,7 @@ class OwnVoiceNoteRepositoryImplTest {
             val wav = File(folder.root, "got.wav").apply { writeBytes(pieces.reduce(ByteArray::plus)) }
             assertEquals(6.seconds, WavAudio.read(wav)?.length)
         }
-        coVerify(exactly = 3) { client.turnIntoText(any()) }
+        coVerify(exactly = 3) { client.turnIntoText(any(), 6.seconds) }
         coVerify(exactly = 0) { client.cancelVoiceText(any()) }
         assertEquals(listOf("${recording.id}.pcm"), leftFiles())
     }
@@ -239,7 +239,7 @@ class OwnVoiceNoteRepositoryImplTest {
     @Test
     fun `X, a page that starts again and one that refuses all let go of a service's text`() = runBlocking {
         serviceInUse("elevenlabs")
-        coEvery { client.turnIntoText(any()) } answers { requestId.complete(firstArg()); true }
+        coEvery { client.turnIntoText(any(), any()) } answers { requestId.complete(firstArg()); true }
         val recording = recorded()
         val hearing = launch { repository.textOf(recording) }
         val id = withTimeout(5.seconds) { requestId.await() }
@@ -255,7 +255,7 @@ class OwnVoiceNoteRepositoryImplTest {
         coEvery { client.voiceNotePiece(any(), any(), any()) } returns false
         assertEquals(HeardResult.Failed, repository.textOf(recording))
         coVerify(exactly = 3) { client.cancelVoiceText(any()) }
-        coVerify(exactly = 2) { client.turnIntoText(any()) }
+        coVerify(exactly = 2) { client.turnIntoText(any(), any()) }
     }
 
     @Test

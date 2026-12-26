@@ -19,6 +19,7 @@
     };
     const NAMES = Object.keys(MODELS);
     const LABELS = { groq: 'Groq', mistral: 'Mistral', openai: 'OpenAI' };
+    /** A service gets this long, and twice the recording's length on top: a slow one of the user's own needs it. */
     const TEXT_LIMIT_MS = 90000;
     const KEY_LIMIT_MS = 30000;
     const RECORDING = { name: 'voice-note.wav', type: 'audio/wav' };
@@ -77,14 +78,14 @@
         }
 
         /**
-         * Has the service in use turn the recording handed over as [requestId], a WAV file, into text. Answers
+         * Has the service in use turn the recording handed over as [requestId], a WAV file of [seconds], into text. Answers
          * `voiceTextResult` tagged [requestId]: ok with `text`, empty for no words; or not, when it couldn't.
          */
-        function turnIntoText(requestId) {
+        function turnIntoText(requestId, seconds) {
             const pieces = takeRecording(requestId);
             const controller = new AbortController();
             running.set(requestId, controller);
-            textOf(pieces, controller).then(function (text) {
+            textOf(pieces, seconds, controller).then(function (text) {
                 kit.post('voiceTextResult', { requestId: requestId, ok: true, text: text });
             }, function (e) {
                 if (!controller.signal.aborted) kit.postError('Recording not turned into text: ' + (e && e.name));
@@ -92,10 +93,11 @@
             }).then(function () { running.delete(requestId); });
         }
 
-        async function textOf(pieces, controller) {
+        async function textOf(pieces, seconds, controller) {
             const name = inUse();
             if (name === PHONE || pieces.length === 0) throw new Error('Nothing to do');
-            return keys.limited(TEXT_LIMIT_MS, controller, async function (signal) {
+            const extra = seconds > 0 ? seconds * 2000 : 0;
+            return keys.limited(TEXT_LIMIT_MS + extra, controller, async function (signal) {
                 if (name === 'elevenlabs') await keys.holdElevenLabs(signal);
                 const form = new FormData();
                 form.append(V.hearFile, new File(pieces, RECORDING.name, { type: RECORDING.type }));

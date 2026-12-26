@@ -105,7 +105,8 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         var answer: BridgeMessage.VoiceTextResult? = null
         try {
             if (!hand(requestId, recording, ".wav") { samples, wav -> samples.writeTo(wav) }) return HeardResult.Failed
-            answer = askPage(TEXT_LIMIT, { it.requestId == requestId }) { client.turnIntoText(requestId) }
+            val limit = TEXT_LIMIT + recording.length * 2
+            answer = askPage(limit, { it.requestId == requestId }) { client.turnIntoText(requestId, recording.length) }
             return when {
                 answer?.ok != true -> HeardResult.Failed
                 answer.text.isBlank() -> HeardResult.NoWords
@@ -204,7 +205,7 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         val SHORTEST = 1.seconds
         val HEAR_LIMIT = 60.seconds
 
-        /** Each longer than the page's own limits, after which it answers. */
+        /** Each longer than the page's own limits, after which it answers. Both add twice the recording's length to this one. */
         val TEXT_LIMIT = 100.seconds
         val FIX_LIMIT = 90.seconds
         val DELETE_LIMIT = 150.seconds
