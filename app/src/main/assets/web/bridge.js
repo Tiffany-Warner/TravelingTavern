@@ -1924,7 +1924,7 @@
     function listen(ctx) {
         const events = ctx[S.context.eventSource];
         watchAnnouncements(ctx);
-        watchFailedSaves();
+        watchChatSaves();
         events.on(eventName(ctx, S.events.chatChanged), function () {
             // Its messages are the server's now.
             if (unsavedChat) unsavedChat.stop();
@@ -2058,7 +2058,7 @@
     const SAVE_ANSWER_MAX_MS = 300000;
     /** How long after a reply's end its save starts at most. */
     const REPLY_SAVE_START_MS = 5000;
-    /** How often [followChatSaves] looks. A shorter save is over before it matters; [watchFailedSaves] sees it fail. */
+    /** How often [followChatSaves] looks. A shorter save is over before it matters; [watchChatSaves] sees it fail. */
     const SAVE_FOLLOW_MS = 500;
     let saveFollowTimer = null;
     /** performance.now() when [followChatSaves] last saw no save running. */
@@ -2284,7 +2284,11 @@
         if (!isSaving) noSaveAt = now;
         const isReplying = generating || replyStarting() || isMessageUnread() ||
             now - replyAskedAt < REPLY_START_WAIT_MS || !!(scriptExports && scriptExports[S.isSendPress]);
-        if (!isReplying && !isSaving && now - replyEndedAt > REPLY_SAVE_START_MS) return;
+        if (!isReplying && !isSaving && now - replyEndedAt > REPLY_SAVE_START_MS) {
+            // A request that failed before SillyTavern showed Stop ends without any other sign.
+            drawAfterReply();
+            return;
+        }
         saveFollowTimer = setTimeout(function () {
             saveFollowTimer = null;
             followChatSaves();
@@ -2308,13 +2312,18 @@
         unsavedChat = mine.stop && mine;
     }
 
-    /** A save that fails before [followChatSaves] looked leaves the open chat unsaved too. */
-    function watchFailedSaves() {
+    /**
+     * A save that fails before [followChatSaves] looked leaves the open chat unsaved too. Any save's end draws again: a
+     * swipe to a reply that is there already shows its end in no other way.
+     */
+    function watchChatSaves() {
         observeRequest(function (entry) {
-            if (!unsavedChat && isChatSave(entry) && isFailed(entry)) {
+            if (!isChatSave(entry)) return false;
+            if (!unsavedChat && isFailed(entry)) {
                 noteSave(entry.startTime);
                 if (unsavedChat) unsavedChat.hasFailed = true;
             }
+            drawAfterReply();
             return false;
         }, function () {}, null);
     }
@@ -2375,6 +2384,25 @@
         }
         replySettling = false;
         runAfterGeneration();
+        drawAfterReply();
+    }
+
+    /**
+     * Draws again when something ends that hides what only shows while no reply runs ([isReplyRunning]): Stop goes away
+     * before a streamed reply is saved, and nothing else in the chat changes after that.
+     */
+    function drawAfterReply() {
+        try {
+            refreshChatDecorations();
+        } catch (e) {
+            postError('Chat not drawn again: ' + (e && e.name));
+        }
+    }
+
+    /** SillyTavern takes its flags away once a swipe that asked for a reply is over, after that reply's save. */
+    function onBodyFlagsChanged() {
+        checkStuck();
+        if (!sendHiddenByFlags()) drawAfterReply();
     }
 
     function whenNotGenerating(fn) {
@@ -2936,13 +2964,18 @@
         try {
             return await save();
         } finally {
-            if (chatContent() === before || integrityOf(context()) !== integrity) partSaves--;
+            if (chatContent() === before || integrityOf(context()) !== integrity) endPartSave();
             else {
                 saveLaterChanges(integrity)
                     .catch(function (e) { postError('Later changes not saved: ' + (e && e.name)); })
-                    .then(function () { partSaves--; });
+                    .then(endPartSave);
             }
         }
+    }
+
+    function endPartSave() {
+        partSaves--;
+        drawAfterReply();
     }
 
     /** Another chat is being opened, or a branch was asked for that hasn't opened yet: [asChatSave] refuses. */
@@ -3697,7 +3730,7 @@
         });
         const stop = document.querySelector(C.stopButton);
         if (stop) new MutationObserver(onStopButtonChanged).observe(stop, { attributes: true, attributeFilter: ['style'] });
-        new MutationObserver(checkStuck)
+        new MutationObserver(onBodyFlagsChanged)
             .observe(document.body, { attributes: true, attributeFilter: [C.generatingAttr, C.swipingAttr] });
         const chatElement = document.querySelector(S.dom.chat);
         if (chatElement) {
@@ -4641,7 +4674,7 @@
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
     // memory-books.js lets the other parts use (kit.memoryBook()), isReplyStarting() / isReplyAwaited() tell
-    // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed,
+    // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed and when a reply, a swipe or a chat save is over,
     // writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it,
     // onAppHidden() runs when the app goes to the background, voiceNotes is what voice.js lets scene.js use,
     // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
