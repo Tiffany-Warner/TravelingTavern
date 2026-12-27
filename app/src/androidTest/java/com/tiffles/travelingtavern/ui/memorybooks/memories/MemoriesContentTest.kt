@@ -115,10 +115,18 @@ class MemoriesContentTest {
     }
 
     @Test
-    fun noBookOffersChooseALorebook_orFullSillyTavernInManualMode() {
+    fun noBookOffersChooseALorebook() {
         show(MemoriesUiState.NoBook(manual = false))
         composeRule.onNodeWithText(context.getString(R.string.memories_choose_lorebook)).performClick()
         assertEquals(listOf("choose"), calls)
+    }
+
+    @Test
+    fun noBookInManualModeOffersFullSillyTavern() {
+        show(MemoriesUiState.NoBook(manual = true))
+        composeRule.onNodeWithText(context.getString(R.string.memories_no_book_manual)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memory_jobs_open_full)).performClick()
+        assertEquals(listOf("full"), calls)
     }
 
     @Test
@@ -157,9 +165,15 @@ class MemoriesContentTest {
     }
 
     @Test
-    fun makeAMemoryWithNothingNewOrDuringAReply() {
+    fun makeAMemoryWithNothingNewSaysSo() {
         show(ready(MakeMemoryState(block = MakeMemoryBlock.NothingNew, from = 161, profile = null)))
         composeRule.onNodeWithText(context.getString(R.string.memories_make_nothing_new)).assertIsDisplayed()
+    }
+
+    @Test
+    fun makeAMemoryWaitsForARunningReply() {
+        show(ready(MakeMemoryState(block = MakeMemoryBlock.ReplyRunning, from = 161, profile = null)))
+        composeRule.onNodeWithText(context.getString(R.string.memories_make_reply_running)).assertIsDisplayed()
     }
 
     @Test

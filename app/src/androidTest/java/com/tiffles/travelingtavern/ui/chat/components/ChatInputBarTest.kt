@@ -92,9 +92,10 @@ class ChatInputBarTest {
     }
 
     @Test
-    fun whileAReplyIsWritten_itIsDisabled() {
+    fun whileAReplyIsWritten_sceneAndVoiceNoteAreDisabled() {
         show(generating = true)
         scene().assertIsNotEnabled()
+        mic().assertIsNotEnabled()
     }
 
     @Test
@@ -146,12 +147,6 @@ class ChatInputBarTest {
         val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
         val bounds = mic().getUnclippedBoundsInRoot()
         assertTrue("$bounds beside the end of $field", bounds.bottom <= field.bottom && bounds.bottom >= field.bottom - 8.dp)
-    }
-
-    @Test
-    fun whileAReplyIsWritten_noVoiceNoteStarts() {
-        show(generating = true)
-        mic().assertIsNotEnabled()
     }
 
     @Test

@@ -181,8 +181,14 @@ class MemoryBooksSettingsContentTest {
     }
 
     @Test
-    fun sidePromptsRowSaysAllOff_orItsPlainLineBeforeTheRead() {
+    fun sidePromptsRowSaysAllOff() {
         show(MemoryBooksSettingsUiState.Ready(previewSetup(), sidePromptsOn = 0))
         composeRule.onNodeWithText(text(R.string.mb_settings_side_prompts_status_none)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sidePromptsRowHasItsPlainLineBeforeTheRead() {
+        show(MemoryBooksSettingsUiState.Ready(previewSetup(), sidePromptsOn = null))
+        composeRule.onNodeWithText(text(R.string.mb_settings_side_prompts_status_unknown)).performScrollTo().assertIsDisplayed()
     }
 }

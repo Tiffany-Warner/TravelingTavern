@@ -79,7 +79,8 @@ class CitiesViewModelTest {
         vm.toggleCountry("Japan")
         vm.setQuery("tok")
         vm.setQuery("")
-        assertEquals(setOf("Canada"), vm.uiState.first { it.found == null }.open)
+        // The list is found on another thread, so the page can be a moment behind the taps.
+        vm.uiState.first { it.found == null && it.open == setOf("Canada") }
         val again = CitiesViewModel(saved, repository)
         again.onHomeRead(TOKYO)
         assertEquals(setOf("Canada"), again.uiState.first { it.countries != null }.open)

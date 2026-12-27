@@ -78,18 +78,6 @@ class LorebookPictureContentTest {
     }
 
     @Test
-    fun removeShowsOnlyWhenThereIsAPicture() {
-        composeRule.setContent {
-            TravelingTavernTheme { PictureOptions(isWorking = false, onChoosePhoto = {}, onBrowseFiles = {}, onUseCharacter = {}, onRemove = null) }
-        }
-
-        composeRule.onNodeWithText(string(R.string.picture_choose_photos)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.picture_browse_files)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.picture_use_character)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.picture_remove)).assertDoesNotExist()
-    }
-
-    @Test
     fun optionsReportTheirTaps() {
         val taps = mutableListOf<String>()
         composeRule.setContent {
@@ -125,7 +113,7 @@ class LorebookPictureContentTest {
     }
 
     @Test
-    fun withoutCharacterOrRemoveOnlyThePhotoRowsShow() {
+    fun withoutTheOptionalRowsOnlyThePhotoRowsShow() {
         composeRule.setContent {
             TravelingTavernTheme { PictureOptions(isWorking = false, onChoosePhoto = {}, onBrowseFiles = {}) }
         }
@@ -134,6 +122,7 @@ class LorebookPictureContentTest {
         composeRule.onNodeWithText(string(R.string.picture_browse_files)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.picture_use_character)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.picture_remove)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.own_picture_title)).assertDoesNotExist()
     }
 
     @Test
@@ -171,11 +160,15 @@ class LorebookPictureContentTest {
     }
 
     @Test
-    fun theDetailScreenShowsTheBookTileWithoutAPicture() {
+    fun theDetailScreenShowsTheBookTileWithoutAPicture_andNoPictureItemInItsMenu() {
         showDetail(coverUrl = null)
 
         composeRule.onNodeWithTag(LorebookCoverTags.BOOK_TILE, useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag(LorebookCoverTags.PICTURE, useUnmergedTree = true).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(string(R.string.lorebook_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.lorebook_delete)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.picture_title)).assertDoesNotExist()
     }
 
     @Test
@@ -189,16 +182,6 @@ class LorebookPictureContentTest {
             .performClick()
 
         assertEquals(1, taps)
-    }
-
-    @Test
-    fun theDetailMenuHasNoPictureItem() {
-        showDetail(coverUrl = null)
-
-        composeRule.onNodeWithContentDescription(string(R.string.lorebook_more_options)).performClick()
-
-        composeRule.onNodeWithText(string(R.string.lorebook_delete)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.picture_title)).assertDoesNotExist()
     }
 
     @Test

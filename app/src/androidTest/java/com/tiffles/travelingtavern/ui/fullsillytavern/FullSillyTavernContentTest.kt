@@ -42,10 +42,12 @@ class FullSillyTavernContentTest {
     }
 
     @Test
-    fun showsTheTitleAndBackLeaves() {
+    fun laterVisitsShowTheTitleWithoutABanner_andBackLeaves() {
         show(showBanner = false)
 
         composeRule.onNodeWithText(string(R.string.full_sillytavern_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.full_sillytavern_banner)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(string(R.string.full_sillytavern_back)).performClick()
         assertEquals(1, backs)
     }
@@ -66,13 +68,5 @@ class FullSillyTavernContentTest {
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()
         assertEquals(1, refreshes)
-    }
-
-    @Test
-    fun laterVisitsShowNoBanner() {
-        show(showBanner = false)
-
-        composeRule.onNodeWithText(string(R.string.full_sillytavern_banner)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertDoesNotExist()
     }
 }

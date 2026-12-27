@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -70,10 +69,11 @@ class ApiProfilesContentTest {
     }
 
     @Test
-    fun noSectionWithoutTheConnectionManager() {
+    fun noProfileSectionWithoutTheConnectionManager_andNoConnectFirstLineWithoutChanges() {
         show(previewContent())
 
         composeRule.onNodeWithText(string(R.string.api_profile)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.api_test_connect_first)).assertDoesNotExist()
     }
 
     @Test
@@ -185,13 +185,6 @@ class ApiProfilesContentTest {
         show(withProfiles().let { it.copy(connection = it.connection.copy(connected = false), hasChanges = true) })
 
         composeRule.onNodeWithText(string(R.string.api_use_connect_first)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_test_connect_first)).assertDoesNotExist()
-    }
-
-    @Test
-    fun noConnectFirstLineWithoutChanges() {
-        show(previewContent())
-
         composeRule.onNodeWithText(string(R.string.api_test_connect_first)).assertDoesNotExist()
     }
 }

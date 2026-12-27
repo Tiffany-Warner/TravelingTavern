@@ -162,9 +162,12 @@ class AppPromptEditorContentTest {
     }
 
     @Test
-    fun discardDialog_overAnyState() {
+    fun discardDialog_overAnyState_andBothAnswersCallBack() {
         show(AppPromptKind.MindRead, AppPromptEditorContentState.LoadFailed, showDiscard = true)
         node(R.string.discard_changes_title).assertIsDisplayed()
+        node(R.string.discard_changes_keep_editing).performClick()
+        node(R.string.discard_changes_discard).performClick()
+        assertEquals(listOf<Any>("keep", "discard"), calls)
     }
 
     @Test

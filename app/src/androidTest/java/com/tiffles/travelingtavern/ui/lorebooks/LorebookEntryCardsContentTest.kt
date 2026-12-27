@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
@@ -74,5 +75,26 @@ class LorebookEntryCardsContentTest {
         composeRule.onNodeWithText("lanterns").performClick()
 
         assertEquals(listOf<Int?>(7, 0), opened)
+    }
+
+    @Test
+    fun unreachableShowsTheBanner_RetryAndServerSettingsCallBack() {
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            TravelingTavernTheme {
+                LorebookDetailContent(
+                    name = "Eldoria",
+                    uiState = LorebookDetailUiState.Error(PageError.Unreachable),
+                    onBack = {}, onGlobalChange = {}, onEntryClick = {}, onAddEntry = {}, onPictureClick = {}, onDeleteClick = {},
+                    onRetry = { calls += "retry" }, onOpenServerSettings = { calls += "server" }, onOpenFullSillyTavern = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.banner_unreachable)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.webview_server_settings)).performClick()
+
+        assertEquals(listOf("retry", "server"), calls)
     }
 }

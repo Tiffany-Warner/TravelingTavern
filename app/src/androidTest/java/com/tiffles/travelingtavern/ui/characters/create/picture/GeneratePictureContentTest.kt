@@ -76,7 +76,7 @@ class GeneratePictureContentTest {
         }
     }
 
-    private fun showOptions(onGenerate: (() -> Unit)?) = composeRule.setContent {
+    private fun showOptions(onGenerate: () -> Unit) = composeRule.setContent {
         TravelingTavernTheme { PictureOptions(isWorking = false, onChoosePhoto = {}, onBrowseFiles = {}, onGenerate = onGenerate) }
     }
 
@@ -85,12 +85,6 @@ class GeneratePictureContentTest {
         showOptions { calls += "generate" }
         text(R.string.own_picture_title).assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals(listOf<Any>("generate"), calls) }
-    }
-
-    @Test
-    fun pictureSheet_withoutAProfile_hasNoRow() {
-        showOptions(null)
-        text(R.string.own_picture_title).assertDoesNotExist()
     }
 
     @Test

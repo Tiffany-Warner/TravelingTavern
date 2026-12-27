@@ -51,6 +51,8 @@ class ChatContentTest {
         onStartNewChat = { calls += "startNewChat" },
         onContinueInNewChat = { calls += "continue" },
         onRestartChat = { calls += "restartChat" },
+        onOpenLorebook = { calls += "lorebook" },
+        onOpenRealTime = { calls += "realTime" },
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
         onConnectModel = { calls += "connect" },
@@ -149,11 +151,10 @@ class ChatContentTest {
     }
 
     @Test
-    fun writeForMeCallsBackAndThereIsNoMic() {
+    fun writeForMeCallsBack() {
         show(ChatUiState.Ready(bob))
         composeRule.onNodeWithContentDescription(string(R.string.chat_write_for_me)).performClick()
         assertEquals(listOf("writeForMe"), calls)
-        composeRule.onNodeWithContentDescription("Voice input").assertDoesNotExist()
     }
 
     @Test
@@ -238,29 +239,15 @@ class ChatContentTest {
     }
 
     @Test
-    fun lorebookMenuItemOpensTheChatLorebook() {
-        var opened = 0
-        composeRule.setContent {
-            TravelingTavernTheme {
-                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = ChatActions(onOpenLorebook = { opened++ }))
-            }
-        }
-        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
-        composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsEnabled().performClick()
-        assertEquals(1, opened)
-    }
+    fun menuItemsOfAnOpenChatEachOpenTheirOwn() {
+        show(ChatUiState.Ready(bob))
 
-    @Test
-    fun realTimeMenuItemOpensItsSheet() {
-        var opened = 0
-        composeRule.setContent {
-            TravelingTavernTheme {
-                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = ChatActions(onOpenRealTime = { opened++ }))
-            }
+        listOf(R.string.chat_start_new, R.string.continue_chat_title, R.string.chat_lorebook_menu, R.string.real_time_menu).forEach { item ->
+            composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+            composeRule.onNodeWithText(string(item)).assertIsEnabled().performClick()
         }
-        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
-        composeRule.onNodeWithText(string(R.string.real_time_menu)).assertIsEnabled().performClick()
-        assertEquals(1, opened)
+
+        assertEquals(listOf("startNewChat", "continue", "lorebook", "realTime"), calls)
     }
 
     @Test
@@ -274,10 +261,15 @@ class ChatContentTest {
     }
 
     @Test
-    fun noPersonaChipUntilThePersonaIsKnown() {
+    fun noBannersByDefault_andNoPersonaChipUntilThePersonaIsKnown() {
         show(ChatUiState.Ready(bob))
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.personas_chip, "Mira")).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.memory_waiting_open_chat)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_connect)).assertDoesNotExist()
+        // The chip's words without a name: no chip, whoever it would be for.
+        composeRule.onNodeWithContentDescription(context.getString(R.string.personas_chip, "").trim(), substring = true).assertDoesNotExist()
     }
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -320,27 +312,11 @@ class ChatContentTest {
     }
 
     @Test
-    fun noMemoryWaitingBannerWithoutAWaitingMemory() {
-        show(ChatUiState.Ready(bob))
-
-        composeRule.onNodeWithText(string(R.string.memory_waiting_open_chat)).assertDoesNotExist()
-    }
-
-    @Test
     fun stuckAndModelBannersShowTogether() {
         show(ChatUiState.Ready(bob, modelBanner = ModelBanner(), stuckPage = StuckPage.ReplySave))
 
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()
-    }
-
-    @Test
-    fun noModelBannerByDefault() {
-        show(ChatUiState.Ready(bob))
-        composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertDoesNotExist()
-
-        composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.chat_connect)).assertDoesNotExist()
     }
 
     @Test

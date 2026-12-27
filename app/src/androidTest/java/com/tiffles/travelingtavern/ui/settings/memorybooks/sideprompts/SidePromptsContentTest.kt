@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.domain.model.PageError
@@ -78,6 +79,7 @@ class SidePromptsContentTest {
         composeRule.onNodeWithContentDescription(text(R.string.mb_side_switch, "Weather")).assertIsOff()
         composeRule.onNodeWithContentDescription(text(R.string.mb_side_switch, "Notes")).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(text(R.string.mb_side_switch, "Memory Assistance")).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.mb_side_sets_note)).assertDoesNotExist()
     }
 
     @Test
@@ -104,12 +106,6 @@ class SidePromptsContentTest {
     fun theSetsLineShowsOnlyWhenTheFileHasSets() {
         show(SidePromptsUiState.Ready(previewSidePrompts(hasSets = true)))
         composeRule.onNodeWithText(text(R.string.mb_side_sets_note)).assertIsDisplayed()
-    }
-
-    @Test
-    fun noSetsLineWithoutSets() {
-        show(SidePromptsUiState.Ready(previewSidePrompts()))
-        composeRule.onNodeWithText(text(R.string.mb_side_sets_note)).assertDoesNotExist()
     }
 
     @Test
@@ -155,9 +151,17 @@ class SidePromptsContentTest {
     }
 
     @Test
-    fun unreadableAndOffOpenFullSillyTavern_andAFailedReadRetries() {
+    fun unreadableOpensFullSillyTavern() {
         show(SidePromptsUiState.Unreadable)
         composeRule.onNodeWithText(text(R.string.mb_side_unreadable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_settings_open_full)).performClick()
+        assertEquals(1, fullTaps)
+    }
+
+    @Test
+    fun whileMemoryBooksIsOffItOpensFullSillyTavern() {
+        show(SidePromptsUiState.Off)
+        composeRule.onNodeWithText(text(R.string.mb_settings_off)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_settings_open_full)).performClick()
         assertEquals(1, fullTaps)
     }
@@ -170,34 +174,17 @@ class SidePromptsContentTest {
         assertEquals(1, retries)
     }
 
-    private fun named(key: String, name: String, writable: Boolean = true, hasSets: Boolean = false) = SidePromptList(
-        listOf(SidePrompt(key, name, enabled = false, prompt = "Text", responseFormat = "")),
-        writable = writable,
-        hasSets = hasSets
-    )
-
     @Test
-    fun aPromptNamedLikeTheSetsNoteShowsWithIt() {
-        show(SidePromptsUiState.Ready(named("sets", "Sets", hasSets = true)))
-
-        composeRule.onNodeWithText(text(R.string.mb_side_sets_note)).assertIsDisplayed()
-        composeRule.onNodeWithText("Sets").assertIsDisplayed()
-    }
-
-    @Test
-    fun aPromptNamedLikeTheRestoreNoticeShowsWithIt() {
+    fun promptsNamedLikeTheNoticesShowWithThem() {
+        val prompts = listOf("sets" to "Sets", "reset" to "Reset", "unchecked" to "Unchecked").map { (key, name) ->
+            SidePrompt(key, name, enabled = false, prompt = "Text", responseFormat = "")
+        }
         val notice = PromptResetNotice(Instant.parse("2026-12-20T15:30:00Z"))
-        show(SidePromptsUiState.Ready(named("reset", "Reset"), reset = notice))
+        show(SidePromptsUiState.Ready(SidePromptList(prompts, writable = false, hasSets = true), reset = notice))
 
-        composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).assertIsDisplayed()
-        composeRule.onNodeWithText("Reset").assertIsDisplayed()
-    }
-
-    @Test
-    fun aPromptNamedLikeTheUncheckedNoticeShowsWithIt() {
-        show(SidePromptsUiState.Ready(named("unchecked", "Unchecked", writable = false)))
-
-        composeRule.onNodeWithText(text(R.string.mb_side_unchecked)).assertIsDisplayed()
-        composeRule.onNodeWithText("Unchecked").assertIsDisplayed()
+        listOf(R.string.mb_side_sets_note, R.string.mb_prompts_restore, R.string.mb_side_unchecked).forEach {
+            composeRule.onNodeWithText(text(it)).performScrollTo().assertIsDisplayed()
+        }
+        prompts.forEach { composeRule.onNodeWithText(it.name).performScrollTo().assertIsDisplayed() }
     }
 }

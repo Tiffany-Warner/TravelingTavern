@@ -103,10 +103,12 @@ class SceneSheetContentTest {
     }
 
     @Test
-    fun couldntLoad_saysSoWithTheSwitchDisabled() {
+    fun couldntLoad_saysSoWithTheSwitchDisabled_andEditPromptsStillWorks() {
         show(SceneUiState(problem = SceneProblem.LoadFailed))
         line(R.string.scene_load_failed).assertIsDisplayed()
         switch.assertIsNotEnabled()
+        line(R.string.app_prompts_edit).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        assertEquals(1, edits)
     }
 
     @Test
@@ -193,13 +195,6 @@ class SceneSheetContentTest {
         show(SceneUiState(canHavePictures = false))
         line(R.string.make_picture_title).assertDoesNotExist()
         line(R.string.scene_voice).assertExists()
-    }
-
-    @Test
-    fun editPrompts_isAButtonThatAlwaysWorks() {
-        show(SceneUiState(problem = SceneProblem.LoadFailed))
-        line(R.string.app_prompts_edit).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
-        assertEquals(1, edits)
     }
 
     @Test

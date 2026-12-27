@@ -282,21 +282,12 @@ class LeaseGuardContentTest {
     }
 
     @Test
-    fun unreadableShowsRefreshAsTheMainButtonAndNoUseHere() {
+    fun unreadableHasNoUseHere_andEachButtonCallsItsAction() {
         show(LeaseGuardUiState(scrim = ScrimState.Unreadable, actions = UNREADABLE))
 
         text(R.string.lease_unreadable_title).assertIsDisplayed()
         text(R.string.lease_use_here).assertDoesNotExist()
-        text(R.string.lease_refresh).assertIsDisplayed().performClick()
-
-        assertEquals(listOf(LeaseAction.Refresh), actions)
-    }
-
-    @Test
-    fun eachButtonCallsItsAction() {
-        show(LeaseGuardUiState(scrim = ScrimState.Unreadable, actions = UNREADABLE))
-
-        UNREADABLE.forEach { text(it.label()).performClick() }
+        UNREADABLE.forEach { text(it.label()).assertIsDisplayed().performClick() }
 
         assertEquals(UNREADABLE, actions)
     }

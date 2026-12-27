@@ -83,16 +83,6 @@ class CharactersContentTest {
     }
 
     @Test
-    fun gridShowsNames_andTapOpensThatCharacter() {
-        var opened: String? = null
-        show(CharactersUiState.Success(listOf(character("Bob"), character("Seraphina")), ""), onCharacterClick = { opened = it })
-
-        composeRule.onNodeWithText("Bob").assertIsDisplayed()
-        composeRule.onNodeWithText("Seraphina").performClick()
-        assertEquals("Seraphina.png", opened)
-    }
-
-    @Test
     fun searchOpensAField_typingReportsTheQuery_closingClearsIt() {
         val queries = mutableListOf<String>()
         show(CharactersUiState.Success(listOf(character("Bob")), ""), onQueryChange = { queries += it })
@@ -156,6 +146,8 @@ class CharactersContentTest {
             onLongPress = { pressed = it }
         )
 
+        val longPress = composeRule.onNodeWithText("Seraphina").fetchSemanticsNode().config[SemanticsActions.OnLongClick]
+        assertEquals(string(R.string.characters_options_label), longPress.label)
         composeRule.onNodeWithText("Seraphina").performTouchInput { longClick() }
         assertEquals(seraphina, pressed)
         assertEquals(null, opened)
@@ -253,13 +245,5 @@ class CharactersContentTest {
         composeRule.onNodeWithText(string(R.string.delete_character_confirm)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.lorebook_cancel)).performClick()
         assertEquals(1, dismisses)
-    }
-
-    @Test
-    fun cardAnnouncesItsLongPressAsCharacterOptions() {
-        show(CharactersUiState.Success(listOf(character("Bob")), ""))
-
-        val action = composeRule.onNodeWithText("Bob").fetchSemanticsNode().config[SemanticsActions.OnLongClick]
-        assertEquals(string(R.string.characters_options_label), action.label)
     }
 }

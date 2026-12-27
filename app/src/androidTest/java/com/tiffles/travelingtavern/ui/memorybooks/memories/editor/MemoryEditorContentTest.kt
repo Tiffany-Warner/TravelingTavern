@@ -67,13 +67,14 @@ class MemoryEditorContentTest {
     }
 
     @Test
-    fun deleteFromTheMenu_andTheDialogSaysWhatMemoryBooksKeeps() {
+    fun theDeleteDialogSaysWhatMemoryBooksKeeps_andDeletesOrCancels() {
         show(editing.copy(confirmDelete = true))
 
         composeRule.onNodeWithText(context.getString(R.string.memory_editor_delete_message)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.memory_editor_delete_warning)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.memory_editor_delete)).performClick()
-        assertEquals(listOf("delete"), calls)
+        composeRule.onNodeWithText(context.getString(R.string.lorebook_cancel)).performClick()
+        assertEquals(listOf("delete", "cancel"), calls)
     }
 
     @Test
@@ -85,9 +86,12 @@ class MemoryEditorContentTest {
     }
 
     @Test
-    fun leavingWithChangesAsks() {
+    fun leavingWithChangesAsks_andBothAnswersCallBack() {
         show(editing.copy(showDiscard = true))
         composeRule.onNodeWithText(context.getString(R.string.discard_changes_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.discard_changes_keep_editing)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.discard_changes_discard)).performClick()
+        assertEquals(listOf("keep", "discard"), calls)
     }
 
     @Test

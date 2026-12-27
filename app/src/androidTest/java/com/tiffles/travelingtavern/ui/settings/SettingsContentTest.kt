@@ -92,10 +92,11 @@ class SettingsContentTest {
         show(SettingsUiState(serverAddress = SERVER, protection = status, appVersion = VERSION))
 
     @Test
-    fun groupHeadersAreHeadingsAboveTheirRowsInOrder() {
+    fun groupHeadersAreHeadingsAboveTheirRowsInOrder_withoutMemoryBooksWhileItIsOff() {
         show()
 
-        // Each header, then the group's rows: Connection, Chats, SillyTavern, This app.
+        // Each header, then the group's rows: Connection, Chats, SillyTavern, This app. Memory Books is off.
+        composeRule.onNodeWithText(string(R.string.settings_memory_books)).assertDoesNotExist()
         val order = listOf(
             R.string.settings_group_connection,
             R.string.settings_server,
@@ -135,12 +136,6 @@ class SettingsContentTest {
         composeRule.onNodeWithText(string(R.string.settings_memory_books_default, "Main")).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_memory_books)).performClick()
         assertEquals(1, memoryBooks)
-    }
-
-    @Test
-    fun memoryBooksRow_isLeftOutWhileMemoryBooksIsOff() {
-        show()
-        composeRule.onAllNodesWithText(string(R.string.settings_memory_books)).assertCountEquals(0)
     }
 
     @Test
@@ -261,20 +256,14 @@ class SettingsContentTest {
     }
 
     @Test
-    fun footerLinksOpenLicensesAndSource() {
+    fun footerShowsTheVersion_andItsLinksOpenLicensesAndSource() {
         show()
 
+        composeRule.onNodeWithText(string(R.string.settings_version_value, VERSION)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_licenses)).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.settings_source_code)).performScrollTo().performClick()
         assertEquals(1, licenses)
         assertEquals(1, source)
-    }
-
-    @Test
-    fun footerShowsTheAppVersion() {
-        show()
-
-        composeRule.onNodeWithText(string(R.string.settings_version_value, VERSION)).performScrollTo().assertIsDisplayed()
     }
 
     @Test

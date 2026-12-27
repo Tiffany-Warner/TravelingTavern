@@ -34,6 +34,7 @@ class PromptEditorContentTest {
     private var discards = 0
     private var overwrites = 0
     private var overwriteCancels = 0
+    private var fullTaps = 0
 
     private fun show(state: PromptEditorUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
@@ -46,7 +47,8 @@ class PromptEditorContentTest {
                     onMakeCopy = { copies++ },
                     onDiscard = { discards++ },
                     onOverwrite = { overwrites++ },
-                    onCancelOverwrite = { overwriteCancels++ }
+                    onCancelOverwrite = { overwriteCancels++ },
+                    onOpenFullSillyTavern = { fullTaps++ }
                 )
             )
         }
@@ -55,17 +57,13 @@ class PromptEditorContentTest {
     private val saveButton get() = composeRule.onNode(hasText(text(R.string.mb_prompt_save)).and(hasClickAction()))
 
     @Test
-    fun showsTheNameTheHintTheUsersAndTheSaveNote() {
+    fun aCustomPromptShowsItsNameTheHintTheUsersAndTheSaveNote_andSaveWaitsForAChange() {
         show(previewEditing())
         composeRule.onNodeWithText("Archivist").assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_prompt_reply_hint)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_prompts_used_by_one, "Main")).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_prompt_save_note)).assertIsDisplayed()
-    }
-
-    @Test
-    fun saveIsOffWithoutAChange() {
-        show(previewEditing())
+        composeRule.onNodeWithText(text(R.string.mb_prompt_builtin)).assertDoesNotExist()
         saveButton.assertIsNotEnabled()
     }
 
@@ -98,12 +96,6 @@ class PromptEditorContentTest {
     }
 
     @Test
-    fun aCustomPromptHasNoBuiltinNote() {
-        show(previewEditing())
-        composeRule.onNodeWithText(text(R.string.mb_prompt_builtin)).assertDoesNotExist()
-    }
-
-    @Test
     fun theJsonWarningAsksBeforeSaving() {
         show(previewEditing().copy(text = "Write a memory.", confirmJson = true))
         composeRule.onNodeWithText(text(R.string.mb_prompt_json_message)).assertIsDisplayed()
@@ -130,6 +122,8 @@ class PromptEditorContentTest {
     fun unreadableOffersFullSillyTavern() {
         show(PromptEditorUiState.Unreadable)
         composeRule.onNodeWithText(text(R.string.mb_prompts_unreadable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_settings_open_full)).performClick()
+        assertEquals(1, fullTaps)
     }
 
     @Test
@@ -150,5 +144,7 @@ class PromptEditorContentTest {
         composeRule.onNodeWithText(text(R.string.mb_prompt_changed_message)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_prompt_changed_confirm)).performClick()
         assertEquals(1, overwrites)
+        composeRule.onNodeWithText(text(R.string.lorebook_cancel)).performClick()
+        assertEquals(1, overwriteCancels)
     }
 }

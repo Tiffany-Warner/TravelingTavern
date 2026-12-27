@@ -148,10 +148,11 @@ class CreateCharacterContentTest {
     }
 
     @Test
-    fun failedError_showsTryAgain() {
+    fun failedError_saysSo_andSaveCanBeTappedAgain() {
         show(CreateCharacterUiState(form = CharacterCard(name = "Ash"), error = CreateCharacterError.Failed))
 
         composeRule.onNodeWithText(string(R.string.create_character_failed)).assertIsDisplayed()
+        saveButton().assertIsEnabled()
     }
 
     @Test
@@ -215,9 +216,10 @@ class CreateCharacterContentTest {
     }
 
     @Test
-    fun editLoaded_showsTitleCurrentNameAndFirstMessageHint() {
+    fun editLoaded_showsTitleCurrentNameAndFirstMessageHint_andSaveWaitsForAChange() {
         show(editing())
 
+        saveButton().assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
         composeRule.onNodeWithText("Seraphina").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.edit_character_first_message_hint)).performScrollTo().assertIsDisplayed()
@@ -237,12 +239,6 @@ class CreateCharacterContentTest {
         show(editing(form = card.copy(name = "")))
 
         composeRule.onNodeWithText(string(R.string.edit_character_name_missing)).assertIsDisplayed()
-        saveButton().assertIsNotEnabled()
-    }
-
-    @Test
-    fun editSave_isDisabledWithoutChanges() {
-        show(editing())
         saveButton().assertIsNotEnabled()
     }
 
