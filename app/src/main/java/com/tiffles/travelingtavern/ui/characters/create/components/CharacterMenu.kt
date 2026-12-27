@@ -27,6 +27,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /** What the menu opens. [onRealTime]: null where the Real time sheet can't open. */
 data class CharacterMenuActions(
     val onLorebooks: () -> Unit = {},
+    val onGallery: () -> Unit = {},
     val onPictures: () -> Unit = {},
     val onRealTime: (() -> Unit)? = null,
     val onVoice: () -> Unit = {}
@@ -59,6 +60,7 @@ fun CharacterMenu(name: String, items: CharacterMenuItems, enabled: Boolean, act
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Item(R.string.character_menu_lorebooks, R.drawable.ic_book_outline, actions.onLorebooks)
+            Item(R.string.gallery_title, R.drawable.ic_photo_library, actions.onGallery)
             if (items.hasPictures) Item(R.string.character_picture_settings, R.drawable.ic_image, actions.onPictures)
             actions.onRealTime?.let { Item(R.string.real_time_title, R.drawable.ic_schedule, it) }
             Item(R.string.voice_title, R.drawable.ic_mic, actions.onVoice)

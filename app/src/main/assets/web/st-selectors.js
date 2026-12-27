@@ -404,6 +404,9 @@
             /** POST { path }: 200, or 404 when the file is gone already. */
             deletePath: '/api/images/delete',
             deletedPath: 'path',
+            /** Where SillyTavern has its pictures, a folder for each character, as deletePath takes it: not encoded. */
+            folder: 'user/images/',
+            plainPath: /^user\/images\/(?!\.\.?\/)[^/]+\/(?!\.\.?$)[^/]+$/,
             /** GET, without anything done: tells that SillyTavern can be reached. */
             versionPath: '/version',
             /** What the session lease says when it kept a request from being sent. */
@@ -436,6 +439,20 @@
             image: '.mes_img',
             /** On that img once it failed to load; a later load takes it away. */
             failedClass: 'error',
+        }),
+        /** A character's gallery (gallery.js). Tried on 1.19.1 and 1.20.1. */
+        gallery: Object.freeze({
+            /** POST { folder, type, sortField, sortOrder } → the names of its files; it makes a folder that isn't there. */
+            listPath: '/api/images/list',
+            folder: 'folder',
+            /** Type 1 is images, without videos. */
+            newestPictures: Object.freeze({ type: 1, sortField: 'date', sortOrder: 'desc' }),
+            /** POST { fileName } → { fileName }, without the signs that no file can have: what the server makes of a folder's name. */
+            namePath: '/api/files/sanitize-filename',
+            nameToClean: 'fileName',
+            /** extensionSettings: SillyTavern's own gallery; `folders` in it has the folder the user set for a character, by avatar file. */
+            settings: 'gallery',
+            folders: 'folders',
         }),
         /**
          * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a

@@ -455,18 +455,18 @@ class CreateCharacterContentTest {
         }
     }
 
-    private val menuLabels = listOf(R.string.character_menu_lorebooks, R.string.character_picture_settings, R.string.real_time_title, R.string.voice_title)
+    private val menuLabels = listOf(R.string.character_menu_lorebooks, R.string.gallery_title, R.string.character_picture_settings, R.string.real_time_title, R.string.voice_title)
 
     @Test
     fun edit_theMenuOpensEachPlace() {
         val opened = mutableListOf<String>()
-        val actions = CharacterMenuActions({ opened += "lorebooks" }, { opened += "pictures" }, { opened += "real time" }, { opened += "voice" })
+        val actions = CharacterMenuActions({ opened += "lorebooks" }, { opened += "gallery" }, { opened += "pictures" }, { opened += "real time" }, { opened += "voice" })
         showMenu(editing(), CharacterMenuItems(hasPictures = true), actions)
         menuLabels.forEach { label ->
             openMenu()
             composeRule.onNodeWithText(string(label)).performClick()
         }
-        assertEquals(listOf("lorebooks", "pictures", "real time", "voice"), opened)
+        assertEquals(listOf("lorebooks", "gallery", "pictures", "real time", "voice"), opened)
     }
 
     @Test
@@ -474,7 +474,7 @@ class CreateCharacterContentTest {
         showMenu(editing(), CharacterMenuItems(), CharacterMenuActions())
         menuLabels.forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
         openMenu()
-        listOf(R.string.character_menu_lorebooks, R.string.voice_title).forEach { composeRule.onNodeWithText(string(it)).assertIsDisplayed() }
+        listOf(R.string.character_menu_lorebooks, R.string.gallery_title, R.string.voice_title).forEach { composeRule.onNodeWithText(string(it)).assertIsDisplayed() }
         composeRule.onNodeWithText(string(R.string.character_picture_settings)).assertDoesNotExist()
     }
 
