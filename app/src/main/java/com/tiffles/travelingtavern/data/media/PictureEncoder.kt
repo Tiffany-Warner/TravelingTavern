@@ -4,7 +4,7 @@ import com.tiffles.travelingtavern.domain.model.PhotoCrop
 
 /** Turns a picture picked on the phone into a small `data:` URL the page can upload. */
 fun interface PictureEncoder {
-    /** [uri] (a content URI) as a JPEG `data:` URL in [shape], or null if it couldn't be read. */
+    /** [uri] (a content or file URI) as a JPEG `data:` URL in [shape], or null if it couldn't be read. */
     suspend fun encode(uri: String, shape: PictureShape): String?
 }
 

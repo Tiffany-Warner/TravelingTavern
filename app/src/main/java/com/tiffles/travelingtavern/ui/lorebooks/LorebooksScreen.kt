@@ -51,6 +51,9 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.rememberFilePicker
+import com.tiffles.travelingtavern.ui.lorebooks.components.AddLorebookEvents
+import com.tiffles.travelingtavern.ui.lorebooks.components.AddLorebookSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.CharacterFilterSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.CreateLorebookSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookFilterChips
@@ -73,7 +76,12 @@ fun LorebooksScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val createState by viewModel.createState.collectAsStateWithLifecycle()
     var createSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val importer = viewModel.importer
+    val addStep by importer.step.collectAsStateWithLifecycle()
+    val importNameCheck by viewModel.importNameCheck.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
+    val importedName = stringResource(R.string.lorebooks_import_default_name)
+    val filePicker = rememberFilePicker(onPicked = { importer.open(it, importedName) })
 
     OnTabReselected(TopLevelTab.LOREBOOKS) { gridState.animateScrollToItem(0) }
     val activity = LocalActivity.current
@@ -102,15 +110,30 @@ fun LorebooksScreen(
             onRetry = viewModel::retry,
             onOpenServerSettings = onOpenServerSettings,
             onOpenFullSillyTavern = onOpenFullSillyTavern,
-            onOpenCreate = {
-                viewModel.startCreate()
-                createSheetOpen = true
-            }
+            onAdd = importer::choose
         ),
         modifier = modifier,
         gridState = gridState
     )
 
+    AddLorebookSheet(
+        step = addStep,
+        nameCheck = importNameCheck,
+        events = AddLorebookEvents(
+            onMakeNew = {
+                importer.close()
+                viewModel.startCreate()
+                createSheetOpen = true
+            },
+            onChooseFile = {
+                importer.close()
+                filePicker()
+            },
+            onNameChange = importer::setName,
+            onImport = importer::import,
+            onClose = importer::close
+        )
+    )
     if (createSheetOpen) {
         CreateLorebookSheet(
             state = createState,
@@ -131,7 +154,7 @@ data class LorebooksCallbacks(
     val onRetry: () -> Unit = {},
     val onOpenServerSettings: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
-    val onOpenCreate: () -> Unit = {}
+    val onAdd: () -> Unit = {}
 )
 
 @Composable
@@ -162,7 +185,7 @@ fun LorebooksContent(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = callbacks.onOpenCreate) {
+            FloatingActionButton(onClick = callbacks.onAdd) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.lorebooks_add))
             }
         }
@@ -247,8 +270,8 @@ private fun LorebooksBody(
         )
         LorebooksUiState.Empty -> EmptyState(
             message = stringResource(R.string.lorebooks_empty),
-            actionLabel = stringResource(R.string.lorebooks_create),
-            onAction = callbacks.onOpenCreate
+            actionLabel = stringResource(R.string.lorebooks_add_title),
+            onAction = callbacks.onAdd
         )
         is LorebooksUiState.Success -> Column(Modifier.fillMaxSize()) {
             LorebookFilterChips(

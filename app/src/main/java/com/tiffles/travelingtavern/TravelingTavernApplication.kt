@@ -6,11 +6,13 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
 import com.tiffles.travelingtavern.data.session.LeaseLifecycle
 import com.tiffles.travelingtavern.data.session.LeaseReportRecovery
 import com.tiffles.travelingtavern.data.session.LoginRefusalReload
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
+import com.tiffles.travelingtavern.data.voice.VoiceNoteMaker
 import com.tiffles.travelingtavern.di.ImageClient
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
@@ -44,13 +46,23 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var loginRefusalReload: LoginRefusalReload
 
+    /** The saved light or dark choice, applied at every start. */
+    @Inject
+    lateinit var appearance: AppearanceRepositoryImpl
+
+    /** Makes the audio of a voice note when the page asks for it. */
+    @Inject
+    lateinit var voiceNoteMaker: VoiceNoteMaker
+
     override fun onCreate() {
         super.onCreate()
+        appearance.start()
         foregroundTracker.start()
         leaseLifecycle.start()
         personaSyncSwitch.start()
         leaseReportRecovery.start()
         loginRefusalReload.start()
+        voiceNoteMaker.start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

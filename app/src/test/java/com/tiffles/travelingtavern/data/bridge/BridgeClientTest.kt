@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseCheck
@@ -15,12 +16,18 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -63,6 +70,35 @@ class BridgeClientTest {
         assertTrue(client.sendMessage("s1", "Hi", "a.png"))
 
         assertTrue(scriptsRun().single().contains("__ttBridge.sendMessage("))
+    }
+
+    @Test
+    fun `a command given up during the check never goes out later`() = runTest {
+        val check = CompletableDeferred<LeaseCheck>()
+        coEvery { gate.check(any()) } coAnswers { withContext(NonCancellable) { check.await() } }
+        var isHandedOver = false
+        val sending = launch(UnconfinedTestDispatcher(testScheduler)) { client.sendMessage("s1", "Hi", "a.png") { isHandedOver = true } }
+
+        sending.cancel()
+        check.complete(LeaseCheck.Allowed)
+        sending.join()
+
+        assertTrue(scriptsRun().isEmpty())
+        assertFalse(isHandedOver)
+    }
+
+    @Test
+    fun `a sender that gives up in the moment of the hand-over still hears of it`() = runTest {
+        coEvery { gate.check(any()) } returns LeaseCheck.Allowed
+        var isHandedOver = false
+        lateinit var sending: Job
+        every { webView.evaluateJavascript(any(), any()) } answers { sending.cancel() }
+        sending = launch(start = CoroutineStart.LAZY) { client.sendMessage("s1", "Hi", "a.png") { isHandedOver = true } }
+
+        sending.join()
+
+        assertTrue(sending.isCancelled)
+        assertTrue(isHandedOver)
     }
 
     @Test
@@ -139,7 +175,7 @@ class BridgeClientTest {
         client.requestCharacters(fromServer = true)
         client.connectModel("r3")
         client.regenerateReply("r4", "a.png")
-        client.createCharacter("r5", CharacterInput(name = "Ash", description = "", firstMessage = "", picture = null))
+        client.createCharacter("r5", CharacterInput(fields = mapOf("name" to "Ash")))
 
         coVerify(exactly = 7) { gate.check(CommandOrigin.User) }
         coVerify(exactly = 0) { gate.check(CommandOrigin.App) }
@@ -209,6 +245,29 @@ class BridgeClientTest {
 
         coVerify(exactly = 0) { gate.check(any()) }
         assertTrue(scriptsRun().size == 2)
+    }
+
+    @Test
+    fun `an import is checked, its pieces and its cancel aren't`() = runTest {
+        coEvery { gate.check(any()) } returns LeaseCheck.Refused
+        assertFalse(client.startImport("ci1", "png"))
+        assertFalse(client.sendImport("ci1", 4))
+        assertTrue(scriptsRun().isEmpty())
+
+        every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("true") }
+        assertTrue(client.importPiece("ci1", 0, "AQID"))
+        client.cancelImport("ci1")
+        client.stopCardLorebook()
+        assertTrue(client.voiceAudioPiece("v1", 0, "AQID"))
+        client.voiceAudioDone("v1", null)
+        client.stopVoiceNote()
+        assertTrue(client.voiceNotePiece("v2", 0, "AQID"))
+        client.cancelVoiceNote("v2")
+        client.cancelVoiceText("v3")
+        assertTrue(scriptsRun().size == 9)
+
+        every { webView.evaluateJavascript(any(), any()) } answers { secondArg<ValueCallback<String>?>()?.onReceiveValue("null") }
+        assertFalse(client.importPiece("ci1", 1, "BA=="))
     }
 
     @Test

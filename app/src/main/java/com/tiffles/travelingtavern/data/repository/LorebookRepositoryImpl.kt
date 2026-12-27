@@ -73,6 +73,13 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun create(name: String): Result<String> = request { client.createLorebook(it, name) }
         .toCreateResult { it.name ?: name }
 
+    override suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit> =
+        ask(CARD_LOREBOOK_TIMEOUT) { client.addCardLorebook(it, characterId, again) }.toResult { }
+
+    override suspend fun stopAddingCardLorebook() {
+        client.stopCardLorebook()
+    }
+
     override suspend fun delete(name: String): Result<Unit> = ask { client.deleteLorebook(it, name) }
         .toResult { }
 
@@ -86,8 +93,8 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
         ask(CARD_TIMEOUT) { client.untiePrimaryLorebook(it, characterId, lorebook) }.toResult { }
 
-    override suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook> {
-        val answer = ask { client.requestChatLorebook(it, characterId, chatFile) } as? BridgeMessage.ChatLorebook
+    override suspend fun chatLorebook(characterId: String, chatFile: String, limit: Duration): Result<ChatLorebook> {
+        val answer = ask(limit) { client.requestChatLorebook(it, characterId, chatFile) } as? BridgeMessage.ChatLorebook
         return when {
             answer != null && answer.ok -> Result.success(ChatLorebook(answer.name, answer.memoryBooks))
             answer?.error == ERROR_NOT_FOUND -> Result.failure(LorebookException(LorebookFailure.NotFound))
@@ -125,9 +132,6 @@ class LorebookRepositoryImpl @Inject constructor(
         return ask(PHOTO_TIMEOUT) { client.setLorebookPhoto(it, lorebook, dataUrl) }.toResult { }
     }
 
-    override suspend fun countTokens(text: String): Int? =
-        (ask(TOKEN_TIMEOUT) { client.countTokens(it, text) } as? BridgeMessage.TokenCount)?.count
-
     /** Sends a tagged request (once the page is ready) and returns its answer, or null if refused or on timeout. */
     private suspend fun ask(
         timeout: Duration = ACTION_TIMEOUT,
@@ -159,7 +163,6 @@ class LorebookRepositoryImpl @Inject constructor(
         is BridgeMessage.LorebookEntries -> requestId
         is BridgeMessage.LorebookResult -> requestId
         is BridgeMessage.ChatLorebook -> requestId
-        is BridgeMessage.TokenCount -> requestId
         else -> null
     }
 
@@ -171,6 +174,7 @@ class LorebookRepositoryImpl @Inject constructor(
             ERROR_NOT_FOUND -> LorebookFailure.NotFound
             ERROR_EXISTS -> LorebookFailure.NameTaken
             ERROR_BUSY -> LorebookFailure.Busy
+            ERROR_LOADING -> LorebookFailure.ChatLoading
             else -> LorebookFailure.Failed
         }
         return Result.failure(LorebookException(reason))
@@ -182,9 +186,9 @@ class LorebookRepositoryImpl @Inject constructor(
         private const val ERROR_NOT_FOUND = "notFound"
         private const val ERROR_EXISTS = "exists"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
         val ACTION_TIMEOUT = 10.seconds
         val REFRESH_TIMEOUT = 15.seconds
-        val TOKEN_TIMEOUT = 5.seconds
         val PICTURE_TIMEOUT = 15.seconds
         val CARD_TIMEOUT = 15.seconds
         /**
@@ -193,5 +197,8 @@ class LorebookRepositoryImpl @Inject constructor(
          */
         val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
+
+        /** About eight server round trips: the card, the names, the save, its check, the link and its check. */
+        val CARD_LOREBOOK_TIMEOUT = 30.seconds
     }
 }

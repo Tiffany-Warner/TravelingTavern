@@ -6,10 +6,14 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -32,7 +36,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
 ) : ChatSessionRepository {
 
     override val generating: Flow<Boolean> = bridge.generating
-    override val replySaveStuck: Flow<Boolean> = bridge.replySaveStuck
+    override val stuckPage: Flow<StuckPage?> = bridge.stuckPage
 
     override val messageTaps: Flow<TappedMessage> =
         bridge.messages.filterIsInstance<BridgeMessage.MessageTapped>().map { it.toDomain() }
@@ -40,8 +44,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
     override val latestActionTaps: Flow<LatestActionTap> =
         bridge.messages.filterIsInstance<BridgeMessage.LatestActionTapped>().mapNotNull { it.toDomain() }
 
-    override val impersonations: Flow<String> =
-        bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().map { it.text }
+    override val impersonations: Flow<WrittenForMe> =
+        bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().mapNotNull { it.toDomain() }
 
     override val chatChanges: Flow<OpenChat> =
         bridge.messages.filterIsInstance<BridgeMessage.ChatChanged>().map { OpenChat(it.characterId, it.chatFile) }
@@ -61,14 +65,29 @@ class ChatSessionRepositoryImpl @Inject constructor(
             client.messageAction(requestId, messageId, sendDate, action.wireName(), characterId)
         }
 
-    override suspend fun send(text: String, characterId: String): ChatActionResult =
-        request(ACTION_TIMEOUT) { requestId -> client.sendMessage(requestId, text, characterId) }
+    override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult {
+        var isHandedOver = false
+        val result = request(ACTION_TIMEOUT) { requestId ->
+            client.sendMessage(requestId, text, characterId) {
+                isHandedOver = true
+                onHandedOver()
+            }
+        }
+        // The lease pre-check used up the time: the command was called off with it.
+        return if (result == ChatActionResult.TimedOut && !isHandedOver) ChatActionResult.NotSent else result
+    }
 
     override suspend fun regenerateReply(characterId: String): ChatActionResult =
         request(ACTION_TIMEOUT) { requestId -> client.regenerateReply(requestId, characterId) }
 
-    override suspend fun impersonate(): ChatActionResult =
-        request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId) }
+    override suspend fun impersonate(characterId: String): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.impersonate(requestId, characterId) }
+
+    override suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.writeScene(requestId, chat.characterId, chat.chatFile, action.wireName()) }
+
+    override suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.canWriteScene(requestId, chat.characterId, chat.chatFile, action.wireName()) }
 
     override suspend fun stop() {
         client.stopGeneration()
@@ -112,6 +131,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
         ok -> ChatActionResult.Done(text)
         error == ERROR_STALE -> ChatActionResult.Stale
         error == ERROR_BUSY -> ChatActionResult.Busy
+        error == ERROR_LOADING -> ChatActionResult.Loading
+        error == ERROR_NOT_LOADED -> ChatActionResult.NotLoaded
         error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
@@ -122,8 +143,13 @@ class ChatSessionRepositoryImpl @Inject constructor(
         senderName = name,
         isUser = isUser,
         isLatest = isLatest,
-        isHidden = isHidden
+        isHidden = isHidden,
+        isPicture = isPicture
     )
+
+    private fun BridgeMessage.ImpersonateReady.toDomain(): WrittenForMe? {
+        return WrittenForMe(ChatRef(characterId ?: return null, chatFile ?: return null), text)
+    }
 
     /** The parser lets only the two wire names through. */
     private fun BridgeMessage.LatestActionTapped.toDomain(): LatestActionTap? {
@@ -140,6 +166,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
         val NEW_CHAT_TIMEOUT = 15.seconds
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
+        private const val ERROR_NOT_LOADED = "notLoaded"
         private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */
@@ -152,6 +180,13 @@ class ChatSessionRepositoryImpl @Inject constructor(
             MessageAction.Hide -> "hide"
             MessageAction.Show -> "show"
             MessageAction.Delete -> "delete"
+        }
+
+        /** The names `scene.js` knows them by. */
+        private fun SceneAction.wireName(): String = when (this) {
+            SceneAction.StirThingsUp -> "stir"
+            SceneAction.TheirSide -> "side"
+            SceneAction.VoiceNote -> "voice"
         }
     }
 }

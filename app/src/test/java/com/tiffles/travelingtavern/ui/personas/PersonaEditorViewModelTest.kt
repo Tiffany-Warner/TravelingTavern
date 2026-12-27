@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.personas
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
+import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
@@ -29,6 +30,7 @@ import org.junit.Test
 class PersonaEditorViewModelTest {
 
     private val repository = FakePersonaRepository()
+    private val tokens = FakeTokenCounter().apply { tokenCount = 7 }
     private val dispatcher = StandardTestDispatcher()
     private val mira = persona("1-Mira.png", name = "Mira", title = "Bard", description = "Sings {{char}} to sleep.")
 
@@ -45,7 +47,8 @@ class PersonaEditorViewModelTest {
 
     private fun viewModel(avatarId: String?) = PersonaEditorViewModel(
         SavedStateHandle(if (avatarId == null) emptyMap() else mapOf(Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID to avatarId)),
-        repository
+        repository,
+        tokens
     )
 
     private val PersonaEditorViewModel.editing get() = uiState.value as PersonaEditorUiState.Editing
@@ -243,7 +246,7 @@ class PersonaEditorViewModelTest {
         advanceTimeBy(600)
         runCurrent()
 
-        assertEquals("Quiet ranger", repository.countedTexts.last())
+        assertEquals("Quiet ranger", tokens.countedTexts.last())
         assertEquals(7, vm.editing.tokenCount)
     }
 }

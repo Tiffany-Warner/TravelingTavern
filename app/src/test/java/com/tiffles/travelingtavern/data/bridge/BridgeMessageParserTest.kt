@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.data.bridge
 
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.domain.model.presets.RulesState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -151,6 +153,13 @@ class BridgeMessageParserTest {
     fun `chatSaved`() {
         assertEquals(BridgeMessage.ChatSaved, parse("""{"v":1,"type":"chatSaved"}"""))
         assertEquals(BridgeMessage.ChatSaved, parse("""{"v":1,"type":"chatSaved","status":500}"""))
+    }
+
+    @Test
+    fun `serviceRequest`() {
+        assertEquals(BridgeMessage.ServiceRequest(running = true), parse("""{"v":1,"type":"serviceRequest","running":true}"""))
+        assertEquals(BridgeMessage.ServiceRequest(running = false), parse("""{"v":1,"type":"serviceRequest","running":false}"""))
+        assertNull(parse("""{"v":1,"type":"serviceRequest"}"""))
     }
 
     @Test
@@ -381,10 +390,28 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `import answers and character ids`() {
+        assertEquals(
+            BridgeMessage.ImportResult(requestId = "ci1", ok = true, avatar = "Ash.png"),
+            parse("""{"v":1,"type":"importResult","requestId":"ci1","ok":true,"avatar":"Ash.png"}""")
+        )
+        assertEquals(
+            BridgeMessage.ImportResult(requestId = "ci1", ok = false, error = "noCharacter"),
+            parse("""{"v":1,"type":"importResult","requestId":"ci1","ok":false,"error":"noCharacter"}""")
+        )
+        assertEquals(
+            BridgeMessage.CharacterIds(requestId = "ci2", ok = true, ids = listOf("Ash.png", "Wren.png")),
+            parse("""{"v":1,"type":"characterIds","requestId":"ci2","ok":true,"ids":["Ash.png","Wren.png"]}""")
+        )
+        assertEquals(BridgeMessage.CharacterIds("ci2", ok = false), parse("""{"v":1,"type":"characterIds","requestId":"ci2","ok":false}"""))
+        assertNull(parse("""{"v":1,"type":"characterIds","requestId":"ci2","ok":true,"ids":"Ash.png"}"""))
+    }
+
+    @Test
     fun `character cards ignore unknown fields, allow missing text and drop missing required ones`() {
         assertEquals(
             BridgeMessage.CharacterCard(requestId = "cc3", ok = true, name = "Ash"),
-            parse("""{"v":1,"type":"characterCard","requestId":"cc3","ok":true,"name":"Ash","personality":"x"}""")
+            parse("""{"v":1,"type":"characterCard","requestId":"cc3","ok":true,"name":"Ash","nickname":"x"}""")
         )
         assertNull(parse("""{"v":1,"type":"characterCard","ok":true,"name":"Ash"}"""))
         assertNull(parse("""{"v":1,"type":"characterCard","requestId":"cc4"}"""))
@@ -393,9 +420,196 @@ class BridgeMessageParserTest {
 
     @Test
     fun `a character card's toString never shows its text`() {
-        val text = BridgeMessage.CharacterCard("cc6", true, "Ash", "secret words", "more words").toString()
+        val text = BridgeMessage.CharacterCard(
+            requestId = "cc6", ok = true, name = "Ash", description = "secret words", firstMessage = "more words", notes = "secret note"
+        ).toString()
 
         assertFalse(text, "Ash" in text || "secret" in text || "more" in text)
+    }
+
+    @Test
+    fun `new chat results, opened, only saved and failed with a copy left behind`() {
+        assertEquals(
+            BridgeMessage.NewChatResult(requestId = "n1", ok = true, chatFile = "Mara - 2"),
+            parse("""{"v":1,"type":"newChatResult","requestId":"n1","ok":true,"chatFile":"Mara - 2"}""")
+        )
+        assertEquals(
+            BridgeMessage.NewChatResult(requestId = "n2", ok = false, chatFile = "Mara - 2", error = "notOpened"),
+            parse("""{"v":1,"type":"newChatResult","requestId":"n2","ok":false,"error":"notOpened","chatFile":"Mara - 2"}""")
+        )
+        val failed = parse("""{"v":1,"type":"newChatResult","requestId":"n3","ok":false,"error":"saveFailed","copy":"Harbor Part 2"}""")
+        assertEquals(BridgeMessage.NewChatResult(requestId = "n3", ok = false, error = "saveFailed", copy = "Harbor Part 2"), failed)
+        assertFalse("Harbor" in failed.toString())
+        assertNull(parse("""{"v":1,"type":"newChatResult","ok":true}"""))
+    }
+
+    @Test
+    fun `Mind read's state and the answer to its switch`() {
+        assertEquals(
+            BridgeMessage.MindRead(characterId = "Theo.png", chatFile = "Theo - 1", on = true),
+            parse("""{"v":1,"type":"mindRead","characterId":"Theo.png","chatFile":"Theo - 1","on":true}""")
+        )
+        assertNull(parse("""{"v":1,"type":"mindRead","characterId":"Theo.png","chatFile":"Theo - 1"}"""))
+        assertEquals(
+            BridgeMessage.MindReadResult(requestId = "m1", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"mindReadResult","requestId":"m1","ok":false,"error":"busy"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"mindReadResult","ok":true}"""))
+    }
+
+    @Test
+    fun `Real time and the answer to a change, never logging where they live`() {
+        val setting = parse(
+            """{"v":1,"type":"realTime","requestId":"t1","characterId":"Haru.png","ok":true,"isNewer":false,"on":true,""" +
+                """"zone":"Asia/Tokyo","city":"Osaka","away":false,"about":"A baker"}"""
+        )
+        assertEquals(BridgeMessage.RealTime("t1", "Haru.png", ok = true, on = true, zone = "Asia/Tokyo", city = "Osaka", away = false, about = "A baker"), setting)
+        assertFalse("Asia" in setting.toString() || "Osaka" in setting.toString() || "baker" in setting.toString())
+        assertEquals(
+            BridgeMessage.RealTime("t2", "Haru.png", ok = false),
+            parse("""{"v":1,"type":"realTime","requestId":"t2","characterId":"Haru.png","ok":false}""")
+        )
+        assertNull(parse("""{"v":1,"type":"realTime","requestId":"t3","ok":true}"""))
+        assertEquals(
+            BridgeMessage.RealTimeResult("t4", "Haru.png", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"realTimeResult","requestId":"t4","characterId":"Haru.png","ok":false,"error":"busy"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"realTimeResult","requestId":"t5","ok":true}"""))
+    }
+
+    @Test
+    fun `the presets, never logging a name, and the answers to a switch and a rename`() {
+        val presets = parse("""{"v":1,"type":"presets","isChatCompletion":true,"apiName":"Chat Completion","names":["Secret"],"selected":null}""")
+        assertEquals(BridgeMessage.Presets(true, "Chat Completion", listOf("Secret")), presets)
+        assertFalse("Secret" in presets.toString())
+        assertEquals(
+            BridgeMessage.PresetResult("p1", ok = false, error = "unsaved"),
+            parse("""{"v":1,"type":"presetResult","requestId":"p1","ok":false,"error":"unsaved"}""")
+        )
+        assertEquals(
+            BridgeMessage.PresetNames("p2", ok = true, hasOld = true),
+            parse("""{"v":1,"type":"presetNames","requestId":"p2","ok":true,"hasOld":true,"hasNew":false}""")
+        )
+        assertNull(parse("""{"v":1,"type":"presets","isChatCompletion":true}"""))
+    }
+
+    @Test
+    fun `an imported preset and its rules, never logging what they hold`() {
+        val added = parse("""{"v":1,"type":"presetResult","requestId":"p1","ok":true,"name":"Secret"}""")
+        val adding = parse("""{"v":1,"type":"presetAdding","requestId":"p1","name":"Secret","names":["Secret 0"]}""")
+        val rules = parse("""{"v":1,"type":"presetRules","requestId":"p2","ok":true,"on":true,"rules":[{"scriptName":"Secret"}]}""")
+        val list = parse(
+            """{"v":1,"type":"presets","isChatCompletion":true,"apiName":"x","names":["Secret"],"selected":null,"rules":[{"name":"Secret","count":4,"on":false}]}"""
+        )
+        assertEquals("Secret", (added as BridgeMessage.PresetResult).name)
+        assertEquals("Secret" to listOf("Secret 0"), (adding as BridgeMessage.PresetAdding).let { it.name to it.names })
+        assertEquals(1, (rules as BridgeMessage.PresetRules).rules.size)
+        assertEquals(mapOf("Secret" to RulesState(4, on = false)), (list as BridgeMessage.Presets).toDomain().rules)
+        listOf(added, adding, rules, list).forEach { assertFalse("Secret" in it.toString()) }
+    }
+
+    @Test
+    fun `an imported lorebook, never logging its name`() {
+        val adding = parse("""{"v":1,"type":"lorebookAdding","requestId":"l1","name":"Secret"}""")
+        val result = parse("""{"v":1,"type":"lorebookResult","requestId":"l1","ok":true,"name":"Secret"}""")
+        assertEquals(BridgeMessage.LorebookAdding("l1", "Secret"), adding)
+        listOf(adding, result).forEach { assertFalse("Secret" in it.toString()) }
+        assertNull(parse("""{"v":1,"type":"lorebookAdding","requestId":"l1"}"""))
+    }
+
+    @Test
+    fun `the app's prompts and the answer to a change, never logging a text`() {
+        val prompts = parse(
+            """{"v":1,"type":"appPrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +
+                """"prompts":[{"id":"stir","text":"A storm","original":"Something","isEdited":true}]}"""
+        )
+        assertEquals(
+            BridgeMessage.AppPrompts("p1", ok = true, every = 3, prompts = listOf(AppPromptDto("stir", "A storm", "Something", true))),
+            prompts
+        )
+        assertFalse("storm" in prompts.toString())
+        assertEquals(
+            BridgeMessage.AppPrompts("p4", ok = true, every = null, prompts = listOf(AppPromptDto("time", "A", "A", false), AppPromptDto("away", "B", "C", true))),
+            parse(
+                """{"v":1,"type":"appPrompts","requestId":"p4","ok":true,"isNewer":false,"every":null,"prompts":[""" +
+                    """{"id":"time","text":"A","original":"A","isEdited":false},{"id":"away","text":"B","original":"C","isEdited":true}]}"""
+            )
+        )
+        assertEquals(BridgeMessage.AppPrompts("p2", ok = false), parse("""{"v":1,"type":"appPrompts","requestId":"p2","ok":false}"""))
+        assertEquals(
+            BridgeMessage.AppPromptResult("p3", ok = false, error = "newer"),
+            parse("""{"v":1,"type":"appPromptResult","requestId":"p3","ok":false,"error":"newer"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"appPromptResult","ok":true}"""))
+    }
+
+    @Test
+    fun `voice messages, whose text stays out of logs`() {
+        assertEquals(BridgeMessage.VoiceSettings("phone"), parse("""{"v":1,"type":"voiceSettings","service":"phone"}"""))
+        assertEquals(
+            BridgeMessage.VoiceSettingsResult("v1", ok = false, error = "newer"),
+            parse("""{"v":1,"type":"voiceSettingsResult","requestId":"v1","ok":false,"error":"newer"}""")
+        )
+        val make = parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png","text":"Call me."}""")
+        assertEquals(BridgeMessage.VoiceMake("v2", "Theo.png", "Call me."), make)
+        assertFalse("Call me" in make.toString())
+        assertEquals(
+            BridgeMessage.VoiceNoteResult("v4", ok = false, error = "busy"),
+            parse("""{"v":1,"type":"voiceNoteResult","requestId":"v4","ok":false,"error":"busy"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"voiceNoteResult","ok":true}"""))
+        val heard = parse("""{"v":1,"type":"voiceTextResult","requestId":"v6","ok":true,"text":"Call me."}""")
+        assertEquals(BridgeMessage.VoiceTextResult("v6", ok = true, text = "Call me."), heard)
+        assertFalse(heard.toString().contains("Call me"))
+        val tapped = parse(
+            """{"v":1,"type":"voiceNoteTapped","action":"fix","characterId":"Theo.png","chatFile":"Theo - 1","messageId":3,""" +
+                """"sendDate":"today","text":"Call me.","isLatest":false,"replyBy":null}"""
+        )
+        assertEquals(BridgeMessage.VoiceNoteTapped("fix", "Theo.png", "Theo - 1", 3, "today", "Call me.", isLatest = false), tapped)
+        assertFalse(tapped.toString().contains("Call me"))
+        assertEquals(
+            BridgeMessage.VoiceFixResult("v7", ok = false, error = "noReply"),
+            parse("""{"v":1,"type":"voiceFixResult","requestId":"v7","ok":false,"error":"noReply"}""")
+        )
+        assertEquals(BridgeMessage.VoiceCancel("v2"), parse("""{"v":1,"type":"voiceCancel","requestId":"v2"}"""))
+        assertNull(parse("""{"v":1,"type":"voiceMake","requestId":"v2","characterId":"Theo.png"}"""))
+        assertNull(parse("""{"v":1,"type":"voiceSettings"}"""))
+        val other = parse("""{"v":1,"type":"voiceSettings","service":"other","otherAddress":"https://192.0.2.1/v1","otherKeyAddress":null,"everyone":null}""")
+        assertEquals("VoiceSettings(service=other)", other.toString())
+        val sample = parse("""{"v":1,"type":"voiceSample","requestId":"v3","ok":true,"audio":"AQID"}""")
+        assertEquals(BridgeMessage.VoiceSample("v3", ok = true, audio = "AQID"), sample)
+        assertFalse(sample.toString().contains("AQID"))
+        assertEquals(
+            BridgeMessage.VoiceSample("v3", ok = false, error = "new one"),
+            parse("""{"v":1,"type":"voiceSample","requestId":"v3","ok":false,"error":"new one"}""")
+        )
+        assertEquals(BridgeMessage.VoiceList("v4", ok = false), parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":false}"""))
+        assertEquals(
+            BridgeMessage.VoiceList("v4", ok = false, error = "noKey"),
+            parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":false,"error":"noKey"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"voiceConnectResult","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":true,"voices":[{"name":"No id","key":"k"}]}"""))
+        assertNull(parse("""{"v":1,"type":"voiceModels","requestId":"v5","ok":true,"models":[{"id":"a"}]}"""))
+    }
+
+    @Test
+    fun `a recent chat says whether SillyTavern marks it as changed`() {
+        val raw = """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","tainted":true},{"characterId":"New.png"}]}"""
+        assertEquals(listOf(true, false), (parse(raw) as BridgeMessage.RecentChats).items.map { it.tainted })
+    }
+
+    @Test
+    fun `malformed picture messages are dropped`() {
+        assertNull(parse("""{"v":1,"type":"pictureState","isMaking":"yes"}"""))
+        assertNull(parse("""{"v":1,"type":"pictureState","problem":{"error":"late"}}"""))
+        assertNull(parse("""{"v":1,"type":"pictureResult","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"pictureRefused","error":[]}"""))
+        assertNull(parse("""{"v":1,"type":"pictureOpened","characterId":"a","chatFile":"b","sendDate":"c","pictures":[{}]}"""))
+        assertNull(parse("""{"v":1,"type":"pictureDeleted","ok":true}"""))
+        assertNull(parse("""{"v":1,"type":"pictureSetUp","isSelfie":true}"""))
+        assertNull(parse("""{"v":1,"type":"pictureDescribe","isSent":"x"}"""))
+        assertNull(parse("""{"v":1,"type":"pictureChange","cardId":"a"}"""))
     }
 
     @Test
@@ -428,11 +642,10 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `reply save stuck`() {
-        assertEquals(BridgeMessage.ReplySaveStuck(true), parse("""{"v":1,"type":"replySaveStuck","stuck":true}"""))
-        assertEquals(BridgeMessage.ReplySaveStuck(false), parse("""{"v":1,"type":"replySaveStuck","stuck":false}"""))
-        assertNull(parse("""{"v":1,"type":"replySaveStuck"}"""))
-        assertNull(parse("""{"v":1,"type":"replySaveStuck","stuck":"yes"}"""))
+    fun `page stuck`() {
+        assertEquals(BridgeMessage.PageStuck("chat"), parse("""{"v":1,"type":"pageStuck","cause":"chat"}"""))
+        assertEquals(BridgeMessage.PageStuck(null), parse("""{"v":1,"type":"pageStuck","cause":null}"""))
+        assertNull(parse("""{"v":1,"type":"pageStuck","cause":[1]}"""))
     }
 
     @Test
@@ -491,10 +704,10 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `impersonate ready carries its text`() {
+    fun `impersonate ready carries its text and chat`() {
         assertEquals(
-            BridgeMessage.ImpersonateReady("I wave back."),
-            parse("""{"v":1,"type":"impersonateReady","text":"I wave back."}""")
+            BridgeMessage.ImpersonateReady("I wave back.", "Bob.png", "Bob - 1"),
+            parse("""{"v":1,"type":"impersonateReady","text":"I wave back.","characterId":"Bob.png","chatFile":"Bob - 1"}""")
         )
         assertNull(parse("""{"v":1,"type":"impersonateReady"}"""))
     }

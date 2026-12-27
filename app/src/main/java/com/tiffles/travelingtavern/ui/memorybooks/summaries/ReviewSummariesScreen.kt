@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.components.KeywordEvents
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
@@ -169,7 +170,7 @@ private fun CardList(state: ReviewSummariesUiState.Reviewing, actions: ReviewSum
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (!state.choices) {
             Text(
-                text = stringResource(R.string.summary_review_unclear),
+                text = stringResource(R.string.summary_review_unclear, state.kind.manySourcesNoun()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -178,6 +179,7 @@ private fun CardList(state: ReviewSummariesUiState.Reviewing, actions: ReviewSum
             key(state.previewId, card.index) {
                 SummaryReviewCard(
                     heading = summaryHeading(state, position),
+                    kind = state.kind,
                     card = card,
                     choices = state.choices,
                     enabled = !state.busy,
@@ -197,7 +199,7 @@ private fun summaryHeading(state: ReviewSummariesUiState.Reviewing, position: In
 private fun DiscardDialog(state: ReviewSummariesUiState.Reviewing, actions: ReviewSummariesActions) {
     ConfirmDialog(
         title = pluralStringResource(R.plurals.summary_review_discard_title, state.cards.size),
-        message = pluralStringResource(R.plurals.summary_review_discard_message, state.cards.size),
+        message = pluralStringResource(R.plurals.summary_review_discard_message, state.cards.size, state.kind.manySourcesNoun()),
         note = state.saved.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.summary_review_discard_saved, it, it) },
         confirmLabel = stringResource(R.string.memory_review_discard),
         onConfirm = actions.onConfirmDiscard,
@@ -219,6 +221,7 @@ private fun TryAgainDialog(state: ReviewSummariesUiState.Reviewing, actions: Rev
 private val previewState = ReviewSummariesUiState.Reviewing(
     previewId = 1,
     tier = "Arc",
+    kind = SummaryKind.Arc,
     choices = true,
     saved = 0,
     leftOver = 0,

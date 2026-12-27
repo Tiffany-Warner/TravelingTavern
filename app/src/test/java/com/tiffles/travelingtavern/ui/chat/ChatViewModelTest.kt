@@ -1,22 +1,29 @@
 package com.tiffles.travelingtavern.ui.chat
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
+import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.tappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.cancel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +46,7 @@ import org.junit.Test
 class ChatViewModelTest {
 
     private val repository = FakeCharacterRepository()
-    private val chat = FakeChatSessionRepository()
+    private var chat = FakeChatSessionRepository()
     private val personas = FakePersonaRepository()
     private val lease = FakeLeaseRepository()
     private lateinit var savedState: SavedStateHandle
@@ -55,6 +62,8 @@ class ChatViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val unsentTexts = FakeUnsentTextRepository()
+
     private fun createViewModel(chatFile: String? = null, saved: Map<String, Any?> = emptyMap()) {
         savedState = SavedStateHandle(
             mapOf(
@@ -62,7 +71,7 @@ class ChatViewModelTest {
                 Routes.FullScreen.Chat.ARG_CHAT_FILE to chatFile
             ) + saved
         )
-        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease)
+        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease, unsentTexts)
     }
 
     private fun TestScope.collectState() {
@@ -273,10 +282,15 @@ class ChatViewModelTest {
         repository.characters.value = listOf(character("Tide Pods"))
         chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - A")
         repository.openUnconfirmed = true
+        unsentTexts.keep(ChatRef("Tide Pods.png", "Tide Pods - A"), "For A")
+        unsentTexts.keep(ChatRef("Tide Pods.png", "Tide Pods - B"), "For B")
         createViewModel(chatFile = "Tide Pods - B")
         collectState()
 
         assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals("For A", viewModel.input) // Send goes to A
+        chat.pageChat.value = OpenChat("Tide Pods.png", "Tide Pods - B")
+        assertEquals("For B", viewModel.input)
     }
 
     @Test
@@ -730,6 +744,267 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a send, Write for me and Start new chat while the chat is still being read say so, and the text stays`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.Loading
+        chat.impersonateResult = ChatActionResult.Loading
+        chat.newChatResult = ChatActionResult.Loading
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        viewModel.onWriteForMe()
+        viewModel.onStartNewChat()
+        viewModel.onConfirm()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.SendLoading, ChatEvent.ChatLoading, ChatEvent.ChatLoading), events)
+        assertTrue(chat.sent.isEmpty())
+    }
+
+    @Test
+    fun `the same in a chat SillyTavern couldn't load`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.NotLoaded
+        chat.impersonateResult = ChatActionResult.NotLoaded
+
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        viewModel.onWriteForMe()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.SendNotLoaded, ChatEvent.ChatNotLoaded), events)
+    }
+
+    private val here = ChatRef("Tide Pods.png", "Tide Pods - 1")
+    private val there = ChatRef("Tide Pods.png", "Tide Pods - 2")
+
+    @Test
+    fun `unsent text comes back in its own chat only, until it is sent or cleared`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        openReadyChat(there.chatFile)
+        assertEquals("", viewModel.input)
+        viewModel.onInputChange("Other")
+        openReadyChat(here.chatFile)
+        assertEquals("Good morn", viewModel.input)
+
+        viewModel.onSend()
+        assertEquals("", viewModel.input)
+        assertEquals(mapOf(there to "Other"), unsentTexts.texts)
+        openReadyChat(there.chatFile)
+        viewModel.onInputChange("")
+        assertTrue(unsentTexts.texts.isEmpty())
+    }
+
+    @Test
+    fun `the page going to another chat of this character swaps the text, and a new chat starts empty`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
+        assertEquals("", viewModel.input)
+        chat.chatChanges.emit(OpenChat(here.characterId, here.chatFile))
+        assertEquals("Good morn", viewModel.input)
+    }
+
+    @Test
+    fun `a chat opened without a file name takes its text once the page names it`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.currentChatFile = null
+        openReadyChat()
+        assertEquals("", viewModel.input)
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        assertEquals("Good morn", viewModel.input)
+    }
+
+    @Test
+    fun `what is typed while a chat opens goes on from its kept text, and is kept too`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.openGate = CompletableDeferred()
+        openReadyChat(here.chatFile)
+        assertEquals("Good morn", viewModel.input)
+        viewModel.onInputChange("Good morning")
+        assertEquals(mapOf(here to "Good morning"), unsentTexts.texts)
+        repository.openGate!!.complete(Unit)
+        assertEquals("Good morning", viewModel.input)
+    }
+
+    @Test
+    fun `what is typed before the chat's file is known comes after the kept text`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.currentChatFile = null
+        openReadyChat()
+        viewModel.onInputChange("Hi")
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        assertEquals("Good morn\nHi", viewModel.input)
+        assertEquals(mapOf(here to "Good morn\nHi"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me's text from the chat before never lands in the one that waits to open`() = runTest {
+        unsentTexts.keep(here, "Good morn")
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
+        chat.generating.value = true
+        repository.openUnconfirmed = true
+        createViewModel(here.chatFile)
+        collectState()
+        viewModel.onScreenVisible(true)
+        assertEquals(ChatUiState.WaitingForReply(character("Tide Pods")), viewModel.uiState.value)
+
+        chat.impersonations.emit(WrittenForMe(ChatRef("Bob.png", "Bob - 1"), "Bob's text"))
+        repository.openUnconfirmed = false
+        chat.generating.value = false
+
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals("Good morn", viewModel.input)
+        assertEquals(mapOf(here to "Good morn", ChatRef("Bob.png", "Bob - 1") to "Bob's text"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me waits until the chat is open, and asks for this character's chat`() = runTest {
+        repository.openGate = CompletableDeferred()
+        openReadyChat(here.chatFile)
+        viewModel.onWriteForMe()
+        assertEquals(0, chat.impersonateCalls)
+
+        repository.openGate!!.complete(Unit)
+        viewModel.onWriteForMe()
+        assertEquals(1, chat.impersonateCalls)
+        assertEquals(listOf(here.characterId), chat.actedFor)
+    }
+
+    @Test
+    fun `Write for me's text that arrives while its chat opens again goes after what is typed`() = runTest {
+        openReadyChat(here.chatFile)
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        viewModel.onScreenVisible(true)
+        viewModel.onWriteForMe()
+        repository.openGate = CompletableDeferred()
+        chat.pageChat.value = OpenChat(null, null)
+        assertTrue(viewModel.uiState.value is ChatUiState.Loading)
+
+        viewModel.onInputChange("Hold on")
+        chat.impersonations.emit(WrittenForMe(here, "I wave back."))
+        assertEquals("Hold on\nI wave back.", viewModel.input)
+
+        chat.pageChat.value = OpenChat(here.characterId, here.chatFile)
+        repository.openGate!!.complete(Unit)
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+        assertEquals("Hold on\nI wave back.", viewModel.input)
+        assertEquals(mapOf(here to "Hold on\nI wave back."), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me stopped before its first word leaves the typed text alone`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("wave")
+        viewModel.onWriteForMe()
+        chat.impersonations.emit(WrittenForMe(here, ""))
+        assertEquals("wave", viewModel.input)
+        assertEquals(mapOf(here to "wave"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Write for me says so when the page shows another character`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.impersonateResult = ChatActionResult.Stale
+        viewModel.onWriteForMe()
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
+    }
+
+    @Test
+    fun `what is typed while a message is on its way stays, whether the message left or not`() = runTest {
+        listOf(ChatActionResult.Done(), ChatActionResult.NotSent).forEach { result ->
+            chat = FakeChatSessionRepository().apply { sendSuspends = true; sendResult = result }
+            openReadyChat(here.chatFile)
+            viewModel.onInputChange("Good morning!")
+            viewModel.onSend()
+            viewModel.onInputChange("Something else")
+            chat.releaseSend()
+            assertEquals("Something else", viewModel.input)
+            assertEquals(mapOf(here to "Something else"), unsentTexts.texts)
+        }
+    }
+
+    @Test
+    fun `Write for me's text for another chat of this character waits there`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        chat.impersonations.emit(WrittenForMe(there, "I wave back."))
+        assertEquals("Good morn", viewModel.input)
+        assertEquals(mapOf(here to "Good morn", there to "I wave back."), unsentTexts.texts)
+    }
+
+    @Test
+    fun `a send that ran out of time before the page had it comes back and says so`() = runTest {
+        openReadyChat(here.chatFile)
+        val events = collectEvents()
+        chat.sendResult = ChatActionResult.NotSent
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+
+        assertEquals("Good morning!", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotSent), events)
+        assertEquals(1, chat.sendCalls)
+        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
+
+        // Never into another chat.
+        chat.sendSuspends = true
+        viewModel.onSend()
+        chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
+        chat.releaseSend()
+        assertEquals("", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `leaving right after Send keeps the text unless it was on its way`() = runTest {
+        openReadyChat(here.chatFile)
+        chat.sendSuspends = true
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        viewModel.viewModelScope.cancel()
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+
+        chat.sendSuspends = false
+        chat.sendAnswerSuspends = true
+        openReadyChat(here.chatFile)
+        viewModel.onSend()
+        viewModel.viewModelScope.cancel()
+        assertTrue(unsentTexts.texts.isEmpty())
+    }
+
+    @Test
+    fun `a refused send puts the text back for the chat it was typed in`() = runTest {
+        openReadyChat(here.chatFile)
+        chat.sendResult = ChatActionResult.Busy
+        chat.sendSuspends = true
+        viewModel.onInputChange("Good morning!")
+        viewModel.onSend()
+        chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
+        chat.releaseSend()
+
+        assertEquals("", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!"), unsentTexts.texts)
+    }
+
+    @Test
+    fun `Restart chat takes the deleted chat's text along, Start new chat leaves it`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good morn")
+        viewModel.onStartNewChat()
+        viewModel.onConfirm()
+        assertEquals(mapOf(here to "Good morn"), unsentTexts.texts)
+        viewModel.onRestartChat()
+        viewModel.onConfirm()
+        assertTrue(unsentTexts.texts.isEmpty())
+    }
+
+    @Test
     fun `a busy send never puts the text over new typing`() = runTest {
         openReadyChat()
         chat.sendResult = ChatActionResult.Busy
@@ -907,6 +1182,167 @@ class ChatViewModelTest {
         assertTrue(chat.actions.isEmpty())
     }
 
+    // -- Stir things up and Their side
+
+    /** Ready, with the page on this chat file. */
+    private suspend fun TestScope.openSceneChat() {
+        openReadyChat()
+        chat.chatChanges.emit(OpenChat("Tide Pods.png", "Tide Pods - 2"))
+    }
+
+    private val sceneChat = ChatRef("Tide Pods.png", "Tide Pods - 2")
+
+    @Test
+    fun `each scene action starts one reply in the chat the screen shows, keeping the typed text`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onInputChange("half a thought")
+
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        generationRuns()
+        viewModel.onSceneAction(SceneAction.TheirSide)
+
+        assertEquals(listOf(sceneChat to SceneAction.StirThingsUp, sceneChat to SceneAction.TheirSide), chat.sceneActions)
+        assertEquals("half a thought", viewModel.input)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `a second scene tap does nothing until the first reply starts, also from an icon`() = runTest {
+        openSceneChat()
+        chat.actionSuspends = true
+
+        viewModel.onSceneAction(SceneAction.TheirSide)
+        viewModel.onSceneAction(SceneAction.TheirSide)
+        chat.releaseAction()
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        chat.latestActionTaps.emit(LatestActionTap(7, "d7", MessageAction.Regenerate))
+        assertEquals(1, chat.sceneActions.size)
+        assertTrue(chat.actions.isEmpty())
+
+        testScheduler.advanceTimeBy(ChatViewModel.GENERATION_START_WAIT + 1.milliseconds)
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        assertEquals(2, chat.sceneActions.size)
+    }
+
+    @Test
+    fun `a scene action that didn't start says why once, and is never tried again`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        val answers = listOf(
+            ChatActionResult.Busy to ChatEvent.ReplyBusy,
+            ChatActionResult.Loading to ChatEvent.ChatLoading,
+            ChatActionResult.NotLoaded to ChatEvent.ChatNotLoaded,
+            ChatActionResult.NotConnected to ChatEvent.NotConnected,
+            ChatActionResult.TimedOut to ChatEvent.ActionFailed,
+            ChatActionResult.Failed to ChatEvent.ActionFailed,
+            ChatActionResult.Stale to ChatEvent.MessageChanged
+        )
+
+        answers.forEach { (answer, _) ->
+            chat.actionResult = answer
+            viewModel.onSceneAction(SceneAction.TheirSide)
+        }
+
+        assertEquals(answers.map { it.second }, events)
+        assertEquals(answers.size, chat.sceneActions.size)
+        assertEquals(1, chat.reloadCalls)
+    }
+
+    @Test
+    fun `before the voice sheet opens, the page says whether a reply could be asked for`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onScreenVisible(true)
+        var opened = 0
+        viewModel.beforeVoiceNote { opened++ }
+        assertEquals(1, opened)
+        assertEquals(listOf(sceneChat to SceneAction.VoiceNote), chat.sceneChecks)
+
+        listOf(ChatActionResult.Busy to ChatEvent.ReplyBusy, ChatActionResult.NotConnected to ChatEvent.NotConnected).forEach { (answer, event) ->
+            chat.canWriteResult = answer
+            viewModel.beforeVoiceNote { opened++ }
+            assertEquals(event, events.last())
+        }
+        assertEquals(1, opened)
+
+        chat.canWriteResult = ChatActionResult.Done()
+        chat.actionSuspends = true
+        viewModel.beforeVoiceNote { opened++ }
+        viewModel.beforeVoiceNote { opened++ }
+        chat.releaseAction()
+        assertEquals("a second tap waits for the first", 2, opened)
+        assertTrue("nothing was asked for", chat.sceneActions.isEmpty())
+    }
+
+    @Test
+    fun `the voice sheet stays closed when Chat was left before the page answered`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onScreenVisible(true)
+        chat.actionSuspends = true
+        var opened = 0
+        viewModel.beforeVoiceNote { opened++ }
+        viewModel.onScreenVisible(false)
+        chat.releaseAction()
+        assertEquals(1, chat.sceneChecks.size)
+        assertEquals(0, opened)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `the voice sheet stays closed when another chat opened before the page answered`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onScreenVisible(true)
+        chat.actionSuspends = true
+        var opened = 0
+        viewModel.beforeVoiceNote { opened++ }
+        chat.chatChanges.emit(OpenChat("Tide Pods.png", "Tide Pods - 3"))
+        chat.releaseAction()
+        assertEquals(1, chat.sceneChecks.size)
+        assertEquals(0, opened)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `write for me while a scene reply is starting says it is busy`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        chat.impersonateResult = ChatActionResult.Busy
+
+        viewModel.onWriteForMe()
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ReplyBusy), events)
+    }
+
+    @Test
+    fun `a scene reply that couldn't start offers no Regenerate and puts no text back`() = runTest {
+        openSceneChat()
+        val notices = mutableListOf<ReplyNotStartedNotice>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.replyNotStarted.collect { notices += it } }
+
+        viewModel.onSceneAction(SceneAction.StirThingsUp)
+        lease.replyNotStarted.emit(Unit)
+
+        assertEquals(listOf<ReplyNotStartedNotice>(ReplyNotStartedNotice.TryAgain), notices)
+        assertEquals("", viewModel.input)
+    }
+
+    @Test
+    fun `a voice note whose reply couldn't start offers Regenerate, and keeps the typed text`() = runTest {
+        openReadyChat()
+        val notices = mutableListOf<ReplyNotStartedNotice>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.replyNotStarted.collect { notices += it } }
+        viewModel.onInputChange("half a thought")
+
+        viewModel.onVoiceNoteSent()
+        lease.replyNotStarted.emit(Unit)
+
+        assertEquals(listOf<ReplyNotStartedNotice>(ReplyNotStartedNotice.MessageSaved(null)), notices)
+        assertEquals("half a thought", viewModel.input)
+    }
+
     @Test
     fun `the snackbar's Regenerate with no model connected says so and keeps the put-back text`() = runTest {
         openReadyChat()
@@ -940,10 +1376,11 @@ class ChatViewModelTest {
 
     @Test
     fun `Write for me fills the field with impersonate's text`() = runTest {
-        openReadyChat()
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("wave")
 
         viewModel.onWriteForMe()
-        chat.impersonations.emit("I wave back.")
+        chat.impersonations.emit(WrittenForMe(here, "I wave back."))
 
         assertEquals(1, chat.impersonateCalls)
         assertEquals("I wave back.", viewModel.input)
@@ -964,19 +1401,19 @@ class ChatViewModelTest {
     @Test
     fun `the stuck banner shows in a ready chat and follows the repository`() = runTest {
         openReadyChat()
-        assertFalse(ready().replySaveStuck)
+        assertNull(ready().stuckPage)
 
-        chat.replySaveStuck.value = true
-        assertTrue(ready().replySaveStuck)
+        chat.stuckPage.value = StuckPage.ReplySave
+        assertEquals(StuckPage.ReplySave, ready().stuckPage)
 
-        chat.replySaveStuck.value = false
-        assertFalse(ready().replySaveStuck)
+        chat.stuckPage.value = null
+        assertNull(ready().stuckPage)
     }
 
     @Test
     fun `the stuck banner's Refresh reloads the page only when tapped`() = runTest {
         openReadyChat()
-        chat.replySaveStuck.value = true
+        chat.stuckPage.value = StuckPage.ReplySave
         assertTrue(lease.leaseCalls.isEmpty())
 
         viewModel.onRefreshStuckPage()

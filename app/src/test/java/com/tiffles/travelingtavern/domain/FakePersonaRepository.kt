@@ -27,8 +27,6 @@ class FakePersonaRepository : PersonaRepository {
     val saved = mutableListOf<Pair<String, PersonaChanges>>()
     val deleted = mutableListOf<String>()
     val defaults = mutableListOf<Pair<String, Boolean>>()
-    val countedTexts = mutableListOf<String>()
-    var tokenCount: Int? = 7
 
     override suspend fun refresh() {
         refreshCalls++
@@ -53,11 +51,6 @@ class FakePersonaRepository : PersonaRepository {
     override suspend fun delete(avatarId: String): Result<Unit> = act { deleted += avatarId }
 
     override suspend fun setDefault(avatarId: String, isDefault: Boolean): Result<Unit> = act { defaults += avatarId to isDefault }
-
-    override suspend fun countTokens(text: String): Int? {
-        countedTexts += text
-        return tokenCount
-    }
 
     private suspend fun <T> act(block: () -> T): Result<T> {
         actionGate?.await()

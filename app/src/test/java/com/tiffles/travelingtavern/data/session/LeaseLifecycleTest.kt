@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.data.service.ReplyServiceWork
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import io.mockk.coEvery
@@ -15,6 +16,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1304,14 +1306,227 @@ class LeaseLifecycleTest {
         coVerify(exactly = 1) { client.interruptReply() }
     }
 
+    // -- A request to a service (a voice, a text, a picture)
+
+    /** Started, holder, in the foreground; then the page asks a service. */
+    private fun TestScope.requestInForeground(): LeaseLifecycle {
+        val lifecycle = lifecycle()
+        foreground.value = true
+        runCurrent()
+        report()
+        store.onServiceRequest(true)
+        runCurrent()
+        return lifecycle
+    }
+
+    private fun TestScope.requestEnds() {
+        store.onServiceRequest(false)
+        runCurrent()
+    }
+
+    @Test
+    fun `the service runs from a request's start to its end`() = runTest {
+        requestInForeground()
+        assertEquals(listOf(ReplyServiceWork.ServiceRequest), replyService.works)
+        assertEquals(0, replyService.stops)
+
+        requestEnds()
+        assertEquals(1, replyService.stops)
+    }
+
+    @Test
+    fun `leaving during a request releases at once and keeps the service until the answer`() = runTest {
+        requestInForeground()
+        toBackground()
+        assertEquals(1, uploader.calls.size)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(0, replyService.stops)
+        coVerify(exactly = 0) { client.interruptReply() }
+
+        requestEnds()
+        assertEquals(1, replyService.stops)
+        assertEquals(1, uploader.calls.size)
+    }
+
+    @Test
+    fun `a request that ends during the release keeps the service until it is written`() = runTest {
+        uploader.gate = CompletableDeferred()
+        requestInForeground()
+        toBackground()
+        requestEnds()
+        assertEquals(0, replyService.stops)
+
+        uploader.gate?.complete(true)
+        runCurrent()
+        assertEquals(1, replyService.stops)
+    }
+
+    @Test
+    fun `a page load ends a request`() = runTest {
+        requestInForeground()
+        store.onPageStarted()
+        runCurrent()
+
+        assertEquals(1, replyService.stops)
+    }
+
+    @Test
+    fun `a request that starts in the background starts no service`() = runTest {
+        lifecycle()
+        report()
+        goBackground()
+        store.onServiceRequest(true)
+        runCurrent()
+
+        assertEquals(0, replyService.starts)
+    }
+
+    @Test
+    fun `without the service a request changes nothing about leaving`() = runTest {
+        replyService.supported = false
+        requestInForeground()
+        toBackground()
+        requestEnds()
+
+        assertEquals(0, replyService.starts)
+        assertEquals(1, uploader.calls.size)
+    }
+
+    @Test
+    fun `the service stays on until both a reply and a request are over, each with a time limit of its own`() = runTest {
+        replyInForeground()
+        store.onServiceRequest(true)
+        runCurrent()
+        report(busy = false)
+        runCurrent()
+        assertEquals(ReplyServiceWork.ServiceRequest, replyService.works.last())
+        assertEquals(0, replyService.stops)
+        requestEnds()
+        assertEquals(1, replyService.stops)
+
+        store.onServiceRequest(true)
+        runCurrent()
+        report(busy = true)
+        runCurrent()
+        assertEquals(ReplyServiceWork.Reply, replyService.works.last())
+        requestEnds()
+        assertEquals(1, replyService.stops)
+        report(busy = false)
+        runCurrent()
+        assertEquals(2, replyService.stops)
+    }
+
+    @Test
+    fun `in the background the reply's end neither starts nor stops a service that a request needs`() = runTest {
+        replyInForeground()
+        store.onServiceRequest(true)
+        runCurrent()
+        toBackground()
+        val starts = replyService.starts
+        report(busy = false)
+        runCurrent()
+
+        assertEquals(starts, replyService.starts)
+        assertEquals(0, replyService.stops)
+        assertEquals(1, uploader.calls.size)
+    }
+
+    @Test
+    fun `a long request renews the service in the foreground, and not in the background`() = runTest {
+        requestInForeground()
+        advanceTimeBy(5.minutes)
+        runCurrent()
+        assertEquals(3, replyService.starts)
+
+        toBackground()
+        advanceTimeBy(5.minutes)
+        runCurrent()
+        assertEquals(3, replyService.starts)
+        toForeground()
+        assertEquals(4, replyService.starts)
+        advanceTimeBy(119.seconds)
+        runCurrent()
+        assertEquals(4, replyService.starts)
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(5, replyService.starts)
+
+        requestEnds()
+        advanceTimeBy(5.minutes)
+        runCurrent()
+        assertEquals(5, replyService.starts)
+        assertEquals(1, replyService.stops)
+    }
+
+    @Test
+    fun `a return starts the service again for a request that outlasted it, and a late stop leaves that alone`() = runTest {
+        uploader.gate = CompletableDeferred()
+        val lifecycle = requestInForeground()
+        toBackground()
+        lifecycle.onReplyServiceTimeout { events += "serviceStopped" }
+        runCurrent()
+        toForeground()
+        assertEquals(2, replyService.starts)
+
+        uploader.gate?.complete(true)
+        advanceTimeBy(10.seconds)
+        runCurrent()
+        assertEquals(0, replyService.stops)
+        assertFalse("serviceStopped" in events)
+        requestEnds()
+        assertEquals(1, replyService.stops)
+    }
+
+    @Test
+    fun `a renewal during a reply keeps the reply's notification`() = runTest {
+        replyInForeground()
+        store.onServiceRequest(true)
+        advanceTimeBy(5.minutes)
+        runCurrent()
+
+        assertEquals(setOf(ReplyServiceWork.Reply), replyService.works.toSet())
+    }
+
+    @Test
+    fun `a reply beside a request is still interrupted at the deadline`() = runTest {
+        replyInForeground()
+        store.onServiceRequest(true)
+        toBackground()
+        advanceTimeBy(45_001)
+        runCurrent()
+        replyEndsAndSaves()
+
+        assertEquals(listOf("stop", "saved", "upload"), events)
+        assertEquals(0, replyService.stops)
+        requestEnds()
+        assertEquals(1, replyService.stops)
+    }
+
+    @Test
+    fun `the time limit stops the service while a request still runs, once`() = runTest {
+        val lifecycle = requestInForeground()
+        toBackground()
+        lifecycle.onReplyServiceTimeout { events += "serviceStopped" }
+        runCurrent()
+        assertEquals(listOf("upload", "serviceStopped"), events)
+        assertEquals(1, replyService.stops)
+
+        requestEnds()
+        assertEquals(1, replyService.stops)
+        coVerify(exactly = 0) { client.interruptReply() }
+    }
+
     private inner class FakeReplyService : ReplyServiceController {
         override var supported = true
         var startResult = true
         var starts = 0
         var stops = 0
+        val works = mutableListOf<ReplyServiceWork>()
 
-        override fun start(): Boolean {
+        override fun start(work: ReplyServiceWork): Boolean {
             starts++
+            works += work
             return startResult
         }
 

@@ -8,6 +8,8 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Why a lorebook action failed. */
 enum class LorebookFailure {
@@ -22,6 +24,9 @@ enum class LorebookFailure {
 
     /** A reply is generating or not saved yet, so the chat can't be saved now. */
     Busy,
+
+    /** The open chat is still being read, so it can't be saved now. */
+    ChatLoading,
 
     /**
      * A create (lorebook or new entry) got no answer in time: SillyTavern may still have saved it,
@@ -60,6 +65,16 @@ interface LorebookRepository {
     /** Creates an empty lorebook; returns the name SillyTavern saved it under. */
     suspend fun create(name: String): Result<String>
 
+    /**
+     * Saves the lorebook inside [characterId]'s card under a name no lorebook has yet, and makes it the
+     * character's Primary. [again]: an earlier try for this character didn't succeed; a lorebook it
+     * saved is then linked instead of saved a second time.
+     */
+    suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit>
+
+    /** After [addCardLorebook] got no answer in time: what is still to be saved then isn't. */
+    suspend fun stopAddingCardLorebook()
+
     /** Deletes a lorebook the way SillyTavern's own Delete button does. */
     suspend fun delete(name: String): Result<Unit>
 
@@ -84,9 +99,9 @@ interface LorebookRepository {
 
     /**
      * Character [characterId]'s chat [chatFile]'s lorebook, read from the page.
-     * [LorebookFailure.NotFound]: that chat isn't the one the page has open.
+     * [LorebookFailure.NotFound]: that chat isn't the one the page has open. [limit]: the longest wait for the answer.
      */
-    suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook>
+    suspend fun chatLorebook(characterId: String, chatFile: String, limit: Duration = 10.seconds): Result<ChatLorebook>
 
     /**
      * Makes [lorebook] character [characterId]'s chat [chatFile]'s lorebook (null removes it),
@@ -118,7 +133,4 @@ interface LorebookRepository {
      * deleted once the new one is saved.
      */
     suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit>
-
-    /** Tokens in [text] with SillyTavern's current tokenizer, or null if it didn't answer. */
-    suspend fun countTokens(text: String): Int?
 }

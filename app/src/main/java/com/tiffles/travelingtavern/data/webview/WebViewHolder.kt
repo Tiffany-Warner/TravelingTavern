@@ -230,8 +230,8 @@ class WebViewHolder @Inject constructor(
 
     /**
      * Loads the saved server when the WebView is created and again only if its URL changes.
-     * A settings change while the page is in an error state (other than SillyTavern's sign-in
-     * page or its welcome popup) also retries, so fixing the login on Connect recovers without a manual Retry. So does saving the *same* settings
+     * A changed login while the page is in an error state (other than SillyTavern's sign-in page or its
+     * welcome popup) also retries, so fixing it on Connect recovers without a manual Retry. So does saving the *same* settings
      * again (which changes nothing in the store): with the page in an error state, Save on
      * Connect means "try this server now".
      */
@@ -240,9 +240,16 @@ class WebViewHolder @Inject constructor(
             repository.observe().collect { config ->
                 serverBaseUrl = config?.baseUrl
                 updateCanGoBack(view)
-                credentials = repository.credentials()
+                val login = repository.credentials()
+                val error = (pageState.value as? PageState.Error)?.error
+                val loadAgain = loadsAgainOnSettingsWrite(
+                    addressChanged = config?.baseUrl != loadedBaseUrl,
+                    loginChanged = login != credentials,
+                    error = error
+                )
+                credentials = login
                 val baseUrl = config?.baseUrl ?: return@collect
-                if (baseUrl != loadedBaseUrl || pageState.value.isRetriedOnSettingsChange()) load(view, baseUrl)
+                if (loadAgain) load(view, baseUrl)
             }
         }
         scope.launch {
@@ -254,14 +261,6 @@ class WebViewHolder @Inject constructor(
             }
         }
     }
-
-    /**
-     * An error page loads again on any settings change, but SillyTavern's sign-in page and its
-     * welcome popup don't: the user may be typing there in full SillyTavern while the app saves
-     * something unrelated (opening full SillyTavern the first time saves that its notice was seen).
-     */
-    private fun PageState.isRetriedOnSettingsChange(): Boolean =
-        this is PageState.Error && error != PageError.SignInRequired && error != PageError.SetupNeeded
 
     private fun load(view: WebView, baseUrl: String) {
         loadedBaseUrl = baseUrl

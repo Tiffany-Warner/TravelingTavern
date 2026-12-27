@@ -17,6 +17,7 @@ import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration
 import java.time.Instant
 
 /** In-memory [CharacterRepository] for tests; set the flows directly. */
@@ -82,7 +83,7 @@ class FakeCharacterRepository : CharacterRepository {
     /** When set, [loadCharacterCard] suspends until it completes. */
     var loadGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+    override suspend fun loadCharacterCard(characterId: String, limit: Duration): Result<CharacterCard> {
         loadedCards += characterId
         loadGate?.await()
         return card?.let { Result.success(it) } ?: Result.failure(EditCharacterException("failed"))
@@ -98,6 +99,19 @@ class FakeCharacterRepository : CharacterRepository {
         updates += characterId to changes
         updateGate?.await()
         return if (updateSucceeds) Result.success(Unit) else Result.failure(EditCharacterException("failed"))
+    }
+
+    /** The lists [saveOtherGreetings] was given, with their character. */
+    val savedGreetings = mutableListOf<Pair<String, List<String>>>()
+    var greetingsSucceed = true
+
+    /** When set, [saveOtherGreetings] suspends until it completes. */
+    var greetingsGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun saveOtherGreetings(characterId: String, greetings: List<String>): Result<Unit> {
+        savedGreetings += characterId to greetings
+        greetingsGate?.await()
+        return if (greetingsSucceed) Result.success(Unit) else Result.failure(EditCharacterException("failed"))
     }
 
     /** Characters [deleteCharacter] was asked to delete, in order. */

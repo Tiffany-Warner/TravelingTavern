@@ -208,7 +208,7 @@ class ChatsViewModelTest {
     }
 
     @Test
-    fun `a delete refused while the reply saves says to wait for it`() = runTest {
+    fun `a delete refused while the reply saves or the chat is read says which`() = runTest {
         collectState()
         val events = mutableListOf<ChatsEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
@@ -218,7 +218,12 @@ class ChatsViewModelTest {
 
         viewModel.onConfirmDelete()
 
-        assertEquals(listOf(ChatsEvent.DeleteFailed(busy = true)), events)
+        repository.deleteResult = DeleteChatResult.ChatLoading
+        viewModel.onChatLongPress(twoBobChats())
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+
+        assertEquals(listOf(ChatsEvent.DeleteFailed(busy = true), ChatsEvent.ChatLoading), events)
         assertEquals(listOf("Bob - 2", "Bob - 1"), visibleFiles())
     }
 

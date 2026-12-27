@@ -37,5 +37,8 @@ internal class ReviewEnding {
 
 /** What a review screen says when an answer didn't go through. */
 @StringRes
-internal fun reviewFailureText(reason: MemoryBooksFailure): Int =
-    if (reason == MemoryBooksFailure.Changed) R.string.memory_review_changed else R.string.memory_review_failed
+internal fun reviewFailureText(reason: MemoryBooksFailure): Int = when (reason) {
+    MemoryBooksFailure.Changed -> R.string.memory_review_changed
+    MemoryBooksFailure.ChatLoading -> R.string.chat_loading_try_again
+    else -> R.string.memory_review_failed
+}

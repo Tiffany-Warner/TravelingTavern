@@ -20,6 +20,12 @@ object SettingsKeys {
     /** Chats hidden from the Chats tab, as `avatar/chatFile` keys. */
     val HIDDEN_CHATS = stringSetPreferencesKey("hidden_chats")
 
+    /** The app's light or dark choice, as the name of an `Appearance`. */
+    val APPEARANCE = stringPreferencesKey("appearance")
+
+    /** The voices chosen for characters among this phone's, as JSON by server. */
+    val PHONE_VOICES = stringPreferencesKey("phone_voices")
+
     /** The one-time desktop extension dialog was shown. */
     val EXTENSION_PROMPT_SHOWN = booleanPreferencesKey("extension_prompt_shown")
 

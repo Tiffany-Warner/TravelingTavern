@@ -49,6 +49,9 @@ enum class ChatLorebookError {
     /** A reply is generating or not saved yet. */
     Busy,
 
+    /** The chat is still being read. */
+    ChatLoading,
+
     /** The page has another chat open now. */
     NotOpen
 }
@@ -130,11 +133,15 @@ class ChatLorebookViewModel @Inject constructor(
         }
     }
 
-    /** Closes the sheet; a change being saved is neither cancelled nor undone. */
-    fun dismiss() {
+    /** Closes the sheet; a change being saved is neither cancelled nor undone. [onSettled]: called once it has ended. */
+    fun dismiss(onSettled: () -> Unit = {}) {
         loadJob?.cancel()
         session++
         sheet.value = SheetState()
+        viewModelScope.launch {
+            writeJob?.join()
+            onSettled()
+        }
     }
 
     /** Sets [name] at once when the chat has no lorebook; otherwise asks before replacing. */
@@ -182,6 +189,7 @@ class ChatLorebookViewModel @Inject constructor(
                 .onFailure { error ->
                     val reason = when (error.failure()) {
                         LorebookFailure.Busy -> ChatLorebookError.Busy
+                        LorebookFailure.ChatLoading -> ChatLorebookError.ChatLoading
                         LorebookFailure.NotFound -> ChatLorebookError.NotOpen
                         else -> ChatLorebookError.Failed
                     }

@@ -56,7 +56,9 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     private val _status = MutableStateFlow<LeaseStatus>(LeaseStatus.NotReported)
     private val _unprotected = MutableStateFlow(false)
     private val _replyInterrupted = MutableStateFlow(false)
+    private val _interrupts = MutableStateFlow(0)
     private val _chatSaves = MutableStateFlow(0)
+    private val _askingService = MutableStateFlow(false)
     private val _reports = MutableStateFlow(0)
     private val _modelBanner = MutableStateFlow<ModelBanner?>(null)
     // No replay: a notice nobody is collecting at that moment (Chat not on screen) is dropped.
@@ -86,8 +88,14 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     /** How many `chatSaved` reports the page has sent (the interrupt waits for the next one). */
     val chatSaves: StateFlow<Int> = _chatSaves.asStateFlow()
 
+    /** The page is waiting for a voice, a text or a picture from a service. */
+    val askingService: StateFlow<Boolean> = _askingService.asStateFlow()
+
     /** A reply was stopped because the app went to the background, not yet shown in Chat. */
     val replyInterrupted: StateFlow<Boolean> = _replyInterrupted.asStateFlow()
+
+    /** How often the app stopped what SillyTavern was writing because it was in the background. */
+    val interrupts: StateFlow<Int> = _interrupts.asStateFlow()
 
     /** The Chat screen's "Not connected to a model" banner, or null when it isn't shown. */
     val modelBanner: StateFlow<ModelBanner?> = _modelBanner.asStateFlow()
@@ -158,6 +166,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         useHerePending = false
         preCheckPark = null
         appReloadRequested = false
+        _askingService.value = false
         publish()
     }
 
@@ -251,12 +260,18 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         _chatSaves.value++
     }
 
+    /** A `serviceRequest`: the page waits for a service, or its last request is over. */
+    fun onServiceRequest(running: Boolean) {
+        _askingService.value = running
+    }
+
     /** The background interrupt stopped a reply: the Chat screen tells the user on return. */
     fun onReplyInterrupted() {
         _replyInterrupted.value = true
+        _interrupts.value++
     }
 
-    /** The Chat screen showed the interrupted-reply notice. */
+    /** The Chat screen showed the interrupted-reply notice, or it was a character's draft, which has its own. */
     fun onReplyInterruptedShown() {
         _replyInterrupted.value = false
     }

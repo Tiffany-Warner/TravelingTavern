@@ -1,7 +1,8 @@
 // TravelingTavern bridge part for the Memory Books extension. Injected by the app just before
 // bridge.js, which calls the factory below once with its kit (post, postError, context, openChat,
-// memoryBooksOn, memoryBooksVersion, translate) and adds the returned actions to window.__ttBridge. Memory
-// Books' names come only from window.__ttSelectors.memoryBooks (st-selectors.js).
+// memoryBooksOn, memoryBooksVersion, translate, readLorebook, popupModule, appInForeground) and adds
+// the returned actions to window.__ttBridge. Memory Books' names come only from
+// window.__ttSelectors.memoryBooks (st-selectors.js).
 //
 // Memory preview: while Memory Books is installed and on, posts `memoryPreview` when its preview
 // pop-up opens (with the chat open then: Memory Books shows a memory's preview only while the chat
@@ -12,6 +13,18 @@
 // per summary and answered with `answerSummaryPreview`. Memory Books may ask the model again after
 // an answer and open the next round's pop-up, whichever chat is open by then.
 //
+// Copies of a preview: Memory Books can open the same review twice for one job. The second pop-up is
+// taken away as it opens, without an answer, so there is only ever one to answer.
+//
+// Pop-up waiting: `popupWaiting` says when a SillyTavern pop-up the app doesn't show itself is open.
+//
+// Making a summary: `requestSummarySources` answers `summarySources` with what each kind of summary
+// can be made from, without opening anything. `makeSummary` (always a user's tap) opens Memory Books'
+// own pop-ups unseen, fills them, reads them back and presses Run once, only when everything is what
+// the user saw; else it closes them and says why (`summaryStarted`). A pop-up it gave up on that still
+// opens within a minute is closed too, unless it may be one the user opened. `summaryFailed` follows
+// when Memory Books then shows an error and has no Jobs drawer to show it in.
+//
 // Memory jobs: Memory Books' Jobs drawer lists the open chat's jobs. Each change other than the
 // elapsed time is posted as `memoryJobs` with that chat; `cancelMemoryJob` and `retryMemoryJob`
 // press the drawer's own buttons.
@@ -19,7 +32,8 @@
 // Memory Book: posts `memoryBooksState` (on or off) when SillyTavern is ready and `memoryBookChanged`
 // after a lorebook save; `requestMemoryBook` answers with the open chat's book, its boundary and
 // Memory Books' entries in it, `requestMemories` with one book's entries. `makeMemory` runs
-// Memory Books' own command for the next memory or for chosen messages (always a user's tap).
+// Memory Books' own command for the next memory or for chosen messages (always a user's tap), and
+// `memoryCommandOver` follows once Memory Books is done with it.
 //
 // Chat display: `requestChatDisplay` / `setChatDisplay` read and save Memory Books' line where
 // memories end, its jump button and its Clip button, saved with SillyTavern's settings save.
@@ -45,7 +59,7 @@
 // app's copy back, all on the file read fresh, as for the summary prompts. Memory Assistance is
 // never written.
 //
-// Busy check: `busy()` (Memory Books making a memory) and `onChange(fn)` (its next jobs change or
+// Busy check: `busy()` (Memory Books making a memory, or a summary being started) and `onChange(fn)` (its next jobs change or
 // lorebook save) let bridge.js hold a page reload until the memory is done.
 //
 // Choosing messages: `startPicking` takes taps on the chat's messages (posting `messagePicked`
@@ -60,7 +74,12 @@
         const S = window.__ttSelectors;
         const MB = S.memoryBooks;
         const P = MB.preview;
+        const Q = S.popups;
         let observer = null;
+        /** SillyTavern's pop-up module; null when it couldn't be loaded (copies of a preview then stay). */
+        let popupApi = null;
+        /** What each preview pop-up held when it opened (see `openingText`). */
+        const openedAs = new WeakMap();
         let lastId = 0;
         /**
          * The preview the app was told about: `{ id, dialog, chat }`, with `locked` and `fields` (as
@@ -78,8 +97,13 @@
             reportState(ctx);
             startJobs(ctx);
             if (observer) return;
-            Promise.all([kit.memoryBooksOn(), checkedVersion(MB.previewVersions)]).then(function (results) {
+            const popups = kit.popupModule().catch(function (e) {
+                kit.postError('Pop-up module failed: ' + e);
+                return null;
+            });
+            Promise.all([kit.memoryBooksOn(), checkedVersion(MB.previewVersions), popups]).then(function (results) {
                 if (!results[0] || !results[1] || observer || !document.body || typeof MutationObserver !== 'function') return;
+                popupApi = results[2];
                 // Pop-ups are appended to the body itself; a closing one fires `close` (see show()).
                 observer = new MutationObserver(check);
                 observer.observe(document.body, { childList: true });
@@ -98,8 +122,105 @@
             return versions.some(function (prefix) { return version === prefix || version.indexOf(prefix + '.') === 0; });
         }
 
-        /** Reports the shown preview closing, then a newly open one. One at a time: the next waits for this one to close. */
+        function isLive(dialog) {
+            return !!dialog.open && dialog.isConnected && !dialog.hasAttribute(Q.closing);
+        }
+
+        /**
+         * Takes away each newly opened preview that is a copy: another live pop-up of the same kind
+         * opened with the same text, in the same chat. Memory Books opens one pop-up per redraw of
+         * its Jobs drawer while a job waits for review, so two quick redraws open two for one job;
+         * both would act on it. The first one stays, whatever was edited in it since.
+         */
+        function removeCopies() {
+            const live = Array.from(document.querySelectorAll(P.popup)).filter(isLive);
+            live.forEach(function (dialog) {
+                if (openedAs.has(dialog)) return;
+                const text = openingText(dialog);
+                openedAs.set(dialog, text);
+                const isCopy = text !== null && live.some(function (other) {
+                    return other !== dialog && isLive(other) && openedAs.get(other) === text;
+                });
+                if (isCopy && popupApi) removeUnanswered(dialog);
+            });
+        }
+
+        /**
+         * Everything a preview pop-up shows, with the open chat, as one string: titles, texts,
+         * keywords and what they were made from. Null for another pop-up, or when a part is missing,
+         * the sources included: that one is never taken for a copy.
+         */
+        function openingText(dialog) {
+            if (dialog.querySelector(P.summaries.list)) {
+                const found = readSummaries(dialog);
+                const cards = found ? cardInfos(found) : [];
+                if (!cards.length || !cards.every(function (card) { return card.sources.length > 0; })) return null;
+                return JSON.stringify(['summaries', currentChatId(), found.tier, found.saved, found.leftOver, cards]);
+            }
+            const fields = controls(dialog);
+            const scene = Array.from(dialog.querySelectorAll(P.sceneLines)).map(textOf);
+            return fields && scene.length ? JSON.stringify(['memory', currentChatId(), memoryFields(fields), scene]) : null;
+        }
+
+        /**
+         * Removes [dialog] without giving Memory Books an answer: an answer, even Cancel, would end
+         * or change the job whose first review is still open. SillyTavern moves its toasts into the
+         * newest pop-up, so they are moved out first.
+         */
+        function removeUnanswered(dialog) {
+            try {
+                dialog.setAttribute(Q.closing, '');
+                popupApi[Q.fixToasts]();
+                const open = popupApi[Q.popup][Q.util][Q.list];
+                const index = open.findIndex(function (popup) { return popup[Q.dialog] === dialog; });
+                if (index >= 0) open.splice(index, 1);
+                dialog.close();
+                dialog.remove();
+            } catch (e) {
+                dialog.removeAttribute(Q.closing);
+                kit.postError('Removing a copied review failed: ' + e);
+            }
+        }
+
+        /**
+         * Reads the page's pop-ups again: copies and a late pop-up of the app's own go, a preview
+         * opening or closing and a waiting pop-up are reported.
+         */
         function check() {
+            removeCopies();
+            closeLate();
+            reportPreview();
+            reportWaiting();
+        }
+
+        let lastWaiting = false;
+
+        function liveDialogs() {
+            return Array.from(document.querySelectorAll(Q.open)).filter(isLive);
+        }
+
+        /**
+         * Posts `popupWaiting` when a pop-up that has to be answered in the page opens or the last one
+         * closes. A preview the app shows, or will show after the open one, isn't one of them, nor a
+         * pop-up the app is closing itself. Checks again when one closes: it may stay in the page.
+         */
+        function reportWaiting() {
+            if (starting) return;
+            const dialogs = liveDialogs().filter(function (dialog) {
+                if (dialog.querySelector(Q.loader) || dialog.classList.contains(U.driven)) return false;
+                const isPreview = !!dialog.querySelector(P.summaries.list) || !!dialog.querySelector(P.content);
+                return !(isPreview && shown);
+            });
+            // Adding the same listener again does nothing.
+            dialogs.forEach(function (dialog) { dialog.addEventListener('close', check); });
+            const waiting = dialogs.length > 0;
+            if (waiting === lastWaiting) return;
+            lastWaiting = waiting;
+            kit.post('popupWaiting', { waiting: waiting });
+        }
+
+        /** Reports the shown preview closing, then a newly open one. One at a time: the next waits for this one to close. */
+        function reportPreview() {
             if (shown && !(shown.dialog.open && shown.dialog.isConnected)) closeShown();
             if (shown) return;
             // Fields, buttons or the chat missing: that one isn't posted, and Memory Books' own pop-up stays in the chat.
@@ -142,9 +263,11 @@
             shown = { id: ++lastId, dialog: dialog, chat: chat, tier: found.tier, saved: found.saved, leftOver: found.leftOver, cards: cards };
             dialog.addEventListener('close', check);
             watchAnswer(shown);
+            const level = J.summaryTitles.indexOf(found.tier) + 1;
             kit.post('summaryPreview', {
                 id: shown.id,
                 tier: found.tier,
+                level: level > 0 ? level : undefined,
                 choices: found.choices,
                 saved: found.saved,
                 leftOver: found.leftOver,
@@ -238,12 +361,18 @@
          * `discard` presses Cancel. Answers `memoryPreviewResult`
          * tagged [requestId]: ok, `gone` when that preview isn't open any more, or `mismatch` when a
          * save finds its fields edited in the pop-up since the app read them; nothing is written then.
+         * A save is `loading` while the chat is being read: Memory Books hides the memory's messages and
+         * saves the chat after it.
          */
         function answerMemoryPreview(requestId, id, action, title, content, keywords) {
             const current = shown && shown.id === id && !shown.tier && shown.dialog.open ? shown : null;
             const fields = current && controls(current.dialog);
             if (!fields) {
                 kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'gone' });
+                return;
+            }
+            if (action === 'save' && kit.chatIncomplete()) {
+                kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: 'loading' });
                 return;
             }
             try {
@@ -256,6 +385,8 @@
                     setValue(fields.content, String(content));
                     setValue(fields.keywords, (Array.isArray(keywords) ? keywords : []).map(String).join(', '));
                     current.fields = memoryFields(fields);
+                    kit.noteChatWrite();
+                    reviewSavedAt = Date.now();
                     fields.save.click();
                 } else if (action === 'discard') {
                     fields.cancel.click();
@@ -376,6 +507,7 @@
             const current = shown && shown.id === id && shown.tier && shown.dialog.open ? shown : null;
             const refuse = function (error) { kit.post('memoryPreviewResult', { requestId: requestId, ok: false, error: error }); };
             if (!current) return refuse('gone');
+            if (action === 'save' && kit.chatIncomplete()) return refuse('loading');
             try {
                 const found = readSummaries(current.dialog);
                 if (!found) return refuse('mismatch');
@@ -387,6 +519,8 @@
                     }
                     cards.forEach(function (card, i) { fillCard(found.cards[i], card, found.choices); });
                     current.cards = cardInfos(found);
+                    kit.noteChatWrite();
+                    reviewSavedAt = Date.now();
                     current.dialog.querySelector(P.save).click();
                 } else if (action === 'retry') {
                     if (!untouched(texts(cardInfos(found)), texts(current.cards))) return refuse('mismatch');
@@ -459,6 +593,24 @@
             return active || await isProcessing();
         }
 
+        /** When the user last saved a review, in ms since 1970. */
+        let reviewSavedAt = -Infinity;
+        /** How long a saved review counts as being written while Memory Books still says it is busy. */
+        const REVIEW_SAVE_LIMIT = 60000;
+
+        /**
+         * Memory Books is making or saving a memory, at whose end it hides messages and saves the chat:
+         * no re-read may empty it then. Not while one only waits for the user's review, nor for those
+         * queued behind it.
+         */
+        async function writesChat() {
+            const hasJob = function (state) { return currentJobs.some(function (job) { return job.state === state; }); };
+            if (hasJob('making')) return true;
+            const isReview = (shown && shown.dialog.open) || hasJob('review');
+            if (isReview && Date.now() - reviewSavedAt >= REVIEW_SAVE_LIMIT) return false;
+            return hasJob('waiting') || isProcessing();
+        }
+
         /** Follows the Jobs drawer while Memory Books is on and a checked version; again after each chat change. */
         function startJobs(ctx) {
             Promise.all([kit.memoryBooksOn(), checkedVersion(J.versions)]).then(async function (results) {
@@ -487,8 +639,8 @@
         async function loadJobLabels() {
             const t = function (pair) { return kit.translate(pair[0], pair[1]); };
             const L = J.labels;
-            const found = await Promise.all([t(L.queued), t(L.canceled), t(L.memory), t(L.range)]);
-            return { queued: found[0], canceled: found[1], memory: found[2], range: rangePattern(found[3]) };
+            const found = await Promise.all([t(L.queued), t(L.canceled), t(L.memory), t(L.range), t(L.blocked)]);
+            return { queued: found[0], canceled: found[1], memory: found[2], range: rangePattern(found[3]), blocked: found[4] };
         }
 
         /** The range line as a pattern: the template with its `{{start}}` and `{{end}}` as numbers. */
@@ -572,9 +724,10 @@
         }
 
         /**
-         * One row as `{ id, state, kind, title, start?, end?, elapsed?, error? }`, or null for a
+         * One row as `{ id, state, kind, title, start?, end?, elapsed?, error?, changed? }`, or null for a
          * completed or canceled job (also one stopped with Cancel, which Memory Books shows as failed),
          * or a row without a job id. State: making, waiting, review, failed.
+         * `changed`: a summary Memory Books won't save, because its memories changed meanwhile.
          */
         function readJob(row) {
             const state = jobState(row);
@@ -582,6 +735,8 @@
             if (!state || !holder) return null;
             const title = textOf(row.querySelector(J.title));
             const job = { id: holder.getAttribute(J.jobIdAttr), state: state, kind: title === jobLabels.memory ? 'memory' : 'other', title: title };
+            const tier = J.summaryTitles.indexOf(title) + 1;
+            if (job.kind === 'other' && tier > 0) job.tier = tier;
             row.querySelectorAll(J.meta).forEach(function (meta) {
                 const line = textOf(meta);
                 const range = jobLabels.range.exec(line);
@@ -595,6 +750,7 @@
             });
             const error = textOf(row.querySelector(J.error));
             if (error) job.error = error;
+            if (job.kind === 'other' && textOf(row.querySelector(J.status)) === jobLabels.blocked) job.changed = true;
             return job;
         }
 
@@ -648,6 +804,11 @@
 
         /** Memory Books' Retry for failed job [jobId]: Retry All for a memory job, Retry for other kinds. */
         function retryMemoryJob(requestId, jobId) {
+            // The job reads the chat's messages, and may be done and saved before they are back.
+            if (kit.chatIncomplete()) {
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'loading' });
+                return;
+            }
             pressJobButton('retryMemoryJob', requestId, jobId, [J.retryAll, J.retry]);
         }
 
@@ -700,7 +861,8 @@
          * The Memory Book of character [characterId]'s chat [chatFile], which must be the open chat
          * (`notOpen` otherwise): its name (null when none), the mode, the boundary, the chat's length,
          * whether Memory Books is making a memory, its previews and overlap settings, the name
-         * of the profile the chat's memories use and the book's Memory Books entries.
+         * of the profile the chat's memories use, whether the app can start a summary in this version,
+         * and the book's Memory Books entries.
          */
         function requestMemoryBook(requestId, characterId, chatFile) {
             answerBook(requestId, 'requestMemoryBook', async function () {
@@ -720,11 +882,12 @@
                     book: data ? name : null,
                     manual: manual,
                     boundary: Number.isInteger(mine[MB.boundary]) ? mine[MB.boundary] : null,
-                    messageCount: (ctx[S.context.chat] || []).length,
+                    messageCount: await kit.messageCount(),
                     processing: await isProcessing(),
                     previews: settings[MB.previews] === true,
                     overlapAllowed: settings[MB.allowOverlap] === true,
                     profile: profile && typeof profile.name === 'string' ? profile.name : null,
+                    summaries: await checkedVersion(U.versions),
                     entries: data ? memoryEntries(data) : [],
                 };
             });
@@ -810,10 +973,17 @@
          * Memory Books' `/scenememory start-end` when [start] and [end] are both message ids, else
          * `/nextmemory`. Answers `memoryJobResult` tagged [requestId] once the command has started:
          * Memory Books may still show its own pop-up in the page (no book, a long scene) before its
-         * job starts. `failed` when the command isn't there or throws at once.
+         * job starts. `loading` while the chat is being read again; `failed` when the command isn't there
+         * or throws at once. After an ok, `memoryCommandOver` follows (see [commandOver]).
          */
         function makeMemory(requestId, start, end) {
+            // Memory Books saves the range in the chat; the app gives up before a slow chat is there again.
+            if (kit.chatIncomplete()) {
+                kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'loading' });
+                return;
+            }
             try {
+                kit.noteChatWrite();
                 const parser = kit.context()[S.context.slashCommandParser];
                 const scene = Number.isInteger(start) && Number.isInteger(end);
                 const name = scene ? MB.commands.scene : MB.commands.next;
@@ -825,12 +995,31 @@
                     if (scene) return sceneMade(start, end, before, chatId);
                 }).catch(function (e) {
                     kit.postError('makeMemory failed: ' + e, 'makeMemory');
-                });
+                }).then(function () { return commandOver(requestId); });
                 kit.post('memoryJobResult', { requestId: requestId, ok: true });
             } catch (e) {
                 kit.postError('makeMemory failed: ' + e, 'makeMemory');
                 kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'failed' });
             }
+        }
+
+        /** How long [commandOver] waits for a queued memory's row: the drawer is redrawn at least once a second. */
+        const ROW_LIMIT = 5000;
+
+        /**
+         * Posts `memoryCommandOver` tagged [requestId]: Memory Books is done with the command. With its Jobs
+         * drawer that is once the queued memory's row shows there; without it, once the memory is saved,
+         * failed or refused.
+         */
+        async function commandOver(requestId) {
+            const shown = currentJobs.some(function (job) { return ACTIVE_JOB_STATES.indexOf(job.state) >= 0; });
+            if (!shown && await isProcessing()) {
+                await new Promise(function (resolve) {
+                    busyWaiters.push(resolve);
+                    setTimeout(resolve, ROW_LIMIT);
+                });
+            }
+            kit.post('memoryCommandOver', { requestId: requestId });
         }
 
         /** The open chat's scene range as Memory Books keeps it: `{ start, end }`, null parts when unset. */
@@ -894,6 +1083,7 @@
          * Books has marked its buttons (just after a chat opens): try again on the next drawer change.
          */
         function clearOwnScene(scene) {
+            if (kit.chatIncomplete()) return false;
             const G = MB.scene;
             const now = sceneRange();
             if (currentChatId() !== scene.chatId || now.start !== scene.start || now.end !== scene.end) return true;
@@ -907,6 +1097,7 @@
             const startButton = markerButton(startMessage, G.startButton);
             // For a one-message range Memory Books marks only the start button until that is off.
             if (!startButton || (scene.start !== scene.end && !markerButton(endMessage, G.endButton))) return false;
+            kit.noteChatWrite();
             startButton.click();
             const endButton = markerButton(endMessage, G.endButton);
             if (endButton) endButton.click();
@@ -975,6 +1166,382 @@
                 kit.postError('setChatDisplay failed: ' + e, 'setChatDisplay');
                 kit.post('chatDisplay', { requestId: requestId, ok: false });
             }
+        }
+
+        // ---- Making a summary
+
+        const U = MB.summary;
+        /**
+         * How long a pop-up may take to close. Opening gets until the request's deadline: Memory Books
+         * may load its prompt files first, once per page load.
+         */
+        const CLOSE_LIMIT = 2000;
+        /** How long an error toast is still taken for the summary started last: a slow local model takes minutes per request. */
+        const FAILURE_LIMIT = 30 * 60 * 1000;
+        /** True while `makeSummary` is opening and filling Memory Books' pop-ups. */
+        let starting = false;
+        /** True once the user opened full SillyTavern during a start: a pop-up there may be theirs. */
+        let userTookOver = false;
+        /** Ends the wait for a pop-up that `makeSummary` is in, if any. */
+        let endWait = null;
+        /** How long a pop-up `makeSummary` gave up on is still closed when it opens. */
+        const LATE_LIMIT = 60 * 1000;
+        /**
+         * That pop-up: its `mark`, the `opened` ones it isn't, the `timer` that ends the watch, whether
+         * it is `closing` and whether an `other` pop-up was seen meanwhile; null when none.
+         */
+        let late = null;
+        let stopFailureWatch = null;
+
+        /** The kind an entry is: 0 a memory, 1 an Arc … 6 an Epic, as Memory Books reads it. */
+        function levelOf(entry) {
+            if (entry[E.summary] === true) {
+                const tier = Math.trunc(Number(entry[E.tier]));
+                return tier > 0 ? Math.min(tier, U.tiers) : 1;
+            }
+            return entry[E.oldArc] === true || String(entry[E.oldType] || '').toLowerCase() === E.oldTypeArc ? 1 : 0;
+        }
+
+        /** The number Memory Books sorts by. */
+        function titleNumber(title) {
+            const found = U.numbered.exec(title) || U.leading.exec(title);
+            return found ? parseInt(found[1], 10) : 0;
+        }
+
+        /**
+         * The entries of lorebook [data] a summary can be made from, in Memory Books' order: `{ uid,
+         * title, level, start?, end?, chatId?, madeFrom? }`. A [level] 0 goes into an Arc, 1 into a
+         * Chapter, and so on. `madeFrom`: how many entries a summary was made from.
+         */
+        function summarySources(data) {
+            const F = W.entry;
+            const sources = Object.values(data[W.entries] || {}).filter(function (entry) {
+                return entry && entry[E.memory] === true && !entry[F.disabled] && Number.isInteger(Number(entry[F.uid]));
+            }).map(function (entry) {
+                const item = { uid: Number(entry[F.uid]), title: String(entry[F.title] || ''), level: levelOf(entry) };
+                if (item.level === 0) {
+                    if (Number.isInteger(entry[E.start])) item.start = entry[E.start];
+                    if (Number.isInteger(entry[E.end])) item.end = entry[E.end];
+                    if (typeof entry[E.chatId] === 'string' && entry[E.chatId]) item.chatId = entry[E.chatId];
+                } else if (Array.isArray(entry[E.sources]) && entry[E.sources].length) {
+                    item.madeFrom = entry[E.sources].length;
+                }
+                return item;
+            });
+            return sources.sort(function (a, b) { return titleNumber(a.title) - titleNumber(b.title); });
+        }
+
+        /** The minimum of available entries for each kind, Arc first. */
+        function summaryMinimums(module) {
+            const saved = module[U.minimums] || {};
+            return Array.from({ length: U.tiers }, function (_, index) {
+                const value = saved[index + 1] === null || saved[index + 1] === undefined ? NaN : Number(saved[index + 1]);
+                return Number.isFinite(value) ? Math.max(1, Math.trunc(value)) : U.defaultMinimum;
+            });
+        }
+
+        function isOpenChat(characterId, chatFile) {
+            const chat = kit.openChat();
+            return !!chat && chat.characterId === characterId && chat.chatFile === chatFile;
+        }
+
+        /** The open chat's Memory Book, by name; null when it has none. */
+        function openChatBook(ctx, own, characterId) {
+            const metadata = ctx[S.context.chatMetadata] || {};
+            const manual = own[MB.moduleSettings][MB.manualMode] === true;
+            return (manual ? manualBook(own, metadata[MB.chatMetadataKey] || {}, characterId) : metadata[W.chatMetadataKey]) || null;
+        }
+
+        /**
+         * Answers `summarySources` for character [characterId]'s chat [chatFile], which must be the open
+         * chat (`notOpen` otherwise): its book (null when none), what is available in it, whether the
+         * book also holds memories of other chats, the minimums, the review setting and whether
+         * Memory Books is busy. Opens and changes nothing. [checked]: a version the app can start one in.
+         */
+        function requestSummarySources(requestId, characterId, chatFile) {
+            readSummarySources(characterId, chatFile).then(function (result) {
+                kit.post('summarySources', Object.assign({ requestId: requestId }, result));
+            }, function (e) {
+                kit.postError('requestSummarySources failed: ' + e, 'requestSummarySources');
+                kit.post('summarySources', { requestId: requestId, ok: false, error: 'failed' });
+            });
+        }
+
+        async function readSummarySources(characterId, chatFile) {
+            if (!isOpenChat(characterId, chatFile)) return { ok: false, error: 'notOpen' };
+            const ctx = kit.context();
+            const own = ownSettings(ctx);
+            if (!own) return { ok: false, error: 'failed' };
+            const module = own[MB.moduleSettings];
+            const name = openChatBook(ctx, own, characterId);
+            const checked = await checkedVersion(U.versions);
+            const data = typeof name === 'string' ? await kit.readLorebook(name) : null;
+            const busy = await memoryBusy();
+            return {
+                ok: true,
+                checked: checked,
+                book: data ? name : null,
+                manual: module[MB.manualMode] === true,
+                sources: data ? summarySources(data) : [],
+                otherChats: !!data && Object.values(data[W.entries] || {}).some(function (entry) {
+                    return entry[E.memory] === true && !!entry[E.chatId] && entry[E.chatId] !== chatFile;
+                }),
+                minimums: summaryMinimums(module),
+                review: module[G.keys.reviewSummaries] === true,
+                busy: busy,
+            };
+        }
+
+        /** Saves how many available entries Memory Books wants before it makes a summary of kind [tier]. */
+        function setSummaryMinimum(requestId, tier, minimum) {
+            writeSettings(requestId, 'setSummaryMinimum', function (own, module) {
+                const valid = Number.isInteger(tier) && tier >= 1 && tier <= U.tiers && Number.isInteger(minimum) && minimum >= 1;
+                if (!valid) return 'invalid';
+                if (!isPlainObject(module[U.minimums])) module[U.minimums] = {};
+                module[U.minimums][tier] = minimum;
+                return null;
+            });
+        }
+
+        /**
+         * Starts one summary in Memory Books, as [request] says: `{ characterId, chatFile, book, tier,
+         * entries: [{ uid, title }], originalsOff, review, deadline }` (the deadline in ms since 1970:
+         * past it nothing is started any more). Answers `summaryStarted` tagged [requestId]: ok once Run
+         * was pressed, with `jobs` (Memory Books has its Jobs drawer, so the rest shows there); else
+         * nothing was started, with the reason: `notOpen`, `unchecked`, `waiting` (a pop-up is open),
+         * `busy`, `loading` (the chat is being read), `changed` (its dialog doesn't offer what the user saw) or `failed`.
+         */
+        function makeSummary(requestId, request) {
+            if (starting || late) {
+                kit.post('summaryStarted', { requestId: requestId, ok: false, error: 'busy' });
+                return;
+            }
+            starting = true;
+            userTookOver = false;
+            const opened = [];
+            startSummary(request, opened).catch(function (e) {
+                kit.postError('makeSummary failed: ' + e, 'makeSummary');
+                return 'failed';
+            }).then(async function (error) {
+                const jobs = !!document.querySelector(J.rows);
+                if (!error && !jobs) watchFailure(requestId);
+                await closeOpened(opened);
+                starting = false;
+                wakeBusyWaiters();
+                kit.post('summaryStarted', error ? { requestId: requestId, ok: false, error: error } : { requestId: requestId, ok: true, jobs: jobs });
+                reportWaiting();
+            }).catch(function (e) {
+                starting = false;
+                kit.postError('makeSummary failed: ' + e, 'makeSummary');
+            });
+        }
+
+        /** Why a summary may not be started right now, or null. */
+        function startBlock(request) {
+            if (!isOpenChat(request.characterId, request.chatFile)) return 'notOpen';
+            if (kit.chatIncomplete()) return 'loading';
+            return kit.appInForeground() && !userTookOver && Date.now() < request.deadline ? null : 'failed';
+        }
+
+        /** The steps of `makeSummary`: null after Run, else why it wasn't pressed. Its pop-ups go into [opened]. */
+        async function startSummary(request, opened) {
+            if (!(await checkedVersion(U.versions))) return 'unchecked';
+            if (await memoryBusy()) return 'busy';
+            const blocked = startBlock(request);
+            if (blocked) return blocked;
+            if (liveDialogs().length) return 'waiting';
+            const menuItem = document.querySelector(U.menuItem);
+            if (!menuItem) return 'failed';
+            menuItem.click();
+            const main = await nextDialog(opened, U.mainMark, request.deadline);
+            if (typeof main === 'string') return main;
+            const consolidate = consolidateButton(main);
+            if (!consolidate) return 'failed';
+            consolidate.click();
+            const dialog = await nextDialog(opened, U.list, request.deadline);
+            if (typeof dialog === 'string') return dialog;
+            if (!(await closeOpenedDialog(main)) || !isLive(dialog)) return 'failed';
+            fillSummary(dialog, request);
+            if (!offers(dialog, request)) return 'changed';
+            // The user may have left the app or the chat, and SillyTavern may have asked something, meanwhile.
+            const changed = startBlock(request) || (liveDialogs().length === 1 ? null : 'waiting');
+            if (changed) return changed;
+            dialog.querySelector(U.run).click();
+            return null;
+        }
+
+        /**
+         * Waits until [deadline] for the pop-up with [mark] in it, hides it before it is drawn and adds
+         * it to [opened]. `waiting` when another pop-up opens instead (left alone), `failed` when none
+         * does; the one asked for may still come then, and is closed.
+         */
+        async function nextDialog(opened, mark, deadline) {
+            const found = await Promise.race([
+                whenPage(function () {
+                    return liveDialogs().find(function (dialog) { return opened.indexOf(dialog) < 0; });
+                }, Math.max(0, deadline - Date.now())),
+                new Promise(function (resolve) { endWait = function () { resolve(null); }; }),
+            ]);
+            endWait = null;
+            if (userTookOver) return 'failed';
+            if (!found || !found.querySelector(mark)) {
+                watchLate(opened, mark);
+                return found ? 'waiting' : 'failed';
+            }
+            found.classList.add(U.driven);
+            opened.push(found);
+            return found;
+        }
+
+        /** From now on closes the pop-up with [mark] once, if it opens within [LATE_LIMIT]; it is never run. */
+        function watchLate(opened, mark) {
+            late = { mark: mark, opened: opened.slice(), timer: setTimeout(stopLate, LATE_LIMIT), closing: false, other: false };
+            closeLate();
+        }
+
+        function stopLate() {
+            if (late) clearTimeout(late.timer);
+            late = null;
+        }
+
+        /**
+         * Closes the late pop-up unseen if it is open now, and ends the watch once it is gone. The
+         * consolidation dialog can also come from a button in Memory Books' suggestion pop-up, so once
+         * another pop-up was answered it may be the user's: the watch ends and it is left alone.
+         */
+        function closeLate() {
+            if (!late || late.closing) return;
+            const dialogs = liveDialogs().filter(function (dialog) { return late.opened.indexOf(dialog) < 0; });
+            const found = dialogs.find(function (dialog) { return !!dialog.querySelector(late.mark); });
+            const others = dialogs.some(function (dialog) { return !dialog.querySelector(late.mark); });
+            if (late.mark === U.list && late.other && !others) {
+                stopLate();
+                return;
+            }
+            late.other = late.other || others;
+            if (!found) return;
+            late.closing = true;
+            found.classList.add(U.driven);
+            closeOpened([found]).then(function () {
+                stopLate();
+                reportWaiting();
+            });
+        }
+
+        /**
+         * The user opened full SillyTavern: every pop-up that opens from now on may be theirs. A start
+         * under way stops; only pop-ups it already opened itself, or was closing, are still closed.
+         */
+        function onFullSillyTavern() {
+            if (starting) userTookOver = true;
+            if (endWait) endWait();
+            if (late && !late.closing) stopLate();
+        }
+
+        /** What [test] finds, now or after a pop-up is added to or removed from the page; null after [limit] ms. */
+        function whenPage(test, limit) {
+            const now = test();
+            if (now) return Promise.resolve(now);
+            return new Promise(function (resolve) {
+                const watcher = new MutationObserver(function () {
+                    const found = test();
+                    if (found) finish(found);
+                });
+                const timer = setTimeout(function () { finish(null); }, limit);
+                function finish(found) {
+                    watcher.disconnect();
+                    clearTimeout(timer);
+                    resolve(found);
+                }
+                watcher.observe(document.body, { childList: true });
+            });
+        }
+
+        /** The main pop-up's button for the consolidation dialog; null when its buttons aren't the ones expected. */
+        function consolidateButton(main) {
+            const buttons = Array.from(main.querySelectorAll(U.customButtons));
+            const plain = buttons.filter(function (button) { return button.getAttribute(U.resultAttr) === U.consolidateResult; });
+            const expected = buttons.length === 3 && plain.length === 1 && buttons[1] === plain[0] &&
+                textOf(plain[0]).indexOf(U.consolidateIcon) === 0;
+            return expected ? plain[0] : null;
+        }
+
+        function fillSummary(dialog, request) {
+            const tier = dialog.querySelector(U.tier);
+            const originals = dialog.querySelector(U.originals);
+            if (!tier || !originals) return;
+            tier.value = String(request.tier);
+            tier.dispatchEvent(new Event('change', { bubbles: true }));
+            const wanted = request.entries.map(function (entry) { return String(entry.uid); });
+            dialog.querySelectorAll(U.item).forEach(function (item) { item.checked = wanted.indexOf(item.value) >= 0; });
+            originals.checked = request.originalsOff;
+        }
+
+        /** Whether [dialog] now holds exactly what [request] asks for, titles included, and can be run. */
+        function offers(dialog, request) {
+            const book = dialog.querySelector(U.book);
+            const tier = dialog.querySelector(U.tier);
+            const originals = dialog.querySelector(U.originals);
+            const run = dialog.querySelector(U.run);
+            if (!book || !tier || !originals || !run || run.disabled) return false;
+            const own = ownSettings(kit.context());
+            const review = !!own && own[MB.moduleSettings][G.keys.reviewSummaries] === true;
+            const key = function (uid, title) { return uid + ' ' + (oneLine(title) || U.untitled); };
+            const ticked = Array.from(dialog.querySelectorAll(U.item)).filter(function (item) { return item.checked; })
+                .map(function (item) { return key(item.value, textOf(item.parentElement)); });
+            const wanted = request.entries.map(function (entry) { return key(entry.uid, entry.title); });
+            return book.value === request.book && tier.value === String(request.tier) &&
+                originals.checked === request.originalsOff && review === request.review &&
+                ticked.length > 0 && JSON.stringify(ticked.sort()) === JSON.stringify(wanted.sort());
+        }
+
+        function oneLine(text) {
+            return String(text).replace(/\s+/g, ' ').trim();
+        }
+
+        /** Closes [dialog] with its own Cancel, unless it is closing already; false when it is still there after a moment. */
+        async function closeOpenedDialog(dialog) {
+            const cancel = isLive(dialog) ? dialog.querySelector(U.cancel) : null;
+            if (cancel) cancel.click();
+            return !!(await whenPage(function () { return !dialog.isConnected; }, CLOSE_LIMIT));
+        }
+
+        /** Closes what is left of the app's own pop-ups, newest first. One that won't close is shown again: never an unseen pop-up over the page. */
+        async function closeOpened(opened) {
+            for (const dialog of opened.slice().reverse()) {
+                if (!(await closeOpenedDialog(dialog))) dialog.classList.remove(U.driven);
+            }
+        }
+
+        /**
+         * After a summary started without the Jobs drawer: posts `summaryFailed` at the first error
+         * toast of Memory Books that appears from now on. By its title only: its text is translated.
+         * Toasts already there don't count: SillyTavern moves them all whenever a pop-up opens or closes.
+         */
+        function watchFailure(requestId) {
+            if (stopFailureWatch) stopFailureWatch();
+            const T = S.toasts;
+            const old = new WeakSet(document.querySelectorAll(T.error));
+            const watcher = new MutationObserver(function (changes) {
+                const failed = changes.some(function (change) {
+                    return Array.from(change.addedNodes).some(function (node) {
+                        if (typeof node.matches !== 'function') return false;
+                        const toasts = Array.from(node.querySelectorAll(T.error)).concat(node.matches(T.error) ? [node] : []);
+                        return toasts.some(function (toast) { return !old.has(toast) && textOf(toast.querySelector(T.title)) === U.toastTitle; });
+                    });
+                });
+                if (!failed) return;
+                stop();
+                kit.post('summaryFailed', { requestId: requestId });
+            });
+            const timer = setTimeout(stop, FAILURE_LIMIT);
+            function stop() {
+                watcher.disconnect();
+                clearTimeout(timer);
+                stopFailureWatch = null;
+            }
+            stopFailureWatch = stop;
+            watcher.observe(document.body, { childList: true, subtree: true });
         }
 
         // ---- Settings and profiles
@@ -1952,6 +2519,9 @@
                 showPicked: showPicked,
                 stopPicking: stopPicking,
                 makeMemory: makeMemory,
+                requestSummarySources: requestSummarySources,
+                setSummaryMinimum: setSummaryMinimum,
+                makeSummary: makeSummary,
                 answerMemoryPreview: answerMemoryPreview,
                 answerSummaryPreview: answerSummaryPreview,
                 cancelMemoryJob: cancelMemoryJob,
@@ -1960,7 +2530,11 @@
                 requestMemories: requestMemories,
             },
             onReady: onReady,
-            busy: memoryBusy,
+            onFullSillyTavern: onFullSillyTavern,
+            /** For the other parts (kit.memoryBook()). */
+            memoryBook: { manualBook: manualBook, entryKind: entryKind },
+            busy: async function () { return starting || await memoryBusy(); },
+            writesChat: writesChat,
             /** Calls [fn] once, at Memory Books' next jobs change or lorebook save. */
             onChange: function (fn) { busyWaiters.push(fn); },
         };

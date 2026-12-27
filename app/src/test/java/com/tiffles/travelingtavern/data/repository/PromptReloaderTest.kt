@@ -24,9 +24,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -132,11 +135,14 @@ class PromptReloaderTest {
 
     @Test
     fun `the page's own wait shows its reason and the reload follows its answer`() = runTest {
-        pageWaits = listOf("edit")
+        pageWaits = listOf("picture", "edit")
         pageAnswers = false
         val reloader = reloader()
+        val shown = mutableListOf<PromptReload>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reloader.state.collect { shown += it } }
         reloader.request()
         settle()
+        assertTrue(PromptReload.Waiting(PromptReloadWait.Picture) in shown)
         assertEquals(PromptReload.Waiting(PromptReloadWait.Edit), reloader.state.value)
         assertEquals(0, page.reloadPageCalls)
 

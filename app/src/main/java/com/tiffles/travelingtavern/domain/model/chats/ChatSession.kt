@@ -8,7 +8,7 @@ data class OpenChat(val characterId: String?, val chatFile: String?)
 
 /**
  * A message the user tapped in the chat. [messageId] is its index in the chat and [sendDate]
- * SillyTavern's `send_date`, which together detect a message that changed meanwhile.
+ * SillyTavern's `send_date`, which together detect a message that changed meanwhile. [isPicture]: it holds pictures the app made.
  */
 data class TappedMessage(
     val messageId: Int,
@@ -16,8 +16,12 @@ data class TappedMessage(
     val senderName: String,
     val isUser: Boolean,
     val isLatest: Boolean,
-    val isHidden: Boolean
+    val isHidden: Boolean,
+    val isPicture: Boolean = false
 )
+
+/** What SillyTavern's impersonate (Write for me) wrote as the user, for [chat]. */
+data class WrittenForMe(val chat: ChatRef, val text: String)
 
 /**
  * A tap on Regenerate or Continue under the latest message ([action] is one of those two).
@@ -42,11 +46,20 @@ sealed interface ChatActionResult {
     /** A reply is generating; only Copy runs meanwhile. */
     data object Busy : ChatActionResult
 
+    /** The open chat's messages are still being read, so nothing ran: a save now would replace them. */
+    data object Loading : ChatActionResult
+
+    /** SillyTavern gave up on the open chat's messages, so nothing ran: only a page reload reads them again. */
+    data object NotLoaded : ChatActionResult
+
     /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
     data object NotConnected : ChatActionResult
 
     /** Sent, but no answer in time: the page may still have done it. */
     data object TimedOut : ChatActionResult
+
+    /** Given up before the page had it: it wasn't done, and won't be any more. */
+    data object NotSent : ChatActionResult
 
     /** Refused before sending (the session lease), or SillyTavern answered with an error. */
     data object Failed : ChatActionResult

@@ -1,10 +1,9 @@
 package com.tiffles.travelingtavern.domain.model.lorebooks
 
+import com.tiffles.travelingtavern.domain.model.foldForCompare
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.personas.Persona
-import java.text.Normalizer
-import java.util.Locale
 
 /**
  * A SillyTavern lorebook (World Info). [name] is its ID. [entryCount] is null if it couldn't
@@ -108,8 +107,3 @@ sealed interface LorebookFilter {
  * accents (`checkOverwriteExistingData`), and file names on Windows ignore case too.
  */
 fun isSameLorebookName(a: String, b: String): Boolean = a.foldForCompare() == b.foldForCompare()
-
-private val COMBINING_MARKS = Regex("\\p{Mn}+")
-
-private fun String.foldForCompare(): String =
-    Normalizer.normalize(trim(), Normalizer.Form.NFD).replace(COMBINING_MARKS, "").lowercase(Locale.ROOT)

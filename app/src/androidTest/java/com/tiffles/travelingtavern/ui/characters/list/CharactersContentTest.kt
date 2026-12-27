@@ -52,7 +52,8 @@ class CharactersContentTest {
         onDismissOptions: () -> Unit = {},
         onDeleteCharacter: () -> Unit = {},
         onConfirmDelete: () -> Unit = {},
-        onDismissDelete: () -> Unit = {}
+        onDismissDelete: () -> Unit = {},
+        onAdd: () -> Unit = {}
     ) {
         composeRule.setContent {
             var query by remember { mutableStateOf(initialQuery) }
@@ -74,7 +75,8 @@ class CharactersContentTest {
                     onDismissOptions = onDismissOptions,
                     onDeleteCharacter = onDeleteCharacter,
                     onConfirmDelete = onConfirmDelete,
-                    onDismissDelete = onDismissDelete
+                    onDismissDelete = onDismissDelete,
+                    onAdd = onAdd
                 )
             }
         }
@@ -121,13 +123,13 @@ class CharactersContentTest {
     }
 
     @Test
-    fun fabOpensCreateACharacter() {
-        var created = false
-        show(CharactersUiState.Success(listOf(character("Bob")), ""), onCreateCharacter = { created = true })
+    fun fabAsksHowToAdd() {
+        var asked = false
+        show(CharactersUiState.Success(listOf(character("Bob")), ""), onAdd = { asked = true })
 
         composeRule.onNodeWithContentDescription(string(R.string.characters_add)).performClick()
 
-        assertEquals(true, created)
+        assertEquals(true, asked)
     }
 
     @Test

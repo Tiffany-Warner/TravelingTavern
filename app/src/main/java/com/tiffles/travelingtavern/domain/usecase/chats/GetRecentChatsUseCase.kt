@@ -47,12 +47,13 @@ internal const val RECENT_CHATS_LIMIT = 100
 
 /**
  * Whether the user never wrote in [chat]: it's empty, or holds only the greeting SillyTavern
- * saves when it opens a character with no chat (always the first message). When the count or
- * the greeting is unknown the chat counts as touched, so a chat the user wrote in still shows.
+ * saves when it opens a character with no chat (always the first message), unless SillyTavern marks
+ * that message as changed. When the count or the greeting is unknown the chat counts as touched, so a
+ * chat the user wrote in still shows.
  */
 private fun isUntouched(chat: ChatActivity, character: CharacterSummary): Boolean = when (chat.messageCount) {
     0 -> true
-    1 -> character.hasGreeting == true
+    1 -> !chat.isTouched && character.hasGreeting == true
     else -> false
 }
 

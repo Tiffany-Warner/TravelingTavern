@@ -171,9 +171,11 @@ private fun ColorScheme.toPageTheme() = PageTheme(
         "surfaceContainerHighest" to surfaceContainerHighest.toHex(),
         "onSurface" to onSurface.toHex(),
         "onSurfaceVariant" to onSurfaceVariant.toHex(),
+        "outline" to outline.toHex(),
         "primary" to primary.toHex(),
         "primaryContainer" to primaryContainer.toHex(),
-        "onPrimaryContainer" to onPrimaryContainer.toHex()
+        "onPrimaryContainer" to onPrimaryContainer.toHex(),
+        "error" to error.toHex()
     )
 )
 

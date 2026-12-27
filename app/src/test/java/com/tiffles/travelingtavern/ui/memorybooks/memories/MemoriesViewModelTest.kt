@@ -2,7 +2,14 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakeSummariesRepository
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.memoryJob
+import com.tiffles.travelingtavern.domain.memoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
@@ -23,6 +30,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,12 +40,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoriesViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val repository = FakeMemoryBooksRepository()
+    private val summaries = FakeSummariesRepository()
     private val generating = MutableStateFlow(false)
     private val chat: ChatSessionRepository = mockk { every { generating } returns this@MemoriesViewModelTest.generating }
 
@@ -48,6 +61,7 @@ class MemoriesViewModelTest {
     private fun viewModel() = MemoriesViewModel(
         SavedStateHandle(mapOf(Routes.FullScreen.Memories.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.Memories.ARG_CHAT_FILE to "Mara - 1")),
         repository,
+        summaries,
         chat
     )
 
@@ -60,14 +74,40 @@ class MemoriesViewModelTest {
         MemoryBook(name, manual, boundary, count, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries)
 
     @Test
-    fun `memories newest first, other chats' memories left out, coverage from this chat's`() = runTest(dispatcher) {
+    fun `memories newest first, other chats' apart, coverage from this chat's`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1, start = 0), memory(2, 3, start = 10), memory(3, 2, chat = "Pip - 1", start = 6)))
 
         val state = viewModel().uiState.value as MemoriesUiState.Ready
 
         assertEquals(listOf(2, 1), state.cards.map { it.uid })
+        assertEquals(listOf(3), state.fromOtherChats.map { it.uid })
         assertEquals(listOf(MemoryKind.Memory), state.kinds)
         assertEquals(MemoryCoverage(first = 0, last = 29, newSince = 2), state.coverage)
+    }
+
+    @Test
+    fun `memories brought from another chat show newest first and never count for this one`() = runTest(dispatcher) {
+        val brought = listOf(memory(1, 1, chat = "Mara - 0"), memory(2, 3, chat = "Mara - 0"), memory(3, 2, chat = "Pip - 1")).map { it.copy(firstMessage = null, lastMessage = null) }
+        repository.book = book(brought + entry(9, MemoryKind.Summary), boundary = null, count = 4)
+        val vm = viewModel()
+
+        val state = vm.uiState.value as MemoriesUiState.Ready
+        assertEquals(emptyList<MemoryEntry>(), state.cards)
+        assertEquals(listOf(2, 3, 1), state.fromOtherChats.map { it.uid })
+        assertNull(state.coverage)
+        assertEquals(0, state.make.from)
+
+        vm.selectKind(MemoryKind.Summary)
+        val summaries = vm.uiState.value as MemoriesUiState.Ready
+        assertEquals(listOf(9), summaries.cards.map { it.uid })
+        assertEquals(emptyList<MemoryEntry>(), summaries.fromOtherChats)
+    }
+
+    @Test
+    fun `the first covered message is this chat's own, whatever another chat's memory says`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1, chat = "Mara - 0", start = 0), memory(2, 2, start = 11, end = 29)))
+
+        assertEquals(MemoryCoverage(first = 11, last = 29, newSince = 2), (viewModel().uiState.value as MemoriesUiState.Ready).coverage)
     }
 
     @Test
@@ -133,6 +173,47 @@ class MemoriesViewModelTest {
         assertEquals(reads + 3, repository.bookReads)
     }
 
+    @Test
+    fun `after Discard the line about a memory being made goes once Memory Books is done`() = runTest(dispatcher) {
+        repository.book = book(emptyList()).copy(processing = true)
+        repository.preview.value = memoryPreview(chat = MemoryChat("Mara.png", "Mara - 1", "Mara"))
+        val vm = viewModel()
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.preview.value = null // Discard, while Memory Books is still finishing
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.book = book(emptyList())
+        advanceTimeBy(MemoryMaker.CHECK_AFTER + 1.milliseconds)
+        assertEquals(null, vm.make().block)
+        val reads = repository.bookReads
+        advanceTimeBy(1.hours)
+        assertEquals(reads, repository.bookReads)
+    }
+
+    @Test
+    fun `a command that ends without a job or a memory takes the line away`() = runTest(dispatcher) {
+        repository.book = book(emptyList()).copy(processing = true)
+        repository.memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), null)
+        val vm = viewModel()
+        advanceTimeBy(1.hours)
+        assertEquals(MakeMemoryBlock.MemoryRunning, vm.make().block)
+        repository.book = book(emptyList())
+        repository.memoryCommand.value = null
+        advanceTimeBy(1.milliseconds)
+        assertEquals(null, vm.make().block)
+    }
+
+    @Test
+    fun `Memory Books that stays busy is asked a few more times, not for ever, and not while its job shows`() = runTest(dispatcher) {
+        repository.book = book(emptyList()).copy(processing = true)
+        viewModel()
+        advanceTimeBy(2.hours)
+        assertEquals(1 + MemoryMaker.CHECKS, repository.bookReads)
+        repository.jobs.value = listOf(memoryJob())
+        val reads = repository.bookReads
+        advanceTimeBy(2.hours)
+        assertEquals(reads, repository.bookReads)
+    }
+
     private fun TestScope.events(vm: MemoriesViewModel): MutableList<MemoriesEvent> {
         val events = mutableListOf<MemoriesEvent>()
         backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
@@ -188,7 +269,10 @@ class MemoriesViewModelTest {
 
         vm.makeMemory()
 
-        assertEquals(listOf(MemoriesEvent.MakeFailed), events)
+        repository.failure = MemoryBooksFailure.ChatLoading
+        vm.makeMemory()
+
+        assertEquals(listOf(MemoriesEvent.MakeFailed, MemoriesEvent.ChatLoading), events)
         assertTrue(vm.make().enabled)
     }
 
@@ -218,5 +302,52 @@ class MemoriesViewModelTest {
 
         repository.jobs.value = repository.jobs.value + memoryJob(id = "new", chat = MemoryChat("Mara.png", "Mara - 1", "Mara"))
         assertFalse(vm.make().working)
+    }
+
+    @Test
+    fun `a waiting pop-up is the reason, not a memory being made`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1))).copy(processing = true)
+        val vm = viewModel()
+        fun block() = (vm.uiState.value as MemoriesUiState.Ready).make.block
+        assertEquals(MakeMemoryBlock.MemoryRunning, block())
+
+        val reads = repository.bookReads
+        repository.popupWaiting.value = true
+        assertEquals(MakeMemoryBlock.PopupWaiting, block())
+        repository.popupWaiting.value = false
+        assertEquals("read again once it is answered", reads + 2, repository.bookReads)
+    }
+
+    @Test
+    fun `a summary being made isn't called a memory`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        fun block() = (vm.uiState.value as MemoriesUiState.Ready).make.block
+        summaries.run.value = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, SummaryRunState.Running)
+        assertEquals(MakeMemoryBlock.OtherRunning, block())
+        summaries.run.value = null
+        repository.jobs.value = listOf(memoryJob(kind = MemoryJobKind.Other, title = "Arc"))
+        assertEquals(MakeMemoryBlock.OtherRunning, block())
+        repository.jobs.value = listOf(memoryJob())
+        assertEquals(MakeMemoryBlock.MemoryRunning, block())
+    }
+
+    @Test
+    fun `a summary's end shows only in its own chat, and a saved one once`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        fun shown() = (vm.uiState.value as MemoriesUiState.Ready).summaryRun
+        summaries.run.value = SummaryRun("Pip.png", "Pip - 1", SummaryKind.Arc, SummaryRunState.Failed)
+        assertNull(shown())
+
+        val failed = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, SummaryRunState.Failed)
+        summaries.run.value = failed
+        assertEquals(failed, shown())
+        vm.dismissSummaryRun()
+        assertNull(shown())
+
+        summaries.run.value = failed.copy(kind = SummaryKind.Chapter, state = SummaryRunState.Saved)
+        assertEquals(MemoriesEvent.SummarySaved(SummaryKind.Chapter), vm.events.first())
+        assertNull(summaries.run.value)
     }
 }

@@ -1,23 +1,46 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
+import com.tiffles.travelingtavern.data.bridge.mappers.toDto
+import com.tiffles.travelingtavern.data.bridge.mappers.toJson
+import com.tiffles.travelingtavern.data.bridge.mappers.wireName
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseCheck
 import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFile
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+import com.tiffles.travelingtavern.domain.model.pictures.OwnPictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
+import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
+import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieDetails
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
+import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
+import com.tiffles.travelingtavern.domain.model.voice.TextService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -30,11 +53,14 @@ import kotlin.coroutines.resume
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
  * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
- * nor is [interruptReply] (the background reply's Stop), nor [setExtensionReported] or
- * `setAppState(false)` (page flags).
+ * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
+ * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
+ * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
+ * [setExtensionReported] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
- * [requestApiConnection] and [countTokens] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
+ * [requestLorebookImportOutcome], [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -68,8 +94,18 @@ class BridgeClient @Inject constructor(
      * Saves [changes] to character [characterId] with SillyTavern's own `/char-update`.
      * Answered by `characterResult` tagged [requestId].
      */
-    suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterChangesInput) =
+    suspend fun updateCharacter(requestId: String, characterId: String, changes: CharacterInput) =
         run(BridgeScript.call("updateCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId), changes.toJson()))
+
+    /**
+     * Replaces character [characterId]'s other greetings with [greetings]. Answered by
+     * `characterResult` tagged [requestId].
+     */
+    suspend fun saveOtherGreetings(requestId: String, characterId: String, greetings: List<String>) = run(
+        BridgeScript.call(
+            "saveOtherGreetings", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonArray(greetings.map(::JsonPrimitive))
+        )
+    )
 
     /**
      * Deletes character [characterId] (avatar file name) with all of its chats through SillyTavern's
@@ -77,6 +113,57 @@ class BridgeClient @Inject constructor(
      */
     suspend fun deleteCharacter(requestId: String, characterId: String) =
         run(BridgeScript.call("deleteCharacter", JsonPrimitive(requestId), JsonPrimitive(characterId)))
+
+    /**
+     * One request to the connected model for parts of a character, so only from a user tap. Answered by
+     * `characterDraft` tagged [requestId]. [minimumLength]: the reply length in tokens, unless the
+     * user's own is larger.
+     */
+    suspend fun draftCharacter(requestId: String, systemPrompt: String, prompt: String, minimumLength: Int) = run(
+        BridgeScript.call(
+            "draftCharacter", JsonPrimitive(requestId), JsonPrimitive(systemPrompt), JsonPrimitive(prompt), JsonPrimitive(minimumLength)
+        )
+    )
+
+    /**
+     * Stops draft [requestId] if it is still being written, and nothing else. Not gated: a Stop must
+     * work whatever the lease says, and it writes nothing.
+     */
+    suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
+
+    /** Makes room in the page for a file of [type] (its extension), a character card, a preset or a lorebook, given with [importPiece]. */
+    suspend fun startImport(requestId: String, type: String) =
+        run(BridgeScript.call("startImport", JsonPrimitive(requestId), JsonPrimitive(type)))
+
+    /**
+     * Gives the page piece number [index] of the file, and returns once it has it, so pieces never pile up.
+     * False when the page doesn't have that import any more (it reloaded) or didn't answer. Not gated: it
+     * only fills the page's memory.
+     */
+    suspend fun importPiece(requestId: String, index: Int, base64: String): Boolean = evaluateForAnswer(
+        BridgeScript.call("importPiece", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(base64)), PIECE_ANSWER
+    ) == true
+
+    /** Sends the file, [size] bytes long, to SillyTavern's import, once. Answered by `importResult` tagged [requestId]. */
+    suspend fun sendImport(requestId: String, size: Long) =
+        run(BridgeScript.call("sendImport", JsonPrimitive(requestId), JsonPrimitive(size)))
+
+    /** Stops import [requestId] and frees its file, and nothing else. Not gated: a Cancel must always work. */
+    suspend fun cancelImport(requestId: String) = runUnchecked(BridgeScript.call("cancelImport", JsonPrimitive(requestId)))
+
+    /** Asks which characters the server has now. Answered by `characterIds` tagged [requestId]. */
+    suspend fun requestCharacterIds(requestId: String) =
+        run(BridgeScript.call("requestCharacterIds", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * For characters whose import got no answer: turns off SillyTavern's questions about their cards and
+     * reads the list again. [late]: long after the import, so the user may have allowed their scripts elsewhere.
+     * Answered by `importResult` tagged [requestId].
+     */
+    suspend fun finishImport(requestId: String, characterIds: List<String>, late: Boolean) = run(
+        BridgeScript.call("finishImport", JsonPrimitive(requestId), JsonArray(characterIds.map(::JsonPrimitive)), JsonPrimitive(late)),
+        CommandOrigin.App
+    )
 
     /** Asks the page to send a fresh `recentChats` message. */
     suspend fun requestRecentChats(origin: CommandOrigin) = run(BridgeScript.call("requestRecentChats"), origin)
@@ -144,11 +231,14 @@ class BridgeClient @Inject constructor(
      * Sends [text] into character [characterId]'s chat through SillyTavern's own send, answered by
      * `chatResult` tagged [requestId] (`stale`, nothing sent, when the page shows another character).
      */
-    suspend fun sendMessage(requestId: String, text: String, characterId: String) =
-        run(BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text), JsonPrimitive(characterId)))
+    suspend fun sendMessage(requestId: String, text: String, characterId: String, onHandedOver: () -> Unit = {}) = run(
+        BridgeScript.call("sendMessage", JsonPrimitive(requestId), JsonPrimitive(text), JsonPrimitive(characterId)),
+        onHandedOver = onHandedOver
+    )
 
-    /** SillyTavern's impersonate, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
-    suspend fun impersonate(requestId: String) = run(BridgeScript.call("impersonate", JsonPrimitive(requestId)))
+    /** SillyTavern's impersonate in [characterId]'s chat, answered by `chatResult` tagged [requestId]; its text arrives as `impersonateReady`. */
+    suspend fun impersonate(requestId: String, characterId: String) =
+        run(BridgeScript.call("impersonate", JsonPrimitive(requestId), JsonPrimitive(characterId)))
 
     suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
 
@@ -190,6 +280,303 @@ class BridgeClient @Inject constructor(
      */
     suspend fun newChat(requestId: String, deleteCurrent: Boolean, characterId: String) =
         run(BridgeScript.call("newChat", JsonPrimitive(requestId), JsonPrimitive(deleteCurrent), JsonPrimitive(characterId)))
+
+    /**
+     * Starts a new chat with character [characterId], whose chat [chatFile] must be the open one, with [text] as
+     * its first message and a copy of the old chat's Memory Book; not [withMemories]: without any lorebook.
+     * Answered by `newChatResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun continueInNewChat(requestId: String, characterId: String, chatFile: String, text: String, withMemories: Boolean) = run(
+        BridgeScript.call(
+            "continueInNewChat", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(text), JsonPrimitive(withMemories)
+        )
+    )
+
+    /**
+     * Nobody waits for [continueInNewChat] [requestId] any more: it finishes a save it has begun, but opens
+     * nothing. Not gated: it only sets a flag in the page.
+     */
+    suspend fun leaveNewChat(requestId: String) = runUnchecked(BridgeScript.call("leaveNewChat", JsonPrimitive(requestId)))
+
+    /** Asks for `mindRead`, the open chat's state; nothing comes while the page has no chat open or is loading one. */
+    suspend fun requestMindRead() = run(BridgeScript.call("requestMindRead"), CommandOrigin.App)
+
+    /**
+     * Turns Mind read [on] or off in character [characterId]'s chat [chatFile], which must be the open one, and
+     * saves the chat. Answered by `mindReadResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun setMindRead(requestId: String, characterId: String, chatFile: String, on: Boolean) =
+        run(BridgeScript.call("setMindRead", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(on)))
+
+    /**
+     * Starts the reply [action] (`stir` or `side`) asks for in character [characterId]'s open chat [chatFile];
+     * answered by `chatResult` tagged [requestId] once it started.
+     */
+    suspend fun writeScene(requestId: String, characterId: String, chatFile: String, action: String) =
+        run(BridgeScript.call("writeScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
+
+    /** Asks whether [writeScene] could start [action] now; answered the same way, and nothing is started. */
+    suspend fun canWriteScene(requestId: String, characterId: String, chatFile: String, action: String) =
+        run(BridgeScript.call("canWriteScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
+
+    /** Asks for the prompts of [set] (`scene` or `realTime`); answered by `appPrompts` tagged [requestId]. */
+    suspend fun requestAppPrompts(requestId: String, set: String) =
+        run(BridgeScript.call("requestAppPrompts", JsonPrimitive(requestId), JsonPrimitive(set)), CommandOrigin.App)
+
+    /**
+     * Saves [text] as prompt [id] of [set] in SillyTavern's settings, and for Mind read a thought in [every] Nth
+     * reply. Answered by `appPromptResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun saveAppPrompt(requestId: String, set: String, id: String, text: String, every: Int?) =
+        run(
+            BridgeScript.call(
+                "saveAppPrompt", JsonPrimitive(requestId), JsonPrimitive(set), JsonPrimitive(id), JsonPrimitive(text), JsonPrimitive(every)
+            )
+        )
+
+    /** Puts prompt [id] of [set] back to the app's own text; answered like [saveAppPrompt]. */
+    suspend fun resetAppPrompt(requestId: String, set: String, id: String) =
+        run(BridgeScript.call("resetAppPrompt", JsonPrimitive(requestId), JsonPrimitive(set), JsonPrimitive(id)))
+
+    /** Saves who makes the audio of voice notes in SillyTavern's settings. Answered by `voiceSettingsResult` tagged [requestId]. */
+    suspend fun setVoiceService(requestId: String, service: VoiceService) =
+        run(BridgeScript.call("setVoiceService", JsonPrimitive(requestId), JsonPrimitive(service.wireName())))
+
+    /** Saves the voice service in use's [voice] for [characterId]; null: for everyone. Null [voice]: none of their own. Answered by `voiceSettingsResult`. */
+    suspend fun chooseServiceVoice(requestId: String, characterId: String?, voice: String?) =
+        run(BridgeScript.call("chooseServiceVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(voice)))
+
+    /** Tries [service] with [form] and [key], and saves it when it works. Answered by `voiceConnectResult` tagged [requestId]. */
+    suspend fun connectVoiceService(requestId: String, service: VoiceService, form: VoiceServiceForm, key: String) =
+        run(BridgeScript.call("connectVoiceService", JsonPrimitive(requestId), form.toJson(service, key)))
+
+    /** Asks for the voices of the service in use. Answered by `voiceList` tagged [requestId]. */
+    suspend fun requestVoiceList(requestId: String) =
+        run(BridgeScript.call("requestVoiceList", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /** Asks for OpenRouter's speech models. Answered by `voiceModels` tagged [requestId]. */
+    suspend fun requestVoiceModels(requestId: String) =
+        run(BridgeScript.call("requestVoiceModels", JsonPrimitive(requestId)), CommandOrigin.App)
+
+    /**
+     * Saves picture profile [profile]: a new one, or in place of the one with its id. [key]: a new key for its service; empty:
+     * the one SillyTavern has. This and the next two are answered by `pictureSettingsResult` tagged [requestId].
+     */
+    suspend fun savePictureProfile(requestId: String, profile: PictureProfile, key: String) =
+        changePictureProfiles(requestId) {
+            put("put", Json.encodeToJsonElement(BridgeMessage.PictureSettings.Profile.serializer(), profile.toDto()))
+            if (key.isNotEmpty()) put("key", key)
+        }
+
+    suspend fun setDefaultPictureProfile(requestId: String, id: String) =
+        changePictureProfiles(requestId) { put("defaultId", id) }
+
+    /** Deletes picture profile [id]. [defaultId]: the one used by default afterwards, null when none is left. */
+    suspend fun deletePictureProfile(requestId: String, id: String, defaultId: String?) =
+        changePictureProfiles(requestId) {
+            put("remove", id)
+            put("defaultId", defaultId.orEmpty())
+        }
+
+    private suspend fun changePictureProfiles(requestId: String, change: JsonObjectBuilder.() -> Unit) =
+        run(BridgeScript.call("changePictureProfiles", JsonPrimitive(requestId), buildJsonObject(change)))
+
+    /** Who sets up a selfie. This and the next two are answered by `pictureSettingsResult` tagged [requestId]. */
+    suspend fun setSelfieSetup(requestId: String, setup: SelfieSetup) =
+        changePictureChoice(requestId) { put("selfieSetup", setup.wireName()) }
+
+    suspend fun setSendsPicturesWhenAsked(requestId: String, characterId: String, isOn: Boolean) =
+        changePictureChoice(requestId) {
+            put("characterId", characterId)
+            put("sendsWhenAsked", isOn)
+        }
+
+    suspend fun savePictureLooks(requestId: String, characterId: String, looks: String) =
+        changePictureChoice(requestId) {
+            put("characterId", characterId)
+            put("looks", looks)
+        }
+
+    private suspend fun changePictureChoice(requestId: String, change: JsonObjectBuilder.() -> Unit) =
+        run(BridgeScript.call("changePictureChoice", JsonPrimitive(requestId), buildJsonObject(change)))
+
+    /** Asks for [service]'s models that make pictures. Answered by `pictureModels` tagged [requestId]. */
+    suspend fun requestPictureModels(requestId: String, service: PictureService) =
+        run(BridgeScript.call("requestPictureModels", JsonPrimitive(requestId), JsonPrimitive(service.wireName())), CommandOrigin.App)
+
+    /**
+     * Makes a picture in the open chat [chat]: one request to the picture service, for a selfie or the scene after one to the
+     * chat's AI. Answered by `pictureResult` tagged [requestId] once it is begun.
+     */
+    suspend fun makePicture(requestId: String, chat: ChatRef, wish: PictureWish) = run(
+        BridgeScript.call(
+            "makePicture", JsonPrimitive(requestId), JsonPrimitive(chat.characterId), JsonPrimitive(chat.chatFile),
+            buildJsonObject {
+                put("kind", wish.kind.wireName())
+                put("description", wish.description)
+                put("isInIt", wish.isCharacterInIt)
+                put("isSent", wish.isAskedFor)
+                put("profileId", wish.profileId)
+                wish.selfie?.let { put("setUp", it.toJson()) }
+            }
+        )
+    )
+
+    /** Makes a picture for a character, outside any chat: one request to the picture service. Answered by `ownPicture` tagged [requestId] at its end. */
+    suspend fun makeOwnPicture(requestId: String, wish: OwnPictureWish) = run(
+        BridgeScript.call(
+            "makeOwnPicture", JsonPrimitive(requestId),
+            buildJsonObject {
+                put("profileId", wish.profileId)
+                put("shows", wish.shows)
+                put("style", wish.style)
+            }
+        )
+    )
+
+    /** Piece number [index] of the finished picture [requestId], in Base64; null when the page doesn't have it or didn't answer. Not gated: it only reads. */
+    suspend fun ownPicturePiece(requestId: String, index: Int): String? {
+        val value = evaluate(BridgeScript.call("ownPicturePiece", JsonPrimitive(requestId), JsonPrimitive(index)), PIECE_ANSWER) ?: return null
+        return runCatching { Json.decodeFromString<String?>(value) }.getOrNull()
+    }
+
+    /**
+     * Ends picture [requestId], and frees it if it is there already. Whether a service had been asked for it; null when the page
+     * didn't answer. Not gated: a Stop must always work.
+     */
+    suspend fun stopOwnPicture(requestId: String): Boolean? = evaluateForAnswer(BridgeScript.call("stopOwnPicture", JsonPrimitive(requestId)), LEASE_ANSWER)
+
+    private fun SelfieDetails.toJson() = buildJsonObject {
+        put("outfit", outfit)
+        put("scene", scene)
+        put("looks", looks)
+        position?.let { put("position", it) }
+        put("isOwn", isOwn)
+    }
+
+    /** The user closed the sheet with what the chat's AI wrote for the picture with [id]. */
+    suspend fun dropPictureCheck(id: String) = run(BridgeScript.call("dropPictureCheck", JsonPrimitive(id)), CommandOrigin.App)
+
+    /** Makes another picture in place of or beside [picture], which shows [shows]. Answered like [makePicture]. */
+    suspend fun changePicture(requestId: String, picture: PictureToChange, shows: String) = run(
+        BridgeScript.call(
+            "changePicture", JsonPrimitive(requestId), JsonPrimitive(picture.chat.characterId), JsonPrimitive(picture.chat.chatFile),
+            buildJsonObject {
+                when (picture) {
+                    is PictureToChange.InMessage -> put("sendDate", picture.sendDate)
+                    is PictureToChange.Failed -> put("cardId", picture.cardId)
+                }
+                put("description", shows)
+            }
+        )
+    )
+
+    /** The message of [picture] shows the one that shows here. */
+    suspend fun showPicture(picture: OpenPicture) = run(
+        BridgeScript.call(
+            "showPicture", JsonPrimitive(picture.chat.characterId), JsonPrimitive(picture.chat.chatFile),
+            JsonPrimitive(picture.sendDate), JsonPrimitive(picture.shown.path)
+        )
+    )
+
+    /** Deletes the one that shows of [picture]. Answered by `pictureDeleted` tagged [requestId]. */
+    suspend fun deletePicture(requestId: String, picture: OpenPicture) = run(
+        BridgeScript.call(
+            "deletePicture", JsonPrimitive(requestId), JsonPrimitive(picture.chat.characterId), JsonPrimitive(picture.chat.chatFile),
+            JsonPrimitive(picture.sendDate), JsonPrimitive(picture.shown.path)
+        )
+    )
+
+    /** Gives picture card [id] the [lines] that say why the chat's AI didn't describe the moment. */
+    suspend fun explainPicture(id: String, lines: List<String>) =
+        run(BridgeScript.call("explainPicture", JsonPrimitive(id), JsonArray(lines.map(::JsonPrimitive))), CommandOrigin.App)
+
+    /** Has the service in use say a few words in [voice]. Answered by `voiceSample` tagged [requestId]. */
+    suspend fun makeVoiceSample(requestId: String, voice: String) =
+        run(BridgeScript.call("makeVoiceSample", JsonPrimitive(requestId), JsonPrimitive(voice)))
+
+    /** Ends the Connect or the sample [requestId]. Not gated: it only stops something. */
+    suspend fun cancelVoiceRequest(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceRequest", JsonPrimitive(requestId)))
+
+    /**
+     * Gives the page piece number [index] of the audio it asked for with `voiceMake`, and returns once it has it.
+     * False when the page doesn't want it any more or didn't answer. Not gated: it only fills the page's memory.
+     */
+    suspend fun voiceAudioPiece(requestId: String, index: Int, base64: String): Boolean = evaluateForAnswer(
+        BridgeScript.call("voiceAudioPiece", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(base64)), PIECE_ANSWER
+    ) == true
+
+    /** All pieces were given, with what to note [about] the audio; null: it couldn't be made. Not gated: the page checks before it saves. */
+    suspend fun voiceAudioDone(requestId: String, about: VoiceNoteAbout?) =
+        runUnchecked(BridgeScript.call("voiceAudioDone", JsonPrimitive(requestId), about?.toJson() ?: JsonNull))
+
+    /**
+     * Gives the page piece number [index] of the user's recording [requestId], and returns once it has it. False when it
+     * didn't take it. Not gated: it only fills the page's memory.
+     */
+    suspend fun voiceNotePiece(requestId: String, index: Int, base64: String): Boolean = evaluateForAnswer(
+        BridgeScript.call("voiceNotePiece", JsonPrimitive(requestId), JsonPrimitive(index), JsonPrimitive(base64)), PIECE_ANSWER
+    ) == true
+
+    /** Sends [words] with the recording given as [requestId] as the user's voice note in [chat]. Answered by `voiceNoteResult`. */
+    suspend fun sendVoiceNote(requestId: String, chat: ChatRef, words: String, about: VoiceNoteAbout) = run(
+        BridgeScript.call(
+            "sendVoiceNote", JsonPrimitive(requestId), JsonPrimitive(chat.characterId), JsonPrimitive(chat.chatFile), JsonPrimitive(words), about.toJson()
+        )
+    )
+
+    /** Calls off the user's voice note [requestId] unless its message is in the chat already. Not gated: it only stops something. */
+    suspend fun cancelVoiceNote(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceNote", JsonPrimitive(requestId)))
+
+    /**
+     * Saves who turns the user's voice notes into text. [key]: a new one for a service; empty: the one SillyTavern has.
+     * Answered by `voiceSettingsResult` tagged [requestId].
+     */
+    suspend fun setTextService(requestId: String, service: TextService, key: String) =
+        run(BridgeScript.call("setTextService", JsonPrimitive(requestId), JsonPrimitive(service.wireName()), JsonPrimitive(key)))
+
+    /**
+     * Has the service in use turn the recording given as [requestId], a WAV file, into text. The page gives it more time
+     * for a longer one ([length]). Answered by `voiceTextResult`.
+     */
+    suspend fun turnIntoText(requestId: String, length: Duration) =
+        run(BridgeScript.call("turnIntoText", JsonPrimitive(requestId), JsonPrimitive(length.toDouble(DurationUnit.SECONDS))))
+
+    /** Nobody waits for the text of [requestId] any more. Not gated: it only stops something. */
+    suspend fun cancelVoiceText(requestId: String) = runUnchecked(BridgeScript.call("cancelVoiceText", JsonPrimitive(requestId)))
+
+    /** Gives the user's voice note [note] the text [text]; with [wantsReply], then asks for a new reply. Answered by `voiceFixResult`. */
+    suspend fun fixVoiceNote(requestId: String, note: OwnVoiceNote, text: String, wantsReply: Boolean) = run(
+        BridgeScript.call(
+            "fixVoiceNote", JsonPrimitive(requestId), JsonPrimitive(note.chat.characterId), JsonPrimitive(note.chat.chatFile),
+            JsonPrimitive(note.messageId), JsonPrimitive(note.sendDate), JsonPrimitive(text), JsonPrimitive(wantsReply)
+        )
+    )
+
+    /** Deletes the user's latest voice note [note], after the reply to it when it has one. Answered by `voiceFixResult`. */
+    suspend fun deleteVoiceNote(requestId: String, note: OwnVoiceNote) = run(
+        BridgeScript.call(
+            "deleteVoiceNote", JsonPrimitive(requestId), JsonPrimitive(note.chat.characterId), JsonPrimitive(note.chat.chatFile),
+            JsonPrimitive(note.messageId), JsonPrimitive(note.sendDate), JsonPrimitive(note.replyBy != null)
+        )
+    )
+
+    /** Stops the voice note that plays; audio being made is kept, but doesn't start. Not gated: it writes nothing. */
+    suspend fun stopVoiceNote() = runUnchecked(BridgeScript.call("stopVoiceNote"))
+
+    /**
+     * Reads character [characterId]'s Real time setting; answered by `realTime` tagged [requestId]. [fresh]: from the
+     * card on the server, with the card's text; else from the page's own copy of the card.
+     */
+    suspend fun requestRealTime(requestId: String, characterId: String, fresh: Boolean) =
+        run(BridgeScript.call("requestRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(fresh)), CommandOrigin.App)
+
+    /**
+     * Saves [change] (`on`, `away`, `zone` with `city`) in character [characterId]'s Real time setting; the rest of the card stays.
+     * Answered by `realTimeResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun setRealTime(requestId: String, characterId: String, change: JsonObject) =
+        run(BridgeScript.call("setRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId), change))
 
     /** Deletes character [id]'s chat [chatFile] (without `.jsonl`); answered by `chatResult`. */
     suspend fun deleteChat(requestId: String, id: String, chatFile: String) =
@@ -243,7 +630,7 @@ class BridgeClient @Inject constructor(
     /**
      * Sets lorebook [name] as character [characterId]'s chat [chatFile]'s lorebook (null removes
      * it) and saves the chat's metadata. Answered by `lorebookResult`: `busy` while a reply
-     * generates or isn't saved, `notFound` unless it is the page's open chat, `failed` when [name]
+     * generates or isn't saved, `loading` while the open chat is being read, `notFound` unless it is the page's open chat, `failed` when [name]
      * is gone or the save didn't answer 2xx.
      */
     suspend fun setChatLorebook(requestId: String, characterId: String, chatFile: String, name: String?) =
@@ -264,6 +651,17 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call(
             "setCharacterLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(name), JsonPrimitive(tied)
         ))
+
+    /**
+     * Saves the lorebook inside character [characterId]'s card as a new one and makes it the character's
+     * Primary. [again]: an earlier try failed or got no answer, so what it saved is used. Answered by
+     * `lorebookResult` tagged [requestId].
+     */
+    suspend fun addCardLorebook(requestId: String, characterId: String, again: Boolean) =
+        run(BridgeScript.call("addCardLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(again)))
+
+    /** The user no longer wants a card's lorebook: an [addCardLorebook] that still goes on writes nothing more. Not gated. */
+    suspend fun stopCardLorebook() = runUnchecked(BridgeScript.call("stopCardLorebook"))
 
     /** Saves [entry] (uid null = new) into lorebook [name]. */
     suspend fun saveLorebookEntry(requestId: String, name: String, entry: LorebookEntryInput) =
@@ -286,6 +684,69 @@ class BridgeClient @Inject constructor(
      */
     suspend fun requestPersonas(refreshPictures: Boolean) =
         run(BridgeScript.call("requestPersonas", JsonPrimitive(refreshPictures)), CommandOrigin.App)
+
+    /** Asks for a fresh `presets` message. */
+    suspend fun requestPresets() = run(BridgeScript.call("requestPresets"), CommandOrigin.App)
+
+    /**
+     * Uses Chat Completion preset [name], leaving the connection as it is. [changes]: what happens to unsaved
+     * settings, `keep` (saved as a copy first) or `drop`; null answers `unsaved` when there are any. Answered by
+     * `presetResult` tagged [requestId]. Asks the model for nothing.
+     */
+    suspend fun selectPreset(requestId: String, name: String, changes: String?) =
+        run(BridgeScript.call("selectPreset", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(changes)))
+
+    /** Renames preset [name] to [newName], as typed; answered by `presetResult` tagged [requestId]. */
+    suspend fun renamePreset(requestId: String, name: String, newName: String) =
+        run(BridgeScript.call("renamePreset", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(newName)))
+
+    /** Asks how a rename without a clear answer ended; answered by `presetNames` tagged [requestId]. Changes nothing on the server. */
+    suspend fun requestRenameOutcome(requestId: String, name: String, newName: String) =
+        run(BridgeScript.call("requestRenameOutcome", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(newName)), CommandOrigin.App)
+
+    /**
+     * Adds the file handed over with [startImport] and [importPiece], [size] bytes long, as a preset called [name],
+     * once. [useRules]: whether its text rules may run. Answered by `presetAdding` when it goes out and `presetResult`,
+     * both tagged [requestId]; stopped by [cancelImport].
+     */
+    suspend fun addPreset(requestId: String, size: Long, name: String, useRules: Boolean) =
+        run(BridgeScript.call("addPreset", JsonPrimitive(requestId), JsonPrimitive(size), JsonPrimitive(name), JsonPrimitive(useRules)))
+
+    /**
+     * Asks how an add without a clear answer ended: whether [name] is new since the server had the names [before].
+     * If so, its text rules are turned on or off as in [useRules]. Answered by `presetResult` tagged [requestId].
+     */
+    suspend fun requestAddOutcome(requestId: String, name: String, before: List<String>, useRules: Boolean) = run(
+        BridgeScript.call(
+            "requestAddOutcome", JsonPrimitive(requestId), JsonPrimitive(name), JsonArray(before.map(::JsonPrimitive)), JsonPrimitive(useRules)
+        ),
+        CommandOrigin.App
+    )
+
+    /**
+     * Adds [file], handed over with [startImport] and [importPiece], as a lorebook called [name], once. Answered by
+     * `lorebookAdding` when it goes out and `lorebookResult`, both tagged [requestId]; [cancelImport] stops it before that.
+     */
+    suspend fun importLorebook(requestId: String, file: LorebookFile, name: String) = run(
+        BridgeScript.call(
+            "importLorebook", JsonPrimitive(requestId), JsonPrimitive(file.content.size), JsonPrimitive(name),
+            JsonPrimitive(file.entryCount), JsonPrimitive(file.isCardFormat)
+        )
+    )
+
+    /** Asks whether import [importId], sent as [name], is there. Answered by `lorebookResult` tagged [requestId]. */
+    suspend fun requestLorebookImportOutcome(requestId: String, importId: String, name: String) = run(
+        BridgeScript.call("requestLorebookImportOutcome", JsonPrimitive(requestId), JsonPrimitive(importId), JsonPrimitive(name)),
+        CommandOrigin.App
+    )
+
+    /** Asks for preset [name]'s text rules; answered by `presetRules` tagged [requestId]. */
+    suspend fun requestPresetRules(requestId: String, name: String) =
+        run(BridgeScript.call("requestPresetRules", JsonPrimitive(requestId), JsonPrimitive(name)), CommandOrigin.App)
+
+    /** Turns preset [name]'s text rules on or off; answered by `presetResult` tagged [requestId]. */
+    suspend fun setPresetRules(requestId: String, name: String, on: Boolean) =
+        run(BridgeScript.call("setPresetRules", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(on)))
 
     /** Asks for a fresh `apiConnection` message. App-started (API connections' refresh on opening). */
     suspend fun requestApiConnection() = run(BridgeScript.call("requestApiConnection"), CommandOrigin.App)
@@ -602,6 +1063,25 @@ class BridgeClient @Inject constructor(
     suspend fun requestMemoryBook(requestId: String, characterId: String, chatFile: String) =
         run(BridgeScript.call("requestMemoryBook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)), CommandOrigin.App)
 
+    /**
+     * Reads what summaries of character [characterId]'s chat [chatFile] can be made from (it must be the
+     * page's open chat). Answered by `summarySources` tagged [requestId]. App origin: a read.
+     */
+    suspend fun requestSummarySources(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestSummarySources", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)), CommandOrigin.App)
+
+    /**
+     * Starts one summary in Memory Books as [request] says (see `makeSummary` in memory-books.js). It
+     * uses the model Memory Books is set up with, so only from a user tap. Answered by `summaryStarted`
+     * tagged [requestId]. User origin (the lease is checked first).
+     */
+    suspend fun makeSummary(requestId: String, request: JsonObject) =
+        run(BridgeScript.call("makeSummary", JsonPrimitive(requestId), request))
+
+    /** Saves the [minimum] of entries Memory Books wants for a summary of kind [tier]. Answered by `memoryBooksSettings`. User origin. */
+    suspend fun setSummaryMinimum(requestId: String, tier: Int, minimum: Int) =
+        run(BridgeScript.call("setSummaryMinimum", JsonPrimitive(requestId), JsonPrimitive(tier), JsonPrimitive(minimum)))
+
     /** Reads lorebook [book]'s Memory Books entries. Answered by `memoryBook` tagged [requestId]. App origin: a read. */
     suspend fun requestMemories(requestId: String, book: String) =
         run(BridgeScript.call("requestMemories", JsonPrimitive(requestId), JsonPrimitive(book)), CommandOrigin.App)
@@ -642,21 +1122,36 @@ class BridgeClient @Inject constructor(
      * is `true` (the page reloads), false when it answered anything else, null when it didn't
      * answer within [LEASE_ANSWER] (e.g. a hung page).
      */
-    suspend fun leaseAction(function: String): Boolean? = withContext(Dispatchers.Main) {
-        val script = BridgeScript.leaseCall(function)
-        withTimeoutOrNull(LEASE_ANSWER) {
+    suspend fun leaseAction(function: String): Boolean? = evaluateForAnswer(BridgeScript.leaseCall(function), LEASE_ANSWER)
+
+    /** Runs [script] unchecked. Whether its value is `true`, or null when the page doesn't answer within [limit]. */
+    private suspend fun evaluateForAnswer(script: String, limit: Duration): Boolean? = evaluate(script, limit)?.let { it == "true" }
+
+    /** Runs [script] unchecked. Its value as JSON (`null` as text for nothing), or null when the page doesn't answer within [limit]. */
+    private suspend fun evaluate(script: String, limit: Duration): String? = withContext(Dispatchers.Main) {
+        withTimeoutOrNull(limit) {
             suspendCancellableCoroutine { cont ->
-                holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value == "true") }
+                holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value.orEmpty()) }
             }
         }
     }
 
-    /** Runs [script] if the lease pre-check allows it; true when it was sent. */
-    private suspend fun run(script: String, origin: CommandOrigin = CommandOrigin.User): Boolean =
+    /**
+     * Runs [script] if the lease pre-check allows it; true when it was sent. A caller that gave up during
+     * the check sends nothing. [onHandedOver] is called in the same step as the hand-over: a caller that gives
+     * up right after it gets no result, and still has to know.
+     */
+    private suspend fun run(
+        script: String,
+        origin: CommandOrigin = CommandOrigin.User,
+        onHandedOver: () -> Unit = {}
+    ): Boolean =
         withContext(Dispatchers.Main) {
             when (gate.check(origin)) {
                 LeaseCheck.Allowed -> {
+                    ensureActive()
                     holder.webView.evaluateJavascript(script, null)
+                    onHandedOver()
                     true
                 }
                 LeaseCheck.Refused -> false
@@ -676,6 +1171,9 @@ class BridgeClient @Inject constructor(
     private companion object {
         /** How long a lease action waits for the page's answer before the caller falls back. */
         val LEASE_ANSWER = 2.seconds
+
+        /** The page can be busy for a while, for example drawing a long chat. */
+        val PIECE_ANSWER = 30.seconds
     }
 }
 
@@ -714,45 +1212,20 @@ data class PersonaInput(
     }
 }
 
-/** A new character's fields. [picture] is an image as a `data:` URL, or null for SillyTavern's default avatar. */
-data class CharacterInput(
-    val name: String,
-    val description: String,
-    val firstMessage: String,
-    val picture: String?
-) {
-    fun toJson(): JsonObject = buildJsonObject {
-        put("name", JsonPrimitive(name))
-        put("description", JsonPrimitive(description))
-        put("firstMessage", JsonPrimitive(firstMessage))
-        picture?.let { put("picture", JsonPrimitive(it)) }
-    }
-
-    /** Never prints what the user typed or the picture: lengths only. */
-    override fun toString() =
-        "CharacterInput(name=${name.length}, description=${description.length}, " +
-            "firstMessage=${firstMessage.length}, picture=${if (picture != null) "set" else "none"})"
-}
-
 /**
- * What Edit character sends: only the fields that changed; null ones are left out, so
- * SillyTavern keeps them. Never a name (renaming isn't offered). [picture] is a `data:image/…` URL.
+ * A character's text fields by the page's name for them (`firstMessage`, …): all of them for a new
+ * character, only the changed ones for an update. [picture] is an image as a `data:` URL, or null
+ * for none.
  */
-data class CharacterChangesInput(
-    val description: String? = null,
-    val firstMessage: String? = null,
-    val picture: String? = null
-) {
+data class CharacterInput(val fields: Map<String, String> = emptyMap(), val picture: String? = null) {
     fun toJson(): JsonObject = buildJsonObject {
-        description?.let { put("description", JsonPrimitive(it)) }
-        firstMessage?.let { put("firstMessage", JsonPrimitive(it)) }
+        fields.forEach { (name, value) -> put(name, JsonPrimitive(value)) }
         picture?.let { put("picture", JsonPrimitive(it)) }
     }
 
     /** Never prints what the user typed or the picture: lengths only. */
     override fun toString() =
-        "CharacterChangesInput(description=${description?.length}, firstMessage=${firstMessage?.length}, " +
-            "picture=${if (picture != null) "set" else "none"})"
+        "CharacterInput(${fields.mapValues { it.value.length }}, picture=${if (picture != null) "set" else "none"})"
 }
 
 /**
@@ -778,4 +1251,13 @@ class ApiConnectInput(
 
     override fun toString(): String =
         "ApiConnectInput(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"})"
+}
+
+/** What to note about a voice note's audio: its length, how loud each part is (0 to 100), and who made it, unless the user did. */
+data class VoiceNoteAbout(val seconds: Double, val wave: List<Int>, val by: String? = null) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("seconds", JsonPrimitive(seconds))
+        put("wave", JsonArray(wave.map(::JsonPrimitive)))
+        by?.let { put("by", JsonPrimitive(it)) }
+    }
 }

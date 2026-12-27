@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.lorebooks
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
+import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryUseCase
@@ -34,6 +35,7 @@ import org.junit.Test
 class LorebookEntryViewModelTest {
 
     private val repository = FakeLorebookRepository()
+    private val tokens = FakeTokenCounter().apply { tokenCount = 7 }
     private val page = FakePageRepository()
     private val dispatcher = StandardTestDispatcher()
 
@@ -57,8 +59,8 @@ class LorebookEntryViewModelTest {
         GetLorebookEntriesUseCase(repository),
         SaveLorebookEntryUseCase(repository),
         DeleteLorebookEntryUseCase(repository),
-        repository,
-        page
+        page,
+        tokens
     )
 
     private val LorebookEntryViewModel.editing get() = uiState.value as LorebookEntryUiState.Editing
@@ -482,7 +484,7 @@ class LorebookEntryViewModelTest {
         vm.update(EntryForm(content = "Hello"))
         advanceTimeBy(600)
 
-        assertEquals(listOf("Hello"), repository.countedTexts)
+        assertEquals(listOf("Hello"), tokens.countedTexts)
         assertEquals(7, vm.editing.tokenCount)
     }
 }

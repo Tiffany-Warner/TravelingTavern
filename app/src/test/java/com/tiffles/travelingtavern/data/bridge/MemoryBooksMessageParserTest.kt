@@ -64,13 +64,13 @@ class MemoryBooksMessageParserTest {
 
     @Test
     fun `a summary preview with every field, unknown fields ignored`() {
-        val raw = """{"v":1,"type":"summaryPreview","id":4,"tier":"Arc","choices":true,"saved":2,"leftOver":1,"future":1,""" +
+        val raw = """{"v":1,"type":"summaryPreview","id":4,"tier":"Arc","level":1,"choices":true,"saved":2,"leftOver":1,"future":1,""" +
             """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":false,"x":1,""" +
             """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],$summaryChat}"""
 
         assertEquals(
             BridgeMessage.SummaryPreview(
-                id = 4, tier = "Arc", choices = true, saved = 2, leftOver = 1,
+                id = 4, tier = "Arc", level = 1, choices = true, saved = 2, leftOver = 1,
                 cards = listOf(
                     SummaryCardDto(
                         index = 0, heading = "Arc 1", title = "T", content = "C", keywords = listOf("a"), keep = false,
@@ -143,6 +143,12 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
+    fun `a memory command that is over`() {
+        assertEquals(BridgeMessage.MemoryCommandOver("mbm1"), BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver","requestId":"mbm1"}"""))
+        assertNull(BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver"}"""))
+    }
+
+    @Test
     fun `a memory book answer with entries, and the state and change messages`() {
         val raw = """{"v":1,"type":"memoryBook","requestId":"mbb1","ok":true,"book":"Harbor","manual":false,"boundary":29,""" +
             """"messageCount":32,"processing":false,"previews":true,"overlapAllowed":false,"profile":"Main",""" +
@@ -179,5 +185,26 @@ class MemoryBooksMessageParserTest {
         )
         assertEquals(BridgeMessage.ChatDisplay("d2", ok = false), BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","requestId":"d2","ok":false}"""))
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","ok":true}"""))
+    }
+
+    @Test
+    fun `summary messages and a waiting pop-up, with their defaults`() {
+        assertEquals(
+            BridgeMessage.SummarySources(
+                requestId = "r", ok = true, checked = true, book = "Harbor",
+                sources = listOf(SummaryOptionDto(uid = 1, title = "T", start = 0, end = 9, chatId = "Mara - 1"), SummaryOptionDto(uid = 2, level = 1, madeFrom = 4)),
+                minimums = listOf(5, 5, 5, 5, 5, 5)
+            ),
+            BridgeMessageParser.parse(
+                """{"v":1,"type":"summarySources","requestId":"r","ok":true,"checked":true,"book":"Harbor","minimums":[5,5,5,5,5,5],""" +
+                    """"sources":[{"uid":1,"title":"T","start":0,"end":9,"chatId":"Mara - 1"},{"uid":2,"level":1,"madeFrom":4}]}"""
+            )
+        )
+        assertEquals(
+            BridgeMessage.SummaryStarted("r", ok = false, error = "changed"),
+            BridgeMessageParser.parse("""{"v":1,"type":"summaryStarted","requestId":"r","ok":false,"error":"changed"}""")
+        )
+        assertEquals(BridgeMessage.SummaryFailed("r"), BridgeMessageParser.parse("""{"v":1,"type":"summaryFailed","requestId":"r"}"""))
+        assertEquals(BridgeMessage.PopupWaiting(waiting = true), BridgeMessageParser.parse("""{"v":1,"type":"popupWaiting","waiting":true}"""))
     }
 }

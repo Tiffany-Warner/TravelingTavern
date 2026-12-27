@@ -210,6 +210,7 @@ private fun ErrorLine(error: ChatLorebookError) {
                 ChatLorebookError.LoadFailed -> R.string.chat_lorebook_load_failed
                 ChatLorebookError.Failed -> R.string.chat_lorebook_failed
                 ChatLorebookError.Busy -> R.string.chat_lorebook_busy
+                ChatLorebookError.ChatLoading -> R.string.chat_loading_try_again
                 ChatLorebookError.NotOpen -> R.string.chat_lorebook_not_open
             }
         )

@@ -42,13 +42,13 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileLock
 import com.tiffles.travelingtavern.ui.components.BannerTone
+import com.tiffles.travelingtavern.ui.components.Choice
+import com.tiffles.travelingtavern.ui.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.components.SwitchRow
-import com.tiffles.travelingtavern.ui.settings.memorybooks.components.Choice
-import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.CountSwitch
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.MemoryBooksChoices
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.SheetHint

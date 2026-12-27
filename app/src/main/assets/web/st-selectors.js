@@ -19,6 +19,10 @@
             messageReceived: 'MESSAGE_RECEIVED',
             /** (messageId, type) after a character message is drawn. */
             characterMessageRendered: 'CHARACTER_MESSAGE_RENDERED',
+            /** (messageId) after a message of the user's is drawn. */
+            userMessageRendered: 'USER_MESSAGE_RENDERED',
+            /** (messageId), waited for once a message of the user's is in the chat and saved, before it is drawn and the prompt is built. */
+            messageSent: 'MESSAGE_SENT',
             /** (type, options, dryRun); also fires for quiet generations and dry runs. */
             generationStarted: 'GENERATION_STARTED',
             /** (text) once impersonate has written its result into #send_textarea. */
@@ -68,12 +72,20 @@
             saveSettingsDebounced: 'saveSettingsDebounced',
             /** The open chat's file name, without `.jsonl` (`characters[this_chid].chat`). */
             getCurrentChatId: 'getCurrentChatId',
+            /**
+             * eventSource's (event, listener): in front of, or behind, every listener there is now, also
+             * for one that listens already. Verified in 1.19.1's lib/eventemitter.js.
+             */
+            listenFirst: 'makeFirst',
+            listenLast: 'makeLast',
             /** Opens a chat file (name without `.jsonl`) of the selected character. */
             openCharacterChat: 'openCharacterChat',
             /** Clears and re-reads the open chat from the server; emits CHAT_CHANGED. */
             reloadCurrentChat: 'reloadCurrentChat',
             /** (id) deletes the whole message, swipes included; no popup without askConfirmation. */
             deleteMessage: 'deleteMessage',
+            /** (id, message) draws a message's text again. */
+            updateMessageBlock: 'updateMessageBlock',
             stopGeneration: 'stopGeneration',
             /** { to(event, direction, { forceMesId, forceSwipeId }) }: past the last swipe it generates. */
             swipe: 'swipe',
@@ -124,14 +136,47 @@
         character: Object.freeze({
             id: 'avatar',
             name: 'name',
+            /** The file name of the character's open chat, without .jsonl; getCurrentChatId() reads it from here. */
+            chatFile: 'chat',
             lastChatAt: 'date_last_chat',
             /** The card file's ctimeMs: changes whenever the card or its picture is written. */
             changedAt: 'date_added',
             description: 'description',
             firstMessage: 'first_mes',
+            /** The example chats, one text; `<START>` stands before each (see `ExampleChats` in the app). */
+            exampleChats: 'mes_example',
             /** The card's V2 data; holds `alternate_greetings`. */
             data: 'data',
             alternateGreetings: 'alternate_greetings',
+            personality: 'personality',
+            scenario: 'scenario',
+            tags: 'tags',
+            /** Paths into the card for the fields that exist only in its V2 data. */
+            notes: Object.freeze(['data', 'creator_notes']),
+            startInstructions: Object.freeze(['data', 'system_prompt']),
+            endInstructions: Object.freeze(['data', 'post_history_instructions']),
+            madeBy: Object.freeze(['data', 'creator']),
+            version: Object.freeze(['data', 'character_version']),
+            /** The Character's Note; SillyTavern uses depth 4 and role `system` when they're missing. */
+            reminder: Object.freeze(['data', 'extensions', 'depth_prompt', 'prompt']),
+            reminderDepth: Object.freeze(['data', 'extensions', 'depth_prompt', 'depth']),
+            reminderFrom: Object.freeze(['data', 'extensions', 'depth_prompt', 'role']),
+            /**
+             * The V1 notes. The desktop shows them when `data.creator_notes` is empty, and
+             * /char-update never writes them. Verified in 1.19.1's script.js.
+             */
+            oldNotes: 'creatorcomment',
+            /** The card file's own text; missing on a lazy-loaded character. */
+            rawCard: 'json_data',
+            /**
+             * Missing in the raw text of a V1 card. SillyTavern then builds `data` from the V1 fields
+             * on every read, but a merge writes only what it was sent, so the rest of `data` would be
+             * gone from then on (1.19.1, tried on a live page). The values are what a desktop save writes.
+             */
+            spec: 'spec',
+            specVersion: 'spec_version',
+            v2Spec: 'chara_card_v2',
+            v2SpecVersion: '2.0',
             /**
              * True on a lazy-loaded character (config `performance.lazyLoadCharacters`): it has
              * only name, avatar, chat, dates and a few `data` fields, no greetings.
@@ -164,6 +209,486 @@
          */
         chatMetadataIntegrity: 'integrity',
         /**
+         * Continue in a new chat (continue-chat.js). script.js's saveChat({ chatName, withMetadata, chatData })
+         * writes another chat file of the open character: `chat_metadata` with `withMetadata` over it (a key set
+         * to undefined is left out) and the messages of `chatData`. The open chat stays as it is. It swallows
+         * its errors, and asks to type OVERWRITE when the file exists. Tried on 1.19.1.
+         */
+        newChat: Object.freeze({
+            save: 'saveChat',
+            options: Object.freeze({ file: 'chatName', metadata: 'withMetadata', messages: 'chatData' }),
+            /** RossAscends-mods.js export: () → the time as SillyTavern puts it in a new chat's file name. */
+            fileTime: 'humanizedDateTime',
+            /** utils.js export: () → a new `integrity`. Works on plain http, where crypto.randomUUID doesn't exist. */
+            newId: 'uuidv4',
+            /**
+             * What a new chat takes along from `chat_metadata`: what the user set for the chat, never what
+             * the story produced. Each is a path: a whole key, or one entry of an object. Anything not listed
+             * stays behind. The lorebook and Manual mode's pick may then be pointed to a copy.
+             */
+            carried: Object.freeze([
+                ['persona'],
+                ['world_info'],
+                ['note_prompt'], ['note_interval'], ['note_depth'], ['note_position'], ['note_role'],
+                ['custom_background'], ['chat_backgrounds'],
+                ['scenario'], ['mes_example'], ['system_prompt'],
+                ['cfg_guidance_scale'], ['cfg_negative_prompt'], ['cfg_positive_prompt'], ['cfg_prompt_combine'],
+                ['cfg_groupchat_individual_chars'], ['cfg_prompt_insertion_depth'], ['cfg_prompt_separator'],
+                // cfg-scale.js still reads these three older names and moves them to the ones above.
+                ['cfg_negative_combine'], ['cfg_negative_insertion_depth'], ['cfg_negative_separator'],
+                ['STMemoryBooks', 'memoryProfileKey'], ['STMemoryBooks', 'manualLorebook'],
+                ['script_injects', 'tt-mind-read'],
+            ]),
+            /** A copied lorebook's name ends in this and a number. */
+            bookPart: ' Part ',
+        }),
+        /** The app's prompts the user can change (app-prompts.js). */
+        appPrompts: Object.freeze({
+            /** script.js export: () saves the settings; swallows its errors, and SETTINGS_UPDATED follows only a save that worked. */
+            saveSettings: 'saveSettings',
+            settingsSaved: 'SETTINGS_UPDATED',
+            /** extensionSettings: the app's own settings; `scene` and `realTime` in it hold the changed prompts. */
+            ownSettings: 'travelingtavern',
+        }),
+        /**
+         * Voice notes (voice.js). A character's audio is a file of the user's in SillyTavern, never part of
+         * `extra.media`, `extra.file` or `extra.files`, which SillyTavern sends to the model. Tried on 1.19.1.
+         */
+        voice: Object.freeze({
+            /** POST `{ name, data }` (Base64) answers `{ path }`; POST `{ path }`. */
+            uploadPath: '/api/files/upload',
+            deletePath: '/api/files/delete',
+            fileName: 'name',
+            fileData: 'data',
+            filePath: 'path',
+            folder: '/user/files/',
+            fileStart: 'tt-voice-',
+            /** A file's ending by what the sound is; SillyTavern goes by it when it sends the file. */
+            fileEnds: Object.freeze({
+                'audio/mp4': '.m4a', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/ogg': '.ogg', 'audio/flac': '.flac', 'audio/aac': '.aac',
+            }),
+            audioType: 'audio/mp4',
+            /** The only paths ever fetched or deleted. */
+            ownFile: /^\/?user\/files\/tt-voice-[A-Za-z0-9_-]+\.[a-z0-9]+$/,
+            /** (messageId) once the user's change to a message is in the page, before SillyTavern saves it. */
+            edited: 'MESSAGE_EDITED',
+            /** A message's text in its card. */
+            messageText: '.mes_text',
+            /** script.js: what the Send button does, with the text in its box. Resolves when the reply is over. */
+            send: 'sendTextareaMessage',
+            /** chat_metadata: the chat this one is a branch or checkpoint of. message.extra: the ones made from that message. */
+            mainChat: 'main_chat',
+            branches: 'branches',
+            checkpoint: 'bookmark_link',
+        }),
+        /**
+         * Voice services (voice-services.js). SillyTavern's server asks them and adds the key itself. Read in 1.19.1's
+         * src/endpoints/speech.js, openai.js and secrets.js, and scripts/secrets.js.
+         */
+        voiceServices: Object.freeze({
+            /** POST `{}` answers ElevenLabs' own answer, `{ voices: [{ voice_id, name, labels, preview_url }] }`. */
+            elevenLabsVoices: '/api/speech/elevenlabs/voices',
+            /** POST `{ voiceId, request: { model_id, text } }` answers the audio. */
+            elevenLabsSpeech: '/api/speech/elevenlabs/synthesize',
+            elevenLabsVoice: 'voiceId',
+            elevenLabsRequest: 'request',
+            elevenLabsModel: 'model_id',
+            elevenLabsText: 'text',
+            /**
+             * POST `{ provider_endpoint, model, input, voice, response_format, speed }` answers what that address
+             * sends, always called `audio/mpeg`. It gets the active key of `customSecret`, whatever the address.
+             */
+            customSpeech: '/api/openai/custom/generate-voice',
+            speechAddress: 'provider_endpoint',
+            speechModel: 'model',
+            speechText: 'input',
+            speechVoice: 'voice',
+            speechFormat: 'response_format',
+            speechSpeed: 'speed',
+            /**
+             * What it answers with status 500 when it couldn't reach the address, the service's own words otherwise.
+             * Also when SillyTavern blocks the address (src/private-request-filter.js, on by itself since 1.20 when
+             * the server listens on the network); the reason is only in SillyTavern's console.
+             */
+            speechUnreached: 'Internal server error',
+            /** script.js live export: "SillyTavern 1.20.1 …", without a number until the server has said it. */
+            version: 'displayVersion',
+            /**
+             * Speech to text: POST a form with one file, `avatar`, and `model`; answers the service's own JSON, `{ text }`,
+             * 400 without a key and 500 when the service failed.
+             */
+            hear: Object.freeze({
+                elevenlabs: '/api/speech/elevenlabs/recognize',
+                groq: '/api/openai/groq/transcribe-audio',
+                mistral: '/api/openai/mistral/transcribe-audio',
+                openai: '/api/openai/transcribe-audio',
+            }),
+            hearFile: 'avatar',
+            hearModel: 'model',
+            hearText: 'text',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
+            /** SECRET_KEYS members. The last three are also the chats' keys for these services. */
+            elevenLabsSecret: 'ELEVENLABS',
+            hearSecrets: Object.freeze({ groq: 'GROQ', mistral: 'MISTRALAI', openai: 'OPENAI' }),
+            customSecret: 'CUSTOM_OPENAI_TTS',
+            /** One secret_state entry's own id, which writeSecret answers. */
+            secretId: 'id',
+            /**
+             * POST `{}` answers secret_state as it is on the server: an entry list per SECRET_KEYS value, null for none,
+             * and `{}` when it couldn't be read.
+             */
+            readPath: '/api/secrets/read',
+            /** POST `{ key, id }` makes that entry the active one. */
+            rotatePath: '/api/secrets/rotate',
+            rotateKey: 'key',
+            rotateId: 'id',
+            /** secrets.js export: reads secret_state again. */
+            readSecrets: 'readSecretState',
+            secretEvents: Object.freeze(['SECRET_WRITTEN', 'SECRET_DELETED', 'SECRET_ROTATED']),
+            /** ({ id, character }), and (old avatar file, new avatar file). */
+            characterDeleted: 'CHARACTER_DELETED',
+            deletedCharacter: 'character',
+            characterRenamed: 'CHARACTER_RENAMED',
+        }),
+        /** Picture profiles (picture-services.js). Read in 1.19.1's and 1.20.1's source, and tried in a live page of both. */
+        pictureServices: Object.freeze({
+            /** script.js live export: "SillyTavern 1.20.1 …", without a number until the server has said it. */
+            version: 'displayVersion',
+            /** Our names for the services → the Chat Completion source (apiConnection.chatSources) whose key they use. */
+            sources: Object.freeze({ openrouter: 'openrouter', google: 'makersuite' }),
+            /** Our name for what is set up in full SillyTavern (fullPictures). */
+            fullSetup: 'sillytavern',
+            secretEvents: Object.freeze(['SECRET_WRITTEN', 'SECRET_DELETED', 'SECRET_ROTATED']),
+        }),
+        /** A picture in the chat (pictures.js, picture-request.js). Tried in a live page of 1.19.1 and 1.20.1. */
+        pictures: Object.freeze({
+            /**
+             * getContext(): ({ quietPrompt, responseLength }) asks the model in the background, with the whole chat, and resolves to
+             * its text. The chat, the drawn messages and the typed text stay as they are. Rejects on Stop and on errors.
+             */
+            askQuietly: 'generateQuietPrompt',
+            quietPrompt: 'quietPrompt',
+            replyLength: 'responseLength',
+            userName: 'name1',
+            /** The server's address for replies, which also makes pictures; and the one for OpenRouter's before 1.20.1. */
+            chatRoute: '/api/backends/chat-completions/generate',
+            oldRoute: '/api/openrouter/image/generate',
+            /** ({ avatarId, oldFileName, newFileName }); both names with `.jsonl`. */
+            chatRenamed: 'CHAT_RENAMED',
+            renamedCharacter: 'avatarId',
+            oldChatFile: 'oldFileName',
+            newChatFile: 'newFileName',
+            /** What oldRoute takes. */
+            oldPrompt: 'prompt',
+            oldRatio: 'aspect_ratio',
+            /** What chatRoute takes; `model` both. extraBody is YAML that OpenRouter gets as it is, the ones after it are Google's. */
+            model: 'model',
+            source: 'chat_completion_source',
+            stream: 'stream',
+            messages: 'messages',
+            extraParameters: 'additional_parameters',
+            extraBody: 'include_body',
+            asksForPicture: 'request_images',
+            ratio: 'request_image_aspect_ratio',
+            resolution: 'request_image_resolution',
+            thinking: 'reasoning_effort',
+            showsThinking: 'include_reasoning',
+            /** POST { image: base64, format, ch_name: folder, filename } → { path }. */
+            uploadPath: '/api/images/upload',
+            uploadData: 'image',
+            uploadFormat: 'format',
+            uploadFolder: 'ch_name',
+            uploadName: 'filename',
+            uploadedPath: 'path',
+            /** POST { path }: 200, or 404 when the file is gone already. */
+            deletePath: '/api/images/delete',
+            deletedPath: 'path',
+            /** GET, without anything done: tells that SillyTavern can be reached. */
+            versionPath: '/version',
+            /** What the session lease says when it kept a request from being sent. */
+            notSent: /reply not started/,
+            fileStart: 'tt-picture-',
+            ownFile: /^\/?user\/images\/[^?#]*tt-picture-[^/?#]+$/,
+            /** One that SillyTavern's own picture extension made and named: "<character>_2026-01-31@16h42m04s355ms.png", or without the character. */
+            setupFile: /^\/?user\/images\/(?:[^?#]*[_/])?\d{4}-\d\d-\d\d@\d\dh\d\dm\d\ds\d+ms\.[a-z0-9]+$/i,
+            /** (message) draws a message at the end of the chat; the caller has added it to `chat`. */
+            drawMessage: 'addOneMessage',
+            /** (messageId, message) draws a message again, its pictures too. Tells no extension. */
+            redrawMessage: 'updateMessageBlock',
+            /** () scrolls down once the pictures in the chat have loaded. */
+            scrollToMedia: 'scrollOnMediaLoad',
+            /** What SillyTavern's own picture extension gives the message events as their type. */
+            announcedAs: 'extension',
+            /** message.extra: its files, how they show, and whether the text shows beside them. */
+            media: 'media',
+            mediaDisplay: 'media_display',
+            gallery: 'gallery',
+            mediaIndex: 'media_index',
+            showsText: 'inline_image',
+            /** One file. SillyTavern sends those of its type `image` to the model; one it doesn't know it only draws. */
+            mediaUrl: 'url',
+            mediaType: 'type',
+            ownType: 'tt-picture',
+            mediaTitle: 'title',
+            mediaSource: 'source',
+            generated: 'generated',
+            image: '.mes_img',
+            /** On that img once it failed to load; a later load takes it away. */
+            failedClass: 'error',
+        }),
+        /**
+         * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a
+         * live page of both.
+         */
+        fullPictures: Object.freeze({
+            /**
+             * The Image Generation extension's command (`/sd`): callback(args, text) → the picture's path; '' or undefined when there is
+             * none, which only its toasts explain. Without all three of `args` it posts the picture itself, asks the chat AI or opens a pop-up.
+             */
+            command: 'sd',
+            args: Object.freeze({ quiet: 'true', extend: 'false', edit: 'false' }),
+            /** In the same object: whatever has an `abort` event. */
+            abortSource: '_abortController',
+            /** extensionSettings key, and the settings that `extend` and `edit` change while the command runs. */
+            settings: 'sd',
+            changedMeanwhile: Object.freeze(['free_extend', 'refine_mode']),
+            /** The title of every toast it ends with, in any language, but for the one that says it isn't set up. */
+            toastTitle: 'Image Generation',
+            /** It can answer with a video too. */
+            picturePath: /^\/?user\/images\/.+\.(?:png|jpe?g|webp|gif|avif|bmp)$/i,
+            /**
+             * getContext(): requests to a connection profile without selecting it. (id, messages, replyLength, options) → `{ content }`;
+             * throws an Error with the service's in `cause`, "Response not OK" when that said nothing.
+             */
+            profileRequests: 'ConnectionManagerRequestService',
+            sendRequest: 'sendRequest',
+            requestOptions: Object.freeze({ stream: false, extractData: true, includePreset: true, includeInstruct: true }),
+            signal: 'signal',
+            content: 'content',
+            nothingSaid: 'Response not OK',
+            /** () → the profiles it can ask; throws while Connection Manager is off. */
+            supportedProfiles: 'getSupportedProfiles',
+            /** Event keys after which that list may be another. */
+            profileEvents: Object.freeze(['CONNECTION_PROFILE_CREATED', 'CONNECTION_PROFILE_UPDATED', 'CONNECTION_PROFILE_DELETED']),
+        }),
+        /**
+         * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the
+         * page. Read in 1.19.1's preset-manager.js, openai.js and PromptManager.js, and tried in a live page.
+         */
+        presets: Object.freeze({
+            /** getContext(): (api) → that API's preset manager, null when it has none. */
+            getManager: 'getPresetManager',
+            /** The presets' `apiId`, and Chat Completion's `mainApi`. */
+            api: 'openai',
+            manager: Object.freeze({
+                selectedName: 'getSelectedPresetName',
+                /** (name) → its option's value, undefined when there is none. */
+                find: 'findPreset',
+                /** (value) selects it; resolves once it is applied, and later when a listener takes long. */
+                select: 'selectPreset',
+                /** () → `presets` (array) and `preset_names` (name → index in it), both the page's own live ones. */
+                list: 'getPresetList',
+                listPresets: 'presets',
+                listNames: 'preset_names',
+            }),
+            /** The `<select>` the names are in; an option's value is its index in `presets`. */
+            dropdown: '#settings_preset_openai',
+            /** chatCompletionSettings: the name of the preset in use. */
+            inUse: 'preset_settings_openai',
+            /** chatCompletionSettings: while false, applying a preset skips what `isConnection` marks. */
+            bindConnection: 'bind_preset_to_connection',
+            modulePath: '/scripts/openai.js',
+            /** openai.js export: a preset's key → `[selector, setting, isCheckbox, isConnection]`. */
+            keys: 'settingsToUpdate',
+            keySelector: 0,
+            keyIsConnection: 3,
+            /** openai.js export: () → a preset of the settings as they are now, with every key. */
+            currentAsPreset: 'getChatCompletionPreset',
+            /** Older names of connection keys, which SillyTavern still reads from a preset (migrateChatCompletionSettings). */
+            oldConnectionKeys: Object.freeze([
+                'openrouter_sort_models', 'openrouter_group_models', 'chutes_sort_models', 'electronhub_sort_models', 'electronhub_group_models',
+            ]),
+            /** Other names SillyTavern still reads from an old preset, and what each of them replaces (also PromptManager.js). */
+            oldKeys: Object.freeze({
+                names_in_completion: 'names_behavior', image_inlining: 'media_inlining', video_inlining: 'media_inlining',
+                audio_inlining: 'media_inlining', claude_use_sysprompt: 'use_sysprompt', use_makersuite_sysprompt: 'use_sysprompt',
+                main_prompt: 'prompts', nsfw_prompt: 'prompts', jailbreak_prompt: 'prompts',
+            }),
+            /** A preset's keys that aren't one plain value. */
+            extensions: 'extensions',
+            scripts: 'regex_scripts',
+            scriptIsOff: 'disabled',
+            prompts: 'prompts',
+            promptOrder: 'prompt_order',
+            /** `prompt_order` has a list per character; Chat Completion only uses the one with this id. */
+            orderCharacter: 'character_id',
+            orderCharacterId: 100001,
+            order: 'order',
+            promptId: 'identifier',
+            promptIsOn: 'enabled',
+            promptText: 'content',
+            promptMarker: 'marker',
+            /** What the user can change in a prompt, with what SillyTavern takes for a missing one. */
+            promptFields: Object.freeze({
+                content: '', role: 'system', name: '', injection_position: 0, injection_depth: 4, injection_order: 100,
+                injection_trigger: Object.freeze([]), forbid_overrides: false,
+            }),
+            /** PromptManager.js export, `{ prompts }`: what SillyTavern adds when a preset lacks one of them. */
+            promptsPath: '/scripts/PromptManager.js',
+            defaultPrompts: 'chatCompletionDefaultPrompts',
+            /** Keys into context.event_types. The first gets `{ preset, presetName }`, a copy it is about to apply. */
+            applying: 'OAI_PRESET_CHANGED_BEFORE',
+            applied: 'OAI_PRESET_CHANGED_AFTER',
+            /** `{ apiId, oldName, newName }`: on the first, the regex extension moves the rules' permission. */
+            renaming: 'PRESET_RENAMED_BEFORE',
+            renamed: 'PRESET_RENAMED',
+            /** Event keys after which the list or the one in use may have changed (OAI_PRESET_SAVED isn't in 1.19.1). */
+            events: Object.freeze([
+                'OAI_PRESET_CHANGED_AFTER', 'PRESET_CHANGED', 'PRESET_DELETED', 'PRESET_RENAMED', 'OAI_PRESET_SAVED',
+                'MAIN_API_CHANGED', 'CONNECTION_PROFILE_LOADED', 'SETTINGS_UPDATED',
+            ]),
+            /** accountStorage key, before the name: set once SillyTavern has asked about a preset's scripts. */
+            askedKey: 'AlertRegex_openai_',
+            /** The regex extension's functions, (api, name) each. */
+            rulesPath: '/scripts/extensions/regex/engine.js',
+            rulesAllowed: 'isPresetScriptsAllowed',
+            allowRules: 'allowPresetScripts',
+            disallowRules: 'disallowPresetScripts',
+            /** extensionSettings: api → the names of the presets whose scripts may run. */
+            allowedList: 'preset_allowed_regex',
+            /**
+             * script.js export: ({ startIndex, fade }) draws the messages from that one on anew, without asking the
+             * server. clearChat() with printMessages() would also empty the page's prompts, such as Mind read's note.
+             */
+            redraw: 'redisplayChat',
+            /**
+             * POST with getRequestHeaders(). Save `{ apiId, name, preset }`: replaces a file of that name
+             * without asking, answers `{ name }`. Delete `{ apiId, name }`: 404 when there is none.
+             */
+            savePath: '/api/presets/save',
+            deletePath: '/api/presets/delete',
+            /** `{ fileName }` → `{ fileName }`, without what a file name can't have. */
+            cleanNamePath: '/api/files/sanitize-filename',
+            /** /api/settings/get: the names, and the files' texts in the same order. */
+            serverNames: 'openai_setting_names',
+            serverTexts: 'openai_settings',
+            /** A connection profile for Chat Completion has this `mode`, and its preset's name in `preset`. */
+            profileMode: 'mode',
+            profileModeChat: 'cc',
+            profilePreset: 'preset',
+        }),
+        /**
+         * The Scene sheet (scene.js). `chat_metadata.script_injects` holds a chat's saved prompt
+         * injections by id, as `/inject` writes them; slash-commands.js puts them in the page's prompts under
+         * `script_inject_<id>` at every chat change. Only its own two entries are touched. Tried on 1.19.1.
+         */
+        scene: Object.freeze({
+            injections: 'script_injects',
+            /** The two entries: the note while Mind read is on, and the one after it was turned off. */
+            on: 'tt-mind-read',
+            off: 'tt-mind-read-off',
+            promptPrefix: 'script_inject_',
+            /** A saved injection's fields. The app adds its own `start` to the one that is on. */
+            entry: Object.freeze({
+                text: 'value',
+                position: 'position',
+                depth: 'depth',
+                scan: 'scan',
+                role: 'role',
+                filter: 'filter',
+            }),
+            /** context: (key, text, position, depth, scan, role) sets one of the page's prompts. */
+            setPrompt: 'setExtensionPrompt',
+            /** context: the page's prompts by key. clearChat() replaces the object: read a fresh context. */
+            prompts: 'extensionPrompts',
+            /** extension_prompt_types.IN_CHAT and extension_prompt_roles.SYSTEM. */
+            inChat: 1,
+            system: 0,
+            slashCommandsPath: '/scripts/slash-commands.js',
+            /** () puts the chat's saved injections in the page's prompts. */
+            applySaved: 'processChatSlashCommands',
+            /** The page's prompt for Stir things up and Their side. SillyTavern saves none of its prompts by itself. */
+            once: 'tt_scene',
+            /**
+             * context: (type, options) writes a reply. With type `normal` and `automatic_trigger` it adds no user
+             * message. It reads and empties the message box all the same, and runs a `/command` in it. Resolves
+             * after the reply is saved, or after Stop; rejects when the request fails. Tried on 1.19.1.
+             */
+            generate: 'generate',
+            withoutMessage: 'automatic_trigger',
+            /** context: the Chat Completion settings, and in them the text sent as the user's when the box is empty. */
+            chatSettings: 'chatCompletionSettings',
+            sendIfEmpty: 'send_if_empty',
+            /** message.extra: the app's own part, `{ side: true }` on a retelling. */
+            ownExtra: 'travelingtavern',
+            /** context.swipe: () shows or hides the swipe arrows for what the messages are now. */
+            refreshSwipes: 'refresh',
+            /** Request types, the first argument of GENERATION_STARTED; a plain send is `normal`. */
+            types: Object.freeze({
+                normal: 'normal',
+                regenerate: 'regenerate',
+                swipe: 'swipe',
+                continue: 'continue',
+                impersonate: 'impersonate',
+                /** A background request, for example another extension's. */
+                quiet: 'quiet',
+            }),
+            /** (data, dryRun) once a request's prompt is complete, before it is sent. */
+            requestBuilt: 'GENERATE_AFTER_DATA',
+            stopped: 'GENERATION_STOPPED',
+            /** extensionSettings: the regex extension's scripts for every chat. */
+            regexScripts: 'regex',
+            /** The field that tells regex scripts apart. */
+            scriptId: 'id',
+            /**
+             * A regex script as that extension saves it: `placement` 2 is the character's messages, and
+             * `markdownOnly` means the text on the screen only, never the chat file or the prompt.
+             */
+            displayScript: Object.freeze({
+                id: 'tt-mind-read-lines',
+                scriptName: 'Mind read lines (TravelingTavern)',
+                findRegex: '/^([ \\t]*>[ \\t]*💭[^\\n]*)\\n(?!\\s*\\n|[ \\t]*>)/gmu',
+                replaceString: '$1\n\n',
+                trimStrings: Object.freeze([]),
+                placement: Object.freeze([2]),
+                disabled: false,
+                markdownOnly: true,
+                promptOnly: false,
+                runOnEdit: false,
+                substituteRegex: 0,
+                minDepth: null,
+                maxDepth: null,
+            }),
+        }),
+        /**
+         * Real time (real-time.js): a note in each reply's request while it is on for the character. Tried on
+         * 1.19.1: it stands right above the newest message, or above the message Continue adds to.
+         */
+        realTime: Object.freeze({
+            /** Path into the card to the app's own setting, `{ v, on, zone, city, away }`. */
+            setting: Object.freeze(['data', 'extensions', 'travelingtavern', 'realTime']),
+            /** The note among the page's prompts. SillyTavern drops them all when a chat closes. */
+            key: 'tt_real_time',
+            /** context: (key, text, position, depth, scan, role) sets one of the page's prompts. */
+            setPrompt: 'setExtensionPrompt',
+            /** context: the page's prompts by key. clearChat() replaces the object: read a fresh context. */
+            prompts: 'extensionPrompts',
+            /** extension_prompt_types.IN_CHAT and extension_prompt_roles.SYSTEM; one message from the end. */
+            inChat: 1,
+            system: 0,
+            depth: 1,
+            /** context: (send_date) gives a moment for every form of it; an invalid one (NaN) when unreadable. */
+            readTime: 'timestampToMoment',
+            /** (type, options, dryRun), waited for before the prompt is built and before a sent message is in the chat. */
+            requestStarted: 'GENERATION_AFTER_COMMANDS',
+            /** (data, dryRun) once a request's prompt is complete, before it is sent. */
+            requestBuilt: 'GENERATE_AFTER_DATA',
+            stopped: 'GENERATION_STOPPED',
+            /** A background request, for example another extension's. */
+            types: Object.freeze({ quiet: 'quiet' }),
+        }),
+        /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
          * (not exported) and redraw it the way the desktop character editor does after a save
          * (`createOrEditCharacter`). Verified in the 1.19.1 source.
@@ -179,6 +704,39 @@
             timeModulePath: '/scripts/RossAscends-mods.js',
             /** () → the current time as SillyTavern stores it in `send_date`. */
             getMessageTimeStamp: 'getMessageTimeStamp',
+        }),
+        /**
+         * Importing a character card, as script.js's importCharacter sends it (not exported). The route
+         * takes a form and answers `{ file_name }` (the avatar without `.png`), 400, or 200 with
+         * `{ error: true }` for a file it can't use. It also takes `preserved_name`, which replaces an
+         * existing character: never send it. Tried on 1.19.1.
+         */
+        characterImport: Object.freeze({
+            path: '/api/characters/import',
+            file: 'avatar',
+            type: 'file_type',
+            /** The persona's name, for chats inside the file (BYAF only). */
+            userName: 'user_name',
+            userNameFrom: 'name1',
+            /** The name the file is sent under, before its extension: never the user's own file name. */
+            fileName: 'card.',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
+            answerName: 'file_name',
+            answerError: 'error',
+            avatarEnd: '.png',
+            /** POST, body `{}`: every character on the server. */
+            listPath: '/api/characters/all',
+            accountStorage: 'accountStorage',
+            /**
+             * accountStorage keys, before the avatar: set once SillyTavern has asked about a card's own
+             * lorebook (world-info.js checkEmbeddedWorld) and its scripts (the regex extension). Without
+             * them it asks when the character or its chat first opens.
+             */
+            askedKeys: Object.freeze(['AlertWI_', 'AlertRegex_']),
+            scriptsAskedKey: 'AlertRegex_',
+            /** extensionSettings: avatars whose own scripts may run. */
+            allowedScripts: 'character_allowed_regex',
         }),
         /** Swipe direction value for context.swipe.to. */
         swipeRight: 'right',
@@ -200,6 +758,19 @@
          */
         isChatSaving: 'isChatSaving',
         isSendPress: 'is_send_press',
+        /**
+         * script.js live export, new in 1.20 (undefined before): a chat couldn't be loaded. SillyTavern then saves
+         * nothing until the page is loaded again, which the OK on its pop-up does.
+         */
+        chatLoadFailed: 'chatLoadFailed',
+        /**
+         * script.js export and its flag: true from the start of any re-read of the open chat
+         * (reloadCurrentChat(), SillyTavern's and its extensions' own included) until CHAT_CHANGED's
+         * listeners are done. The re-read empties the chat, a moment after its start, and leaves
+         * `chat_metadata` as it was until the server answers. Verified in 1.19.1's script.js and util/SimpleMutex.js.
+         */
+        reloadChatMutex: 'reloadChatMutex',
+        mutexBusy: 'isBusy',
         /**
          * script.js live export: the streamed reply's processor. A streamed reply (or its partial
          * text after Stop) clears is_send_press and hides the stop button first, then awaits
@@ -228,6 +799,11 @@
          * its next save. Verified in 1.19.1's script.js (and its use in world-info.js's rename).
          */
         selectSelectedCharacter: 'select_selected_character',
+        /**
+         * (name) sets the page's `name2`, the open character's name in prompts and new messages, and
+         * nothing else: no save, no reload. Verified on 1.19.1 (source and a live page).
+         */
+        setCharacterName: 'setCharacterName',
         /**
          * (avatar, { deleteChats }) → true once the server deleted the card (and with deleteChats its
          * whole chat folder): closes the page's chat, emits CHAT_DELETED per chat and
@@ -258,6 +834,9 @@
             message: '.mes',
             messageIdAttr: 'mesid',
             isUserAttr: 'is_user',
+            isSystemAttr: 'is_system',
+            /** The message's card: its text and what belongs to it. */
+            messageCard: '.mes_block',
             /** The sender's name on a message element (what clean mode shows under the card). */
             nameAttr: 'ch_name',
             /** Present on a message while SillyTavern's inline editor is open in it. */
@@ -277,6 +856,8 @@
             /** Buttons inside a message, clicked to run SillyTavern's own handlers. */
             buttons: Object.freeze({
                 edit: '.mes_edit',
+                /** The check mark of the open editor: the text is in the page at once, then SillyTavern draws and saves it. */
+                editDone: '.mes_edit_done',
                 branch: '.mes_create_branch',
                 hide: '.mes_hide',
                 unhide: '.mes_unhide',
@@ -326,6 +907,10 @@
              * (`script.js` `saveChat`) and a group chat (`group-chats.js`). Verified in 1.19.1.
              */
             chatSaves: Object.freeze(['/api/chats/save', '/api/chats/group/save']),
+            /** SillyTavern's check of its server before a reply (script.js `pingServer`): any answer but a 2xx, or none, and it gives up. Same in 1.19.1 and 1.20.1. */
+            ping: '/api/ping',
+            /** Path of SillyTavern's settings save (script.js `saveSettings`). Verified in 1.19.1. */
+            settingsSave: '/api/settings/save',
             /**
              * Extension install and update (`src/endpoints/extensions.js`, verified in 1.19.1).
              * POST with getRequestHeaders(). Install body `{ url }` (no `branch`: the default
@@ -367,6 +952,9 @@
             lastMessageAt: 'last_mes',
             /** Messages in the file, header line excluded: 1 for a greeting-only chat, 0 for an empty one. */
             messageCount: 'chat_items',
+            /** Request option: each row then has the chat's `chat_metadata` too. */
+            withMetadata: 'metadata',
+            metadata: 'chat_metadata',
         }),
 
         /**
@@ -399,7 +987,16 @@
                  * empty) and saves settings debounced. Answers nothing. Verified in 1.19.1.
                  */
                 setAuxBooks: 'charSetAuxWorlds',
+                /**
+                 * (File) adds a lorebook named like the file, through /api/worldinfo/import. Converts NovelAI, Agnai
+                 * and RisuAI files. Asks in a pop-up before it replaces one that is in `names`; answers nothing and
+                 * keeps its errors to itself; opens the new one in the editor. Tried on 1.20.1; the same in 1.19.1's source.
+                 */
+                importFile: 'importWorldInfo',
             }),
+            /** How long SillyTavern waits before it saves a change in its lorebook editor: one timer for all lorebooks (world-info.js `saveWorldDebounced`). */
+            editorSaveDelayMs: 1000,
+            fileEnd: '.json',
             /** world_info.charLore: [{ name: avatar without extension, extraBooks: [names] }]. */
             charLore: 'charLore',
             charLoreName: 'name',
@@ -412,6 +1009,17 @@
              * name (world-info.js checkEmbeddedWorld), so it must go when the Primary does.
              */
             characterBook: Object.freeze(['data', 'character_book']),
+            /**
+             * (character_book) → the same as a lorebook, on getContext(). Keyed by each entry's `id`, so
+             * entries that share one are lost; it also writes missing ids into what it was given. Tried on 1.19.1.
+             */
+            convertCharacterBook: 'convertCharacterBook',
+            bookName: 'name',
+            bookEntryId: 'id',
+            /** A lorebook file in the card format of V3 cards: `{ spec: 'lorebook_v3', data: character_book }`. */
+            bookSpec: 'spec',
+            bookSpecV3: 'lorebook_v3',
+            bookSpecData: 'data',
             /**
              * The chat's own lorebook: chat_metadata.world_info (world-info.js METADATA_KEY), one name
              * or no key. SillyTavern treats a name that isn't in `names` as none. Its chat lorebook
@@ -448,6 +1056,79 @@
         }),
 
         /**
+         * SillyTavern's pop-ups (scripts/popup.js, 1.19.1). `popup`'s `util.popups` lists the open
+         * ones, each with its `<dialog>` in `dialog`. A pop-up being closed has the `closing`
+         * attribute until its animation ends. `fixToasts` moves the toast container into the newest
+         * open pop-up that isn't closing, or back to the page when there is none.
+         */
+        popups: Object.freeze({
+            modulePath: '/scripts/popup.js',
+            popup: 'Popup',
+            util: 'util',
+            list: 'popups',
+            dialog: 'dlg',
+            fixToasts: 'fixToastrForDialogs',
+            closing: 'closing',
+            open: 'dialog[open]',
+            /** SillyTavern's own loading overlay is a pop-up too (action-loader.js): nothing to answer in it. */
+            loader: '#loader',
+            /** The module's kinds of pop-up (`POPUP_TYPE.TEXT`: something to read) and a pop-up's own. */
+            types: 'POPUP_TYPE',
+            textType: 'TEXT',
+            type: 'type',
+            /** The buttons in a pop-up's dialog: those it doesn't have are there with `display: none`. */
+            buttons: '.popup-controls .menu_button',
+            okButton: '.popup-button-ok',
+            /** () does what a tap on OK does. */
+            pressOk: 'completeAffirmative',
+        }),
+        /** SillyTavern's toasts (toastr): an error toast, its title and its text element, anywhere in the page. */
+        toasts: Object.freeze({ error: '.toast-error', warning: '.toast-warning', info: '.toast-info', title: '.toast-title', message: '.toast-message' }),
+        /**
+         * One raw request to the connected model, for Draft with AI. Verified in 1.19.1's script.js,
+         * live for Chat Completion (custom source).
+         */
+        draft: Object.freeze({
+            /**
+             * getContext(): ({ systemPrompt, prompt, responseLength }) resolves to the service's answer as
+             * SillyTavern's server passes it on, or throws. Doesn't touch the chat; puts the user's own
+             * reply length back itself. Ends when `stoppedEvent` is emitted. Macros in both texts are filled
+             * in with the open chat's names, `<USER>` and `<BOT>` too.
+             */
+            generate: 'generateRawData',
+            /** Its arguments. */
+            systemPrompt: 'systemPrompt',
+            prompt: 'prompt',
+            replyLength: 'responseLength',
+            /** getContext(): (data) → the text in that answer. */
+            extractText: 'extractMessageFromData',
+            /** event_types key: SillyTavern's Stop, which every running generation listens to. */
+            stoppedEvent: 'GENERATION_STOPPED',
+            /** The user's own reply length: in chatCompletionSettings, or script.js's live export for the other APIs. */
+            chatLength: 'openai_max_tokens',
+            otherLength: 'amount_gen',
+            /** getContext(): the tokens request and reply share, outside Chat Completion. */
+            contextSize: 'maxContext',
+            reasoningModulePath: '/scripts/reasoning.js',
+            /** reasoning.js: (data, { ignoreShowThoughts }) → the thinking in the answer, '' for none. */
+            extractThinking: 'extractReasoningFromData',
+            evenHidden: 'ignoreShowThoughts',
+            /** How an answer says that it ended: in its first choice (OpenAI style), Ollama's, llama.cpp's two. */
+            choices: 'choices',
+            finishReason: 'finish_reason',
+            doneReason: 'done_reason',
+            stopType: 'stop_type',
+            stoppedAtLimit: 'stopped_limit',
+            /** `finish_reason`, Ollama's `done_reason` and llama.cpp's `stop_type` for "cut off at the limit". */
+            cutOffReasons: Object.freeze(['length', 'limit']),
+            /** The exception when SillyTavern's server answered with an error status, which is all it says. */
+            statusMessage: /^Got response status (\d+)$/,
+            /** The text of the exception SillyTavern throws when the account's quota is used up (openai.js checkQuotaError). */
+            quotaMessage: '[object Object]',
+            /** Where a service's error object keeps its words, the likeliest first. */
+            errorFields: Object.freeze(['error', 'message', 'response', 'detail']),
+        }),
+        /**
          * The Memory Books extension (SillyTavern-MemoryBooks, checked with 9.4.0 and 9.6.1 on
          * SillyTavern 1.19.1). Installed and on: extensions.js `findExtension(folder)` (it adds the
          * `third-party/` prefix) gives `{ enabled: true }`; a disabled extension stays in the list
@@ -473,7 +1154,7 @@
          * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
          *
          * `summaries`: its consolidation preview, the same kind of pop-up with one `card` per summary
-         * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (translated tier, place in the
+         * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (tier as in `jobs.summaryTitles`, place in the
          * round), `indexData` its `data-summary-index`. The two `choice` radios are drawn only when
          * Memory Books can tell which memories belong to which summary; otherwise the `unclear` warning
          * stands above the list and every card lists all the sources. A `count` block just before the
@@ -773,8 +1454,20 @@
                 start: 'STMB_start',
                 end: 'STMB_end',
                 chatId: 'STMB_chatId',
+                /** A summary's sources (entry uids). An old Arc has `oldArc`, or `oldType` "arc", instead of `summary`. */
+                sources: 'stmbSourceEntryUids',
+                oldArc: 'stmbArc',
+                oldType: 'type',
+                oldTypeArc: 'arc',
                 trackerSuffix: ' (STMB SidePrompt)',
                 clipSuffix: ' [STMB Clip]',
+                /**
+                 * The last message a tracker or side prompt covered, and when it ran. Memory Books waits for that
+                 * message number again, so they mean nothing in another chat. A side prompt has its own pair,
+                 * with its key in between (`STMB_sp_<key>_lastMsgId`).
+                 */
+                progress: Object.freeze(['STMB_tracker_lastMsgId', 'STMB_tracker_lastRunAt', 'STMB_score_lastMsgId']),
+                sidePromptProgress: /^STMB_sp_.*_(lastMsgId|lastRunAt)$/,
             }),
             preview: Object.freeze({
                 popup: 'dialog.stmb-popup',
@@ -803,6 +1496,47 @@
                 }),
             }),
             /**
+             * Making a summary by hand, through its own pop-ups (checked in 9.6.1; the same in the
+             * source from 9.4.0). `menuItem` (SillyTavern's extensions menu) opens its main pop-up,
+             * known by `mainMark`. That has three `customButtons`; the middle one opens the
+             * consolidation dialog: the only one without a result (`consolidateResult`), its label
+             * starting with `consolidateIcon` before the translated words. The dialog is known by `list`
+             * and isn't marked `stmb-popup`: the book (`book`, a select by name), the kind to make
+             * (`tier`, 1 Arc … `tiers` Epic; a change draws the list again), one ticked `item` per
+             * available entry (its value the uid, its row the title or `untitled`), and `originals`
+             * (turn the sources off). Run (`run`) is disabled below the minimum. An entry is available for a
+             * kind when it has `entry.memory`, is on, and is one kind lower (0: a memory). They are
+             * listed by the number in the title: `[12]` anywhere (`numbered`), else leading digits
+             * (`leading`), else 0.
+             * `minimums`: moduleSettings' minimum of available entries by kind; missing: `defaultMinimum`,
+             * never below 1. `driven`: the app's own class (clean-theme.css) that keeps these pop-ups
+             * unseen while the app fills them. `toastTitle`: the title of every error toast it shows.
+             */
+            summary: Object.freeze({
+                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                menuItem: '#stmb-menu-item',
+                mainMark: '#stmb-profile-select',
+                customButtons: '.popup-controls > .popup-button-custom',
+                resultAttr: 'data-result',
+                consolidateResult: 'undefined',
+                consolidateIcon: '\u{1F308}',
+                cancel: '.popup-controls .popup-button-cancel',
+                run: '.popup-controls .popup-button-ok',
+                list: '#stmb-arc-list',
+                book: '#stmb-consolidation-lorebook',
+                tier: '#stmb-summary-tier',
+                item: '.stmb-arc-item',
+                untitled: '(untitled)',
+                originals: '#stmb-arc-disable-originals',
+                tiers: 6,
+                numbered: /\[(\d+)\]/,
+                leading: /^(\d+)[\s-]/,
+                minimums: 'summaryTierMinimums',
+                defaultMinimum: 5,
+                driven: 'tt-driven',
+                toastTitle: 'STMemoryBooks',
+            }),
+            /**
              * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory
              * Books makes memories directly, with no jobs). The drawer lists only the open chat's
              * jobs and redraws its rows every second. Each row: a tone class, the title (`strong`),
@@ -810,6 +1544,8 @@
              * error line; buttons carry `data-action` and `data-job-id`. Labels are translated with
              * SillyTavern's `translate(fallback, key)`, so the page compares with the same call. Tones: running (queued and every active state), awaiting
              * (needs review / awaiting approval), failed (failed, blocked, canceled), completed.
+             * A blocked summary job: one of its sources changed after it started. It has no review to
+             * open, and its Retry compares with the same old sources, so it blocks again.
              * Retry for a failed memory job: Retry All (`retryAll`); other kinds: `retry`. A running
              * job stopped with Cancel shows as failed, its error ending in `cancelReason` (the abort
              * reason, not translated).
@@ -835,10 +1571,13 @@
                 retryAll: 'retry-all',
                 retry: 'retry-job',
                 cancelReason: 'stmb-job-cancel',
+                /** A summary job's title: the kind's name, never translated; tier 1 first. A side prompt of the same name looks the same. */
+                summaryTitles: Object.freeze(['Arc', 'Chapter', 'Book', 'Legend', 'Series', 'Epic']),
                 /** [fallback, key] pairs, as Memory Books passes them. */
                 labels: Object.freeze({
                     queued: Object.freeze(['Queued', 'STMemoryBooks_Jobs_Queued']),
                     canceled: Object.freeze(['Canceled', 'STMemoryBooks_Jobs_Canceled']),
+                    blocked: Object.freeze(['Blocked', 'STMemoryBooks_Jobs_Blocked']),
                     memory: Object.freeze(['Memory', 'STMemoryBooks_Jobs_Memory']),
                     range: Object.freeze(['Messages — Start: {{start}} · End: {{end}}', 'STMemoryBooks_Jobs_MessageRange']),
                 }),
@@ -900,6 +1639,30 @@
         }),
 
         /**
+         * The app's name for each text field of a card → its argument in both `/char-create` and
+         * `/char-update`. All take text: `tags` separated by commas, `depthPromptDepth` a whole
+         * number, `depthPromptRole` `system`, `user` or `assistant`. Verified on 1.19.1 (source and
+         * a live page).
+         */
+        characterFieldArgs: Object.freeze({
+            name: 'name',
+            description: 'description',
+            firstMessage: 'firstMessage',
+            personality: 'personality',
+            scenario: 'scenario',
+            reminder: 'depthPrompt',
+            reminderDepth: 'depthPromptDepth',
+            reminderFrom: 'depthPromptRole',
+            startInstructions: 'systemPrompt',
+            endInstructions: 'postHistoryInstructions',
+            notes: 'creatorNotes',
+            tags: 'tags',
+            madeBy: 'creator',
+            version: 'characterVersion',
+            exampleChats: 'messageExamples',
+        }),
+
+        /**
          * Create a character: SillyTavern's own `/char-create` callback, called directly
          * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes
          * stay as typed. Verified against 1.19.1 source (`createCharacterCallback` in
@@ -908,9 +1671,6 @@
         characterCreate: Object.freeze({
             command: 'char-create',
             args: Object.freeze({
-                name: 'name',
-                description: 'description',
-                firstMessage: 'firstMessage',
                 /** A `data:image/…` URL (resolveAvatarData). */
                 avatar: 'avatar',
                 /** 'false': no crop popup in the hidden page. */
@@ -932,8 +1692,6 @@
             command: 'char-update',
             args: Object.freeze({
                 char: 'char',
-                description: 'description',
-                firstMessage: 'firstMessage',
                 /** A `data:image/…` URL (resolveAvatarData). */
                 avatar: 'avatar',
                 /** 'false': no crop popup in the hidden page. */
@@ -1002,14 +1760,14 @@
             autoConnectCheckbox: '#auto-connect-checkbox',
             autoConnectEvent: 'input',
             /**
-             * The status SillyTavern sets for a check it skips (`t\`Status check bypassed\``): Custom
-             * whenever its check fails, OpenAI and Text Completion Generic / Text Generation WebUI with
-             * Bypass status check on. Compared through SillyTavern's own `translate`, so any UI
+             * The statuses SillyTavern sets for a check it skips: Custom whenever its check fails, OpenAI and
+             * Text Completion Generic / Text Generation WebUI with Bypass status check on. The second one is
+             * new in 1.20: Custom with a provider from its own list (openai.js getStatusOpen). Compared through SillyTavern's own `translate`, so any UI
              * language matches.
              */
             i18nModulePath: '/scripts/i18n.js',
             translate: 'translate',
-            bypassedStatus: 'Status check bypassed',
+            bypassedStatuses: Object.freeze(['Status check bypassed', 'Not checked; use Test Message']),
             secretsModulePath: '/scripts/secrets.js',
             /** secrets.js exports: SECRET_KEYS (name → key) and secret_state (live binding). */
             secretKeys: 'SECRET_KEYS',

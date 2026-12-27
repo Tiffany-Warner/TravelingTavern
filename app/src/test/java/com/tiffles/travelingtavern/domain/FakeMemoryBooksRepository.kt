@@ -1,9 +1,11 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
@@ -13,6 +15,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
@@ -22,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration
 
 /** An in-memory [MemoryBooksRepository]: tests set [preview] and [jobs], and decide each answer's result ([failure]). */
 class FakeMemoryBooksRepository : MemoryBooksRepository {
@@ -77,8 +81,13 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
 
     override suspend fun makeMemory(first: Int?, last: Int?): Result<Unit> {
         made += first to last
-        return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+        failure?.let { return Result.failure(MemoryBooksException(it)) }
+        memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), if (first != null && last != null) first..last else null)
+        return Result.success(Unit)
     }
+
+    /** Set by [makeMemory]; tests set it back to null when Memory Books is done. */
+    override val memoryCommand = MutableStateFlow<MemoryCommand?>(null)
 
     /** Memory Books' chat display settings as saved; every save is kept in [savedDisplays]. */
     var display = MemoryBooksDisplay(line = true, jumpButton = true, clipButton = true)
@@ -115,6 +124,7 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         pickingStopped++
     }
 
+    override val popupWaiting = MutableStateFlow(false)
     override val available = MutableStateFlow(true)
     override val availability = MutableStateFlow(MemoryBooksAvailability.On)
     override val bookChanged = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -127,7 +137,7 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     /** Runs before each [memoryBook] answer: lets a test hold a read open. */
     var beforeBookRead: suspend () -> Unit = {}
 
-    override suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook> {
+    override suspend fun memoryBook(characterId: String, chatFile: String, limit: Duration): Result<MemoryBook> {
         bookReads++
         beforeBookRead()
         bookFailure?.let { return Result.failure(MemoryBooksException(it)) }
@@ -146,8 +156,9 @@ fun memoryJob(
     kind: MemoryJobKind = MemoryJobKind.Memory,
     title: String = "Memory",
     chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
-    error: String? = null
-) = MemoryJob(id, state, kind, title, firstMessage = 14, lastMessage = 15, started = null, error = error, chat = chat)
+    error: String? = null,
+    summary: SummaryKind? = null
+) = MemoryJob(id, state, kind, title, firstMessage = 14, lastMessage = 15, started = null, error = error, chat = chat, summary = summary)
 
 fun memoryPreview(
     id: Long = 1,
@@ -168,5 +179,6 @@ fun summaryPreview(
     saved: Int = 0,
     leftOver: Int = 0,
     cards: List<SummaryCard> = listOf(summaryCard(0), summaryCard(1)),
-    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
-) = SummaryPreview(id, tier = "Arc", choices, saved, leftOver, cards, chat)
+    chat: MemoryChat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"),
+    kind: SummaryKind? = SummaryKind.Arc
+) = SummaryPreview(id, tier = kind?.name ?: "Bogen", kind, choices, saved, leftOver, cards, chat)

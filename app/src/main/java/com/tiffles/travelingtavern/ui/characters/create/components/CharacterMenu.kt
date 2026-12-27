@@ -1,0 +1,73 @@
+package com.tiffles.travelingtavern.ui.characters.create.components
+
+import android.content.res.Configuration
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.characters.create.CharacterMenuItems
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+
+/** What the menu opens. [onRealTime]: null where the Real time sheet can't open. */
+data class CharacterMenuActions(
+    val onLorebooks: () -> Unit = {},
+    val onPictures: () -> Unit = {},
+    val onRealTime: (() -> Unit)? = null,
+    val onVoice: () -> Unit = {}
+)
+
+/**
+ * ⋮ in Edit character: what is saved apart from the form, for the character who is still called [name] until the form is
+ * saved. Only what works shows. Nothing opens while the form is being saved ([enabled] is false then).
+ */
+@Composable
+fun CharacterMenu(name: String, items: CharacterMenuItems, enabled: Boolean, actions: CharacterMenuActions) {
+    var expanded by remember { mutableStateOf(false) }
+
+    /** One item: closes the menu, then calls [onClick]. */
+    @Composable
+    fun Item(@StringRes label: Int, @DrawableRes icon: Int, onClick: () -> Unit) = DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        enabled = enabled,
+        onClick = {
+            expanded = false
+            onClick()
+        }
+    )
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.character_menu, name))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Item(R.string.character_menu_lorebooks, R.drawable.ic_book_outline, actions.onLorebooks)
+            if (items.hasPictures) Item(R.string.character_picture_settings, R.drawable.ic_image, actions.onPictures)
+            actions.onRealTime?.let { Item(R.string.real_time_title, R.drawable.ic_schedule, it) }
+            if (items.hasVoice) Item(R.string.voice_title, R.drawable.ic_mic, actions.onVoice)
+        }
+    }
+}
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CharacterMenuPreview() = TravelingTavernTheme {
+    Surface { CharacterMenu("Ivy", CharacterMenuItems(hasPictures = true, hasVoice = true), enabled = true, CharacterMenuActions(onRealTime = {})) }
+}

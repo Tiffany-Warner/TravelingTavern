@@ -2,30 +2,19 @@ package com.tiffles.travelingtavern.ui.characters.create
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -33,32 +22,50 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.ui.characters.create.components.CHARACTER_PICTURE_RATIO
+import com.tiffles.travelingtavern.ui.characters.create.components.CardLorebookSheet
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterForm
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfo
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfoSheet
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenu
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenuActions
+import com.tiffles.travelingtavern.ui.characters.create.components.DoneBar
+import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
+import com.tiffles.travelingtavern.ui.characters.create.components.SaveBar
+import com.tiffles.travelingtavern.ui.characters.create.components.TextListPage
+import com.tiffles.travelingtavern.ui.characters.create.draft.DraftEvents
+import com.tiffles.travelingtavern.ui.characters.create.draft.DraftStep
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftQuestionDialog
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftResultPage
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftSheet
+import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePicturePage
+import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePictureViewModel
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
-import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
-import com.tiffles.travelingtavern.ui.characters.create.components.CHARACTER_PICTURE_RATIO
-import com.tiffles.travelingtavern.ui.characters.create.components.CharacterPictureField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -66,9 +73,18 @@ fun CreateCharacterScreen(
     onClose: () -> Unit,
     onCreated: (characterId: String) -> Unit,
     onOpenLorebooks: (characterId: String) -> Unit = {},
-    viewModel: CreateCharacterViewModel = hiltViewModel()
+    onOpenApiConnections: () -> Unit = {},
+    onOpenPictures: (characterId: String) -> Unit = {},
+    onOpenVoice: (characterId: String) -> Unit = {},
+    viewModel: CreateCharacterViewModel = hiltViewModel(),
+    menuViewModel: CharacterMenuViewModel = hiltViewModel(),
+    generateViewModel: GeneratePictureViewModel = hiltViewModel(),
+    onOpenRealTime: (() -> Unit)? = null
 ) {
+    val currentOpenApiConnections by rememberUpdatedState(onOpenApiConnections)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val menuItems by menuViewModel.items.collectAsStateWithLifecycle()
+    val generate by generateViewModel.uiState.collectAsStateWithLifecycle()
     var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
     // A picked picture goes through the 2:3 crop step first; Cancel keeps the current picture.
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -84,18 +100,55 @@ fun CreateCharacterScreen(
     }
     // The system Back goes the same way as the top bar's: it asks first when something is typed.
     BackHandler(onBack = viewModel::back)
+    // Android may close the app from here on without another word.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.keepUnsaved() }
 
-    CreateCharacterContent(
-        uiState = uiState,
-        onBack = viewModel::back,
-        onFormChange = viewModel::update,
-        onChangePicture = { pictureSheetOpen = true },
-        onSave = viewModel::save,
-        onDiscard = viewModel::discard,
-        onKeepEditing = viewModel::keepEditing,
-        onRetryLoad = viewModel::retryLoad,
-        onOpenLorebooks = { uiState.editingId?.let(onOpenLorebooks) }
-    )
+    // The form's place on the page and what is unfolded there stay while a picture is generated in its place.
+    val pages = rememberSaveableStateHolder()
+    if (generate.isOpen) {
+        GeneratePicturePage(generateViewModel, uiState.form, onUse = { cropUri = it }, onOpenApiConnections = onOpenApiConnections)
+    } else {
+        pages.SaveableStateProvider(FORM_PAGE) {
+            CreateCharacterContent(
+                uiState = uiState,
+                onBack = viewModel::back,
+                onFormChange = viewModel::update,
+                onChangePicture = { pictureSheetOpen = true },
+                onSave = viewModel::save,
+                onDiscard = viewModel::discard,
+                onKeepEditing = viewModel::keepEditing,
+                onRetryLoad = viewModel::retryLoad,
+                onOpenList = viewModel::openList,
+                menuItems = menuItems,
+                menuActions = CharacterMenuActions(
+                    onLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
+                    onPictures = { uiState.editingId?.let(onOpenPictures) },
+                    onRealTime = onOpenRealTime,
+                    onVoice = { uiState.editingId?.let(onOpenVoice) }
+                ),
+                draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
+            )
+        }
+    }
+    uiState.cardLorebook?.let { offer ->
+        CardLorebookSheet(
+            offer = offer,
+            characterName = uiState.form.name,
+            onAdd = viewModel::addCardLorebook,
+            onNotNow = viewModel::skipCardLorebook
+        )
+    }
+    uiState.kept?.let { kept ->
+        KeptCharacterDialog(
+            name = kept.card.name,
+            onContinue = viewModel::continueKept,
+            onStartOver = {
+                generateViewModel.close()
+                viewModel.startOver()
+            },
+            onLeave = viewModel::leaveKept
+        )
+    }
 
     if (pictureSheetOpen) {
         // The picture is only saved with Save, so the sheet closes as soon as a source is chosen.
@@ -110,6 +163,12 @@ fun CreateCharacterScreen(
                     pictureSheetOpen = false
                     pickers.browseFiles()
                 },
+                onGenerate = if (menuItems.hasPictures) {
+                    {
+                        pictureSheetOpen = false
+                        generateViewModel.open()
+                    }
+                } else null,
                 // Create only, after a pick: a character in Edit always keeps a picture.
                 onUseDefault = if (!uiState.isEditing && uiState.pictureUri != null) {
                     {
@@ -128,55 +187,55 @@ fun CreateCharacterScreen(
             onUse = { crop ->
                 cropUri = null
                 viewModel.setPicture(pickedUri, crop)
+                generateViewModel.close()
             },
             onCancel = { cropUri = null }
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateCharacterContent(
     uiState: CreateCharacterUiState,
     onBack: () -> Unit,
-    onFormChange: (CharacterForm) -> Unit,
+    onFormChange: (CharacterCard) -> Unit,
     onChangePicture: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
     onRetryLoad: () -> Unit = {},
-    onOpenLorebooks: () -> Unit = {}
+    onOpenList: (CharacterTextList) -> Unit = {},
+    draftEvents: DraftEvents = DraftEvents(),
+    menuItems: CharacterMenuItems = CharacterMenuItems(),
+    menuActions: CharacterMenuActions = CharacterMenuActions()
 ) {
-    val title = if (uiState.isEditing) R.string.edit_character_title else R.string.create_character_title
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
-                    }
-                }
-            )
-        },
-        bottomBar = { if (uiState.load == CardLoad.Loaded) SaveBar(uiState = uiState, onSave = onSave) }
-    ) { innerPadding ->
-        val bodyModifier = Modifier.padding(innerPadding)
-        when (uiState.load) {
-            CardLoad.Loading -> CardLoading(bodyModifier)
-            CardLoad.Failed -> CardLoadFailed(onRetry = onRetryLoad, modifier = bodyModifier)
-            CardLoad.Loaded -> CharacterFields(
-                uiState = uiState,
-                onFormChange = onFormChange,
-                onChangePicture = onChangePicture,
-                onOpenLorebooks = onOpenLorebooks,
-                modifier = bodyModifier
-            )
-        }
+    // Keeps the form's scroll position and open More options while a list or a draft is shown.
+    val pages = rememberSaveableStateHolder()
+    val draft = uiState.draft
+    // A locked phone would end the draft, so the screen stays on for it.
+    val rootModifier = if (draft.step is DraftStep.Writing) modifier.keepScreenOn() else modifier
+    val result = draft.result
+    if (result != null) {
+        DraftResultPage(result = result, card = uiState.form, counts = draft.counts, events = draftEvents, modifier = rootModifier)
+    } else {
+        FormPage(
+            uiState = uiState,
+            pages = pages,
+            onBack = onBack,
+            onFormChange = onFormChange,
+            onChangePicture = onChangePicture,
+            onSave = onSave,
+            onRetryLoad = onRetryLoad,
+            onOpenList = onOpenList,
+            onDraft = draftEvents.onOpen,
+            menuItems = menuItems,
+            menuActions = menuActions,
+            modifier = rootModifier
+        )
     }
-
+    if (draft.step is DraftStep.Asking || draft.step is DraftStep.Writing) DraftSheet(draft, uiState.form, draftEvents)
+    draft.question?.let { DraftQuestionDialog(it, draftEvents) }
     if (uiState.showDiscard) {
         val title = if (uiState.isEditing) R.string.discard_changes_title else R.string.create_character_discard_title
         DiscardChangesDialog(
@@ -186,6 +245,83 @@ fun CreateCharacterContent(
         )
     }
 }
+
+/** The form, or the list that is open in its place. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FormPage(
+    uiState: CreateCharacterUiState,
+    pages: SaveableStateHolder,
+    onBack: () -> Unit,
+    onFormChange: (CharacterCard) -> Unit,
+    onChangePicture: () -> Unit,
+    onSave: () -> Unit,
+    onRetryLoad: () -> Unit,
+    onOpenList: (CharacterTextList) -> Unit,
+    onDraft: () -> Unit,
+    menuItems: CharacterMenuItems,
+    menuActions: CharacterMenuActions,
+    modifier: Modifier = Modifier
+) {
+    val openList = uiState.openList
+    val title = when {
+        openList != null -> openList.title
+        uiState.isEditing -> R.string.edit_character_title
+        else -> R.string.create_character_title
+    }
+    var info by rememberSaveable { mutableStateOf<CharacterInfo?>(null) }
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
+                    }
+                },
+                actions = {
+                    // Only for a character that exists, and over the form itself.
+                    if (uiState.isEditing && uiState.load == CardLoad.Loaded && openList == null) {
+                        CharacterMenu(uiState.original?.name ?: uiState.form.name, menuItems, enabled = !uiState.isSaving, menuActions)
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            when {
+                uiState.load != CardLoad.Loaded -> Unit
+                openList != null -> DoneBar(onDone = onBack)
+                else -> SaveBar(uiState = uiState, onSave = onSave, onInfo = { info = it })
+            }
+        }
+    ) { innerPadding ->
+        val bodyModifier = Modifier.padding(innerPadding)
+        when (uiState.load) {
+            CardLoad.Loading -> CardLoading(bodyModifier)
+            CardLoad.Failed -> CardLoadFailed(onRetry = onRetryLoad, modifier = bodyModifier)
+            CardLoad.Loaded -> if (openList != null) {
+                TextListPage(list = openList, uiState = uiState, onFormChange = onFormChange, onInfo = { info = it }, modifier = bodyModifier)
+            } else {
+                pages.SaveableStateProvider(FORM_PAGE) {
+                    CharacterForm(
+                        uiState = uiState,
+                        onFormChange = onFormChange,
+                        onChangePicture = onChangePicture,
+                        onOpenList = onOpenList,
+                        onInfo = { info = it },
+                        modifier = bodyModifier,
+                        onDraft = onDraft
+                    )
+                }
+            }
+        }
+    }
+
+    info?.let { CharacterInfoSheet(info = it, onDismiss = { info = null }) }
+}
+
+private const val FORM_PAGE = "form"
 
 /** Edit mode, while the card is read: no fields yet, so nothing typed can be overwritten. */
 @Composable
@@ -213,122 +349,6 @@ private fun CardLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun CharacterFields(
-    uiState: CreateCharacterUiState,
-    onFormChange: (CharacterForm) -> Unit,
-    onChangePicture: () -> Unit,
-    onOpenLorebooks: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val form = uiState.form
-    val editable = !uiState.isSaving
-    val firstMessageHint =
-        if (uiState.isEditing) R.string.edit_character_first_message_hint else R.string.create_character_first_message_hint
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        CharacterPictureField(
-            pictureUri = uiState.pictureUri,
-            pictureCrop = uiState.pictureCrop,
-            currentPictureUrl = uiState.currentPictureUrl,
-            enabled = editable,
-            onChangePicture = onChangePicture,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-        OutlinedTextField(
-            value = form.name,
-            onValueChange = { onFormChange(form.copy(name = it)) },
-            label = { Text(stringResource(R.string.create_character_name)) },
-            supportingText = nameSupportingText(uiState),
-            // Renaming isn't offered in edit mode: shown disabled, so it can't be focused or selected.
-            enabled = !uiState.isEditing,
-            readOnly = !editable,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            modifier = Modifier.fillMaxWidth()
-        )
-        LongTextField(
-            value = form.description,
-            onValueChange = { onFormChange(form.copy(description = it)) },
-            label = stringResource(R.string.create_character_description),
-            readOnly = !editable,
-            minLines = MULTI_LINE_MIN_LINES,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth()
-        )
-        LongTextField(
-            value = form.firstMessage,
-            onValueChange = { onFormChange(form.copy(firstMessage = it)) },
-            label = stringResource(R.string.create_character_first_message),
-            supportingText = { Text(stringResource(firstMessageHint)) },
-            readOnly = !editable,
-            minLines = MULTI_LINE_MIN_LINES,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth()
-        )
-        // Edit only: a new character has no lorebooks to show until it exists.
-        if (uiState.isEditing) LorebooksRow(enabled = editable, onClick = onOpenLorebooks)
-    }
-}
-
-/**
- * Opens the character's Lorebooks screen. Its links save at once there, apart from this form's
- * Save, so the row says so; what is typed here stays in the form meanwhile.
- */
-@Composable
-private fun LorebooksRow(enabled: Boolean, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.character_lorebooks_row)) },
-        supportingContent = { Text(stringResource(R.string.character_lorebooks_row_hint)) },
-        leadingContent = { Icon(painterResource(R.drawable.ic_book_outline), contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    )
-}
-
-/** The inline error (if any) and the screen's one filled button, riding above the keyboard. */
-@Composable
-private fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().imePadding().padding(16.dp)) {
-        uiState.error?.let { error ->
-            Text(
-                text = stringResource(
-                    when (error) {
-                        CreateCharacterError.Failed ->
-                            if (uiState.isEditing) R.string.edit_character_failed else R.string.create_character_failed
-                        CreateCharacterError.MaybeSaved -> R.string.create_character_maybe_saved
-                    }
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-        }
-        Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
-            if (uiState.isSaving) {
-                val saving = stringResource(R.string.create_character_saving)
-                Box(Modifier.semantics { contentDescription = saving }) {
-                    CircularProgressIndicator(modifier = Modifier.size(PROGRESS_SIZE), strokeWidth = 2.dp)
-                }
-            } else {
-                Text(stringResource(R.string.create_character_save))
-            }
-        }
-    }
-}
-
-/** Edit mode says the name can't change; Create shows the file name SillyTavern will use, if it differs. */
-private fun nameSupportingText(uiState: CreateCharacterUiState): (@Composable () -> Unit)? = when {
-    uiState.isEditing -> { { Text(stringResource(R.string.edit_character_name_locked)) } }
-    else -> uiState.savedAs?.let { saved -> { Text(stringResource(R.string.create_character_saved_as, saved)) } }
-}
-
-private const val MULTI_LINE_MIN_LINES = 4
-private val PROGRESS_SIZE = 20.dp
-
 @Preview(name = "Empty · light", showBackground = true)
 @Preview(name = "Empty · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -347,7 +367,7 @@ private fun CreateCharacterErrorPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
             uiState = CreateCharacterUiState(
-                form = CharacterForm("Dr: Who?", "A traveler in time.", "Hello! Run!"),
+                form = CharacterCard("Dr: Who?", "A traveler in time.", "Hello! Run!"),
                 error = CreateCharacterError.MaybeSaved
             ),
             onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
@@ -360,7 +380,7 @@ private fun CreateCharacterErrorPreview() {
 private fun CreateCharacterSavingPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
-            uiState = CreateCharacterUiState(form = CharacterForm("Ash", "A ranger."), isSaving = true),
+            uiState = CreateCharacterUiState(form = CharacterCard("Ash", "A ranger."), isSaving = true),
             onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
@@ -371,13 +391,13 @@ private fun CreateCharacterSavingPreview() {
 private fun CreateCharacterDiscardPreview() {
     TravelingTavernTheme {
         CreateCharacterContent(
-            uiState = CreateCharacterUiState(form = CharacterForm("Ash"), showDiscard = true),
+            uiState = CreateCharacterUiState(form = CharacterCard("Ash"), showDiscard = true),
             onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }
 }
 
-private val editedForm = CharacterForm("Seraphina", "A guardian of the forest glade.", "Welcome back, traveler.")
+private val editedForm = CharacterCard("Seraphina", "A guardian of the forest glade.", "Welcome back, traveler.")
 
 @Preview(name = "Edit · light", showBackground = true)
 @Preview(name = "Edit · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -430,6 +450,22 @@ private fun EditCharacterSaveFailedPreview() {
                 editingId = "Seraphina.png",
                 original = editedForm,
                 error = CreateCharacterError.Failed
+            ),
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+}
+
+@Preview(name = "Edit · greetings not saved", showBackground = true)
+@Composable
+private fun EditCharacterGreetingsFailedPreview() {
+    TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = CreateCharacterUiState(
+                form = editedForm.copy(otherGreetings = listOf("The glade is quiet today.")),
+                editingId = "Seraphina.png",
+                original = editedForm,
+                error = CreateCharacterError.GreetingsNotSaved
             ),
             onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )

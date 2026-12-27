@@ -4,12 +4,15 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
@@ -223,8 +226,8 @@ class MemoryBooksRepositoryImplTest {
         coVerify { client.answerMemoryPreview(any(), 2, "discard", any(), any(), any()) }
     }
 
-    private fun summaries(id: Int) = bridge.onRawMessage(
-        """{"v":1,"type":"summaryPreview","id":$id,"tier":"Arc","choices":true,"saved":1,"leftOver":2,""" +
+    private fun summaries(id: Int, kind: String = """"tier":"Arc","level":1""") = bridge.onRawMessage(
+        """{"v":1,"type":"summaryPreview","id":$id,$kind,"choices":true,"saved":1,"leftOver":2,""" +
             """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":true,""" +
             """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],""" +
             """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
@@ -244,7 +247,7 @@ class MemoryBooksRepositoryImplTest {
 
         assertEquals(
             SummaryPreview(
-                id = before + 1, tier = "Arc", choices = true, saved = 1, leftOver = 2,
+                id = before + 1, tier = "Arc", kind = SummaryKind.Arc, choices = true, saved = 1, leftOver = 2,
                 cards = listOf(SummaryCard(0, "T", "C", listOf("a"), keep = true, sources = listOf("[001] - One"))),
                 chat = MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara")
             ),
@@ -252,6 +255,20 @@ class MemoryBooksRepositoryImplTest {
         )
         bridge.onRawMessage("""{"v":1,"type":"memoryPreviewClosed","id":2}""")
         assertNull(repository.preview.value)
+    }
+
+    @Test
+    fun `a summary preview's kind comes from its number, and stays unknown without one`() = runTest {
+        val repository = repository()
+        fun kindOf(json: String): SummaryKind? {
+            summaries(3, json)
+            return (repository.preview.value as SummaryPreview).kind
+        }
+
+        assertEquals(SummaryKind.Chapter, kindOf(""""tier":"Chapter","level":2"""))
+        assertEquals(SummaryKind.Epic, kindOf(""""tier":"Epic","level":6"""))
+        assertNull(kindOf(""""tier":"Kapitel""""))
+        assertNull(kindOf(""""tier":"Tier 7","level":7"""))
     }
 
     @Test
@@ -279,6 +296,8 @@ class MemoryBooksRepositoryImplTest {
         answerSummariesWith(""""ok":false,"error":"mismatch"""")
 
         assertEquals(MemoryBooksFailure.Changed, failureOf(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain)))
+        answerSummariesWith(""""ok":false,"error":"loading"""")
+        assertEquals(MemoryBooksFailure.ChatLoading, failureOf(repository.answerSummaries(id, SummaryPreviewAnswer.TryAgain)))
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answer(id, MemoryPreviewAnswer.Discard)))
         preview(2)
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answerSummaries(repository.preview.value!!.id, SummaryPreviewAnswer.Discard)))
@@ -317,7 +336,7 @@ class MemoryBooksRepositoryImplTest {
 
         jobs(
             """{"id":"a","state":"making","kind":"memory","title":"Memory","start":14,"end":15,"elapsed":42}""",
-            """{"id":"b","state":"waiting","kind":"other","title":"Arc"}""",
+            """{"id":"b","state":"waiting","kind":"other","title":"Arc","tier":1}""",
             """{"id":"c","state":"failed","kind":"memory","title":"Memory","error":"No answer"}""",
             """{"id":"d","state":"review","kind":"memory"}""",
             """{"id":"e","state":"someday","kind":"memory"}"""
@@ -327,12 +346,33 @@ class MemoryBooksRepositoryImplTest {
         assertEquals(listOf("a", "b", "c"), list.map { it.id })
         assertEquals(listOf(MemoryJobState.Making, MemoryJobState.Waiting, MemoryJobState.Failed), list.map { it.state })
         assertEquals(MemoryJobKind.Other, list[1].kind)
+        assertEquals(listOf(null, SummaryKind.Arc, null), list.map { it.summary })
         assertEquals(14, list[0].firstMessage)
         assertEquals(15, list[0].lastMessage)
         assertNotNull(list[0].started)
         assertNull(list[1].started)
         assertEquals("No answer", list[2].error)
         assertEquals(MemoryChat(characterId = "Mara.png", chatFile = "Mara - 1", characterName = "Mara"), list[0].chat)
+    }
+
+    @Test
+    fun `a summary whose memories changed is marked`() = runTest {
+        val repository = repository()
+        jobs("""{"id":"a","state":"failed","kind":"other","title":"Arc","changed":true}""", """{"id":"b","state":"failed","kind":"other","title":"Arc"}""")
+        assertEquals(listOf(true, false), repository.jobs.value.map { it.sourcesChanged })
+    }
+
+    @Test
+    fun `a waiting pop-up is what the page last said, not while parked and not after a reload`() = runTest {
+        val repository = repository()
+        val waiting = """{"v":1,"type":"popupWaiting","waiting":true}"""
+        bridge.onRawMessage(waiting)
+        assertTrue(repository.popupWaiting.value)
+        bridge.onPageStarted()
+        assertEquals(false, repository.popupWaiting.value)
+        bridge.onRawMessage(waiting)
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+        assertEquals(false, repository.popupWaiting.value)
     }
 
     @Test
@@ -368,6 +408,53 @@ class MemoryBooksRepositoryImplTest {
 
         coEvery { client.cancelMemoryJob(any(), "a") } returns false
         assertEquals(MemoryBooksFailure.Failed, failureOf(repository.cancelJob("a")))
+    }
+
+    /** The page answers each makeMemory with [ok]. Returns the requests' ids. */
+    private fun answerMakeMemory(ok: Boolean = true): List<String> = mutableListOf<String>().also { ids ->
+        coEvery { client.makeMemory(any(), any(), any()) } coAnswers {
+            ids += firstArg<String>()
+            bridge.onRawMessage("""{"v":1,"type":"memoryJobResult","requestId":"${firstArg<String>()}","ok":$ok}""")
+            true
+        }
+    }
+
+    private fun commandOver(requestId: String) = bridge.onRawMessage("""{"v":1,"type":"memoryCommandOver","requestId":"$requestId"}""")
+
+    @Test
+    fun `a memory command runs for the open chat until the page says it is over`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Mara.png","chatFile":"Mara - 1"}""")
+        val chat = bridge.openChat.value!!.let { OpenChat(it.characterId, it.chatFile) }
+        val ids = answerMakeMemory()
+
+        assertTrue(repository.makeMemory(3, 5).isSuccess)
+        assertEquals(MemoryCommand(chat, 3..5), repository.memoryCommand.value)
+        assertTrue(repository.makeMemory(null, null).isSuccess)
+        assertEquals(MemoryCommand(chat, null), repository.memoryCommand.value)
+        commandOver(ids[0])
+        assertEquals("the first one's end isn't the second one's", MemoryCommand(chat, null), repository.memoryCommand.value)
+        commandOver(ids[1])
+        assertNull(repository.memoryCommand.value)
+    }
+
+    @Test
+    fun `a refused memory command doesn't run, and none outlives its page or shows while parked`() = runTest {
+        val repository = repository()
+        bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Mara.png","chatFile":"Mara - 1"}""")
+        answerMakeMemory(ok = false)
+        assertTrue(repository.makeMemory(null, null).isFailure)
+        assertNull(repository.memoryCommand.value)
+
+        answerMakeMemory()
+        repository.makeMemory(null, null)
+        assertNotNull(repository.memoryCommand.value)
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Held)
+        assertNull(repository.memoryCommand.value)
+        leaseStatus.value = LeaseStatus.Holder(busy = false, connected = true)
+        assertNotNull(repository.memoryCommand.value)
+        bridge.onPageStarted()
+        assertNull(repository.memoryCommand.value)
     }
 
     @Test

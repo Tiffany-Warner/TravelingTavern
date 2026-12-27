@@ -157,6 +157,10 @@ class ChatLorebookViewModelTest {
 
         assertNull(vm.uiState.value.current)
         assertEquals(ChatLorebookError.Busy, vm.uiState.value.error)
+
+        lorebooks.failure = LorebookFailure.ChatLoading
+        vm.pick("Old Docks")
+        assertEquals(ChatLorebookError.ChatLoading, vm.uiState.value.error)
     }
 
     @Test
@@ -232,9 +236,12 @@ class ChatLorebookViewModelTest {
         lorebooks.actionGate = CompletableDeferred()
         vm.pick("Old Docks")
 
-        vm.dismiss()
+        var settled = 0
+        vm.dismiss { settled++ }
         assertFalse(vm.uiState.value.isOpen)
+        assertEquals("told only once the save has ended", 0, settled)
         lorebooks.actionGate?.complete(Unit)
+        assertEquals(1, settled)
 
         assertEquals(listOf(Triple(mara.id, chatFile, "Old Docks")), lorebooks.chatLorebookChanges)
         assertFalse("a closed sheet stays closed", vm.uiState.value.isOpen)

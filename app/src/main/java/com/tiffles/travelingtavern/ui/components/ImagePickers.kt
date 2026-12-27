@@ -22,22 +22,23 @@ class ImagePickers internal constructor(
     private val photoPicker: ManagedActivityResultLauncher<PickVisualMediaRequest, Uri?>,
     private val fileBrowser: ManagedActivityResultLauncher<Array<String>, Uri?>
 ) {
-    fun choosePhoto() = launch { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    fun choosePhoto() = launchPicker { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    fun browseFiles() = launch { fileBrowser.launch(arrayOf(IMAGE_TYPES)) }
-
-    /** A device without the system picker or file browser just does nothing, instead of crashing. */
-    private fun launch(start: () -> Unit) {
-        try {
-            start()
-        } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "No app to pick a picture with", e)
-        }
-    }
+    fun browseFiles() = launchPicker { fileBrowser.launch(arrayOf(IMAGE_TYPES)) }
 
     private companion object {
         const val IMAGE_TYPES = "image/*"
-        const val TAG = "ImagePickers"
+    }
+}
+
+private const val TAG = "ImagePickers"
+
+/** A device without the system picker or file browser just does nothing, instead of crashing. */
+private fun launchPicker(start: () -> Unit) {
+    try {
+        start()
+    } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "No app to pick a file with", e)
     }
 }
 
@@ -52,4 +53,18 @@ fun rememberImagePickers(onPicked: (String) -> Unit): ImagePickers {
         if (uri != null) callback(uri.toString())
     }
     return remember(photoPicker, fileBrowser) { ImagePickers(photoPicker, fileBrowser) }
+}
+
+/**
+ * Remembers what opens the system file browser for one file of any type, a character card or a preset; its
+ * content URI goes to [onPicked], a cancel calls nothing. Android often doesn't know the type of these, so
+ * what the file is, is decided later.
+ */
+@Composable
+fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit {
+    val callback by rememberUpdatedState(onPicked)
+    val browser = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) callback(uri.toString())
+    }
+    return remember(browser) { { launchPicker { browser.launch(arrayOf("*/*")) } } }
 }

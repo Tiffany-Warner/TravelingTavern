@@ -1,10 +1,15 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookImportRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookAdd
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFile
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFileResult
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFilter
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookImportFailure
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
@@ -34,6 +39,7 @@ class LorebooksViewModelTest {
 
     private val lorebooks = FakeLorebookRepository()
     private val characters = FakeCharacterRepository()
+    private val imports = FakeLorebookImportRepository()
     private lateinit var viewModel: LorebooksViewModel
 
     private val seraphina = character("Seraphina")
@@ -45,7 +51,8 @@ class LorebooksViewModelTest {
             GetLorebooksUseCase(lorebooks, characters),
             FilterLorebooksUseCase(),
             CreateLorebookUseCase(lorebooks),
-            lorebooks
+            lorebooks,
+            imports
         )
     }
 
@@ -234,5 +241,114 @@ class LorebooksViewModelTest {
         viewModel.refresh()
         assertEquals(1, lorebooks.refreshCalls)
         assertFalse(viewModel.isRefreshing.value)
+    }
+
+    // ---- Import
+
+    private val importer get() = viewModel.importer
+    private val naming get() = importer.step.value as AddLorebookStep.Naming
+
+    private fun pick(name: String) {
+        imports.read = LorebookFileResult.Read(LorebookFile(name, ByteArray(2), entryCount = 3, isCardFormat = false))
+        importer.open("content://x", "Lorebook")
+    }
+
+    private fun TestScope.opened(): List<String> = mutableListOf<String>().also { opened ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.openLorebook.collect { opened += it } }
+    }
+
+    @Test
+    fun `a picked file asks for its name, and a taken one says so until the name changes`() = runTest {
+        library()
+        importer.choose()
+        assertEquals(AddLorebookStep.Choosing, importer.step.value)
+        importer.close()
+
+        pick("eldoria.json")
+        assertEquals("eldoria (2)" to "Eldoria", naming.name to naming.taken)
+        importer.setName("eldoria (2)")
+        assertEquals("Eldoria", naming.taken)
+        importer.setName("Eldoria 2")
+        assertNull(naming.taken)
+        assertTrue(imports.added.isEmpty())
+    }
+
+    @Test
+    fun `the typed name is checked as SillyTavern would save it, also when the list changes`() = runTest {
+        library()
+        pick("New.json")
+        mapOf(
+            "New" to LorebookNameCheck.Ok, " " to LorebookNameCheck.Empty, "???" to LorebookNameCheck.Empty,
+            "ELDORIA" to LorebookNameCheck.Taken, "Rules?" to LorebookNameCheck.Taken
+        ).forEach { (name, check) ->
+            importer.setName(name)
+            assertEquals(name, check, viewModel.importNameCheck.value)
+        }
+        importer.setName("Later")
+        lorebooks.lorebooks.value = listOf(lorebook("Later"))
+        assertEquals(LorebookNameCheck.Taken, viewModel.importNameCheck.value)
+    }
+
+    @Test
+    fun `an import is sent once and opens under the name it was saved as`() = runTest {
+        library()
+        viewModel.onScreenShown()
+        val opened = opened()
+        imports.gate = CompletableDeferred<Unit>().also { it.complete(Unit) }
+        imports.result = LorebookAdd.Added("New (2)")
+        pick("New.json")
+        imports.gate = CompletableDeferred()
+        importer.import()
+        importer.import()
+        importer.open("content://y", "Lorebook")
+        assertEquals(AddLorebookStep.Importing, importer.step.value)
+
+        imports.gate!!.complete(Unit)
+        assertEquals(listOf("New"), imports.added)
+        assertEquals(listOf("content://x"), imports.reads)
+        assertEquals(listOf("New (2)"), opened)
+        assertNull(importer.step.value)
+    }
+
+    @Test
+    fun `an import that ends after the user left doesn't open`() = runTest {
+        viewModel.onScreenShown()
+        imports.gate = null
+        pick("New.json")
+        imports.gate = CompletableDeferred()
+        importer.import()
+        viewModel.onScreenLeft()
+        imports.gate!!.complete(Unit)
+        viewModel.onScreenShown()
+
+        assertTrue(opened().isEmpty())
+        assertNull(importer.step.value)
+    }
+
+    @Test
+    fun `failures stay in the sheet, a refusal closes it, and closing stops the import`() = runTest {
+        importer.open("content://x", "Lorebook")
+        assertEquals(AddLorebookStep.Failed(LorebookImportFailure.Unreadable), importer.step.value)
+
+        imports.result = LorebookAdd.Failed(LorebookImportFailure.MaybeAdded)
+        pick("New.json")
+        importer.import()
+        assertEquals(AddLorebookStep.Failed(LorebookImportFailure.MaybeAdded), importer.step.value)
+
+        imports.result = LorebookAdd.Refused
+        pick("New.json")
+        importer.import()
+        assertNull(importer.step.value)
+
+        viewModel.onScreenShown()
+        val opened = opened()
+        imports.result = null
+        pick("New.json")
+        imports.gate = CompletableDeferred()
+        importer.import()
+        importer.close()
+        imports.gate!!.complete(Unit)
+        assertTrue(opened.isEmpty())
+        assertNull(importer.step.value)
     }
 }

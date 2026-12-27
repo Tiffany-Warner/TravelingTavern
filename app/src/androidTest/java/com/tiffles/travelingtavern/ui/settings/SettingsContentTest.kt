@@ -17,8 +17,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.session.ExtensionState
 import com.tiffles.travelingtavern.domain.model.session.Protection
+import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
+import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.ui.apiconnections.previewConnection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -49,6 +55,11 @@ class SettingsContentTest {
     private var licenses = 0
     private var source = 0
     private var memoryBooks = 0
+    private var appearanceOpened = 0
+    private var presets = 0
+    private var voice = 0
+    private var picturesOpened = 0
+    private var appearance by mutableStateOf<Appearance?>(null)
 
     private fun show(state: SettingsUiState = SettingsUiState(serverAddress = SERVER, appVersion = VERSION)) {
         composeRule.setContent {
@@ -62,7 +73,12 @@ class SettingsContentTest {
                     onOpenFullSillyTavern = { fullSillyTavern++ },
                     onOpenLicenses = { licenses++ },
                     onOpenSource = { source++ },
-                    onOpenMemoryBooks = { memoryBooks++ }
+                    onOpenMemoryBooks = { memoryBooks++ },
+                    onOpenPresets = { presets++ },
+                    onOpenVoice = { voice++ },
+                    onOpenPictures = { picturesOpened++ },
+                    appearance = appearance,
+                    onOpenAppearance = { appearanceOpened++ }
                 )
             }
         }
@@ -79,35 +95,43 @@ class SettingsContentTest {
     fun groupHeadersAreHeadingsAboveTheirRowsInOrder() {
         show()
 
-        // Each header, then the group's rows: You, Connection, SillyTavern.
+        // Each header, then the group's rows: Connection, Chats, SillyTavern, This app.
         val order = listOf(
-            R.string.settings_group_you,
-            R.string.settings_personas,
             R.string.settings_group_connection,
-            R.string.api_title,
             R.string.settings_server,
+            R.string.api_title,
+            R.string.settings_group_chats,
+            R.string.settings_personas,
+            R.string.presets_title,
+            R.string.voice_title,
+            R.string.pictures_title,
             R.string.settings_group_sillytavern,
             R.string.protection_title,
-            R.string.settings_open_full
+            R.string.settings_open_full,
+            R.string.settings_group_this_app,
+            R.string.settings_appearance
         ).map { string(it) }
         val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
-        listOf(R.string.settings_group_you, R.string.settings_group_connection, R.string.settings_group_sillytavern)
-            .forEach { header ->
+        listOf(
+            R.string.settings_group_connection,
+            R.string.settings_group_chats,
+            R.string.settings_group_sillytavern,
+            R.string.settings_group_this_app
+        ).forEach { header ->
                 composeRule.onNodeWithText(string(header))
                     .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             }
     }
 
     @Test
-    fun memoryBooksRow_namesTheDefaultProfile_betweenConnectionAndSillyTavern() {
+    fun memoryBooksRow_namesTheDefaultProfile_lastInChats() {
         show(SettingsUiState(serverAddress = SERVER, appVersion = VERSION, memoryBooks = MemoryBooksRow.Named("Main")))
 
-        val order = listOf(R.string.settings_server, R.string.settings_group_memories, R.string.settings_memory_books, R.string.settings_group_sillytavern)
+        val order = listOf(R.string.pictures_title, R.string.settings_memory_books, R.string.settings_group_sillytavern)
             .map { string(it) }
         val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
-        composeRule.onNodeWithText(string(R.string.settings_group_memories)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText(string(R.string.settings_memory_books_default, "Main")).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_memory_books)).performClick()
         assertEquals(1, memoryBooks)
@@ -117,7 +141,6 @@ class SettingsContentTest {
     fun memoryBooksRow_isLeftOutWhileMemoryBooksIsOff() {
         show()
         composeRule.onAllNodesWithText(string(R.string.settings_memory_books)).assertCountEquals(0)
-        composeRule.onAllNodesWithText(string(R.string.settings_group_memories)).assertCountEquals(0)
     }
 
     @Test
@@ -138,12 +161,15 @@ class SettingsContentTest {
 
     @Test
     fun personasRowIsCheckingUntilTheListArrives() {
-        // Protection and the connection known, so only the Personas row says "Checking SillyTavern…".
+        // Protection, the connection, the presets and the voices known, so only the Personas row says "Checking SillyTavern…".
         show(
             SettingsUiState(
                 defaultPersona = DefaultPersona.Checking,
                 apiConnection = ApiRowStatus(previewConnection()),
                 protection = known(ExtensionState.Installed),
+                presets = PresetsRow.Using("Default"),
+                voice = VoiceService.None,
+                pictures = PICTURES,
                 appVersion = VERSION
             )
         )
@@ -198,10 +224,13 @@ class SettingsContentTest {
         composeRule.setContent {
             TravelingTavernTheme {
                 SettingsContent(
-                    // Personas and the connection known, so only the protection row can say "Checking SillyTavern…".
+                    // Personas, the connection, the preset and the voices known, so only the protection row can say "Checking SillyTavern…".
                     uiState = SettingsUiState(
                         defaultPersona = DefaultPersona.None,
                         apiConnection = ApiRowStatus(previewConnection()),
+                        presets = PresetsRow.Using("Default"),
+                        voice = VoiceService.None,
+                        pictures = PICTURES,
                         serverAddress = SERVER,
                         protection = status,
                         appVersion = VERSION
@@ -259,14 +288,121 @@ class SettingsContentTest {
             )
         )
 
-        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(3)
+        composeRule.onAllNodesWithText(string(R.string.settings_unavailable)).assertCountEquals(6)
         composeRule.onNodeWithText(string(R.string.protection_on_version, "0.2.0")).assertDoesNotExist()
         composeRule.onNodeWithText(SERVER).assertIsDisplayed()
+    }
+
+    @Test
+    fun presetsRow_showsEachStatus_andOpensItsScreen() {
+        var row by mutableStateOf<PresetsRow>(PresetsRow.Using("Evening"))
+        composeRule.setContent {
+            TravelingTavernTheme {
+                SettingsContent(
+                    uiState = SettingsUiState(
+                        defaultPersona = DefaultPersona.None,
+                        apiConnection = ApiRowStatus(previewConnection()),
+                        protection = known(ExtensionState.Installed),
+                        appVersion = VERSION,
+                        presets = row,
+                        // Known, or its row says Checking too.
+                        pictures = PictureSettings(),
+                        voice = VoiceService.None
+                    ),
+                    onOpenPersonas = {},
+                    onOpenApiConnections = {},
+                    onOpenServer = {},
+                    onOpenProtection = {},
+                    onOpenFullSillyTavern = {},
+                    onOpenLicenses = {},
+                    onOpenSource = {},
+                    onOpenPresets = { presets++ }
+                )
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.settings_presets_using, "Evening")).assertIsDisplayed().performClick()
+        assertEquals(1, presets)
+        row = PresetsRow.NoneInUse
+        composeRule.onNodeWithText(string(R.string.settings_presets_none)).assertIsDisplayed()
+        row = PresetsRow.OtherApi
+        composeRule.onNodeWithText(string(R.string.settings_presets_other_api)).assertIsDisplayed()
+        row = PresetsRow.Checking
+        composeRule.onNodeWithText(string(R.string.settings_checking)).assertIsDisplayed()
+    }
+
+    @Test
+    fun voiceRowSaysWhetherItIsSetUpAndOpensItsPage() {
+        show(SettingsUiState(appVersion = VERSION, voice = VoiceService.None))
+        composeRule.onNodeWithText(string(R.string.settings_voice_not_set_up)).assertIsDisplayed().performClick()
+        assertEquals(1, voice)
+    }
+
+    @Test
+    fun picturesRowNamesTheDefaultProfileAndOpensItsPage() {
+        var pictures by mutableStateOf(PictureSettings())
+        composeRule.setContent {
+            TravelingTavernTheme {
+                SettingsContent(
+                    uiState = SettingsUiState(appVersion = VERSION, voice = VoiceService.ThisPhone, pictures = pictures),
+                    onOpenPersonas = {},
+                    onOpenApiConnections = {},
+                    onOpenServer = {},
+                    onOpenProtection = {},
+                    onOpenFullSillyTavern = {},
+                    onOpenLicenses = {},
+                    onOpenSource = {},
+                    onOpenPictures = { picturesOpened++ }
+                )
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.settings_pictures_not_set_up)).assertIsDisplayed().performClick()
+        assertEquals(1, picturesOpened)
+        pictures = PICTURES
+        composeRule.onNodeWithText("Fast").assertIsDisplayed()
+        pictures = PictureSettings(isNewer = true)
+        composeRule.onNodeWithText(string(R.string.app_prompt_newer)).assertIsDisplayed()
+    }
+
+    @Test
+    fun voiceRowNamesThisPhone() {
+        show(SettingsUiState(appVersion = VERSION, voice = VoiceService.ThisPhone))
+        composeRule.onNodeWithText(string(R.string.voice_this_phone)).assertIsDisplayed()
+    }
+
+    @Test
+    fun appearanceRowShowsEachChoice_andNothingWhileItIsRead() {
+        show()
+        val labels = mapOf(
+            Appearance.SameAsPhone to R.string.settings_appearance_same_as_phone,
+            Appearance.Light to R.string.settings_appearance_light,
+            Appearance.Dark to R.string.settings_appearance_dark
+        )
+        composeRule.onNodeWithText(string(R.string.settings_appearance)).performScrollTo().assertIsDisplayed()
+        labels.values.forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
+
+        labels.forEach { (choice, label) ->
+            appearance = choice
+            composeRule.onNodeWithText(string(label)).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun appearanceRowWorksWhileSillyTavernIsUnavailable() {
+        appearance = Appearance.Dark
+        show(SettingsUiState(serverAddress = SERVER, sillyTavernUnavailable = true, appVersion = VERSION))
+
+        composeRule.onNodeWithText(string(R.string.settings_appearance_dark)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_appearance)).performClick()
+        assertEquals(1, appearanceOpened)
     }
 
     private companion object {
         const val SERVER = "192.0.2.1:8000"
         const val VERSION = "0.1.26"
+        val PICTURES = PictureSettings(
+            profiles = listOf(PictureProfile("a", "Fast", PictureService.OpenRouter, PictureModel("m", "M", takesPortrait = true))),
+            defaultId = "a"
+        )
     }
 
     @Test
@@ -279,6 +415,9 @@ class SettingsContentTest {
                         defaultPersona = DefaultPersona.None,
                         apiConnection = row,
                         protection = known(ExtensionState.Installed),
+                        presets = PresetsRow.Using("Default"),
+                        voice = VoiceService.None,
+                        pictures = PICTURES,
                         appVersion = VERSION
                     ),
                     onOpenPersonas = {},

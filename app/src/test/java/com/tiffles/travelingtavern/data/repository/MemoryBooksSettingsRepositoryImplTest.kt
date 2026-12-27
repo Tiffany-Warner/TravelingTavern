@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReloadWait
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptRuns
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import io.mockk.coEvery
@@ -344,5 +345,15 @@ class MemoryBooksSettingsRepositoryImplTest {
         assertTrue(repository.restoreSidePrompts().isSuccess)
         coVerify { client.restoreSidePrompts(any(), copy) }
         coVerify { backup.onFile(PromptFileKind.Side, copy, emptySet(), null, true) }
+    }
+
+    @Test
+    fun `a summary minimum is saved under Memory Books' number for the kind`() = runTest {
+        coEvery { client.setSummaryMinimum(any(), 2, 3) } answers {
+            bridge.onRawMessage(settingsAnswer(firstArg()))
+            true
+        }
+        assertTrue(repository.setSummaryMinimum(SummaryKind.Chapter, 3).isSuccess)
+        coVerify(exactly = 1) { client.setSummaryMinimum(any(), 2, 3) }
     }
 }

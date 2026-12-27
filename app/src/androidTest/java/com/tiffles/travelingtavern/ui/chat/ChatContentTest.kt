@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
@@ -48,6 +49,7 @@ class ChatContentTest {
         onStop = { calls += "stop" },
         onMessageAction = { actionsRun += it },
         onStartNewChat = { calls += "startNewChat" },
+        onContinueInNewChat = { calls += "continue" },
         onRestartChat = { calls += "restartChat" },
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
@@ -229,8 +231,10 @@ class ChatContentTest {
         show(ChatUiState.Ready(bob, generating = true))
         composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.continue_chat_title)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_restart)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.real_time_menu)).assertIsNotEnabled()
     }
 
     @Test
@@ -247,11 +251,24 @@ class ChatContentTest {
     }
 
     @Test
+    fun realTimeMenuItemOpensItsSheet() {
+        var opened = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = ChatActions(onOpenRealTime = { opened++ }))
+            }
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.real_time_menu)).assertIsEnabled().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun personaChipShowsTheNameAndOpensPersonas() {
         val mira = Persona("1-Mira.png", "Mira", "", "", null, isActive = true, isDefault = false)
         show(ChatUiState.Ready(bob, persona = mira))
 
-        composeRule.onNodeWithText(context.getString(R.string.personas_chip, "Mira")).assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.personas_chip, "Mira")).assertIsDisplayed().performClick()
 
         assertEquals(listOf("persona"), calls)
     }
@@ -260,14 +277,14 @@ class ChatContentTest {
     fun noPersonaChipUntilThePersonaIsKnown() {
         show(ChatUiState.Ready(bob))
 
-        composeRule.onNodeWithText(context.getString(R.string.personas_chip, "Mira")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.personas_chip, "Mira")).assertDoesNotExist()
     }
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
     fun stuckBannerShowsAndRefreshCallsBack() {
-        show(ChatUiState.Ready(bob, replySaveStuck = true))
+        show(ChatUiState.Ready(bob, stuckPage = StuckPage.ReplySave))
 
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.lease_refresh)).performClick()
@@ -311,7 +328,7 @@ class ChatContentTest {
 
     @Test
     fun stuckAndModelBannersShowTogether() {
-        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(), replySaveStuck = true))
+        show(ChatUiState.Ready(bob, modelBanner = ModelBanner(), stuckPage = StuckPage.ReplySave))
 
         composeRule.onNodeWithText(string(R.string.banner_reply_save_stuck)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_not_connected)).assertIsDisplayed()

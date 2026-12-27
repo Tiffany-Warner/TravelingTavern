@@ -5,16 +5,24 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.BuildConfig
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.apiconnections.ApiConnection
+import com.tiffles.travelingtavern.domain.model.appearance.Appearance
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.session.ProtectionStatus
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
+import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.presets.Presets
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import com.tiffles.travelingtavern.domain.repository.PictureRepository
+import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
+import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,6 +63,20 @@ sealed interface MemoryBooksRow {
     data class Named(val defaultProfile: String) : MemoryBooksRow
 }
 
+/** The Presets row's status line. */
+sealed interface PresetsRow {
+    /** SillyTavern hasn't reported its presets yet. */
+    data object Checking : PresetsRow
+
+    /** Another API than Chat Completion is on. */
+    data object OtherApi : PresetsRow
+
+    /** SillyTavern's settings name a preset that no longer exists. */
+    data object NoneInUse : PresetsRow
+
+    data class Using(val name: String) : PresetsRow
+}
+
 /** The API connections row's status line: null `connection` while SillyTavern hasn't reported. */
 data class ApiRowStatus(val connection: ApiConnection? = null)
 
@@ -62,8 +84,9 @@ data class ApiRowStatus(val connection: ApiConnection? = null)
  * The Settings list. [serverAddress]: the saved server's host and port, null when none
  * is saved. [hasLogin]: a username is saved (the password itself is never exposed).
  * [sillyTavernUnavailable]: the page failed to load, so the rows SillyTavern reports
- * (Personas, API connections, Overwrite protection) say so instead of checking forever.
- * [memoryBooks]: the Memory Books row, with the default profile's name.
+ * (Personas, API connections, Presets, Voice, Image generation, Overwrite protection) say so instead of checking forever.
+ * [memoryBooks]: the Memory Books row, with the default profile's name. [voice]: who gives the characters their
+ * voices, null while SillyTavern hasn't said. [pictures]: the picture profiles, also null until then.
  */
 data class SettingsUiState(
     val defaultPersona: DefaultPersona = DefaultPersona.Checking,
@@ -73,7 +96,10 @@ data class SettingsUiState(
     val protection: ProtectionStatus = ProtectionStatus.Checking,
     val sillyTavernUnavailable: Boolean = false,
     val appVersion: String = "",
-    val memoryBooks: MemoryBooksRow = MemoryBooksRow.Hidden
+    val memoryBooks: MemoryBooksRow = MemoryBooksRow.Hidden,
+    val presets: PresetsRow = PresetsRow.Checking,
+    val voice: VoiceService? = null,
+    val pictures: PictureSettings? = null
 )
 
 /** The Settings tab: one list of rows, each opening its own page, and a footer. */
@@ -83,8 +109,12 @@ class SettingsViewModel @Inject constructor(
     personas: PersonaRepository,
     lease: LeaseRepository,
     apiConnections: ApiConnectionRepository,
+    presets: PresetRepository,
     memoryBooks: MemoryBooksRepository,
-    memoryBooksSettings: MemoryBooksSettingsRepository
+    memoryBooksSettings: MemoryBooksSettingsRepository,
+    voices: VoiceRepository,
+    pictures: PictureRepository,
+    private val appearanceRepository: AppearanceRepository
 ) : ViewModel() {
 
     /** Read again each time Memory Books reports on (a page load); the last known name shows meanwhile. */
@@ -111,15 +141,34 @@ class SettingsViewModel @Inject constructor(
             personas.pageState
         ) { config, list, protection, connection, page ->
             settingsUiState(config, list, protection, BuildConfig.VERSION_NAME, connection, page)
-        }.combine(memoryBooksRow) { state, row -> state.copy(memoryBooks = row) }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(STOP_TIMEOUT),
-            SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
-        )
+        }
+            .combine(memoryBooksRow) { state, row -> state.copy(memoryBooks = row) }
+            .combine(presets.presets) { state, list -> state.copy(presets = presetsRowOf(list)) }
+            .combine(voices.service) { state, service -> state.copy(voice = service) }
+            .combine(pictures.settings) { state, settings -> state.copy(pictures = settings) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT),
+                SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
+            )
+
+    /**
+     * The Appearance row's choice; null until it is read. On its own, not in [uiState]: that one waits
+     * for SillyTavern's answers, and this row works without them.
+     */
+    val appearance: StateFlow<Appearance?> = appearanceRepository.appearance
+
+    fun onAppearancePicked(appearance: Appearance) = appearanceRepository.choose(appearance)
 
     private companion object {
         val STOP_TIMEOUT = 5.seconds
     }
+}
+
+internal fun presetsRowOf(presets: Presets?): PresetsRow = when {
+    presets == null -> PresetsRow.Checking
+    !presets.isChatCompletion -> PresetsRow.OtherApi
+    else -> presets.selected?.let { PresetsRow.Using(it) } ?: PresetsRow.NoneInUse
 }
 
 internal fun memoryBooksRowOf(setup: MemoryBooksSetup): MemoryBooksRow =

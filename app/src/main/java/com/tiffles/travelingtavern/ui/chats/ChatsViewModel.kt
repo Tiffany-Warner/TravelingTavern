@@ -54,6 +54,8 @@ sealed interface ChatsEvent {
     data class ChatHidden(val chat: ChatRef) : ChatsEvent
     /** Deleting failed; [busy]: the chat's reply isn't saved yet, so it says to wait for it. */
     data class DeleteFailed(val busy: Boolean) : ChatsEvent
+    /** Nothing was deleted: it is the open chat, still being read. */
+    data object ChatLoading : ChatsEvent
 }
 
 @HiltViewModel
@@ -149,6 +151,7 @@ class ChatsViewModel @Inject constructor(
         viewModelScope.launch {
             when (repository.deleteChat(chat)) {
                 DeleteChatResult.Deleted -> hiddenChats.unhide(chat)
+                DeleteChatResult.ChatLoading -> _events.send(ChatsEvent.ChatLoading)
                 DeleteChatResult.Busy -> _events.send(ChatsEvent.DeleteFailed(busy = true))
                 DeleteChatResult.Failed -> _events.send(ChatsEvent.DeleteFailed(busy = false))
             }

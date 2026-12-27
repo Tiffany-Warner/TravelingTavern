@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -39,10 +38,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.components.KeywordChipsField
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
 import com.tiffles.travelingtavern.ui.components.KeywordEvents
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.SummaryDraft
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.sourceNoun
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** One summary card's taps and edits. */
@@ -56,12 +57,13 @@ class SummaryCardEvents(
 
 /**
  * One summary: [heading], Keep / Write again when [choices], its title, its text (opens full screen),
- * its keywords, and the memories it was made from. Without [choices] Memory Books lists every memory
- * on every card, so they aren't shown.
+ * its keywords, and what it was made from, named by its [kind]. Without [choices] Memory Books lists
+ * every memory on every card, so they aren't shown.
  */
 @Composable
 fun SummaryReviewCard(
     heading: String,
+    kind: SummaryKind?,
     card: SummaryDraft,
     choices: Boolean,
     enabled: Boolean,
@@ -84,7 +86,7 @@ fun SummaryReviewCard(
                 onEdit = events.keywords.onEdit,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (choices && card.sources.isNotEmpty()) SourceMemories(card.sources)
+            if (choices && card.sources.isNotEmpty()) Sources(card.sources, kind)
         }
     }
 }
@@ -163,12 +165,13 @@ private fun SummaryText(text: String, enabled: Boolean, onOpen: () -> Unit) {
     }
 }
 
-/** "Made from 3 memories", which opens to their titles. */
+/** "Made from 3 memories" (or Arcs …, by the summary's [kind]), which opens to their titles. */
 @Composable
-private fun SourceMemories(sources: List<String>) {
+private fun Sources(sources: List<String>, kind: SummaryKind?) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val clickLabel = stringResource(if (expanded) R.string.summary_review_hide_sources else R.string.summary_review_show_sources)
+    val noun = kind.sourceNoun(sources.size)
+    val clickLabel = stringResource(if (expanded) R.string.summary_review_hide_sources else R.string.summary_review_show_sources, noun)
     Column {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -178,7 +181,7 @@ private fun SourceMemories(sources: List<String>) {
                 .heightIn(min = 48.dp)
         ) {
             Text(
-                text = pluralStringResource(R.plurals.summary_review_sources, sources.size, sources.size),
+                text = stringResource(R.string.make_summary_made_from, sources.size, noun),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -204,14 +207,15 @@ private const val TEXT_LINES = 6
 private fun SummaryReviewCardPreview() {
     TravelingTavernTheme {
         SummaryReviewCard(
-            heading = "Arc 1 of 2",
+            heading = "Chapter 1 of 2",
+            kind = SummaryKind.Chapter,
             card = SummaryDraft(
                 index = 0,
                 title = "",
                 content = "Mara found the keeper waiting with the lamp unlit.",
                 keywords = KeywordDraft(keywords = listOf("lighthouse")),
                 keep = true,
-                sources = listOf("[001] - The keeper's warning")
+                sources = listOf("[ARC 001] - The keeper's warning")
             ),
             choices = true,
             enabled = true,

@@ -7,8 +7,10 @@ import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFilter
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.SavedNames
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
+import com.tiffles.travelingtavern.domain.repository.LorebookImportRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.CreateLorebookUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.FilterLorebooksUseCase
@@ -67,7 +69,8 @@ class LorebooksViewModel @Inject constructor(
     getLorebooks: GetLorebooksUseCase,
     private val filterLorebooks: FilterLorebooksUseCase,
     private val createLorebook: CreateLorebookUseCase,
-    private val repository: LorebookRepository
+    private val repository: LorebookRepository,
+    importRepository: LorebookImportRepository
 ) : ViewModel() {
 
     private val filter = MutableStateFlow<LorebookFilter>(LorebookFilter.All)
@@ -98,10 +101,17 @@ class LorebooksViewModel @Inject constructor(
     private val _openLorebook = Channel<String>(Channel.BUFFERED)
 
     /**
-     * One-shot: a lorebook was created; open it by name. Only while the screen is showing: a
-     * create that ends after the user left (another tab or screen) doesn't open it on return.
+     * One-shot: a lorebook was created or imported; open it by name. Only while the screen is showing: a
+     * create or import that ends after the user left (another tab or screen) doesn't open it on return.
      */
     val openLorebook: Flow<String> = _openLorebook.receiveAsFlow()
+
+    /** The + sheet and the import of a file. */
+    val importer = LorebookImporter(importRepository, viewModelScope, ::existingNames, onAdded = ::openIfShowing)
+
+    /** Whether the name typed for an imported lorebook can be used. */
+    val importNameCheck: StateFlow<LorebookNameCheck> = combine(importer.step, allCards) { step, _ -> nameCheckOf(step) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LorebookNameCheck.Ok)
 
     /** Main thread only. The screen is showing; a rotation doesn't count as leaving. */
     private var showing = false
@@ -163,7 +173,7 @@ class LorebooksViewModel @Inject constructor(
             createLorebook(state.name)
                 .onSuccess { name ->
                     _createState.value = CreateLorebookState()
-                    if (showing) _openLorebook.send(name)
+                    openIfShowing(name)
                 }
                 .onFailure { error ->
                     val failure = (error as? LorebookException)?.failure
@@ -177,6 +187,14 @@ class LorebooksViewModel @Inject constructor(
                 }
         }
     }
+
+    private suspend fun openIfShowing(name: String) {
+        if (showing) _openLorebook.send(name)
+    }
+
+    /** SillyTavern leaves some signs out of a name: it is checked as it would be saved. */
+    private fun nameCheckOf(step: AddLorebookStep?): LorebookNameCheck =
+        if (step is AddLorebookStep.Naming) createLorebook.check(SavedNames.clean(step.name), existingNames()) else LorebookNameCheck.Ok
 
     private fun existingNames(): List<String> = allCards.value.orEmpty().map { it.lorebook.name }
 

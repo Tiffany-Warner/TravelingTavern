@@ -22,6 +22,8 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.nameRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -82,16 +84,8 @@ internal fun memoryMeta(entry: MemoryEntry): String? {
 }
 
 @Composable
-private fun summaryTier(tier: Int?): String = stringResource(
-    when (tier) {
-        2 -> R.string.memories_tier_chapter
-        3 -> R.string.memories_tier_book
-        4 -> R.string.memories_tier_legend
-        5 -> R.string.memories_tier_series
-        6 -> R.string.memories_tier_epic
-        else -> R.string.memories_tier_arc
-    }
-)
+private fun summaryTier(tier: Int?): String =
+    stringResource((SummaryKind.entries.find { it.tier == tier } ?: SummaryKind.Arc).nameRes())
 
 private const val OFF_ALPHA = 0.6f
 

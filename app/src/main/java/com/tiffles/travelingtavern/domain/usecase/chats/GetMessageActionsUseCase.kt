@@ -6,13 +6,13 @@ import javax.inject.Inject
 
 /**
  * The actions the sheet offers for a tapped message: Copy, Edit, Branch, Hide or Show, Delete,
- * on every message. Regenerate and Continue are icons under the latest message, not in the sheet.
+ * on every message; a picture has no Edit, since its text only says what it shows. Regenerate and Continue are icons under the latest message, not in the sheet.
  */
 class GetMessageActionsUseCase @Inject constructor() {
 
     operator fun invoke(message: TappedMessage): List<MessageAction> = buildList {
         add(MessageAction.Copy)
-        add(MessageAction.Edit)
+        if (!message.isPicture) add(MessageAction.Edit)
         add(MessageAction.Branch)
         add(if (message.isHidden) MessageAction.Show else MessageAction.Hide)
         add(MessageAction.Delete)

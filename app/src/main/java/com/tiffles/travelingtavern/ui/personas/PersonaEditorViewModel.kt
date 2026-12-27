@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.milliseconds
@@ -69,7 +70,8 @@ sealed interface PersonaEditorUiState {
 @HiltViewModel
 class PersonaEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repository: PersonaRepository
+    private val repository: PersonaRepository,
+    private val tokens: TokenCounter
 ) : ViewModel() {
 
     private val avatarId: String? = savedStateHandle[Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID]
@@ -182,7 +184,7 @@ class PersonaEditorViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .debounce(TOKEN_DEBOUNCE)
                 .collect { description ->
-                    val count = if (description.isEmpty()) 0 else repository.countTokens(description)
+                    val count = if (description.isEmpty()) 0 else tokens.count(description)
                     updateEditing { it.copy(tokenCount = count) }
                 }
         }

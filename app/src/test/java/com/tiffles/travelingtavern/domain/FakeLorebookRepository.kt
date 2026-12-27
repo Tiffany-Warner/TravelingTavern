@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration
 
 /** In-memory [LorebookRepository] for tests. Set the flows and results directly. */
 class FakeLorebookRepository : LorebookRepository {
@@ -56,8 +57,6 @@ class FakeLorebookRepository : LorebookRepository {
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
     val photoChanges = mutableListOf<Pair<String, String>>()
     val photoCrops = mutableListOf<PhotoCrop>()
-    val countedTexts = mutableListOf<String>()
-    var tokenCount: Int? = 7
 
     override suspend fun refresh() {
         refreshCalls++
@@ -76,6 +75,16 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun create(name: String): Result<String> = act { created += name; name }
 
+    /** (characterId, again) per card lorebook added. */
+    val addedCardLorebooks = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun addCardLorebook(characterId: String, again: Boolean): Result<Unit> {
+        addedCardLorebooks += characterId to again
+        return act { }
+    }
+
+    override suspend fun stopAddingCardLorebook() = Unit
+
     override suspend fun delete(name: String): Result<Unit> = act { deleted += name }
 
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
@@ -87,7 +96,7 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun untiePrimaryLorebook(lorebook: String, characterId: String): Result<Unit> =
         act { primaryUnties += lorebook to characterId }
 
-    override suspend fun chatLorebook(characterId: String, chatFile: String): Result<ChatLorebook> {
+    override suspend fun chatLorebook(characterId: String, chatFile: String, limit: Duration): Result<ChatLorebook> {
         chatLorebookReads++
         chatLorebookFailure?.let { return fail(it) }
         return Result.success(chatBook)
@@ -109,11 +118,6 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun setPhoto(lorebook: String, uri: String, crop: PhotoCrop): Result<Unit> = act {
         photoChanges += lorebook to uri
         photoCrops += crop
-    }
-
-    override suspend fun countTokens(text: String): Int? {
-        countedTexts += text
-        return tokenCount
     }
 
     private suspend fun <T> act(block: () -> T): Result<T> {

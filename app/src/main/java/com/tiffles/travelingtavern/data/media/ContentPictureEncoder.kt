@@ -17,7 +17,7 @@ import javax.inject.Inject
 import kotlin.math.max
 
 /**
- * [PictureEncoder] for content URIs. [PictureShape.Original] scales the picture down to
+ * [PictureEncoder] for content and file URIs. [PictureShape.Original] scales the picture down to
  * [MAX_EDGE_PX] on its long edge (SillyTavern crops and resizes a persona picture itself, and a
  * full-size photo would make the script handed to the WebView several megabytes long);
  * [PictureShape.Card] keeps the framed part, scaled to a character card ([CardCrop]); [PictureShape.Region]

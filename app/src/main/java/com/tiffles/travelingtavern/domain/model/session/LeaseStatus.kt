@@ -94,3 +94,8 @@ enum class LeaseAction(val needsWarning: Boolean = false) {
     /** App only: reload without the app's lease for this launch. */
     ContinueWithoutProtection(needsWarning = true)
 }
+
+/** Another page holds the lease now, or won the race for it. A page that waits its turn or can't read the lease isn't taken over. */
+fun LeaseStatus.isTakenOver(): Boolean = this is LeaseStatus.Parked && reason in takenOver
+
+private val takenOver = setOf(ParkReason.Held, ParkReason.Lost, ParkReason.LostRace)

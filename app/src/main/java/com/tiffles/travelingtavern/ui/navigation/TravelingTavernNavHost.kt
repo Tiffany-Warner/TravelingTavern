@@ -53,16 +53,30 @@ import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
 import com.tiffles.travelingtavern.ui.apiconnections.models.ApiModelsScreen
 import com.tiffles.travelingtavern.ui.characters.list.CharactersScreen
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
+import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
+import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
+import com.tiffles.travelingtavern.ui.chat.prompts.AppPromptsScreen
+import com.tiffles.travelingtavern.ui.chat.prompts.editor.AppPromptEditorScreen
+import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
+import com.tiffles.travelingtavern.ui.chat.realtime.cities.CitiesScreen
+import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheetHost
 import com.tiffles.travelingtavern.ui.chats.ChatsScreen
+import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.KeepScreenOnHost
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryScreen
+import com.tiffles.travelingtavern.ui.settings.voice.YourVoiceScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
 import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScreen
+import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesScreen
+import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
@@ -78,6 +92,13 @@ import com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor.Si
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor.PromptEditorScreen
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorMode
 import com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor.ProfileEditorScreen
+import com.tiffles.travelingtavern.ui.settings.pictures.PictureSettingsScreen
+import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileScreen
+import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsScreen
+import com.tiffles.travelingtavern.ui.settings.presets.PresetsScreen
+import com.tiffles.travelingtavern.ui.settings.voice.CharacterVoicesScreen
+import com.tiffles.travelingtavern.ui.settings.voice.VoicePickScreen
+import com.tiffles.travelingtavern.ui.settings.voice.VoiceSettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
@@ -171,6 +192,7 @@ fun TravelingTavernNavHost(
             }
             // The one-time extension dialog: drawn only while no scrim covers the app.
             ExtensionPromptHost()
+            KeepScreenOnHost()
         }
     }
 }
@@ -279,6 +301,9 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
             CharactersScreen(
                 onOpenChat = { characterId -> openChat(characterId, null) },
                 onCreateCharacter = { navController.navigate(Routes.FullScreen.CREATE_CHARACTER) },
+                onImported = { characterId ->
+                    navController.navigate(Routes.FullScreen.EditCharacter.create(characterId, imported = true))
+                },
                 onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
                 onOpenServerSettings = onOpenServerSettings,
                 onOpenFullSillyTavern = openFullSillyTavern
@@ -300,6 +325,9 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
                 // From Settings no chat is showing, so picking a persona locks no chat.
                 onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = false)) },
                 onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+                onOpenPresets = { navController.navigate(Routes.FullScreen.PRESETS) },
+                onOpenVoice = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
+                onOpenPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
                 // Server opens Connect directly.
                 onOpenServer = onOpenServerSettings,
                 onOpenProtection = { navController.navigate(Routes.FullScreen.PROTECTION) },
@@ -339,6 +367,10 @@ private fun NavGraphBuilder.fullScreenDestinations(
         val startPicking by entry.savedStateHandle
             .getStateFlow(Routes.FullScreen.START_PICKING, false)
             .collectAsStateWithLifecycle()
+        // Character voices, opened from the Scene sheet: set in this entry's handle once they are set up.
+        val voicesSetUp by entry.savedStateHandle
+            .getStateFlow(Routes.FullScreen.VOICES_SET_UP, false)
+            .collectAsStateWithLifecycle()
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
@@ -349,11 +381,46 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenReview = navController::openReview,
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
+            onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
+            onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
+            onOpenCities = { navController.navigate(Routes.FullScreen.Cities.create(inChat = true)) },
+            onOpenVoiceSettings = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
+            onSetUpVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) { launchSingleTop = true } },
+            onSetUpPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
+            onOpenPicture = { navController.navigate(Routes.FullScreen.LARGE_PICTURE) { launchSingleTop = true } },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
             startPicking = startPicking,
-            onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false }
+            onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false },
+            voicesSetUp = voicesSetUp,
+            onVoicesSetUpTaken = { entry.savedStateHandle[Routes.FullScreen.VOICES_SET_UP] = false }
         )
+    }
+    coveringComposable(
+        Routes.FullScreen.Cities.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.Cities.ARG_IN_CHAT) { type = NavType.BoolType })
+    ) { entry ->
+        // Always opened over the screen whose sheet has the setting and saves it.
+        val inChat = entry.arguments?.getBoolean(Routes.FullScreen.Cities.ARG_IN_CHAT) == true
+        val below = remember(entry) {
+            navController.getBackStackEntry(if (inChat) Routes.FullScreen.Chat.ROUTE else Routes.FullScreen.EditCharacter.ROUTE)
+        }
+        CitiesScreen(onBack = { navController.popIfTop(entry) }, realTime = hiltViewModel(below))
+    }
+    coveringComposable(
+        Routes.FullScreen.AppPrompts.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.AppPrompts.ARG_SET) { type = NavType.StringType })
+    ) { entry ->
+        AppPromptsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenEditor = { kind -> navController.navigate(Routes.FullScreen.AppPrompt.create(kind.name)) }
+        )
+    }
+    coveringComposable(
+        Routes.FullScreen.AppPrompt.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.AppPrompt.ARG_KIND) { type = NavType.StringType })
+    ) { entry ->
+        AppPromptEditorScreen(onBack = { navController.popIfTop(entry) })
     }
     coveringComposable(Routes.FullScreen.REVIEW_MEMORY) { entry ->
         ReviewMemoryScreen(
@@ -390,7 +457,35 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onChooseMessages = {
                 navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
                 navController.popIfTop(entry)
-            }
+            },
+            onMakeSummary = { characterId, chatFile -> navController.navigate(Routes.FullScreen.MakeSummary.create(characterId, chatFile)) }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.MakeSummary.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.MakeSummary.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MakeSummary.ARG_CHAT_FILE) { type = NavType.StringType }
+        )
+    ) { entry ->
+        MakeSummaryScreen(onBack = { navController.popIfTop(entry) }, onStarted = { navController.popIfTop(entry) })
+    }
+    coveringComposable(
+        route = Routes.FullScreen.ContinueChat.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.ContinueChat.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.ContinueChat.ARG_CHAT_FILE) { type = NavType.StringType }
+        )
+    ) { entry ->
+        ContinueChatScreen(
+            onBack = { navController.popIfTop(entry) },
+            // Chat underneath follows the page to the new chat.
+            onStarted = { navController.popIfTop(entry) },
+            onOpenChat = { characterId, chatFile ->
+                if (navController.currentBackStackEntry?.id == entry.id) navController.openChatInPlace(characterId, chatFile)
+            },
+            onOpenReview = navController::openReview,
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
     coveringComposable(
@@ -491,21 +586,51 @@ private fun NavGraphBuilder.fullScreenDestinations(
         )
     }
     coveringComposable(Routes.FullScreen.API_MODELS) { entry -> ApiModelsScreen(onClose = { navController.popIfTop(entry) }) }
+    coveringComposable(Routes.FullScreen.PRESETS) { entry ->
+        PresetsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },
-            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) }
+            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) },
+            // Once created with its other greetings still to save, the screen edits the character.
+            onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) },
+            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+            onOpenPictures = { characterId -> navController.navigate(Routes.FullScreen.CharacterPictures.create(characterId)) },
+            onOpenVoice = { characterId -> navController.navigate(Routes.FullScreen.VoicePick.create(characterId)) }
         )
     }
     coveringComposable(
         route = Routes.FullScreen.EditCharacter.ROUTE,
-        arguments = listOf(navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType })
+        arguments = listOf(
+            navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.EditCharacter.ARG_IMPORTED) {
+                type = NavType.BoolType
+                defaultValue = false
+            }
+        )
     ) { entry ->
         // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
+        val realTimeViewModel: RealTimeViewModel = hiltViewModel()
+        val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },
             onCreated = {},
-            onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) }
+            onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) },
+            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+            onOpenPictures = { characterId -> navController.navigate(Routes.FullScreen.CharacterPictures.create(characterId)) },
+            onOpenVoice = { characterId -> navController.navigate(Routes.FullScreen.VoicePick.create(characterId)) },
+            onOpenRealTime = realTimeViewModel::open
+        )
+        RealTimeSheetHost(
+            state = realTime,
+            viewModel = realTimeViewModel,
+            onOpenCities = { navController.navigate(Routes.FullScreen.Cities.create(inChat = false)) },
+            onEditPrompts = { navController.navigate(Routes.FullScreen.AppPrompts.create(AppPromptSet.RealTime.name)) }
         )
     }
     coveringComposable(
@@ -521,6 +646,130 @@ private fun NavGraphBuilder.fullScreenDestinations(
     }
     lorebookDestinations(navController)
     personaDestinations(navController)
+    voiceDestinations(navController)
+    pictureDestinations(navController)
+    chatPictureDestinations(navController)
+}
+
+private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) {
+    val openServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+    val openFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+    coveringComposable(Routes.FullScreen.VOICE_SETTINGS) { entry ->
+        VoiceSettingsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenCharacterVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) },
+            onOpenDefaultVoice = { navController.navigate(Routes.FullScreen.VoicePick.create()) },
+            onOpenYourVoice = { navController.navigate(Routes.FullScreen.YOUR_VOICE) },
+            onOpenPrompt = { kind -> navController.navigate(Routes.FullScreen.AppPrompt.create(kind.name)) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(Routes.FullScreen.YOUR_VOICE) { entry ->
+        YourVoiceScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(Routes.FullScreen.CHARACTER_VOICES) { entry ->
+        CharacterVoicesScreen(
+            onBack = { navController.popIfTop(entry) },
+            onSaved = {
+                navController.previousBackStackEntry
+                    ?.takeIf { it.destination.route == Routes.FullScreen.Chat.ROUTE }
+                    ?.savedStateHandle?.set(Routes.FullScreen.VOICES_SET_UP, true)
+                navController.popIfTop(entry)
+            },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.VoicePick.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.VoicePick.ARG_CHARACTER_ID) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { entry ->
+        VoicePickScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenCharacterVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) { launchSingleTop = true } }
+        )
+    }
+}
+
+private fun NavGraphBuilder.pictureDestinations(navController: NavHostController) {
+    val openServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
+    val openFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+    coveringComposable(Routes.FullScreen.PICTURE_SETTINGS) { entry ->
+        PictureSettingsScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenProfile = { id -> navController.navigate(Routes.FullScreen.PictureProfile.create(id)) },
+            onOpenPrompt = { kind -> navController.navigate(Routes.FullScreen.AppPrompt.create(kind.name)) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.PictureProfile.ROUTE,
+        arguments = listOf(
+            navArgument(Routes.FullScreen.PictureProfile.ARG_ID) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { entry ->
+        PictureProfileScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenModels = { service -> navController.navigate(Routes.FullScreen.PictureModels.create(service.name)) },
+            onOpenServerSettings = openServerSettings,
+            onOpenFullSillyTavern = openFullSillyTavern
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.PictureModels.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.PictureModels.ARG_SERVICE) { type = NavType.StringType })
+    ) { entry ->
+        // Always opened over the editor, which has the profile and saves it.
+        val editor = remember(entry) { navController.getBackStackEntry(Routes.FullScreen.PictureProfile.ROUTE) }
+        PictureModelsScreen(onBack = { navController.popIfTop(entry) }, editor = hiltViewModel(editor))
+    }
+}
+
+/** Not in [pictureDestinations]: these belong to a chat and to a character. */
+private fun NavGraphBuilder.chatPictureDestinations(navController: NavHostController) {
+    coveringComposable(Routes.FullScreen.LARGE_PICTURE) { entry ->
+        // Always opened over Chat, whose view models have the picture and what is changed of it.
+        val chat = remember(entry) { navController.getBackStackEntry(Routes.FullScreen.Chat.ROUTE) }
+        LargePictureScreen(onBack = { navController.popIfTop(entry) }, viewModel = hiltViewModel(chat), change = hiltViewModel(chat))
+    }
+    coveringComposable(
+        route = Routes.FullScreen.CharacterPictures.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.CharacterPictures.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) { entry ->
+        CharacterPicturesScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenLooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLooks.create(characterId)) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.CharacterLooks.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.CharacterLooks.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) { entry ->
+        CharacterLooksScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
 }
 
 private fun NavGraphBuilder.personaDestinations(navController: NavHostController) {

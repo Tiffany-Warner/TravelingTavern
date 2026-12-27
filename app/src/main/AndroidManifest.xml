@@ -4,7 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Asked for at runtime, and only when the SillyTavern page requests the mic or camera. -->
+    <!-- Asked for at runtime: at the first voice note, or when the SillyTavern page requests the mic or camera. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -17,6 +17,17 @@
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
+
+    <!-- Without them Android hides the phone's text-to-speech engine, which reads the characters' voice notes,
+         and its speech recognition, which turns the user's into text. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:name=".TravelingTavernApplication"
@@ -54,6 +65,17 @@
             android:name=".data.service.ReplyService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+
+        <!-- Hands a copied picture to the app it is pasted in. Nothing else is in its folder. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.copied"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/copied_pictures" />
+        </provider>
     </application>
 
 </manifest>

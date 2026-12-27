@@ -8,6 +8,8 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The user's characters and chats as SillyTavern reports them. Today the source is the JS
@@ -37,7 +39,8 @@ interface CharacterRepository {
     suspend fun deleteChat(chat: ChatRef): DeleteChatResult
 
     /**
-     * Creates [character] with SillyTavern's own create code (the app never writes a card), then
+     * Creates [character], all but its other greetings (see [saveOtherGreetings]), with SillyTavern's
+     * own create code (the app never writes a card), then
      * refreshes the list from the page. Succeeds with the new character's ID (its avatar file
      * name), or fails with a [CreateCharacterException] whose [CreateCharacterFailure] says why.
      */
@@ -46,9 +49,9 @@ interface CharacterRepository {
     /**
      * Reads [characterId]'s card fresh from the server with SillyTavern's own code (so a change
      * made on the desktop shows). Fails with an [EditCharacterException] when it isn't known, the
-     * read failed, the session lease refused it or no answer came in time.
+     * read failed, the session lease refused it or no answer came within [limit].
      */
-    suspend fun loadCharacterCard(characterId: String): Result<CharacterCard>
+    suspend fun loadCharacterCard(characterId: String, limit: Duration = LOAD_CARD_LIMIT): Result<CharacterCard>
 
     /**
      * Saves [changes] to [characterId] with SillyTavern's own update code, which merges them into
@@ -57,6 +60,13 @@ interface CharacterRepository {
      * one [EditCharacterException]: saving the same changes again is harmless.
      */
     suspend fun updateCharacter(characterId: String, changes: CharacterChanges): Result<Unit>
+
+    /**
+     * Replaces all of [characterId]'s other greetings with [greetings]; every other field stays as it
+     * is. Succeeds only once the card, read again, holds exactly these. Any failure is one
+     * [EditCharacterException]: saving the same list again is harmless.
+     */
+    suspend fun saveOtherGreetings(characterId: String, greetings: List<String>): Result<Unit>
 
     /**
      * Deletes [characterId], its picture and all of its chats with SillyTavern's own delete code,
@@ -88,6 +98,10 @@ interface CharacterRepository {
      * stale (re-read on the next open).
      */
     fun setChatVisible(visible: Boolean)
+
+    companion object {
+        val LOAD_CARD_LIMIT = 10.seconds
+    }
 }
 
 /** Why creating a character failed. */
@@ -115,6 +129,9 @@ enum class DeleteChatResult {
     /** The chat's reply is generating or not saved yet; nothing was deleted. */
     Busy,
 
+    /** It is the open chat, still being read; nothing was deleted. */
+    ChatLoading,
+
     /** Server unreachable, already gone, a SillyTavern error or no answer in time. */
     Failed
 }
@@ -123,6 +140,9 @@ enum class DeleteChatResult {
 enum class DeleteCharacterFailure {
     /** SillyTavern refused because a reply is generating. */
     Busy,
+
+    /** The open chat is still being read; nothing was deleted. */
+    ChatLoading,
 
     /** The session lease refused it before anything was sent; its scrim already says why. */
     Refused,

@@ -31,6 +31,69 @@ object Routes {
         /** API connections' model list, from its Model row. */
         const val API_MODELS = "api-connections/models"
 
+        /** SillyTavern's Chat Completion presets, from its Settings row. */
+        const val PRESETS = "settings/presets"
+
+        /** Voice notes' voices, from the Voice row in Settings and from the Scene sheet while there are none. */
+        const val VOICE_SETTINGS = "settings/voice"
+
+        /** Who gives the characters their voices, from the Voice page. */
+        const val CHARACTER_VOICES = "settings/voice/characters"
+
+        /** Who turns the user's voice notes into text, from the Voice page. */
+        const val YOUR_VOICE = "settings/voice/yours"
+
+        /**
+         * The list of voices: the default one, from the Voice page, or with [ARG_CHARACTER_ID] (URL-encoded) for one
+         * character, from their settings.
+         */
+        object VoicePick {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "settings/voice/pick?$ARG_CHARACTER_ID={$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String? = null): String =
+                if (characterId == null) "settings/voice/pick" else "settings/voice/pick?$ARG_CHARACTER_ID=${Uri.encode(characterId)}"
+        }
+
+        /** Image generation with its picture profiles, from its Settings row. */
+        const val PICTURE_SETTINGS = "settings/pictures"
+
+        /** The editor of picture profile [ARG_ID] (URL-encoded), or without it of a new one. */
+        object PictureProfile {
+            const val ARG_ID = "id"
+            const val ROUTE = "settings/pictures/profile?$ARG_ID={$ARG_ID}"
+
+            fun create(id: String? = null): String =
+                if (id == null) "settings/pictures/profile" else "settings/pictures/profile?$ARG_ID=${Uri.encode(id)}"
+        }
+
+        /** The models of [ARG_SERVICE] (a `PictureService`'s name) that make pictures, always opened over the profile editor. */
+        object PictureModels {
+            const val ARG_SERVICE = "service"
+            const val ROUTE = "settings/pictures/models/{$ARG_SERVICE}"
+
+            fun create(service: String): String = "settings/pictures/models/$service"
+        }
+
+        /** A picture of the chat, large; always opened over Chat, which has it. */
+        const val LARGE_PICTURE = "chat/picture"
+
+        /** What the app does about pictures of character [ARG_CHARACTER_ID] (URL-encoded), from Edit character. */
+        object CharacterPictures {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "characters/pictures/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "characters/pictures/${Uri.encode(characterId)}"
+        }
+
+        /** What never changes about how character [ARG_CHARACTER_ID] (URL-encoded) looks, from their Picture settings. */
+        object CharacterLooks {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "characters/looks/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "characters/looks/${Uri.encode(characterId)}"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
@@ -102,6 +165,9 @@ object Routes {
         /** Key in Chat's SavedStateHandle: Memories asked Chat to start choosing messages for a memory. */
         const val START_PICKING = "startPicking"
 
+        /** Set in Chat's entry when character voices were set up on the page it opened. */
+        const val VOICES_SET_UP = "voicesSetUp"
+
         /** A chat's Memories, from Chat's ⋮: character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object Memories {
             const val ARG_CHARACTER_ID = "characterId"
@@ -109,6 +175,51 @@ object Routes {
             const val ROUTE = "memories/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
 
             fun create(characterId: String, chatFile: String): String = "memories/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
+        /** Continue in a new chat, from Chat's ⋮: from character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        object ContinueChat {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "chat-continue/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+
+            fun create(characterId: String, chatFile: String): String = "chat-continue/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
+        /** Scene prompts or Time prompts, from Edit prompts in Chat's sheets: [ARG_SET] is an `AppPromptSet`'s name. */
+        object AppPrompts {
+            const val ARG_SET = "set"
+            const val ROUTE = "app-prompts/{$ARG_SET}"
+
+            fun create(set: String): String = "app-prompts/$set"
+        }
+
+        /** The editor for one of them, or for the voice note prompt from the Voice page: [ARG_KIND] is an `AppPromptKind`'s name. */
+        object AppPrompt {
+            const val ARG_KIND = "kind"
+            const val ROUTE = "app-prompt/{$ARG_KIND}"
+
+            fun create(kind: String): String = "app-prompt/$kind"
+        }
+
+        /**
+         * Where the character lives, from the Real time sheet, which keeps the choice. [ARG_IN_CHAT]: that sheet is Chat's, else
+         * Edit character's.
+         */
+        object Cities {
+            const val ARG_IN_CHAT = "inChat"
+            const val ROUTE = "real-time/cities/{$ARG_IN_CHAT}"
+
+            fun create(inChat: Boolean): String = "real-time/cities/$inChat"
+        }
+
+        /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        object MakeSummary {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_CHAT_FILE = "chatFile"
+            const val ROUTE = "memories/summary/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+
+            fun create(characterId: String, chatFile: String): String = "memories/summary/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
         }
 
         /** One Memory Books entry [ARG_UID] in lorebook [ARG_BOOK], from Memories. */
@@ -126,13 +237,16 @@ object Routes {
         /**
          * Edit a character, from Chat's ⋮ and a Characters card's long-press: the same
          * screen as [CREATE_CHARACTER], in edit mode. Only the ID travels; the screen reads the card.
-         * Avatar file names contain spaces, so it is URL-encoded.
+         * Avatar file names contain spaces, so it is URL-encoded. [ARG_IMPORTED]: the character was
+         * just imported, so the screen asks about the lorebook its card brought.
          */
         object EditCharacter {
             const val ARG_CHARACTER_ID = "characterId"
-            const val ROUTE = "character/edit/{$ARG_CHARACTER_ID}"
+            const val ARG_IMPORTED = "imported"
+            const val ROUTE = "character/edit/{$ARG_CHARACTER_ID}?$ARG_IMPORTED={$ARG_IMPORTED}"
 
-            fun create(characterId: String): String = "character/edit/${Uri.encode(characterId)}"
+            fun create(characterId: String, imported: Boolean = false): String =
+                "character/edit/${Uri.encode(characterId)}?$ARG_IMPORTED=$imported"
         }
 
         /**

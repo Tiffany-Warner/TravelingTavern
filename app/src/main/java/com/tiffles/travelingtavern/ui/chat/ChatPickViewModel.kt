@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.isChatLoading
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,7 +57,10 @@ enum class ChatPickEvent {
     LoadFailed,
 
     /** Memory Books didn't take Make memory. */
-    MakeFailed
+    MakeFailed,
+
+    /** Nothing was made: the chat is still being read. */
+    ChatLoading
 }
 
 /**
@@ -141,11 +145,12 @@ class ChatPickViewModel @Inject constructor(
         if (!state.canMake) return
         picking.update { it?.copy(working = true) }
         viewModelScope.launch {
-            if (memoryBooks.makeMemory(first, last).isSuccess) {
+            val result = memoryBooks.makeMemory(first, last)
+            if (result.isSuccess) {
                 stop()
             } else {
                 picking.update { it?.copy(working = false) }
-                _events.send(ChatPickEvent.MakeFailed)
+                _events.send(if (result.isChatLoading()) ChatPickEvent.ChatLoading else ChatPickEvent.MakeFailed)
             }
         }
     }

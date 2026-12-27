@@ -1,22 +1,27 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** In-memory [ChatSessionRepository] for tests: emit page events, read back the commands. */
 class FakeChatSessionRepository : ChatSessionRepository {
     override val generating = MutableStateFlow(false)
-    override val replySaveStuck = MutableStateFlow(false)
+    override val stuckPage = MutableStateFlow<StuckPage?>(null)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
-    override val impersonations = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val impersonations = MutableSharedFlow<WrittenForMe>(extraBufferCapacity = 8)
     override val chatChanges = MutableSharedFlow<OpenChat>(extraBufferCapacity = 8)
     override val pageChat = MutableStateFlow<OpenChat?>(null)
 
@@ -65,16 +70,22 @@ class FakeChatSessionRepository : ChatSessionRepository {
 
     /** True: [send] waits for [releaseSend] before answering (typing meanwhile). */
     var sendSuspends = false
+
+    /** True: [send] has reached the page, which never answers. */
+    var sendAnswerSuspends = false
     private val sendGate = CompletableDeferred<Unit>()
 
     fun releaseSend() {
         sendGate.complete(Unit)
     }
 
-    override suspend fun send(text: String, characterId: String): ChatActionResult {
+    override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult {
         sendCalls++
         actedFor += characterId
         if (sendSuspends) sendGate.await()
+        if (sendResult == ChatActionResult.NotSent) return sendResult
+        onHandedOver()
+        if (sendAnswerSuspends) awaitCancellation()
         if (sendResult is ChatActionResult.Done || sendResult == ChatActionResult.TimedOut) sent += text
         return sendResult
     }
@@ -93,9 +104,29 @@ class FakeChatSessionRepository : ChatSessionRepository {
     /** What [impersonate] answers. */
     var impersonateResult: ChatActionResult = ChatActionResult.Done()
 
-    override suspend fun impersonate(): ChatActionResult {
+    override suspend fun impersonate(characterId: String): ChatActionResult {
         impersonateCalls++
+        actedFor += characterId
         return impersonateResult
+    }
+
+    /** Every [writeScene]; it answers and waits like [runAction]. */
+    val sceneActions = mutableListOf<Pair<ChatRef, SceneAction>>()
+
+    override suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult {
+        sceneActions += chat to action
+        if (actionSuspends) actionGate.await()
+        return actionResult
+    }
+
+    /** What [canWriteScene] answers, and what it was asked for. */
+    var canWriteResult: ChatActionResult = ChatActionResult.Done()
+    val sceneChecks = mutableListOf<Pair<ChatRef, SceneAction>>()
+
+    override suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult {
+        sceneChecks += chat to action
+        if (actionSuspends) actionGate.await()
+        return canWriteResult
     }
 
     override suspend fun stop() {

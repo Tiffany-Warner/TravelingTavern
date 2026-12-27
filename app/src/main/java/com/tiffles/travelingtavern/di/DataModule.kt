@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.di
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
@@ -12,19 +13,44 @@ import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
 import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
 import com.tiffles.travelingtavern.data.remote.OkHttpReleaseUploader
+import com.tiffles.travelingtavern.data.remote.OkHttpSampleDownloader
 import com.tiffles.travelingtavern.data.remote.WebViewCookieInterceptor
 import com.tiffles.travelingtavern.data.repository.ApiConnectionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AppPromptRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.AndroidCityRepository
+import com.tiffles.travelingtavern.data.repository.CharacterDraftRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.CharacterRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.ContinueChatRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.LorebookImportRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.RealTimeRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.SceneRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PresetImportRepositoryImpl
+import com.tiffles.travelingtavern.data.pictures.AndroidPhotoStore
+import com.tiffles.travelingtavern.data.pictures.PhotoStore
+import com.tiffles.travelingtavern.data.remote.OkHttpPictureDownloader
+import com.tiffles.travelingtavern.data.remote.PictureDownloader
+import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.OwnPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PhonePictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PresetRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.TokenCounterImpl
+import com.tiffles.travelingtavern.data.repository.UnsavedCharacterRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.UnsentTextRepositoryImpl
 import com.tiffles.travelingtavern.data.service.AndroidReplyServiceController
+import com.tiffles.travelingtavern.data.settings.AndroidAppNightMode
+import com.tiffles.travelingtavern.data.settings.AppNightMode
 import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
@@ -32,22 +58,59 @@ import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
 import com.tiffles.travelingtavern.data.settings.PromptBackupStore
 import com.tiffles.travelingtavern.data.settings.PromptBackups
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
+import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.ContentCardFileReader
+import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.OwnVoiceNoteRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
+import com.tiffles.travelingtavern.domain.repository.AppPromptRepository
+import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
+import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
+import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
+import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.LorebookImportRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.OwnVoiceNoteRepository
+import com.tiffles.travelingtavern.domain.repository.RealTimeRepository
+import com.tiffles.travelingtavern.domain.repository.SceneRepository
+import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
+import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
+import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.OwnPictureRepository
+import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
+import com.tiffles.travelingtavern.domain.repository.PictureRepository
+import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
+import com.tiffles.travelingtavern.domain.repository.TokenCounter
+import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
+import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
+import com.tiffles.travelingtavern.domain.repository.VoiceRepository
+import com.tiffles.travelingtavern.data.repository.VoiceRepositoryImpl
+import com.tiffles.travelingtavern.data.voice.AacEncoder
+import com.tiffles.travelingtavern.data.voice.AndroidPhoneSpeech
+import com.tiffles.travelingtavern.data.voice.AndroidSamplePlayer
+import com.tiffles.travelingtavern.data.voice.AndroidSpeechToText
+import com.tiffles.travelingtavern.data.voice.AndroidVoiceRecorder
+import com.tiffles.travelingtavern.data.voice.AudioEncoder
+import com.tiffles.travelingtavern.data.voice.PhoneSpeech
+import com.tiffles.travelingtavern.data.voice.SampleDownloader
+import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.voice.SpeechToText
+import com.tiffles.travelingtavern.data.voice.VoiceRecorder
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -57,11 +120,20 @@ import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import javax.inject.Qualifier
 import javax.inject.Singleton
+import kotlin.time.AbstractLongTimeSource
+import kotlin.time.DurationUnit
+import kotlin.time.TimeSource
+import java.io.File
 
 /** The OkHttp client for pictures (Coil): the app's client plus the WebView's cookies for the saved server. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ImageClient
+
+/** The app's folder for files it can make again, which Android may clear. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class CacheFolder
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -86,13 +158,43 @@ abstract class DataModule {
     abstract fun bindMemoryBooksRepository(impl: MemoryBooksRepositoryImpl): MemoryBooksRepository
 
     @Binds
+    abstract fun bindSummariesRepository(impl: SummariesRepositoryImpl): SummariesRepository
+
+    @Binds
     abstract fun bindMemoryBooksSettingsRepository(impl: MemoryBooksSettingsRepositoryImpl): MemoryBooksSettingsRepository
 
     @Binds
     abstract fun bindPersonaRepository(impl: PersonaRepositoryImpl): PersonaRepository
 
     @Binds
+    abstract fun bindUnsavedCharacterRepository(impl: UnsavedCharacterRepositoryImpl): UnsavedCharacterRepository
+
+    @Binds
+    abstract fun bindUnsentTextRepository(impl: UnsentTextRepositoryImpl): UnsentTextRepository
+
+    @Binds
+    abstract fun bindCharacterDraftRepository(impl: CharacterDraftRepositoryImpl): CharacterDraftRepository
+
+    @Binds
+    abstract fun bindCharacterImportRepository(impl: CharacterImportRepositoryImpl): CharacterImportRepository
+
+    @Binds
+    abstract fun bindCardFileReader(impl: ContentCardFileReader): CardFileReader
+
+    @Binds
+    abstract fun bindTokenCounter(impl: TokenCounterImpl): TokenCounter
+
+    @Binds
     abstract fun bindApiConnectionRepository(impl: ApiConnectionRepositoryImpl): ApiConnectionRepository
+
+    @Binds
+    abstract fun bindPresetRepository(impl: PresetRepositoryImpl): PresetRepository
+
+    @Binds
+    abstract fun bindLorebookImportRepository(impl: LorebookImportRepositoryImpl): LorebookImportRepository
+
+    @Binds
+    abstract fun bindPresetImportRepository(impl: PresetImportRepositoryImpl): PresetImportRepository
 
     @Binds
     abstract fun bindPictureEncoder(impl: ContentPictureEncoder): PictureEncoder
@@ -101,7 +203,71 @@ abstract class DataModule {
     abstract fun bindChatSessionRepository(impl: ChatSessionRepositoryImpl): ChatSessionRepository
 
     @Binds
+    abstract fun bindContinueChatRepository(impl: ContinueChatRepositoryImpl): ContinueChatRepository
+
+    @Binds
+    abstract fun bindSceneRepository(impl: SceneRepositoryImpl): SceneRepository
+
+    @Binds
+    abstract fun bindAppPromptRepository(impl: AppPromptRepositoryImpl): AppPromptRepository
+
+    @Binds
+    abstract fun bindPictureRepository(impl: PictureRepositoryImpl): PictureRepository
+
+    @Binds
+    abstract fun bindChatPictureRepository(impl: ChatPictureRepositoryImpl): ChatPictureRepository
+
+    @Binds
+    abstract fun bindPhonePictureRepository(impl: PhonePictureRepositoryImpl): PhonePictureRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOwnPictureRepository(impl: OwnPictureRepositoryImpl): OwnPictureRepository
+
+    @Binds
+    abstract fun bindPictureDownloader(impl: OkHttpPictureDownloader): PictureDownloader
+
+    @Binds
+    abstract fun bindPhotoStore(impl: AndroidPhotoStore): PhotoStore
+
+    @Binds
+    abstract fun bindVoiceRepository(impl: VoiceRepositoryImpl): VoiceRepository
+
+    @Binds
+    abstract fun bindOwnVoiceNoteRepository(impl: OwnVoiceNoteRepositoryImpl): OwnVoiceNoteRepository
+
+    @Binds
+    abstract fun bindVoiceRecorder(impl: AndroidVoiceRecorder): VoiceRecorder
+
+    @Binds
+    abstract fun bindSpeechToText(impl: AndroidSpeechToText): SpeechToText
+
+    @Binds
+    abstract fun bindPhoneSpeech(impl: AndroidPhoneSpeech): PhoneSpeech
+
+    @Binds
+    abstract fun bindAudioEncoder(impl: AacEncoder): AudioEncoder
+
+    @Binds
+    abstract fun bindSamplePlayer(impl: AndroidSamplePlayer): SamplePlayer
+
+    @Binds
+    abstract fun bindSampleDownloader(impl: OkHttpSampleDownloader): SampleDownloader
+
+    @Binds
+    abstract fun bindRealTimeRepository(impl: RealTimeRepositoryImpl): RealTimeRepository
+
+    @Binds
+    abstract fun bindCityRepository(impl: AndroidCityRepository): CityRepository
+
+    @Binds
     abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository
+
+    @Binds
+    abstract fun bindAppearanceRepository(impl: AppearanceRepositoryImpl): AppearanceRepository
+
+    @Binds
+    abstract fun bindAppNightMode(impl: AndroidAppNightMode): AppNightMode
 
     @Binds
     abstract fun bindPromptBackups(impl: PromptBackupStore): PromptBackups
@@ -135,6 +301,17 @@ abstract class DataModule {
         @Singleton
         fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
             context.settingsDataStore
+
+        /** Time since the phone started, also while it sleeps: for measuring how long something takes. */
+        @Provides
+        @Singleton
+        fun provideElapsedTime(): TimeSource.WithComparableMarks = object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+            override fun read(): Long = SystemClock.elapsedRealtime()
+        }
+
+        @Provides
+        @CacheFolder
+        fun provideCacheFolder(@ApplicationContext context: Context): File = context.cacheDir
 
         /** The one OkHttp client for the app. Coil and the bridge reuse it so auth applies everywhere. */
         @Provides

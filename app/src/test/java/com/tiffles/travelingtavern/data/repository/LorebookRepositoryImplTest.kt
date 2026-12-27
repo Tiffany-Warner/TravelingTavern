@@ -25,6 +25,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import org.junit.After
@@ -78,6 +79,21 @@ class LorebookRepositoryImplTest {
         val entries = repository.entries("Eldoria").getOrThrow()
 
         assertEquals(listOf(entry(uid = 2, title = "t", keywords = listOf("a"), content = "c", enabled = false)), entries)
+    }
+
+    @Test
+    fun `adding a card's lorebook says whether it is a retry and has 30 seconds`() = runTest {
+        coEvery { client.addCardLorebook(any(), "Wren.png", true) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true,"name":"Wren's Lorebook"}""")
+        }
+        coEvery { client.addCardLorebook(any(), "Wren.png", false) } returns true
+
+        assertTrue(repository.addCardLorebook("Wren.png", again = true).isSuccess)
+        val before = currentTime
+        assertTrue(repository.addCardLorebook("Wren.png", again = false).isFailure)
+        assertEquals(30_000L, currentTime - before)
+        repository.stopAddingCardLorebook()
+        coVerify(exactly = 1) { client.stopCardLorebook() }
     }
 
     @Test
@@ -154,7 +170,7 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
-    fun `a chat lorebook write sends the chat and the book (null removes), and maps busy`() = runTest {
+    fun `a chat lorebook write sends the chat and the book (null removes), and maps busy and loading`() = runTest {
         coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 1", "Eldoria") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
         }
@@ -164,10 +180,14 @@ class LorebookRepositoryImplTest {
         coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 2", "Eldoria") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
         }
+        coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 3", "Eldoria") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"loading"}""")
+        }
 
         assertTrue(repository.setChatLorebook("Mara.png", "Mara - 1", "Eldoria").isSuccess)
         assertEquals(LorebookFailure.Busy, failureOf(repository.setChatLorebook("Mara.png", "Mara - 1", null)))
         assertEquals(LorebookFailure.Failed, failureOf(repository.setChatLorebook("Mara.png", "Mara - 2", "Eldoria")))
+        assertEquals(LorebookFailure.ChatLoading, failureOf(repository.setChatLorebook("Mara.png", "Mara - 3", "Eldoria")))
     }
 
     @Test
@@ -299,17 +319,5 @@ class LorebookRepositoryImplTest {
 
         assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow())
         assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7)).getOrThrow())
-    }
-
-    @Test
-    fun `token count comes back, or null on timeout`() = runTest {
-        coEvery { client.countTokens(any(), "hello") } coAnswers {
-            answer("""{"v":1,"type":"tokenCount","requestId":"${firstArg<String>()}","count":2}""")
-        }
-        assertEquals(2, repository.countTokens("hello"))
-
-        val silent = async { repository.countTokens("nobody answers") }
-        advanceTimeBy(LorebookRepositoryImpl.TOKEN_TIMEOUT + 1.milliseconds)
-        assertTrue(silent.await() == null)
     }
 }

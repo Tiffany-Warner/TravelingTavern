@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
@@ -38,6 +39,17 @@ class BridgeRepositoryTest {
     @After
     fun tearDown() {
         unmockkStatic(Log::class)
+    }
+
+    @Test
+    fun `the page's server is known from ready until the next page starts`() {
+        val repository = BridgeRepository(LeaseStateStore())
+        repository.onRawMessage("""{"v":1,"type":"generationState","running":false}""", "http://192.0.2.1:8000")
+        assertNull(repository.server.value)
+        repository.onRawMessage("""{"v":1,"type":"ready"}""", "http://192.0.2.1:8000")
+        assertEquals("http://192.0.2.1:8000", repository.server.value)
+        repository.onPageStarted()
+        assertNull(repository.server.value)
     }
 
     @Test
@@ -85,17 +97,19 @@ class BridgeRepositoryTest {
     }
 
     @Test
-    fun `reply save stuck follows the page and a reload clears it`() {
-        assertFalse(repository.replySaveStuck.value)
+    fun `what the page is stuck at follows the page and a reload clears it`() {
+        assertNull(repository.stuckPage.value)
 
-        repository.onRawMessage("""{"v":1,"type":"replySaveStuck","stuck":true}""")
-        assertTrue(repository.replySaveStuck.value)
-        repository.onRawMessage("""{"v":1,"type":"replySaveStuck","stuck":false}""")
-        assertFalse(repository.replySaveStuck.value)
+        repository.onRawMessage("""{"v":1,"type":"pageStuck","cause":"reply"}""")
+        assertEquals(StuckPage.ReplySave, repository.stuckPage.value)
+        repository.onRawMessage("""{"v":1,"type":"pageStuck","cause":null}""")
+        assertNull(repository.stuckPage.value)
 
-        repository.onRawMessage("""{"v":1,"type":"replySaveStuck","stuck":true}""")
+        repository.onRawMessage("""{"v":1,"type":"pageStuck","cause":"reply"}""")
+        repository.onRawMessage("""{"v":1,"type":"pageStuck","cause":"chat"}""")
+        assertEquals(StuckPage.ChatNotLoaded, repository.stuckPage.value)
         repository.onPageStarted()
-        assertFalse(repository.replySaveStuck.value)
+        assertNull(repository.stuckPage.value)
     }
 
     @Test

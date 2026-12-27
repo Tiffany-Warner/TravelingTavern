@@ -18,12 +18,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.components.InlineBanner
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.withArticleRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * "Making a memory for this chat" (or for *name*, or another chat) with the messages and "You can
- * keep chatting". Neutral: nothing is wrong. ✕ closes it for this job.
+ * "Making a memory for this chat" (or for *name*, or another chat; or "An Arc is being made …") with
+ * the messages, "You can keep chatting" and "Keep the app open until it's done". Neutral: nothing is
+ * wrong. ✕ closes it for this job.
  */
 @Composable
 fun MemoryJobNoticeBanner(notice: MemoryJobNotice, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -48,7 +51,18 @@ fun MemoryJobNoticeBanner(notice: MemoryJobNotice, onClose: () -> Unit, modifier
 }
 
 @Composable
-private fun noticeTitle(notice: MemoryJobNotice): String = when {
+private fun noticeTitle(notice: MemoryJobNotice): String =
+    notice.summary?.let { summaryTitle(notice, stringResource(it.withArticleRes())) } ?: memoryTitle(notice)
+
+@Composable
+private fun summaryTitle(notice: MemoryJobNotice, summary: String): String = when {
+    notice.isHere -> stringResource(R.string.memory_job_notice_summary_here, summary)
+    notice.characterName.isBlank() -> stringResource(R.string.memory_job_notice_summary_unnamed, summary)
+    else -> stringResource(R.string.memory_job_notice_summary_other, summary, notice.characterName)
+}
+
+@Composable
+private fun memoryTitle(notice: MemoryJobNotice): String = when {
     notice.isHere -> stringResource(R.string.memory_job_notice_here)
     notice.characterName.isBlank() -> stringResource(R.string.memory_job_notice_unnamed)
     else -> stringResource(R.string.memory_job_notice_other, notice.characterName)
@@ -69,6 +83,17 @@ private fun MemoryJobNoticeBannerPreview() {
     TravelingTavernTheme {
         MemoryJobNoticeBanner(
             notice = MemoryJobNotice(jobId = "1", isHere = true, characterName = "", firstMessage = 14, lastMessage = 15),
+            onClose = {}
+        )
+    }
+}
+
+@Preview(name = "Summary notice", showBackground = true)
+@Composable
+private fun SummaryJobNoticeBannerPreview() {
+    TravelingTavernTheme {
+        MemoryJobNoticeBanner(
+            notice = MemoryJobNotice("2", isHere = true, characterName = "", firstMessage = null, lastMessage = null, summary = SummaryKind.Arc),
             onClose = {}
         )
     }

@@ -64,7 +64,7 @@ import kotlin.math.min
 data class CropImage(val painter: Painter, val aspectRatio: Float)
 
 /**
- * A full-screen crop step for the picture at [imageUri] (a content URI or a server address): the
+ * A full-screen crop step for the picture at [imageUri] (a content or file URI or a server address): the
  * picture under a fixed frame of [frameAspect] (width / height), moved by dragging and zoomed by
  * pinching, starting at [initialFrame]. Use hands the framed part to [onUse]; Cancel and Back call
  * [onCancel]. Its position survives a rotation.

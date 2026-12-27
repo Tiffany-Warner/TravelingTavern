@@ -5,8 +5,9 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
-import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
+import com.tiffles.travelingtavern.data.bridge.mappers.toBridgeFields
+import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.session.ReturnCheck
@@ -15,6 +16,7 @@ import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.Watchdog
+import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
@@ -34,7 +36,9 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +46,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -58,6 +63,8 @@ class CharacterRepositoryImpl @Inject constructor(
     private val hiddenChats: HiddenChatsRepository,
     private val returnCheck: ReturnCheck,
     private val leaseStore: LeaseStateStore,
+    private val voices: PhoneVoiceStore,
+    private val unsentTexts: UnsentTextRepository,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -106,8 +113,13 @@ class CharacterRepositoryImpl @Inject constructor(
         } as? BridgeMessage.ChatResult
         if (answer?.ok != true) {
             Log.w(TAG, "Delete chat failed: ${answer?.error ?: "timed out"}")
-            return if (answer?.error == ERROR_BUSY) DeleteChatResult.Busy else DeleteChatResult.Failed
+            return when (answer?.error) {
+                ERROR_BUSY -> DeleteChatResult.Busy
+                ERROR_LOADING -> DeleteChatResult.ChatLoading
+                else -> DeleteChatResult.Failed
+            }
         }
+        unsentTexts.keep(chat, "")
         refresh()
         return DeleteChatResult.Deleted
     }
@@ -121,12 +133,7 @@ class CharacterRepositoryImpl @Inject constructor(
             pictures.encode(uri, PictureShape.Card(character.pictureCrop))
                 ?: return createFailure(CreateCharacterFailure.PictureUnreadable, "picture unreadable")
         }
-        val input = CharacterInput(
-            name = character.name,
-            description = character.description,
-            firstMessage = character.firstMessage,
-            picture = picture
-        )
+        val input = CharacterInput(character.card.allValues().toBridgeFields(), picture)
         var sent = false
         // The IDs the page knew just before sending, to recognize the new card after a timeout.
         var knownIds: Set<String>? = null
@@ -140,7 +147,7 @@ class CharacterRepositoryImpl @Inject constructor(
             BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
         return when (reply) {
-            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.name))
+            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.card.name))
             is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
         }
     }
@@ -181,12 +188,12 @@ class CharacterRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Capped at [LOAD_CHARACTER_TIMEOUT] including the wait for the page, so a hung or
-     * never-ready page ends in the screen's error with Retry, never an endless spinner.
+     * Capped at [limit] including the wait for the page, so a hung or never-ready page ends in
+     * the screen's error with Retry, never an endless spinner.
      */
-    override suspend fun loadCharacterCard(characterId: String): Result<CharacterCard> {
+    override suspend fun loadCharacterCard(characterId: String, limit: Duration): Result<CharacterCard> {
         val requestId = UUID.randomUUID().toString()
-        val reply = withTimeoutOrNull(LOAD_CHARACTER_TIMEOUT) {
+        val reply = withTimeoutOrNull(limit) {
             bridge.isReady.first { it }
             BridgeReply.Answered(
                 bridge.messages.sendAndAwait({ client.requestCharacterCard(requestId, characterId) }) {
@@ -199,13 +206,10 @@ class CharacterRepositoryImpl @Inject constructor(
             reply == BridgeReply.TimedOut -> editFailure("Load character", "no answer in time")
             answer == null -> editFailure("Load character", "refused by the session lease")
             !answer.ok -> editFailure("Load character", "SillyTavern said ${answer.error ?: "failed"}")
-            else -> Result.success(
-                CharacterCard(
-                    name = answer.name.orEmpty(),
-                    description = answer.description.orEmpty(),
-                    firstMessage = answer.firstMessage.orEmpty()
-                )
-            )
+            else -> {
+                if (answer.otherGreetings == null) Log.w(TAG, "The card's other greetings aren't a list of texts; left alone")
+                Result.success(answer.toDomain())
+            }
         }
     }
 
@@ -219,26 +223,27 @@ class CharacterRepositoryImpl @Inject constructor(
         val picture = changes.pictureUri?.let { uri ->
             pictures.encode(uri, PictureShape.Card(changes.pictureCrop)) ?: return editFailure("Update character", "picture unreadable")
         }
-        val input = CharacterChangesInput(
-            description = changes.description,
-            firstMessage = changes.firstMessage,
-            picture = picture
-        )
+        val input = CharacterInput(changes.fields.toBridgeFields(), picture)
+        return saveToCard("Update character", characterId) { requestId -> client.updateCharacter(requestId, characterId, input) }
+    }
+
+    /** Capped at [UPDATE_CHARACTER_TIMEOUT] of its own; a timeout is a plain failure, as for [updateCharacter]. */
+    override suspend fun saveOtherGreetings(characterId: String, greetings: List<String>): Result<Unit> =
+        saveToCard("Save other greetings", characterId) { requestId -> client.saveOtherGreetings(requestId, characterId, greetings) }
+
+    /** Runs [send], a command that writes to [characterId]'s card, and waits for its `characterResult`. */
+    private suspend fun saveToCard(action: String, characterId: String, send: suspend (requestId: String) -> Boolean): Result<Unit> {
         val requestId = UUID.randomUUID().toString()
         val reply = withTimeoutOrNull(UPDATE_CHARACTER_TIMEOUT) {
             bridge.isReady.first { it }
-            BridgeReply.Answered(
-                bridge.messages.sendAndAwait({ client.updateCharacter(requestId, characterId, input) }) {
-                    it.isCharacterResult(requestId)
-                }
-            )
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
         val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
         return when {
-            reply == BridgeReply.TimedOut -> editFailure("Update character", "no answer in time")
-            answer == null -> editFailure("Update character", "refused by the session lease")
-            !answer.ok -> editFailure("Update character", "SillyTavern said ${answer.error ?: "failed"}")
-            answer.avatar != characterId -> editFailure("Update character", "wrong or empty avatar key")
+            reply == BridgeReply.TimedOut -> editFailure(action, "no answer in time")
+            answer == null -> editFailure(action, "refused by the session lease")
+            !answer.ok -> editFailure(action, "SillyTavern said ${answer.error ?: "failed"}")
+            answer.avatar != characterId -> editFailure(action, "wrong or empty avatar key")
             else -> {
                 client.requestCharacters(fromServer = false)
                 Result.success(Unit)
@@ -270,6 +275,8 @@ class CharacterRepositoryImpl @Inject constructor(
         }
         if (failure == null) {
             forgetHiddenChats(characterId)
+            forgetVoice(characterId)
+            unsentTexts.forgetCharacter(characterId)
             return Result.success(Unit)
         }
         Log.w(TAG, "Delete character failed: ${failure.second}")
@@ -277,13 +284,25 @@ class CharacterRepositoryImpl @Inject constructor(
         return Result.failure(DeleteCharacterException(failure.first, failure.second))
     }
 
-    private fun String?.toDeleteFailure() =
-        if (this == ERROR_BUSY) DeleteCharacterFailure.Busy else DeleteCharacterFailure.Failed
+    private fun String?.toDeleteFailure() = when (this) {
+        ERROR_BUSY -> DeleteCharacterFailure.Busy
+        ERROR_LOADING -> DeleteCharacterFailure.ChatLoading
+        else -> DeleteCharacterFailure.Failed
+    }
 
     /** The character is gone either way; a failed settings write only leaves harmless stale keys. */
     private suspend fun forgetHiddenChats(characterId: String) {
         runCatching { hiddenChats.unhideCharacter(characterId) }
             .onFailure { Log.w(TAG, "Couldn't forget the deleted character's hidden chats", it) }
+    }
+
+    /** SillyTavern may give the file name to a new character, who shouldn't start with this one's voice. */
+    private suspend fun forgetVoice(characterId: String) {
+        try {
+            voices.setCharacter(characterId, null)
+        } catch (e: IOException) {
+            Log.w(TAG, "Couldn't forget the deleted character's voice: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun <T> editFailure(action: String, reason: String): Result<T> {
@@ -409,9 +428,6 @@ class CharacterRepositoryImpl @Inject constructor(
         /** After a create timed out: how long the re-read of the list from the server may take. */
         val CREATE_RECHECK_TIMEOUT = 5.seconds
 
-        /** Edit character's fresh read of the card, including the wait for the page. */
-        val LOAD_CHARACTER_TIMEOUT = 10.seconds
-
         /** Like create: `/char-update` uploads a new picture as a second request. */
         val UPDATE_CHARACTER_TIMEOUT = 20.seconds
 
@@ -420,6 +436,7 @@ class CharacterRepositoryImpl @Inject constructor(
 
         /** `characterResult` errors: a reply is generating; anything else. */
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_LOADING = "loading"
         private const val ERROR_FAILED = "failed"
     }
 }

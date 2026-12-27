@@ -32,5 +32,8 @@ enum class PromptReloadWait {
     Review,
 
     /** A message open in SillyTavern's editor: the edit would be lost. */
-    Edit
+    Edit,
+
+    /** A picture being made for the chat: a reload would lose it. */
+    Picture
 }

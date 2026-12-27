@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
@@ -65,6 +66,9 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         val (name, value) = change.toPage()
         return exchange("Memory Books setting") { client.setMemoryBooksSetting(it, name, value) }.map { it.toDomain() }
     }
+
+    override suspend fun setSummaryMinimum(kind: SummaryKind, minimum: Int): Result<MemoryBooksSetup> =
+        exchange("Memory Books minimum") { client.setSummaryMinimum(it, kind.tier, minimum) }.map { it.toDomain() }
 
     override suspend fun saveProfile(profile: ProfileRef, fields: ProfileFields, makeDefault: Boolean): Result<MemoryBooksSetup> =
         exchange("Memory Books profile save") {

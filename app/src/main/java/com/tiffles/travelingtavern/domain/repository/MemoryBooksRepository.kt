@@ -4,12 +4,15 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Why answering a memory preview failed. */
 enum class MemoryBooksFailure {
@@ -22,10 +25,16 @@ enum class MemoryBooksFailure {
     /** That chat isn't the one the page has open, so its Memory Book can't be read. */
     NotOpen,
 
+    /** SillyTavern has a pop-up open, or Memory Books is making something: nothing was started. */
+    Busy,
+
+    /** The open chat is still being read: nothing was saved or started. */
+    ChatLoading,
+
     /** Memory Books' prompt file can't be read or isn't its shape: nothing was written. */
     Unreadable,
 
-    /** The prompt was saved elsewhere since the editor opened it, or a review's fields were changed in Memory Books' own pop-up since the app read them: nothing was written. */
+    /** The prompt was saved elsewhere since the editor opened it, what a summary was to be made from changed, or a review's fields were changed in Memory Books' own pop-up since the app read them: nothing was written. */
     Changed,
 
     /**
@@ -43,6 +52,9 @@ enum class MemoryBooksFailure {
 
 /** Carries a [MemoryBooksFailure] inside a [Result]. */
 class MemoryBooksException(val failure: MemoryBooksFailure, val macros: List<String> = emptyList()) : Exception(failure.name)
+
+/** Whether it failed only because the open chat is still being read. */
+fun Result<*>.isChatLoading(): Boolean = (exceptionOrNull() as? MemoryBooksException)?.failure == MemoryBooksFailure.ChatLoading
 
 /**
  * The Memory Books extension, as its page shows it. The app never makes or saves a memory itself:
@@ -101,6 +113,13 @@ interface MemoryBooksRepository {
      */
     suspend fun makeMemory(first: Int? = null, last: Int? = null): Result<Unit>
 
+    /**
+     * The last [makeMemory] while Memory Books works on the command itself, else null: a moment with its
+     * job queue, until the job shows in [jobs]; without the queue until the memory is saved, failed or
+     * refused. Null after a reload and while parked.
+     */
+    val memoryCommand: StateFlow<MemoryCommand?>
+
     /** Memory Books' chat display settings. */
     suspend fun display(): Result<MemoryBooksDisplay>
 
@@ -128,14 +147,20 @@ interface MemoryBooksRepository {
      */
     val availability: StateFlow<MemoryBooksAvailability>
 
+    /**
+     * True while a SillyTavern pop-up the app doesn't show itself waits for an answer in the page (the
+     * previews the app reviews natively aren't among them); false after a reload and while parked.
+     */
+    val popupWaiting: StateFlow<Boolean>
+
     /** Emits a lorebook's name after it was saved, by Memory Books, the app or full SillyTavern. */
     val bookChanged: Flow<String>
 
     /**
      * Character [characterId]'s chat [chatFile]'s Memory Book, read fresh. [MemoryBooksFailure.NotOpen]:
-     * that chat isn't the page's open chat.
+     * that chat isn't the page's open chat. [limit]: the longest wait for it, the page's loading included.
      */
-    suspend fun memoryBook(characterId: String, chatFile: String): Result<MemoryBook>
+    suspend fun memoryBook(characterId: String, chatFile: String, limit: Duration = 10.seconds): Result<MemoryBook>
 
     /** Memory Books' entries in lorebook [book], read fresh. [MemoryBooksFailure.Gone]: no such lorebook. */
     suspend fun memories(book: String): Result<List<MemoryEntry>>

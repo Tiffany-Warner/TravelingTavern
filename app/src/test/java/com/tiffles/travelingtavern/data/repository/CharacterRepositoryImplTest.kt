@@ -4,8 +4,8 @@ import android.util.Log
 import androidx.lifecycle.LifecycleOwner
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
-import com.tiffles.travelingtavern.data.bridge.CharacterChangesInput
 import com.tiffles.travelingtavern.data.bridge.CharacterInput
+import com.tiffles.travelingtavern.data.bridge.mappers.toBridgeFields
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.CommandOrigin
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
@@ -13,13 +13,17 @@ import com.tiffles.travelingtavern.data.session.ReturnCheck
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
+import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
+import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
+import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
@@ -98,6 +102,9 @@ class CharacterRepositoryImplTest {
         unmockkStatic(Log::class)
     }
 
+    private val voices: PhoneVoiceStore = mockk(relaxed = true)
+    private val unsentTexts = FakeUnsentTextRepository()
+
     private fun TestScope.repository() = CharacterRepositoryImpl(
         bridge = bridge,
         client = client,
@@ -107,6 +114,8 @@ class CharacterRepositoryImplTest {
         hiddenChats = hiddenChats,
         returnCheck = returnCheck,
         leaseStore = leaseStore,
+        voices = voices,
+        unsentTexts = unsentTexts,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -531,12 +540,37 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `deleteChat answers Busy when SillyTavern says busy`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a deleted chat or character takes its unsent text along, one that stays keeps it`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        val ash = ChatRef("Ash.png", "Ash - 1")
+        listOf(bobChat, ash).forEach { unsentTexts.keep(it, "Hey") }
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "busy") }
+        repository.deleteChat(bobChat)
+        coEvery { client.deleteCharacter(any(), any()) } coAnswers { characterError(firstArg(), "busy") }
+        repository.deleteCharacter("Ash.png")
+        assertEquals(setOf(bobChat, ash), unsentTexts.texts.keys)
+
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = true) }
+        repository.deleteChat(bobChat)
+        assertEquals(setOf(ash), unsentTexts.texts.keys)
+        coEvery { client.deleteCharacter(any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+        repository.deleteCharacter("Ash.png")
+        assertTrue(unsentTexts.texts.isEmpty())
+    }
+
+    @Test
+    fun `deleteChat tells a reply still saving from a chat still being read`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "busy") }
 
         assertEquals(DeleteChatResult.Busy, repository.deleteChat(bobChat))
+        coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "loading") }
+        assertEquals(DeleteChatResult.ChatLoading, repository.deleteChat(bobChat))
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
     }
 
@@ -549,7 +583,7 @@ class CharacterRepositoryImplTest {
         coVerify(exactly = 0) { client.deleteChat(any(), any(), any()) }
     }
 
-    private val ash = NewCharacter(name = "Ash", description = "A ranger.", firstMessage = "Hello there.")
+    private val ash = NewCharacter(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello there."))
 
     /** Delivers a characterResult; true, as a sent command returns. */
     private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null): Boolean {
@@ -571,7 +605,7 @@ class CharacterRepositoryImplTest {
 
         assertEquals(Result.success("Ash.png"), repository.createCharacter(ash))
         coVerify(exactly = 1) {
-            client.createCharacter(any(), CharacterInput(name = "Ash", description = "A ranger.", firstMessage = "Hello there.", picture = null))
+            client.createCharacter(any(), CharacterInput(fields = ash.card.allValues().toBridgeFields(), picture = null))
         }
         coVerify(exactly = 1) { client.requestCharacters(fromServer = false) }
         assertTrue(askedShapes.isEmpty())
@@ -653,7 +687,7 @@ class CharacterRepositoryImplTest {
             characters("Bob.png" to "Bob", "Who.png" to "Who")
         }
 
-        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(name = "Who?")))
+        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(card = ash.card.copy(name = "Who?"))))
     }
 
     @Test
@@ -703,23 +737,23 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.requestCharacterCard(any(), any()) } coAnswers {
             characterCard("another request", ok = true, fields = ""","name":"Other"""")
-            characterCard(firstArg(), ok = true, fields = ""","name":"Ash","description":"A ranger.","firstMessage":"Hello."""")
+            characterCard(firstArg(), ok = true, fields = ""","name":"Ash","description":"A ranger.","firstMessage":"Hello.","otherGreetings":["Hi."]""")
         }
 
         assertEquals(
-            Result.success(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello.")),
+            Result.success(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello.", otherGreetings = listOf("Hi."))),
             repository.loadCharacterCard("Ash.png")
         )
         coVerify(exactly = 1) { client.requestCharacterCard(any(), "Ash.png") }
     }
 
     @Test
-    fun `loadCharacterCard treats missing text as empty`() = runTest(UnconfinedTestDispatcher()) {
+    fun `loadCharacterCard treats missing text as empty, and a missing list as one it can't read`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         coEvery { client.requestCharacterCard(any(), any()) } coAnswers { characterCard(firstArg(), ok = true) }
 
-        assertEquals(Result.success(CharacterCard("", "", "")), repository.loadCharacterCard("Ash.png"))
+        assertEquals(Result.success(CharacterCard("", "", "", otherGreetings = null)), repository.loadCharacterCard("Ash.png"))
     }
 
     @Test
@@ -750,7 +784,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.requestCharacterCard(any(), any()) } returns true
 
         assertTrue(repository.loadCharacterCard("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
+        assertEquals(CharacterRepository.LOAD_CARD_LIMIT.inWholeMilliseconds, currentTime)
     }
 
     @Test
@@ -758,7 +792,7 @@ class CharacterRepositoryImplTest {
         val repository = repository()
 
         assertTrue(repository.loadCharacterCard("Ash.png").isFailure)
-        assertEquals(CharacterRepositoryImpl.LOAD_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
+        assertEquals(CharacterRepository.LOAD_CARD_LIMIT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.requestCharacterCard(any(), any()) }
     }
 
@@ -771,12 +805,29 @@ class CharacterRepositoryImplTest {
             characterResult(firstArg(), ok = true, avatar = "Ash.png")
         }
 
-        assertEquals(Result.success(Unit), repository.updateCharacter("Ash.png", CharacterChanges(firstMessage = "")))
+        assertEquals(Result.success(Unit), repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.FirstMessage to ""))))
         coVerify(exactly = 1) {
-            client.updateCharacter(any(), "Ash.png", CharacterChangesInput(description = null, firstMessage = "", picture = null))
+            client.updateCharacter(any(), "Ash.png", CharacterInput(fields = mapOf("firstMessage" to ""), picture = null))
         }
         coVerify(exactly = 1) { client.requestCharacters(fromServer = false) }
         assertTrue(askedShapes.isEmpty())
+    }
+
+    @Test
+    fun `saveOtherGreetings sends the list and succeeds only on the character's own ok`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        val greetings = listOf("Two.", "Three.")
+        coEvery { client.saveOtherGreetings(any(), "Ash.png", greetings) } coAnswers { characterResult(firstArg(), ok = true, avatar = "Ash.png") }
+        assertEquals(Result.success(Unit), repository.saveOtherGreetings("Ash.png", greetings))
+
+        coEvery { client.saveOtherGreetings(any(), any(), any()) } coAnswers { characterResult(firstArg(), ok = false) }
+        assertTrue(repository.saveOtherGreetings("Ash.png", greetings).exceptionOrNull() is EditCharacterException)
+        coEvery { client.saveOtherGreetings(any(), any(), any()) } returns false
+        assertTrue(repository.saveOtherGreetings("Ash.png", greetings).isFailure)
+        coEvery { client.saveOtherGreetings(any(), any(), any()) } returns true
+        assertTrue(repository.saveOtherGreetings("Ash.png", greetings).isFailure)
+        assertEquals(20_000L, testScheduler.currentTime)
     }
 
     @Test
@@ -788,7 +839,7 @@ class CharacterRepositoryImplTest {
 
         assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(pictureUri = "content://picked/2", pictureCrop = framing)).isSuccess)
         coVerify {
-            client.updateCharacter(any(), "Ash.png", CharacterChangesInput(picture = "data:image/jpeg;base64,BBBB"))
+            client.updateCharacter(any(), "Ash.png", CharacterInput(picture = "data:image/jpeg;base64,BBBB"))
         }
         assertEquals(listOf(PictureShape.Card(framing)), askedShapes)
     }
@@ -806,7 +857,7 @@ class CharacterRepositoryImplTest {
     fun `updateCharacter fails on an error, an empty key or another character's key`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
-        val changes = CharacterChanges(description = "New.")
+        val changes = CharacterChanges(mapOf(CharacterField.Description to "New."))
         listOf<String?>(null, "", "Other.png").forEach { avatar ->
             coEvery { client.updateCharacter(any(), any(), any()) } coAnswers { characterResult(firstArg(), ok = true, avatar = avatar) }
             assertTrue("avatar=$avatar", repository.updateCharacter("Ash.png", changes).exceptionOrNull() is EditCharacterException)
@@ -823,7 +874,7 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.updateCharacter(any(), any(), any()) } returns false
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).isFailure)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.Description to "New."))).isFailure)
         assertEquals(0L, currentTime)
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
@@ -834,7 +885,7 @@ class CharacterRepositoryImplTest {
         pageReady()
         coEvery { client.updateCharacter(any(), any(), any()) } returns true
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).exceptionOrNull() is EditCharacterException)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.Description to "New."))).exceptionOrNull() is EditCharacterException)
         assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
@@ -843,7 +894,7 @@ class CharacterRepositoryImplTest {
     fun `updateCharacter gives up when the page never loads (Tailscale off)`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
 
-        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(description = "New.")).isFailure)
+        assertTrue(repository.updateCharacter("Ash.png", CharacterChanges(mapOf(CharacterField.Description to "New."))).isFailure)
         assertEquals(CharacterRepositoryImpl.UPDATE_CHARACTER_TIMEOUT.inWholeMilliseconds, currentTime)
         coVerify(exactly = 0) { client.updateCharacter(any(), any(), any()) }
     }
@@ -869,6 +920,7 @@ class CharacterRepositoryImplTest {
         assertEquals(Result.success(Unit), repository.deleteCharacter("Ash.png"))
         coVerify(exactly = 1) { client.deleteCharacter(any(), "Ash.png") }
         assertEquals(setOf(ChatRef("Bob.png", "Bob - 1")), hiddenChats.hiddenChats.value)
+        coVerify(exactly = 1) { voices.setCharacter("Ash.png", null) }
         coVerify(exactly = 0) { client.requestCharacters(any()) }
     }
 
@@ -880,12 +932,13 @@ class CharacterRepositoryImplTest {
         mapOf(
             "notFound" to DeleteCharacterFailure.Failed,
             "busy" to DeleteCharacterFailure.Busy,
+            "loading" to DeleteCharacterFailure.ChatLoading,
             "failed" to DeleteCharacterFailure.Failed
         ).forEach { (error, failure) ->
             coEvery { client.deleteCharacter(any(), any()) } coAnswers { characterError(firstArg(), error) }
             assertEquals(error, failure, repository.deleteCharacter("Ash.png").deleteFailure().failure)
         }
-        coVerify(exactly = 3) { client.requestCharacters(fromServer = true) }
+        coVerify(exactly = 4) { client.requestCharacters(fromServer = true) }
         assertEquals(setOf(ChatRef("Ash.png", "Ash - 1")), hiddenChats.hiddenChats.value)
     }
 

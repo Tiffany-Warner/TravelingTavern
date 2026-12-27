@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.bridge
 import com.tiffles.travelingtavern.data.bridge.mappers.LorebookPictureMapper
 import com.tiffles.travelingtavern.data.session.toLeaseStatus
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -20,6 +21,10 @@ sealed interface BridgeMessage {
 
     /** After `interruptReply`: the page's chat save request has completed (any status). Once. */
     data object ChatSaved : BridgeMessage
+
+    /** The page is waiting for a service the user asked for something (a voice, a text or a picture), or isn't any more. */
+    @Serializable
+    data class ServiceRequest(val running: Boolean) : BridgeMessage
 
     @Serializable
     data class Characters(val items: List<CharacterDto>) : BridgeMessage
@@ -51,11 +56,11 @@ sealed interface BridgeMessage {
     data class GenerationState(val running: Boolean) : BridgeMessage
 
     /**
-     * SillyTavern has hidden Send and Stop for longer than the bridge's bound ([stuck] true): a reply's
-     * chat save after Stop that never answers. False once it ends by itself.
+     * Sending has been impossible for longer than the bridge's bound. [cause] `reply`: a reply's chat
+     * save doesn't end; `chat`: the open chat's messages don't arrive. Null once it ends by itself.
      */
     @Serializable
-    data class ReplySaveStuck(val stuck: Boolean) : BridgeMessage
+    data class PageStuck(val cause: String? = null) : BridgeMessage
 
     /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. */
     @Serializable
@@ -65,7 +70,8 @@ sealed interface BridgeMessage {
         val name: String = "",
         val isUser: Boolean,
         val isLatest: Boolean,
-        val isHidden: Boolean = false
+        val isHidden: Boolean = false,
+        val isPicture: Boolean = false
     ) : BridgeMessage
 
     /**
@@ -82,7 +88,7 @@ sealed interface BridgeMessage {
     }
 
     /**
-     * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `notConnected` or `failed`;
+     * The answer to a chat command ([requestId]). [error] is `stale`, `busy`, `loading`, `notConnected` or `failed`;
      * [text] is set by the copy action.
      */
     @Serializable
@@ -93,9 +99,9 @@ sealed interface BridgeMessage {
         val text: String? = null
     ) : BridgeMessage
 
-    /** Impersonate finished; [text] is what it wrote for the user. */
+    /** Impersonate finished; [text] is what it wrote for the user, in the chat it was asked for in (null when that isn't a character's). */
     @Serializable
-    data class ImpersonateReady(val text: String) : BridgeMessage
+    data class ImpersonateReady(val text: String, val characterId: String? = null, val chatFile: String? = null) : BridgeMessage
 
     @Serializable
     data class MessageReceived(val characterId: String? = null, val messageId: Int) : BridgeMessage
@@ -113,8 +119,9 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy` or `failed`; [name] is
-     * set by `createLorebook`, [uid] by `saveLorebookEntry`.
+     * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy`, `loading` or `failed`; [name] is
+     * set by `createLorebook`, [uid] by `saveLorebookEntry`. Also the answer to `importLorebook` ([name]: what it is
+     * called; `incomplete`, `unsure` or `failed`) and `requestLorebookImportOutcome` (`nothing`, `running` or `unsure`).
      */
     @Serializable
     data class LorebookResult(
@@ -123,7 +130,15 @@ sealed interface BridgeMessage {
         val error: String? = null,
         val name: String? = null,
         val uid: Int? = null
-    ) : BridgeMessage
+    ) : BridgeMessage {
+        override fun toString() = "LorebookResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** Right before an imported lorebook goes to the server as [name]. From now on it may be there. */
+    @Serializable
+    data class LorebookAdding(val requestId: String, val name: String) : BridgeMessage {
+        override fun toString() = "LorebookAdding(requestId=$requestId)"
+    }
 
     /**
      * The answer to [requestChatLorebook][BridgeClient.requestChatLorebook]: the chat's lorebook
@@ -169,21 +184,459 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
-     * The answer to `requestCharacterCard`: the card's text fields, re-read from the
-     * server. [error] is `notFound` or `failed`. [toString] never shows the text.
+     * The answer to `requestCharacterCard`: the card's text fields, re-read from the server, empty
+     * where the card has none. [otherGreetings] is null when what the card holds there isn't a list of
+     * texts. [lorebookEntries]: how many entries the lorebook inside the card has. [error] is `notFound`
+     * or `failed`. [toString] never shows the text.
      */
     @Serializable
     data class CharacterCard(
         val requestId: String,
         val ok: Boolean,
-        val name: String? = null,
-        val description: String? = null,
-        val firstMessage: String? = null,
+        val name: String = "",
+        val description: String = "",
+        val firstMessage: String = "",
+        val scenario: String = "",
+        val personality: String = "",
+        val reminder: String = "",
+        val reminderDepth: String = "",
+        val reminderFrom: String = "",
+        val startInstructions: String = "",
+        val endInstructions: String = "",
+        val notes: String = "",
+        val tags: String = "",
+        val madeBy: String = "",
+        val version: String = "",
+        val exampleChats: String = "",
+        val otherGreetings: List<String>? = null,
+        val lorebookEntries: Int = 0,
         val error: String? = null
     ) : BridgeMessage {
-        override fun toString() =
-            "CharacterCard(requestId=$requestId, ok=$ok, name=${name?.length}, " +
-                "description=${description?.length}, firstMessage=${firstMessage?.length}, error=$error)"
+        override fun toString() = "CharacterCard(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /**
+     * The answer to `draftCharacter`. Ok: the AI's raw [text], how it ended ([finish]: `length` when cut
+     * off at its limit, `other`, or null when the service didn't say, then with its size in [tokens]),
+     * whether [thinking] came with it, and the [length] asked for. Else [error] is `noModel`, `busy`, `memoryBusy`,
+     * `stopped`, `noAnswer`, `reloaded` or `failed`, with SillyTavern's own [serverStatus] or the service's [status],
+     * and the service's [words]. [toString] shows neither text nor words: they can hold part of a key.
+     */
+    @Serializable
+    data class CharacterDraft(
+        val requestId: String,
+        val ok: Boolean,
+        val text: String = "",
+        val finish: String? = null,
+        val tokens: Int? = null,
+        val thinking: Boolean = false,
+        val length: Int = 0,
+        val error: String? = null,
+        val status: Int? = null,
+        val serverStatus: Int? = null,
+        val words: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "CharacterDraft(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /**
+     * The answer to `sendImport` ([avatar]: the new character's ID) and `finishImport`. [error] is
+     * `incomplete` or `busy` (nothing was sent), `noCharacter` or `noAnswer`. [toString] never shows a name,
+     * nor does that of [CharacterIds].
+     */
+    @Serializable
+    data class ImportResult(
+        val requestId: String,
+        val ok: Boolean,
+        val avatar: String? = null,
+        val error: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "ImportResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /**
+     * The answer to `continueInNewChat`: the new chat's [chatFile] when it is open, or with [error] `notOpened`
+     * when it is only saved. [copy]: the lorebook made for it before it failed.
+     */
+    @Serializable
+    data class NewChatResult(
+        val requestId: String,
+        val ok: Boolean,
+        val chatFile: String? = null,
+        val error: String? = null,
+        val copy: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "NewChatResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** Whether Mind read is [on] in character [characterId]'s chat [chatFile], the page's open chat. */
+    @Serializable
+    data class MindRead(val characterId: String, val chatFile: String, val on: Boolean) : BridgeMessage
+
+    /** The answer to `setMindRead`. [error]: `busy`, `loading`, `notFound` (another chat is open) or `failed`. */
+    @Serializable
+    data class MindReadResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The answer to `requestAppPrompts`: the prompts of the Scene sheet, with Mind read's thought in [every] Nth
+     * reply, or of Real time. [isNewer]: saved by a newer version of the app, so these are the originals.
+     * [toString] never shows a prompt.
+     */
+    @Serializable
+    data class AppPrompts(
+        val requestId: String,
+        val ok: Boolean,
+        val isNewer: Boolean = false,
+        val every: Int? = null,
+        val prompts: List<AppPromptDto> = emptyList()
+    ) : BridgeMessage {
+        override fun toString() = "AppPrompts(requestId=$requestId, ok=$ok, isNewer=$isNewer, every=$every)"
+    }
+
+    /** The answer to `saveAppPrompt` and `resetAppPrompt`. [error]: `newer` or `failed`; nothing was changed then. */
+    @Serializable
+    data class AppPromptResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * Who makes the audio of the characters' voice notes: `none`, `phone`, `elevenlabs`, `kokoro`, `openrouter` or
+     * `other`, with what is filled in for the services and whether SillyTavern has a key for them ([otherKeyAddress]:
+     * the address Other's is for). [everyone] and [characters] are the voices chosen for the service in use. Posted at
+     * the start and after each change. [toText]: who turns the user's own voice notes into text, `phone`, `elevenlabs`,
+     * `groq`, `mistral` or `openai`; [textKeys]: the ones SillyTavern has a key for.
+     * [canDirect]: the voice in use follows directions such as `[softly]`. [toString] shows only the service.
+     */
+    @Serializable
+    data class VoiceSettings(
+        val service: String,
+        val quality: String = "",
+        val model: String = "",
+        val modelVoices: String = "",
+        val kokoroAddress: String = "",
+        val otherAddress: String = "",
+        val otherModel: String = "",
+        val otherVoices: String = "",
+        val hasElevenLabsKey: Boolean = false,
+        val hasOpenRouterKey: Boolean = false,
+        val otherKeyAddress: String? = null,
+        val everyone: String? = null,
+        val characters: Map<String, String> = emptyMap(),
+        val toText: String = "phone",
+        val textKeys: List<String> = emptyList(),
+        val canDirect: Boolean = false
+    ) : BridgeMessage {
+        override fun toString() = "VoiceSettings(service=$service)"
+    }
+
+    /** The answer to `setVoiceService`, `chooseServiceVoice` and `setTextService`. [error]: `newer` or `failed`; nothing was changed then. */
+    @Serializable
+    data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The answer to `connectVoiceService`. [error]: `failed`, `maybeBlocked`, `notLocal`, `newer` or `notSaved`. [audio]: the sample
+     * that was made to try it (base64), of the voice whose samples have [sampleKey].
+     */
+    @Serializable
+    data class VoiceConnectResult(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val sampleKey: String? = null,
+        val audio: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "VoiceConnectResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** The answer to `requestVoiceList`: the voices of the service in use. [error]: as in [VoiceSample]. */
+    @Serializable
+    data class VoiceList(
+        val requestId: String,
+        val ok: Boolean,
+        val voices: List<Item> = emptyList(),
+        val error: String? = null
+    ) : BridgeMessage {
+        /** [sample]: the address of a free sample, where the service has one. [key] tells this voice's sample from others. */
+        @Serializable
+        data class Item(val id: String, val name: String, val detail: String = "", val sample: String? = null, val key: String)
+
+        override fun toString() = "VoiceList(requestId=$requestId, ok=$ok, error=$error, size=${voices.size})"
+    }
+
+    /** The answer to `requestVoiceModels`: OpenRouter's speech models. */
+    @Serializable
+    data class VoiceModels(val requestId: String, val ok: Boolean, val models: List<Item> = emptyList()) : BridgeMessage {
+        @Serializable
+        data class Item(val id: String, val name: String, val hasVoices: Boolean)
+    }
+
+    /**
+     * The picture profiles in SillyTavern's settings, and the services it has a key for (`openrouter`, `google`). [defaultId]
+     * is empty without profiles. Posted at the start and after each change. [toString] shows no names.
+     */
+    @Serializable
+    data class PictureSettings(
+        val isSupported: Boolean = false,
+        val isNewer: Boolean = false,
+        val profiles: List<Profile> = emptyList(),
+        val defaultId: String = "",
+        val keys: List<String> = emptyList(),
+        /** `ai`, `check` or `me`. */
+        val selfieSetup: String = "",
+        val askInChat: List<String> = emptyList(),
+        val lastOutfits: Map<String, String> = emptyMap(),
+        val selfiePosition: String? = null,
+        val looks: Map<String, String> = emptyMap(),
+        val describers: List<Describer> = emptyList()
+    ) : BridgeMessage {
+        /** One of SillyTavern's connection profiles. */
+        @Serializable
+        data class Describer(val id: String, val name: String)
+
+        /**
+         * [shape]: `tall`, `square` or `wide`. [describer]: the id of a connection profile; empty: the chat's AI. Also what the
+         * app sends to save one.
+         */
+        @Serializable
+        data class Profile(
+            val id: String,
+            val name: String,
+            val service: String,
+            val model: String,
+            val modelName: String,
+            val takesPortrait: Boolean,
+            val shape: String,
+            val style: String,
+            val answersText: Boolean = false,
+            val describer: String = ""
+        ) {
+            override fun toString() = "Profile(service=$service)"
+        }
+
+        override fun toString() = "PictureSettings(isSupported=$isSupported, isNewer=$isNewer, size=${profiles.size})"
+    }
+
+    /** The answer to `changePictureProfiles` and `changePictureChoice`. [error]: `newer` or `failed`; the profiles weren't changed then. */
+    @Serializable
+    data class PictureSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /** The answer to `requestPictureModels`: a service's models that make pictures. */
+    @Serializable
+    data class PictureModels(val requestId: String, val ok: Boolean, val models: List<Item> = emptyList()) : BridgeMessage {
+        @Serializable
+        data class Item(val id: String, val name: String, val takesPortrait: Boolean, val answersText: Boolean = false)
+
+        override fun toString() = "PictureModels(requestId=$requestId, ok=$ok, size=${models.size})"
+    }
+
+    /**
+     * The answer to `makePicture` and `changePicture`: ok once it is begun. Otherwise nothing was asked for, and [error] says why: `making`, `stale`,
+     * `loading`, `notLoaded`, `busy`, `notConnected`, `memoryBusy`, `full` or `failed`.
+     */
+    @Serializable
+    data class PictureResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The picture that is being made, posted at the start and on each change. [isDescribing]: the chat's AI is being asked what
+     * it shows. [problem]: that failed in the open chat, and its card waits for the app's words (`explainPicture`). [check]: what
+     * it wrote there waits for the user.
+     */
+    @Serializable
+    data class PictureState(
+        val isMaking: Boolean = false,
+        val isDescribing: Boolean = false,
+        val problem: Problem? = null,
+        val check: Check? = null
+    ) : BridgeMessage {
+        /**
+         * [tries]: how often this picture has failed. [error]: `background`, `late`, `noAnswer`, `reloaded`, `empty`,
+         * `profileGone` (the connection profile that describes) or `failed`; the last with what is known about the request.
+         * [words] are the AI service's own; [toString] never shows them.
+         */
+        @Serializable
+        data class Problem(
+            val id: String,
+            val tries: Int = 1,
+            val error: String? = null,
+            val status: Int? = null,
+            val serverStatus: Int? = null,
+            val words: String? = null
+        ) {
+            override fun toString() = "Problem(error=$error, status=$status, serverStatus=$serverStatus)"
+        }
+
+        @Serializable
+        data class Check(
+            val id: String,
+            val characterId: String,
+            val chatFile: String,
+            val profileId: String,
+            val isSelfie: Boolean,
+            val outfit: String = "",
+            val scene: String = ""
+        ) {
+            override fun toString() = "Check(isSelfie=$isSelfie)"
+        }
+    }
+
+    /**
+     * How the character's own picture asked for as [requestId] ended: [ok] with the number of [pieces] to take with
+     * `ownPicturePiece`, or [error]: `making`, `failed`, `notAsked`, `notSetUp`, `stopped` (in SillyTavern), `unknown`
+     * ([isLate]: after the page's limit) or `refused`, with the service's own [words] if it had any; [isMute]: this
+     * SillyTavern can't pass them on. [toString] never shows them.
+     */
+    @Serializable
+    data class OwnPicture(
+        val requestId: String,
+        val ok: Boolean,
+        val pieces: Int = 0,
+        val error: String? = null,
+        val words: String? = null,
+        val isMute: Boolean = false,
+        val isLate: Boolean = false
+    ) : BridgeMessage {
+        override fun toString() = "OwnPicture(requestId=$requestId, ok=$ok, pieces=$pieces, error=$error)"
+    }
+
+    /** The user stopped a picture that its service had been asked for already. */
+    data object PictureStopped : BridgeMessage
+
+    /** Try again on a picture's card began nothing; [error] as in [PictureResult]. */
+    @Serializable
+    data class PictureRefused(val error: String = "") : BridgeMessage
+
+    /** A tap on Describe it yourself on a picture's card. [isSent]: the user had asked the character for it; [isInIt]: they are in it. */
+    @Serializable
+    data class PictureDescribe(val isSent: Boolean = false, val isInIt: Boolean = true) : BridgeMessage
+
+    /** A tap on Change it on card [cardId] of a picture that wasn't made; [shows] is what it was to show. */
+    @Serializable
+    data class PictureChange(val cardId: String, val name: String = "", val shows: String = "", val characterId: String, val chatFile: String) :
+        BridgeMessage {
+        override fun toString() = "PictureChange"
+    }
+
+    /** A tap on Make selfie or Make picture under a reply, which the user sets up themselves. */
+    @Serializable
+    data class PictureSetUp(val characterId: String, val chatFile: String, val isSelfie: Boolean) : BridgeMessage
+
+    /** A tap on a picture in the chat: the message sent at [sendDate], which shows picture [index] of its [pictures]. */
+    @Serializable
+    data class PictureOpened(
+        val characterId: String,
+        val chatFile: String,
+        val sendDate: String,
+        val name: String = "",
+        val index: Int = 0,
+        val pictures: List<Item> = emptyList()
+    ) : BridgeMessage {
+        @Serializable
+        data class Item(val path: String, val shows: String = "") {
+            override fun toString() = "Item"
+        }
+
+        override fun toString() = "PictureOpened(index=$index, size=${pictures.size})"
+    }
+
+    /** The answer to `deletePicture`. [picture]: its message with what is left; null when that is gone. [error] as in [PictureResult]. */
+    @Serializable
+    data class PictureDeleted(val requestId: String, val ok: Boolean, val error: String? = null, val picture: PictureOpened? = null) : BridgeMessage
+
+    /**
+     * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,
+     * `refused` or `failed`.
+     */
+    @Serializable
+    data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null, val error: String? = null) : BridgeMessage {
+        override fun toString() = "VoiceSample(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /**
+     * The user tapped Play on a voice note of character [characterId] that has no audio yet: [text] is what to read.
+     * Answered with `voiceAudioPiece` and `voiceAudioDone` tagged [requestId]. [toString] never shows the text.
+     */
+    @Serializable
+    data class VoiceMake(val requestId: String, val characterId: String, val text: String) : BridgeMessage {
+        override fun toString() = "VoiceMake(requestId=$requestId)"
+    }
+
+    /** The page doesn't want the audio of `voiceMake` [requestId] any more. */
+    @Serializable
+    data class VoiceCancel(val requestId: String) : BridgeMessage
+
+    /**
+     * The answer to `sendVoiceNote`: its message is in the chat. [error]: `stale`, `busy`, `loading`, `notConnected`, `cancelled` or
+     * `failed`; nothing was sent then, and its file is deleted.
+     */
+    @Serializable
+    data class VoiceNoteResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /** The answer to `turnIntoText`: what a service heard in a recording, empty for no words. [toString] never shows it. */
+    @Serializable
+    data class VoiceTextResult(val requestId: String, val ok: Boolean, val text: String = "") : BridgeMessage {
+        override fun toString() = "VoiceTextResult(requestId=$requestId, ok=$ok)"
+    }
+
+    /**
+     * Fix the text ([action] [FIX]) or Record again ([AGAIN]) was tapped under one of the user's voice notes; the parser
+     * drops anything else. [text]: what it says. [isLatest]: it is their newest, with at most one reply after it, by
+     * [replyBy]. [toString] never shows the text.
+     */
+    @Serializable
+    data class VoiceNoteTapped(
+        val action: String,
+        val characterId: String,
+        val chatFile: String,
+        val messageId: Int,
+        val sendDate: String,
+        val text: String,
+        val isLatest: Boolean,
+        val replyBy: String? = null
+    ) : BridgeMessage {
+        override fun toString() = "VoiceNoteTapped(action=$action, messageId=$messageId, isLatest=$isLatest)"
+
+        companion object {
+            const val FIX = "fix"
+            const val AGAIN = "again"
+            val ACTIONS = setOf(FIX, AGAIN)
+        }
+    }
+
+    /**
+     * The answer to `fixVoiceNote` and `deleteVoiceNote`: done and saved. [error]: `stale`, `busy`, `loading`, `notConnected` or
+     * `failed`, or `noReply` when the text was saved but no reply could be asked for.
+     */
+    @Serializable
+    data class VoiceFixResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
+     * live ([zone], [city]) and whether they notice that the user was [away]. [isNewer]: saved by a newer
+     * version of the app. [about]: the card's text, only when it was read fresh. [toString] shows neither where nor the text.
+     */
+    @Serializable
+    data class RealTime(
+        val requestId: String,
+        val characterId: String,
+        val ok: Boolean,
+        val isNewer: Boolean = false,
+        val on: Boolean = false,
+        val zone: String? = null,
+        val city: String? = null,
+        val away: Boolean = true,
+        val about: String = ""
+    ) : BridgeMessage {
+        override fun toString() = "RealTime(requestId=$requestId, ok=$ok, isNewer=$isNewer)"
+    }
+
+    /** The answer to `setRealTime`. [error]: `busy`, `notFound`, `newer` or `failed`. */
+    @Serializable
+    data class RealTimeResult(val requestId: String, val characterId: String, val ok: Boolean, val error: String? = null) : BridgeMessage {
+        override fun toString() = "RealTimeResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** The answer to `requestCharacterIds`: every character on the server; not [ok] when they couldn't be read. */
+    @Serializable
+    data class CharacterIds(val requestId: String, val ok: Boolean, val ids: List<String> = emptyList()) : BridgeMessage {
+        override fun toString() = "CharacterIds(requestId=$requestId, ok=$ok, ${ids.size} ids)"
     }
 
     @Serializable
@@ -257,6 +710,59 @@ sealed interface BridgeMessage {
     ) : BridgeMessage
 
     /**
+     * SillyTavern's Chat Completion presets, sent after `ready`, after every change of the list or of the one
+     * in use, and when asked. [selected]: null when the one in use no longer exists. [apiName]: the API that is
+     * on, as SillyTavern calls it. [rules]: the presets with text rules that count.
+     */
+    @Serializable
+    data class Presets(
+        val isChatCompletion: Boolean,
+        val apiName: String,
+        val names: List<String>,
+        val selected: String? = null,
+        val rules: List<PresetRulesDto> = emptyList()
+    ) : BridgeMessage {
+        override fun toString() = "Presets(${names.size}, isChatCompletion=$isChatCompletion)"
+    }
+
+    /**
+     * The answer to `selectPreset` and `renamePreset`. [error]: `unsaved`, `copyFailed`, `busy` or `failed`; for a
+     * rename also `empty`, `same` or `taken` (nothing changed), `both` (the old one is still there) or `unsure`. Also
+     * the answer to `setPresetRules`, `addPreset` ([name]: what it is called; also `incomplete`, `notPreset` or
+     * `unsure`) and `requestAddOutcome` (also `nothing` or `unsure`).
+     */
+    @Serializable
+    data class PresetResult(val requestId: String, val ok: Boolean, val error: String? = null, val name: String? = null) : BridgeMessage {
+        override fun toString() = "PresetResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** Before a preset is sent to the server as [name]: the [names] there were. From now on it may be there. */
+    @Serializable
+    data class PresetAdding(val requestId: String, val name: String, val names: List<String>) : BridgeMessage {
+        override fun toString() = "PresetAdding(requestId=$requestId, ${names.size} names)"
+    }
+
+    /** The answer to `requestPresetRules`: the text rules as they are in the preset's file. */
+    @Serializable
+    data class PresetRules(
+        val requestId: String,
+        val ok: Boolean,
+        val rules: JsonArray = JsonArray(emptyList()),
+        val on: Boolean = false
+    ) : BridgeMessage {
+        override fun toString() = "PresetRules(requestId=$requestId, ok=$ok, ${rules.size} rules, on=$on)"
+    }
+
+    /** The answer to `requestRenameOutcome`: whether the server has a preset of the old and of the new name. */
+    @Serializable
+    data class PresetNames(
+        val requestId: String,
+        val ok: Boolean,
+        val hasOld: Boolean = false,
+        val hasNew: Boolean = false
+    ) : BridgeMessage
+
+    /**
      * SillyTavern's model connection, sent after `ready` and (debounced) after its
      * connection, key, profile and settings events. [api] is `main_api`; [chatSource] / [textType]
      * the selected source and type. Keys appear only as a saved key's label, never a value.
@@ -326,13 +832,15 @@ sealed interface BridgeMessage {
 
     /**
      * Memory Books opened its consolidation preview in the page: one of [cards] per summary. [tier]:
-     * their kind ("Arc"). [choices]: each can be kept or written again. [saved]: summaries saved in
+     * their kind ("Arc"); [level]: its number, 1 Arc … 6 Epic, null for another name. [choices]: each
+     * can be kept or written again. [saved]: summaries saved in
      * earlier rounds; [leftOver]: memories no summary took. [chat]: the chat they are for.
      */
     @Serializable
     data class SummaryPreview(
         override val id: Int,
         val tier: String,
+        val level: Int? = null,
         val choices: Boolean,
         val saved: Int = 0,
         val leftOver: Int = 0,
@@ -344,7 +852,10 @@ sealed interface BridgeMessage {
     @Serializable
     data class MemoryPreviewClosed(val id: Int) : BridgeMessage
 
-    /** The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`, `mismatch` or `failed`. */
+    /**
+     * The answer to `answerMemoryPreview` / `answerSummaryPreview`, tagged [requestId]. [error] is `gone`,
+     * `mismatch`, `loading` (a save while the open chat is being read) or `failed`.
+     */
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
@@ -358,6 +869,13 @@ sealed interface BridgeMessage {
     /** The answer to `cancelMemoryJob` / `retryMemoryJob` / `makeMemory`, tagged [requestId]. [error] is `gone` or `failed`. */
     @Serializable
     data class MemoryJobResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * After an ok to `makeMemory`, tagged with its [requestId]: Memory Books is done with the command. Its
+     * job shows in [MemoryJobs] now, or, without its Jobs drawer, the memory is saved, failed or refused.
+     */
+    @Serializable
+    data class MemoryCommandOver(val requestId: String) : BridgeMessage
 
     /**
      * The answer to `requestChatDisplay` / `setChatDisplay`, tagged [requestId]: Memory Books' line
@@ -477,8 +995,47 @@ sealed interface BridgeMessage {
         val previews: Boolean = false,
         val overlapAllowed: Boolean = false,
         val profile: String? = null,
+        val summaries: Boolean = false,
         val entries: List<MemoryEntryDto> = emptyList()
     ) : BridgeMessage
+
+    /** Whether a SillyTavern pop-up the app doesn't show itself is open in the page. */
+    @Serializable
+    data class PopupWaiting(val waiting: Boolean = false) : BridgeMessage
+
+    /**
+     * The answer to `requestSummarySources`, tagged [requestId]: the open chat's [book] (null: none),
+     * the entries a summary can be made from in Memory Books' order, whether the book also holds
+     * memories of [otherChats], Memory Books' [minimums] (Arc first), its [review] setting and
+     * whether it is [busy]. [checked]: a Memory Books version the app can start a summary in.
+     * [error] is `notOpen` or `failed`.
+     */
+    @Serializable
+    data class SummarySources(
+        val requestId: String,
+        val ok: Boolean,
+        val error: String? = null,
+        val checked: Boolean = false,
+        val book: String? = null,
+        val manual: Boolean = false,
+        val sources: List<SummaryOptionDto> = emptyList(),
+        val otherChats: Boolean = false,
+        val minimums: List<Int> = emptyList(),
+        val review: Boolean = false,
+        val busy: Boolean = false
+    ) : BridgeMessage
+
+    /**
+     * The answer to `makeSummary`, tagged [requestId]. [ok]: Memory Books' Run was pressed ([jobs]: the
+     * rest shows in its Jobs drawer). Otherwise nothing was started: [error] is `notOpen`,
+     * `unchecked`, `waiting`, `busy`, `loading`, `changed` or `failed`.
+     */
+    @Serializable
+    data class SummaryStarted(val requestId: String, val ok: Boolean, val error: String? = null, val jobs: Boolean = false) : BridgeMessage
+
+    /** Memory Books showed an error after `makeSummary` [requestId] pressed Run; only when it has no Jobs drawer. */
+    @Serializable
+    data class SummaryFailed(val requestId: String) : BridgeMessage
 
     /** A type this app version doesn't know (e.g. from a newer bridge script). Ignored. */
     data class Unknown(val type: String) : BridgeMessage
@@ -507,7 +1064,8 @@ data class MemoryChatDto(val characterId: String, val chatFile: String, val name
 /**
  * One Memory Books job. [state]: `making`, `waiting`, `review` or `failed` (anything else is
  * ignored). [kind]: `memory`, or `other` (a summary or side prompt, named by [title]). Messages
- * [start]–[end] when the drawer shows them; [elapsed] seconds since it started.
+ * [start]–[end] when the drawer shows them; [elapsed] seconds since it started. [changed]: a summary
+ * Memory Books won't save, because its memories changed meanwhile.
  */
 @Serializable
 data class MemoryJobDto(
@@ -518,7 +1076,24 @@ data class MemoryJobDto(
     val start: Int? = null,
     val end: Int? = null,
     val elapsed: Long? = null,
-    val error: String? = null
+    val error: String? = null,
+    val changed: Boolean = false,
+    val tier: Int? = null
+)
+
+/**
+ * One entry a summary can be made from: [level] 0 a memory, 1 an Arc … 6 an Epic. [start] / [end] and
+ * [chatId] only on memories; [madeFrom], how many entries it was made from, only on summaries.
+ */
+@Serializable
+data class SummaryOptionDto(
+    val uid: Int,
+    val title: String = "",
+    val level: Int = 0,
+    val start: Int? = null,
+    val end: Int? = null,
+    val chatId: String? = null,
+    val madeFrom: Int? = null
 )
 
 /**
@@ -538,6 +1113,10 @@ data class MemoryEntryDto(
     val chatId: String? = null,
     val tier: Int? = null
 )
+
+/** One of the app's prompts: [id] is `mindRead`, `stir` or `side`, or `time` or `away`; [original] is the app's own text. */
+@Serializable
+data class AppPromptDto(val id: String, val text: String, val original: String, val isEdited: Boolean = false)
 
 /** The scene box of a memory preview: message range ([start]–[end], [count] messages) and the profile's name. */
 @Serializable
@@ -566,7 +1145,8 @@ data class CharacterDto(
 /**
  * One chat file from SillyTavern's recent chats. [chatFile] is its name without `.jsonl`.
  * [lastMessage] is trimmed to 200 characters and null for a chat with no messages;
- * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported.
+ * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported. [tainted]: SillyTavern's
+ * mark for a chat someone changed, so its only message is more than the greeting it opened with.
  */
 @Serializable
 data class RecentChatDto(
@@ -574,7 +1154,8 @@ data class RecentChatDto(
     val chatFile: String? = null,
     val lastMessage: String? = null,
     val lastMessageAt: Long? = null,
-    val messageCount: Int? = null
+    val messageCount: Int? = null,
+    val tainted: Boolean = false
 )
 
 /**
@@ -594,6 +1175,10 @@ data class LorebookDto(
     val picture: JsonElement? = null,
     val primaryCharacterIds: List<String> = emptyList()
 )
+
+/** How many text rules preset [name] has that count, and whether they may run. */
+@Serializable
+data class PresetRulesDto(val name: String, val count: Int, val on: Boolean)
 
 /** One lorebook entry: only the fields the app shows or edits. */
 @Serializable

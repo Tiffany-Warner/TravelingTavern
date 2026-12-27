@@ -1,0 +1,141 @@
+package com.tiffles.travelingtavern.ui.chat.pictures.large
+
+import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeChatPictureRepository
+import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+import com.tiffles.travelingtavern.domain.model.pictures.PictureRemoval
+import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
+import com.tiffles.travelingtavern.domain.model.pictures.ShownPicture
+import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LargePictureViewModelTest {
+
+    private val chat = ChatRef("Theo.png", "Theo - 1")
+    private val pictures = FakeChatPictureRepository()
+    private val chats = FakeChatSessionRepository()
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val events = mutableListOf<LargePictureEvent>()
+    private var phoneWorks = true
+    private val taken = mutableListOf<String>()
+    private val phone = object : PhonePictureRepository {
+        override suspend fun savePhoto(path: String) = phoneWorks.also { taken += "save $path" }
+        override suspend fun copy(path: String) = phoneWorks.also { taken += "copy $path" }
+    }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun open(index: Int, count: Int) =
+        OpenPicture(chat, "d1", "Theo", index, List(count) { ShownPicture("p$it", "u$it", "shows $it") })
+
+    private fun TestScope.viewModel(picture: OpenPicture) = LargePictureViewModel(
+        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to chat.characterId)), pictures, phone, chats
+    ).also { vm ->
+        backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
+        vm.open(picture)
+    }
+
+    private val LargePictureViewModel.state get() = checkNotNull(uiState.value)
+
+    @Test
+    fun `the arrows stop at the ends, and the chat follows`() = runTest(dispatcher) {
+        val vm = viewModel(open(1, 3))
+        vm.next()
+        vm.next()
+        assertEquals(2, vm.state.picture.index)
+        vm.previous()
+        vm.previous()
+        vm.previous()
+        assertEquals(0, vm.state.picture.index)
+        assertEquals(listOf(2, 1, 0), pictures.shown.map { it.index })
+    }
+
+    @Test
+    fun `save and copy take the one that shows and say how it went`() = runTest(dispatcher) {
+        val vm = viewModel(open(1, 2))
+        vm.save()
+        vm.copy()
+        phoneWorks = false
+        vm.save()
+        vm.copy()
+        assertEquals(listOf("save p1", "copy p1", "save p1", "copy p1"), taken)
+        assertEquals(listOf(LargePictureEvent.Saved, LargePictureEvent.Copied, LargePictureEvent.NotSaved, LargePictureEvent.NotCopied), events)
+        assertFalse(vm.state.isTaking)
+    }
+
+    @Test
+    fun `nothing is deleted before the dialog's yes`() = runTest(dispatcher) {
+        val vm = viewModel(open(0, 2))
+        vm.delete()
+        vm.askToDelete()
+        vm.keep()
+        vm.delete()
+        assertTrue(pictures.deleted.isEmpty())
+    }
+
+    @Test
+    fun `the others stay open after a delete, and the last one closes it`() = runTest(dispatcher) {
+        val vm = viewModel(open(1, 2))
+        pictures.removal = PictureRemoval.Done(open(0, 1))
+        pictures.gate = CompletableDeferred()
+        vm.askToDelete()
+        vm.delete()
+        vm.delete()
+        vm.previous()
+        vm.keep()
+        assertTrue(vm.state.isDeleting)
+        pictures.gate?.complete(Unit)
+        assertEquals(LargePictureUiState(open(0, 1)), vm.state)
+        assertTrue(events.isEmpty())
+        pictures.removal = PictureRemoval.Done(null)
+        vm.askToDelete()
+        vm.delete()
+        assertEquals(listOf<LargePictureEvent>(LargePictureEvent.Gone), events)
+        assertEquals(listOf(1, 0), pictures.deleted.map { it.index })
+        assertTrue(pictures.shown.isEmpty())
+    }
+
+    @Test
+    fun `a delete that failed says why and leaves the picture`() = runTest(dispatcher) {
+        val vm = viewModel(open(0, 1))
+        pictures.removal = PictureRemoval.NotDone(PictureStart.Busy)
+        vm.askToDelete()
+        vm.delete()
+        assertEquals(LargePictureUiState(open(0, 1)), vm.state)
+        assertEquals(listOf<LargePictureEvent>(LargePictureEvent.NotDeleted(PictureStart.Busy)), events)
+    }
+
+    @Test
+    fun `without a tapped picture there is nothing to show`() = runTest(dispatcher) {
+        val vm = LargePictureViewModel(
+            SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to chat.characterId)), pictures, phone, chats
+        )
+        vm.save()
+        vm.delete()
+        assertNull(vm.uiState.value)
+        assertTrue(taken.isEmpty())
+    }
+}

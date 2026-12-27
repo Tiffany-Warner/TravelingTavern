@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.characters.list
 
+import com.tiffles.travelingtavern.domain.FakeCharacterImportRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
@@ -34,7 +35,7 @@ class CharactersViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = CharactersViewModel(GetCharacterLibraryUseCase(repository), repository)
+        viewModel = CharactersViewModel(GetCharacterLibraryUseCase(repository), repository, FakeCharacterImportRepository())
     }
 
     @After
@@ -190,13 +191,18 @@ class CharactersViewModelTest {
         viewModel.onDelete()
         viewModel.onConfirmDelete()
 
+        repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.ChatLoading, "loading")
+        viewModel.onCharacterLongPress(ash)
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+
         repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.Refused, "refused") // the scrim says why
         viewModel.onCharacterLongPress(ash)
         viewModel.onDelete()
         viewModel.onConfirmDelete()
 
         assertEquals(
-            listOf(CharactersEvent.DeleteFailed("Ash", busy = false), CharactersEvent.DeleteFailed("Ash", busy = true)),
+            listOf(CharactersEvent.DeleteFailed("Ash", busy = false), CharactersEvent.DeleteFailed("Ash", busy = true), CharactersEvent.ChatLoading),
             events
         )
         assertEquals(CharacterOptionsState(), options())

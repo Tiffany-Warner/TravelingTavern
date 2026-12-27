@@ -18,12 +18,17 @@
      #extensionTopBar         TopInfoBar extension's chat bar (chat name, search, new/rename/delete chat)
      #chat .drawer-opener     shortcut buttons inside the chat (welcome screen) that open a hidden drawer
      #sheld                   main column: chat + input; offset by the toolbar's height
-     #chat                    message list
+     #chat                    message list; .chat_opened while a chat is open, whose ::before is SillyTavern's text for
+                              a chat without messages (verified on 1.20.1)
      #form_sheld              SillyTavern's input area (input row, Quick Replies, delete-mode bar)
      #bg1                     SillyTavern's chat background
      .mes[is_user][is_system] one message; .mesAvatarWrapper, .swipe_left,
                               .mes_block (.ch_name, .mes_text, …), .swipeRightBlock
                               (.swipe_right, .swipes-counter)
+     .mes_text > blockquote   a quote in a message (a line that starts with >)
+     .mes_text a, u, small, blockquote, code (.hljs: highlighted, a dark box), hr, th, td
+                              parts SillyTavern colors for a dark page; recolored in the light theme
+                              only (verified on 1.19.1)
      .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …) inline editor buttons
      #curEditTextarea         SillyTavern's inline editor
      .mes_reasoning_details   the reasoning block; .mes_reasoning_header is its bar ("Thought for …") with
@@ -34,6 +39,7 @@
                               (SillyTavern's, and Memory Books' scene arrows, verified on 9.4.0)
      .stmb_memory_boundary_divider  Memory Books' line where memories end
      --mainFontSize           SillyTavern's chat font size (user settings)
+     .toast, .action-loader-toast[data-slug]  SillyTavern's notices, and what one with a Stop button is for (verified on 1.19.1 and 1.20.1)
    Added by bridge.js:
      body.tt-picking          the app is choosing messages for a memory (memory-books.js)
      .tt-pick-first, .tt-pick-last, .tt-pick-between, .tt-pick-faded  the chosen range's marks, with
@@ -45,8 +51,25 @@
      #tt-typing               the "…" card while a reply hasn't appeared yet
      #tt-scroll-newest        scroll-to-newest button; .tt-visible when scrolled up
      #tt-latest-actions       Regenerate / Continue buttons (.tt-latest-action) inside the latest .mes
+     .tt-side                 a retelling of Their side (scene.js), with the character's name in its card's
+                              data-tt-side-name; it has its look only while it is hidden from the AI
+     .tt-voice-note           a message shown as a voice note (voice.js): .tt-voice is its row (.tt-voice-play, -wave,
+                              -label, -time, -arrow), .tt-voice-problem and .tt-voice-again say what went wrong,
+                              .tt-voice-redo has the buttons that put one of the user's right;
+                              .tt-voice-open on the message while its text shows
+     .tt-voice-writing        a voice note that is being written: .tt-voice-dots instead of its text
+     .tt-picture              a message with a picture the app made (pictures.js); .tt-picture-missing is the tile
+                              for one that can't be shown (-icon, -text, -retry), .tt-picture-pages the arrows (.tt-picture-page) and "2 of 3"
+                              (.tt-picture-page-number) on one with several. SillyTavern's own parts of it: .mes_media_wrapper, .mes_media_container
+                              with .mes_img (.error) and .mes_img_controls, .mes_img_swipes (verified on 1.19.1, 1.20.1)
+     #tt-picture-cards        the cards at the end of the chat while a picture is made or after that failed; each one is a
+                              .tt-picture-job: .tt-picture-box (.tt-picture-head with -icon and -title, -bar, -line,
+                              -buttons with .tt-picture-button) and .tt-picture-name
+     #tt-picture-offer        Make selfie or Make picture under a reply (picture-offer.js): .tt-picture-offer-button with
+                              -icon and -label, .tt-picture-offer-cost
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
+     dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
      body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
@@ -109,6 +132,16 @@ body.tt-clean #chat {
 
 body.tt-clean.tt-has-bg #chat {
     background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* SillyTavern's text in a chat without messages, made for a dark page. */
+body.tt-clean #chat.chat_opened:not(:has(> .mes))::before {
+    color: var(--tt-on-surface-variant);
+    opacity: 1;
+}
+
+body.tt-clean.tt-has-bg #chat.chat_opened:not(:has(> .mes))::before {
+    color: rgba(255, 255, 255, 0.8);
 }
 
 /* While the app's actions sheet covers the bottom of the chat, extra room below the messages lets
@@ -205,6 +238,318 @@ body.tt-clean #chat .mes[is_user="true"] .mes_text em,
 body.tt-clean #chat .mes[is_user="true"] .mes_text i {
     color: inherit;
     opacity: 0.75;
+}
+
+/* A quote in a character's message, which is how Mind read's thoughts are written: a line in the accent
+   color on its left, in italics, without SillyTavern's darker box. */
+body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote {
+    margin: 0 0 10px;
+    padding: 0 0 0 12px;
+    border-left: 3px solid var(--tt-primary);
+    background: none;
+    font-style: italic;
+}
+
+body.tt-clean #chat .mes[is_user="false"] .mes_text > blockquote:last-child {
+    margin-bottom: 0;
+}
+
+/* Their side: an outline and its own title instead of a filled card and a name, so nobody takes it for a
+   message of the story. Only while it is hidden: after Show it is a message like any other. */
+body.tt-clean #chat .mes.tt-side[is_system="true"] .mes_block {
+    display: flex;
+    flex-direction: column;
+    background: none;
+    border: 1px solid var(--tt-outline);
+}
+
+body.tt-clean #chat .mes.tt-side[is_system="true"] .mes_text {
+    color: inherit;
+}
+
+/* Not on the ends of a range chosen for a memory: their tag and check are drawn the same way. */
+body.tt-clean #chat .mes.tt-side[is_system="true"]:not(.tt-pick-first, .tt-pick-last) .mes_block::before {
+    content: attr(data-tt-side-name) "\2019s side of the scene";
+    order: -2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+body.tt-clean #chat .mes.tt-side[is_system="true"]:not(.tt-pick-first, .tt-pick-last) .mes_block::after {
+    content: "Just for you. The AI doesn\2019t read this.";
+    order: -1;
+    margin-bottom: 8px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--tt-on-surface-variant);
+}
+
+/* Without a fill its text stands on the picture's dark scrim, in both app themes. */
+body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block {
+    border-color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block::after,
+body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i) {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+/* ---- Voice notes: Play, the wave, the length and a small arrow that opens the text. */
+
+.tt-voice,
+.tt-voice-dots,
+.tt-voice-problem,
+.tt-voice-again,
+.tt-voice-redo {
+    display: none;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .mes_block {
+    width: 292px;
+    padding: 8px;
+}
+
+body.tt-clean #chat .mes.tt-voice-note:not(.tt-voice-open):not(:has(#curEditTextarea)) .mes_text,
+body.tt-clean #chat .mes.tt-voice-writing .mes_text {
+    display: none;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .mes_text {
+    padding: 4px 8px 8px;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+body.tt-clean #chat .tt-voice button,
+body.tt-clean #chat .tt-voice-redo button,
+body.tt-clean #chat .tt-voice-again {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* A 44px circle in a 48px target. */
+body.tt-clean #chat .tt-voice-play {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+}
+
+body.tt-clean #chat .tt-voice-play::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.12;
+}
+
+body.tt-clean #chat .tt-voice-play svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+.tt-voice-spinner {
+    display: block;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 3px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-top-color: var(--tt-primary);
+    border-radius: 50%;
+    animation: tt-voice-spin 1s linear infinite;
+}
+
+@keyframes tt-voice-spin {
+    to { transform: rotate(360deg); }
+}
+
+body.tt-clean #chat .tt-voice-wave {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    height: 28px;
+}
+
+body.tt-clean #chat .tt-voice-wave span {
+    flex: 0 1 3px;
+    height: max(3px, calc(var(--tt-bar, 0) * 100%));
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.45;
+}
+
+body.tt-clean #chat .tt-voice-wave span.tt-played {
+    opacity: 1;
+}
+
+/* Before there is audio: one flat line. */
+body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave {
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave span,
+body.tt-clean #chat .tt-voice:is([data-state="making"], [data-state="problem"]) :is(.tt-voice-wave, .tt-voice-time),
+body.tt-clean #chat .tt-voice:is([data-state="empty"], [data-state="ready"]) .tt-voice-label,
+body.tt-clean #chat .tt-voice[data-state="problem"] .tt-voice-arrow {
+    display: none;
+}
+
+body.tt-clean #chat .tt-voice-label {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 20px;
+    opacity: 0.8;
+}
+
+body.tt-clean #chat .tt-voice-time {
+    flex: none;
+    margin-left: 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+}
+
+body.tt-clean #chat .tt-voice-time:empty {
+    display: none;
+}
+
+/* Small to look at, 48px to tap: the target reaches under the time and over the card's edge. */
+body.tt-clean #chat .tt-voice-arrow {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin: 0 -10px 0 -18px;
+}
+
+body.tt-clean #chat .tt-voice-arrow svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    opacity: 0.55;
+}
+
+body.tt-clean #chat .tt-voice-open .tt-voice-arrow svg {
+    transform: rotate(180deg);
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice-problem:not([hidden]) {
+    display: flex;
+    gap: 8px;
+    padding: 4px 8px 8px;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--tt-error);
+}
+
+.tt-voice-problem-icon svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+    fill: currentColor;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice-again:not([hidden]) {
+    display: block;
+    min-height: 48px;
+    padding: 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--tt-primary);
+}
+
+/* In the card's own text color; the space between them belongs to the buttons. */
+body.tt-clean #chat .mes.tt-voice-note:not(:has(#curEditTextarea)) .tt-voice-redo:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+body.tt-clean #chat .tt-voice-redo button:not([hidden]) {
+    min-height: 48px;
+    padding: 0 16px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+body.tt-clean.tt-picking #chat :is(.tt-voice, .tt-voice-again, .tt-voice-redo) {
+    pointer-events: none;
+}
+
+body.tt-clean #chat .mes.tt-voice-writing .tt-voice-dots {
+    display: flex;
+    gap: 6px;
+    padding: 2px 0;
+}
+
+/* ---- Light theme only: message parts that would keep SillyTavern's own colors, made for a dark page.
+   :where() keeps these rules as weak as SillyTavern's own (they win by coming later), so the looks
+   above and any color a card sets stay: font color, inline styles and its own <style> block.
+   Highlighted code blocks stay dark. */
+
+:where(body.tt-clean:not(.tt-dark)) :where(#chat, #chat *) {
+    text-shadow: none;
+}
+
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text :is(a, u) {
+    color: var(--tt-primary);
+}
+
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text :is(small, hr) {
+    color: inherit;
+}
+
+/* Every quote but the ones with the look above, directly in a character's message. */
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text blockquote:where(:not(.mes[is_user="false"] .mes_text > blockquote)) {
+    border-left-color: var(--tt-primary);
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text code:where(:not(.hljs)) {
+    color: inherit;
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+    border-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text hr {
+    background-image: linear-gradient(90deg, transparent, currentColor, transparent);
+}
+
+:where(body.tt-clean:not(.tt-dark) #chat) .mes_text :is(th, td) {
+    border-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+/* The accent is hard to read on the user's own card, which is a light tone of it. */
+:where(body.tt-clean:not(.tt-dark) #chat .mes[is_user="true"]) .mes_text :is(a, u) {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* A retelling's text stands on the picture's dark scrim, where the light theme's accent is too dark. */
+:where(body.tt-clean.tt-has-bg:not(.tt-dark) #chat .mes.tt-side[is_system="true"]) .mes_text :is(a, u) {
+    color: inherit;
 }
 
 /* Reasoning: only the "Thought for …" bar shows, in the app's message-field colors (SillyTavern's
@@ -417,6 +762,12 @@ body.tt-clean #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-lat
     padding-top: 0;
 }
 
+/* A retelling has its title instead of a name, and no swipes: another tap on Their side writes a new one. */
+body.tt-clean #chat .mes.tt-side[is_system="true"]::after,
+body.tt-clean #chat .mes.tt-side[is_system="true"] :is(.tt-latest-name, .swipe_left, .swipe_right, .swipes-counter) {
+    display: none !important;
+}
+
 #tt-latest-actions {
     display: none;
 }
@@ -469,7 +820,8 @@ body.tt-clean #tt-typing {
     background: var(--tt-surface);
 }
 
-body.tt-clean #tt-typing span {
+body.tt-clean #tt-typing span,
+body.tt-clean .tt-voice-dots span {
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -478,8 +830,8 @@ body.tt-clean #tt-typing span {
     animation: tt-typing 1.2s infinite ease-in-out;
 }
 
-body.tt-clean #tt-typing span:nth-child(2) { animation-delay: 0.2s; }
-body.tt-clean #tt-typing span:nth-child(3) { animation-delay: 0.4s; }
+body.tt-clean :is(#tt-typing, .tt-voice-dots) span:nth-child(2) { animation-delay: 0.2s; }
+body.tt-clean :is(#tt-typing, .tt-voice-dots) span:nth-child(3) { animation-delay: 0.4s; }
 
 @keyframes tt-typing {
     0%, 60%, 100% { opacity: 0.4; }
@@ -588,4 +940,324 @@ body.tt-clean #chat .mes.tt-pick-last .mes_block::after {
 
 body.tt-clean #chat .mes.tt-pick-faded .mes_block {
     opacity: 0.45;
+}
+
+/* A Memory Books pop-up the app opened and is filling itself (Make a summary). */
+body.tt-clean dialog.tt-driven,
+body.tt-clean dialog.tt-driven::backdrop {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+/* ---- Pictures (pictures.js): the picture is the card. A tap on it is a tap on the message. */
+
+.tt-picture-missing,
+.tt-picture-pages,
+#tt-picture-offer {
+    display: none;
+}
+
+body.tt-clean #chat .mes.tt-picture:not(:has(#curEditTextarea)) .mes_block {
+    padding: 0;
+    width: auto;
+    max-width: 250px;
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+/* The bar looks lower than it is to the touch. It is dark in both themes, as it lies on a picture. */
+body.tt-clean #chat .mes.tt-picture .tt-picture-pages {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    height: 48px;
+    white-space: nowrap;
+    color: #ffffff;
+}
+
+body.tt-clean #chat .mes.tt-picture .tt-picture-pages::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0;
+    border-radius: 18px;
+    background: rgba(0, 0, 0, 0.65);
+}
+
+body.tt-clean .tt-picture-page {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+}
+
+body.tt-clean .tt-picture-page:disabled {
+    opacity: 0.38;
+}
+
+body.tt-clean .tt-picture-page svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+body.tt-clean .tt-picture-page-number {
+    position: relative;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+body.tt-clean #chat .mes.tt-picture .mes_media_wrapper {
+    display: block;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+}
+
+body.tt-clean #chat .mes.tt-picture .mes_media_container {
+    display: block;
+    width: auto;
+    max-width: none;
+    border-radius: 0;
+}
+
+body.tt-clean #chat .mes.tt-picture .mes_img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+}
+
+body.tt-clean #chat .mes.tt-picture :is(.mes_img_controls, .mes_img_swipes, .swipe_left, .swipe_right, .swipes-counter),
+body.tt-clean #chat .mes.tt-picture .mes_media_wrapper:has(.mes_img.error) {
+    display: none !important;
+}
+
+/* In the place of a picture that can't be shown, on the card's own color. */
+body.tt-clean #chat .mes.tt-picture:has(.mes_img.error) .tt-picture-missing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 250px;
+    max-width: 100%;
+    aspect-ratio: 4 / 3;
+    padding: 8px 16px;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: center;
+    color: var(--tt-on-surface-variant);
+}
+
+/* Above the arrows. */
+body.tt-clean #chat .mes.tt-picture:has(.tt-picture-pages) .tt-picture-missing {
+    padding-bottom: 52px;
+}
+
+body.tt-clean .tt-picture-missing-icon svg {
+    display: block;
+    width: 40px;
+    height: 40px;
+    fill: currentColor;
+}
+
+body.tt-clean .tt-picture-missing-text:not(:empty) {
+    margin-top: 8px;
+}
+
+body.tt-clean .tt-picture-missing-retry {
+    min-width: 48px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 16px;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 500;
+    color: var(--tt-primary);
+}
+
+body.tt-clean .tt-picture-missing-retry[hidden] {
+    display: none;
+}
+
+/* Nothing stands beside the name, so it isn't moved up to a row of icons. */
+body.tt-clean #chat .mes.tt-picture.last_mes .tt-latest-name {
+    margin-top: 0;
+    padding-top: 4px;
+}
+
+/* SillyTavern's own "Generating an image..." while a picture is made with its setup: the card in the chat says it, and has Stop. */
+body.tt-clean .toast:has(.action-loader-toast[data-slug="sd-image-generation"]) {
+    display: none !important;
+}
+
+/* The card while a picture is made. It is no message. */
+#tt-picture-cards {
+    display: none;
+}
+
+body.tt-clean #tt-picture-cards {
+    display: block;
+}
+
+body.tt-clean .tt-picture-job {
+    margin: 16px 0 12px;
+}
+
+body.tt-clean .tt-picture-box {
+    box-sizing: border-box;
+    width: 292px;
+    max-width: 85%;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--tt-surface);
+    color: var(--tt-on-surface);
+}
+
+body.tt-clean .tt-picture-head {
+    display: flex;
+    gap: 8px;
+}
+
+body.tt-clean .tt-picture-title {
+    font-size: 15px;
+    line-height: 21px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+body.tt-clean .tt-picture-icon:not([hidden]) {
+    flex: none;
+    display: block;
+    height: 21px;
+}
+
+body.tt-clean .tt-picture-icon svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+    fill: currentColor;
+}
+
+body.tt-clean .tt-picture-failed .tt-picture-head {
+    color: var(--tt-error);
+}
+
+body.tt-clean .tt-picture-bar:not([hidden]) {
+    position: relative;
+    height: 4px;
+    margin: 12px 0 4px;
+    border-radius: 2px;
+    background: var(--tt-outline);
+    overflow: hidden;
+}
+
+body.tt-clean .tt-picture-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: 2px;
+    background: var(--tt-primary);
+    animation: tt-picture-bar 1.6s infinite ease-in-out;
+}
+
+@keyframes tt-picture-bar {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+body.tt-clean .tt-picture-line:not([hidden]) {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--tt-on-surface-variant);
+    overflow-wrap: anywhere;
+}
+
+body.tt-clean .tt-picture-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    margin: 4px -8px -12px;
+}
+
+body.tt-clean .tt-picture-button:not([hidden]) {
+    display: block;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 8px;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--tt-primary);
+    cursor: pointer;
+}
+
+body.tt-clean .tt-picture-name {
+    padding: 4px 4px 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--tt-on-surface-variant);
+}
+
+body.tt-clean.tt-has-bg .tt-picture-name,
+body.tt-clean.tt-has-bg .tt-picture-offer-cost {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+/* Make selfie, under a reply when the user asked for one. It is no message. */
+body.tt-clean #tt-picture-offer {
+    display: block;
+    margin: 8px 0 12px;
+}
+
+body.tt-clean .tt-picture-offer-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 20px 0 16px;
+    border: none;
+    border-radius: 24px;
+    background: var(--tt-primary-container);
+    color: var(--tt-on-primary-container);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+body.tt-clean .tt-picture-offer-icon svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+
+body.tt-clean .tt-picture-offer-cost {
+    padding: 4px 4px 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--tt-on-surface-variant);
 }

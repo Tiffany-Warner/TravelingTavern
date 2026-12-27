@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
@@ -36,15 +36,16 @@ sealed interface MemoryJobRow {
 }
 
 /**
- * "Making a memory" in Chat for job [jobId], messages [firstMessage]–[lastMessage]. [isHere]: for
- * the chat Chat shows; else for [characterName]'s chat ("" when unknown: "another chat").
+ * "Making a memory" in Chat for job [jobId], messages [firstMessage]–[lastMessage], or the same for
+ * a [summary]. [isHere]: for the chat Chat shows; else for [characterName]'s chat ("" when unknown: "another chat").
  */
 data class MemoryJobNotice(
     val jobId: String,
     val isHere: Boolean,
     val characterName: String,
     val firstMessage: Int?,
-    val lastMessage: Int?
+    val lastMessage: Int?,
+    val summary: SummaryKind? = null
 )
 
 /**
@@ -61,6 +62,8 @@ data class MemoryJobsUiState(
     val sheetOpen: Boolean = false,
     val confirmCancel: String? = null,
     val actionFailed: Boolean = false,
+    /** It failed because the chat is still being read. */
+    val isChatLoading: Boolean = false,
     val retrying: Set<String> = emptySet()
 ) {
     val count: Int get() = rows.size
@@ -146,7 +149,9 @@ class MemoryJobsViewModel @Inject constructor(
 
     private fun report(result: Result<Unit>) {
         val failure = (result.exceptionOrNull() as? MemoryBooksException)?.failure
-        if (result.isFailure && failure != MemoryBooksFailure.Gone) local.update { it.copy(actionFailed = true) }
+        if (result.isFailure && failure != MemoryBooksFailure.Gone) {
+            local.update { it.copy(actionFailed = true, isChatLoading = failure == MemoryBooksFailure.ChatLoading) }
+        }
     }
 
     private fun rows(jobs: List<MemoryJob>, preview: PendingReview?): List<MemoryJobRow> {
@@ -158,18 +163,19 @@ class MemoryJobsViewModel @Inject constructor(
             of(MemoryJobState.Failed)
     }
 
-    /** The first memory being made or waiting whose notice is still open; only in Chat. */
+    /** The first memory or summary being made or waiting whose notice is still open; only in Chat. */
     private fun notice(jobs: List<MemoryJob>, dismissed: Set<String>): MemoryJobNotice? {
         if (characterId == null) return null
         val job = jobs.firstOrNull {
-            it.kind == MemoryJobKind.Memory && it.state != MemoryJobState.Failed && it.id !in dismissed
+            it.isMemoryOrSummary && it.state != MemoryJobState.Failed && it.id !in dismissed
         } ?: return null
         return MemoryJobNotice(
             jobId = job.id,
             isHere = job.chat.characterId == characterId,
             characterName = job.chat.characterName,
             firstMessage = job.firstMessage,
-            lastMessage = job.lastMessage
+            lastMessage = job.lastMessage,
+            summary = job.summary
         )
     }
 

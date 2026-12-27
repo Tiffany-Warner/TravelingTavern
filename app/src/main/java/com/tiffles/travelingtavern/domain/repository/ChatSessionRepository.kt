@@ -1,10 +1,14 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
+import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,10 +21,10 @@ interface ChatSessionRepository {
     val generating: Flow<Boolean>
 
     /**
-     * True while SillyTavern is stuck saving the last reply: Send and Stop hidden for longer than the
-     * bridge's bound. Only a page reload ends it if the save never answers.
+     * What SillyTavern has been stuck at for longer than the bridge's bound, null for nothing. Only a
+     * page reload ends it if the server never answers.
      */
-    val replySaveStuck: Flow<Boolean>
+    val stuckPage: Flow<StuckPage?>
 
     /** Messages the user tapped in the page. */
     val messageTaps: Flow<TappedMessage>
@@ -28,8 +32,8 @@ interface ChatSessionRepository {
     /** Taps on Regenerate or Continue under the latest message. */
     val latestActionTaps: Flow<LatestActionTap>
 
-    /** Text impersonate wrote for the user. */
-    val impersonations: Flow<String>
+    /** Text impersonate wrote for the user, with the chat it is for. */
+    val impersonations: Flow<WrittenForMe>
 
     /** Each time the page switches chats (branch, new chat, restart, another character). */
     val chatChanges: Flow<OpenChat>
@@ -51,9 +55,11 @@ interface ChatSessionRepository {
      * [ChatActionResult.Stale]: the page shows another character, nothing sent.
      * [ChatActionResult.NotConnected]: no model is connected, nothing sent.
      * [ChatActionResult.Failed]: refused by the session lease, nothing sent.
+     * [ChatActionResult.NotSent]: it took too long to get it to the page, and it won't be sent any more.
      * [ChatActionResult.TimedOut]: sent, no answer in time (the message may be in the chat).
+     * [onHandedOver]: the page has it now; a cancel before that means that nothing was sent.
      */
-    suspend fun send(text: String, characterId: String): ChatActionResult
+    suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit = {}): ChatActionResult
 
     /**
      * A reply to the user's message that's last in the chat, with SillyTavern's own regenerate
@@ -62,8 +68,18 @@ interface ChatSessionRepository {
      */
     suspend fun regenerateReply(characterId: String): ChatActionResult
 
-    /** SillyTavern's impersonate (Write for me); its text arrives on [impersonations]. */
-    suspend fun impersonate(): ChatActionResult
+    /** SillyTavern's impersonate (Write for me) in character [characterId]'s chat; its text arrives on [impersonations]. */
+    suspend fun impersonate(characterId: String): ChatActionResult
+
+    /**
+     * Starts the one reply [action] asks for in [chat]; done once it started, however long it then takes.
+     * [ChatActionResult.Stale]: [chat] isn't the page's open one. [ChatActionResult.Busy]: a reply is being
+     * written or saved. After these and [ChatActionResult.NotConnected] nothing was sent.
+     */
+    suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult
+
+    /** What [writeScene] would answer now. Starts nothing. */
+    suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult
 
     suspend fun stop()
 
