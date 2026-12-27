@@ -49,7 +49,7 @@
     /** Goes along with a typed reply after a voice note of the character's, so the model doesn't go on writing only what is said. */
     const BACK_NOTE = "[{{char}}'s last message was a voice note. This reply isn't one. Write it the way {{char}}'s other replies in this chat are written, with the same mix of actions, description and dialogue, and at their usual length.]";
     /** For replies without a thought, so the model doesn't copy the habit from earlier ones. */
-    const NO_THOUGHT_NOTE = "[Some earlier replies may show {{char}}'s secret thoughts. They were never said out loud, so nobody else knows them. Don't write any in this reply.]";
+    const NO_THOUGHT_NOTE = "[This reply has no secret thought. Leave it out completely, even if {{char}}'s earlier replies have one: no line with 💭, and nothing set apart in its place. Thoughts shown in earlier replies were never said out loud, so nobody else knows them.]";
     /** By how often: the line only the copy saved in the chat has, since on a computer nothing counts the replies. */
     const TURN_LINES = {
         2: "Only do this in every other reply: if {{char}}'s last reply has a thought, leave it out this time.",
