@@ -30,12 +30,13 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * in, so nothing on a card stays unseen; with none filled in it says what is inside.
  */
 @Composable
-fun MoreOptionsRow(form: CharacterCard, open: Boolean, onToggle: () -> Unit) {
+fun MoreOptionsRow(form: CharacterCard, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     FormRow(
         title = stringResource(R.string.character_more_options),
         line = if (open) null else form.moreOptionsLine(),
         icon = if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
         onClick = onToggle,
+        modifier = modifier,
         onClickLabel = stringResource(if (open) R.string.character_more_close else R.string.character_more_open)
     )
 }
@@ -61,10 +62,15 @@ private fun CharacterCard.filledMoreOptions(): List<Int> = listOf(
 
 /** What is folded under [MoreOptionsRow]. */
 @Composable
-fun MoreOptions(uiState: CreateCharacterUiState, onFormChange: (CharacterCard) -> Unit, onInfo: (CharacterInfo) -> Unit) {
+fun MoreOptions(
+    uiState: CreateCharacterUiState,
+    onFormChange: (CharacterCard) -> Unit,
+    onInfo: (CharacterInfo) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val form = uiState.form
     val readOnly = uiState.isSaving
-    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         CharacterTextField(
             label = stringResource(R.string.character_personality),
             value = form.personality,

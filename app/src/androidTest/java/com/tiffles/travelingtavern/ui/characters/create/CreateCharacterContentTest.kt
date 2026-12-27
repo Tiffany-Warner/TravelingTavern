@@ -3,9 +3,11 @@ package com.tiffles.travelingtavern.ui.characters.create
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,7 +16,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,29 +57,32 @@ class CreateCharacterContentTest {
     private var retries = 0
     private var openedList: CharacterTextList? = null
 
-    private fun show(state: CreateCharacterUiState) {
-        composeRule.setContent {
-            TravelingTavernTheme {
-                CreateCharacterContent(
-                    uiState = state,
-                    onBack = { backs++ },
-                    onFormChange = { lastForm = it },
-                    onChangePicture = { picks++ },
-                    onSave = { saved++ },
-                    onDiscard = { discarded++ },
-                    onKeepEditing = { keptEditing++ },
-                    onRetryLoad = { retries++ },
-                    onOpenList = { openedList = it }
-                )
-            }
-        }
-    }
+    private fun show(state: CreateCharacterUiState) = composeRule.setContent { TravelingTavernTheme { Screen(state) } }
+
+    @Composable
+    private fun Screen(state: CreateCharacterUiState) = CreateCharacterContent(
+        uiState = state,
+        onBack = { backs++ },
+        onFormChange = { lastForm = it },
+        onChangePicture = { picks++ },
+        onSave = { saved++ },
+        onDiscard = { discarded++ },
+        onKeepEditing = { keptEditing++ },
+        onRetryLoad = { retries++ },
+        onOpenList = { openedList = it }
+    )
 
     /** The text box named [label]; its visible label above it is another node. */
     private fun field(label: Int) = composeRule.onNode(hasSetTextAction() and hasText(string(label)))
 
     private fun openMoreOptions() =
         composeRule.onNodeWithText(string(R.string.character_more_options)).performScrollTo().performClick()
+
+    /** Two flings are enough. One more at the page's end could land on a field and open the keyboard. */
+    private fun swipeToTheEnd() = repeat(2) {
+        composeRule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }
+        composeRule.waitForIdle()
+    }
 
     private fun saveButton() = composeRule.onNodeWithText(string(R.string.create_character_save))
 
@@ -296,6 +304,40 @@ class CreateCharacterContentTest {
         openMoreOptions()
 
         composeRule.onNodeWithText(string(R.string.character_instructions_warning)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun moreOptions_openedAtTheEndOfTheForm_scrollsItsFieldsIntoView() {
+        show(editing())
+        openMoreOptions()
+        composeRule.waitForIdle()
+
+        field(R.string.character_personality).assertIsDisplayed()
+    }
+
+    @Test
+    fun moreOptions_rightAfterOpening_theFormScrollsToItsLastField() {
+        show(editing())
+        openMoreOptions()
+        composeRule.waitForIdle()
+
+        swipeToTheEnd()
+        field(R.string.character_version).assertIsDisplayed()
+    }
+
+    @Test
+    fun moreOptions_restoredOpen_leavesThePageWhereItWas() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { TravelingTavernTheme { Screen(editing()) } }
+        openMoreOptions()
+        composeRule.waitForIdle()
+        swipeToTheEnd()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.waitForIdle()
+        field(R.string.character_version).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.character_more_options)).assertIsNotDisplayed()
     }
 
     @Test

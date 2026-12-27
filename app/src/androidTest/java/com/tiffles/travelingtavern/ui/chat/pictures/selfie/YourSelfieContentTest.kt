@@ -4,8 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -35,7 +36,6 @@ class YourSelfieContentTest {
 
     private fun string(id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(string(id, *args))
-    private fun icon(id: Int) = composeRule.onNodeWithContentDescription(string(id))
     private fun show(content: @Composable () -> Unit) = composeRule.setContent { TravelingTavernTheme { content() } }
 
     private val chat = ChatRef("Ivy.png", "Ivy - 1")
@@ -50,7 +50,8 @@ class YourSelfieContentTest {
         showSheet(empty)
         text(R.string.your_selfie_written).assertDoesNotExist()
         text(R.string.make_picture_make).performScrollTo().assertIsNotEnabled()
-        icon(R.string.your_selfie_outfit).performTextInput("A coat")
+        composeRule.onNode(hasSetTextAction() and hasText(string(R.string.your_selfie_outfit))).performTextInput("A coat")
+        composeRule.waitForIdle()
         assertEquals(listOf<Any?>("A coat"), calls)
     }
 
@@ -76,9 +77,9 @@ class YourSelfieContentTest {
     @Test
     fun anotherPicture_hasOneField_andSaysWhatWentWrong() {
         showSheet(empty.copy(isSelfie = false, checkId = "p1", scene = "A red truck", position = null, problem = PictureStart.Busy))
-        icon(R.string.your_selfie_outfit).assertDoesNotExist()
+        text(R.string.your_selfie_outfit).assertDoesNotExist()
         text(R.string.your_selfie_looks).assertDoesNotExist()
-        text(R.string.make_picture_busy).performScrollTo().assertIsDisplayed()
+        text(R.string.chat_reply_busy).performScrollTo().assertIsDisplayed()
         text(R.string.make_picture_make).performScrollTo().assertIsEnabled()
     }
 

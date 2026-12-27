@@ -40,6 +40,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
+import com.tiffles.travelingtavern.ui.components.rememberOpenedRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The form's scrolling part: what most people fill in, then the rest folded under More options. */
@@ -54,14 +55,23 @@ fun CharacterForm(
     onDraft: () -> Unit = {}
 ) {
     var moreOpen by rememberSaveable { mutableStateOf(false) }
+    val moreRow = rememberOpenedRow()
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         PictureAndName(uiState, onFormChange, onChangePicture, onDraft)
         MainFields(uiState, onFormChange, onOpenList, onInfo)
-        MoreOptionsRow(form = uiState.form, open = moreOpen, onToggle = { moreOpen = !moreOpen })
-        if (moreOpen) MoreOptions(uiState, onFormChange, onInfo)
+        MoreOptionsRow(
+            form = uiState.form,
+            open = moreOpen,
+            onToggle = {
+                moreOpen = !moreOpen
+                if (moreOpen) moreRow.onOpened()
+            },
+            modifier = moreRow.row
+        )
+        if (moreOpen) MoreOptions(uiState, onFormChange, onInfo, modifier = moreRow.content)
     }
 }
 
