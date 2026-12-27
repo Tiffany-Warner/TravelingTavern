@@ -19,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.ChatLabel
 import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.SheetOptionRow
@@ -26,9 +27,10 @@ import com.tiffles.travelingtavern.ui.components.label
 import com.tiffles.travelingtavern.ui.components.relativeTime
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Long press options for a Chats row: Hide (app only) and Delete (in SillyTavern). */
+/** Long press options for a Chats row: Rename and Hide (app only) and Delete (in SillyTavern). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatOptionsSheet(
@@ -36,12 +38,16 @@ fun ChatOptionsSheet(
     now: Instant,
     zone: ZoneId,
     canDelete: Boolean,
+    onRename: () -> Unit,
     onHide: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        ChatOptionsContent(chat = chat, now = now, zone = zone, canDelete = canDelete, onHide = onHide, onDelete = onDelete)
+        ChatOptionsContent(
+            chat = chat, now = now, zone = zone, canDelete = canDelete,
+            onRename = onRename, onHide = onHide, onDelete = onDelete
+        )
     }
 }
 
@@ -51,11 +57,19 @@ fun ChatOptionsContent(
     now: Instant,
     zone: ZoneId,
     canDelete: Boolean,
+    onRename: () -> Unit,
     onHide: () -> Unit,
     onDelete: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         ChatHeader(chat = chat, now = now, zone = zone)
+        SheetOptionRow(
+            iconRes = R.drawable.ic_edit,
+            label = stringResource(R.string.chats_option_rename),
+            color = MaterialTheme.colorScheme.onSurface,
+            enabled = true,
+            onClick = onRename
+        )
         SheetOptionRow(
             iconRes = R.drawable.ic_visibility_off,
             label = stringResource(R.string.chats_option_hide),
@@ -88,13 +102,14 @@ private fun ChatHeader(chat: RecentChat, now: Instant, zone: ZoneId) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            chat.lastMessageAt?.let { at ->
-                Text(
-                    text = relativeTime(at, now, zone).label(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            chat.label?.let { ChatLabelLine(label = it, now = now, zone = zone) }
+        }
+        chat.lastMessageAt?.let { at ->
+            Text(
+                text = relativeTime(at, now, zone).label(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -105,7 +120,8 @@ private val previewChat = RecentChat(
     character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
     lastMessage = "Welcome back.",
     lastMessageAt = previewNow.minusSeconds(300),
-    chatFile = "Seraphina - 2026-11-19@17h55m00s"
+    chatFile = "Seraphina - 2026-11-19@17h55m00s",
+    label = ChatLabel(name = "Beach trip", startedAt = LocalDateTime.parse("2026-11-19T17:55:00"))
 )
 
 @Preview(name = "Options · light", showBackground = true)
@@ -113,7 +129,7 @@ private val previewChat = RecentChat(
 @Composable
 private fun ChatOptionsPreview() {
     TravelingTavernTheme {
-        ChatOptionsContent(previewChat, previewNow, ZoneId.of("UTC"), canDelete = true, onHide = {}, onDelete = {})
+        ChatOptionsContent(previewChat, previewNow, ZoneId.of("UTC"), canDelete = true, onRename = {}, onHide = {}, onDelete = {})
     }
 }
 
@@ -121,6 +137,6 @@ private fun ChatOptionsPreview() {
 @Composable
 private fun ChatOptionsGeneratingPreview() {
     TravelingTavernTheme {
-        ChatOptionsContent(previewChat, previewNow, ZoneId.of("UTC"), canDelete = false, onHide = {}, onDelete = {})
+        ChatOptionsContent(previewChat, previewNow, ZoneId.of("UTC"), canDelete = false, onRename = {}, onHide = {}, onDelete = {})
     }
 }

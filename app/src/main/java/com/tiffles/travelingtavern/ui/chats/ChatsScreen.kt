@@ -55,10 +55,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.chats.ChatLabel
 import com.tiffles.travelingtavern.domain.model.chats.RecentChat
+import com.tiffles.travelingtavern.ui.chats.components.ChatLabelLine
 import com.tiffles.travelingtavern.ui.chats.components.ChatOptionsSheet
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
+import com.tiffles.travelingtavern.ui.components.dialogs.NameDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.label
@@ -71,6 +74,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 @Composable
@@ -113,6 +117,10 @@ fun ChatsScreen(
     ChatsDialogs(
         state = optionsState,
         now = now,
+        onRename = viewModel::onRename,
+        onNameChange = viewModel::onNameChange,
+        onSaveName = viewModel::onSaveName,
+        onDismissRename = viewModel::onDismissRename,
         onHide = viewModel::onHide,
         onDelete = viewModel::onDelete,
         onDismissOptions = viewModel::onDismissOptions,
@@ -154,11 +162,15 @@ private fun ChatsEventSnackbars(viewModel: ChatsViewModel, snackbarHostState: Sn
     }
 }
 
-/** The long press options sheet and the delete confirmation, whichever [state] has open. */
+/** The long press options sheet, the Rename dialog and the delete confirmation, whichever [state] has open. */
 @Composable
 fun ChatsDialogs(
     state: ChatOptionsState,
     now: Instant,
+    onRename: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onSaveName: () -> Unit,
+    onDismissRename: () -> Unit,
     onHide: () -> Unit,
     onDelete: () -> Unit,
     onDismissOptions: () -> Unit,
@@ -172,9 +184,23 @@ fun ChatsDialogs(
             now = now,
             zone = zone,
             canDelete = state.canDelete,
+            onRename = onRename,
             onHide = onHide,
             onDelete = onDelete,
             onDismiss = onDismissOptions
+        )
+    }
+    state.renaming?.let { renaming ->
+        NameDialog(
+            title = stringResource(R.string.chats_rename_title),
+            name = renaming.name,
+            confirmLabel = stringResource(R.string.chats_rename_save),
+            canConfirm = true,
+            onNameChange = onNameChange,
+            onConfirm = onSaveName,
+            onDismiss = onDismissRename,
+            error = stringResource(R.string.chats_rename_hint),
+            isQuietError = true
         )
     }
     if (state.confirmDeleteFor != null) {
@@ -328,6 +354,7 @@ private fun ChatRow(chat: RecentChat, now: Instant, zone: ZoneId, onClick: () ->
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            chat.label?.let { ChatLabelLine(label = it, now = now, zone = zone) }
             val preview = remember(chat.lastMessage) { chat.lastMessage?.toPreviewLine() }
             if (!preview.isNullOrEmpty()) {
                 Text(
@@ -360,7 +387,8 @@ private val previewChats = listOf(
     RecentChat(
         character = CharacterSummary("Seraphina.png", "Seraphina", "", "", null),
         lastMessage = "*She smiles softly.* Welcome back. How was your day?",
-        lastMessageAt = previewNow.minusSeconds(300)
+        lastMessageAt = previewNow.minusSeconds(300),
+        label = ChatLabel(name = "Beach trip", startedAt = LocalDateTime.parse("2026-11-17T09:00:00"))
     ),
     RecentChat(
         character = CharacterSummary("Bob.png", "Bob", "", "", null),

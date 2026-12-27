@@ -2,32 +2,75 @@ package com.tiffles.travelingtavern.domain.usecase.chats
 
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
+import com.tiffles.travelingtavern.domain.model.chats.ChatFileInfo
+import com.tiffles.travelingtavern.domain.model.chats.ChatLabel
 import com.tiffles.travelingtavern.domain.model.chats.ChatList
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.RecentChat
+import com.tiffles.travelingtavern.domain.model.chats.chatFileInfo
 import com.tiffles.travelingtavern.domain.model.chats.ref
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatNamesRepository
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.chatNameKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.Instant
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 /**
  * The Chats tab's rows: one per chat (a character with two chats has two rows), sorted by
  * last message (newest first), without untouched chats ([isUntouched]) and without the chats
- * hidden in the app. At most [RECENT_CHATS_LIMIT] rows. Null until SillyTavern has reported
- * both lists.
+ * hidden in the app. What tells a character's chats apart ([RecentChat.label]) is worked out from the
+ * rows that show. At most [RECENT_CHATS_LIMIT] rows. Null until SillyTavern has reported both lists.
  */
 class GetRecentChatsUseCase @Inject constructor(
     private val repository: CharacterRepository,
-    private val hiddenChats: HiddenChatsRepository
+    private val hiddenChats: HiddenChatsRepository,
+    private val chatNames: ChatNamesRepository
 ) {
     operator fun invoke(): Flow<ChatList?> =
-        combine(repository.characters, repository.chatActivity, hiddenChats.hiddenChats) { characters, activity, hidden ->
-            recentChats(characters, activity)?.let { chats -> splitHidden(chats, hidden) }
+        combine(
+            repository.characters, repository.chatActivity, hiddenChats.hiddenChats, chatNames.names
+        ) { characters, activity, hidden, names ->
+            recentChats(characters, activity)
+                ?.map { chat -> chat.copy(ownName = chatNameKeys(chat).firstNotNullOfOrNull(names::get)) }
+                ?.let { chats -> splitHidden(chats, hidden) }
+                ?.let { list -> list.copy(visible = labelled(list.visible)) }
         }
 }
+
+/**
+ * Gives each chat its label. A character's only chat has none, unless the user named it: a file name alone
+ * can hold an old name of the character.
+ */
+private fun labelled(chats: List<RecentChat>): List<RecentChat> {
+    val files = chats.map { it.fileInfo() }
+    val byCharacter = chats.indices.groupBy { chats[it].character.id }
+    return chats.mapIndexed { index, chat ->
+        val file = files[index]
+        val others = byCharacter.getValue(chat.character.id) - index
+        if (others.isEmpty() && chat.ownName == null) return@mapIndexed chat
+        val label = ChatLabel(
+            name = chat.ownName ?: file?.name,
+            offshoot = file?.offshoot.takeIf { chat.ownName == null },
+            startedAt = file?.startedAt,
+            showTime = others.any { startedLaterOrEarlierThatDay(files[it]?.startedAt, file?.startedAt) }
+        )
+        chat.copy(label = label.takeUnless { it == ChatLabel() })
+    }
+}
+
+/** An avatar file keeps the character's first name (`Mara.png`, `Mara1.png`), and so do the chat files from then. */
+private fun RecentChat.fileInfo(): ChatFileInfo? {
+    val firstName = character.id.substringBeforeLast('.')
+    return chatFile?.let { chatFileInfo(it, listOf(character.name, firstName, firstName.trimEnd { c -> c.isDigit() })) }
+}
+
+/** A branch has the very same start as its chat, so the time wouldn't tell those two apart. */
+private fun startedLaterOrEarlierThatDay(other: LocalDateTime?, own: LocalDateTime?): Boolean =
+    other != null && own != null && other != own && other.toLocalDate() == own.toLocalDate()
 
 /**
  * Hidden entries match rows by SillyTavern's keys, so an entry for a chat that no longer exists
@@ -69,7 +112,7 @@ private fun recentChats(
             // Chats for a character that's no longer in the library are skipped.
             val character = charactersById[chat.characterId] ?: return@mapNotNull null
             if (isUntouched(chat, character)) return@mapNotNull null
-            RecentChat(character, chat.lastMessage, chat.lastMessageAt, chat.chatFile)
+            RecentChat(character, chat.lastMessage, chat.lastMessageAt, chat.chatFile, chat.chatId)
         }
         .take(RECENT_CHATS_LIMIT)
         .sortedWith(
