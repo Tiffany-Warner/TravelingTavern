@@ -37,7 +37,7 @@
             'Lines like that are thoughts, not speech. {{char}} knows their own thoughts, but nobody else heard them.',
         ].join('\n'),
         stir: "Something unexpected happens now. In your next reply, bring in one new event that fits this story, its place and its mood: a person, a problem, a discovery, a piece of news or a change around {{user}} and {{char}}. Make it matter, show it happening, and let {{char}} react in character. Don't decide what {{user}} does, thinks or says, and stop where {{user}} can respond. Don't mention this note.",
-        side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling.",
+        side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling. Format it the way your earlier replies are formatted, for example narration between *asterisks* and speech in quotation marks.",
     };
     /** What writes a reply on a tap: two of them, and a voice note (voice.js). */
     const ACTIONS = ['stir', 'side', 'voice'];
