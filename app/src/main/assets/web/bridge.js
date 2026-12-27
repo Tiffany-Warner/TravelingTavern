@@ -54,13 +54,29 @@
         return S.api.chatSaves.indexOf(pathOf(entry.name)) >= 0;
     }
 
+    /** When the page asked for the chat save [entry] (performance.now()): compress-saves.js sends it a moment later. */
+    function saveAskedAt(entry) {
+        const saves = window.__ttCompressSaves;
+        return saves ? saves.askedAt(entry.startTime) : entry.startTime;
+    }
+
     /**
-     * Calls [onSaved] once, when the page's own chat save request that started after this call
+     * The chat save [entry] is over and was asked for at [from] or later. One the server answered with 415 isn't over:
+     * compress-saves.js sends it once more, plain.
+     */
+    function isSaveSince(entry, from) {
+        if (!isChatSave(entry) || (window.__ttCompressSaves && entry.responseStatus === 415)) return false;
+        return saveAskedAt(entry) >= from;
+    }
+
+    /**
+     * Calls [onSaved] once, when the page's own chat save request that was asked for after this call
      * has completed (any status), or never; disarms itself after [maxMs]. Returns the disarm
      * function, or null without PerformanceObserver.
      */
     function observeChatSave(onSaved, maxMs) {
-        return observeRequest(isChatSave, onSaved, maxMs);
+        const armedAt = performance.now();
+        return observeRequest(function (entry) { return isSaveSince(entry, armedAt); }, onSaved, maxMs);
     }
 
     /**
@@ -1705,6 +1721,7 @@
         const observer = new PerformanceObserver(function (list) {
             list.getEntries().forEach(function (entry) {
                 if (status !== null || entry.startTime < armedAt || !isSameOriginPath(entry.name, path)) return;
+                if (isChatSave(entry) && !isSaveSince(entry, armedAt)) return;
                 status = entry.responseStatus || 0;
                 if (onStatus) onStatus();
             });
@@ -2366,7 +2383,7 @@
         if (unsavedChat) unsavedChat.stop();
         const mine = { key: openChatKey(), at: performance.now(), hasFailed: false };
         mine.stop = observeRequest(function (entry) {
-            if (!isChatSave(entry) || entry.startTime < from) return false;
+            if (!isChatSave(entry) || saveAskedAt(entry) < from) return false;
             mine.hasFailed = isFailed(entry);
             return !mine.hasFailed;
         }, function () {
@@ -2385,7 +2402,7 @@
         observeRequest(function (entry) {
             if (!isChatSave(entry)) return false;
             if (!unsavedChat && isFailed(entry)) {
-                noteSave(entry.startTime);
+                noteSave(saveAskedAt(entry));
                 if (unsavedChat) unsavedChat.hasFailed = true;
             }
             drawAfterReply();
