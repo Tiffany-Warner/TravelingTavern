@@ -1,16 +1,27 @@
 package com.tiffles.travelingtavern.ui.chat.pictures.large
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +34,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /** A picture shown large: its arrows, its menu and the dialog. */
 @RunWith(AndroidJUnit4::class)
@@ -132,5 +144,37 @@ class LargePictureContentTest {
         text(R.string.large_picture_delete_message).assertIsDisplayed()
         text(R.string.large_picture_delete).performClick()
         assertEquals(listOf<Any?>("delete"), calls)
+    }
+
+    /** A red picture with a green edge: the edge at the left of the screen says how much of it shows. */
+    @Test
+    fun twoFingersZoom_andOneFingerThenMovesItToItsEdge() {
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "zoom-test.png")
+        val bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).apply {
+            drawColor(Color.GREEN)
+            drawRect(40f, 40f, 360f, 360f, Paint().apply { color = Color.RED })
+        }
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        try {
+            showPicture(index = 0, count = 1) { copy(picture = picture.copy(pictures = listOf(ShownPicture("p0", file.toURI().toString(), "A red boat")))) }
+            val picture = composeRule.onNodeWithContentDescription(string(R.string.large_picture_from, "Ivy", "A red boat"))
+            composeRule.waitUntil(5_000) { isLeftEdge(green = true) }
+            picture.performTouchInput {
+                pinch(center - Offset(40f, 0f), center - Offset(width / 3f, 0f), center + Offset(40f, 0f), center + Offset(width / 3f, 0f))
+            }
+            composeRule.waitUntil(5_000) { isLeftEdge(green = false) }
+            repeat(4) { picture.performTouchInput { swipeRight() } }
+            composeRule.waitUntil(5_000) { isLeftEdge(green = true) }
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** Whether the left end of the picture's middle row is [green]; the picture is square and starts under the top bar (portrait). */
+    private fun isLeftEdge(green: Boolean): Boolean {
+        val map = composeRule.onRoot().captureToImage().toPixelMap()
+        val pixel = map[3, map.width / 2 + 200]
+        return if (green) pixel.green > 0.8f && pixel.red < 0.2f else pixel.red > 0.8f && pixel.green < 0.2f
     }
 }

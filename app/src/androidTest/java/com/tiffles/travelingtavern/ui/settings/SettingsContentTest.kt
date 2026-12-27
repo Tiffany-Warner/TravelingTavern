@@ -306,6 +306,8 @@ class SettingsContentTest {
                         protection = known(ExtensionState.Installed),
                         appVersion = VERSION,
                         presets = row,
+                        // Known, or its row says Checking too.
+                        pictures = PictureSettings(),
                         voice = VoiceService.None
                     ),
                     onOpenPersonas = {},
