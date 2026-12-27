@@ -64,13 +64,13 @@ import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookTie
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
-import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.CropFrame
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.LOREBOOK_COVER_RATIO
 import com.tiffles.travelingtavern.ui.components.LorebookCover
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
+import com.tiffles.travelingtavern.ui.components.dialogs.UntieLorebookDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
@@ -165,13 +165,12 @@ fun LorebookDetailScreen(
     }
     val untying = success?.untieCharacter
     if (success != null && untying != null) {
-        ConfirmDialog(
-            title = stringResource(R.string.lorebook_untie_title, success.name, untying.name),
-            message = stringResource(R.string.lorebook_untie_message),
-            confirmLabel = stringResource(R.string.lorebook_untie_action),
+        UntieLorebookDialog(
+            lorebookName = success.name,
+            characterName = untying.name,
+            isPrimary = success.untieIsPrimary,
             onConfirm = viewModel::confirmUntie,
-            onDismiss = viewModel::cancelUntie,
-            note = if (success.untieIsPrimary) stringResource(R.string.lorebook_untie_primary_note) else null
+            onDismiss = viewModel::cancelUntie
         )
     }
     if (deleteSheetOpen && success != null) {

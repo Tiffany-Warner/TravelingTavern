@@ -23,12 +23,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookTie
-import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
+import com.tiffles.travelingtavern.ui.components.dialogs.UntieLorebookDialog
 import com.tiffles.travelingtavern.ui.lorebooks.components.TieCharactersContent
 import com.tiffles.travelingtavern.ui.lorebooks.components.TiedToSection
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -183,57 +182,41 @@ class LorebookTiesContentTest {
 
     // ---- Untie confirmation ----------------------------------------------------------------
 
-    private fun showUntie(onConfirm: () -> Unit = {}, onDismiss: () -> Unit = {}) {
-        composeRule.setContent {
-            TravelingTavernTheme {
-                ConfirmDialog(
-                    title = context.getString(R.string.lorebook_untie_title, "Eldoria", "Elias"),
-                    message = context.getString(R.string.lorebook_untie_message),
-                    confirmLabel = context.getString(R.string.lorebook_untie_action),
-                    onConfirm = onConfirm,
-                    onDismiss = onDismiss
-                )
-            }
+    private var isPrimary by mutableStateOf(false)
+    private val untieCalls = mutableListOf<String>()
+
+    private fun showUntie() = composeRule.setContent {
+        TravelingTavernTheme {
+            UntieLorebookDialog(
+                lorebookName = "Eldoria",
+                characterName = "Elias",
+                isPrimary = isPrimary,
+                onConfirm = { untieCalls += "untie" },
+                onDismiss = { untieCalls += "cancel" }
+            )
         }
     }
 
     @Test
-    fun theUntieConfirmationNamesTheBookAndTheCharacter() {
+    fun untieNamesTheBookAndTheCharacter_andOnlyAPrimaryAddsTheExportLine() {
         showUntie()
 
         composeRule.onNodeWithText("Untie Eldoria from Elias?").assertIsDisplayed()
         composeRule.onNodeWithText("The lorebook itself is kept.").assertIsDisplayed()
-    }
+        composeRule.onNodeWithText(string(R.string.lorebook_untie_primary_note)).assertDoesNotExist()
 
-    @Test
-    fun aPrimaryUntieAddsTheExportLine() {
-        composeRule.setContent {
-            TravelingTavernTheme {
-                ConfirmDialog(
-                    title = context.getString(R.string.lorebook_untie_title, "Eldoria", "Mara"),
-                    message = context.getString(R.string.lorebook_untie_message),
-                    confirmLabel = context.getString(R.string.lorebook_untie_action),
-                    onConfirm = {},
-                    onDismiss = {},
-                    note = context.getString(R.string.lorebook_untie_primary_note)
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("An exported card will no longer include this lorebook.").assertIsDisplayed()
+        isPrimary = true
+        composeRule.onNodeWithText(string(R.string.lorebook_untie_primary_note)).assertIsDisplayed()
     }
 
     @Test
     fun untieConfirmsAndCancelDismisses() {
-        var confirmed = false
-        var dismissed = false
-        showUntie(onConfirm = { confirmed = true }, onDismiss = { dismissed = true })
+        showUntie()
 
         composeRule.onNodeWithText(string(R.string.lorebook_untie_action)).performClick()
         composeRule.onNodeWithText(string(R.string.lorebook_cancel)).performClick()
 
-        assertTrue(confirmed)
-        assertTrue(dismissed)
+        assertEquals(listOf("untie", "cancel"), untieCalls)
     }
 
     // ---- Delete lorebook details ----------------------------------------------------------

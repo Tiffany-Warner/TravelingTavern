@@ -55,7 +55,7 @@ import com.tiffles.travelingtavern.ui.characters.lorebooks.components.PrimaryLor
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.LorebookRow
-import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
+import com.tiffles.travelingtavern.ui.components.dialogs.UntieLorebookDialog
 import com.tiffles.travelingtavern.ui.components.entryCountLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -130,13 +130,12 @@ fun CharacterLorebooksScreen(
     }
     val untie = success?.untie
     if (success != null && untie != null) {
-        ConfirmDialog(
-            title = stringResource(R.string.lorebook_untie_title, untie.name, success.character.name),
-            message = stringResource(R.string.lorebook_untie_message),
-            confirmLabel = stringResource(R.string.lorebook_untie_action),
+        UntieLorebookDialog(
+            lorebookName = untie.name,
+            characterName = success.character.name,
+            isPrimary = untie.isPrimary,
             onConfirm = viewModel::confirmUntie,
-            onDismiss = viewModel::cancelUntie,
-            note = if (untie.isPrimary) stringResource(R.string.lorebook_untie_primary_note) else null
+            onDismiss = viewModel::cancelUntie
         )
     }
 }
