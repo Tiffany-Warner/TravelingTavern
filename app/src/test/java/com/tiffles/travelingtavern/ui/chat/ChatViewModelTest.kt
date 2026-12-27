@@ -1375,15 +1375,27 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `Write for me fills the field with impersonate's text`() = runTest {
+    fun `Write for me fills an empty field with impersonate's text`() = runTest {
         openReadyChat(here.chatFile)
-        viewModel.onInputChange("wave")
 
         viewModel.onWriteForMe()
         chat.impersonations.emit(WrittenForMe(here, "I wave back."))
 
         assertEquals(1, chat.impersonateCalls)
         assertEquals("I wave back.", viewModel.input)
+    }
+
+    @Test
+    fun `Write for me's text goes after what is typed, also what was typed while it was written`() = runTest {
+        openReadyChat(here.chatFile)
+        viewModel.onInputChange("Good")
+
+        viewModel.onWriteForMe()
+        viewModel.onInputChange("Good morning!")
+        chat.impersonations.emit(WrittenForMe(here, "I wave back."))
+
+        assertEquals("Good morning!\nI wave back.", viewModel.input)
+        assertEquals(mapOf(here to "Good morning!\nI wave back."), unsentTexts.texts)
     }
 
     @Test

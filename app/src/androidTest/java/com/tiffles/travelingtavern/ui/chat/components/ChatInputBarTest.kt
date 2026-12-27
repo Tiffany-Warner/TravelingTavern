@@ -60,7 +60,7 @@ class ChatInputBarTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 ChatInputBar(
                     text = text, generating = generating, canSend = false,
-                    onTextChange = { text = it }, onSend = {}, onWriteForMe = {}, onStop = {},
+                    onTextChange = { text = it }, onSend = {}, onWriteForMe = { calls += "writeForMe" }, onStop = {},
                     modifier = Modifier.width(WIDTH),
                     persona = personaName?.let { Persona("1.png", it, "", "", null, isActive = true, isDefault = false) },
                     onPersonaClick = { calls += "persona" },
@@ -147,6 +147,28 @@ class ChatInputBarTest {
         val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
         val bounds = mic().getUnclippedBoundsInRoot()
         assertTrue("$bounds beside the end of $field", bounds.bottom <= field.bottom && bounds.bottom >= field.bottom - 8.dp)
+    }
+
+    private fun wand() = composeRule.onNodeWithContentDescription(context.getString(R.string.chat_write_for_me))
+
+    @Test
+    fun writeForMe_isInFrontOfTheText_awayFromSend_onTheLastLine() {
+        text = "One\ntwo\nthree\nfour"
+        show()
+        val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        val send = composeRule.onNodeWithContentDescription(context.getString(R.string.chat_send)).getUnclippedBoundsInRoot()
+        val bounds = wand().assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp).getUnclippedBoundsInRoot()
+        assertTrue("$bounds beside the microphone", bounds.left >= mic().getUnclippedBoundsInRoot().right)
+        assertTrue("$bounds ends before the text of $field starts", bounds.right <= field.left + 16.dp)
+        assertTrue("$bounds far from Send, $send", send.left - bounds.right >= 100.dp)
+        assertTrue("$bounds beside the end of $field", bounds.bottom <= field.bottom && bounds.bottom >= field.bottom - 8.dp)
+    }
+
+    @Test
+    fun writeForMe_keepsItsWholeTouchArea_besideTheText() {
+        show()
+        wand().performTouchInput { listOf(centerLeft.copy(x = 1f), centerRight.copy(x = right - 1f)).forEach { down(it); up() } }
+        assertEquals(listOf("writeForMe", "writeForMe"), calls)
     }
 
     @Test

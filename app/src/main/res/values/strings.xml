@@ -426,8 +426,8 @@
     <string name="chat_sent_by">Sent by %1$s</string>
     <string name="chat_message_changed">This message has changed. Try again.</string>
     <string name="chat_action_failed">That didn\'t work. Try again.</string>
-    <string name="chat_send_busy">SillyTavern is still finishing the last reply. Your message wasn\'t sent.</string>
-    <string name="chat_reply_busy">SillyTavern is still finishing the last reply.</string>
+    <string name="chat_send_busy">SillyTavern is still saving the chat or finishing a reply. Your message wasn\'t sent.</string>
+    <string name="chat_reply_busy">SillyTavern is still saving the chat or finishing a reply.</string>
     <string name="chat_send_loading">SillyTavern is still loading this chat. Your message wasn\'t sent.</string>
     <string name="chat_send_not_loaded">SillyTavern couldn\'t load this chat. Your message wasn\'t sent.</string>
     <string name="chat_not_loaded">SillyTavern couldn\'t load this chat.</string>
