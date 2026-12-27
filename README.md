@@ -10,7 +10,7 @@ A native Android app for your self-hosted [SillyTavern](https://github.com/Silly
 
 [![Latest release](https://img.shields.io/github/v/release/Tiffany-Warner/TravelingTavern?label=release)](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)
 [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-what-you-need)
-[![SillyTavern 1.19 to 1.20.1](https://img.shields.io/badge/SillyTavern-1.19%20to%201.20.1-8A2BE2)](https://github.com/SillyTavern/SillyTavern)
+[![SillyTavern 1.19 and 1.20.1](https://img.shields.io/badge/SillyTavern-1.19%20and%201.20.1-8A2BE2)](https://github.com/SillyTavern/SillyTavern)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
 **[📥 Download](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)** · **[🚀 Get started](#-getting-started)** · **[🐛 Report a bug](https://github.com/Tiffany-Warner/TravelingTavern/issues)**
@@ -84,21 +84,21 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 |:-:|---|---|
 | ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to hide a chat (app only) or delete it |
 | ✅ | **Chat** | Message cards over the chat's background. Regenerate, Continue and swipes under the latest message; tap any message to copy, edit, branch, hide or delete. Write for me, new chat, delete and restart |
-| ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create a character; long press to edit or delete one |
+| ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create or import a character; long press to edit or delete one |
 | ✅ | **Character creator** | Every part of a character on one form, with token estimates and Draft with AI. Or import a character card |
 | ✅ | **Personas** | Tap the chip with your persona's name under the message box to switch persona for that chat, or create, edit and delete personas |
 | ✅ | **Lorebooks** | Search, filter, create, import and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
-| ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
+| ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write, or one of their greetings. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. **Mind read** shows what the character is secretly thinking, **Stir things up** makes something unexpected happen, and **Their side** retells the last scene the way the character saw it. You can edit all three prompts |
-| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. Get one back with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), or with a voice service like ElevenLabs. The AI only gets the text, never your recording |
+| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. With character voices set up in **Settings → Voice**, they answer with one too, or you can ask for one with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), or with a voice service like ElevenLabs. The chat AI only gets the text, never your recording. If you pick a voice service to turn your recordings into text, that service gets them |
 | ✅ | **Pictures** | **Scene → Picture** makes a selfie, a picture of the scene, or one you describe. Tap a picture to see it large, save it, or change it and make another. Set it up in **Settings → Image generation** with OpenRouter, Google AI Studio, or whatever SillyTavern's Image Generation uses. The service may charge for each picture. Needs SillyTavern 1.19.1 or newer |
 | ✅ | **Portraits** | Make a character's own picture: describe it, or have your chat AI write that for you, then crop it like a photo |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
-| ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
+| ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes. Your computer needs the TravelingTavern Extension for it ([more below](#-sillytavern-extensions)) |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Picture gallery** | All of a character's pictures on one page, to look at, save or delete |
@@ -118,7 +118,11 @@ Your phone (TravelingTavern)  ──── your network ────  Your compu
   in a built-in web view                               extensions, your API keys
 ```
 
-The app shows your real SillyTavern inside it. Your characters, chats, settings and extensions all stay in SillyTavern, exactly as on your computer: the app never builds prompts, never writes chat files and never keeps its own copy of your chats. SillyTavern keeps running on your computer, so the computer has to be on whenever you use the app.
+The app shows your real SillyTavern inside it. Your characters, chats, settings and extensions all stay in SillyTavern. SillyTavern still puts together the prompt for your replies and saves your chats, and the app never keeps its own copy of them.
+
+Some features do add to what the AI gets. **Scene**, **Real time** and **Voice notes** add a hidden note to a reply's prompt, and **Draft with AI** and **Pictures** send their own requests through SillyTavern. They only do that when you use them, and you can edit the prompts for Scene, Real time, voice notes and pictures in the app.
+
+SillyTavern keeps running on your computer, so the computer has to be on whenever you use the app.
 
 You don't HAVE to use Tailscale. It's just how I choose to connect, and it's what I recommend. Any way your phone can reach your SillyTavern over a network will work: the app just needs an address (IP and port, or a domain name) and access.
 
@@ -150,7 +154,7 @@ You don't HAVE to use Tailscale. It's just how I choose to connect, and it's wha
 <img src="docs/media/connect.png" alt="Connect screen" width="220" align="right">
 
 1. Open TravelingTavern. The **Connect** screen appears
-2. Enter your SillyTavern address, e.g. `http://100.64.0.2:8000` (Tailscale) or `http://192.168.1.50:8000` (home Wi-Fi). A bare `host:port` works too
+2. Enter your SillyTavern address, e.g. `http://100.64.0.2:8000` (Tailscale) or `http://192.168.1.50:8000` (home Wi-Fi). A bare `host:port` works too. If you use SillyTavern's login, turn on **Server requires authentication** and enter it
 3. Tap **Connect**. If the server answers, the app saves it and opens your chats. If not, it tells you what went wrong and keeps what you typed
 4. The app offers to install the [TravelingTavern Extension](#travelingtavern-extension-strongly-recommended). Tap **Install** (recommended) or **Not now**
 5. No model connected yet? Go to **Settings → API connections**
@@ -168,9 +172,9 @@ Extensions live in your SillyTavern, not in the app, so the app can only use wha
 
 ### TravelingTavern Extension (strongly recommended)
 
-SillyTavern saves whole files from whatever each open page has loaded. So a SillyTavern tab left open on your computer can save its older copy of your settings, lorebooks, chats or characters right over the changes you made on your phone.
+SillyTavern saves whole files from whatever each open page has loaded. So a SillyTavern tab left open on your computer can save its older copy of your settings, lorebooks, chats or characters right over the changes you made on your phone. It can happen the other way around too.
 
-The app already protects its own side. The [TravelingTavern Extension](https://github.com/Tiffany-Warner/TravelingTavern-Extension) protects your computer's side: only one page writes at a time, and any other page waits behind a **Use here** button until you switch to it. Install it once for your SillyTavern user and it covers every browser you use. The app offers to install it right after you first connect, or you can do it anytime in **Settings → Overwrite protection**, which also shows when an update is available.
+The app has its protection built in, but your computer needs it too. That's what the [TravelingTavern Extension](https://github.com/Tiffany-Warner/TravelingTavern-Extension) is for: only one page writes at a time, and any other page waits behind a **Use here** button until you switch to it. Install it once for your SillyTavern user and it covers every browser you use. The app offers to install it right after you first connect, or you can do it anytime in **Settings → Overwrite protection**, which also shows when an update is available.
 
 ### Recommended
 
@@ -231,6 +235,6 @@ Copyright (C) 2026 Tiffany Warner
 
 Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), the same license as SillyTavern. See [LICENSE](LICENSE).
 
-Third-party parts keep their own licenses: the Inter font (SIL Open Font License 1.1, [`licenses/Inter-OFL.txt`](licenses/Inter-OFL.txt)), code ported from the Aegis wrapper (ISC, notice in `TavernWebChromeClient.kt`) and Material Icons (Apache 2.0).
+Third-party parts keep their own licenses: the Inter font (SIL Open Font License 1.1, [`licenses/Inter-OFL.txt`](licenses/Inter-OFL.txt)), code ported from the Aegis wrapper (ISC, notice in `TavernWebChromeClient.kt`) and Material Icons (Apache 2.0). The full list is in the app, in **Settings → Open-source licenses**.
 
 <p align="right"><a href="#travelingtavern">↑ Back to top</a></p>
