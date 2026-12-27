@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.data.session.LeaseGate
 import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookFile
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
 import com.tiffles.travelingtavern.domain.model.pictures.OwnPictureWish
@@ -59,7 +60,7 @@ import kotlin.coroutines.resume
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
- * [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestLorebookImportOutcome], [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -130,7 +131,7 @@ class BridgeClient @Inject constructor(
      */
     suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
 
-    /** Makes room in the page for a file of [type] (its extension), a character card or a preset, given with [importPiece]. */
+    /** Makes room in the page for a file of [type] (its extension), a character card, a preset or a lorebook, given with [importPiece]. */
     suspend fun startImport(requestId: String, type: String) =
         run(BridgeScript.call("startImport", JsonPrimitive(requestId), JsonPrimitive(type)))
 
@@ -730,6 +731,23 @@ class BridgeClient @Inject constructor(
         BridgeScript.call(
             "requestAddOutcome", JsonPrimitive(requestId), JsonPrimitive(name), JsonArray(before.map(::JsonPrimitive)), JsonPrimitive(useRules)
         ),
+        CommandOrigin.App
+    )
+
+    /**
+     * Adds [file], handed over with [startImport] and [importPiece], as a lorebook called [name], once. Answered by
+     * `lorebookAdding` when it goes out and `lorebookResult`, both tagged [requestId]; [cancelImport] stops it before that.
+     */
+    suspend fun importLorebook(requestId: String, file: LorebookFile, name: String) = run(
+        BridgeScript.call(
+            "importLorebook", JsonPrimitive(requestId), JsonPrimitive(file.content.size), JsonPrimitive(name),
+            JsonPrimitive(file.entryCount), JsonPrimitive(file.isCardFormat)
+        )
+    )
+
+    /** Asks whether import [importId], sent as [name], is there. Answered by `lorebookResult` tagged [requestId]. */
+    suspend fun requestLorebookImportOutcome(requestId: String, importId: String, name: String) = run(
+        BridgeScript.call("requestLorebookImportOutcome", JsonPrimitive(requestId), JsonPrimitive(importId), JsonPrimitive(name)),
         CommandOrigin.App
     )
 

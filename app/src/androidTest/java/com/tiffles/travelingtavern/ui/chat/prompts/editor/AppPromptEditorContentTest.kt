@@ -1,5 +1,7 @@
 package com.tiffles.travelingtavern.ui.chat.prompts.editor
 
+import android.os.SystemClock
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -85,6 +87,7 @@ class AppPromptEditorContentTest {
         node(R.string.scene_prompt_bubble).assertDoesNotExist()
         node(R.string.scene_prompt_how_often).assertDoesNotExist()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Rain")
+        waitForKeyboard()
         node(R.string.mb_prompt_save).assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(listOf<Any>("Rain", "save"), calls) }
     }
@@ -254,6 +257,20 @@ class AppPromptEditorContentTest {
         openInfo()
         node(R.string.time_info_away_1).assertIsDisplayed()
         listOf(R.string.time_info_away_2, R.string.time_info_away_3, R.string.time_info_note).forEach { node(it).assertExists() }
+    }
+
+    /** Typing opens the keyboard, which moves Save: waits until Save has kept its place for a second. */
+    private fun waitForKeyboard() {
+        var place = Offset.Unspecified
+        var since = SystemClock.uptimeMillis()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            val now = node(R.string.mb_prompt_save).fetchSemanticsNode().positionOnScreen
+            if (now != place) {
+                place = now
+                since = SystemClock.uptimeMillis()
+            }
+            SystemClock.uptimeMillis() - since >= 1_000
+        }
     }
 
     private fun openInfo() {

@@ -27,6 +27,7 @@ import com.tiffles.travelingtavern.data.repository.ChatSessionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ContinueChatRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExtensionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.LorebookImportRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
@@ -80,6 +81,7 @@ import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.LorebookImportRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
@@ -191,6 +193,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPresetRepository(impl: PresetRepositoryImpl): PresetRepository
+
+    @Binds
+    abstract fun bindLorebookImportRepository(impl: LorebookImportRepositoryImpl): LorebookImportRepository
 
     @Binds
     abstract fun bindPresetImportRepository(impl: PresetImportRepositoryImpl): PresetImportRepository

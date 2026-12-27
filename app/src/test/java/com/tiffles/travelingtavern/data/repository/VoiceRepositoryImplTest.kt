@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.voice.PhoneVoiceReader
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.voice.SoundTakenException
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
@@ -18,6 +19,8 @@ import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailureException
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
@@ -155,21 +158,21 @@ class VoiceRepositoryImplTest {
     fun `a sample is made once, and again after it couldn't be played`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("sound") }
         coEvery { player.play(any(), any()) } returns true
-        assertTrue(repository.playSample(phoneVoice) {})
-        assertTrue(repository.playSample(phoneVoice) {})
+        assertNull(repository.playSample(phoneVoice) {})
+        assertNull(repository.playSample(phoneVoice) {})
         coVerify(exactly = 1) { speech.speak("Hi, it's me. Call me when you get this.", "a", any()) }
 
         coEvery { player.play(any(), any()) } returns false
-        assertFalse(repository.playSample(phoneVoice) {})
+        assertEquals(VoiceFailure.Failed, repository.playSample(phoneVoice) {})
         coEvery { player.play(any(), any()) } returns true
-        assertTrue(repository.playSample(phoneVoice) {})
+        assertNull(repository.playSample(phoneVoice) {})
         coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
 
         // During a call nothing is wrong with the file, and a new one may cost credits.
-        coEvery { player.play(any(), any()) } throws IllegalStateException("No sound")
-        assertFalse(repository.playSample(phoneVoice) {})
+        coEvery { player.play(any(), any()) } throws SoundTakenException()
+        assertEquals(VoiceFailure.SoundTaken, repository.playSample(phoneVoice) {})
         coEvery { player.play(any(), any()) } returns true
-        assertTrue(repository.playSample(phoneVoice) {})
+        assertNull(repository.playSample(phoneVoice) {})
         coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
     }
 
@@ -204,7 +207,7 @@ class VoiceRepositoryImplTest {
     @Test
     fun `a sample that wasn't made leaves nothing`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("half"); throw PhoneSpeechException("no") }
-        assertFalse(repository.playSample(phoneVoice) {})
+        assertEquals(VoiceFailure.Failed, repository.playSample(phoneVoice) {})
         assertTrue(folder.root.walk().none { it.isFile })
     }
 
@@ -273,7 +276,7 @@ class VoiceRepositoryImplTest {
         assertEquals(VoiceConnectResult.Connected, repository.connect(VoiceService.Kokoro, VoiceServiceForm(), ""))
         use("kokoro")
         coEvery { player.play(any(), any()) } answers { firstArg<File>().readText() == "sound" }
-        assertTrue(repository.playSample(Voice("af_heart", 1, "", "Heart", VoiceSampleFrom.Made("k"))) {})
+        assertNull(repository.playSample(Voice("af_heart", 1, "", "Heart", VoiceSampleFrom.Made("k"))) {})
         coVerify(exactly = 0) { client.makeVoiceSample(any(), any()) }
 
         val problems = mapOf(
@@ -316,19 +319,58 @@ class VoiceRepositoryImplTest {
             true
         }
         val kore = Voice("Kore", 1, "", "Kore", VoiceSampleFrom.Made("k"))
-        assertTrue(repository.playSample(kore) {})
-        assertTrue(repository.playSample(kore) {})
+        assertNull(repository.playSample(kore) {})
+        assertNull(repository.playSample(kore) {})
         coVerify(exactly = 1) { client.makeVoiceSample(any(), "Kore") }
 
         coEvery { client.makeVoiceSample(any(), "Puck") } answers { page("voiceSample", ""","requestId":"${firstArg<String>()}","ok":false"""); true }
-        assertFalse(repository.playSample(Voice("Puck", 2, "", "Puck", VoiceSampleFrom.Made("p"))) {})
+        assertEquals(VoiceFailure.Failed, repository.playSample(Voice("Puck", 2, "", "Puck", VoiceSampleFrom.Made("p"))) {})
 
         use("elevenlabs")
         coEvery { downloader.download("https://samples.example/r.mp3", any()) } answers { secondArg<File>().writeText("sound") }
-        assertTrue(repository.playSample(Voice("r", 1, "", "Rachel", VoiceSampleFrom.Ready("r", "https://samples.example/r.mp3"))) {})
-        assertFalse(repository.playSample(Voice("s", 2, "", "Mine", VoiceSampleFrom.Missing)) {})
+        assertNull(repository.playSample(Voice("r", 1, "", "Rachel", VoiceSampleFrom.Ready("r", "https://samples.example/r.mp3"))) {})
+        assertEquals(VoiceFailure.Failed, repository.playSample(Voice("s", 2, "", "Mine", VoiceSampleFrom.Missing)) {})
         coVerify(exactly = 2) { client.makeVoiceSample(any(), any()) }
         coVerify(exactly = 0) { speech.speak(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a sample says that it starts, and whether the volume is off`() = runBlocking {
+        coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("sound") }
+        val started = mutableListOf<Boolean>()
+        for (isVolumeOff in listOf(false, true)) {
+            coEvery { player.play(any(), any()) } answers { secondArg<(Boolean) -> Unit>()(isVolumeOff); true }
+            assertNull(repository.playSample(phoneVoice) { started += it })
+        }
+        assertEquals(listOf(false, true), started)
+    }
+
+    @Test
+    fun `a tap on a card's setup button is passed on, an unknown one isn't`() = runTest(UnconfinedTestDispatcher()) {
+        var taps = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.setUpTaps.collect { taps++ } }
+        page("voiceSetUpTapped", ""","action":"check"""")
+        page("voiceSetUpTapped", ""","action":"key"""")
+        page("voiceSetUpTapped", ""","action":"new one"""")
+        assertEquals(2, taps)
+    }
+
+    @Test
+    fun `why a sample or the list of a service failed`() = runBlocking {
+        use("elevenlabs")
+        val reasons = mapOf(
+            ""","error":"unreached"""" to VoiceFailure.Unreached, ""","error":"maybeBlocked"""" to VoiceFailure.MaybeBlocked,
+            ""","error":"noKey"""" to VoiceFailure.NoKey, ""","error":"refused"""" to VoiceFailure.Refused,
+            ""","error":"failed"""" to VoiceFailure.Failed, ""","error":"new one"""" to VoiceFailure.Failed, "" to VoiceFailure.Failed
+        )
+        reasons.forEach { (error, expected) ->
+            coEvery { client.makeVoiceSample(any(), any()) } answers { page("voiceSample", ""","requestId":"${firstArg<String>()}","ok":false$error"""); true }
+            assertEquals(expected, repository.playSample(Voice("r", 1, "", "Rachel", VoiceSampleFrom.Made("r"))) {})
+            coEvery { client.requestVoiceList(any()) } answers { page("voiceList", ""","requestId":"${firstArg<String>()}","ok":false$error"""); true }
+            assertEquals(expected, (repository.loadVoices().exceptionOrNull() as VoiceFailureException).why)
+        }
+        coVerify(exactly = reasons.size) { client.makeVoiceSample(any(), any()) }
+        assertTrue(folder.root.walk().none { it.isFile })
     }
 
     @Test

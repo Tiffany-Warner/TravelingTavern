@@ -127,7 +127,7 @@ class BridgeInstaller @Inject constructor(
     private companion object {
         const val TAG = "BridgeInstaller"
         const val LISTENER_NAME = "TravelingTavern"
-        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice-services.js", "web/voice-own.js", "web/voice-fix.js", "web/voice-to-text.js", "web/voice-words.js", "web/voice.js", "web/picture-request.js", "web/picture-routes.js", "web/picture-services.js", "web/picture-ask.js", "web/picture-maker.js", "web/picture-own.js", "web/picture-view.js", "web/picture-offer.js", "web/pictures.js", "web/gallery.js", "web/real-time.js", "web/presets.js", "web/bridge.js")
+        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice-services.js", "web/voice-own.js", "web/voice-fix.js", "web/voice-to-text.js", "web/voice-words.js", "web/voice.js", "web/picture-request.js", "web/picture-routes.js", "web/picture-services.js", "web/picture-ask.js", "web/picture-maker.js", "web/picture-own.js", "web/picture-view.js", "web/picture-offer.js", "web/pictures.js", "web/gallery.js", "web/real-time.js", "web/presets.js", "web/lorebook-import.js", "web/bridge.js")
         const val CLEAN_THEME_ASSET = "web/clean-theme.css"
         const val CLEAN_THEME_STYLE_ID = "tt-clean-theme"
         const val LEASE_ASSET = "web/session-lease.js"

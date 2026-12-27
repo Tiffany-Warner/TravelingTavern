@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.model.voice.VoiceQuality
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
@@ -84,6 +85,15 @@ internal fun BridgeMessage.VoiceConnectResult.toDomain(): VoiceConnectResult = w
     error == "newer" -> VoiceConnectResult.Newer
     error == "notSaved" -> VoiceConnectResult.NotSaved
     else -> VoiceConnectResult.Failed
+}
+
+/** The `error` of a sample or a voice list. */
+internal fun voiceFailureOf(error: String?): VoiceFailure = when (error) {
+    "unreached" -> VoiceFailure.Unreached
+    "maybeBlocked" -> VoiceFailure.MaybeBlocked
+    "noKey" -> VoiceFailure.NoKey
+    "refused" -> VoiceFailure.Refused
+    else -> VoiceFailure.Failed
 }
 
 /** What `connectVoiceService` takes: only [service]'s own fields. The result holds the key, so it is never logged. */

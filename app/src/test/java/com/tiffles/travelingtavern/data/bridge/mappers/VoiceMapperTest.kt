@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.data.bridge.mappers
 
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.model.voice.VoiceQuality
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
@@ -37,6 +38,13 @@ class VoiceMapperTest {
             mapOf("service" to "other", "key" to "k", "address" to "other address", "model" to "other model", "voices" to "other voices"),
             sent(VoiceService.Other)
         )
+    }
+
+    @Test
+    fun `an error the app doesn't know, or none, is just a failure`() {
+        assertEquals(VoiceFailure.NoKey, voiceFailureOf("noKey"))
+        assertEquals(VoiceFailure.Failed, voiceFailureOf("a new one"))
+        assertEquals(VoiceFailure.Failed, voiceFailureOf(null))
     }
 
     @Test

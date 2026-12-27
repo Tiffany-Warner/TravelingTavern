@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
+import com.tiffles.travelingtavern.ui.components.FieldLabel
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 

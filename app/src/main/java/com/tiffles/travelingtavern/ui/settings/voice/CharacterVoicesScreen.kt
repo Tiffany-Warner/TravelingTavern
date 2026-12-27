@@ -166,7 +166,7 @@ private fun Choices(state: CharacterVoicesUiState.Content, keyField: TextFieldSt
             ) {
                 Detail(stringResource(R.string.voice_service_detail))
                 if (state.isInUse) InUseLine()
-                VoiceServiceFields(state.service, keyField, actions.service)
+                VoiceServiceFields(state.service, keyField, actions.service, inUseMeanwhile = state.inUseMeanwhile)
             }
         }
     }

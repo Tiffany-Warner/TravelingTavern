@@ -212,7 +212,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Unknown -> Log.d(TAG, "Ignored unknown bridge message type: ${message.type}")
             is BridgeMessage.MessageReceived,
             is BridgeMessage.LorebookEntries, is BridgeMessage.LorebookResult, is BridgeMessage.TokenCount,
-            is BridgeMessage.ChatLorebook,
+            is BridgeMessage.LorebookAdding, is BridgeMessage.ChatLorebook,
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
             is BridgeMessage.CharacterDraft, is BridgeMessage.ImportResult, is BridgeMessage.CharacterIds,
             is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
@@ -220,7 +220,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VoiceSettingsResult, is BridgeMessage.VoiceConnectResult, is BridgeMessage.VoiceList,
             is BridgeMessage.VoiceModels, is BridgeMessage.VoiceSample, is BridgeMessage.VoiceMake, is BridgeMessage.VoiceCancel,
             is BridgeMessage.VoiceNoteResult, is BridgeMessage.VoiceTextResult,
-            is BridgeMessage.VoiceNoteTapped, is BridgeMessage.VoiceFixResult,
+            is BridgeMessage.VoiceNoteTapped, is BridgeMessage.VoiceSetUpTapped, is BridgeMessage.VoiceFixResult,
             is BridgeMessage.PictureSettingsResult, is BridgeMessage.PictureModels,
             is BridgeMessage.PictureResult, BridgeMessage.PictureStopped, is BridgeMessage.PictureRefused, is BridgeMessage.PictureDescribe,
             is BridgeMessage.PictureChange, is BridgeMessage.PictureSetUp, is BridgeMessage.PictureOpened, is BridgeMessage.PictureDeleted,
@@ -250,6 +250,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.Personas -> "personas (${items.size})"
         is BridgeMessage.PersonaResult -> if (ok) "personaResult ok" else "personaResult ${error.orEmpty()}"
         is BridgeMessage.LorebookResult -> if (ok) "lorebookResult ok" else "lorebookResult ${error.orEmpty()}"
+        is BridgeMessage.LorebookAdding -> "lorebookAdding"
         is BridgeMessage.ChatLorebook -> if (ok) "chatLorebook ok memoryBooks=$memoryBooks" else "chatLorebook ${error.orEmpty()}"
         is BridgeMessage.ChatResult -> if (ok) "chatResult ok" else "chatResult ${error.orEmpty()}"
         is BridgeMessage.CharacterResult -> if (ok) "characterResult ok" else "characterResult ${error.orEmpty()}"
@@ -285,6 +286,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.VoiceNoteResult -> if (ok) "voiceNoteResult ok" else "voiceNoteResult ${error.orEmpty()}"
         is BridgeMessage.VoiceTextResult -> "voiceTextResult ok=$ok"
         is BridgeMessage.VoiceNoteTapped -> "voiceNoteTapped $action"
+        is BridgeMessage.VoiceSetUpTapped -> "voiceSetUpTapped $action"
         is BridgeMessage.VoiceFixResult -> if (ok) "voiceFixResult ok" else "voiceFixResult ${error.orEmpty()}"
         is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"

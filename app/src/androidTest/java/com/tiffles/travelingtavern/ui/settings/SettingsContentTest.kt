@@ -95,15 +95,16 @@ class SettingsContentTest {
     fun groupHeadersAreHeadingsAboveTheirRowsInOrder() {
         show()
 
-        // Each header, then the group's rows: You, Connection, SillyTavern, This app.
+        // Each header, then the group's rows: Connection, Chats, SillyTavern, This app.
         val order = listOf(
-            R.string.settings_group_you,
-            R.string.settings_personas,
             R.string.settings_group_connection,
+            R.string.settings_server,
             R.string.api_title,
+            R.string.settings_group_chats,
+            R.string.settings_personas,
             R.string.presets_title,
             R.string.voice_title,
-            R.string.settings_server,
+            R.string.pictures_title,
             R.string.settings_group_sillytavern,
             R.string.protection_title,
             R.string.settings_open_full,
@@ -113,8 +114,8 @@ class SettingsContentTest {
         val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
         listOf(
-            R.string.settings_group_you,
             R.string.settings_group_connection,
+            R.string.settings_group_chats,
             R.string.settings_group_sillytavern,
             R.string.settings_group_this_app
         ).forEach { header ->
@@ -124,14 +125,13 @@ class SettingsContentTest {
     }
 
     @Test
-    fun memoryBooksRow_namesTheDefaultProfile_betweenConnectionAndSillyTavern() {
+    fun memoryBooksRow_namesTheDefaultProfile_lastInChats() {
         show(SettingsUiState(serverAddress = SERVER, appVersion = VERSION, memoryBooks = MemoryBooksRow.Named("Main")))
 
-        val order = listOf(R.string.settings_server, R.string.settings_group_memories, R.string.settings_memory_books, R.string.settings_group_sillytavern)
+        val order = listOf(R.string.pictures_title, R.string.settings_memory_books, R.string.settings_group_sillytavern)
             .map { string(it) }
         val tops = order.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertTrue("Settings order: $order at $tops", tops.zipWithNext().all { (above, below) -> above < below })
-        composeRule.onNodeWithText(string(R.string.settings_group_memories)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText(string(R.string.settings_memory_books_default, "Main")).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_memory_books)).performClick()
         assertEquals(1, memoryBooks)
@@ -141,7 +141,6 @@ class SettingsContentTest {
     fun memoryBooksRow_isLeftOutWhileMemoryBooksIsOff() {
         show()
         composeRule.onAllNodesWithText(string(R.string.settings_memory_books)).assertCountEquals(0)
-        composeRule.onAllNodesWithText(string(R.string.settings_group_memories)).assertCountEquals(0)
     }
 
     @Test

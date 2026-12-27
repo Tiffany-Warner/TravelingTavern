@@ -1004,7 +1004,16 @@
                  * empty) and saves settings debounced. Answers nothing. Verified in 1.19.1.
                  */
                 setAuxBooks: 'charSetAuxWorlds',
+                /**
+                 * (File) adds a lorebook named like the file, through /api/worldinfo/import. Converts NovelAI, Agnai
+                 * and RisuAI files. Asks in a pop-up before it replaces one that is in `names`; answers nothing and
+                 * keeps its errors to itself; opens the new one in the editor. Tried on 1.20.1; the same in 1.19.1's source.
+                 */
+                importFile: 'importWorldInfo',
             }),
+            /** How long SillyTavern waits before it saves a change in its lorebook editor: one timer for all lorebooks (world-info.js `saveWorldDebounced`). */
+            editorSaveDelayMs: 1000,
+            fileEnd: '.json',
             /** world_info.charLore: [{ name: avatar without extension, extraBooks: [names] }]. */
             charLore: 'charLore',
             charLoreName: 'name',
@@ -1024,6 +1033,10 @@
             convertCharacterBook: 'convertCharacterBook',
             bookName: 'name',
             bookEntryId: 'id',
+            /** A lorebook file in the card format of V3 cards: `{ spec: 'lorebook_v3', data: character_book }`. */
+            bookSpec: 'spec',
+            bookSpecV3: 'lorebook_v3',
+            bookSpecData: 'data',
             /**
              * The chat's own lorebook: chat_metadata.world_info (world-info.js METADATA_KEY), one name
              * or no key. SillyTavern treats a name that isn't in `names` as none. Its chat lorebook

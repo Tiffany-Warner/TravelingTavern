@@ -166,16 +166,41 @@ class SceneViewModel @Inject constructor(
         return before.voiceSheet == VoiceSheetUse.GetVoiceNote && chatFile != null && before.voiceSheetChat == chatFile
     }
 
+    val isVoiceSheetOpen: Boolean get() = sheet.value.voiceSheet != null
+
     /** Character voices opens from chat [chatFile], so that setting them up there goes on with the voice sheet. */
     fun onSetUpVoices(chatFile: String?) {
         savedStateHandle[KEY_SET_UP_FROM] = chatFile
+        savedStateHandle[KEY_SET_UP_SHEET] = null
     }
 
-    /** Voices were set up: whether that began in [chatFile], the chat that is open now. True once. */
-    fun takeSetUp(chatFile: String?): Boolean {
-        val from = savedStateHandle.remove<String>(KEY_SET_UP_FROM)
-        return from != null && from == chatFile
+    /** Character voices opens from the voice sheet, which closes now and opens again on the way back. */
+    fun onSetUpVoicesFromSheet() {
+        val before = sheet.getAndUpdate { it.copy(voiceSheet = null, voiceSheetChat = null) }
+        // A second tap while the sheet closes.
+        val use = before.voiceSheet ?: return
+        savedStateHandle[KEY_SET_UP_FROM] = before.voiceSheetChat
+        savedStateHandle[KEY_SET_UP_SHEET] = use.name
     }
+
+    /**
+     * Chat shows [chatFile] again after Character voices, where voices were set up or not ([isSetUp]): the voice sheet to open
+     * now, or null when there is none or another chat is open. Answers once.
+     */
+    fun takeSetUp(chatFile: String?, isSetUp: Boolean): VoiceSheetUse? {
+        val from = savedStateHandle.remove<String>(KEY_SET_UP_FROM)
+        val before = savedStateHandle.remove<String>(KEY_SET_UP_SHEET)?.let(VoiceSheetUse::valueOf)
+        return when {
+            from == null || from != chatFile -> null
+            isSetUp -> before ?: VoiceSheetUse.GetVoiceNote
+            // Turned off there: no voices to choose from.
+            voices.service.value == VoiceService.None -> null
+            else -> before
+        }
+    }
+
+    /** A tap on Check setup or Add a key under a voice note in the chat. */
+    val setUpTaps: Flow<Unit> = voices.setUpTaps
 
     /** Chat isn't showing any more: a voice note that plays stops, and none starts. */
     fun onChatLeft() = voices.stopVoiceNote()
@@ -215,6 +240,7 @@ class SceneViewModel @Inject constructor(
 
     internal companion object {
         private const val KEY_SET_UP_FROM = "voicesSetUpFrom"
+        private const val KEY_SET_UP_SHEET = "voicesSetUpSheet"
         private val STOP_TIMEOUT = 5.seconds
         val LOAD_LIMIT = 10.seconds
     }

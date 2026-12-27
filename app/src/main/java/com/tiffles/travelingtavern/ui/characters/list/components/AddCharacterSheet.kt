@@ -1,30 +1,20 @@
 package com.tiffles.travelingtavern.ui.characters.list.components
 
 import android.content.res.Configuration
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,6 +24,7 @@ import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardImport
 import com.tiffles.travelingtavern.ui.characters.list.AddCharacterEvents
 import com.tiffles.travelingtavern.ui.characters.list.AddCharacterState
 import com.tiffles.travelingtavern.ui.characters.list.AddCharacterStep
+import com.tiffles.travelingtavern.ui.components.ChoiceRow
 import com.tiffles.travelingtavern.ui.components.ImportFailed
 import com.tiffles.travelingtavern.ui.components.ImportRunning
 import com.tiffles.travelingtavern.ui.components.ImportSheet
@@ -91,37 +82,6 @@ private fun ChoosingContent(canImport: Boolean, events: AddCharacterEvents) {
     }
 }
 
-@Composable
-private fun ChoiceRow(
-    @DrawableRes icon: Int,
-    @StringRes label: Int,
-    @StringRes line: Int,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(vertical = 8.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(painterResource(icon), contentDescription = null)
-        Column {
-            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(line),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
 @StringRes
 private fun CardImportFailure.textRes(): Int = when (this) {
     CardImportFailure.WrongType -> R.string.import_card_wrong_type
@@ -132,8 +92,6 @@ private fun CardImportFailure.textRes(): Int = when (this) {
     CardImportFailure.NothingAdded -> R.string.import_card_nothing_added
     CardImportFailure.MaybeAdded -> R.string.create_character_maybe_saved
 }
-
-private const val DISABLED_ALPHA = 0.38f
 
 @Preview(name = "Choosing · light", showBackground = true)
 @Preview(name = "Choosing · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
@@ -69,9 +70,18 @@ data class VoiceServiceActions(
     val onCancel: () -> Unit = {}
 )
 
-/** The voice service and what it needs. [keyField] belongs to the ViewModel; a key is never in [state]. */
+/**
+ * The voice service and what it needs. [keyField] belongs to the ViewModel; a key is never in [state]. [inUseMeanwhile]:
+ * what stays in use until this service is connected.
+ */
 @Composable
-fun VoiceServiceFields(state: VoiceServiceState, keyField: TextFieldState, actions: VoiceServiceActions, modifier: Modifier = Modifier) {
+fun VoiceServiceFields(
+    state: VoiceServiceState,
+    keyField: TextFieldState,
+    actions: VoiceServiceActions,
+    modifier: Modifier = Modifier,
+    inUseMeanwhile: VoiceService? = null
+) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var info by rememberSaveable { mutableStateOf<VoiceServiceInfo?>(null) }
     val enabled = !state.isConnecting
@@ -89,6 +99,7 @@ fun VoiceServiceFields(state: VoiceServiceState, keyField: TextFieldState, actio
                 VoiceService.None, VoiceService.ThisPhone, null -> null
             }
         )
+        if (inUseMeanwhile != null && state.service != null) StaysInUseCard(inUseMeanwhile, until = state.service)
         when (state.service) {
             VoiceService.ElevenLabs -> {
                 KeyField(keyField, state.hasSavedKey, enabled, onInfo = { info = VoiceServiceInfo.ElevenLabsKey })
@@ -107,6 +118,24 @@ fun VoiceServiceFields(state: VoiceServiceState, keyField: TextFieldState, actio
         VoiceServiceSheet(onPick = { choosing = false; actions.onPickService(it) }, onDismiss = { choosing = false })
     }
     info?.let { VoiceServiceInfoSheet(it, onDismiss = { info = null }) }
+}
+
+/** Picking a service changes nothing yet: [service] goes on until [until] is connected. */
+@Composable
+private fun StaysInUseCard(service: VoiceService, until: VoiceService) {
+    val next = stringResource(if (until == VoiceService.Other) R.string.voice_stays_until_other else until.nameRes())
+    val text = when (service) {
+        VoiceService.ThisPhone -> stringResource(R.string.voice_stays_phone, next)
+        VoiceService.Other -> stringResource(R.string.voice_stays_other, next)
+        else -> stringResource(R.string.voice_stays, stringResource(service.nameRes()), next)
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val color = MaterialTheme.colorScheme.onSurfaceVariant
+            Icon(Icons.Outlined.Info, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
+        }
+    }
 }
 
 @Composable
@@ -362,8 +391,8 @@ internal fun Hint(text: String) =
 private const val KOKORO_PAGE = "https://github.com/remsky/Kokoro-FastAPI"
 
 @Composable
-private fun FieldsPreview(state: VoiceServiceState) = TravelingTavernTheme {
-    Surface { VoiceServiceFields(state, TextFieldState(), VoiceServiceActions(), modifier = Modifier.padding(16.dp)) }
+private fun FieldsPreview(state: VoiceServiceState, inUseMeanwhile: VoiceService? = null) = TravelingTavernTheme {
+    Surface { VoiceServiceFields(state, TextFieldState(), VoiceServiceActions(), Modifier.padding(16.dp), inUseMeanwhile) }
 }
 
 @Preview(name = "OpenRouter · light", showBackground = true)
@@ -380,7 +409,7 @@ private fun OpenRouterFieldsPreview() = FieldsPreview(
 
 @Preview(name = "ElevenLabs", showBackground = true)
 @Composable
-private fun ElevenLabsFieldsPreview() = FieldsPreview(VoiceServiceState(VoiceService.ElevenLabs))
+private fun ElevenLabsFieldsPreview() = FieldsPreview(VoiceServiceState(VoiceService.ElevenLabs), inUseMeanwhile = VoiceService.Kokoro)
 
 @Preview(name = "Kokoro", showBackground = true)
 @Composable

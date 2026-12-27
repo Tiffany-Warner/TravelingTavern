@@ -509,6 +509,15 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `an imported lorebook, never logging its name`() {
+        val adding = parse("""{"v":1,"type":"lorebookAdding","requestId":"l1","name":"Secret"}""")
+        val result = parse("""{"v":1,"type":"lorebookResult","requestId":"l1","ok":true,"name":"Secret"}""")
+        assertEquals(BridgeMessage.LorebookAdding("l1", "Secret"), adding)
+        listOf(adding, result).forEach { assertFalse("Secret" in it.toString()) }
+        assertNull(parse("""{"v":1,"type":"lorebookAdding","requestId":"l1"}"""))
+    }
+
+    @Test
     fun `the app's prompts and the answer to a change, never logging a text`() {
         val prompts = parse(
             """{"v":1,"type":"appPrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +
@@ -558,6 +567,11 @@ class BridgeMessageParserTest {
         )
         assertEquals(BridgeMessage.VoiceNoteTapped("fix", "Theo.png", "Theo - 1", 3, "today", "Call me.", isLatest = false), tapped)
         assertFalse(tapped.toString().contains("Call me"))
+        for (action in listOf("key", "check")) {
+            assertEquals(BridgeMessage.VoiceSetUpTapped(action), parse("""{"v":1,"type":"voiceSetUpTapped","action":"$action"}"""))
+        }
+        assertNull(parse("""{"v":1,"type":"voiceSetUpTapped","action":"new one"}"""))
+        assertNull(parse("""{"v":1,"type":"voiceSetUpTapped"}"""))
         assertEquals(
             BridgeMessage.VoiceFixResult("v7", ok = false, error = "noReply"),
             parse("""{"v":1,"type":"voiceFixResult","requestId":"v7","ok":false,"error":"noReply"}""")
@@ -570,6 +584,15 @@ class BridgeMessageParserTest {
         val sample = parse("""{"v":1,"type":"voiceSample","requestId":"v3","ok":true,"audio":"AQID"}""")
         assertEquals(BridgeMessage.VoiceSample("v3", ok = true, audio = "AQID"), sample)
         assertFalse(sample.toString().contains("AQID"))
+        assertEquals(
+            BridgeMessage.VoiceSample("v3", ok = false, error = "new one"),
+            parse("""{"v":1,"type":"voiceSample","requestId":"v3","ok":false,"error":"new one"}""")
+        )
+        assertEquals(BridgeMessage.VoiceList("v4", ok = false), parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":false}"""))
+        assertEquals(
+            BridgeMessage.VoiceList("v4", ok = false, error = "noKey"),
+            parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":false,"error":"noKey"}""")
+        )
         assertNull(parse("""{"v":1,"type":"voiceConnectResult","ok":true}"""))
         assertNull(parse("""{"v":1,"type":"voiceList","requestId":"v4","ok":true,"voices":[{"name":"No id","key":"k"}]}"""))
         assertNull(parse("""{"v":1,"type":"voiceModels","requestId":"v5","ok":true,"models":[{"id":"a"}]}"""))

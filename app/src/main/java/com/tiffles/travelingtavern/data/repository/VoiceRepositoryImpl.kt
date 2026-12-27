@@ -5,18 +5,22 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.data.bridge.mappers.voiceFailureOf
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.voice.PhoneSpeech
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceReader
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.voice.SoundTakenException
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailureException
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -121,7 +126,7 @@ class VoiceRepositoryImpl @Inject constructor(
 
     private suspend fun readServiceVoices(setup: VoiceSetup): Voices {
         val answer = ask<BridgeMessage.VoiceList>(LIST_LIMIT, { it.requestId }) { client.requestVoiceList(it) }
-        if (answer?.ok != true) throw IOException("No answer")
+        if (answer?.ok != true) throw VoiceFailureException(voiceFailureOf(answer?.error))
         return answer.toDomain(setup.service).also { serviceVoices.value = setup to it }
     }
 
@@ -139,12 +144,12 @@ class VoiceRepositoryImpl @Inject constructor(
         else -> VoiceServiceChange.Failed
     }
 
-    override suspend fun playSample(voice: Voice, onStarted: () -> Unit): Boolean = trying("Sample not played") {
+    override suspend fun playSample(voice: Voice, onStarted: (isVolumeOff: Boolean) -> Unit): VoiceFailure? = trying("Sample not played") {
         val from = voice.sample
         val key = when (from) {
             is VoiceSampleFrom.Made -> from.key
             is VoiceSampleFrom.Ready -> from.key
-            VoiceSampleFrom.Missing -> return@trying false
+            VoiceSampleFrom.Missing -> return@trying VoiceFailure.Failed
         }
         val file = withContext(Dispatchers.IO) {
             files.sampleFile(key).takeIf { it.exists() } ?: keepSample(key) { fill(voice, from, it) }
@@ -152,8 +157,14 @@ class VoiceRepositoryImpl @Inject constructor(
         val played = player.play(file, onStarted)
         // Whatever was wrong with the file, the next tap makes a new one. Without the sound, play throws and the file stays.
         if (!played) withContext(Dispatchers.IO) { file.delete() }
-        played
-    }.getOrDefault(false)
+        if (played) null else VoiceFailure.Failed
+    }.getOrElse {
+        when (it) {
+            is VoiceFailureException -> it.why
+            is SoundTakenException -> VoiceFailure.SoundTaken
+            else -> VoiceFailure.Failed
+        }
+    }
 
     /** Puts [voice]'s sample in [file]. */
     private suspend fun fill(voice: Voice, from: VoiceSampleFrom, file: File) {
@@ -162,7 +173,7 @@ class VoiceRepositoryImpl @Inject constructor(
             from is VoiceSampleFrom.Ready -> downloader.download(from.url, file)
             service?.isOutsidePhone == true -> {
                 val answer = ask<BridgeMessage.VoiceSample>(limitOf(service) + ANSWER_EXTRA, { it.requestId }) { client.makeVoiceSample(it, voice.id) }
-                file.writeSound(answer?.takeIf { it.ok }?.audio ?: throw IOException("No sample"))
+                file.writeSound(answer?.takeIf { it.ok }?.audio ?: throw VoiceFailureException(voiceFailureOf(answer?.error)))
             }
             else -> withTimeoutOrNull(PHONE_SAMPLE_LIMIT) { speech.speak(SAMPLE_TEXT, voice.id, file) } ?: throw IOException("Too slow")
         }
@@ -182,6 +193,8 @@ class VoiceRepositoryImpl @Inject constructor(
     }
 
     private fun File.writeSound(base64: String) = writeBytes(Base64.getDecoder().decode(base64))
+
+    override val setUpTaps: Flow<Unit> = bridge.messages.filterIsInstance<BridgeMessage.VoiceSetUpTapped>().map { }
 
     override fun stopVoiceNote() {
         scope.launch { client.stopVoiceNote() }

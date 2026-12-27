@@ -7,7 +7,8 @@
 // request. After a lost answer the app compares `requestCharacterIds` from before and after, and calls
 // `finishImport` for what turned out to be new.
 //
-// Presets (presets.js) takes a file that was handed over the same way through `handedFile`.
+// Presets (presets.js) and lorebooks (lorebook-import.js) take a file that was handed over the same way
+// through `handedFile`.
 //
 // Nothing about the file is ever logged or posted: not its name, its content or SillyTavern's error text.
 (function () {

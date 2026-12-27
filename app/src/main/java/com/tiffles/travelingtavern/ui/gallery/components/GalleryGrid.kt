@@ -126,7 +126,7 @@ private fun GalleryCell(picture: GalleryPicture, label: String, reads: Int, onCl
         contentAlignment = Alignment.Center
     ) {
         if (isFailed) {
-            Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_broken_image), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current).data(picture.url).memoryCacheKeyExtra("try", "$tries").build(),

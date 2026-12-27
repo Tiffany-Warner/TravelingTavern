@@ -371,9 +371,13 @@
             if (hasItsKey(plan, state)) return;
             if (leftBehind(plan.service, plan, state)) await activate(slot, plan.keyId);
             else if (plan.service === 'other' && !plan.keyId && isOurs(slot, state)) await activateStandIn(slot, state);
-            else throw new Error('Another key');
+            else throw needsKey();
             state = await readKeys(signal);
-            if (!hasItsKey(plan, state)) throw new Error('Another key');
+            if (!hasItsKey(plan, state)) throw needsKey();
+        }
+
+        function needsKey() {
+            return Object.assign(new Error('Another key'), { needsKey: true });
         }
 
         /** ElevenLabs has a slot of its own, so a key the user put there elsewhere is as good. */
@@ -461,7 +465,7 @@
 
         async function fetchElevenVoices(signal) {
             const response = await kit.postJson(kit.context(), V.elevenLabsVoices, {}, signal);
-            if (!response.ok) throw new Error('No voices');
+            if (!response.ok) throw Object.assign(new Error('No voices'), { isRefused: isServicesAnswer(response) });
             const list = (await response.json()).voices;
             if (!Array.isArray(list)) throw new Error('No voices');
             return list.filter(function (voice) { return isObject(voice) && trimmed(voice.voice_id); }).map(function (voice) {
@@ -477,8 +481,9 @@
 
         /** OpenRouter's speech models that can send a file the phone plays, by name: `{ id, name, voices, format }`. */
         async function fetchModels(signal) {
-            const response = await fetch(OPENROUTER_MODELS, { signal: signal, credentials: 'omit' });
-            if (!response.ok) throw new Error('No models');
+            const response = await fetch(OPENROUTER_MODELS, { signal: signal, credentials: 'omit' })
+                .catch(function (e) { throw Object.assign(e, { isUnreached: true }); });
+            if (!response.ok) throw Object.assign(new Error('No models'), { isRefused: true });
             const list = (await response.json()).data;
             if (!Array.isArray(list)) throw new Error('No models');
             return list.filter(function (model) { return isObject(model) && trimmed(model.id); }).map(function (model) {
@@ -626,8 +631,13 @@
 
         // ---- Reading aloud
 
-        /** Has [plan]'s service, whose key is known to be the active one, read [text] in [voice]; the clip. Asks once. */
-        async function speak(plan, voice, text, signal) {
+        /** SillyTavern passes a service's error on with this status; every other one is about SillyTavern itself. */
+        function isServicesAnswer(response) {
+            return response.status === 500;
+        }
+
+        /** Has [plan]'s service, whose key is known to be the active one, read [text] in [voice]; the clip. Asks once. [onAnswer] runs when it has answered. */
+        async function speak(plan, voice, text, signal, onAnswer) {
             const response = plan.service === 'elevenlabs' ?
                 await kit.postJson(kit.context(), V.elevenLabsSpeech, {
                     [V.elevenLabsVoice]: voice, [V.elevenLabsRequest]: { [V.elevenLabsModel]: plan.model, [V.elevenLabsText]: text },
@@ -636,29 +646,42 @@
                     [V.speechAddress]: plan.endpoint, [V.speechModel]: plan.model, [V.speechText]: text,
                     [V.speechVoice]: voice, [V.speechFormat]: plan.format, [V.speechSpeed]: 1,
                 }, signal);
+            if (onAnswer) onAnswer();
             if (!response.ok) {
                 const isUnreached = plan.service !== 'elevenlabs' && (await response.text()) === V.speechUnreached;
-                throw Object.assign(new Error('No audio'), { isUnreached: isUnreached });
+                throw Object.assign(new Error('No audio'), { isUnreached: isUnreached, isRefused: !isUnreached && isServicesAnswer(response) });
             }
             return clipOf(new Uint8Array(await response.arrayBuffer()), options.bars);
         }
 
-        /** Has the service in use read [text] as [characterId]: `{ blob, seconds, wave, by }`. Throws when it couldn't, or [controller] ends it. */
+        /** [speak] with the right key, once: [request] remembers how far it got. */
+        function speakWithKey(request, plan, voice, text, signal) {
+            return sendWithKey(plan, signal, function () {
+                request.isAsked = true;
+                return speak(plan, voice, text, signal, function () { request.isAnswered = true; });
+            });
+        }
+
+        /**
+         * Has the service in use read [text] as [characterId]: `{ blob, seconds, wave, by }`. Throws when it couldn't, or
+         * [controller] ends it; the error says `why` ([reasonOf]) and which `service`.
+         */
         async function make(text, characterId, controller) {
-            const service = options.inUse();
+            const request = newRequest(controller);
+            const service = request.service;
             const plan = planOf(service, saved(service));
             try {
                 return await limited(LIMITS[service].audio, controller, async function (signal) {
                     // ElevenLabs' list needs the key too. The lists can take a while, so the last look is right before the text goes.
                     if (service === 'elevenlabs' && !elevenVoices) await holdKey(plan, signal);
                     const voice = await voiceFor(plan, characterId);
-                    const clip = await sendWithKey(plan, signal, function () { return speak(plan, voice, text, signal); });
+                    const clip = await speakWithKey(request, plan, voice, text, signal);
                     return Object.assign(clip, { by: service + ':' + voice });
                 });
             } catch (e) {
                 // A voice or a model may be gone since the lists were read.
                 elevenVoices = models = null;
-                throw e;
+                throw Object.assign(new Error('No audio'), { name: String(e && e.name), why: await reasonOf(request, e), service: service });
             }
         }
 
@@ -819,26 +842,50 @@
 
         // ---- For the app
 
-        function answering(type, requestId, work) {
+        /** [whyNot], when given, says in one word of ours what the error means for the app. */
+        function answering(type, requestId, work, whyNot) {
             work().then(function (result) {
                 kit.post(type, Object.assign({ requestId: requestId, ok: true }, result));
-            }, function (e) {
+            }, async function (e) {
                 kit.postError('Voice request failed: ' + (e && e.name));
-                kit.post(type, { requestId: requestId, ok: false });
+                kit.post(type, Object.assign({ requestId: requestId, ok: false }, whyNot ? { error: await whyNot(e) } : {}));
             });
         }
 
-        /** Answers `voiceList` tagged [requestId]: the voices of the service in use, read anew. */
+        /** One request to the service in use, from the tap on: what [reasonOf] needs once it has failed. [controller] ends it. */
+        function newRequest(controller = new AbortController()) {
+            const service = options.inUse();
+            // Kokoro's address isn't saved while it is the usual one.
+            const form = Object.assign({ address: KOKORO_ADDRESS }, saved(service), { service: service });
+            return { service: service, form: form, controller: controller, isAsked: false, isAnswered: false };
+        }
+
+        /**
+         * Why [request] ended with [e]: `unreached` (the service didn't answer), `maybeBlocked` (the same, and SillyTavern may
+         * be blocking its address), `noKey`, `refused` (it answered with an error) or `failed`. Never the service's own words.
+         * ElevenLabs is never `unreached`: SillyTavern answers the same when it refused.
+         */
+        async function reasonOf(request, e) {
+            if (e && e.needsKey) return 'noKey';
+            if (e && e.isRefused) return 'refused';
+            const isTooLate = request.controller.signal.aborted && request.isAsked && !request.isAnswered;
+            if (request.service === 'elevenlabs' || !(isTooLate || (e && e.isUnreached))) return 'failed';
+            return await mayBeBlocked(request.form).catch(function () { return false; }) ? 'maybeBlocked' : 'unreached';
+        }
+
+        /** Answers `voiceList` tagged [requestId]: the voices of the service in use, read anew, or `error` ([reasonOf]). */
         function requestVoiceList(requestId) {
+            const request = newRequest();
             answering('voiceList', requestId, async function () {
-                const service = options.inUse();
+                const service = request.service;
                 const plan = isSetUp(service) ? planOf(service, saved(service)) : null;
                 if (!plan) throw new Error('Not set up');
-                return limited(LIST_LIMIT_MS, new AbortController(), async function (signal) {
+                return limited(LIST_LIMIT_MS, request.controller, async function (signal) {
                     if (service === 'elevenlabs') await holdKey(plan, signal);
+                    request.isAsked = true;
                     return { voices: await voicesOf(plan, true) };
                 });
-            });
+            }, function (e) { return reasonOf(request, e); });
         }
 
         /** Answers `voiceModels` tagged [requestId]: OpenRouter's speech models, read anew. */
@@ -849,24 +896,23 @@
             });
         }
 
-        /** Has the service in use say a few words in [voice]. Answers `voiceSample` tagged [requestId]. */
+        /** Has the service in use say a few words in [voice]. Answers `voiceSample` tagged [requestId], with `error` ([reasonOf]) when it failed. */
         function makeVoiceSample(requestId, voice) {
-            const controller = new AbortController();
-            samples.set(requestId, controller);
+            const request = newRequest();
+            samples.set(requestId, request.controller);
             answering('voiceSample', requestId, async function () {
                 try {
-                    const service = options.inUse();
-                    const plan = planOf(service, saved(service));
+                    const plan = planOf(request.service, saved(request.service));
                     const clip = await kit.whileAsking(function () {
-                        return limited(LIMITS[service].connect, controller, function (signal) {
-                            return sendWithKey(plan, signal, function () { return speak(plan, voice, SAMPLE_TEXT, signal); });
+                        return limited(LIMITS[request.service].connect, request.controller, function (signal) {
+                            return speakWithKey(request, plan, voice, SAMPLE_TEXT, signal);
                         });
                     });
                     return { audio: await sampleOf(clip) };
                 } finally {
                     samples.delete(requestId);
                 }
-            });
+            }, function (e) { return reasonOf(request, e); });
         }
 
         /** The app doesn't want the answer to [requestId] any more. */

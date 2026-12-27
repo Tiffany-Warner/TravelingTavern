@@ -6,6 +6,8 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.WholeFile
+import com.tiffles.travelingtavern.data.media.readWhole
 import com.tiffles.travelingtavern.data.presets.PresetFileParser
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
@@ -14,21 +16,17 @@ import com.tiffles.travelingtavern.domain.model.presets.PresetAdd
 import com.tiffles.travelingtavern.domain.model.presets.PresetFile
 import com.tiffles.travelingtavern.domain.model.presets.PresetFileResult
 import com.tiffles.travelingtavern.domain.model.presets.PresetImportFailure
-import com.tiffles.travelingtavern.domain.model.session.isTakenOver
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.ByteArrayOutputStream
-import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,20 +46,10 @@ class PresetImportRepositoryImpl @Inject constructor(
     /** One at a time, with what is still to be found out after a cancelled one. */
     private val one = Mutex()
 
-    override suspend fun read(uri: String): PresetFileResult {
-        val file = files.describe(uri) ?: return PresetFileResult.Failed(PresetImportFailure.Unreadable)
-        if ((file.size ?: 0) > MAX_PRESET_BYTES) return PresetFileResult.Failed(PresetImportFailure.TooBig)
-        val content = ByteArrayOutputStream()
-        // Counted here too: not every app that offers files knows the size beforehand.
-        val isRead = files.read(uri, PIECE_BYTES) { piece ->
-            content.write(piece)
-            content.size() <= MAX_PRESET_BYTES
-        }
-        return when {
-            !isRead -> PresetFileResult.Failed(PresetImportFailure.Unreadable)
-            content.size() > MAX_PRESET_BYTES -> PresetFileResult.Failed(PresetImportFailure.TooBig)
-            else -> withContext(Dispatchers.Default) { PresetFileParser.parse(file.name, content.toByteArray()) }
-        }
+    override suspend fun read(uri: String): PresetFileResult = when (val file = files.readWhole(uri, MAX_PRESET_BYTES)) {
+        WholeFile.Unreadable -> PresetFileResult.Failed(PresetImportFailure.Unreadable)
+        WholeFile.TooBig -> PresetFileResult.Failed(PresetImportFailure.TooBig)
+        is WholeFile.Read -> withContext(Dispatchers.Default) { PresetFileParser.parse(file.name, file.content) }
     }
 
     override suspend fun add(file: PresetFile, name: String, useRules: Boolean): PresetAdd {
@@ -88,28 +76,20 @@ class PresetImportRepositoryImpl @Inject constructor(
     }
 
     /** Gives the page the file and waits for the answer, or for the page to go away, whichever is first. */
-    private suspend fun handOver(attempt: Attempt, file: PresetFile, name: String, useRules: Boolean): AddEnd = channelFlow {
-        bridge.isReady.first { it }
-        launch {
-            bridge.isReady.first { !it }
-            send(AddEnd.NoAnswer)
+    private suspend fun handOver(attempt: Attempt, file: PresetFile, name: String, useRules: Boolean): AddEnd =
+        untilPageLost(bridge, lease, lost = AddEnd.NoAnswer) {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                val sent = bridge.messages.first { it is BridgeMessage.PresetAdding && it.requestId == attempt.requestId }
+                attempt.sent = sent as BridgeMessage.PresetAdding
+            }
+            sendFile(attempt, file, name, useRules)
         }
-        launch {
-            lease.status.first { it.isTakenOver() }
-            send(AddEnd.NoAnswer)
-        }
-        launch(start = CoroutineStart.UNDISPATCHED) {
-            val sent = bridge.messages.first { it is BridgeMessage.PresetAdding && it.requestId == attempt.requestId }
-            attempt.sent = sent as BridgeMessage.PresetAdding
-        }
-        send(sendFile(attempt, file, name, useRules))
-    }.first()
 
     /** The one place that sends a file on to SillyTavern. */
     private suspend fun sendFile(attempt: Attempt, file: PresetFile, name: String, useRules: Boolean): AddEnd {
         attempt.server = bridge.server.value
         if (!client.startImport(attempt.requestId, "json")) return AddEnd.Known(PresetAdd.Refused)
-        if (!givePieces(attempt.requestId, file.content)) return AddEnd.NoAnswer
+        if (!client.givePieces(attempt.requestId, file.content)) return AddEnd.NoAnswer
         val answer = bridge.messages.sendAndAwait({ client.addPreset(attempt.requestId, file.content.size.toLong(), name, useRules) }) {
             it is BridgeMessage.PresetResult && it.requestId == attempt.requestId
         } as BridgeMessage.PresetResult?
@@ -127,13 +107,6 @@ class PresetImportRepositoryImpl @Inject constructor(
         "busy" -> PresetImportFailure.Generating
         else -> PresetImportFailure.NotAdded
     }
-
-    /** False when the page lost the file. */
-    private suspend fun givePieces(requestId: String, content: ByteArray): Boolean =
-        content.indices.step(PIECE_BYTES).withIndex().all { (index, from) ->
-            val piece = content.copyOfRange(from, minOf(from + PIECE_BYTES, content.size))
-            client.importPiece(requestId, index, Base64.getEncoder().encodeToString(piece))
-        }
 
     /** Stops what is left of [attempt] and finds out by the list whether it was added after all. Never sends it again. */
     private suspend fun afterNoAnswer(attempt: Attempt, useRules: Boolean): PresetAdd {
@@ -182,9 +155,6 @@ class PresetImportRepositoryImpl @Inject constructor(
         private const val TAG = "PresetImport"
 
         private fun newRequestId() = "pi${UUID.randomUUID()}"
-
-        /** 512 KB once encoded. A multiple of 3, so only the last piece is padded. */
-        const val PIECE_BYTES = 384 * 1024
 
         /** For handing the file over and for SillyTavern's answer together: 10 MB on a slow connection. */
         val ADD_LIMIT = 2.minutes

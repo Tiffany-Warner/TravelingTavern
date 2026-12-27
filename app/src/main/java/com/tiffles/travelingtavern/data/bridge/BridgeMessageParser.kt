@@ -40,6 +40,7 @@ object BridgeMessageParser {
             "lorebooks" -> decode(obj, BridgeMessage.Lorebooks.serializer())
             "lorebookEntries" -> decode(obj, BridgeMessage.LorebookEntries.serializer())
             "lorebookResult" -> decode(obj, BridgeMessage.LorebookResult.serializer())
+            "lorebookAdding" -> decode(obj, BridgeMessage.LorebookAdding.serializer())
             "chatLorebook" -> decode(obj, BridgeMessage.ChatLorebook.serializer())
             "personas" -> decode(obj, BridgeMessage.Personas.serializer())
             "personaResult" -> decode(obj, BridgeMessage.PersonaResult.serializer())
@@ -62,6 +63,8 @@ object BridgeMessageParser {
             "voiceTextResult" -> decode(obj, BridgeMessage.VoiceTextResult.serializer())
             "voiceNoteTapped" -> decode(obj, BridgeMessage.VoiceNoteTapped.serializer())
                 ?.takeIf { it.action in BridgeMessage.VoiceNoteTapped.ACTIONS }
+            "voiceSetUpTapped" -> decode(obj, BridgeMessage.VoiceSetUpTapped.serializer())
+                ?.takeIf { it.action in BridgeMessage.VoiceSetUpTapped.ACTIONS }
             "voiceFixResult" -> decode(obj, BridgeMessage.VoiceFixResult.serializer())
             "voiceCancel" -> decode(obj, BridgeMessage.VoiceCancel.serializer())
             "appPromptResult" -> decode(obj, BridgeMessage.AppPromptResult.serializer())

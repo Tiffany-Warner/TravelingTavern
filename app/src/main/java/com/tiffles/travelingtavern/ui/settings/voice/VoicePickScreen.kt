@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.ui.settings.voice
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,11 +22,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.settings.voice.components.NoPhoneVoices
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickList
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickProblemLine
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesFromLine
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNeedKey
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotLoaded
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotSetUp
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceLoading
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePage
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -35,12 +41,16 @@ data class VoicePickActions(
     val onPick: (voiceId: String?) -> Unit = {},
     val onToggleSample: (voiceId: String?) -> Unit = {},
     val onSave: () -> Unit = {},
-    val onRetry: () -> Unit = {}
+    val onRetry: () -> Unit = {},
+    val onOpenCharacterVoices: () -> Unit = {}
 )
 
-/** The default voice, from Settings → Voice, or one character's voice, from Edit character. Closes once saved. */
+/**
+ * The default voice, from Settings → Voice, or one character's voice, from Edit character. Closes once saved. While Character voices
+ * is None, it has the way to set them up.
+ */
 @Composable
-fun VoicePickScreen(onBack: () -> Unit, viewModel: VoicePickViewModel = hiltViewModel()) {
+fun VoicePickScreen(onBack: () -> Unit, onOpenCharacterVoices: () -> Unit, viewModel: VoicePickViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(viewModel) { viewModel.saved.collect { currentOnBack() } }
@@ -53,7 +63,11 @@ fun VoicePickScreen(onBack: () -> Unit, viewModel: VoicePickViewModel = hiltView
             onPick = viewModel::pick,
             onToggleSample = viewModel::toggleSample,
             onSave = viewModel::save,
-            onRetry = viewModel::loadVoices
+            onRetry = viewModel::loadVoices,
+            onOpenCharacterVoices = {
+                viewModel.pause()
+                onOpenCharacterVoices()
+            }
         )
     )
 }
@@ -66,17 +80,28 @@ fun VoicePickContent(uiState: VoicePickUiState, actions: VoicePickActions, modif
         "" -> stringResource(R.string.voice_title)
         else -> stringResource(R.string.voice_pick_title, name)
     }
+    val hasVoices = uiState.service != VoiceService.None
     VoicePage(
         title = title,
         onBack = actions.onBack,
         modifier = modifier,
-        bottomBar = { if (uiState.list is VoiceList.Loaded) SaveBar(uiState, actions.onSave) }
+        bottomBar = { if (hasVoices && uiState.list is VoiceList.Loaded) SaveBar(uiState, actions.onSave) }
     ) {
-        when (val list = uiState.list) {
-            VoiceList.Loading -> VoiceLoading()
-            VoiceList.Failed -> VoicesNotLoaded(actions.onRetry)
-            VoiceList.None -> NoPhoneVoices()
-            is VoiceList.Loaded -> VoicePickList(list, uiState, actions, Modifier.fillMaxSize())
+        val list = uiState.list
+        when {
+            !hasVoices -> VoicesNotSetUp(actions.onOpenCharacterVoices)
+            list is VoiceList.Loaded -> VoicePickList(list, uiState, actions, Modifier.fillMaxSize())
+            else -> Column {
+                VoicesFromLine(uiState.service, actions.onOpenCharacterVoices)
+                Box(Modifier.fillMaxSize()) {
+                    when {
+                        list == VoiceList.Loading -> VoiceLoading()
+                        list == VoiceList.None -> NoPhoneVoices()
+                        list == VoiceList.NoKey && uiState.service != null -> VoicesNeedKey(uiState.service, actions.onOpenCharacterVoices)
+                        else -> VoicesNotLoaded(actions.onRetry)
+                    }
+                }
+            }
         }
     }
 }
@@ -98,6 +123,7 @@ private fun VoicePickPreview() {
         VoicePickContent(
             VoicePickUiState(
                 characterName = "Theo",
+                service = VoiceService.ThisPhone,
                 list = VoiceList.Loaded(voices, selected = "1", everyone = voices.first()),
                 sample = VoiceSample("2", isPlaying = true)
             ),

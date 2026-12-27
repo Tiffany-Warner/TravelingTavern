@@ -516,6 +516,32 @@
         names.forEach(function (name) { if (cache && cache.has(name)) cache.delete(name); });
     }
 
+    /** Names of new lorebooks that are being sent and may not be on the server's list yet, one per lorebook. */
+    const onTheWay = [];
+
+    /**
+     * Keeps [name] taken while [send] saves a new lorebook under it. The server replaces a lorebook without asking, and
+     * one that is still being sent can land on another made meanwhile.
+     */
+    async function whileOnTheWay(name, send) {
+        onTheWay.push(name);
+        try {
+            return await send();
+        } finally {
+            onTheWay.splice(onTheWay.indexOf(name), 1);
+        }
+    }
+
+    /**
+     * The names a new lorebook can't have: the server's, and those on the way. The latter also from before the list was
+     * asked for: one that arrives in between is in neither the list nor [onTheWay] afterwards. Throws when the list can't be read.
+     */
+    async function takenLorebookNames(ctx) {
+        const before = onTheWay.slice();
+        const onServer = await serverLorebookNames(ctx);
+        return onServer.concat(before, onTheWay);
+    }
+
     /**
      * Posts `lorebooks`: every lorebook with its entry count, global flag, links and stored
      * picture. With [fromServer], first re-reads the list and the lorebooks themselves from the server.
@@ -664,12 +690,16 @@
         return book && Array.isArray(book[W.entries]) ? book[W.entries] : [];
     }
 
-    /**
-     * The lorebook inside [card] as one of SillyTavern's lorebooks, made from a copy. When entries share
-     * an id, or one has none, all are numbered anew: SillyTavern would keep only the last of each.
-     */
+    /** The lorebook inside [card] as one of SillyTavern's lorebooks, made from a copy. */
     function convertCardLorebook(ctx, card) {
-        const book = JSON.parse(JSON.stringify(cardValue(card, W.characterBook)));
+        return convertBook(ctx, JSON.parse(JSON.stringify(cardValue(card, W.characterBook))));
+    }
+
+    /**
+     * [book], in the format of a card's lorebook, as one of SillyTavern's. When entries share an id, or one
+     * has none, all are numbered anew, in [book] itself: SillyTavern would keep only the last of each.
+     */
+    function convertBook(ctx, book) {
         const ids = book[W.entries].map(function (entry) { return entry[W.bookEntryId]; });
         const usable = ids.every(function (id) { return Number.isInteger(id) && id >= 0; }) && new Set(ids).size === ids.length;
         if (!usable) book[W.entries].forEach(function (entry, i) { entry[W.bookEntryId] = i; });
@@ -681,7 +711,7 @@
 
     /**
      * The name to save [card]'s own lorebook under: its name, or "<Name>'s Lorebook", with " (2)",
-     * " (3)" … until no lorebook on the server has it. With [again], a lorebook on the way that already
+     * " (3)" … until none on the server or on the way has it. With [again], one on the server that already
      * is [converted] and no other character's Primary (an earlier try saved it) is the one:
      * `{ name, saved: true }`.
      */
@@ -690,12 +720,12 @@
         const own = cardValue(card, W.characterBook)[W.bookName];
         const wanted = (typeof own === 'string' && own.trim()) || card[S.character.name] + "'s Lorebook";
         const base = Array.from(String(await utils[W.sanitizeName](wanted))).slice(0, LOREBOOK_NAME_MAX).join('').trim() || 'Lorebook';
-        const existing = await serverLorebookNames(ctx);
+        const existing = await takenLorebookNames(ctx);
         for (let number = 1; ; number++) {
             const name = number === 1 ? base : base + ' (' + number + ')';
             const taken = existing.find(function (n) { return utils[W.sameName](n, name); });
             if (taken === undefined) return { name: name, saved: false };
-            if (again && await isEarlierCopy(ctx, wi, card, taken, converted)) return { name: taken, saved: true };
+            if (again && onTheWay.indexOf(taken) < 0 && await isEarlierCopy(ctx, wi, card, taken, converted)) return { name: taken, saved: true };
         }
     }
 
@@ -750,8 +780,10 @@
         const target = await cardLorebookName(ctx, wi, card, converted, again);
         if (!target.saved) {
             goOn();
-            await wi[W.module.save](target.name, converted, true);
-            if (await savedEntryCount(wi, target.name) !== entryCount(converted)) throw new Error('Lorebook not saved');
+            await whileOnTheWay(target.name, async function () {
+                await wi[W.module.save](target.name, converted, true);
+                if (await savedEntryCount(wi, target.name) !== entryCount(converted)) throw new Error('Lorebook not saved');
+            });
         }
         await wi[W.module.updateList]();
         const body = {};
@@ -864,14 +896,16 @@
                 const wi = await worldInfo();
                 const utils = await utilsModule();
                 const saved = await utils[W.sanitizeName](name);
-                const existing = await serverLorebookNames(ctx);
+                const existing = await takenLorebookNames(ctx);
                 if (existing.some(function (n) { return utils[W.sameName](n, saved); })) {
                     postResult(requestId, false, { error: 'exists' });
                     return;
                 }
-                // SillyTavern checks its own list again before it saves: bring it up to date too.
-                await wi[W.module.updateList]();
-                const created = await wi[W.module.create](name, { interactive: false });
+                const created = await whileOnTheWay(saved, async function () {
+                    // SillyTavern checks its own list again before it saves: bring it up to date too.
+                    await wi[W.module.updateList]();
+                    return wi[W.module.create](name, { interactive: false });
+                });
                 if (!created) {
                     postResult(requestId, false, { error: 'exists' });
                     return;
@@ -4733,9 +4767,11 @@
      */
     async function saveNewLorebook(name, data) {
         const wi = await worldInfo();
-        await wi[W.module.save](name, data, true);
-        await wi[W.module.updateList]();
-        if (lorebookNames(wi).indexOf(name) < 0 || !await isSavedAs(wi, name, data)) throw new Error('Lorebook not saved');
+        await whileOnTheWay(name, async function () {
+            await wi[W.module.save](name, data, true);
+            await wi[W.module.updateList]();
+            if (lorebookNames(wi).indexOf(name) < 0 || !await isSavedAs(wi, name, data)) throw new Error('Lorebook not saved');
+        });
         sendLorebooks(false);
     }
 
@@ -4839,6 +4875,12 @@
             if (!replySettling) settleAfterReply();
         },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
+        worldInfoModule: worldInfo, convertBook: convertBook, sendLorebooks: sendLorebooks,
+        /** Drops the page's copy of lorebook [name]. */
+        forgetLorebook: async function (name) { evict(await worldInfo(), [name]); },
+        lorebooksOnTheWay: function () { return onTheWay.slice(); }, takenLorebookNames: takenLorebookNames, whileOnTheWay: whileOnTheWay,
+        /** How many entries lorebook [name] has on the server; null when it can't be read. */
+        savedEntryCount: async function (name) { return savedEntryCount(await worldInfo(), name); },
         isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
         /** The page's own copy of a character's card, as last read; undefined when it has none. */
         cardInPage: findCharacter,

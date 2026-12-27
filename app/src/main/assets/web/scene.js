@@ -37,7 +37,7 @@
             'Lines like that are thoughts, not speech. {{char}} knows their own thoughts, but nobody else heard them.',
         ].join('\n'),
         stir: "Something unexpected happens now. In your next reply, bring in one new event that fits this story, its place and its mood: a person, a problem, a discovery, a piece of news or a change around {{user}} and {{char}}. Make it matter, show it happening, and let {{char}} react in character. Don't decide what {{user}} does, thinks or says, and stop where {{user}} can respond. Don't mention this note.",
-        side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling.",
+        side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling. Format it the way your earlier replies are formatted, for example narration between *asterisks* and speech in quotation marks.",
     };
     /** What writes a reply on a tap: two of them, and a voice note (voice.js). */
     const ACTIONS = ['stir', 'side', 'voice'];
@@ -49,7 +49,7 @@
     /** Goes along with a typed reply after a voice note of the character's, so the model doesn't go on writing only what is said. */
     const BACK_NOTE = "[{{char}}'s last message was a voice note. This reply isn't one. Write it the way {{char}}'s other replies in this chat are written, with the same mix of actions, description and dialogue, and at their usual length.]";
     /** For replies without a thought, so the model doesn't copy the habit from earlier ones. */
-    const NO_THOUGHT_NOTE = "[Some earlier replies may show {{char}}'s secret thoughts. They were never said out loud, so nobody else knows them. Don't write any in this reply.]";
+    const NO_THOUGHT_NOTE = "[This reply has no secret thought. Leave it out completely, even if {{char}}'s earlier replies have one: no line with 💭, and nothing set apart in its place. Thoughts shown in earlier replies were never said out loud, so nobody else knows them.]";
     /** By how often: the line only the copy saved in the chat has, since on a computer nothing counts the replies. */
     const TURN_LINES = {
         2: "Only do this in every other reply: if {{char}}'s last reply has a thought, leave it out this time.",

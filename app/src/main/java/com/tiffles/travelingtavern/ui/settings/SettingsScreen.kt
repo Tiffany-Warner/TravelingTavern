@@ -42,8 +42,9 @@ import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Settings tab: large rows in groups (You, Connection, Memories while Memory Books is on,
- * SillyTavern, This app), each opening its own page (Appearance: a sheet), and a quiet footer. The tab's label lives only in `R.string.tab_settings`.
+ * The Settings tab: large rows in groups (Connection, Chats, SillyTavern, This app), each opening
+ * its own page (Appearance: a sheet), and a quiet footer. The tab's label lives only in
+ * `R.string.tab_settings`.
  */
 @Composable
 fun SettingsScreen(
@@ -125,9 +126,8 @@ fun SettingsContent(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
-            YouGroup(uiState, onOpenPersonas)
-            ConnectionGroup(uiState, onOpenApiConnections, onOpenPresets, onOpenVoice, onOpenPictures, onOpenServer)
-            MemoriesGroup(uiState.memoryBooks, onOpenMemoryBooks)
+            ConnectionGroup(uiState, onOpenServer, onOpenApiConnections)
+            ChatsGroup(uiState, onOpenPersonas, onOpenPresets, onOpenVoice, onOpenPictures, onOpenMemoryBooks)
             SillyTavernGroup(uiState, onOpenProtection, onOpenFullSillyTavern)
             ThisAppGroup(appearance, onOpenAppearance)
             SettingsFooter(
@@ -140,35 +140,41 @@ fun SettingsContent(
     }
 }
 
-/** You: Personas. The first group, so no space above its header. */
+/** Connection: Server first, so switching servers is easy to find, then API connections (with its status icon). */
 @Composable
-private fun YouGroup(uiState: SettingsUiState, onOpenPersonas: () -> Unit) {
-    SettingsGroupHeader(text = stringResource(R.string.settings_group_you), first = true)
+private fun ConnectionGroup(uiState: SettingsUiState, onOpenServer: () -> Unit, onOpenApiConnections: () -> Unit) {
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_connection), first = true)
     SettingsRow(
-        icon = R.drawable.ic_person_outline,
-        title = stringResource(R.string.settings_personas),
-        status = unavailableOr(uiState) { personaStatus(uiState.defaultPersona) },
-        onClick = onOpenPersonas
+        icon = R.drawable.ic_dns,
+        title = stringResource(R.string.settings_server),
+        status = serverStatus(uiState.serverAddress, uiState.hasLogin),
+        onClick = onOpenServer
     )
-}
-
-/** Connection: API connections (with its status icon), Presets, Voice, Image generation and Server. */
-@Composable
-private fun ConnectionGroup(
-    uiState: SettingsUiState,
-    onOpenApiConnections: () -> Unit,
-    onOpenPresets: () -> Unit,
-    onOpenVoice: () -> Unit,
-    onOpenPictures: () -> Unit,
-    onOpenServer: () -> Unit
-) {
-    SettingsGroupHeader(text = stringResource(R.string.settings_group_connection))
     SettingsRow(
         icon = R.drawable.ic_cable,
         title = stringResource(R.string.api_title),
         status = unavailableOr(uiState) { apiStatus(uiState.apiConnection) },
         onClick = onOpenApiConnections,
         statusIcon = apiIcon(uiState.apiConnection).takeUnless { uiState.sillyTavernUnavailable }
+    )
+}
+
+/** Chats: Personas, Presets, Voice, Image generation, and Memory Books while it is on. */
+@Composable
+private fun ChatsGroup(
+    uiState: SettingsUiState,
+    onOpenPersonas: () -> Unit,
+    onOpenPresets: () -> Unit,
+    onOpenVoice: () -> Unit,
+    onOpenPictures: () -> Unit,
+    onOpenMemoryBooks: () -> Unit
+) {
+    SettingsGroupHeader(text = stringResource(R.string.settings_group_chats))
+    SettingsRow(
+        icon = R.drawable.ic_person_outline,
+        title = stringResource(R.string.settings_personas),
+        status = unavailableOr(uiState) { personaStatus(uiState.defaultPersona) },
+        onClick = onOpenPersonas
     )
     SettingsRow(
         icon = R.drawable.ic_description,
@@ -188,24 +194,18 @@ private fun ConnectionGroup(
         status = unavailableOr(uiState) { picturesStatus(uiState.pictures) },
         onClick = onOpenPictures
     )
-    SettingsRow(
-        icon = R.drawable.ic_dns,
-        title = stringResource(R.string.settings_server),
-        status = serverStatus(uiState.serverAddress, uiState.hasLogin),
-        onClick = onOpenServer
-    )
+    MemoryBooksSettingsRow(uiState.memoryBooks, onOpenMemoryBooks)
 }
 
-/** Memories: the Memory Books row, only while Memory Books is installed and on. */
+/** The Memory Books row, only while Memory Books is installed and on. */
 @Composable
-private fun MemoriesGroup(row: MemoryBooksRow, onOpenMemoryBooks: () -> Unit) {
+private fun MemoryBooksSettingsRow(row: MemoryBooksRow, onOpenMemoryBooks: () -> Unit) {
     val status = when (row) {
         MemoryBooksRow.Hidden -> return
         MemoryBooksRow.Checking -> stringResource(R.string.settings_checking)
         MemoryBooksRow.Unreadable -> stringResource(R.string.settings_memory_books_unreadable)
         is MemoryBooksRow.Named -> stringResource(R.string.settings_memory_books_default, row.defaultProfile)
     }
-    SettingsGroupHeader(text = stringResource(R.string.settings_group_memories))
     SettingsRow(
         icon = R.drawable.ic_book_outline,
         title = stringResource(R.string.settings_memory_books),

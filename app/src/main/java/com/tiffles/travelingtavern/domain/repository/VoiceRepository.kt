@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
@@ -50,7 +51,10 @@ interface VoiceRepository {
     /** Reads OpenRouter's speech models. */
     suspend fun loadModels(): Result<List<VoiceModel>>
 
-    /** Reads the voices of the service in use (again). A failure: the service or the phone's speech engine didn't answer. */
+    /**
+     * Reads the voices of the service in use (again). A failure: the service or the phone's speech engine didn't answer; a
+     * [com.tiffles.travelingtavern.domain.model.voice.VoiceFailureException] when it is known why.
+     */
     suspend fun loadVoices(): Result<Voices>
 
     /** Reads this phone's voices, whatever is in use. */
@@ -64,9 +68,13 @@ interface VoiceRepository {
 
     /**
      * Plays a short sample of [voice], one of [voices], and returns when it has ended; cancel it to stop. [onStarted]:
-     * the sound starts now. False when it couldn't be made or played.
+     * the sound starts now, unheard when the phone's media volume is 0 (`isVolumeOff`). Null once it was played, else why
+     * it couldn't be.
      */
-    suspend fun playSample(voice: Voice, onStarted: () -> Unit): Boolean
+    suspend fun playSample(voice: Voice, onStarted: (isVolumeOff: Boolean) -> Unit): VoiceFailure?
+
+    /** The user tapped the button under a character's voice note that couldn't be made: Character voices can help. */
+    val setUpTaps: Flow<Unit>
 
     /** Stops the voice note that plays in the chat, for when Chat is left. */
     fun stopVoiceNote()

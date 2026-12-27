@@ -1,21 +1,28 @@
 package com.tiffles.travelingtavern.ui.settings.voice
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -23,6 +30,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceQuality
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
@@ -37,6 +45,7 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceServerErrorActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -427,10 +436,14 @@ class VoiceContentTest {
 
     private val voices = listOf(Voice("a", 1, "English (US)"), Voice("b", 2, "English (UK)"))
 
-    private fun showList(state: VoicePickUiState) = show {
+    private fun showList(state: VoicePickUiState) = show { List(state) }
+
+    @Composable
+    private fun List(state: VoicePickUiState) {
         VoicePickContent(
             state,
             VoicePickActions(
+                onOpenCharacterVoices = { calls += "setup" },
                 onPick = { calls += it },
                 onToggleSample = { calls += "sample $it" },
                 onSave = { calls += "save" },
@@ -441,7 +454,7 @@ class VoiceContentTest {
 
     @Test
     fun list_forACharacter_startsWithTheDefaultVoice() {
-        showList(VoicePickUiState("Theo", VoiceList.Loaded(voices, selected = null, everyone = voices[1])))
+        showList(VoicePickUiState("Theo", list = VoiceList.Loaded(voices, selected = null, everyone = voices[1])))
         text(R.string.voice_pick_title, "Theo").assertIsDisplayed()
         text(R.string.voice_default_title).assertIsSelected().performClick()
         text(R.string.voice_name, 1).assertIsNotSelected().performClick()
@@ -464,6 +477,208 @@ class VoiceContentTest {
         composeRule.onNodeWithContentDescription(string(R.string.voice_play_sample, "Voice 1")).performClick()
         composeRule.onNodeWithContentDescription(string(R.string.voice_stop_sample, "Voice 2")).performClick()
         assertEquals(listOf<Any?>("sample a", "sample b"), calls)
+    }
+
+    private fun failed(service: VoiceService, why: VoiceFailure, voiceId: String? = "a") = VoicePickUiState(
+        characterName = "Theo",
+        service = service,
+        list = VoiceList.Loaded(voices, "a", voices[0]),
+        sampleProblem = SampleProblem(voiceId, why, service)
+    )
+
+    @Test
+    fun list_aSampleThatFailed_saysWhyUnderItsRow() {
+        var state by mutableStateOf(failed(VoiceService.Kokoro, VoiceFailure.Unreached))
+        show { List(state) }
+        val eleven = string(R.string.voice_elevenlabs)
+        val router = string(R.string.voice_openrouter)
+        listOf(
+            Triple(VoiceService.Kokoro, VoiceFailure.Unreached, string(R.string.voice_kokoro_unreached)),
+            Triple(VoiceService.Kokoro, VoiceFailure.Refused, string(R.string.voice_kokoro_refused)),
+            Triple(VoiceService.Other, VoiceFailure.Unreached, string(R.string.voice_other_unreached)),
+            Triple(VoiceService.Other, VoiceFailure.NoKey, string(R.string.voice_other_needs_key)),
+            Triple(VoiceService.Other, VoiceFailure.Refused, string(R.string.voice_other_refused)),
+            Triple(VoiceService.OpenRouter, VoiceFailure.Unreached, string(R.string.voice_unreached, router)),
+            Triple(VoiceService.OpenRouter, VoiceFailure.NoKey, string(R.string.voice_needs_key, router)),
+            Triple(VoiceService.OpenRouter, VoiceFailure.Refused, string(R.string.voice_refused, router)),
+            Triple(VoiceService.ElevenLabs, VoiceFailure.NoKey, string(R.string.voice_needs_key, eleven)),
+            Triple(VoiceService.ElevenLabs, VoiceFailure.Refused, string(R.string.voice_refused, eleven))
+        ).forEach { (service, why, expected) ->
+            calls.clear()
+            state = failed(service, why)
+            composeRule.onNodeWithText(expected).assertIsDisplayed()
+            text(R.string.voice_check_blocked).assertDoesNotExist()
+            text(if (why == VoiceFailure.NoKey) R.string.voice_check_setup else R.string.voice_add_key).assertDoesNotExist()
+            text(if (why == VoiceFailure.NoKey) R.string.voice_add_key else R.string.voice_check_setup).performClick()
+            assertEquals(listOf<Any?>("setup"), calls)
+        }
+    }
+
+    @Test
+    fun list_aSamplesProblem_isBetweenItsRowAndTheNext_andIsReadAloud() {
+        var state by mutableStateOf(failed(VoiceService.Kokoro, VoiceFailure.Unreached).copy(characterName = null))
+        show { List(state) }
+        val problem = composeRule.onNodeWithText(string(R.string.voice_kokoro_unreached), useUnmergedTree = true)
+        fun top(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        assertTrue(problem.getUnclippedBoundsInRoot().top > top("Voice 1") && problem.getUnclippedBoundsInRoot().top < top("Voice 2"))
+        val line = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertIsDisplayed()
+        val name = composeRule.onNodeWithText("Voice 1", useUnmergedTree = true)
+        assertEquals("in line with the name", name.getUnclippedBoundsInRoot().left.value, line.getUnclippedBoundsInRoot().left.value, 1f)
+
+        state = failed(VoiceService.Kokoro, VoiceFailure.Unreached, voiceId = null)
+        assertTrue(problem.getUnclippedBoundsInRoot().top < top("Voice 2"))
+        // Tried again: the spinner, and no problem.
+        state = state.copy(sampleProblem = null, sample = VoiceSample("a"))
+        problem.assertDoesNotExist()
+        text(R.string.voice_check_setup).assertDoesNotExist()
+    }
+
+    @Test
+    fun list_aBlockedAddress_andAFailureNobodyKnowsMoreAbout() {
+        var state by mutableStateOf(failed(VoiceService.Kokoro, VoiceFailure.MaybeBlocked))
+        show { List(state) }
+        text(R.string.voice_kokoro_unreached).assertIsDisplayed()
+        text(R.string.voice_check_blocked).assertIsDisplayed()
+        text(R.string.voice_check_setup).assertIsDisplayed()
+        for (service in listOf(VoiceService.Kokoro, VoiceService.ThisPhone)) {
+            state = failed(service, VoiceFailure.Failed)
+            text(R.string.voice_sample_failed).assertIsDisplayed()
+            text(R.string.voice_check_setup).assertDoesNotExist()
+            text(R.string.voice_add_key).assertDoesNotExist()
+        }
+    }
+
+    private val saveOrFrom = SemanticsMatcher("Save or Voices from") { node ->
+        val shown = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        string(R.string.voice_save) in shown || shown.any { it.startsWith("Voices from") }
+    }
+
+    private fun assertNotSetUp() {
+        text(R.string.voice_none_yet).performScrollTo().assertIsDisplayed()
+        text(R.string.voice_none_yet_detail).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodes(saveOrFrom, useUnmergedTree = true).assertCountEquals(0)
+        text(R.string.voice_set_up_voices).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf<Any?>("setup"), calls)
+    }
+
+    @Test
+    fun list_withoutCharacterVoices_offersToSetThemUp_andThenHasTheVoices() {
+        var state by mutableStateOf(VoicePickUiState("Theo", service = VoiceService.None, list = VoiceList.Loaded(voices, null, voices[0])))
+        show { List(state) }
+        text(R.string.voice_pick_title, "Theo").assertIsDisplayed()
+        text(R.string.voice_name, 2).assertDoesNotExist()
+        assertNotSetUp()
+        state = state.copy(service = VoiceService.Kokoro)
+        text(R.string.voice_none_yet).assertDoesNotExist()
+        text(R.string.voice_name, 2).assertIsDisplayed()
+        text(R.string.voice_save).assertIsDisplayed()
+    }
+
+    @Test
+    fun list_withTheLargestFont_settingUpCanBeReached() {
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                List(VoicePickUiState("Theo", service = VoiceService.None))
+            }
+        }
+        assertNotSetUp()
+    }
+
+    @Test
+    fun list_theSoundIsTakenOrOff_isSaidWithoutAButton() {
+        var state by mutableStateOf(failed(VoiceService.Kokoro, VoiceFailure.SoundTaken))
+        show { List(state) }
+        for (service in listOf(VoiceService.Kokoro, VoiceService.ThisPhone)) {
+            for ((why, line) in listOf(VoiceFailure.SoundTaken to R.string.voice_sound_taken, VoiceFailure.VolumeOff to R.string.voice_volume_off)) {
+                state = failed(service, why)
+                text(line).assertIsDisplayed()
+                text(R.string.voice_check_setup).assertDoesNotExist()
+                text(R.string.voice_add_key).assertDoesNotExist()
+            }
+        }
+        // It plays all the same.
+        state = state.copy(sample = VoiceSample("a", isPlaying = true))
+        text(R.string.voice_volume_off).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_stop_sample, "Voice 1")).assertIsDisplayed()
+    }
+
+    @Test
+    fun list_aLongWait_isSaidUnderTheRow_andTheButtonStaysStop() {
+        fun waiting(service: VoiceService) =
+            failed(service, VoiceFailure.Failed).copy(sampleProblem = null, sample = VoiceSample("a", waitingFor = service))
+        var state by mutableStateOf(waiting(VoiceService.Kokoro))
+        show { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { List(state) } }
+        for ((service, line) in listOf(
+            VoiceService.Kokoro to string(R.string.voice_waiting_kokoro),
+            VoiceService.OpenRouter to string(R.string.voice_waiting, string(R.string.voice_openrouter)),
+            VoiceService.ElevenLabs to string(R.string.voice_waiting, string(R.string.voice_elevenlabs)),
+            VoiceService.Other to string(R.string.voice_waiting_other)
+        )) {
+            state = waiting(service)
+            composeRule.onNodeWithText(line).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithContentDescription(string(R.string.voice_stop_sample, "Voice 1")).assertExists()
+            text(R.string.voice_check_setup).assertDoesNotExist()
+        }
+        state = state.copy(sample = VoiceSample("a", isPlaying = true))
+        text(R.string.voice_waiting_other).assertDoesNotExist()
+    }
+
+    @Test
+    fun list_saysWhoseVoicesTheseAre() {
+        var state by mutableStateOf(VoicePickUiState(list = VoiceList.Loaded(voices, "a", voices[0])))
+        show { List(state) }
+        composeRule.onNodeWithContentDescription(string(R.string.voice_from_change_spoken)).assertDoesNotExist()
+        for ((service, expected) in listOf(
+            VoiceService.Kokoro to string(R.string.voice_from, string(R.string.voice_kokoro)),
+            VoiceService.ThisPhone to string(R.string.voice_from_phone),
+            VoiceService.Other to string(R.string.voice_from_other)
+        )) {
+            for (list in listOf(VoiceList.Loaded(voices, "a", voices[0]), VoiceList.Loading, VoiceList.Failed)) {
+                state = VoicePickUiState(service = service, list = list)
+                composeRule.onNodeWithText(expected).assertIsDisplayed()
+            }
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.voice_from_change_spoken)).performClick()
+        assertEquals(listOf<Any?>("setup"), calls)
+    }
+
+    @Test
+    fun list_withoutAKey_offersToAddOne() {
+        showList(VoicePickUiState(service = VoiceService.ElevenLabs, list = VoiceList.NoKey))
+        text(R.string.voice_needs_key, string(R.string.voice_elevenlabs)).assertIsDisplayed()
+        text(R.string.voice_load_failed).assertDoesNotExist()
+        text(R.string.voice_retry).assertDoesNotExist()
+        text(R.string.voice_add_key).performClick()
+        assertEquals(listOf<Any?>("setup"), calls)
+    }
+
+    @Test
+    fun list_withTheLargestFont_aProblemCanBeReached() {
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { List(failed(VoiceService.Kokoro, VoiceFailure.MaybeBlocked)) }
+        }
+        text(R.string.voice_check_setup).performScrollTo().assertIsDisplayed().performClick()
+        text(R.string.voice_save).assertIsDisplayed()
+        assertEquals(listOf<Any?>("setup"), calls)
+    }
+
+    @Test
+    fun service_notConnectedYet_saysWhatStaysInUse() {
+        var state by mutableStateOf(CharacterVoicesUiState.Content(VoiceSource.Service, VoiceService.Kokoro, service = VoiceServiceState(VoiceService.ElevenLabs)))
+        show { CharacterVoicesContent(state, keyField, CharacterVoicesActions()) }
+        val kokoro = string(R.string.voice_kokoro)
+        val eleven = string(R.string.voice_elevenlabs)
+        text(R.string.voice_stays, kokoro, eleven).assertIsDisplayed()
+        state = state.copy(saved = VoiceService.ThisPhone)
+        text(R.string.voice_stays_phone, eleven).assertIsDisplayed()
+        state = state.copy(saved = VoiceService.Other)
+        text(R.string.voice_stays_other, eleven).assertIsDisplayed()
+        state = state.copy(saved = VoiceService.Kokoro, service = VoiceServiceState(VoiceService.Other))
+        text(R.string.voice_stays, kokoro, string(R.string.voice_stays_until_other)).assertIsDisplayed()
+        for (none in listOf(state.copy(saved = VoiceService.None), state.copy(saved = VoiceService.Other), state.copy(service = VoiceServiceState()))) {
+            state = none
+            composeRule.onNodeWithText("in use until", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test

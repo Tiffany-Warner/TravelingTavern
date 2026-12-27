@@ -160,4 +160,19 @@ class LorebooksContentTest {
         }
         composeRule.onNodeWithText(string(R.string.lorebooks_filter_character)).assertDoesNotExist()
     }
+
+    @Test
+    fun theButtonAndTheEmptyScreenBothAdd() {
+        var adds = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                LorebooksContent(LorebooksUiState.Empty, query = "", isRefreshing = false, callbacks = LorebooksCallbacks(onAdd = { adds++ }))
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.lorebooks_add_title)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.lorebooks_add)).performClick()
+
+        assertEquals(2, adds)
+    }
 }

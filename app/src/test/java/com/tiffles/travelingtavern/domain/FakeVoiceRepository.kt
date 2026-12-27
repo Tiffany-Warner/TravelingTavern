@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.domain
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailureException
 import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceConnectResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
@@ -14,8 +16,10 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.selects.select
 
 /** In-memory [VoiceRepository] for tests: the phone has [onPhone], the service in use [ofService]; null: no answer. */
 class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : VoiceRepository {
@@ -43,8 +47,16 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
     }
     var stops = 0
 
-    /** The samples that were asked for; each plays until its entry completes. */
-    val samples = mutableListOf<Pair<String, CompletableDeferred<Boolean>>>()
+    /** The samples that were asked for; each plays until its entry completes, with null when it was heard. */
+    val samples = mutableListOf<Pair<String, CompletableDeferred<VoiceFailure?>>>()
+
+    /** Set: a sample starts to play only once it completes. */
+    var startGate: CompletableDeferred<Unit>? = null
+    var isVolumeOff = false
+    override val setUpTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Why a list that isn't there couldn't be read; null: not known. */
+    var listFailure: VoiceFailure? = null
 
     override suspend fun setService(service: VoiceService): VoiceServiceChange {
         services += service
@@ -80,7 +92,9 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
 
     override suspend fun loadVoices(): Result<Voices> {
         loads++
-        return (if (service.value?.isOutsidePhone == true) ofService else onPhone).orFailure().onSuccess { voices.value = it }
+        val found = if (service.value?.isOutsidePhone == true) ofService else onPhone
+        if (found == null) listFailure?.let { return Result.failure(VoiceFailureException(it)) }
+        return found.orFailure().onSuccess { voices.value = it }
     }
 
     override suspend fun loadPhoneVoices(): Result<Voices> = onPhone.orFailure()
@@ -100,10 +114,15 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
         return VoiceServiceChange.Saved
     }
 
-    override suspend fun playSample(voice: Voice, onStarted: () -> Unit): Boolean {
-        val end = CompletableDeferred<Boolean>()
+    override suspend fun playSample(voice: Voice, onStarted: (isVolumeOff: Boolean) -> Unit): VoiceFailure? {
+        val end = CompletableDeferred<VoiceFailure?>()
         samples += voice.id to end
-        onStarted()
+        val gate = startGate ?: CompletableDeferred(Unit)
+        // A sample can also fail before it starts.
+        select {
+            gate.onAwait { onStarted(isVolumeOff) }
+            end.onAwait { }
+        }
         return end.await()
     }
 

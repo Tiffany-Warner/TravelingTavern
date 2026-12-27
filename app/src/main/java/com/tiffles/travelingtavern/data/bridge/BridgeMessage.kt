@@ -120,7 +120,8 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy`, `loading` or `failed`; [name] is
-     * set by `createLorebook`, [uid] by `saveLorebookEntry`.
+     * set by `createLorebook`, [uid] by `saveLorebookEntry`. Also the answer to `importLorebook` ([name]: what it is
+     * called; `incomplete`, `unsure` or `failed`) and `requestLorebookImportOutcome` (`nothing`, `running` or `unsure`).
      */
     @Serializable
     data class LorebookResult(
@@ -129,7 +130,15 @@ sealed interface BridgeMessage {
         val error: String? = null,
         val name: String? = null,
         val uid: Int? = null
-    ) : BridgeMessage
+    ) : BridgeMessage {
+        override fun toString() = "LorebookResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** Right before an imported lorebook goes to the server as [name]. From now on it may be there. */
+    @Serializable
+    data class LorebookAdding(val requestId: String, val name: String) : BridgeMessage {
+        override fun toString() = "LorebookAdding(requestId=$requestId)"
+    }
 
     /**
      * The answer to [requestChatLorebook][BridgeClient.requestChatLorebook]: the chat's lorebook
@@ -337,14 +346,19 @@ sealed interface BridgeMessage {
         override fun toString() = "VoiceConnectResult(requestId=$requestId, ok=$ok, error=$error)"
     }
 
-    /** The answer to `requestVoiceList`: the voices of the service in use. */
+    /** The answer to `requestVoiceList`: the voices of the service in use. [error]: as in [VoiceSample]. */
     @Serializable
-    data class VoiceList(val requestId: String, val ok: Boolean, val voices: List<Item> = emptyList()) : BridgeMessage {
+    data class VoiceList(
+        val requestId: String,
+        val ok: Boolean,
+        val voices: List<Item> = emptyList(),
+        val error: String? = null
+    ) : BridgeMessage {
         /** [sample]: the address of a free sample, where the service has one. [key] tells this voice's sample from others. */
         @Serializable
         data class Item(val id: String, val name: String, val detail: String = "", val sample: String? = null, val key: String)
 
-        override fun toString() = "VoiceList(requestId=$requestId, ok=$ok, size=${voices.size})"
+        override fun toString() = "VoiceList(requestId=$requestId, ok=$ok, error=$error, size=${voices.size})"
     }
 
     /** The answer to `requestVoiceModels`: OpenRouter's speech models. */
@@ -539,10 +553,13 @@ sealed interface BridgeMessage {
     @Serializable
     data class GalleryDeleted(val requestId: String, val ok: Boolean) : BridgeMessage
 
-    /** The answer to `makeVoiceSample`: a few words in a service's voice (base64). */
+    /**
+     * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,
+     * `refused` or `failed`.
+     */
     @Serializable
-    data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null) : BridgeMessage {
-        override fun toString() = "VoiceSample(requestId=$requestId, ok=$ok)"
+    data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null, val error: String? = null) : BridgeMessage {
+        override fun toString() = "VoiceSample(requestId=$requestId, ok=$ok, error=$error)"
     }
 
     /**
@@ -593,6 +610,19 @@ sealed interface BridgeMessage {
             const val FIX = "fix"
             const val AGAIN = "again"
             val ACTIONS = setOf(FIX, AGAIN)
+        }
+    }
+
+    /**
+     * A tap on Check setup ([CHECK]) or Add a key ([KEY]) under a character's voice note that a service didn't make. Both
+     * open Character voices.
+     */
+    @Serializable
+    data class VoiceSetUpTapped(val action: String) : BridgeMessage {
+        companion object {
+            const val CHECK = "check"
+            const val KEY = "key"
+            val ACTIONS = setOf(CHECK, KEY)
         }
     }
 

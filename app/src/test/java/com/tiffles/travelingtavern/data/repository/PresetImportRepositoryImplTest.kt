@@ -45,7 +45,7 @@ class PresetImportRepositoryImplTest {
     private val files = FakeFiles()
     private val scope = TestScope(UnconfinedTestDispatcher())
     private val repository = PresetImportRepositoryImpl(bridge, client, lease, files, scope.backgroundScope)
-    private val file = PresetFile("Secret.json", ByteArray(PresetImportRepositoryImpl.PIECE_BYTES + 5) { it.toByte() }, PresetRules())
+    private val file = PresetFile("Secret.json", ByteArray(FILE_PIECE_BYTES + 5) { it.toByte() }, PresetRules())
 
     /** What the page answers to the add; null for no answer. */
     private var answer: String? = """"ok":true,"name":"Secret""""
