@@ -80,8 +80,8 @@ Where each core feature lives in the app:
 | Feature | Where it lives |
 |---|---|
 | Recent conversations | **Chats** tab (default) |
-| A character's chats apart | Chats (1.10.1): when a character has several chats, a line under the name says when each started ("Started Dec 12", with the time when two started that day), with Branch 1 or Checkpoint 1 for a copy, or the name its file was given in SillyTavern. A chat the user named always shows its name in front: "Beach trip · Started Dec 12" |
-| Name a chat | Chats → press and hold a chat → Rename (1.10.1): a dialog with one field; saving it empty removes the name. Kept on this phone only |
+| A character's chats apart | Chats (1.11.2): when a character has several chats, a line under the name says when each started ("Started Dec 12", with the time when two started that day), with Branch 1 or Checkpoint 1 for a copy, or the name its file was given in SillyTavern. A chat the user named always shows its name in front: "Beach trip · Started Dec 12" |
+| Name a chat | Chats → press and hold a chat → Rename (1.11.2): a dialog with one field; saving it empty removes the name. Kept on this phone only |
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
 | Add a lorebook | + on Lorebooks → a small sheet (1.10.0): Make a new one, or Import a lorebook. The empty screen's button opens it too |
