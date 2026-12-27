@@ -64,7 +64,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Primary action per screen:** one FAB or one filled button, never both
 - **Empty states:** one short sentence + one action button, no illustrations for now
 - **Errors:** inline banner at the top of the content ("Can't reach your server — Retry"), not dialogs. Connection status is not shown at all when things are working
-- **Sheets over dialogs** for choices (e.g. a chat's Hide / Delete)
+- **Sheets over dialogs** for choices (e.g. a chat's Rename / Hide / Delete)
     - Exception: deleting a whole chat (Delete in Chats, Restart chat) confirms in an alert dialog (`ConfirmDeleteChatDialog`: red delete icon, a bold red first line "This also deletes the chat on your SillyTavern.", red button) so it can't be mistaken for the Start new chat sheet (1.6c, user decision 2026-11-19). Deleting a persona uses the same dialog (`ConfirmDeleteDialog`, 1.9, user decision 2026-11-20), and so does Delete character (1.10c, user rule 2026-12-01: every delete asks first)
     - Exception: deleting a greeting or an example chat from the character form asks in a plain dialog with a red Delete, since only text on the form goes; one that is empty goes without asking (1.3.0, approved mockup)
 - **Pictures:** a screen with a picture (a lorebook's cover, a persona's picture, a character's portrait with a pencil in its corner) shows it, and a tap on it (or its one "Change picture" button) opens the shared Picture sheet (`PictureSheet`): Choose from photos, Browse files, Generate a picture (characters only, once there is a picture profile), Use a character's picture (lorebooks only), and Remove picture in red only when one is set, always after its confirmation dialog (never for personas or characters, which always have a picture; Create a character instead shows Use default picture once one is picked, with no dialog, since nothing is saved). No separate buttons per source, and no second way in from a menu. A picked photo then goes through the crop screen with the picture's own frame: 4:3 for lorebook covers, 2:3 for characters; Cancel keeps the current picture. The lorebook detail screen shows its cover small (120dp wide, 4:3) at the top, the book tile when none; without a button under it, TalkBack reads it as a "Change picture" button (1.6d, user decisions 2026-12-01)
@@ -79,6 +79,8 @@ Where each core feature lives in the app:
 | Feature | Where it lives |
 |---|---|
 | Recent conversations | **Chats** tab (default) |
+| A character's chats apart | Chats (1.10.1): when a character has several chats, a line under the name says when each started ("Started Dec 12", with the time when two started that day), with Branch 1 or Checkpoint 1 for a copy, or the name its file was given in SillyTavern. A chat the user named always shows its name in front: "Beach trip · Started Dec 12" |
+| Name a chat | Chats → press and hold a chat → Rename (1.10.1): a dialog with one field; saving it empty removes the name. Kept on this phone only |
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
 | Add a lorebook | + on Lorebooks → a small sheet (1.10.0): Make a new one, or Import a lorebook. The empty screen's button opens it too |

@@ -605,6 +605,12 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `a recent chat has SillyTavern's id of the chat, when there is one`() {
+        val raw = """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","chatId":"id-1"},{"characterId":"Old.png","chatId":null}]}"""
+        assertEquals(listOf("id-1", null), (parse(raw) as BridgeMessage.RecentChats).items.map { it.chatId })
+    }
+
+    @Test
     fun `malformed picture messages are dropped`() {
         assertNull(parse("""{"v":1,"type":"pictureState","isMaking":"yes"}"""))
         assertNull(parse("""{"v":1,"type":"pictureState","problem":{"error":"late"}}"""))

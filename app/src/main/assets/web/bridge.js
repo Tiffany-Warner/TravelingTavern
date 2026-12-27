@@ -214,7 +214,8 @@
     }
 
     /**
-     * One /api/chats/recent row → { characterId, chatFile, lastMessage, lastMessageAt, messageCount }.
+     * One /api/chats/recent row → { characterId, chatFile, chatId, lastMessage, lastMessageAt, messageCount }.
+     * chatId is the chat's own `integrity`: it stays when the file or the character is renamed. Null in an old chat.
      * messageCount is null when the row has no usable count, so the app shows the chat. `tainted`:
      * the chat got past its greeting, or began with a message of the user's own.
      */
@@ -224,14 +225,17 @@
         const count = typeof reported === 'number' && Number.isFinite(reported) ? reported : null;
         const text = typeof row[F.lastMessage] === 'string' ? row[F.lastMessage] : '';
         const at = Date.parse(row[F.lastMessageAt]);
+        const metadata = row[F.metadata] || {};
+        const id = metadata[S.chatMetadataIntegrity];
         return {
             characterId: row[F.characterId],
             chatFile: typeof row[F.chatFile] === 'string' ? row[F.chatFile] : null,
+            chatId: typeof id === 'string' && id ? id : null,
             // An empty chat reports a placeholder text, not a message.
             lastMessage: count !== 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
             lastMessageAt: isNaN(at) ? null : at,
             messageCount: count,
-            tainted: (row[F.metadata] || {})[S.chatMetadataTainted] === true,
+            tainted: metadata[S.chatMetadataTainted] === true,
         };
     }
 

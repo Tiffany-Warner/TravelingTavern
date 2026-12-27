@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.chats
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -7,15 +8,19 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.chats.ChatLabel
+import com.tiffles.travelingtavern.domain.model.chats.ChatOffshoot
 import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.ui.chats.components.ChatOptionsContent
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -27,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
@@ -198,12 +204,12 @@ class ChatsContentTest {
         assertTrue(shown)
     }
 
-    private fun showOptions(canDelete: Boolean, onHide: () -> Unit = {}, onDelete: () -> Unit = {}) {
+    private fun showOptions(canDelete: Boolean, onRename: () -> Unit = {}, onHide: () -> Unit = {}, onDelete: () -> Unit = {}) {
         composeRule.setContent {
             TravelingTavernTheme {
                 ChatOptionsContent(
                     chat = chat("Seraphina", "Hi", Duration.ofMinutes(5)), now = now, zone = ZoneId.of("UTC"),
-                    canDelete = canDelete, onHide = onHide, onDelete = onDelete
+                    canDelete = canDelete, onRename = onRename, onHide = onHide, onDelete = onDelete
                 )
             }
         }
@@ -242,7 +248,8 @@ class ChatsContentTest {
             TravelingTavernTheme {
                 ChatsDialogs(
                     state = ChatOptionsState(confirmDeleteFor = chat("Bob", "Hi", Duration.ofHours(1))),
-                    now = now, onHide = {}, onDelete = {}, onDismissOptions = {},
+                    now = now, onRename = {}, onNameChange = {}, onSaveName = {}, onDismissRename = {},
+                    onHide = {}, onDelete = {}, onDismissOptions = {},
                     onConfirmDelete = { confirmed = true }, onDismissDelete = { dismissed = true }
                 )
             }
@@ -253,5 +260,66 @@ class ChatsContentTest {
         assertTrue(dismissed)
         composeRule.onNodeWithText(string(R.string.lorebook_delete_action)).performClick()
         assertTrue(confirmed)
+    }
+
+    @Test
+    fun aLabelledChatShowsItsNameAndStart_andOthersNone() {
+        val label = ChatLabel(name = "Beach trip", startedAt = LocalDateTime.parse("2026-11-12T14:19:00"))
+        show(ChatsUiState.Success(listOf(
+            chat("Mara", "Hi", Duration.ofMinutes(5)).copy(label = label),
+            chat("Bob", "Hello", Duration.ofHours(2))
+        )))
+
+        composeRule.onNodeWithText("Beach trip").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Started", substring = true).assertCountEquals(1)
+        composeRule.onNodeWithText(" · Started Nov 12").assertIsDisplayed()
+    }
+
+    @Test
+    fun startSaysTodayWithTheTime_andNamesABranch() {
+        val started = LocalDateTime.parse("2026-11-17T09:30:00")
+        show(ChatsUiState.Success(listOf(
+            chat("Mara", "Hi", Duration.ofMinutes(5)).copy(label = ChatLabel(startedAt = started, showTime = true)),
+            chat("Bob", "Hello", Duration.ofHours(2)).copy(
+                label = ChatLabel(offshoot = ChatOffshoot(ChatOffshoot.Kind.Branch, 1), startedAt = started.minusDays(1))
+            )
+        )))
+
+        composeRule.onNodeWithText("Started today, 9:30", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Branch 1 · Started yesterday").assertIsDisplayed()
+    }
+
+    @Test
+    fun renameCallsBackFromTheOptionsSheet() {
+        var renamed = false
+        showOptions(canDelete = false, onRename = { renamed = true })
+
+        composeRule.onNodeWithText(string(R.string.chats_option_rename)).performClick()
+        assertTrue(renamed)
+    }
+
+    @Test
+    fun renameDialogShowsTheName_andSavesOrCancels() {
+        var typed: String? = null
+        var saved = false
+        var dismissed = false
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatsDialogs(
+                    state = ChatOptionsState(renaming = ChatRenaming(chat("Mara", "Hi", Duration.ofHours(1)), "Beach trip")),
+                    now = now, onRename = {}, onNameChange = { typed = it }, onSaveName = { saved = true },
+                    onDismissRename = { dismissed = true }, onHide = {}, onDelete = {}, onDismissOptions = {},
+                    onConfirmDelete = {}, onDismissDelete = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.chats_rename_hint)).assertIsDisplayed()
+        composeRule.onNodeWithText("Beach trip").performTextReplacement("")
+        assertEquals("", typed)
+        composeRule.onNodeWithText(string(R.string.name_dialog_cancel)).performClick()
+        assertTrue(dismissed)
+        composeRule.onNodeWithText(string(R.string.chats_rename_save)).performClick()
+        assertTrue(saved)
     }
 }

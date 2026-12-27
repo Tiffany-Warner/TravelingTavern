@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.domain.model.chats.ref
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatNamesRepository
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
@@ -38,15 +39,19 @@ sealed interface ChatsUiState {
 /**
  * The long press options and the ⋮ menu. [optionsFor] is the chat whose options sheet is open
  * ([canDelete] false while SillyTavern generates in it); [confirmDeleteFor] the chat whose
- * delete confirmation is open, [isDeleting] while SillyTavern deletes it.
+ * delete confirmation is open, [isDeleting] while SillyTavern deletes it; [renaming] the open Rename dialog.
  */
 data class ChatOptionsState(
     val hasHiddenChats: Boolean = false,
     val optionsFor: RecentChat? = null,
     val canDelete: Boolean = true,
     val confirmDeleteFor: RecentChat? = null,
-    val isDeleting: Boolean = false
+    val isDeleting: Boolean = false,
+    val renaming: ChatRenaming? = null
 )
+
+/** The Rename dialog for [chat], with [name] as typed so far. */
+data class ChatRenaming(val chat: RecentChat, val name: String)
 
 /** One-shot messages for the snackbar. */
 sealed interface ChatsEvent {
@@ -62,7 +67,8 @@ sealed interface ChatsEvent {
 class ChatsViewModel @Inject constructor(
     getRecentChats: GetRecentChatsUseCase,
     private val repository: CharacterRepository,
-    private val hiddenChats: HiddenChatsRepository
+    private val hiddenChats: HiddenChatsRepository,
+    private val chatNames: ChatNamesRepository
 ) : ViewModel() {
 
     private val chatList = getRecentChats().shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), replay = 1)
@@ -117,6 +123,24 @@ class ChatsViewModel @Inject constructor(
 
     fun onDismissOptions() = dialogs.update { it.copy(optionsFor = null) }
 
+    /** Rename in the options sheet: opens the dialog with the user's own name for the chat, if any. */
+    fun onRename() {
+        val chat = dialogs.value.optionsFor ?: return
+        dialogs.update { it.copy(optionsFor = null, renaming = ChatRenaming(chat, chat.ownName.orEmpty())) }
+    }
+
+    fun onNameChange(name: String) =
+        dialogs.update { it.copy(renaming = it.renaming?.copy(name = name.take(NAME_MAX_CHARS))) }
+
+    fun onDismissRename() = dialogs.update { it.copy(renaming = null) }
+
+    /** The dialog's Save. An empty name removes the one the chat had. */
+    fun onSaveName() {
+        val renaming = dialogs.value.renaming ?: return
+        dialogs.update { it.copy(renaming = null) }
+        viewModelScope.launch { chatNames.rename(renaming.chat, renaming.name.replace(WHITESPACE, " ").trim()) }
+    }
+
     fun onHide() {
         val chat = dialogs.value.optionsFor?.ref ?: return
         dialogs.update { it.copy(optionsFor = null) }
@@ -145,12 +169,16 @@ class ChatsViewModel @Inject constructor(
     /** The confirmation's Delete: SillyTavern deletes the chat; on failure the row stays and a snackbar says so. */
     fun onConfirmDelete() {
         val state = dialogs.value
-        val chat = state.confirmDeleteFor?.ref ?: return
+        val row = state.confirmDeleteFor ?: return
+        val chat = row.ref ?: return
         if (state.isDeleting) return
         dialogs.update { it.copy(isDeleting = true) }
         viewModelScope.launch {
             when (repository.deleteChat(chat)) {
-                DeleteChatResult.Deleted -> hiddenChats.unhide(chat)
+                DeleteChatResult.Deleted -> {
+                    hiddenChats.unhide(chat)
+                    chatNames.rename(row, "")
+                }
                 DeleteChatResult.ChatLoading -> _events.send(ChatsEvent.ChatLoading)
                 DeleteChatResult.Busy -> _events.send(ChatsEvent.DeleteFailed(busy = true))
                 DeleteChatResult.Failed -> _events.send(ChatsEvent.DeleteFailed(busy = false))
@@ -166,5 +194,7 @@ class ChatsViewModel @Inject constructor(
 
     private companion object {
         val STOP_TIMEOUT = 5.seconds
+        const val NAME_MAX_CHARS = 100
+        val WHITESPACE = Regex("\\s+")
     }
 }

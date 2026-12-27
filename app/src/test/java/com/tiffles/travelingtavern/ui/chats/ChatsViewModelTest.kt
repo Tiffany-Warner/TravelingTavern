@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.chats
 
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeChatNamesRepository
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.activity
 import com.tiffles.travelingtavern.domain.character
@@ -32,12 +33,13 @@ class ChatsViewModelTest {
 
     private val repository = FakeCharacterRepository()
     private val hidden = FakeHiddenChatsRepository()
+    private val names = FakeChatNamesRepository()
     private lateinit var viewModel: ChatsViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = ChatsViewModel(GetRecentChatsUseCase(repository, hidden), repository, hidden)
+        viewModel = ChatsViewModel(GetRecentChatsUseCase(repository, hidden, names), repository, hidden, names)
     }
 
     @After
@@ -132,6 +134,59 @@ class ChatsViewModelTest {
         assertTrue(viewModel.optionsState.value.canDelete)
         viewModel.onDismissOptions()
         assertNull(viewModel.optionsState.value.optionsFor)
+    }
+
+    private fun firstRow() = (viewModel.uiState.value as ChatsUiState.Success).chats.first()
+
+    @Test
+    fun `rename names the chat, starts from its name next time, and an empty name removes it`() = runTest {
+        collectState()
+        viewModel.onChatLongPress(twoBobChats())
+        viewModel.onRename()
+        assertNull(viewModel.optionsState.value.optionsFor)
+        assertEquals("", viewModel.optionsState.value.renaming?.name)
+
+        viewModel.onNameChange("  Beach   trip ")
+        viewModel.onSaveName()
+        assertNull(viewModel.optionsState.value.renaming)
+        assertEquals("Beach trip", firstRow().label?.name)
+
+        viewModel.onChatLongPress(firstRow())
+        viewModel.onRename()
+        assertEquals("Beach trip", viewModel.optionsState.value.renaming?.name)
+        viewModel.onNameChange(" ")
+        viewModel.onSaveName()
+        assertNull(firstRow().ownName)
+    }
+
+    @Test
+    fun `cancelling a rename changes nothing`() = runTest {
+        collectState()
+        viewModel.onChatLongPress(twoBobChats())
+        viewModel.onRename()
+        viewModel.onNameChange("Beach trip")
+
+        viewModel.onDismissRename()
+
+        assertNull(viewModel.optionsState.value.renaming)
+        assertTrue(names.names.value.isEmpty())
+    }
+
+    @Test
+    fun `a chat's name goes only once the chat is deleted`() = runTest {
+        collectState()
+        names.rename(twoBobChats(), "Beach trip")
+        repository.deleteResult = DeleteChatResult.Failed
+        viewModel.onChatLongPress(firstRow())
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+        assertEquals(1, names.names.value.size)
+
+        repository.deleteResult = DeleteChatResult.Deleted
+        viewModel.onChatLongPress(firstRow())
+        viewModel.onDelete()
+        viewModel.onConfirmDelete()
+        assertTrue(names.names.value.isEmpty())
     }
 
     @Test
