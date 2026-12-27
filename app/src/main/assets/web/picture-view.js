@@ -195,7 +195,7 @@
 
         /** Deletes one of our files; nobody waits for it. */
         function deleteFile(path) {
-            if (!P.ownFile.test(path)) return;
+            if (!P.ownFile.test(path) && !P.setupFile.test(path)) return;
             window.__ttLimited(DELETE_LIMIT_MS, new AbortController(), function (signal) {
                 return kit.postJson(kit.context(), P.deletePath, { [P.deletedPath]: path }, signal);
             }).then(function (response) {

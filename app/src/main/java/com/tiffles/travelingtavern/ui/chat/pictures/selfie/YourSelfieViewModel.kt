@@ -83,7 +83,8 @@ class YourSelfieViewModel @Inject constructor(
         val outfit = profiles.settings.value?.lastOutfits?.get(characterId).orEmpty()
         viewModelScope.launch {
             val name = characterName()
-            state.value = YourSelfieUiState(ChatRef(characterId, chatFile), profileId, name, outfit = outfit, position = positionFor(name))
+            state.value =
+                YourSelfieUiState(ChatRef(characterId, chatFile), profileId, name, outfit = outfit, looks = looks(), position = positionFor(name))
         }
     }
 
@@ -98,6 +99,7 @@ class YourSelfieViewModel @Inject constructor(
             checkId = check.id,
             outfit = check.outfit,
             scene = check.scene,
+            looks = if (check.isSelfie) looks() else "",
             position = positionFor(name).takeIf { check.isSelfie }
         )
     }
@@ -105,6 +107,9 @@ class YourSelfieViewModel @Inject constructor(
     private suspend fun characterName(): String =
         characters.characters.first { it != null }?.find { it.id == characterId }?.name.orEmpty()
 
+    private fun looks(): String = profiles.settings.value?.looks?.get(characterId).orEmpty()
+
+    /** How a selfie is taken, by the user's own prompt. */
     private fun positionFor(name: String): String? = profiles.settings.value?.selfiePosition?.replace("{{char}}", name)
 
     fun setOutfit(text: String) = change { it.copy(outfit = text) }
@@ -135,7 +140,9 @@ class YourSelfieViewModel @Inject constructor(
     }
 
     private fun YourSelfieUiState.toWish(): PictureWish = if (isSelfie) {
-        val selfie = SelfieDetails(outfit.trim(), scene.trim(), looks.trim(), position?.trim(), isOwn = !isWrittenByAi)
+        // Left as it was, the page fills it in itself: a model that only reads words gets a shorter text.
+        val changedPosition = position?.trim().takeIf { it != positionFor(characterName)?.trim() }
+        val selfie = SelfieDetails(outfit.trim(), scene.trim(), looks.trim(), changedPosition, isOwn = !isWrittenByAi)
         PictureWish(PictureKind.Selfie, profileId, selfie = selfie)
     } else {
         PictureWish(PictureKind.Other, profileId, description = scene.trim(), isCharacterInIt = false, isAskedFor = true)

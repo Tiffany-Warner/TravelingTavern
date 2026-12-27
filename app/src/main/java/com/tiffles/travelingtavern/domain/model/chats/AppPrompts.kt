@@ -1,7 +1,7 @@
 package com.tiffles.travelingtavern.domain.model.chats
 
 /** The prompts the app ships with and the user can change, by the sheet or page that has them. */
-enum class AppPromptSet { Scene, RealTime, Voice }
+enum class AppPromptSet { Scene, RealTime, Voice, Pictures }
 
 /** One of those prompts, the same for all chats and characters. */
 enum class AppPromptKind(val set: AppPromptSet) {
@@ -16,7 +16,16 @@ enum class AppPromptKind(val set: AppPromptSet) {
     NoticesAway(AppPromptSet.RealTime),
 
     /** How a character answers with a voice note. */
-    VoiceNote(AppPromptSet.Voice)
+    VoiceNote(AppPromptSet.Voice),
+
+    /** How the picture service makes a selfie. */
+    Selfie(AppPromptSet.Pictures),
+
+    /** How the picture service makes a picture of the scene. */
+    ScenePicture(AppPromptSet.Pictures),
+
+    /** Asks an AI what the character wears and does, before either of them. */
+    Moment(AppPromptSet.Pictures)
 }
 
 /** Mind read shows a thought in every [everyNth] reply. */

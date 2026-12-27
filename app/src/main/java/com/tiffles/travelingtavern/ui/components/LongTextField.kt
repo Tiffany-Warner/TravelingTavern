@@ -68,7 +68,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * Without [showLabel] the screen shows its own label above the field, and [label] is only read out. [focusedActions] sits under the
  * field while it (or one of the actions) has the focus and the text can be edited; what it passes to
- * its `insert` goes in at the cursor, in place of any selected text. With [maxLength] the field takes no more
+ * its `insert` goes in at the cursor, in place of any selected text; nothing does when that makes the text too long. With
+ * [keepsActions] they always show, also without the focus or while the text can only be read. With [maxLength] the field takes no more
  * than that: what is typed or pasted is cut off where it is full, and the text around it stays.
  */
 @Composable
@@ -84,7 +85,8 @@ fun LongTextField(
     showLabel: Boolean = true,
     placeholder: String? = null,
     maxLength: Int? = null,
-    focusedActions: (@Composable (insert: (String) -> Unit) -> Unit)? = null
+    focusedActions: (@Composable (insert: (String) -> Unit) -> Unit)? = null,
+    keepsActions: Boolean = false
 ) {
     val state = rememberSyncedState(value, onValueChange)
     val cursorKeeper = remember { CursorKeeper(state) }
@@ -117,8 +119,10 @@ fun LongTextField(
                 .onSizeChanged { cursorKeeper.fieldHeight = it.height }
                 .onFocusChanged { focused = it.isFocused }
         )
-        if (groupFocused && !readOnly && focusedActions != null) {
-            Box(Modifier.bringIntoViewRequester(cursorKeeper.actionsRequester)) { focusedActions(state::insertAtCursor) }
+        if (focusedActions != null && (keepsActions || (groupFocused && !readOnly))) {
+            Box(Modifier.bringIntoViewRequester(cursorKeeper.actionsRequester)) {
+                focusedActions { text -> state.insertAtCursor(text, maxLength) }
+            }
         }
     }
 }
@@ -159,8 +163,9 @@ private class CutAtLength(private val max: Int) : InputTransformation {
     }
 }
 
-/** [text] in place of the selection (or at the cursor), with the cursor after it. */
-private fun TextFieldState.insertAtCursor(text: String) = edit {
+/** [text] in place of the selection (or at the cursor), with the cursor after it. Nothing when the whole gets longer than [maxLength]. */
+private fun TextFieldState.insertAtCursor(text: String, maxLength: Int?) = edit {
+    if (maxLength != null && length - selection.length + text.length > maxLength) return@edit
     val start = selection.min
     replace(start, selection.max, text)
     placeCursorBeforeCharAt(start + text.length)

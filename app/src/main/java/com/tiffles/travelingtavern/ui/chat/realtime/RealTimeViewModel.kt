@@ -53,7 +53,7 @@ data class RealTimeUiState(
 }
 
 /**
- * The Real time sheet: the open chat's character's setting, read from their card each time the sheet opens
+ * The Real time sheet, over Chat or over Edit character: the character's setting, read from their card each time the sheet opens
  * and saved at once with every switch and every city picked from the list. Closing the sheet lets a change
  * save to its end; the sheet opened again shows what the card then has.
  */
@@ -65,7 +65,7 @@ class RealTimeViewModel @Inject constructor(
     private val cities: CityRepository
 ) : ViewModel() {
 
-    private val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
+    private val characterId: String = checkNotNull(savedStateHandle[ARG_CHARACTER_ID])
 
     private val sheet = MutableStateFlow(RealTimeUiState())
 
@@ -89,8 +89,8 @@ class RealTimeViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), RealTimeUiState())
 
-    /** The chat is on view, perhaps after a page load or another screen: reads what the clock line shows. */
-    fun onChatShown() {
+    /** The screen under the sheet is on view, perhaps after a page load or another screen: reads what it shows of the setting. */
+    fun onScreenShown() {
         viewModelScope.launch {
             val setting = realTime.current(characterId).getOrNull() ?: return@launch
             saved.value = Saved(setting, homeIn(setting))
@@ -113,7 +113,7 @@ class RealTimeViewModel @Inject constructor(
         }
     }
 
-    /** The list of cities is about to cover Chat: the sheet steps aside and stays open behind it. */
+    /** The list of cities is about to cover the screen: the sheet steps aside and stays open behind it. */
     fun onChooseHome() {
         // An end of an earlier list that nobody saw must not close this one.
         while (homeSavedChannel.tryReceive().isSuccess) Unit
@@ -128,8 +128,8 @@ class RealTimeViewModel @Inject constructor(
         sheet.update { it.copy(isChoosingHome = true) }
     }
 
-    /** Chat is on view again, so the sheet is too. A card the list couldn't read is tried again. */
-    fun onChatResumed() {
+    /** The screen is on view again, so the sheet is too. A card the list couldn't read is tried again. */
+    fun onScreenResumed() {
         val state = sheet.value
         when {
             !state.isChoosingHome -> Unit
@@ -138,8 +138,8 @@ class RealTimeViewModel @Inject constructor(
         }
     }
 
-    /** Chat made way for another screen or chat, which closes the sheet, but for its own list. */
-    fun onChatLeft() {
+    /** The screen made way for another one, which closes the sheet, but for its own list. */
+    fun onScreenLeft() {
         if (!sheet.value.isChoosingHome) dismiss()
     }
 
@@ -206,6 +206,8 @@ class RealTimeViewModel @Inject constructor(
     private data class Saved(val setting: RealTime, val home: City?)
 
     private companion object {
+        /** The same on both screens that have the sheet. */
+        const val ARG_CHARACTER_ID = Routes.FullScreen.Chat.ARG_CHARACTER_ID
         val STOP_TIMEOUT = 5.seconds
         val PAGE_WAIT = 30.seconds
     }

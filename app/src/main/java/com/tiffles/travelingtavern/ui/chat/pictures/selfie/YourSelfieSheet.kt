@@ -227,7 +227,7 @@ private val previewState = YourSelfieUiState(
     checkId = "1",
     outfit = "Dark green raincoat with the hood down",
     scene = "On a rainy city street at night by the tram stop, wet curls, smiling a little",
-    position = "Close-up selfie from arm's length, slightly from above."
+    position = "Head-and-shoulders selfie, cropped at the chest."
 )
 
 @Composable

@@ -6,14 +6,14 @@
     'use strict';
     if (window.__ttBridge) return;
 
-    /** The app's own prompts. SillyTavern's names for the character and the user, and three of ours, are filled in here. */
+    /** The app's own prompts. SillyTavern's names for the character and the user, and three of ours, are filled in here, never by SillyTavern. */
     const SELFIE = `The attached picture shows {{char}}. Make a new picture of the same character. Art style: {{style}}. Keep the face, hair, eye color and body type exactly. Do not copy the clothes, pose or background.
 
 Always the same: {{looks}}
 
 Right now: {{moment}}
 
-Position: Close-up selfie from arm's length, slightly from above. {{char}}'s face and upper body fill the picture. {{char}} looks straight at the viewer. One arm reaches toward the camera, and its hand is outside the picture.
+Position: Head-and-shoulders selfie, cropped at the chest. {{char}}'s face is large and fills the upper half of the picture, looking straight at the viewer. The bottom edge of the picture cuts across the chest. Taken at eye level or a little above. One shoulder is closer to the viewer. Only a little of the background shows, out of focus behind {{char}}.
 
 If the description above asks for another angle or pose, follow that instead. The scene fills the whole picture, with no frame or border.`;
     const SCENE = `The attached picture shows {{char}}. Make a new picture with the same character. Art style: {{style}}. Keep the face, hair, eye color and body type exactly. Do not copy the clothes, pose or background.
@@ -29,19 +29,24 @@ Scene: everything else`;
     /** Goes behind MOMENT for a selfie: the chat AI would keep both hands busy, and a third arm would hold the camera. */
     const SELFIE_HANDS = "This is for a selfie: one of {{char}}'s arms holds the camera. So describe at most one other hand and what it holds, and no phone in {{char}}'s hand or at the ear.";
     /** Goes behind that while the position is the app's own: clothes further down would move the camera away. */
-    const SELFIE_CLOSE = "The picture shows only {{char}}'s face and upper body, so leave out trousers, skirts and shoes, and describe only what is close behind {{char}}.";
+    const SELFIE_CLOSE = "The picture shows only {{char}}'s face and upper body, so leave out trousers, skirts and shoes, and say where {{char}} is in a few words only.";
     /** Goes behind MOMENT when the user asked for a picture of something else. */
     const ASKED = '{{user}} asked for a picture with these words: "{{asked}}". Describe that picture instead of {{char}}. Leave Outfit empty, unless {{char}} is in it.';
+    /** The ones the user can change, by the names the app uses. */
+    const ORIGINALS = Object.freeze({ selfie: SELFIE, scene: SCENE, moment: MOMENT });
     /** For what the user asked for: the portrait goes along for its art style only. */
     const ASKED_FOR = 'The attached picture only shows an art style. Make a new picture in that art style. Art style: {{style}}. Do not show the person from the attached picture, unless the description names them. The picture shows: {{moment}} The scene fills the whole picture, with no frame or border.';
     /** For a model that only reads words, which gets a short description instead of a prompt. */
-    const SELFIE_IN_WORDS = "Close-up selfie from arm's length, face and upper body, one person looking at the viewer, no phone visible.";
+    const SELFIE_IN_WORDS = "Head-and-shoulders selfie, cropped at the chest, one person looking at the viewer, face large, background out of focus.";
     const STYLE_OF_PORTRAIT = 'the same as in the attached picture';
     /** The start of the paragraph of a selfie's prompt that the user can change for one selfie. */
     const POSITION = /^Position:[ \t]*/;
 
     /** The most a description may have. */
     const MAX_MOMENT = 1500;
+    /** The most of a character's description, and of the chat, that a connection profile gets. */
+    const MAX_CARD = 4000;
+    const MAX_CHAT = 24000;
     /** The most of the user's own words that go into the question. */
     const MAX_ASKED = 300;
     /** The most that is shown of what a service said. */
@@ -54,10 +59,12 @@ Scene: everything else`;
 
     // ---- Texts
 
-    /** [prompt] with its placeholders filled in by [values]. A line with an empty `{{looks}}` goes; without `{{moment}}` it comes last. */
+    /** [prompt] with its placeholders filled in by [values]. A line with an empty `{{looks}}` goes, unless the moment is on it too; without `{{moment}}` it comes last. */
     function filledIn(prompt, values) {
         const text = values.moment && prompt.indexOf('{{moment}}') < 0 ? prompt + '\n\n{{moment}}' : prompt;
-        const lines = text.split('\n').filter(function (line) { return values.looks || line.indexOf('{{looks}}') < 0; });
+        const lines = text.split('\n').filter(function (line) {
+            return values.looks || line.indexOf('{{looks}}') < 0 || (values.moment && line.indexOf('{{moment}}') >= 0);
+        });
         // All at once, so what a value says is never filled in itself.
         return lines.join('\n').replace(/\{\{(char|user|looks|moment|style|asked)\}\}/g, function (all, name) {
             return values[name] === undefined ? all : values[name];
@@ -65,18 +72,49 @@ Scene: everything else`;
     }
 
     /**
-     * What the chat AI is asked. [about]: `{ kind, char, user, asked }`, `asked` being the user's words when they want a
-     * picture of something else.
+     * What the chat AI is asked. [about]: `{ kind, char, user, asked, looks, prompts }`, `asked` being the user's words when they want a
+     * picture of something else, and `prompts` the texts to use, by the names in [ORIGINALS].
      */
     function momentPrompt(about) {
-        const extra = about.asked ? [ASKED] : about.kind === 'selfie' ? [SELFIE_HANDS + ' ' + SELFIE_CLOSE] : [];
+        const prompts = about.prompts || ORIGINALS;
+        const isClose = selfiePosition(prompts.selfie) === selfiePosition(SELFIE);
+        const extra = about.asked ? [ASKED] : about.kind === 'selfie' ? [SELFIE_HANDS + (isClose ? ' ' + SELFIE_CLOSE : '')] : [];
         const asked = String(about.asked || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ASKED).replace(/[\ud800-\udbff]$/, '');
-        return filledIn([MOMENT].concat(extra).join('\n\n'), { char: about.char, user: about.user, asked: asked });
+        return filledIn([prompts.moment].concat(extra).join('\n\n'), { char: about.char, user: about.user, looks: about.looks || '', asked: about.asked ? asked : undefined });
     }
 
-    /** The paragraph of a selfie's prompt that says how it is taken, with its placeholders; null when it has none. */
-    function selfiePosition() {
-        const paragraph = SELFIE.split(/\n{2,}/).find(function (part) { return POSITION.test(part); });
+    /**
+     * The same question for a connection profile, which knows nothing of the chat: [question], what [momentPrompt] returned, behind the
+     * character's description and the newest of [messages], `{ name, text }`, that fit.
+     */
+    function momentMessages(question, about, description, messages) {
+        const who = filledIn(String(description || ''), { char: about.char, user: about.user }).slice(0, MAX_CARD).replace(/[\ud800-\udbff]$/, '');
+        const chat = newestOf(messages.map(function (message) { return message.name + ': ' + message.text; }), MAX_CHAT);
+        return [
+            { role: 'system', content: 'This is a fictional chat between ' + about.char + ' and ' + about.user + '.' + (who ? '\n\nAbout ' + about.char + ':\n' + who : '') },
+            { role: 'user', content: 'The newest messages of the chat:\n\n' + chat + '\n\n---\n\n' + question },
+        ];
+    }
+
+    /** The last of [lines], with an empty line between them, in at most [max] characters. Of one that is too long alone, its end. */
+    function newestOf(lines, max) {
+        const kept = [];
+        let left = max;
+        for (let i = lines.length - 1; i >= 0; i--) {
+            const size = lines[i].length + (kept.length > 0 ? 2 : 0);
+            if (size > left) {
+                if (kept.length === 0) kept.push(lines[i].slice(-max).replace(/^[\udc00-\udfff]/, ''));
+                break;
+            }
+            kept.unshift(lines[i]);
+            left -= size;
+        }
+        return kept.join('\n\n');
+    }
+
+    /** The paragraph of [prompt], a selfie's, that says how it is taken, with its placeholders; null when it has none. */
+    function selfiePosition(prompt) {
+        const paragraph = prompt.split(/\n{2,}/).find(function (part) { return POSITION.test(part); });
         return paragraph === undefined ? null : paragraph.replace(POSITION, '');
     }
 
@@ -89,18 +127,19 @@ Scene: everything else`;
     }
 
     /**
-     * What the picture service is asked. [about]: `{ kind, shows, hasPortrait, looks, position, isSent, style, char, user }`, `kind`
+     * What the picture service is asked. [about]: `{ kind, shows, hasPortrait, looks, position, isSent, style, char, user, prompts }`, `kind`
      * being `selfie`, `scene` or `other`; `position` how a selfie is taken when the user changed that; `isSent` what the user asked the character for.
      */
     function picturePrompt(about) {
         if (about.hasPortrait) {
-            const prompt = about.kind === 'selfie' ? withPosition(SELFIE, about.position) : about.isSent ? ASKED_FOR : SCENE;
+            const prompts = about.prompts || ORIGINALS;
+            const prompt = about.kind === 'selfie' ? withPosition(prompts.selfie, about.position) : about.isSent ? ASKED_FOR : prompts.scene;
             return filledIn(prompt, {
                 char: about.char, user: about.user, looks: about.looks, style: about.style || STYLE_OF_PORTRAIT,
                 moment: about.isSent && about.kind !== 'selfie' ? asSentence(about.shows) : about.shows,
             });
         }
-        const position = about.kind !== 'selfie' ? '' : about.position === undefined ? SELFIE_IN_WORDS : about.position;
+        const position = about.kind !== 'selfie' ? '' : about.position === undefined ? SELFIE_IN_WORDS : filledIn(about.position, { char: about.char, user: about.user });
         return [position, about.looks, about.shows, about.style ? 'Art style: ' + about.style : '']
             .map(asSentence).filter(Boolean).join(' ');
     }
@@ -364,8 +403,8 @@ Scene: everything else`;
     }
 
     window.__ttPictureRequest = Object.freeze({
-        momentPrompt: momentPrompt, momentIn: momentIn, momentParts: momentParts, momentOf: momentOf, cutAtSentence: cutAtSentence,
+        originals: ORIGINALS, momentPrompt: momentPrompt, momentMessages: momentMessages, momentIn: momentIn, momentParts: momentParts, momentOf: momentOf, cutAtSentence: cutAtSentence,
         selfiePosition: selfiePosition, picturePrompt: picturePrompt, messageText: messageText, movedText: movedText,
-        requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn,
+        requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn, shortWords: shortWords,
     });
 })();

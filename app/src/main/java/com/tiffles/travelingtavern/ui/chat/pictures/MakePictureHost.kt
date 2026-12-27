@@ -76,6 +76,6 @@ private fun MakePictureEffects(
     }
     val undescribed by viewModel.undescribed.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(undescribed, resources) {
-        undescribed?.let { viewModel.explain(it, it.failure.momentLines(resources)) }
+        undescribed?.let { viewModel.explain(it, it.momentLines(resources)) }
     }
 }

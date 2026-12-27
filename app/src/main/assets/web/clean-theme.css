@@ -39,6 +39,7 @@
                               (SillyTavern's, and Memory Books' scene arrows, verified on 9.4.0)
      .stmb_memory_boundary_divider  Memory Books' line where memories end
      --mainFontSize           SillyTavern's chat font size (user settings)
+     .toast, .action-loader-toast[data-slug]  SillyTavern's notices, and what one with a Stop button is for (verified on 1.19.1 and 1.20.1)
    Added by bridge.js:
      body.tt-picking          the app is choosing messages for a memory (memory-books.js)
      .tt-pick-first, .tt-pick-last, .tt-pick-between, .tt-pick-faded  the chosen range's marks, with
@@ -1059,6 +1060,11 @@ body.tt-clean #chat .mes.tt-picture:has(.mes_img.error) .tt-picture-gone {
 body.tt-clean #chat .mes.tt-picture.last_mes .tt-latest-name {
     margin-top: 0;
     padding-top: 4px;
+}
+
+/* SillyTavern's own "Generating an image..." while a picture is made with its setup: the card in the chat says it, and has Stop. */
+body.tt-clean .toast:has(.action-loader-toast[data-slug="sd-image-generation"]) {
+    display: none !important;
 }
 
 /* The card while a picture is made. It is no message. */

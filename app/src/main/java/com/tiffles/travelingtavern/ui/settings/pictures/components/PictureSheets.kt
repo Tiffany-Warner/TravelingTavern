@@ -69,10 +69,11 @@ private fun PictureServiceList(onPick: (PictureService) -> Unit) {
 private fun PictureService.aboutRes(): Int = when (this) {
     PictureService.OpenRouter -> R.string.picture_service_openrouter_about
     PictureService.Google -> R.string.picture_service_google_about
+    PictureService.FullSillyTavern -> R.string.picture_service_full_about
 }
 
 /** What an info icon of Image generation explains. */
-internal enum class PictureInfo { Profile, Key, Portrait, Style }
+internal enum class PictureInfo { Profile, Key, Portrait, Style, Describer }
 
 @Composable
 internal fun PictureInfoSheet(info: PictureInfo, onDismiss: () -> Unit) {
@@ -83,6 +84,8 @@ internal fun PictureInfoSheet(info: PictureInfo, onDismiss: () -> Unit) {
             listOf(R.string.pictures_info_profile_what, R.string.pictures_info_profile_separate)
         PictureInfo.Portrait -> R.string.picture_info_portrait to listOf(R.string.picture_info_portrait_what)
         PictureInfo.Style -> R.string.picture_style to listOf(R.string.picture_info_style)
+        PictureInfo.Describer -> R.string.picture_info_describer to
+            listOf(R.string.picture_info_describer_what, R.string.picture_info_describer_other)
     }
     InfoSheet(title = stringResource(title), paragraphs = paragraphs.map { AnnotatedString(stringResource(it)) }, onDismiss = onDismiss)
 }

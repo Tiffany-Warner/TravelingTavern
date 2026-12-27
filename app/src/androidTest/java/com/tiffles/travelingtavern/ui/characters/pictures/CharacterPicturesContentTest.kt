@@ -1,4 +1,4 @@
-package com.tiffles.travelingtavern.ui.characters.settings
+package com.tiffles.travelingtavern.ui.characters.pictures
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 /** The choices about pictures that are saved at the tap: a character's switch, and who sets up a selfie. */
 @RunWith(AndroidJUnit4::class)
-class CharacterSettingsContentTest {
+class CharacterPicturesContentTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -37,18 +37,29 @@ class CharacterSettingsContentTest {
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(string(id, *args))
     private fun show(content: @Composable () -> Unit) = composeRule.setContent { TravelingTavernTheme { content() } }
 
+    private val ivy = CharacterPicturesUiState(isLoading = false)
+    private val actions = CharacterPicturesActions(onSendsWhenAsked = { calls += it }, onOpenLooks = { calls += "looks" })
+
+    private fun showPictures(state: CharacterPicturesUiState) = show { CharacterPicturesContent(state, actions) }
+
     @Test
-    fun theSwitch_reportsTheTap() {
-        show { CharacterSettingsContent(CharacterSettingsUiState("Ivy", isLoading = false, sendsWhenAsked = false), onBack = {}, onSendsWhenAsked = { calls += it }) }
-        text(R.string.character_settings_title, "Ivy").assertIsDisplayed()
-        text(R.string.character_settings_send).assertIsOff().performClick()
-        assertEquals(listOf<Any?>(true), calls)
+    fun theSwitchAndLooks_reportTheirTaps() {
+        showPictures(ivy.copy(looks = "Curly red hair"))
+        text(R.string.character_picture_settings).assertIsDisplayed()
+        text(R.string.character_pictures_send).assertIsOff().performClick()
+        composeRule.onNodeWithText("Curly red hair").performScrollTo().performClick()
+        assertEquals(listOf<Any?>(true, "looks"), calls)
+    }
+
+    @Test
+    fun emptyLooks_isOptional() {
+        showPictures(ivy)
+        text(R.string.looks_optional).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun aSwitchThatWasNotSaved_saysSo() {
-        val state = CharacterSettingsUiState("Ivy", isLoading = false, sendsWhenAsked = false, problem = PictureChange.Failed)
-        show { CharacterSettingsContent(state, onBack = {}, onSendsWhenAsked = {}) }
+        showPictures(ivy.copy(problem = PictureChange.Failed))
         text(R.string.voice_save_failed).assertIsDisplayed()
     }
 

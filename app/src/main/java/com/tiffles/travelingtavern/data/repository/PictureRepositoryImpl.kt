@@ -45,6 +45,9 @@ class PictureRepositoryImpl @Inject constructor(
     override suspend fun setSendsWhenAsked(characterId: String, isOn: Boolean): PictureChange =
         change { client.setSendsPicturesWhenAsked(it, characterId, isOn) }
 
+    override suspend fun saveLooks(characterId: String, looks: String): PictureChange =
+        change { client.savePictureLooks(it, characterId, looks) }
+
     override suspend fun loadModels(service: PictureService): Result<List<PictureModel>> {
         val requestId = UUID.randomUUID().toString()
         val answer = withTimeoutOrNull(LIST_LIMIT) {

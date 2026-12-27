@@ -40,6 +40,10 @@ class FakePictureRepository(settings: PictureSettings? = PictureSettings()) : Pi
         it.copy(sendWhenAsked = if (isOn) it.sendWhenAsked + characterId else it.sendWhenAsked - characterId)
     }
 
+    override suspend fun saveLooks(characterId: String, looks: String) = end {
+        it.copy(looks = if (looks.isEmpty()) it.looks - characterId else it.looks + (characterId to looks))
+    }
+
     override suspend fun loadModels(service: PictureService): Result<List<PictureModel>> {
         loads += service
         gate?.await()

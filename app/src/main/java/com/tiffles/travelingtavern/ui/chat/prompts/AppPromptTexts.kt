@@ -7,7 +7,7 @@ import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.chats.HowOften
 
-/** The prompt's name, the same as its row in the Scene or Real time sheet or on the Voice page. */
+/** The prompt's name, the same as its row in the Scene or Real time sheet or on its page in Settings. */
 @StringRes
 internal fun AppPromptKind.nameRes(): Int = when (this) {
     AppPromptKind.MindRead -> R.string.scene_mind_read
@@ -16,6 +16,9 @@ internal fun AppPromptKind.nameRes(): Int = when (this) {
     AppPromptKind.KnowsTheTime -> R.string.real_time_on
     AppPromptKind.NoticesAway -> R.string.real_time_away
     AppPromptKind.VoiceNote -> R.string.voice_note_prompt
+    AppPromptKind.Selfie -> R.string.picture_prompt_selfie
+    AppPromptKind.ScenePicture -> R.string.picture_prompt_scene
+    AppPromptKind.Moment -> R.string.picture_prompt_moment
 }
 
 internal fun previewAppPrompts(set: AppPromptSet = AppPromptSet.Scene) = allPreviewPrompts().filter { it.kind.set == set }
@@ -35,5 +38,12 @@ private fun allPreviewPrompts() = listOf(
         original = "Let the hour, the day and the season shape what {{char}} is doing."
     ),
     AppPrompt(AppPromptKind.NoticesAway, text = "{{char}} teases {{user}} about it.", original = "{{char}}'s life went on.", isEdited = true),
-    AppPrompt(AppPromptKind.VoiceNote, text = "Answer with a voice note.", original = "Answer with a voice note.")
+    AppPrompt(AppPromptKind.VoiceNote, text = "Answer with a voice note.", original = "Answer with a voice note."),
+    AppPrompt(
+        AppPromptKind.Selfie,
+        text = "Make a new picture of {{char}}.\n\nAlways the same: {{looks}}\n\nRight now: {{moment}}",
+        original = "Make a new picture of {{char}}."
+    ),
+    AppPrompt(AppPromptKind.ScenePicture, text = "Make a picture of this scene: {{moment}}", original = "Make a picture of this scene: {{moment}}"),
+    AppPrompt(AppPromptKind.Moment, text = "Describe {{char}} right now.", original = "Describe {{char}} right now.")
 )

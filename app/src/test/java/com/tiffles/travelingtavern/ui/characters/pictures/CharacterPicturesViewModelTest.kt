@@ -1,7 +1,7 @@
-package com.tiffles.travelingtavern.ui.characters.settings
+package com.tiffles.travelingtavern.ui.characters.pictures
 
 import androidx.lifecycle.SavedStateHandle
-import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeAppPromptRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakePictureRepository
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
@@ -23,13 +23,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 /** The two choices about pictures that are saved at the tap: a character's switch, and who sets up a selfie. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class CharacterSettingsViewModelTest {
+class CharacterPicturesViewModelTest {
 
     private val profile = PictureProfile("a", "A", PictureService.Google, PictureModel("g", "G", takesPortrait = true))
     private val pictures = FakePictureRepository(PictureSettings(profiles = listOf(profile), defaultId = "a"))
@@ -43,8 +44,8 @@ class CharacterSettingsViewModelTest {
 
     @Test
     fun `the switch shows the tap at once, and is back when it wasn't saved`() = runTest(dispatcher) {
-        val vm = CharacterSettingsViewModel(
-            SavedStateHandle(mapOf(Routes.FullScreen.CharacterSettings.ARG_CHARACTER_ID to "Theo.png")), FakeCharacterRepository(), pictures, FakePageRepository()
+        val vm = CharacterPicturesViewModel(
+            SavedStateHandle(mapOf(Routes.FullScreen.CharacterPictures.ARG_CHARACTER_ID to "Theo.png")), pictures, FakePageRepository()
         )
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         assertEquals(false, vm.uiState.value.sendsWhenAsked)
@@ -57,13 +58,19 @@ class CharacterSettingsViewModelTest {
         pictures.gate?.complete(Unit)
         assertEquals(true, vm.uiState.value.sendsWhenAsked)
         assertEquals(PictureChange.Failed, vm.uiState.value.problem)
-        pictures.settings.value = PictureSettings()
-        assertNull(vm.uiState.value.sendsWhenAsked)
+        assertEquals("", vm.uiState.value.looks)
+        pictures.saveLooks("Mira.png", "a scar")
+        pictures.change = PictureChange.Saved
+        pictures.saveLooks("Theo.png", "a beard")
+        assertEquals("a beard", vm.uiState.value.looks)
+        assertFalse(vm.uiState.value.isLoading)
+        pictures.settings.value = null
+        assertTrue(vm.uiState.value.isLoading)
     }
 
     @Test
     fun `who sets up a selfie is saved at the tap`() = runTest(dispatcher) {
-        val vm = PictureSettingsViewModel(pictures, FakePageRepository())
+        val vm = PictureSettingsViewModel(pictures, FakeAppPromptRepository(), FakePageRepository())
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         vm.setSelfieSetup(SelfieSetup.Myself)
         assertEquals(SelfieSetup.Myself, pictures.settings.value?.selfieSetup)

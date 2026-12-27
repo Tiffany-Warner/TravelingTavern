@@ -101,6 +101,30 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
+    fun `the three prompts about pictures are a set of their own`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
+        coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
+        page("ready")
+        val read = async { repository.prompts(AppPromptSet.Pictures) }
+        answer(
+            "appPrompts",
+            """"ok":true,"every":null,"prompts":[{"id":"selfie","text":"Mine","original":"S","isEdited":true},""" +
+                """{"id":"scene","text":"C","original":"C"},{"id":"moment","text":"M","original":"M"}]"""
+        )
+        val expected = listOf(
+            AppPrompt(AppPromptKind.Selfie, "Mine", "S", isEdited = true),
+            AppPrompt(AppPromptKind.ScenePicture, "C", "C"),
+            AppPrompt(AppPromptKind.Moment, "M", "M")
+        )
+        assertEquals(AppPrompts(expected), read.await().getOrThrow())
+        coVerify { client.requestAppPrompts(any(), "pictures") }
+        val save = async { repository.savePrompt(AppPromptKind.ScenePicture, "x", null) }
+        answer("appPromptResult", """"ok":true""")
+        assertEquals(AppPromptChange.Saved, save.await())
+        coVerify { client.saveAppPrompt(any(), "pictures", "scene", "x", null) }
+    }
+
+    @Test
     fun `a prompt is sent as written, and its answer read`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
         coEvery { client.resetAppPrompt(any(), any(), any()) } answers { requestId = firstArg(); true }

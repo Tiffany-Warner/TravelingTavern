@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -195,9 +196,13 @@ private fun Editor(kind: AppPromptKind, state: AppPromptEditorContentState.Editi
             val example = kind.exampleRes()
             example?.let { ExampleCard(stringResource(it)) }
             val label = stringResource(if (example == null) R.string.scene_prompt_label else R.string.time_prompt_label)
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(label, Modifier.weight(1f))
-                InfoIcon(label = stringResource(R.string.app_prompt_info_title), onClick = { showInfo = true })
+            if (kind.hasPlaceholders) {
+                Note(stringResource(R.string.picture_prompt_sent))
+            } else {
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label(label, Modifier.weight(1f))
+                    InfoIcon(label = stringResource(R.string.app_prompt_info_title), onClick = { showInfo = true })
+                }
             }
             LongTextField(
                 value = state.text,
@@ -207,7 +212,13 @@ private fun Editor(kind: AppPromptKind, state: AppPromptEditorContentState.Editi
                 minLines = if (example == null) PROMPT_MIN_LINES else PROMPT_MIN_LINES_UNDER_EXAMPLE,
                 maxLength = PROMPT_MAX_LENGTH,
                 readOnly = !state.canEdit,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                focusedActions = if (kind.hasPlaceholders) {
+                    { insert -> PlaceholderChips(state.canEdit, insert, onInfo = { showInfo = true }) }
+                } else {
+                    null
+                },
+                keepsActions = true
             )
             Note(stringResource(R.string.app_prompt_names))
             if (kind == AppPromptKind.MindRead) Note(stringResource(R.string.scene_prompt_bubble))
@@ -217,12 +228,31 @@ private fun Editor(kind: AppPromptKind, state: AppPromptEditorContentState.Editi
     if (showInfo) AppPromptInfoSheet(kind, onDismiss = { showInfo = false })
 }
 
+/** The app fills in what the character looks like and what the picture shows, where the prompt says so. */
+private val AppPromptKind.hasPlaceholders: Boolean
+    get() = this == AppPromptKind.Selfie || this == AppPromptKind.ScenePicture
+
+/** Puts a placeholder in the prompt, at the cursor. */
+@Composable
+private fun PlaceholderChips(enabled: Boolean, insert: (String) -> Unit, onInfo: () -> Unit) {
+    FlowRow(
+        modifier = Modifier.padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        AssistChip(onClick = { insert("{{looks}}") }, enabled = enabled, label = { Text(stringResource(R.string.picture_prompt_add_looks)) })
+        AssistChip(onClick = { insert("{{moment}}") }, enabled = enabled, label = { Text(stringResource(R.string.picture_prompt_add_moment)) })
+        InfoIcon(label = stringResource(R.string.app_prompt_info_title), onClick = onInfo, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
 /** An example of what the app writes right before the prompt; null when it writes nothing there. */
 @StringRes
 private fun AppPromptKind.exampleRes(): Int? = when (this) {
     AppPromptKind.KnowsTheTime -> R.string.time_prompt_example
     AppPromptKind.NoticesAway -> R.string.time_prompt_example_away
-    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, AppPromptKind.VoiceNote -> null
+    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, AppPromptKind.VoiceNote,
+    AppPromptKind.Selfie, AppPromptKind.ScenePicture, AppPromptKind.Moment -> null
 }
 
 @Composable
@@ -303,6 +333,14 @@ private fun MindReadEditorPreview() {
 @Composable
 private fun TimeEditorPreview() {
     val kind = AppPromptKind.KnowsTheTime
+    TravelingTavernTheme { AppPromptEditorContent(AppPromptEditorUiState(kind, previewEditor(kind)), AppPromptEditorActions()) }
+}
+
+@Preview(name = "Selfie prompt · light", showBackground = true)
+@Preview(name = "Selfie prompt · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SelfieEditorPreview() {
+    val kind = AppPromptKind.Selfie
     TravelingTavernTheme { AppPromptEditorContent(AppPromptEditorUiState(kind, previewEditor(kind)), AppPromptEditorActions()) }
 }
 

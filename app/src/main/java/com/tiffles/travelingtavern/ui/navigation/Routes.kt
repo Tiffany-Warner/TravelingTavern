@@ -45,7 +45,7 @@ object Routes {
 
         /**
          * The list of voices: for everyone, from the Voice page, or with [ARG_CHARACTER_ID] (URL-encoded) for one
-         * character, from Edit character.
+         * character, from their settings.
          */
         object VoicePick {
             const val ARG_CHARACTER_ID = "characterId"
@@ -78,12 +78,20 @@ object Routes {
         /** A picture of the chat, large; always opened over Chat, which has it. */
         const val LARGE_PICTURE = "chat/picture"
 
-        /** What the app does for character [ARG_CHARACTER_ID] (URL-encoded), from Edit character. */
-        object CharacterSettings {
+        /** What the app does about pictures of character [ARG_CHARACTER_ID] (URL-encoded), from Edit character. */
+        object CharacterPictures {
             const val ARG_CHARACTER_ID = "characterId"
-            const val ROUTE = "characters/settings/{$ARG_CHARACTER_ID}"
+            const val ROUTE = "characters/pictures/{$ARG_CHARACTER_ID}"
 
-            fun create(characterId: String): String = "characters/settings/${Uri.encode(characterId)}"
+            fun create(characterId: String): String = "characters/pictures/${Uri.encode(characterId)}"
+        }
+
+        /** What never changes about how character [ARG_CHARACTER_ID] (URL-encoded) looks, from their Picture settings. */
+        object CharacterLooks {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "characters/looks/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "characters/looks/${Uri.encode(characterId)}"
         }
 
         /** The Overwrite protection page, from its Settings row. */
@@ -191,8 +199,16 @@ object Routes {
             fun create(kind: String): String = "app-prompt/$kind"
         }
 
-        /** Where the character lives, from the Real time sheet of the chat it was opened over, which keeps the choice. */
-        const val CITIES = "real-time/cities"
+        /**
+         * Where the character lives, from the Real time sheet, which keeps the choice. [ARG_IN_CHAT]: that sheet is Chat's, else
+         * Edit character's.
+         */
+        object Cities {
+            const val ARG_IN_CHAT = "inChat"
+            const val ROUTE = "real-time/cities/{$ARG_IN_CHAT}"
+
+            fun create(inChat: Boolean): String = "real-time/cities/$inChat"
+        }
 
         /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object MakeSummary {

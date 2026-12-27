@@ -172,14 +172,14 @@ class RealTimeViewModelTest {
             RealTime(isOn = true) to null
         ).forEach { (setting, clock) ->
             realTime.inPage = Result.success(setting)
-            vm.onChatShown()
+            vm.onScreenShown()
             assertEquals(RealTimeUiState(characterName = "Haru", clockCity = clock), vm.state)
         }
         assertTrue("the server isn't asked", realTime.reads.isEmpty())
         realTime.inPage = Result.success(inTokyo)
-        vm.onChatShown()
+        vm.onScreenShown()
         realTime.inPage = Result.failure(IllegalStateException())
-        vm.onChatShown()
+        vm.onScreenShown()
         assertEquals("what was known stays", TOKYO, vm.state.clockCity)
     }
 
@@ -189,7 +189,7 @@ class RealTimeViewModelTest {
         val vm = viewModel()
         vm.open()
         vm.onChooseHome()
-        vm.onChatLeft()
+        vm.onScreenLeft()
         assertTrue("open behind the list", vm.state.isOpen && vm.state.isChoosingHome)
         val closings = closings(vm)
         realTime.saveGate = CompletableDeferred()
@@ -201,12 +201,12 @@ class RealTimeViewModelTest {
         assertEquals(0, closings.size)
         realTime.saveGate?.complete(Unit)
         assertEquals(1, closings.size)
-        vm.onChatResumed()
+        vm.onScreenResumed()
         assertEquals(open(osaka, home = OSAKA, clock = OSAKA), vm.state)
 
         vm.onChooseHome()
         vm.setHome(null)
-        vm.onChatResumed()
+        vm.onScreenResumed()
         assertEquals("${haru.id} home=null/null", realTime.changes.last())
         assertEquals(open(RealTime(isOn = true, noticesAway = false)), vm.state)
     }
@@ -224,7 +224,7 @@ class RealTimeViewModelTest {
             assertEquals(open(inTokyo, problem = problem, home = TOKYO, clock = TOKYO).copy(isChoosingHome = true), vm.state)
         }
         assertEquals(0, closings.size)
-        vm.onChatResumed()
+        vm.onScreenResumed()
         assertEquals("the sheet doesn't repeat it", open(inTokyo, home = TOKYO, clock = TOKYO), vm.state)
     }
 
@@ -236,7 +236,7 @@ class RealTimeViewModelTest {
         vm.onChooseHome()
         realTime.saveGate = CompletableDeferred()
         vm.setHome(OSAKA)
-        vm.onChatResumed()
+        vm.onScreenResumed()
         assertTrue(vm.state.isSaving && !vm.state.isChoosingHome)
         realTime.saveGate?.complete(Unit)
         assertEquals(OSAKA, vm.state.home)
@@ -252,7 +252,7 @@ class RealTimeViewModelTest {
         realTime.saveGate = CompletableDeferred()
         vm.setOn(false)
         assertEquals("not saved yet", TOKYO, vm.state.clockCity)
-        vm.onChatLeft()
+        vm.onScreenLeft()
         realTime.saveGate?.complete(Unit)
         assertEquals(RealTimeUiState(characterName = "Haru"), vm.state)
     }
@@ -291,13 +291,13 @@ class RealTimeViewModelTest {
         val vm = viewModel()
         vm.onHomeListShown()
         assertEquals(RealTimeProblem.LoadFailed, vm.state.problem)
-        vm.onChatResumed()
+        vm.onScreenResumed()
         assertEquals("says so again", open(null, problem = RealTimeProblem.LoadFailed), vm.state)
         vm.onChooseHome()
         vm.dismiss()
         vm.onHomeListShown()
         realTime.saved = Result.success(inTokyo)
-        vm.onChatResumed()
+        vm.onScreenResumed()
         assertEquals(open(inTokyo, home = TOKYO, clock = TOKYO), vm.state)
     }
 

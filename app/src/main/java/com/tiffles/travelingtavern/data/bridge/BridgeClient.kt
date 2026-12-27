@@ -375,7 +375,7 @@ class BridgeClient @Inject constructor(
     private suspend fun changePictureProfiles(requestId: String, change: JsonObjectBuilder.() -> Unit) =
         run(BridgeScript.call("changePictureProfiles", JsonPrimitive(requestId), buildJsonObject(change)))
 
-    /** Who sets up a selfie. This and the next are answered by `pictureSettingsResult` tagged [requestId]. */
+    /** Who sets up a selfie. This and the next two are answered by `pictureSettingsResult` tagged [requestId]. */
     suspend fun setSelfieSetup(requestId: String, setup: SelfieSetup) =
         changePictureChoice(requestId) { put("selfieSetup", setup.wireName()) }
 
@@ -383,6 +383,12 @@ class BridgeClient @Inject constructor(
         changePictureChoice(requestId) {
             put("characterId", characterId)
             put("sendsWhenAsked", isOn)
+        }
+
+    suspend fun savePictureLooks(requestId: String, characterId: String, looks: String) =
+        changePictureChoice(requestId) {
+            put("characterId", characterId)
+            put("looks", looks)
         }
 
     private suspend fun changePictureChoice(requestId: String, change: JsonObjectBuilder.() -> Unit) =

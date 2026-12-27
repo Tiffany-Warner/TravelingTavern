@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The Picture sheet. [settings] is null until SillyTavern has told them. [profile] makes the picture: the one picked for
- * this one, or else the default. [isMaking]: another picture is being made, so this one has to wait.
+ * this one, or else the default. [hasLooks]: Looks is filled in for the character. [isMaking]: another picture is being made, so this one has to wait.
  */
 data class MakePictureUiState(
     val isOpen: Boolean = false,
@@ -45,6 +45,7 @@ data class MakePictureUiState(
     val isCharacterInIt: Boolean = true,
     val settings: PictureSettings? = null,
     val profile: PictureProfile? = null,
+    val hasLooks: Boolean = false,
     val isMaking: Boolean = false,
     val isStarting: Boolean = false
 ) {
@@ -99,6 +100,7 @@ class MakePictureViewModel @Inject constructor(
                 isCharacterInIt = state.isCharacterInIt,
                 settings = settings,
                 profile = settings?.let { it.profile(state.profileId.orEmpty()) ?: it.default },
+                hasLooks = !settings?.looks?.get(characterId).isNullOrBlank(),
                 isMaking = isMaking,
                 isStarting = state.isStarting
             )

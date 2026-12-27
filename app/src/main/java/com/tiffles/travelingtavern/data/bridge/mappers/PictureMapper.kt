@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailures
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.MomentToCheck
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
 import com.tiffles.travelingtavern.domain.model.pictures.PictureKind
@@ -24,6 +25,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 internal fun PictureService.wireName(): String = when (this) {
     PictureService.OpenRouter -> "openrouter"
     PictureService.Google -> "google"
+    PictureService.FullSillyTavern -> "sillytavern"
 }
 
 internal fun PictureShape.wireName(): String = when (this) {
@@ -42,7 +44,9 @@ internal fun BridgeMessage.PictureSettings.toDomain() = PictureSettings(
     selfieSetup = SelfieSetup.entries.firstOrNull { it.wireName() == selfieSetup } ?: SelfieSetup.ChatAi,
     sendWhenAsked = askInChat.toSet(),
     lastOutfits = lastOutfits,
-    selfiePosition = selfiePosition
+    selfiePosition = selfiePosition,
+    looks = looks,
+    describers = describers.map { MomentDescriber(it.id, it.name) }
 )
 
 internal fun SelfieSetup.wireName(): String = when (this) {
@@ -58,7 +62,8 @@ private fun BridgeMessage.PictureSettings.Profile.toDomain(): PictureProfile? {
         service = pictureServiceOf(service) ?: return null,
         model = PictureModel(model, modelName, takesPortrait, answersText),
         shape = PictureShape.entries.firstOrNull { it.wireName() == shape } ?: PictureShape.Tall,
-        style = style
+        style = style,
+        describer = describer.ifEmpty { null }
     )
 }
 
@@ -71,7 +76,8 @@ internal fun PictureProfile.toDto() = BridgeMessage.PictureSettings.Profile(
     takesPortrait = model.takesPortrait,
     answersText = model.answersText,
     shape = shape.wireName(),
-    style = style
+    style = style,
+    describer = describer.orEmpty()
 )
 
 internal fun BridgeMessage.PictureModels.toDomain(): List<PictureModel> =
@@ -105,6 +111,7 @@ internal fun BridgeMessage.PictureState.Problem.toDomain() = UndescribedMoment(
         "noAnswer" -> DraftFailure(DraftFailureCause.ConnectionLost)
         "reloaded" -> DraftFailure(DraftFailureCause.PageReloaded)
         "empty" -> DraftFailure(DraftFailureCause.Empty)
+        "profileGone" -> null
         else -> DraftFailures.of(DraftErrorFacts(status, serverStatus, words))
     }
 )
@@ -120,12 +127,15 @@ internal fun BridgeMessage.PictureOpened.toDomain(server: String): OpenPicture? 
     return if (index in shown.indices) OpenPicture(ChatRef(characterId, chatFile), sendDate, name, index, shown) else null
 }
 
-/** The address of the picture that SillyTavern has at [path] (`/user/images/…`, not encoded); null for any other file. */
+/**
+ * The address of the picture that SillyTavern has at [path] (`/user/images/…`); null for any other file. Not encoded, but for `#` and
+ * `?` in the name of a picture that full SillyTavern's own setup made.
+ */
 internal fun pictureUrl(server: String, path: String): String? {
     val parts = path.removePrefix("/").split('/')
     if (parts.size < 3 || parts[0] != "user" || parts[1] != "images" || parts.any { it.isEmpty() || it == "." || it == ".." }) return null
     val address = server.toHttpUrlOrNull()?.newBuilder() ?: return null
-    return parts.fold(address) { url, part -> url.addPathSegment(part) }.build().toString()
+    return parts.fold(address) { url, part -> url.addPathSegment(part.replace("%23", "#").replace("%3F", "?", ignoreCase = true)) }.build().toString()
 }
 
 private fun pictureServiceOf(wireName: String): PictureService? = PictureService.entries.firstOrNull { it.wireName() == wireName }

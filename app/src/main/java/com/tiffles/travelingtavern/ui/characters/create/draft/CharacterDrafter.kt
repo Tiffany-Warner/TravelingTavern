@@ -3,26 +3,16 @@ package com.tiffles.travelingtavern.ui.characters.create.draft
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftAnswer
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
-import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailures
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPart
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPrompt
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftResult
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.usecase.characters.DraftBlocker
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlin.time.ComparableTimeMark
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** Where a [CharacterDrafter] keeps its state and finds the form: the form's ViewModel. */
@@ -71,7 +61,7 @@ class CharacterDrafter(
     fun onBlocker(blocker: DraftBlocker?) = host.updateDraft {
         val step = it.step
         val failure = (step as? DraftStep.Asking)?.failure ?: (step as? DraftStep.Result)?.failure
-        val isOver = blocker == null && DraftBlocker.entries.any { gone -> gone.asCause() == failure?.cause }
+        val isOver = failure.isOverWith(blocker)
         it.copy(blocker = blocker, step = if (!isOver) step else if (step is DraftStep.Result) step.withFailure(null) else DraftStep.Asking())
     }
 
@@ -144,35 +134,13 @@ class CharacterDrafter(
         val since = clock.markNow()
         show(DraftStep.Writing(since, over = over))
         writing = scope.launch {
-            val result = request(prompt, since)
+            val result = repository.draftWithinLimit(prompt, since) {
+                host.updateDraft { it.copy(step = (it.step as? DraftStep.Writing)?.copy(takingLong = true) ?: it.step) }
+            }
             // Stopped just now: whatever came is ignored.
             ensureActive()
             finish(result, DraftPrompt.askedParts(card, parts), over)
         }
-    }
-
-    /** One request, given up after [LIMIT] by the clock. */
-    private suspend fun request(prompt: DraftPrompt, since: ComparableTimeMark): DraftResult = coroutineScope {
-        val answer = async { repository.draft(prompt) }
-        val watch = launch {
-            waitUntil(since, TAKING_LONG)
-            host.updateDraft { it.copy(step = (it.step as? DraftStep.Writing)?.copy(takingLong = true) ?: it.step) }
-            waitUntil(since, LIMIT)
-            answer.cancel()
-        }
-        try {
-            answer.await()
-        } catch (_: CancellationException) {
-            currentCoroutineContext().ensureActive()
-            DraftResult.Failed(DraftFailure(DraftFailureCause.TimedOut))
-        } finally {
-            watch.cancel()
-        }
-    }
-
-    /** A delay alone stands still while the phone sleeps, so the clock is looked at again and again. */
-    private suspend fun waitUntil(since: ComparableTimeMark, limit: Duration) {
-        while (since.elapsedNow() < limit) delay((limit - since.elapsedNow()).coerceAtMost(CLOCK_CHECK))
     }
 
     private fun finish(result: DraftResult, asked: List<DraftPart>, over: DraftStep.Result?) {
@@ -202,19 +170,4 @@ class CharacterDrafter(
 
     private fun DraftStep.failedWith(failure: DraftFailure): DraftStep =
         if (this is DraftStep.Result) withFailure(failure) else DraftStep.Asking(failure)
-
-    private fun DraftBlocker.asCause(): DraftFailureCause = when (this) {
-        DraftBlocker.NotConnected -> DraftFailureCause.NotConnected
-        DraftBlocker.ReplyRunning -> DraftFailureCause.ReplyRunning
-        DraftBlocker.MemoryBooksWorking -> DraftFailureCause.MemoryBooksWorking
-    }
-
-    companion object {
-        /** From here on the sheet says that some AIs take several minutes. */
-        val TAKING_LONG = 3.minutes
-
-        /** The longest a draft may take. */
-        val LIMIT = 10.minutes
-        private val CLOCK_CHECK = 15.seconds
-    }
 }

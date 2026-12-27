@@ -3,7 +3,13 @@ package com.tiffles.travelingtavern.domain.model.pictures
 /** Who makes the pictures. [title]: its own name, the same in every language. */
 enum class PictureService(val title: String) {
     OpenRouter("OpenRouter"),
-    Google("Google AI Studio")
+    Google("Google AI Studio"),
+
+    /** Whatever is set up for pictures in full SillyTavern. A profile of it has no model, shape or art style of its own. */
+    FullSillyTavern("Set up in full SillyTavern");
+
+    /** A profile says which of its models makes the pictures, and the service needs a key. */
+    val hasModels: Boolean get() = this != FullSillyTavern
 }
 
 /** The form of a picture: 2:3, 1:1 or 3:2. */
@@ -13,11 +19,20 @@ enum class PictureShape { Tall, Square, Wide }
  * A model that makes pictures. [takesPortrait]: it can be given a character's picture; the others only read words.
  * [answersText]: it can write as well, which a request to it has to say.
  */
-data class PictureModel(val id: String, val name: String, val takesPortrait: Boolean, val answersText: Boolean = false)
+data class PictureModel(val id: String, val name: String, val takesPortrait: Boolean, val answersText: Boolean = false) {
+    companion object {
+        /** For a service without models to pick from. */
+        val None = PictureModel("", "", takesPortrait = false)
+    }
+}
+
+/** One of SillyTavern's connection profiles, which can describe the moment in place of the chat's AI. */
+data class MomentDescriber(val id: String, val name: String)
 
 /**
  * How pictures are made: by which service and model, in which shape and [style] (empty: as the character's portrait).
- * [id] never changes; [name] is only a label.
+ * [id] never changes; [name] is only a label. [describer]: the id of the connection profile that describes the moment; null:
+ * the chat's AI does.
  */
 data class PictureProfile(
     val id: String,
@@ -25,7 +40,8 @@ data class PictureProfile(
     val service: PictureService,
     val model: PictureModel,
     val shape: PictureShape = PictureShape.Tall,
-    val style: String = ""
+    val style: String = "",
+    val describer: String? = null
 )
 
 /** Who says what a selfie shows: the chat's AI, the same with the user checking it, or the user. */
@@ -36,7 +52,8 @@ enum class SelfieSetup { ChatAi, ChatAiChecked, Myself }
  * newer version of the app set them up, so this one can't show or change them. [keys]: the services SillyTavern has a key
  * for; the key itself never comes to the app. [sendWhenAsked]: the characters (by id) who offer a picture when the user asks
  * for one in the chat. [lastOutfits]: what the user last wrote as a character's outfit. [selfiePosition]: how a selfie is
- * taken, with `{{char}}` for the name; null when the prompt has no such part.
+ * taken, with `{{char}}` for the name; null when the prompt has no such part. [looks]: what never changes about a character,
+ * by their id. [describers]: SillyTavern's connection profiles.
  */
 data class PictureSettings(
     val isSupported: Boolean = true,
@@ -47,7 +64,9 @@ data class PictureSettings(
     val selfieSetup: SelfieSetup = SelfieSetup.ChatAi,
     val sendWhenAsked: Set<String> = emptySet(),
     val lastOutfits: Map<String, String> = emptyMap(),
-    val selfiePosition: String? = null
+    val selfiePosition: String? = null,
+    val looks: Map<String, String> = emptyMap(),
+    val describers: List<MomentDescriber> = emptyList()
 ) {
     val default: PictureProfile? get() = profiles.firstOrNull { it.id == defaultId }
 
@@ -56,7 +75,7 @@ data class PictureSettings(
 
     val hasRoom: Boolean get() = profiles.size < MAX_PROFILES
 
-    /** Never shows what the characters wear. */
+    /** Never shows how the characters look or what they wear. */
     override fun toString() = "PictureSettings(isSupported=$isSupported, isNewer=$isNewer, size=${profiles.size})"
 
     fun profile(id: String): PictureProfile? = profiles.firstOrNull { it.id == id }
@@ -84,6 +103,9 @@ data class PictureSettings(
 
     companion object {
         const val MAX_PROFILES = 20
+
+        /** The longest text about a character's looks. */
+        const val MAX_LOOKS = 1000
         private val NUMBER_AT_END = Regex(" (\\d{1,4})$")
     }
 }

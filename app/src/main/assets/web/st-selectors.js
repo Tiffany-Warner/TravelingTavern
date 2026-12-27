@@ -357,6 +357,8 @@
             version: 'displayVersion',
             /** Our names for the services → the Chat Completion source (apiConnection.chatSources) whose key they use. */
             sources: Object.freeze({ openrouter: 'openrouter', google: 'makersuite' }),
+            /** Our name for what is set up in full SillyTavern (fullPictures). */
+            fullSetup: 'sillytavern',
             secretEvents: Object.freeze(['SECRET_WRITTEN', 'SECRET_DELETED', 'SECRET_ROTATED']),
         }),
         /** A picture in the chat (pictures.js, picture-request.js). Tried in a live page of 1.19.1 and 1.20.1. */
@@ -408,6 +410,8 @@
             notSent: /reply not started/,
             fileStart: 'tt-picture-',
             ownFile: /^\/?user\/images\/[^?#]*tt-picture-[^/?#]+$/,
+            /** One that SillyTavern's own picture extension made and named: "<character>_2026-01-31@16h42m04s355ms.png", or without the character. */
+            setupFile: /^\/?user\/images\/(?:[^?#]*[_/])?\d{4}-\d\d-\d\d@\d\dh\d\dm\d\ds\d+ms\.[a-z0-9]+$/i,
             /** (message) draws a message at the end of the chat; the caller has added it to `chat`. */
             drawMessage: 'addOneMessage',
             /** (messageId, message) draws a message again, its pictures too. Tells no extension. */
@@ -430,6 +434,41 @@
             mediaSource: 'source',
             generated: 'generated',
             image: '.mes_img',
+        }),
+        /**
+         * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a
+         * live page of both.
+         */
+        fullPictures: Object.freeze({
+            /**
+             * The Image Generation extension's command (`/sd`): callback(args, text) → the picture's path; '' or undefined when there is
+             * none, which only its toasts explain. Without all three of `args` it posts the picture itself, asks the chat AI or opens a pop-up.
+             */
+            command: 'sd',
+            args: Object.freeze({ quiet: 'true', extend: 'false', edit: 'false' }),
+            /** In the same object: whatever has an `abort` event. */
+            abortSource: '_abortController',
+            /** extensionSettings key, and the settings that `extend` and `edit` change while the command runs. */
+            settings: 'sd',
+            changedMeanwhile: Object.freeze(['free_extend', 'refine_mode']),
+            /** The title of every toast it ends with, in any language, but for the one that says it isn't set up. */
+            toastTitle: 'Image Generation',
+            /** It can answer with a video too. */
+            picturePath: /^\/?user\/images\/.+\.(?:png|jpe?g|webp|gif|avif|bmp)$/i,
+            /**
+             * getContext(): requests to a connection profile without selecting it. (id, messages, replyLength, options) → `{ content }`;
+             * throws an Error with the service's in `cause`, "Response not OK" when that said nothing.
+             */
+            profileRequests: 'ConnectionManagerRequestService',
+            sendRequest: 'sendRequest',
+            requestOptions: Object.freeze({ stream: false, extractData: true, includePreset: true, includeInstruct: true }),
+            signal: 'signal',
+            content: 'content',
+            nothingSaid: 'Response not OK',
+            /** () → the profiles it can ask; throws while Connection Manager is off. */
+            supportedProfiles: 'getSupportedProfiles',
+            /** Event keys after which that list may be another. */
+            profileEvents: Object.freeze(['CONNECTION_PROFILE_CREATED', 'CONNECTION_PROFILE_UPDATED', 'CONNECTION_PROFILE_DELETED']),
         }),
         /**
          * Chat Completion presets (presets.js): one JSON file each on the server, all of them loaded in the
@@ -1029,7 +1068,7 @@
             pressOk: 'completeAffirmative',
         }),
         /** SillyTavern's toasts (toastr): an error toast, its title and its text element, anywhere in the page. */
-        toasts: Object.freeze({ error: '.toast-error', info: '.toast-info', title: '.toast-title', message: '.toast-message' }),
+        toasts: Object.freeze({ error: '.toast-error', warning: '.toast-warning', info: '.toast-info', title: '.toast-title', message: '.toast-message' }),
         /**
          * One raw request to the connected model, for Draft with AI. Verified in 1.19.1's script.js,
          * live for Chat Completion (custom source).

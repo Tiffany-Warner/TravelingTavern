@@ -24,8 +24,6 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceSetup
 import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
-import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceRow
-import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceViewModel
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -578,33 +576,5 @@ class VoiceViewModelsTest {
         voiceRepository.onPhone = voices("a")
         vm.loadVoices()
         assertEquals("a", vm.list.selected)
-    }
-
-    // Edit character's row
-
-    @Test
-    fun `the row in Edit character shows only once there are voices, for a character that exists`() = runTest(dispatcher) {
-        voiceRepository.use(VoiceService.None)
-        val vm = CharacterVoiceViewModel(voiceRepository)
-        watch(vm.row)
-        vm.onCharacter(theo.id)
-        assertEquals(CharacterVoiceRow.Hidden, vm.row.value)
-        voiceRepository.use(VoiceService.ThisPhone)
-        assertEquals(CharacterVoiceRow.SameAsEveryone, vm.row.value)
-        voiceRepository.choices.value = VoiceChoices(characters = mapOf(theo.id to "c"))
-        assertEquals(CharacterVoiceRow.Own(voices("a", "b", "c").all[2]), vm.row.value)
-        vm.onCharacter(null)
-        assertEquals(CharacterVoiceRow.Hidden, vm.row.value)
-    }
-
-    @Test
-    fun `the row doesn't call it Same as everyone while the voices can't be read`() = runTest(dispatcher) {
-        voiceRepository.use(VoiceService.ElevenLabs)
-        val vm = CharacterVoiceViewModel(voiceRepository)
-        watch(vm.row)
-        vm.onCharacter(theo.id)
-        assertEquals(CharacterVoiceRow.SameAsEveryone, vm.row.value)
-        voiceRepository.choices.value = VoiceChoices(characters = mapOf(theo.id to "c"))
-        assertEquals(CharacterVoiceRow.Own(null), vm.row.value)
     }
 }

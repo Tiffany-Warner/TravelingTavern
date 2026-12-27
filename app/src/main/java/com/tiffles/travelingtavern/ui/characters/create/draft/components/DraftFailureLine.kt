@@ -26,11 +26,16 @@ import com.tiffles.travelingtavern.ui.characters.create.draft.isAboutConnection
 import com.tiffles.travelingtavern.ui.characters.create.draft.textRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** Why there is no draft, with the AI service's own words and the way to API connections when they help. */
+/** Why there is no draft ([text]), with the AI service's own words and the way to API connections when they help. */
 @Composable
-fun DraftFailureLine(failure: DraftFailure, onOpenApiConnections: () -> Unit, modifier: Modifier = Modifier) {
+fun DraftFailureLine(
+    failure: DraftFailure,
+    onOpenApiConnections: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: String = stringResource(failure.textRes())
+) {
     ErrorLine(
-        text = stringResource(failure.textRes()),
+        text = text,
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         failure.serviceWords?.let {

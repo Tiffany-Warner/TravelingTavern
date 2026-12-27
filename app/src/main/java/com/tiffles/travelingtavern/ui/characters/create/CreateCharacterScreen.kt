@@ -48,6 +48,8 @@ import com.tiffles.travelingtavern.ui.characters.create.components.CardLorebookS
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterForm
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfo
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfoSheet
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenu
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenuActions
 import com.tiffles.travelingtavern.ui.characters.create.components.DoneBar
 import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.characters.create.components.SaveBar
@@ -70,17 +72,15 @@ fun CreateCharacterScreen(
     onCreated: (characterId: String) -> Unit,
     onOpenLorebooks: (characterId: String) -> Unit = {},
     onOpenApiConnections: () -> Unit = {},
+    onOpenPictures: (characterId: String) -> Unit = {},
     onOpenVoice: (characterId: String) -> Unit = {},
-    onOpenSettings: (characterId: String) -> Unit = {},
     viewModel: CreateCharacterViewModel = hiltViewModel(),
-    voiceViewModel: CharacterVoiceViewModel = hiltViewModel(),
-    settingsRowViewModel: CharacterSettingsRowViewModel = hiltViewModel()
+    menuViewModel: CharacterMenuViewModel = hiltViewModel(),
+    onOpenRealTime: (() -> Unit)? = null
 ) {
     val currentOpenApiConnections by rememberUpdatedState(onOpenApiConnections)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val hasSettings by settingsRowViewModel.isShown.collectAsStateWithLifecycle()
-    val voiceRow by voiceViewModel.row.collectAsStateWithLifecycle()
-    LaunchedEffect(uiState.editingId) { voiceViewModel.onCharacter(uiState.editingId) }
+    val menuItems by menuViewModel.items.collectAsStateWithLifecycle()
     var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
     // A picked picture goes through the 2:3 crop step first; Cancel keeps the current picture.
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,11 +108,14 @@ fun CreateCharacterScreen(
         onDiscard = viewModel::discard,
         onKeepEditing = viewModel::keepEditing,
         onRetryLoad = viewModel::retryLoad,
-        onOpenLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
         onOpenList = viewModel::openList,
-        voiceRow = voiceRow,
-        onOpenVoice = { uiState.editingId?.let(onOpenVoice) },
-        onOpenSettings = uiState.editingId?.takeIf { hasSettings }?.let { id -> { onOpenSettings(id) } },
+        menuItems = menuItems,
+        menuActions = CharacterMenuActions(
+            onLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
+            onPictures = { uiState.editingId?.let(onOpenPictures) },
+            onRealTime = onOpenRealTime,
+            onVoice = { uiState.editingId?.let(onOpenVoice) }
+        ),
         draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
     )
     uiState.cardLorebook?.let { offer ->
@@ -180,12 +183,10 @@ fun CreateCharacterContent(
     onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
     onRetryLoad: () -> Unit = {},
-    onOpenLorebooks: () -> Unit = {},
     onOpenList: (CharacterTextList) -> Unit = {},
     draftEvents: DraftEvents = DraftEvents(),
-    voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden,
-    onOpenVoice: () -> Unit = {},
-    onOpenSettings: (() -> Unit)? = null
+    menuItems: CharacterMenuItems = CharacterMenuItems(),
+    menuActions: CharacterMenuActions = CharacterMenuActions()
 ) {
     // Keeps the form's scroll position and open More options while a list or a draft is shown.
     val pages = rememberSaveableStateHolder()
@@ -204,12 +205,10 @@ fun CreateCharacterContent(
             onChangePicture = onChangePicture,
             onSave = onSave,
             onRetryLoad = onRetryLoad,
-            onOpenLorebooks = onOpenLorebooks,
             onOpenList = onOpenList,
             onDraft = draftEvents.onOpen,
-            voiceRow = voiceRow,
-            onOpenVoice = onOpenVoice,
-            onOpenSettings = onOpenSettings,
+            menuItems = menuItems,
+            menuActions = menuActions,
             modifier = rootModifier
         )
     }
@@ -236,12 +235,10 @@ private fun FormPage(
     onChangePicture: () -> Unit,
     onSave: () -> Unit,
     onRetryLoad: () -> Unit,
-    onOpenLorebooks: () -> Unit,
     onOpenList: (CharacterTextList) -> Unit,
     onDraft: () -> Unit,
-    voiceRow: CharacterVoiceRow,
-    onOpenVoice: () -> Unit,
-    onOpenSettings: (() -> Unit)?,
+    menuItems: CharacterMenuItems,
+    menuActions: CharacterMenuActions,
     modifier: Modifier = Modifier
 ) {
     val openList = uiState.openList
@@ -259,6 +256,12 @@ private fun FormPage(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
+                    }
+                },
+                actions = {
+                    // Only for a character that exists, and over the form itself.
+                    if (uiState.isEditing && uiState.load == CardLoad.Loaded && openList == null) {
+                        CharacterMenu(uiState.original?.name ?: uiState.form.name, menuItems, enabled = !uiState.isSaving, menuActions)
                     }
                 }
             )
@@ -283,14 +286,10 @@ private fun FormPage(
                         uiState = uiState,
                         onFormChange = onFormChange,
                         onChangePicture = onChangePicture,
-                        onOpenLorebooks = onOpenLorebooks,
                         onOpenList = onOpenList,
                         onInfo = { info = it },
                         modifier = bodyModifier,
-                        onDraft = onDraft,
-                        voiceRow = voiceRow,
-                        onOpenVoice = onOpenVoice,
-                        onOpenSettings = onOpenSettings
+                        onDraft = onDraft
                     )
                 }
             }

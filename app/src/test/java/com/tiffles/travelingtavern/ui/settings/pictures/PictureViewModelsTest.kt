@@ -2,10 +2,16 @@ package com.tiffles.travelingtavern.ui.settings.pictures
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeAppPromptRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakePictureRepository
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.chats.AppPrompt
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
+import com.tiffles.travelingtavern.domain.model.chats.AppPrompts
+import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
@@ -24,6 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -45,6 +52,7 @@ class PictureViewModelsTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val page = FakePageRepository()
     private val pictures = FakePictureRepository()
+    private val prompts = FakeAppPromptRepository()
     private val model = PictureModel("v/m", "Model M", takesPortrait = true)
     private val fast = PictureProfile("a", "Fast", PictureService.OpenRouter, model, PictureShape.Wide, "ink")
     private val good = PictureProfile("b", "Good", PictureService.Google, model.copy(id = "g"))
@@ -70,13 +78,75 @@ class PictureViewModelsTest {
     @Test
     fun `the page waits for SillyTavern, and shows why it can't be reached`() = runTest(dispatcher) {
         pictures.settings.value = null
-        val vm = PictureSettingsViewModel(pictures, page)
+        val vm = PictureSettingsViewModel(pictures, prompts, page)
         watch(vm.uiState)
         assertEquals(PictureSettingsUiState.Loading, vm.uiState.value)
         have(fast)
         assertEquals(PictureSettingsUiState.Content(pictures.settings.value!!), vm.uiState.value)
         page.pageState.value = PageState.Error(PageError.AuthFailed)
         assertEquals(PictureSettingsUiState.Error(PageError.AuthFailed), vm.uiState.value)
+    }
+
+    @Test
+    fun `the page says which prompts are edited, again for a fresh page`() = runTest(dispatcher) {
+        have(fast)
+        prompts.saved = Result.success(
+            AppPrompts(listOf(AppPrompt(AppPromptKind.Selfie, "Mine", "Text", isEdited = true), AppPrompt(AppPromptKind.Moment, "Text", "Text")))
+        )
+        val vm = PictureSettingsViewModel(pictures, prompts, page)
+        watch(vm.uiState)
+        fun edited() = (vm.uiState.value as PictureSettingsUiState.Content).editedPrompts
+        assertNull(edited())
+        vm.loadPrompts()
+        assertEquals(setOf(AppPromptKind.Selfie), edited())
+        prompts.saved = Result.failure(IllegalStateException())
+        vm.loadPrompts()
+        assertEquals("what was known stays", setOf(AppPromptKind.Selfie), edited())
+        prompts.saved = Result.success(AppPrompts(emptyList()))
+        page.pageReady.emit(Unit)
+        assertEquals(emptySet<AppPromptKind>(), edited())
+        assertEquals(setOf(AppPromptSet.Pictures), prompts.setsRead.toSet())
+    }
+
+    @Test
+    fun `full SillyTavern's setup needs a name only, and keeps who describes`() = runTest(dispatcher) {
+        have(fast)
+        pictures.settings.update { it?.copy(describers = listOf(MomentDescriber("d1", "Cheap one"))) }
+        val vm = editor()
+        vm.pickService(PictureService.FullSillyTavern)
+        assertEquals("Set up in full SillyTavern", vm.content.draft.name)
+        assertTrue(vm.content.canSave(hasTypedKey = false))
+        vm.setDescriber("d1")
+        assertFalse(vm.content.isDescriberGone)
+        vm.save()
+        val saved = pictures.saves.single().first
+        assertEquals(PictureProfile(saved.id, "Set up in full SillyTavern", PictureService.FullSillyTavern, PictureModel.None, describer = "d1"), saved)
+    }
+
+    @Test
+    fun `a connection profile that is gone is said, and stays picked until the user picks another`() = runTest(dispatcher) {
+        have(fast.copy(describer = "d1"))
+        val vm = editor("a")
+        assertTrue(vm.content.isDescriberGone)
+        vm.setName("Faster")
+        vm.save()
+        assertEquals("d1", pictures.saves.single().first.describer)
+        vm.setDescriber(null)
+        assertFalse(vm.content.isDescriberGone)
+        vm.save()
+        assertNull(pictures.saves.last().first.describer)
+    }
+
+    @Test
+    fun `who describes outlives Android closing the app, and follows a change made elsewhere`() = runTest(dispatcher) {
+        have(fast)
+        val handle = SavedStateHandle(mapOf(Routes.FullScreen.PictureProfile.ARG_ID to "a"))
+        editor(handle = handle).setDescriber("d1")
+        val again = editor(handle = handle)
+        assertEquals("d1", again.content.draft.describer)
+        again.setDescriber(null)
+        have(fast.copy(describer = "d2"))
+        assertEquals("d2", again.content.draft.describer)
     }
 
     @Test

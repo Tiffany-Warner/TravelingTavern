@@ -95,8 +95,9 @@ fun DraftSheetContent(state: DraftUiState, card: CharacterCard, events: DraftEve
     }
 }
 
+/** While the AI writes. */
 @Composable
-private fun WritingContent(takingLong: Boolean, onStop: () -> Unit) {
+internal fun WritingContent(takingLong: Boolean, onStop: () -> Unit) {
     Text(
         stringResource(if (takingLong) R.string.draft_still_writing else R.string.draft_writing),
         style = MaterialTheme.typography.bodyLarge,
@@ -200,7 +201,7 @@ private fun SendNote() {
 
 /** Why Draft is off. */
 @Composable
-private fun BlockerLine(blocker: DraftBlocker, onOpenApiConnections: () -> Unit) {
+internal fun BlockerLine(blocker: DraftBlocker, onOpenApiConnections: () -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,

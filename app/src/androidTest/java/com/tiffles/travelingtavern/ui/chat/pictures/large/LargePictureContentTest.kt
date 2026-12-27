@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.ui.chat.pictures.large
 
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -84,6 +87,21 @@ class LargePictureContentTest {
         showPicture(index = 2, count = 3)
         icon(R.string.large_picture_next).assertIsNotEnabled()
         icon(R.string.large_picture_previous).assertIsEnabled()
+    }
+
+    @Test
+    fun turnedSideways_thePictureLeavesRoomForTheRest() {
+        composeRule.setContent {
+            TravelingTavernTheme {
+                LargePictureContent(
+                    state = LargePictureUiState(OpenPicture(ChatRef("Ivy.png", "Ivy - 1"), "d1", "Ivy", 1, List(3) { ShownPicture("p$it", "", "A red boat $it") })),
+                    actions = LargePictureActions(),
+                    modifier = Modifier.requiredSize(width = 640.dp, height = 320.dp)
+                )
+            }
+        }
+        icon(R.string.large_picture_next).assertIsDisplayed()
+        composeRule.onNodeWithText("A red boat 1").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -23,10 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenuActions
 import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
@@ -50,11 +50,9 @@ class CreateCharacterContentTest {
     private var picks = 0
     private var lastForm: CharacterCard? = null
     private var retries = 0
-    private var lorebookOpens = 0
-    private var voiceOpens = 0
     private var openedList: CharacterTextList? = null
 
-    private fun show(state: CreateCharacterUiState, voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden) {
+    private fun show(state: CreateCharacterUiState) {
         composeRule.setContent {
             TravelingTavernTheme {
                 CreateCharacterContent(
@@ -66,10 +64,7 @@ class CreateCharacterContentTest {
                     onDiscard = { discarded++ },
                     onKeepEditing = { keptEditing++ },
                     onRetryLoad = { retries++ },
-                    onOpenLorebooks = { lorebookOpens++ },
-                    onOpenList = { openedList = it },
-                    voiceRow = voiceRow,
-                    onOpenVoice = { voiceOpens++ }
+                    onOpenList = { openedList = it }
                 )
             }
         }
@@ -407,55 +402,56 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText("8 tokens").assertDoesNotExist()
     }
 
-    // Voice row
+    // The menu
 
-    @Test
-    fun edit_showsTheVoiceRow_onlyOnceCharactersHaveVoices() {
-        show(editing())
-        composeRule.onNodeWithText(string(R.string.voice_title)).assertDoesNotExist()
-    }
+    private fun openMenu() = composeRule.onNodeWithContentDescription(string(R.string.character_menu, "Seraphina")).performClick()
 
-    @Test
-    fun edit_theVoiceRowNamesTheVoice_andTapOpensTheList() {
-        show(editing(), CharacterVoiceRow.Own(Voice("c", 3, "English (US)")))
-        composeRule.onNodeWithText(string(R.string.voice_name, 3)).performScrollTo().assertIsDisplayed().performClick()
-        assertEquals(1, voiceOpens)
-    }
-
-    @Test
-    fun edit_withoutAnOwnVoiceItSaysSameAsEveryone_andANewCharacterHasNoRow() {
-        var state by mutableStateOf(editing())
-        composeRule.setContent {
-            TravelingTavernTheme {
-                CreateCharacterContent(
-                    uiState = state,
-                    onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {},
-                    voiceRow = CharacterVoiceRow.SameAsEveryone
-                )
-            }
+    private fun showMenu(state: CreateCharacterUiState, items: CharacterMenuItems, actions: CharacterMenuActions) = composeRule.setContent {
+        TravelingTavernTheme {
+            CreateCharacterContent(
+                uiState = state,
+                onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {},
+                menuItems = items,
+                menuActions = actions
+            )
         }
-        composeRule.onNodeWithText(string(R.string.voice_same_as_everyone)).performScrollTo().assertIsDisplayed()
-        composeRule.runOnIdle { state = CreateCharacterUiState() }
-        composeRule.onNodeWithText(string(R.string.voice_same_as_everyone)).assertDoesNotExist()
     }
 
-    // Lorebooks row
+    private val menuLabels = listOf(R.string.character_menu_lorebooks, R.string.character_picture_settings, R.string.real_time_title, R.string.voice_title)
 
     @Test
-    fun edit_showsTheLorebooksRow_andTapOpensIt() {
-        show(editing())
-
-        composeRule.onNodeWithText(string(R.string.character_lorebooks_row_hint)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.character_lorebooks_row)).performClick()
-
-        assertEquals(1, lorebookOpens)
+    fun edit_theMenuOpensEachPlace() {
+        val opened = mutableListOf<String>()
+        val actions = CharacterMenuActions({ opened += "lorebooks" }, { opened += "pictures" }, { opened += "real time" }, { opened += "voice" })
+        showMenu(editing(), CharacterMenuItems(hasPictures = true, hasVoice = true), actions)
+        menuLabels.forEach { label ->
+            openMenu()
+            composeRule.onNodeWithText(string(label)).performClick()
+        }
+        assertEquals(listOf("lorebooks", "pictures", "real time", "voice"), opened)
     }
 
     @Test
-    fun create_hasNoLorebooksRow() {
-        show(CreateCharacterUiState())
+    fun edit_onlyWhatWorksIsInTheMenu_andTheFormHasNoRowsForIt() {
+        showMenu(editing(), CharacterMenuItems(), CharacterMenuActions())
+        menuLabels.forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.character_menu_lorebooks)).assertIsDisplayed()
+        menuLabels.drop(1).forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
+    }
 
-        composeRule.onNodeWithText(string(R.string.character_lorebooks_row_hint)).assertDoesNotExist()
+    @Test
+    fun edit_whileSaving_theMenuOpensNothing() {
+        showMenu(editing().copy(isSaving = true), CharacterMenuItems(), CharacterMenuActions(onRealTime = {}))
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.character_menu_lorebooks)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.real_time_title)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun create_hasNoMenu() {
+        showMenu(CreateCharacterUiState(form = CharacterCard("Ash")), CharacterMenuItems(hasPictures = true, hasVoice = true), CharacterMenuActions(onRealTime = {}))
+        composeRule.onNodeWithContentDescription(string(R.string.character_menu, "Ash")).assertDoesNotExist()
     }
 
     // Other greetings and example chats

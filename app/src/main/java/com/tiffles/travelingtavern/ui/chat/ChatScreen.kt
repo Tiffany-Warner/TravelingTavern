@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,10 +90,9 @@ import com.tiffles.travelingtavern.ui.chat.pictures.change.ChangePictureViewMode
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureViewModel
 import com.tiffles.travelingtavern.ui.chat.pictures.selfie.YourSelfieHost
 import com.tiffles.travelingtavern.ui.chat.pictures.selfie.YourSelfieViewModel
-import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
-import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheet
+import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheetHost
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteHost
@@ -212,7 +210,7 @@ fun ChatScreen(
     val chatShown = uiState is ChatUiState.Ready
     LaunchedEffect(chatShown) {
         memoryReviewViewModel.onChatShown(chatShown)
-        if (chatShown) realTimeViewModel.onChatShown()
+        if (chatShown) realTimeViewModel.onScreenShown()
     }
     ChatEventsEffect(viewModel, snackbarHostState, onOpenApiConnections)
     val context = LocalContext.current
@@ -344,37 +342,6 @@ fun ChatScreen(
             onDismiss = lorebookViewModel::dismiss
         )
     }
-}
-
-/**
- * The Real time sheet while it is open. It closes when Chat goes away for another screen or chat (not on a
- * rotation); behind its own list of cities it stays open, and shows again once Chat is back.
- */
-@Composable
-private fun RealTimeSheetHost(
-    state: RealTimeUiState,
-    viewModel: RealTimeViewModel,
-    onOpenCities: () -> Unit,
-    onEditPrompts: () -> Unit
-) {
-    val activity = LocalActivity.current
-    DisposableEffect(viewModel) {
-        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onChatLeft() }
-    }
-    // Not while a back gesture only shows a bit of Chat.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onChatResumed() }
-    if (!state.isOpen || state.isChoosingHome) return
-    RealTimeSheet(
-        state = state,
-        onSetOn = viewModel::setOn,
-        onSetNoticesAway = viewModel::setNoticesAway,
-        onChooseHome = {
-            viewModel.onChooseHome()
-            onOpenCities()
-        },
-        onEditPrompts = onEditPrompts,
-        onDismiss = viewModel::dismiss
-    )
 }
 
 /**

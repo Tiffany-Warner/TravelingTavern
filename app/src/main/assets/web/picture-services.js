@@ -1,5 +1,6 @@
 // TravelingTavern bridge part for picture profiles: which service and model make pictures, and how they look (Settings →
-// Image generation). Injected by the app after app-prompts.js and voice-services.js, whose helpers it uses, and before
+// Image generation), the prompts, and what the user wrote about each character. Injected by the app after app-prompts.js,
+// voice-services.js, picture-request.js and picture-routes.js, whose helpers it uses, and before
 // bridge.js, which calls the factory below once with its kit. SillyTavern's names come only from window.__ttSelectors.
 //
 // The profiles are in SillyTavern's settings. The keys are the ones the chats use: they are written the way API
@@ -30,6 +31,7 @@
     /** Who writes what a selfie shows: the chat AI, the same with a look by the user, or the user. */
     const SETUPS = ['ai', 'check', 'me'];
     const MAX_OUTFIT = 500;
+    const MAX_LOOKS = 1000;
 
     function isObject(value) {
         return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -79,8 +81,13 @@
         const S = window.__ttSelectors;
         const P = S.pictureServices;
         const NAMES = Object.keys(P.sources);
+        const requests = window.__ttPictureRequest;
+        const routes = window.__ttPictureRoutes(kit);
 
-        const set = window.__ttAppPrompts(kit, { key: 'pictures', originals: {}, values: ['profiles', 'defaultId', 'selfieSetup', 'askInChat', 'lastOutfits'] });
+        const set = window.__ttAppPrompts(kit, {
+            key: 'pictures', originals: requests.originals, values: ['profiles', 'defaultId', 'selfieSetup', 'askInChat', 'looks', 'lastOutfits'],
+            onChange: function () { report(); },
+        });
         let isListening = false;
         /** What [isSupported] said last; false until it was asked. */
         let wasSupported = false;
@@ -101,15 +108,20 @@
 
         /** [value] as a profile the app can show; null when a part it can't do without is missing. */
         function profileOf(value) {
-            if (!isObject(value) || NAMES.indexOf(value.service) < 0) return null;
+            const isFullSetup = isObject(value) && value.service === P.fullSetup;
+            if (!isObject(value) || (NAMES.indexOf(value.service) < 0 && !isFullSetup)) return null;
             const profile = {
                 id: trimmed(value.id), name: trimmed(value.name), service: value.service,
                 model: trimmed(value.model), modelName: trimmed(value.modelName) || trimmed(value.model),
                 takesPortrait: value.takesPortrait === true, answersText: value.answersText === true,
                 shape: SHAPES.indexOf(value.shape) >= 0 ? value.shape : SHAPES[0],
                 style: trimmed(value.style),
+                /** The connection profile that describes the moment, by its id; '' for the chat AI. */
+                describer: trimmed(value.describer),
             };
-            return profile.id && profile.name && profile.model ? profile : null;
+            // What is set up in full SillyTavern has its own model, shape and style, and never gets the portrait from here.
+            if (isFullSetup) Object.assign(profile, { model: '', modelName: '', takesPortrait: false, answersText: false, shape: SHAPES[0], style: '' });
+            return profile.id && profile.name && (profile.model || isFullSetup) ? profile : null;
         }
 
         /** The saved profiles as they are, also ones this app can't show: those stay. */
@@ -169,7 +181,7 @@
 
         /** Takes what is saved for character [oldId] over to [newId]; null: they are gone. */
         function moveCharacter(oldId, newId) {
-            const names = ['askInChat', 'lastOutfits'].filter(function (name) { return byCharacter(name)[oldId] !== undefined; });
+            const names = ['askInChat', 'looks', 'lastOutfits'].filter(function (name) { return byCharacter(name)[oldId] !== undefined; });
             if (names.length === 0) return;
             window.__ttChangeValues(kit, function () { return set; }, function () {
                 const parts = {};
@@ -183,18 +195,30 @@
         }
 
         /**
-         * Saves one choice: `{ selfieSetup }`, who sets up a selfie, or `{ characterId, sendsWhenAsked }`. Answered like
-         * [changePictureProfiles].
+         * Saves one choice: `{ selfieSetup }`, who sets up a selfie; `{ characterId, sendsWhenAsked }`; or `{ characterId, looks }`, what
+         * a service should know about them, empty for nothing. Answered like [changePictureProfiles].
          */
         function changePictureChoice(requestId, change) {
             const wanted = isObject(change) ? change : {};
             let saving = Promise.resolve('failed');
             if (SETUPS.indexOf(wanted.selfieSetup) >= 0) {
                 saving = window.__ttChangeValues(kit, function () { return set; }, function () { return { selfieSetup: wanted.selfieSetup }; });
+            } else if (trimmed(wanted.characterId) && typeof wanted.looks === 'string') {
+                const looks = wanted.looks.trim();
+                if (looks.length <= MAX_LOOKS) saving = changeFor('looks', wanted.characterId, looks || undefined);
             } else if (trimmed(wanted.characterId)) {
                 saving = changeFor('askInChat', wanted.characterId, wanted.sendsWhenAsked === true ? true : undefined);
             }
             answerChange(requestId, saving);
+        }
+
+        function looksOf(characterId) {
+            return trimmed(byCharacter('looks')[characterId]);
+        }
+
+        /** The texts saved in the value [name], by character; what isn't text is left out. */
+        function textsOf(name) {
+            return Object.fromEntries(Object.entries(byCharacter(name)).filter(function (entry) { return typeof entry[1] === 'string'; }));
         }
 
         function answerChange(requestId, saving) {
@@ -220,14 +244,14 @@
                 const profiles = shownProfiles(savedProfiles());
                 const keys = await savedKeys();
                 const asks = byCharacter('askInChat');
-                const outfits = byCharacter('lastOutfits');
                 kit.post('pictureSettings', {
                     isSupported: await isSupported(), isNewer: set.isNewer(),
                     profiles: profiles, defaultId: defaultAmong(profiles, set.valueOf('defaultId')),
                     keys: keys, selfieSetup: selfieSetup(),
                     askInChat: Object.keys(asks).filter(function (id) { return asks[id] === true; }),
-                    lastOutfits: Object.fromEntries(Object.entries(outfits).filter(function (entry) { return typeof entry[1] === 'string'; })),
-                    selfiePosition: window.__ttPictureRequest.selfiePosition(),
+                    looks: textsOf('looks'), lastOutfits: textsOf('lastOutfits'),
+                    selfiePosition: requests.selfiePosition(set.textOf('selfie')),
+                    describers: routes.connectionProfiles(),
                 });
                 onChange();
             } catch (e) {
@@ -274,7 +298,7 @@
 
         /** Makes [key] the one of [profile]'s service. Never called without a key: SillyTavern would delete the saved one. */
         async function saveKey(profile, key) {
-            if (!profile) return false;
+            if (!profile || !P.sources[profile.service]) return false;
             return window.__ttLimited(KEY_LIMIT_MS, new AbortController(), function () {
                 return kit.saveApiKey(P.sources[profile.service], key);
             });
@@ -321,7 +345,7 @@
                 const events = ctx[S.context.eventSource];
                 const names = ctx[S.context.eventTypes];
                 const V = S.voiceServices;
-                P.secretEvents.forEach(function (name) { events.on(names[name], report); });
+                P.secretEvents.concat(S.fullPictures.profileEvents).forEach(function (name) { events.on(names[name], report); });
                 events.on(names[V.characterRenamed], function (oldId, newId) { moveCharacter(oldId, newId); });
                 events.on(names[V.characterDeleted], function (event) {
                     const character = event && event[V.deletedCharacter];
@@ -352,6 +376,10 @@
                 /** The user's switch "Send pictures when I ask" for character [id]. */
                 sendsWhenAsked: function (id) { return byCharacter('askInChat')[id] === true; },
                 keepOutfit: keepOutfit,
+                /** What the user wrote about character [id] for every picture; '' for nothing. */
+                looksOf: looksOf,
+                /** The prompts as the user has them now, by the names of the app's own. */
+                prompts: function () { return { selfie: set.textOf('selfie'), scene: set.textOf('scene'), moment: set.textOf('moment') }; },
                 onChange: function (run) { onChange = run; },
                 /** OpenRouter is asked where the chat asks for replies; before that version SillyTavern has another address for it. */
                 asksByChatRoute: async function () { return isAtLeast(await sillyTavernVersion(), CHAT_ROUTE_VERSION); },

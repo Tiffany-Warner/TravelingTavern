@@ -75,6 +75,16 @@ class MakePictureViewModelTest {
     }
 
     @Test
+    fun `it knows whether Looks is filled in for the character`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertFalse(vm.state.hasLooks)
+        profiles.saveLooks("Mira.png", "a scar")
+        assertFalse(vm.state.hasLooks)
+        profiles.saveLooks(chat.characterId, "a beard")
+        assertTrue(vm.state.hasLooks)
+    }
+
+    @Test
     fun `another profile counts for one picture only`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()

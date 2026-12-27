@@ -8,7 +8,7 @@ enum class PictureKind { Selfie, Scene, Other }
 
 /**
  * What a selfie shows, when the user wrote or checked it. [looks] and [position] are for this one selfie; a [position] of null
- * is the app's own. [isOwn]: the user wrote it without the chat's AI. [toString] never shows the texts.
+ * is the one in the user's settings. [isOwn]: the user wrote it without the chat's AI. [toString] never shows the texts.
  */
 data class SelfieDetails(val outfit: String, val scene: String, val looks: String = "", val position: String? = null, val isOwn: Boolean = false) {
     override fun toString() = "SelfieDetails(isOwn=$isOwn)"
@@ -70,8 +70,11 @@ enum class PictureStart {
     Failed
 }
 
-/** The chat's AI didn't describe the moment for the picture whose card is [id], after [tries] tries that failed. */
-data class UndescribedMoment(val id: String, val failure: DraftFailure, val tries: Int = 1)
+/**
+ * The AI didn't describe the moment for the picture whose card is [id], after [tries] tries that failed. [failure] is null when
+ * the connection profile that was to do it isn't there anymore.
+ */
+data class UndescribedMoment(val id: String, val failure: DraftFailure?, val tries: Int = 1)
 
 /**
  * What the chat's AI wrote for a picture in [chat], for the user to check before it is made with profile [profileId]. For

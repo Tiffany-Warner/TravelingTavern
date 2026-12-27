@@ -1,9 +1,11 @@
 // TravelingTavern bridge part for a picture in the chat (Chat → Scene → Picture). Injected by the app after
-// picture-request.js, which has the texts and the requests, picture-view.js (pictures that are there already) and
+// picture-request.js, which has the texts and the requests, picture-routes.js (full SillyTavern's picture setup and connection
+// profiles), picture-view.js (pictures that are there already) and
 // picture-offer.js (the button Make selfie), and before bridge.js, which calls the factory below once with its kit and adds
 // the returned actions to window.__ttBridge. SillyTavern's names come only from window.__ttSelectors.
 //
-// One tap is at most one request to the chat AI, which describes the moment, and one to the picture service. Neither is
+// One tap is at most one request to the chat AI, or the connection profile the user picked for it, which describes the moment,
+// and one to the picture service. Neither is
 // ever sent again without another tap, also not after a reload. Then the picture is saved as a file in SillyTavern and
 // added to the chat as a message of the character's, or to the message it is another version of, once no reply is written.
 // One picture at a time.
@@ -33,6 +35,8 @@
     const PORTRAIT_LIMIT_MS = 30000;
     const REACH_LIMIT_MS = 10000;
     const PICTURE_LIMIT_MS = 300000;
+    /** What is set up in full SillyTavern can be the user's own computer, which takes longer. */
+    const SETUP_LIMIT_MS = 900000;
     const UPLOAD_LIMIT_MS = 120000;
     const SAVE_LIMIT_MS = 55000;
     const POLL_MS = 500;
@@ -64,6 +68,8 @@
         unknown: 'The service may have made it and charged for it. Trying again can cost a second picture.',
         notKept: "The picture was made, but couldn't be saved in SillyTavern.",
         notDescribed: "Your chat AI didn't describe the moment.",
+        notDescribedByProfile: "The moment wasn't described.",
+        notSetUp: "Pictures aren't set up in full SillyTavern yet.",
         gone: "This picture isn't on your SillyTavern anymore.",
         tryAgain: 'Try again',
         saveAgain: 'Try saving again',
@@ -78,6 +84,7 @@
         const C = S.chatScreen;
         const M = S.message;
         const requests = window.__ttPictureRequest;
+        const routes = window.__ttPictureRoutes(kit);
 
         /**
          * The pictures that are made, waiting or failed, oldest first: `{ id, step, chat, name, user, kind, isInIt, profile, shows, … }`.
@@ -235,13 +242,13 @@
                 const asked = isOther && wish.isSent === true ? String(wish.asked || '') : '';
                 const shows = showsOf(wish);
                 if (shows === null || (isOther && !shows && !asked)) return 'failed';
-                const error = await refusalOnceLoaded(chat, !shows);
+                const error = await refusalOnceLoaded(chat, !shows && !profile.describer);
                 if (error) return error;
                 const setUp = wish.kind === 'selfie' && isObject(wish.setUp) ? wish.setUp : {};
                 if (setUp.isOwn === true) profiles.keepOutfit(chat.characterId, setUp.outfit);
                 start(chat, {
                     kind: wish.kind, isInIt: !isOther || wish.isInIt === true, isSent: isOther && wish.isSent === true, profile: profile,
-                    shows: shows, asked: asked, looks: textOf(setUp.looks), position: typeof setUp.position === 'string' ? setUp.position.trim() : undefined,
+                    shows: shows, asked: asked, looks: typeof setUp.looks === 'string' ? setUp.looks.trim() : profiles.looksOf(chat.characterId), position: typeof setUp.position === 'string' ? setUp.position.trim() : undefined,
                     isChecked: !shows && (wish.kind === 'selfie' || asked !== '') && profiles.selfieSetup() === 'check',
                 });
                 return null;
@@ -313,7 +320,7 @@
             const mark = message[M.extra][S.scene.ownExtra].picture;
             const kind = KINDS.indexOf(mark.kind) >= 0 ? mark.kind : 'other';
             start(chat, {
-                kind: kind, isSent: mark.sent === true, profile: profile, shows: shows, target: String(sendDate),
+                kind: kind, isSent: mark.sent === true, profile: profile, shows: shows, target: String(sendDate), looks: kit.pictureProfiles().looksOf(chat.characterId),
                 isInIt: kind !== 'other' || (typeof mark.inIt === 'boolean' ? mark.inIt : mark.portrait === true),
             });
             return null;
@@ -324,7 +331,7 @@
             jobs.filter(function (job) { return job.id === id && job.step === 'checking'; }).forEach(remove);
         }
 
-        /** Null when a picture can be begun in [chat] now. [describes]: the chat AI is asked first. Nothing waits between this and the caller. */
+        /** Null when a picture can be begun in [chat] now. [describes]: the chat AI is asked first, not a connection profile. Nothing waits between this and the caller. */
         async function refusalOnceLoaded(chat, describes) {
             const first = refusal(chat, describes);
             if (first) return first;
@@ -351,6 +358,10 @@
                     return;
                 }
                 if (!await addPortrait(job)) return;
+                if (isFullSetup(job)) {
+                    if (await askFullSetup(job)) await add(job);
+                    return;
+                }
                 const picture = await ask(job);
                 if (!picture) return;
                 await keep(job, picture);
@@ -382,10 +393,61 @@
             changed();
         }
 
-        // ---- 1: the chat AI describes the moment
+        // ---- 1: the moment is described
 
-        /** Asks the chat AI, once; true when [job] has what the picture shows. */
-        async function describe(job) {
+        /** Asks for what the picture shows, once; true when [job] has it. */
+        function describe(job) {
+            return job.profile.describer ? describeByProfile(job) : describeByChat(job);
+        }
+
+        function questionFor(job) {
+            return requests.momentPrompt({
+                kind: job.kind, char: job.name, user: job.user, asked: job.asked, looks: job.looks, prompts: kit.pictureProfiles().prompts(),
+            });
+        }
+
+        /** Takes what [answer] says the picture shows; false when it says nothing. */
+        function takeMoment(job, answer) {
+            job.shows = requests.momentIn(answer);
+            job.parts = requests.momentParts(answer);
+            return !!job.shows;
+        }
+
+        /** Asks the connection profile the user picked. One that is gone is an error: the chat AI never takes its place. */
+        async function describeByProfile(job) {
+            goTo(job, 'describing');
+            let facts = null;
+            const controller = job.controller = new AbortController();
+            if (!routes.hasProfile(job.profile.describer)) facts = { error: 'profileGone' };
+            else {
+                try {
+                    const answer = await window.__ttLimited(DESCRIBE_LIMIT_MS, controller, function (signal) {
+                        return routes.askProfile(job.profile.describer, messagesFor(job), MINIMUM_REPLY, signal);
+                    });
+                    if (isWanted(job) && takeMoment(job, answer)) return true;
+                    facts = { error: 'empty' };
+                } catch (e) {
+                    facts = controller.signal.aborted ? { error: 'late' } : kit.drafts().readError(kit.context(), e, null);
+                } finally {
+                    job.controller = null;
+                }
+            }
+            if (isWanted(job)) fail(job, { kind: 'notDescribed', facts: facts, reason: [] });
+            return false;
+        }
+
+        /** What a connection profile gets: the question, the character's description and the newest messages that show in the chat. */
+        function messagesFor(job) {
+            const ctx = kit.context();
+            const card = (ctx[S.context.characters] || []).find(function (one) { return one && one[S.character.id] === job.chat.characterId; });
+            const shown = isHere(job) ? messages().filter(function (message) { return message && !message[M.isSystem]; }) : [];
+            return requests.momentMessages(questionFor(job), { char: job.name, user: job.user }, card && card[S.character.description], shown.map(function (message) {
+                return { name: String(message[M.name] || ''), text: String(message[M.text] || '') };
+            }));
+        }
+
+        /** Asks the chat AI. */
+        async function describeByChat(job) {
             const drafts = kit.drafts();
             const ctx = kit.context();
             const events = ctx[S.context.eventSource];
@@ -412,7 +474,7 @@
                 page = drafts.watchPage(await kit.popupModule());
                 if (!isWanted(job)) return false;
                 answer = await ctx[P.askQuietly]({
-                    [P.quietPrompt]: requests.momentPrompt({ kind: job.kind, char: job.name, user: job.user, asked: job.asked }),
+                    [P.quietPrompt]: questionFor(job),
                     [P.replyLength]: drafts.replyLength(ctx, script, MINIMUM_REPLY),
                 });
             } catch (e) {
@@ -434,9 +496,7 @@
                 return false;
             } else if (isStopped) facts = { error: 'background' };
             else if (!facts) {
-                job.shows = requests.momentIn(answer);
-                job.parts = requests.momentParts(answer);
-                if (job.shows) return true;
+                if (takeMoment(job, answer)) return true;
                 facts = { error: 'empty' };
             }
             fail(job, { kind: 'notDescribed', facts: facts, reason: [] });
@@ -515,20 +575,61 @@
             }
         }
 
+        /** SillyTavern can be asked for [job] now; false when it can't, or the user stopped it. */
+        async function canAsk(job) {
+            const isThere = await isReachable();
+            if (!isWanted(job)) return false;
+            if (!isThere) fail(job, { kind: 'notAsked' });
+            return isThere;
+        }
+
+        function promptFor(job) {
+            return requests.picturePrompt({
+                kind: job.kind, shows: job.shows, hasPortrait: job.hasPortrait, looks: (job.isInIt && job.looks) || '', position: job.position,
+                isSent: !!job.isSent && !job.isInIt, style: job.profile.style, char: job.name, user: job.user, prompts: kit.pictureProfiles().prompts(),
+            });
+        }
+
+        function isFullSetup(job) {
+            return job.profile.service === S.pictureServices.fullSetup;
+        }
+
+        /** Has SillyTavern make the picture with what is set up there, once. True when it is there: SillyTavern has saved it already. */
+        async function askFullSetup(job) {
+            if (!await canAsk(job)) return false;
+            const controller = job.controller = new AbortController();
+            job.isAsked = true;
+            store();
+            let answer;
+            try {
+                answer = await window.__ttLimited(SETUP_LIMIT_MS, controller, function (signal) { return routes.askSetup(promptFor(job), signal); });
+            } catch (e) {
+                answer = { isLost: true };
+            } finally {
+                job.controller = null;
+            }
+            if (!isWanted(job)) return false;
+            if (answer.path) {
+                job.path = answer.path;
+                goTo(job, 'waiting');
+                return true;
+            }
+            if (answer.isStopped) {
+                remove(job);
+                kit.post('pictureStopped', {});
+            } else if (answer.isNotSetUp) {
+                job.isAsked = false;
+                fail(job, { kind: 'notSetUp' });
+            } else if (answer.isLost) fail(job, { kind: 'unknown', isLate: controller.signal.aborted });
+            else fail(job, { kind: 'refused', words: answer.words, isMute: answer.isMute === true });
+            return false;
+        }
+
         /** Asks the picture service, once; the picture as a blob, or null when there is none. */
         async function ask(job) {
             const byChatRoute = await kit.pictureProfiles().asksByChatRoute();
-            const canAsk = await isReachable();
-            if (!isWanted(job)) return null;
-            if (!canAsk) {
-                fail(job, { kind: 'notAsked' });
-                return null;
-            }
-            const prompt = requests.picturePrompt({
-                kind: job.kind, shows: job.shows, hasPortrait: job.hasPortrait, looks: job.looks || '', position: job.position,
-                isSent: !!job.isSent && !job.isInIt, style: job.profile.style, char: job.name, user: job.user,
-            });
-            const request = requests.requestFor(job.profile, prompt, job.hasPortrait ? job.portrait : null, byChatRoute);
+            if (!await canAsk(job)) return null;
+            const request = requests.requestFor(job.profile, promptFor(job), job.hasPortrait ? job.portrait : null, byChatRoute);
             const controller = job.controller = new AbortController();
             // Written down first: after a reload nobody else knows that it was asked for.
             job.isAsked = true;
@@ -694,8 +795,12 @@
             const error = await onlyOne(async function () {
                 if (!isWanted(job) || job.step !== 'failed') return null;
                 const describes = kind === 'notDescribed';
-                const refused = describes ? await refusalOnceLoaded(job.chat, true) : null;
+                // The user may have picked someone else to describe it meanwhile, as the card says.
+                const profile = (describes && kit.pictureProfiles().find(job.profile.id)) || job.profile;
+                const refused = describes ? await refusalOnceLoaded(job.chat, !profile.describer) : null;
                 if (refused) return refused;
+                if (!isWanted(job)) return null;
+                job.profile = profile;
                 if (kind !== 'notKept') job.isAsked = false;
                 if (kind !== 'notKept') run(job);
                 else if (job.path) {
@@ -754,7 +859,7 @@
         // ---- What the app is told
 
         function tell() {
-            const state = { isMaking: jobs.some(isAtWork), isDescribing: jobs.some(function (job) { return job.step === 'describing'; }) };
+            const state = { isMaking: jobs.some(isAtWork), isDescribing: jobs.some(function (job) { return job.step === 'describing' && !job.profile.describer; }) };
             const problem = jobs.filter(function (job) { return isHere(job) && job.step === 'failed' && job.problem.kind === 'notDescribed'; }).pop();
             const check = jobs.filter(function (job) { return isHere(job) && job.step === 'checking'; }).pop();
             const news = Object.assign(state, problem ? { problem: Object.assign({ id: problem.id, tries: problem.failures }, problem.problem.facts) } : {},
@@ -873,9 +978,10 @@
         function linesOf(job) {
             const problem = job.problem;
             switch (problem.kind) {
-                case 'notDescribed': return { title: TEXTS.notDescribed, lines: problem.reason, again: TEXTS.tryAgain, describe: TEXTS.describeIt };
+                case 'notDescribed': return { title: job.profile.describer ? TEXTS.notDescribedByProfile : TEXTS.notDescribed, lines: problem.reason, again: TEXTS.tryAgain, describe: TEXTS.describeIt };
                 case 'portrait': return { title: "Couldn't read " + job.name + "'s portrait.", lines: [], again: TEXTS.tryAgain };
                 case 'notKept': return { title: TEXTS.notKept, lines: [], again: TEXTS.saveAgain };
+                case 'notSetUp': return { title: TEXTS.notSetUp, lines: [], again: TEXTS.tryAgain };
                 case 'notAsked': return { title: TEXTS.notAsked, lines: [], again: TEXTS.tryAgain };
                 case 'unknown': return { title: problem.isLate ? TEXTS.late : TEXTS.lost, lines: [TEXTS.unknown], again: TEXTS.tryAgain, change: TEXTS.changeIt };
                 default: return {

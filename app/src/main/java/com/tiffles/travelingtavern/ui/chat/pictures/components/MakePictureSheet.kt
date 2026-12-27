@@ -129,7 +129,7 @@ private fun Choices(
 ) {
     KindChoice(state, actions)
     ProfileField(profiles, profile, enabled = !state.isStarting, onPick = actions.onProfile)
-    if (state.isPortraitLeftOut) WordsOnlyNotice(state.characterName)
+    if (state.isPortraitLeftOut) WordsOnlyNotice(state.characterName, state.hasLooks, profile.service)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WideButton(
             text = stringResource(if (state.setup == SelfieSetup.ChatAi) R.string.make_picture_make else R.string.make_picture_next),
@@ -223,9 +223,15 @@ private fun ProfileField(profiles: List<PictureProfile>, selected: PictureProfil
     }
 }
 
-/** Says that the character may look different. It never stops the picture. */
+/** Says that the character may look different, and that Looks helps while that is empty. It never stops the picture. */
 @Composable
-private fun WordsOnlyNotice(name: String) {
+private fun WordsOnlyNotice(name: String, hasLooks: Boolean, service: PictureService) {
+    // What is set up in full SillyTavern may be able to use the portrait: the app can't tell.
+    val why = if (service == PictureService.FullSillyTavern) R.string.make_picture_full_portrait else R.string.make_picture_words_only
+    val text = listOfNotNull(
+        stringResource(why, name),
+        if (hasLooks) null else stringResource(R.string.make_picture_fill_in_looks, name)
+    ).joinToString(" ")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,7 +246,7 @@ private fun WordsOnlyNotice(name: String) {
             modifier = Modifier.size(20.dp)
         )
         Text(
-            stringResource(R.string.make_picture_words_only, name),
+            text,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )

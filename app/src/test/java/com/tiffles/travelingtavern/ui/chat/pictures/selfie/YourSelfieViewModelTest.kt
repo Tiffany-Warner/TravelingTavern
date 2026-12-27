@@ -55,20 +55,23 @@ class YourSelfieViewModelTest {
     )
 
     @Test
-    fun `an own selfie starts with the last outfit and an empty scene`() = runTest {
+    fun `an own selfie starts with the last outfit, the saved Looks and an empty scene`() = runTest {
+        profiles.saveLooks("Theo.png", "round glasses")
         val vm = viewModel()
         vm.setUp(chat.chatFile, "a")
         val state = checkNotNull(vm.uiState.value)
         assertEquals("a grey coat", state.outfit)
         assertEquals("", state.scene)
+        assertEquals("round glasses", state.looks)
         assertEquals("Theo looks at the viewer.", state.position)
         assertFalse(state.isWrittenByAi)
         vm.setScene(" by the sea ")
         vm.setLooks("a beard")
         vm.make()
-        val details = SelfieDetails("a grey coat", "by the sea", "a beard", "Theo looks at the viewer.", isOwn = true)
-        assertEquals(listOf(chat to PictureWish(PictureKind.Selfie, "a", selfie = details)), pictures.made)
+        val details = SelfieDetails("a grey coat", "by the sea", "a beard", position = null, isOwn = true)
+        assertEquals("the page fills in a position nobody changed", listOf(chat to PictureWish(PictureKind.Selfie, "a", selfie = details)), pictures.made)
         assertNull(vm.uiState.value)
+        assertEquals("only for this selfie", "round glasses", profiles.settings.value?.looks?.get("Theo.png"))
     }
 
     @Test
@@ -83,13 +86,15 @@ class YourSelfieViewModelTest {
 
     @Test
     fun `what the chat AI wrote is made as the user leaves it`() = runTest {
+        profiles.saveLooks("Theo.png", "round glasses")
         pictures.toCheck.value = check
         val vm = viewModel()
         assertTrue(checkNotNull(vm.uiState.value).isWrittenByAi)
         vm.setOutfit("a blue scarf")
+        vm.setPosition("Theo looks away.")
         vm.make()
         val details = pictures.made.single().second.selfie
-        assertEquals(SelfieDetails("a blue scarf", "on a pier", position = "Theo looks at the viewer."), details)
+        assertEquals(SelfieDetails("a blue scarf", "on a pier", "round glasses", "Theo looks away."), details)
         assertTrue(pictures.dropped.isEmpty())
     }
 

@@ -16,6 +16,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
@@ -30,6 +32,7 @@ import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileUiS
 import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsActions
 import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsContent
 import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsUiState
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceServerErrorActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -122,6 +125,8 @@ class PictureContentTest {
                 onService = { calls += it },
                 onOpenModels = { calls += "models of $it" },
                 onShape = { calls += it },
+                onDescriber = { calls += it },
+                serverError = VoiceServerErrorActions(onOpenFullSillyTavern = { calls += "full" }),
                 onSave = { calls += "save" },
                 onUseByDefault = { calls += "default" },
                 onDuplicate = { calls += "duplicate" },
@@ -232,6 +237,51 @@ class PictureContentTest {
         text(R.string.discard_changes_keep_editing).performClick()
         text(R.string.discard_changes_discard).performClick()
         assertEquals(listOf("close", "discard"), calls)
+    }
+
+    private val cheap = MomentDescriber("d1", "Cheap one")
+
+    @Test
+    fun whoDescribes_isTheChatsAiUntilAnotherIsPicked() {
+        showEditor(filledIn.copy(describers = listOf(cheap)))
+        composeRule.onNodeWithContentDescription(string(R.string.voice_service_field, string(R.string.picture_describer), string(R.string.picture_describer_chat_ai)))
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText("Cheap one").performClick()
+        assertEquals(listOf<Any?>("d1"), calls)
+        icon(R.string.picture_info_describer).performScrollTo().performClick()
+        text(R.string.picture_info_describer_what).assertIsDisplayed()
+    }
+
+    @Test
+    fun aConnectionProfileThatIsGone_isSaid() {
+        showEditor(filledIn.copy(draft = filledIn.draft.copy(describer = "d1")))
+        text(R.string.picture_describer_gone).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun fullSillyTavernsSetup_hasNoKeyModelOrShape_andCanBeSaved() {
+        showEditor(PictureProfileUiState.Content(PictureProfileDraft("Mine", PictureService.FullSillyTavern)))
+        text(R.string.picture_full_setup).performScrollTo().assertIsDisplayed()
+        text(R.string.picture_open_full).performScrollTo().performClick()
+        listOf(R.string.voice_model_choose, R.string.picture_shape_tall, R.string.voice_key_saved).forEach { text(it).assertDoesNotExist() }
+        text(R.string.voice_save).assertIsEnabled().performClick()
+        assertEquals(listOf<Any?>("full", "save"), calls)
+    }
+
+    // The prompts
+
+    @Test
+    fun thePrompts_sayWhatWasEdited_andOpen() {
+        show {
+            PictureSettingsContent(
+                PictureSettingsUiState.Content(PictureSettings(), editedPrompts = setOf(AppPromptKind.Selfie)),
+                PictureSettingsActions(onOpenPrompt = { calls += it })
+            )
+        }
+        composeRule.onNodeWithText(string(R.string.picture_prompt_selfie_detail) + " · " + string(R.string.app_prompts_edited)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.picture_prompt_scene_detail) + " · " + string(R.string.app_prompts_original)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.picture_prompt_moment_detail), substring = true).performScrollTo().performClick()
+        assertEquals(listOf<Any?>(AppPromptKind.Selfie, AppPromptKind.ScenePicture, AppPromptKind.Moment), calls)
     }
 
     // The models

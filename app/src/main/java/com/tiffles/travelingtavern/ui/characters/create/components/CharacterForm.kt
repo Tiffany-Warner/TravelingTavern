@@ -1,7 +1,6 @@
 package com.tiffles.travelingtavern.ui.characters.create.components
 
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,13 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -33,11 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -46,12 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
-import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
-import com.tiffles.travelingtavern.ui.characters.create.CharacterVoiceRow
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
-import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The form's scrolling part: what most people fill in, then the rest folded under More options. */
@@ -60,14 +48,10 @@ fun CharacterForm(
     uiState: CreateCharacterUiState,
     onFormChange: (CharacterCard) -> Unit,
     onChangePicture: () -> Unit,
-    onOpenLorebooks: () -> Unit,
     onOpenList: (CharacterTextList) -> Unit,
     onInfo: (CharacterInfo) -> Unit,
     modifier: Modifier = Modifier,
-    onDraft: () -> Unit = {},
-    voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden,
-    onOpenVoice: () -> Unit = {},
-    onOpenSettings: (() -> Unit)? = null
+    onDraft: () -> Unit = {}
 ) {
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -76,14 +60,6 @@ fun CharacterForm(
     ) {
         PictureAndName(uiState, onFormChange, onChangePicture, onDraft)
         MainFields(uiState, onFormChange, onOpenList, onInfo)
-        // Edit only: a new character has no lorebooks to show until it exists.
-        if (uiState.isEditing) {
-            Column {
-                onOpenSettings?.let { SettingsRow(uiState.original?.name ?: uiState.form.name, enabled = !uiState.isSaving, onClick = it) }
-                LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
-                VoiceRow(voiceRow, enabled = !uiState.isSaving, onClick = onOpenVoice)
-            }
-        }
         MoreOptionsRow(form = uiState.form, open = moreOpen, onToggle = { moreOpen = !moreOpen })
         if (moreOpen) MoreOptions(uiState, onFormChange, onInfo)
     }
@@ -240,53 +216,6 @@ fun ShortTextField(
     }
 }
 
-/** Opens the settings of the character, who is still called [name] until this form is saved. */
-@Composable
-private fun SettingsRow(name: String, enabled: Boolean, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.character_settings_title, name)) },
-        supportingContent = { Text(stringResource(R.string.character_settings_pictures)) },
-        leadingContent = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    )
-}
-
-/**
- * Opens the character's Lorebooks screen. Its links save at once there, apart from this form's
- * Save, so the row says so; what is typed here stays in the form meanwhile.
- */
-@Composable
-private fun LorebooksRow(enabled: Boolean, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.character_lorebooks_row)) },
-        supportingContent = { Text(stringResource(R.string.character_lorebooks_row_hint)) },
-        leadingContent = { Icon(painterResource(R.drawable.ic_book_outline), contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    )
-}
-
-/** Opens the list of voices, whose own Save keeps the choice. Not there while characters have no voices. */
-@Composable
-private fun VoiceRow(row: CharacterVoiceRow, enabled: Boolean, onClick: () -> Unit) {
-    val voice = when (row) {
-        CharacterVoiceRow.Hidden -> return
-        CharacterVoiceRow.SameAsEveryone -> stringResource(R.string.voice_same_as_everyone)
-        is CharacterVoiceRow.Own -> row.voice?.let { voiceLabel(it) }
-    }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.voice_title)) },
-        supportingContent = voice?.let { { Text(it) } },
-        leadingContent = { Icon(painterResource(R.drawable.ic_mic), contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    )
-}
-
 private const val DESCRIPTION_LINES = 6
 private const val FIRST_MESSAGE_LINES = 4
 private const val SCENARIO_LINES = 2
@@ -302,11 +231,8 @@ private fun CharacterFormPreview() {
                 uiState = CreateCharacterUiState(form = card, editingId = "Juniper Hale.png", original = card),
                 onFormChange = {},
                 onChangePicture = {},
-                onOpenLorebooks = {},
                 onOpenList = {},
-                onInfo = {},
-                voiceRow = CharacterVoiceRow.Own(Voice("c", 3, "English (US)")),
-                onOpenSettings = {}
+                onInfo = {}
             )
         }
     }

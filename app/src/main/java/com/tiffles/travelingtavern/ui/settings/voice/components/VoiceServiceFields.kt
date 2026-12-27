@@ -308,10 +308,12 @@ internal fun PickField(
     placeholder: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    hint: String? = null
+    hint: String? = null,
+    infoLabel: String? = null,
+    onInfo: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(label)
+        if (infoLabel != null) LabelWithInfo(label, infoLabel, onInfo) else Label(label)
         val shown = value ?: placeholder
         val spoken = stringResource(R.string.voice_service_field, label, shown)
         Row(

@@ -38,6 +38,8 @@
     /** Words behind a request that say nothing about the picture. */
     const TAIL = /(?: |^)(?:(?:right )?now|today|tonight|too|again|then|sometime|for me|to me|if you (?:can|want|dont mind)|ok|okay|babe|baby|honey|love|dear|sweetie|lol|haha)$/;
     const THEMSELVES = /^of (?:you|your (?:face|smile|hair|eyes|outfit))\b(?! and\b)/;
+    /** What they are wearing now is a picture of them too; what they were wearing isn't. */
+    const WORN = /^of (?:what|whatever|the (?:outfit|clothes)) (?:you(?:re| are) wearing|you wear|you(?:ve| have)(?: got)? on)$/;
     const NO_PICTURE = /^ ?(?:sticks?|mode|camera|app|filter|ring)\b/;
     const SOMETHING = /^of (?!(?:me|myself|you|this|that$|what|how|why|who|where)\b)\w/;
 
@@ -64,7 +66,7 @@
         if (ALREADY_THERE.test(rest) || NO_PICTURE.test(rest)) return null;
         if (found[1]) return /^(?:with (?:me|you)|to (?!me\b))/.test(rest) ? null : 'selfie';
         if (rest === '') return isForAnyone && !/^(?:.* )?send /.test(found[0]) ? null : 'selfie';
-        if (THEMSELVES.test(rest)) return 'selfie';
+        if (THEMSELVES.test(rest) || WORN.test(rest)) return 'selfie';
         return SOMETHING.test(rest) ? 'picture' : null;
     }
 

@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
+import com.tiffles.travelingtavern.domain.model.pictures.UndescribedMoment
 import com.tiffles.travelingtavern.ui.characters.create.draft.textRes
 
 /** Why the chat's AI didn't describe the moment: Draft with AI's own words, except where those are about a draft. */
@@ -21,6 +22,10 @@ internal fun DraftFailureCause.momentTextRes(): Int = when (this) {
     DraftFailureCause.Unknown -> R.string.make_picture_failed_unknown
     else -> textRes()
 }
+
+/** The lines on the card of a moment that wasn't described; without a failure, the connection profile for it is gone. */
+internal fun UndescribedMoment.momentLines(resources: Resources): List<String> =
+    failure?.momentLines(resources) ?: listOf(resources.getString(R.string.picture_describer_gone))
 
 /** The lines under "Your chat AI didn't describe the moment.". The AI service's own words replace "didn't say why". */
 internal fun DraftFailure.momentLines(resources: Resources): List<String> = listOfNotNull(

@@ -45,11 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureShape
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
+import com.tiffles.travelingtavern.ui.components.SheetOutlinedButton
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.settings.pictures.components.PictureInfo
@@ -75,6 +77,8 @@ data class PictureProfileActions(
     val onOpenModels: (PictureService) -> Unit = {},
     val onShape: (PictureShape) -> Unit = {},
     val onStyle: (String) -> Unit = {},
+    /** With a connection profile's id, or null for the chat's AI. */
+    val onDescriber: (String?) -> Unit = {},
     val onSave: () -> Unit = {},
     val onUseByDefault: () -> Unit = {},
     val onDuplicate: () -> Unit = {},
@@ -108,6 +112,7 @@ fun PictureProfileScreen(
             onOpenModels = onOpenModels,
             onShape = viewModel::setShape,
             onStyle = viewModel::setStyle,
+            onDescriber = viewModel::setDescriber,
             onSave = viewModel::save,
             onUseByDefault = viewModel::useByDefault,
             onDuplicate = viewModel::duplicate,
@@ -210,10 +215,14 @@ private fun Fields(state: PictureProfileUiState.Content, keyField: TextFieldStat
             onClick = { isChoosing = true }
         )
         state.draft.service?.let { service ->
-            KeyField(keyField, state.hasSavedKey, isEnabled, onInfo = { info = PictureInfo.Key })
-            ModelField(state.draft.model, isEnabled, onOpen = { actions.onOpenModels(service) })
-            ShapeChips(state.draft.shape, isEnabled, actions.onShape)
-            StyleField(state.draft.style, isEnabled, actions.onStyle, onInfo = { info = PictureInfo.Style })
+            if (service.hasModels) {
+                KeyField(keyField, state.hasSavedKey, isEnabled, onInfo = { info = PictureInfo.Key })
+                ModelField(state.draft.model, isEnabled, onOpen = { actions.onOpenModels(service) })
+                ShapeChips(state.draft.shape, isEnabled, actions.onShape)
+                StyleField(state.draft.style, isEnabled, actions.onStyle, onInfo = { info = PictureInfo.Style })
+            }
+            DescriberField(state, isEnabled, actions.onDescriber, onInfo = { info = PictureInfo.Describer })
+            if (!service.hasModels) FullSillyTavernSetup(isEnabled, actions.serverError.onOpenFullSillyTavern)
         }
     }
     if (isChoosing) {
@@ -275,6 +284,48 @@ private fun StyleField(style: String, enabled: Boolean, onChange: (String) -> Un
     detail = stringResource(R.string.picture_style_detail)
 )
 
+/** Who describes the moment before a selfie or the scene. One that is gone stays picked, with what to do about it. */
+@Composable
+private fun DescriberField(state: PictureProfileUiState.Content, enabled: Boolean, onPick: (String?) -> Unit, onInfo: () -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    val chatAi = stringResource(R.string.picture_describer_chat_ai)
+    val picked = state.draft.describer
+
+    @Composable
+    fun Item(name: String, id: String?) = DropdownMenuItem(
+        text = { Text(name) },
+        onClick = {
+            isOpen = false
+            onPick(id)
+        }
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box {
+            PickField(
+                label = stringResource(R.string.picture_describer),
+                value = if (picked == null) chatAi else state.describers.firstOrNull { it.id == picked }?.name,
+                placeholder = stringResource(R.string.picture_describer_choose),
+                enabled = enabled,
+                onClick = { isOpen = true },
+                infoLabel = stringResource(R.string.picture_info_describer),
+                onInfo = onInfo
+            )
+            DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+                Item(chatAi, null)
+                state.describers.forEach { Item(it.name, it.id) }
+            }
+        }
+        if (state.isDescriberGone) ErrorLine(stringResource(R.string.picture_describer_gone))
+    }
+}
+
+/** Says where a profile without a model of its own is set up. */
+@Composable
+private fun FullSillyTavernSetup(enabled: Boolean, onOpen: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Text(stringResource(R.string.picture_full_setup), style = MaterialTheme.typography.bodyMedium)
+    SheetOutlinedButton(stringResource(R.string.picture_open_full), onClick = onOpen, enabled = enabled)
+}
+
 @Composable
 private fun ProfileDialogs(state: PictureProfileUiState.Content, actions: PictureProfileActions) = when (state.dialog) {
     PictureProfileDialog.Delete -> ConfirmDeleteDialog(
@@ -327,6 +378,16 @@ private fun PictureProfilePreview() = ProfilePreview(previewState)
 @Preview(name = "New profile", showBackground = true)
 @Composable
 private fun NewPictureProfilePreview() = ProfilePreview(PictureProfileUiState.Content())
+
+@Preview(name = "Full SillyTavern", showBackground = true)
+@Composable
+private fun FullSetupPreview() = ProfilePreview(
+    PictureProfileUiState.Content(
+        PictureProfileDraft("ComfyUI", PictureService.FullSillyTavern, describer = "b"),
+        savedName = "ComfyUI",
+        describers = listOf(MomentDescriber("a", "Cheap"))
+    )
+)
 
 @Preview(name = "Delete", showBackground = true)
 @Composable

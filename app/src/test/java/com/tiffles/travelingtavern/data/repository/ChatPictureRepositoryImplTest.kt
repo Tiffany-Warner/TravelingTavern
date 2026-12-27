@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
+import com.tiffles.travelingtavern.data.bridge.mappers.pictureUrl
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
@@ -149,6 +150,8 @@ class ChatPictureRepositoryImplTest {
             state(making = false, problem = """{"id":"p1","ok":false,$facts}""")
             assertEquals(UndescribedMoment("p1", failure), repository.undescribed.first())
         }
+        state(making = false, problem = """{"id":"p1","ok":false,"error":"profileGone"}""")
+        assertEquals("the connection profile is gone", UndescribedMoment("p1", failure = null), repository.undescribed.first())
         // The same failure again is news: its card needs the words again.
         state(making = false, problem = """{"id":"p1","tries":2,"ok":false,"error":"empty"}""")
         assertEquals(UndescribedMoment("p1", DraftFailure(DraftFailureCause.Empty), tries = 2), repository.undescribed.first())
@@ -221,6 +224,13 @@ class ChatPictureRepositoryImplTest {
         page("pictureOpened", message(0, "../../../secrets.json"))
         assertEquals(listOf(open(1, "a.jpg", "b.jpg")), opened)
         assertFalse(logged.any { "a.jpg" in it || "Theo" in it })
+    }
+
+    @Test
+    fun `a hash in the name is encoded once, also when SillyTavern encoded it already`() {
+        val address = "http://192.0.2.1:8000/user/images/Theo%20%231/a.png"
+        assertEquals(address, pictureUrl("http://192.0.2.1:8000", "/user/images/Theo %231/a.png"))
+        assertEquals(address, pictureUrl("http://192.0.2.1:8000", "/user/images/Theo #1/a.png"))
     }
 
     @Test

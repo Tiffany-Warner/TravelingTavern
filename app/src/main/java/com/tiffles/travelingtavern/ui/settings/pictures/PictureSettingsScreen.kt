@@ -26,17 +26,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
+import com.tiffles.travelingtavern.ui.chat.prompts.nameRes
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.InfoIcon
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
+import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ValueRow
 import com.tiffles.travelingtavern.ui.settings.pictures.components.PictureInfo
 import com.tiffles.travelingtavern.ui.settings.pictures.components.PictureInfoSheet
 import com.tiffles.travelingtavern.ui.settings.pictures.components.PictureProfileCard
@@ -53,6 +59,7 @@ data class PictureSettingsActions(
     /** With a profile's id, or null for a new one. */
     val onOpenProfile: (String?) -> Unit = {},
     val onSelfieSetup: (SelfieSetup) -> Unit = {},
+    val onOpenPrompt: (AppPromptKind) -> Unit = {},
     val serverError: VoiceServerErrorActions = VoiceServerErrorActions()
 )
 
@@ -61,17 +68,20 @@ data class PictureSettingsActions(
 fun PictureSettingsScreen(
     onBack: () -> Unit,
     onOpenProfile: (String?) -> Unit,
+    onOpenPrompt: (AppPromptKind) -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     viewModel: PictureSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.loadPrompts() }
     PictureSettingsContent(
         uiState = uiState,
         actions = PictureSettingsActions(
             onBack = onBack,
             onOpenProfile = onOpenProfile,
             onSelfieSetup = viewModel::setSelfieSetup,
+            onOpenPrompt = onOpenPrompt,
             serverError = VoiceServerErrorActions(viewModel::retryPage, onOpenServerSettings, onOpenFullSillyTavern)
         )
     )
@@ -120,6 +130,7 @@ private fun Settings(state: PictureSettingsUiState.Content, actions: PictureSett
             }
         }
         SelfieSetupChoice(state, actions.onSelfieSetup)
+        Prompts(state.editedPrompts, actions.onOpenPrompt)
     }
     if (showsInfo) PictureInfoSheet(PictureInfo.Profile, onDismiss = { showsInfo = false })
 }
@@ -145,6 +156,26 @@ private fun SelfieSetupChoice(state: PictureSettingsUiState.Content, onPick: (Se
             )
         }
     }
+}
+
+/** The three prompts, each opening its editor. [edited]: those the user changed; null: not known yet. */
+@Composable
+private fun Prompts(edited: Set<AppPromptKind>?, onOpen: (AppPromptKind) -> Unit) {
+    SettingsGroupHeader(text = stringResource(R.string.pictures_prompts))
+    AppPromptKind.entries.filter { it.set == AppPromptSet.Pictures }.forEach { kind ->
+        val state = edited?.let { stringResource(if (kind in it) R.string.app_prompts_edited else R.string.app_prompts_original) }
+        ValueRow(
+            title = stringResource(kind.nameRes()),
+            value = listOfNotNull(stringResource(kind.detailRes()), state).joinToString(" · "),
+            onClick = { onOpen(kind) }
+        )
+    }
+}
+
+private fun AppPromptKind.detailRes(): Int = when (this) {
+    AppPromptKind.Selfie -> R.string.picture_prompt_selfie_detail
+    AppPromptKind.ScenePicture -> R.string.picture_prompt_scene_detail
+    else -> R.string.picture_prompt_moment_detail
 }
 
 private val SelfieSetup.nameRes: Int
@@ -173,7 +204,7 @@ private val previewSettings = PictureSettings(
 @Preview(name = "Profiles · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun PictureSettingsPreview() = TravelingTavernTheme {
-    PictureSettingsContent(PictureSettingsUiState.Content(previewSettings), PictureSettingsActions())
+    PictureSettingsContent(PictureSettingsUiState.Content(previewSettings, editedPrompts = setOf(AppPromptKind.Selfie)), PictureSettingsActions())
 }
 
 @Preview(name = "Too old", showBackground = true)

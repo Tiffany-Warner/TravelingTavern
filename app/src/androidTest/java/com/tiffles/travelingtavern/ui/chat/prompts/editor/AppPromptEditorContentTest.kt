@@ -101,6 +101,31 @@ class AppPromptEditorContentTest {
     }
 
     @Test
+    fun aPicturePrompt_hasChipsThatPutTheirWordInTheText() {
+        show(AppPromptKind.ScenePicture, editing(AppPromptKind.ScenePicture).copy(text = ""))
+        node(R.string.scene_prompt_how_often).assertDoesNotExist()
+        node(R.string.picture_prompt_add_moment).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(listOf<Any>("{{moment}}"), calls) }
+    }
+
+    @Test
+    fun theSelfiePromptsInfo() {
+        show(AppPromptKind.Selfie)
+        node(R.string.picture_prompt_add_looks).assertExists()
+        openInfo()
+        listOf(R.string.picture_prompt_info_service, R.string.picture_prompt_info_words).forEach { node(it).assertExists() }
+    }
+
+    @Test
+    fun theMomentsPrompt_hasNoChips_andItsOwnInfo() {
+        show(AppPromptKind.Moment)
+        node(R.string.picture_prompt_add_looks).assertDoesNotExist()
+        openInfo()
+        node(R.string.picture_prompt_info_moment).assertExists()
+        node(R.string.picture_prompt_info_service).assertDoesNotExist()
+    }
+
+    @Test
     fun reset_isOffForAnOriginal() {
         show(AppPromptKind.MindRead)
         composeRule.onNodeWithContentDescription(text(R.string.mb_prompt_more)).performClick()

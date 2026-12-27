@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.data.bridge.mappers.toDto
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
@@ -87,6 +88,35 @@ class PictureRepositoryImplTest {
     fun `a profile goes to the page as it came`() {
         val dto = Json.encodeToString(BridgeMessage.PictureSettings.Profile.serializer(), fast.toDto())
         assertEquals(Json.parseToJsonElement(fastJson), Json.parseToJsonElement(dto))
+    }
+
+    @Test
+    fun `Looks, who can describe, and full SillyTavern's setup, there and back`() {
+        page(
+            "pictureSettings",
+            """"isSupported":true,"profiles":[{"id":"f","name":"Full","service":"sillytavern","model":"","modelName":"","takesPortrait":false,""" +
+                """"shape":"tall","style":"","describer":"d1"}],"defaultId":"f","looks":{"Theo.png":"a beard"},"describers":[{"id":"d1","name":"Cheap one"}]"""
+        )
+        val full = PictureProfile("f", "Full", PictureService.FullSillyTavern, PictureModel.None, describer = "d1")
+        val expected = PictureSettings(
+            profiles = listOf(full), defaultId = "f", looks = mapOf("Theo.png" to "a beard"), describers = listOf(MomentDescriber("d1", "Cheap one"))
+        )
+        assertEquals(expected, repository.settings.value)
+        assertEquals("d1", full.toDto().describer)
+        assertEquals("sillytavern", full.toDto().service)
+    }
+
+    @Test
+    fun `Looks goes to the page, also empty, and is never logged`() = runTest(UnconfinedTestDispatcher()) {
+        coEvery { client.savePictureLooks(any(), any(), any()) } answers { requestId = firstArg(); true }
+        report("", defaultId = "")
+        for (looks in listOf("a secret scar", "")) {
+            val change = async { repository.saveLooks("Theo.png", looks) }
+            page("pictureSettingsResult", """"requestId":"$requestId","ok":true""")
+            assertEquals(PictureChange.Saved, change.await())
+            coVerify(exactly = 1) { client.savePictureLooks(any(), "Theo.png", looks) }
+        }
+        assertFalse(logged.any { "secret" in it })
     }
 
     @Test

@@ -56,7 +56,7 @@ fun PictureProfileCard(profile: PictureProfile, isDefault: Boolean, onOpen: () -
 @Composable
 private fun detailOf(profile: PictureProfile, isDefault: Boolean): String = listOfNotNull(
     profile.service.title.takeUnless { it.equals(profile.name, ignoreCase = true) },
-    profile.model.name,
+    profile.model.name.ifEmpty { null },
     if (isDefault) stringResource(R.string.pictures_used_by_default) else null
 ).joinToString(" · ")
 

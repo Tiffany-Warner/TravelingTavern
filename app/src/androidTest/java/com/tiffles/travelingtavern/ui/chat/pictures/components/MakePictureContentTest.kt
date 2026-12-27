@@ -91,9 +91,22 @@ class MakePictureContentTest {
 
     @Test
     fun aModelThatOnlyReadsWords_saysSo_andIsNoObstacle() {
-        show(state.copy(profile = words))
+        show(state.copy(profile = words, hasLooks = true))
         rule.onNodeWithText("This model can't be given Ivy's portrait. It only reads words, so the picture may not look like Ivy.")
             .performScrollTo().assertIsDisplayed()
+        button().assertIsEnabled()
+    }
+
+    @Test
+    fun withoutLooks_aModelThatOnlyReadsWordsNamesThem() {
+        show(state.copy(profile = words))
+        rule.onNodeWithText("Fill in Ivy's Looks first: Edit character → ⋮ → Picture settings.", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun fullSillyTavernsSetup_mayNotUseThePortrait() {
+        show(state.copy(profile = PictureProfile("f", "Full", PictureService.FullSillyTavern, PictureModel.None), hasLooks = true))
+        rule.onNodeWithText("Ivy's portrait may not be used, so the picture may not look like Ivy.").performScrollTo().assertIsDisplayed()
         button().assertIsEnabled()
     }
 

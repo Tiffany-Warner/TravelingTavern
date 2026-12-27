@@ -69,7 +69,7 @@ sealed interface DraftAnswer {
         }
 
         /** Thinking that came in the text itself. Its start can be missing, and its end when the room ran out. */
-        private fun withoutThinking(text: String): String {
+        internal fun withoutThinking(text: String): String {
             val end = text.lastIndexOf(THINKING_END, ignoreCase = true)
             return when {
                 end >= 0 -> text.substring(end + THINKING_END.length)

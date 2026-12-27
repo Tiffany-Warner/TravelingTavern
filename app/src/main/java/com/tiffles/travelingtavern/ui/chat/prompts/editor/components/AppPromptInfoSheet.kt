@@ -25,7 +25,7 @@ fun AppPromptInfoSheet(kind: AppPromptKind, onDismiss: () -> Unit) {
     InfoSheet(
         title = stringResource(R.string.app_prompt_info_title),
         paragraphs = infoParagraphs(kind),
-        note = stringResource(noteRes(kind)),
+        note = noteRes(kind)?.let { stringResource(it) },
         onDismiss = onDismiss
     )
 }
@@ -62,13 +62,19 @@ private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (k
         AnnotatedString(stringResource(R.string.voice_note_info_what)),
         AnnotatedString(stringResource(R.string.voice_note_info_once))
     )
+    AppPromptKind.Selfie, AppPromptKind.ScenePicture -> listOf(
+        AnnotatedString(stringResource(R.string.picture_prompt_info_service)),
+        AnnotatedString(stringResource(R.string.picture_prompt_info_words))
+    )
+    AppPromptKind.Moment -> listOf(AnnotatedString(stringResource(R.string.picture_prompt_info_moment)))
 }
 
-/** Where SillyTavern puts the text, for people who know it. */
+/** Where SillyTavern puts the text, for people who know it; null when it doesn't go in the chat's own request. */
 @StringRes
-private fun noteRes(kind: AppPromptKind): Int = when (kind.set) {
+private fun noteRes(kind: AppPromptKind): Int? = when (kind.set) {
     AppPromptSet.Scene, AppPromptSet.Voice -> R.string.scene_info_note
     AppPromptSet.RealTime -> R.string.time_info_note
+    AppPromptSet.Pictures -> null
 }
 
 private fun withBold(text: String, bold: String): AnnotatedString = buildAnnotatedString {
@@ -90,11 +96,15 @@ private fun ActionInfoPreview() = InfoPreview(AppPromptKind.StirThingsUp)
 @Composable
 private fun TimeInfoPreview() = InfoPreview(AppPromptKind.KnowsTheTime)
 
+@Preview(name = "A picture", showBackground = true)
+@Composable
+private fun PictureInfoPreview() = InfoPreview(AppPromptKind.Selfie)
+
 @Composable
 private fun InfoPreview(kind: AppPromptKind) {
     TravelingTavernTheme {
         Surface {
-            InfoSheetContent(stringResource(R.string.app_prompt_info_title), infoParagraphs(kind), note = stringResource(noteRes(kind)))
+            InfoSheetContent(stringResource(R.string.app_prompt_info_title), infoParagraphs(kind), note = noteRes(kind)?.let { stringResource(it) })
         }
     }
 }

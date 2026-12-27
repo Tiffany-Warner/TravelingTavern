@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -138,17 +139,11 @@ fun LargePictureContent(
         topBar = { LargePictureBar(state, actions) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            ZoomablePicture(picture, onPrevious = actions.onPrevious, onNext = actions.onNext)
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.large_picture_shows),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(picture.shown.shows, style = MaterialTheme.typography.bodyLarge)
-                ChangeButton(actions.onChange)
+        BoxWithConstraints(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+            val screenHeight = maxHeight
+            Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                ZoomablePicture(picture, maxHeight = screenHeight, onPrevious = actions.onPrevious, onNext = actions.onNext)
+                WhatItShows(picture.shown.shows, actions.onChange)
             }
         }
     }
@@ -162,6 +157,20 @@ fun LargePictureContent(
             onDismiss = actions.onKeep,
             isWorking = state.isDeleting
         )
+    }
+}
+
+@Composable
+private fun WhatItShows(text: String, onChange: () -> Unit) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.large_picture_shows),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        ChangeButton(onChange)
     }
 }
 

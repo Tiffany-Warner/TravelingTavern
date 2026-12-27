@@ -29,6 +29,9 @@ interface PictureRepository {
     /** Whether character [characterId] offers a picture when the user asks for one. */
     suspend fun setSendsWhenAsked(characterId: String, isOn: Boolean): PictureChange
 
+    /** What never changes about how character [characterId] looks; an empty [looks] removes it. */
+    suspend fun saveLooks(characterId: String, looks: String): PictureChange
+
     /** The models of [service] that make pictures, by name. */
     suspend fun loadModels(service: PictureService): Result<List<PictureModel>>
 }

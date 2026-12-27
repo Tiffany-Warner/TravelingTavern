@@ -363,9 +363,18 @@ sealed interface BridgeMessage {
         val selfieSetup: String = "",
         val askInChat: List<String> = emptyList(),
         val lastOutfits: Map<String, String> = emptyMap(),
-        val selfiePosition: String? = null
+        val selfiePosition: String? = null,
+        val looks: Map<String, String> = emptyMap(),
+        val describers: List<Describer> = emptyList()
     ) : BridgeMessage {
-        /** [shape]: `tall`, `square` or `wide`. Also what the app sends to save one. */
+        /** One of SillyTavern's connection profiles. */
+        @Serializable
+        data class Describer(val id: String, val name: String)
+
+        /**
+         * [shape]: `tall`, `square` or `wide`. [describer]: the id of a connection profile; empty: the chat's AI. Also what the
+         * app sends to save one.
+         */
         @Serializable
         data class Profile(
             val id: String,
@@ -376,7 +385,8 @@ sealed interface BridgeMessage {
             val takesPortrait: Boolean,
             val shape: String,
             val style: String,
-            val answersText: Boolean = false
+            val answersText: Boolean = false,
+            val describer: String = ""
         ) {
             override fun toString() = "Profile(service=$service)"
         }
@@ -417,7 +427,8 @@ sealed interface BridgeMessage {
         val check: Check? = null
     ) : BridgeMessage {
         /**
-         * [tries]: how often this picture has failed. [error]: `background`, `late`, `noAnswer`, `reloaded`, `empty` or `failed`; the last with what is known about the request.
+         * [tries]: how often this picture has failed. [error]: `background`, `late`, `noAnswer`, `reloaded`, `empty`,
+         * `profileGone` (the connection profile that describes) or `failed`; the last with what is known about the request.
          * [words] are the AI service's own; [toString] never shows them.
          */
         @Serializable

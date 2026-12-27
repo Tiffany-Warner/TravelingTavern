@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
@@ -32,13 +33,17 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
-/** What is filled in for a profile. [service] and [model] are null until one is picked. */
+/**
+ * What is filled in for a profile. [service] and [model] are null until one is picked; full SillyTavern's setup never has a model.
+ * [describer]: the connection profile that describes the moment; null: the chat's AI.
+ */
 data class PictureProfileDraft(
     val name: String = "",
     val service: PictureService? = null,
     val model: PictureModel? = null,
     val shape: PictureShape = PictureShape.Tall,
-    val style: String = ""
+    val style: String = "",
+    val describer: String? = null
 )
 
 enum class PictureProfileProblem { NameTaken, Newer, Failed, NotDeleted }
@@ -53,6 +58,7 @@ sealed interface PictureProfileUiState {
     /**
      * [savedName]: the profile's name in SillyTavern; null while it isn't saved there, so there is nothing to delete or
      * duplicate. [canDuplicate]: there is room for one more. [hasSavedKey]: SillyTavern has a key for the picked service.
+     * [describers]: the connection profiles that can describe the moment.
      */
     data class Content(
         val draft: PictureProfileDraft = PictureProfileDraft(),
@@ -60,15 +66,22 @@ sealed interface PictureProfileUiState {
         val isDefault: Boolean = false,
         val canDuplicate: Boolean = false,
         val hasSavedKey: Boolean = false,
+        val describers: List<MomentDescriber> = emptyList(),
         val isWorking: Boolean = false,
         val problem: PictureProfileProblem? = null,
         val dialog: PictureProfileDialog? = null
     ) : PictureProfileUiState {
         val isSaved: Boolean get() = savedName != null
 
+        /** The connection profile that was picked isn't in SillyTavern anymore. */
+        val isDescriberGone: Boolean get() = draft.describer != null && describers.none { it.id == draft.describer }
+
         /** [hasTypedKey]: there is something in the key field, which isn't in this state. */
-        fun canSave(hasTypedKey: Boolean): Boolean =
-            !isWorking && draft.name.isNotBlank() && draft.service != null && draft.model != null && (hasTypedKey || hasSavedKey)
+        fun canSave(hasTypedKey: Boolean): Boolean = !isWorking && draft.name.isNotBlank() && when (draft.service?.hasModels) {
+            null -> false
+            true -> draft.model != null && (hasTypedKey || hasSavedKey)
+            false -> true
+        }
     }
 }
 
@@ -133,6 +146,9 @@ class PictureProfileViewModel @Inject constructor(
     fun setShape(shape: PictureShape) = edit { it.copy(shape = shape) }
 
     fun setStyle(style: String) = edit { it.copy(style = style) }
+
+    /** Who describes the moment: the connection profile [id], or null for the chat's AI. */
+    fun setDescriber(id: String?) = edit { it.copy(describer = id) }
 
     fun save() {
         val now = content() ?: return
@@ -283,6 +299,7 @@ class PictureProfileViewModel @Inject constructor(
                 isDefault = saved != null && settings.defaultId == local.id,
                 canDuplicate = saved != null && settings.hasRoom,
                 hasSavedKey = draft.service in settings.keys,
+                describers = settings.describers,
                 isWorking = local.isWorking,
                 problem = local.problem,
                 dialog = local.dialog
@@ -298,10 +315,12 @@ private fun PictureChange.problem(failure: PictureProfileProblem): PictureProfil
     PictureChange.Failed -> failure
 }
 
-private fun PictureProfile.toDraft() = PictureProfileDraft(name, service, model, shape, style)
+private fun PictureProfile.toDraft() = PictureProfileDraft(name, service, model.takeIf { service.hasModels }, shape, style, describer)
 
 private fun PictureProfileDraft.toProfile(id: String): PictureProfile? {
-    return PictureProfile(id, name.trim(), service ?: return null, model ?: return null, shape, style.trim())
+    val service = service ?: return null
+    if (!service.hasModels) return PictureProfile(id, name.trim(), service, PictureModel.None, describer = describer)
+    return PictureProfile(id, name.trim(), service, model ?: return null, shape, style.trim(), describer)
 }
 
 /**
@@ -315,7 +334,8 @@ private fun PictureProfileDraft.following(base: PictureProfileDraft, saved: Pict
         service = if (keepsModel) service else saved.service,
         model = if (keepsModel) model else saved.model,
         shape = if (shape == base.shape) saved.shape else shape,
-        style = if (style == base.style) saved.style else style
+        style = if (style == base.style) saved.style else style,
+        describer = if (describer == base.describer) saved.describer else describer
     )
 }
 
@@ -325,7 +345,7 @@ private const val KEY_BASE = "pictureProfileBase"
 /** The draft as a list of texts, which Android can keep. */
 private fun PictureProfileDraft.toTexts(): ArrayList<String> = arrayListOf(
     name, shape.name, style, service?.name.orEmpty(), model?.id.orEmpty(), model?.name.orEmpty(), (model?.takesPortrait == true).toString(),
-    (model?.answersText == true).toString()
+    (model?.answersText == true).toString(), describer.orEmpty()
 )
 
 private fun SavedStateHandle.draft(key: String): PictureProfileDraft? {
@@ -337,8 +357,11 @@ private fun SavedStateHandle.draft(key: String): PictureProfileDraft? {
         service = PictureService.entries.firstOrNull { it.name == service },
         model = if (modelId.isEmpty()) null else PictureModel(modelId, modelName, takesPortrait.toBoolean(), answersText.toBoolean()),
         shape = PictureShape.valueOf(shape),
-        style = style
+        style = style,
+        // Missing in a draft that an older version of the app kept.
+        describer = texts.getOrNull(DESCRIBER_AT)?.ifEmpty { null }
     )
 }
 
 private const val MODEL_NAME_AT = 5
+private const val DESCRIBER_AT = 8

@@ -31,8 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,6 +43,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -48,10 +52,14 @@ import coil3.network.HttpException
 import coil3.request.ImageRequest
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+import kotlin.math.roundToInt
 
-/** The picture that shows, as wide as the screen, with two fingers to zoom. With several, arrows at its bottom. */
+/**
+ * The picture that shows, whole: as wide as the screen, or [maxHeight] high when it would be higher than that, as in landscape.
+ * Two fingers zoom. With several, arrows at its bottom.
+ */
 @Composable
-internal fun ZoomablePicture(picture: OpenPicture, onPrevious: () -> Unit, onNext: () -> Unit) {
+internal fun ZoomablePicture(picture: OpenPicture, maxHeight: Dp, onPrevious: () -> Unit, onNext: () -> Unit) {
     val url = picture.shown.url
     var tries by remember(url) { mutableIntStateOf(0) }
     var loading by remember(url, tries) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
@@ -60,9 +68,9 @@ internal fun ZoomablePicture(picture: OpenPicture, onPrevious: () -> Unit, onNex
         AsyncImage(
             model = request,
             contentDescription = stringResource(R.string.large_picture_from, picture.name, picture.shown.shows),
-            contentScale = ContentScale.FillWidth,
+            contentScale = ContentScale.Fit,
             onState = { loading = it },
-            modifier = Modifier.fillMaxWidth().zoomable(url)
+            modifier = Modifier.fillMaxWidth().wholeWithin(maxHeight, (loading as? AsyncImagePainter.State.Success)?.painter).zoomable(url)
         )
         when (val now = loading) {
             is AsyncImagePainter.State.Error -> NotLoaded(isGone = now.isGone(), onRetry = { tries++ })
@@ -71,6 +79,15 @@ internal fun ZoomablePicture(picture: OpenPicture, onPrevious: () -> Unit, onNex
         }
         if (picture.pictures.size > 1) Arrows(picture, onPrevious, onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
     }
+}
+
+/** As high as [picture] is at this width, at most [maxHeight]. */
+private fun Modifier.wholeWithin(maxHeight: Dp, picture: Painter?): Modifier = layout { measurable, constraints ->
+    val own = picture?.intrinsicSize?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }
+    val most = maxHeight.roundToPx()
+    val height = own?.let { (constraints.maxWidth * it.height / it.width).roundToInt().coerceIn(1, most.coerceAtLeast(1)) }
+    val placeable = measurable.measure(if (height == null) constraints.copy(maxHeight = most) else constraints.copy(minHeight = height, maxHeight = height))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** SillyTavern answered that it has no such picture. */
@@ -94,7 +111,7 @@ private fun NotLoaded(isGone: Boolean, onRetry: () -> Unit) {
     }
 }
 
-/** Two fingers zoom in, up to [MAX_ZOOM] times; one finger then moves the picture. Another [key] starts at its full width again. */
+/** Two fingers zoom in, up to [MAX_ZOOM] times; one finger then moves the picture. Another [key] starts whole again. */
 @Composable
 private fun Modifier.zoomable(key: String): Modifier {
     var zoom by remember(key) { mutableFloatStateOf(1f) }
@@ -112,7 +129,7 @@ private fun Modifier.zoomable(key: String): Modifier {
             translationX = offset.x
             translationY = offset.y
         }
-        // At its full width one finger scrolls the page.
+        // While it shows whole, one finger scrolls the page.
         .transformable(state, canPan = { zoom > 1f })
 }
 
