@@ -59,7 +59,10 @@ fun timePrompts(away: AppPrompt? = null, isNewer: Boolean = false) = AppPrompts(
     isNewer
 )
 
-/** The voice note prompt as the app ships it, or as the user changed it. */
+/** The voice prompts as the app ships them; [isEdited]: the user changed the voice note prompt. */
 fun voicePrompts(isEdited: Boolean = false) = AppPrompts(
-    listOf(AppPrompt(AppPromptKind.VoiceNote, if (isEdited) "Mine" else "Voice text", "Voice text", isEdited = isEdited))
+    listOf(
+        AppPrompt(AppPromptKind.VoiceNote, if (isEdited) "Mine" else "Voice text", "Voice text", isEdited = isEdited),
+        AppPrompt(AppPromptKind.Tone, "Tone text", "Tone text")
+    )
 )

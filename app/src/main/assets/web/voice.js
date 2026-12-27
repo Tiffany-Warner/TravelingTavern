@@ -6,6 +6,10 @@
 // any other, and a computer shows it as text. Only the app's clean chat draws it as a voice note. The request for
 // one goes through the Scene sheet's own path (scene.js), which asks this part for the note and hands it the reply.
 //
+// With a voice that can act (voice-services.js), the model also marks how something is said, such as [laughs]. As soon as
+// the reply is there, the marks are taken out of its text and kept in the voice note's mark, as `spoken`: the model must
+// not read them again and make a habit of them. What a voice says for a text is worked out in voice-words.js.
+//
 // The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a
 // file in SillyTavern. The user's own notes come with theirs (voice-own.js), and can be put right (voice-fix.js).
 // The file's path is only ever in the mark: in SillyTavern's own places for media it would be sent to the model. SillyTavern's own text-to-speech extension is
@@ -18,11 +22,14 @@
 
     /** The hidden note's text while the user hasn't changed it. SillyTavern fills in the macros. */
     const ORIGINAL_PROMPT = "{{char}}'s next reply is a voice note that {{char}} records and sends to {{user}}. Write only the words {{char}} says into the phone. {{user}} hears {{char}}'s voice and nothing else, so everything {{char}} feels has to come through in how they say it. Let it sound spoken: natural, in {{char}}'s own way of talking and the language of the chat, as long as a real voice note would be, at most one paragraph.";
+    /** Goes along after it when the voice takes directions, while the user hasn't changed it. */
+    const ORIGINAL_TONE_PROMPT = "This voice can act. Where {{char}}'s tone changes, write how it sounds in square brackets right before the words, in one to three plain English words. That can be a mood or a way of speaking, such as [softly], [worried], [teasing] or [angry], or a sound, such as [laughs], [sighs] or [whispers]. Let it follow the mood of the scene right now. Start with one, and use up to three more only where the tone really changes. An ellipsis makes a pause, and capitals stress a word.";
+    /** In its place for a voice that only does a few sounds. */
+    const SOUNDS_NOTE = "[When {{char}} laughs, sighs, breathes out, whispers or cries in the voice note, mark it right where it happens with one of these: [laughs] [sighs] [exhales] [whispers] [crying]. Only where it fits.]";
 
     /** The shape of a mark. One with a higher number comes from a newer app and shows as text. */
     const MARK_VERSION = 1;
     const WAVE_BARS = 25;
-    const MAX_READ_CHARS = 3000;
 
     /** Who makes the characters' audio without a service. */
     const NO_SERVICE = 'none';
@@ -44,90 +51,14 @@
         gone: "This recording isn't on your SillyTavern anymore.",
     };
 
-    // ---- What is read aloud
-
-    /** A pair of quotation marks and what is between them; an unclosed one runs to the end, as after Stop. */
-    const QUOTED = /"([^"]*)(?:"|$)|“([^“”]*)(?:”|$)|„([^“”"]*)(?:[“”"]|$)|«([^«»]*)(?:»|$)|»([^«»]*)(?:[«»]|$)|「([^」]*)(?:」|$)|『([^』]*)(?:』|$)/g;
-    const QUOTE_AT_EDGE = /^["“„«»「『]|["“”«»」』]$/;
-
-    /**
-     * What a voice says for a message's [text]: without its actions, thoughts, notes in brackets, code, HTML and
-     * links, and without formatting signs. When it starts or ends with a quotation mark, only the quoted parts.
-     * At most MAX_READ_CHARS, up to the end of a sentence. '' when no words are left.
-     */
-    function readAloud(text) {
-        const words = withoutSigns(withoutEmphasis(withoutBlocks(String(text == null ? '' : text))));
-        const spoken = QUOTE_AT_EDGE.test(words) ? quotedParts(words) || words : words;
-        return /[\p{L}\p{N}]/u.test(spoken) ? shortened(spoken) : '';
-    }
-
-    function withoutBlocks(text) {
-        let left = text.replace(/\r\n?/g, '\n')
-            .replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, '\n')
-            .replace(/``[^\n]*?``|`[^`\n]*`/g, ' ')
-            .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
-            .replace(/<(style|script|pre|code)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ')
-            .replace(/<\/?(?:br|p|div|li|ul|ol|h[1-6]|tr|table|hr)\b[^<>]*>/gi, '\n')
-            .replace(/<\/?[a-z][^<>]*>/gi, '')
-            .replace(/^[ \t]*>.*$/gm, '')
-            .replace(/!?\[[^\[\]]*\]\([^()\s]*(?:\s+"[^"]*")?\)/g, '')
-            .replace(/(?:https?:\/\/|www\.)\S+/gi, '');
-        // From the inside out, for one pair of brackets in another.
-        for (let before = null; before !== left;) {
-            before = left;
-            left = left.replace(/\[[^\[\]]*\]/g, ' ');
-        }
-        return left;
-    }
-
-    /** Without what stands between single stars or underscores: actions, also one that Stop cut off. Bold text keeps its words. */
-    function withoutEmphasis(text) {
-        return text
-            .replace(/^[ \t]*(?:[-*_=][ \t]*){3,}$/gm, '')
-            .replace(/^[ \t]*[-*+][ \t]+/gm, '')
-            .replace(/\*{2,}|_{2,}/g, '')
-            .replace(/\*(?=[^\s*])[^*\n]*(?:\n(?!\s*\n)[^*\n]*)*\*/g, function (part) { return /\s\*$/.test(part) ? part : ' '; })
-            .replace(/(?<![\p{L}\p{N}_])_(?=[^\s_])[^_\n]*(?:\n(?!\s*\n)[^_\n]*)*(?<=\S)_(?![\p{L}\p{N}_])/gu, ' ')
-            .replace(/(^|\s)\*(?=[^\s*])[^*\n]*(?:\n(?!\s*\n)[^*\n]*)*$/, '$1')
-            .replace(/(^|\s)_(?=[^\s_])[^_\n]*(?:\n(?!\s*\n)[^_\n]*)*$/, '$1');
-    }
-
-    function withoutSigns(text) {
-        return text
-            .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
-            .replace(/[*~`|\\]/g, '')
-            .replace(/_/g, ' ')
-            .replace(/[ \t\u00a0]+/g, ' ')
-            .replace(/ +([,.!?;:…])/g, '$1')
-            .replace(/ *\n\s*/g, '\n')
-            .trim();
-    }
-
-    function quotedParts(text) {
-        return Array.from(text.matchAll(QUOTED), function (match) {
-            return match.slice(1).find(function (part) { return part !== undefined; }).trim();
-        }).filter(Boolean).join(' ');
-    }
-
-    function shortened(text) {
-        if (text.length <= MAX_READ_CHARS) return text;
-        const head = text.slice(0, MAX_READ_CHARS);
-        const ends = Array.from(head.matchAll(/[.!?…]+["”»')]*(?=\s)|[。！？]+[」』]*/g));
-        const last = ends[ends.length - 1];
-        if (last) return head.slice(0, last.index + last[0].length);
-        const space = head.search(/\s\S*$/);
-        // Never half of a character that takes two.
-        return space > 0 ? head.slice(0, space) : head.replace(/[\ud800-\udbff]$/, '');
-    }
-
-    window.__ttReadAloud = readAloud;
-
     const parts = window.__ttBridgeParts = window.__ttBridgeParts || [];
     parts.push(function (kit) {
         const S = window.__ttSelectors;
         const V = S.voice;
         const M = S.message;
         const TYPES = S.scene.types;
+        const words = window.__ttVoiceWords;
+        const readAloud = words.readAloud;
 
         /** Longer than the app's own 60 s, after which it says so. */
         const MAKE_LIMIT_MS = 65000;
@@ -154,7 +85,7 @@
         });
         const fixing = window.__ttFixVoiceNotes(kit, { isFromUser: isFromUser, isFree: isFree, moveNote: moveNote });
         const set = window.__ttAppPrompts(kit, {
-            key: 'voice', originals: { prompt: ORIGINAL_PROMPT }, onChange: report,
+            key: 'voice', originals: { prompt: ORIGINAL_PROMPT, tonePrompt: ORIGINAL_TONE_PROMPT }, onChange: report,
             values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other', 'toText'],
         });
         const services = window.__ttVoiceServices(kit, set, { bars: WAVE_BARS, inUse: service, isInUse: isInUse, onChange: function () { safely(report); } });
@@ -180,8 +111,10 @@
         let wanted = null;
         /** The one that plays or is paused: `{ key, audio, isPaused }`, or null. */
         let player = null;
-        /** The voice note being written, or null: `{ type, index, swipe, text }`. Its text doesn't show. */
+        /** The voice note being written, or null: `{ type, index, swipe, text, spoken, key }`. Its text doesn't show. */
         let writing = null;
+        /** The last request for a voice note asked for marks. Another voice may be in use by the time its reply is there. */
+        let hasAskedForMarks = false;
         let isListening = false;
 
         function isObject(value) {
@@ -225,7 +158,8 @@
 
         function report() {
             const inUse = service();
-            kit.post('voiceSettings', Object.assign({ service: inUse }, services.state(), hearing.state(), services.choicesOf(inUse)));
+            const acting = services.acting();
+            kit.post('voiceSettings', Object.assign({ service: inUse, canDirect: acting !== null && acting.directions }, services.state(), hearing.state(), services.choicesOf(inUse)));
         }
 
         function answerChange(requestId, change) {
@@ -316,9 +250,20 @@
             return clip.from === 'user' ? mark : Object.assign(mark, { by: clip.by });
         }
 
-        /** The mark of a character's note without audio. */
-        function plainMark() {
-            return { v: MARK_VERSION, from: 'character' };
+        /** The mark of a character's note without audio; [spoken]: its text with the marks that were taken out, or null. */
+        function plainMark(spoken) {
+            return withSpoken({ v: MARK_VERSION, from: 'character' }, spoken);
+        }
+
+        function withSpoken(mark, spoken) {
+            return spoken ? Object.assign(mark, { spoken: spoken }) : mark;
+        }
+
+        /** What [holder], a message or one of its swipes with the text [text], says with its marks. Null without any, or once the text is another one. */
+        function spokenOf(holder, text) {
+            const mark = markOf(holder);
+            const spoken = mark && mark.from === 'character' ? mark.spoken : null;
+            return typeof spoken === 'string' && spoken !== text && words.withoutMarks(spoken) === text ? spoken : null;
         }
 
         function shownSwipe(message) {
@@ -332,22 +277,52 @@
             if (Array.isArray(infos)) setMark(infos[shownSwipe(message)], mark && Object.assign({}, mark));
         }
 
-        /** A reply that was asked for as a voice note is there: marks it and its swipes from [first] on, those with words. */
+        /**
+         * A reply that was asked for as a voice note is there: marks it and its swipes from [first] on, those with words.
+         * With a voice that can act, the marks for it go out of their texts before SillyTavern saves them.
+         */
         function markReply(message, first) {
-            const plainFor = function (text) { return readAloud(text) ? plainMark() : null; };
-            setShownMark(message, plainFor(message[M.text]));
+            noteReply(message);
             const infos = Array.isArray(message[M.swipeInfo]) ? message[M.swipeInfo] : [];
             const texts = Array.isArray(message[M.swipes]) ? message[M.swipes] : [];
             for (let i = first; i < infos.length; i++) {
-                if (i !== shownSwipe(message)) setMark(infos[i], plainFor(texts[i]));
+                if (i === shownSwipe(message)) continue;
+                const reply = replyFrom(infos[i], texts[i]);
+                setMark(infos[i], reply.mark);
+                if (reply.text !== texts[i]) texts[i] = reply.text;
             }
+        }
+
+        /**
+         * What becomes of a reply with the text [written], which [holder] has: `{ text, mark }`. [raw]: the same with marks that
+         * were taken out before. When marks can't be taken out, the text stays as written.
+         */
+        function replyFrom(holder, written, raw = written) {
+            if (!readAloud(written)) return { text: written, mark: null };
+            // Told of twice: they are out already.
+            const known = raw === written ? spokenOf(holder, written) : null;
+            const isAsWritten = known !== null || (raw === written && !hasAskedForMarks && services.acting() === null);
+            const text = isAsWritten ? undefined : safely(function () { return words.withoutMarks(raw); });
+            const isChanged = typeof text === 'string' && text !== raw;
+            return { text: isChanged ? text : written, mark: plainMark(known || (isChanged ? raw : null)) };
+        }
+
+        /** Gives the reply [message] its mark and its text without marks, in the swipe it shows too, and draws it. [raw]: see [replyFrom]. */
+        function noteReply(message, raw) {
+            const reply = replyFrom(message, message[M.text], raw);
+            setShownMark(message, reply.mark);
+            if (message[M.text] === reply.text) return;
+            message[M.text] = reply.text;
+            if (Array.isArray(message[M.swipes]) && shownSwipe(message) < message[M.swipes].length) message[M.swipes][shownSwipe(message)] = reply.text;
+            const id = messages().indexOf(message);
+            if (id >= 0) safely(function () { kit.context()[S.context.updateMessageBlock](id, message); });
         }
 
         /** [message]'s text isn't what its audio says anymore: the audio goes, and Play makes it anew. */
         function dropAudio(message) {
             const mark = markOf(message);
             if (mark === null || mark.from !== 'character') return;
-            setShownMark(message, readAloud(message[M.text]) ? plainMark() : null);
+            setShownMark(message, readAloud(message[M.text]) ? plainMark(spokenOf(message, message[M.text])) : null);
             if (!mark.path) return;
             const old = Array.from(clips.entries()).find(function (entry) { return entry[1].path === mark.path; });
             if (old) dropClip(old[0]);
@@ -412,6 +387,12 @@
             return mark !== null && mark.from === 'user';
         }
 
+        /** [message] is a voice note of the character's. */
+        function isFromCharacter(message) {
+            const note = message && !message[M.isUser] ? noteOf(message) : null;
+            return note !== null && note.from === 'character';
+        }
+
         /**
          * A request of [type] writes a voice note because of the chat: in one's place, or in answer to the user's. Without
          * character voices another reply is ordinary text; what Continue adds still belongs to the voice note.
@@ -455,8 +436,13 @@
                     }
                     return;
                 }
+                // It sends no note of its own.
+                if (type === TYPES.continue) hasAskedForMarks = false;
                 // After the user's own note the reply is a new message.
-                writing = { type: type, index: isLatestVoiceNote() ? latest : latest + 1, swipe: shownSwipe(message), text: message[M.text] };
+                writing = {
+                    type: type, index: isLatestVoiceNote() ? latest : latest + 1, swipe: shownSwipe(message), text: message[M.text],
+                    spoken: spokenOf(message, message[M.text]), key: keyOf(message),
+                };
                 // SillyTavern begins a swipe with what the one before it had, its audio too.
                 if (type === TYPES.swipe) setMark(message, plainMark());
                 watchWriting(writing, 0);
@@ -486,15 +472,24 @@
             const message = messages()[mine.index];
             if (message && !message[M.isUser] && mine.index === messages().length - 1) {
                 if (mine.type === TYPES.continue) {
-                    if (message[M.text] !== mine.text) dropAudio(message);
+                    if (message[M.text] !== mine.text) takeContinued(message, mine);
                 } else if (mine.type === TYPES.regenerate) {
-                    markReply(message, 0);
+                    // One that never started leaves the reply that is there.
+                    if (keyOf(message) !== mine.key) markReply(message, 0);
                 } else if (shownSwipe(message) === mine.swipe) {
                     // One that failed shows the swipe before it again, with its own mark.
                     markReply(message, mine.swipe);
                 }
             }
             draw();
+        }
+
+        /** Continue added something to the voice note [message]: its audio goes, and its marks stay with the new ones. */
+        function takeContinued(message, mine) {
+            const text = message[M.text];
+            const raw = mine.spoken && text.indexOf(mine.text) === 0 ? mine.spoken + text.slice(mine.text.length) : text;
+            dropAudio(message);
+            noteReply(message, raw);
         }
 
         function isWritten(id, message) {
@@ -577,7 +572,7 @@
             const clip = clips.get(key);
             if (clip && !clip.isKept) dropUnkept(key, clip);
             else dropClip(key);
-            if (message && !isOwn) setShownMark(message, plainMark());
+            if (message && !isOwn) setShownMark(message, plainMark(spokenOf(message, message[M.text])));
             fail(key, isOwn ? 'gone' : 'failed');
         }
 
@@ -613,8 +608,15 @@
             } else if (note.from === 'user') {
                 fail(key, 'gone');
             } else {
-                startJob(key, function (job) { return makeClip(job, key, readAloud(message[M.text])); });
+                startJob(key, function (job) { return makeClip(job, key, textFor(message)); });
             }
+        }
+
+        /** What the voice in use is given to read for the character's note [message], with the marks it can do. */
+        function textFor(message) {
+            const acting = services.acting();
+            const text = message[M.text];
+            return readAloud(spokenOf(message, text) || text, acting && Object.assign({ name: message[M.name] }, acting));
         }
 
         /** Runs [work] as the one job of note [key]. It puts the clip in [clips] and returns true, or the problem to show. */
@@ -813,7 +815,7 @@
             clip.isMarked = true;
             const note = noteOf(message);
             if (!note || note.path !== clip.path) {
-                setShownMark(message, markFor(clip));
+                setShownMark(message, withSpoken(markFor(clip), spokenOf(message, message[M.text])));
                 draw();
             }
             return true;
@@ -1034,6 +1036,26 @@
             return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
         }
 
+        /** [seconds] as TalkBack reads the estimate. */
+        function aboutText(seconds) {
+            const whole = Math.max(1, Math.round(seconds));
+            const part = function (n, name) { return n === 0 ? [] : [n + ' ' + name + (n === 1 ? '' : 's')]; };
+            return 'About ' + part(Math.floor(whole / 60), 'minute').concat(part(whole % 60, 'second')).join(' ');
+        }
+
+        /** The time of a note: its length, or for a character's without audio about how long it will be. */
+        function drawTime(time, about, note, message) {
+            const estimate = !about.seconds && note.from === 'character' ? words.secondsFor(message[M.text]) : null;
+            setTextOf(time, about.seconds ? lengthText(about.seconds) : estimate ? '~' + lengthText(estimate) : '');
+            if (estimate) {
+                change(time, 'role', 'img');
+                change(time, 'aria-label', aboutText(estimate));
+            } else if (time.getAttribute('role')) {
+                time.removeAttribute('role');
+                time.removeAttribute('aria-label');
+            }
+        }
+
         /** Draws every message with a mark as a voice note, and takes the look off the others. */
         function draw() {
             const list = messages();
@@ -1066,7 +1088,7 @@
             setIcon(row.play, isMaking ? 'making' : isPlaying && !player.isPaused ? 'pause' : 'play');
             change(row.play, 'aria-label', playLabel(message, isMaking, isPlaying && !player.isPaused));
             setTextOf(row.label, isMaking ? TEXTS.making : problem ? 'Voice note' : '');
-            setTextOf(row.time, about.seconds ? lengthText(about.seconds) : '');
+            drawTime(row.time, about, note, message);
             change(row.arrow, 'aria-label', isOpen ? 'Hide text' : 'Show text');
             setTextOf(row.reason, problem ? TEXTS[problem] : '');
             row.again.hidden = problem !== 'failed';
@@ -1107,9 +1129,15 @@
             writesChat: function () { return Array.from(clips.values()).some(function (clip) { return clip.isSaving; }); },
             /** For scene.js, whose path every voice note's request takes. */
             voiceNotes: {
-                note: function () { return '[' + set.textOf('prompt') + ']'; },
+                note: function () {
+                    const acting = services.acting();
+                    hasAskedForMarks = acting !== null;
+                    const tone = !acting ? [] : [acting.directions ? '[' + set.textOf('tonePrompt') + ']' : SOUNDS_NOTE];
+                    return ['[' + set.textOf('prompt') + ']'].concat(tone).join('\n');
+                },
                 isNext: isNext,
                 isFromUser: isFromUser,
+                isFromCharacter: isFromCharacter,
                 begin: beginNote,
                 take: takeNote,
                 end: endNote,

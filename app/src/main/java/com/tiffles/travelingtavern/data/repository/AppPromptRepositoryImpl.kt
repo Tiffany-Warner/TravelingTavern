@@ -84,6 +84,7 @@ class AppPromptRepositoryImpl @Inject constructor(
         AppPromptKind.KnowsTheTime -> "time"
         AppPromptKind.NoticesAway -> "away"
         AppPromptKind.VoiceNote -> "prompt"
+        AppPromptKind.Tone -> "tonePrompt"
         AppPromptKind.Selfie -> "selfie"
         AppPromptKind.ScenePicture -> "scene"
         AppPromptKind.Moment -> "moment"

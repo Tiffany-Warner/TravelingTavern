@@ -54,14 +54,16 @@ class VoiceMapperTest {
             hasOpenRouterKey = false,
             otherKeyAddress = "key address",
             everyone = "a",
-            characters = mapOf("Theo.png" to "b")
+            characters = mapOf("Theo.png" to "b"),
+            canDirect = true
         )
         val expected = VoiceSettings(
             setup = VoiceSetup(VoiceService.OpenRouter, form),
             choices = VoiceChoices("a", mapOf("Theo.png" to "b")),
             hasElevenLabsKey = true,
             hasOpenRouterKey = false,
-            otherKeyAddress = "key address"
+            otherKeyAddress = "key address",
+            canDirect = true
         )
         assertEquals(expected, message.toDomain())
         assertEquals(VoiceQuality.Fast, message.copy(quality = "new one").toDomain().setup.form.quality)

@@ -60,7 +60,12 @@ private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (k
     )
     AppPromptKind.VoiceNote -> listOf(
         AnnotatedString(stringResource(R.string.voice_note_info_what)),
+        AnnotatedString(stringResource(R.string.voice_note_info_own_line)),
         AnnotatedString(stringResource(R.string.voice_note_info_once))
+    )
+    AppPromptKind.Tone -> listOf(
+        AnnotatedString(stringResource(R.string.voice_tone_info_what)),
+        AnnotatedString(stringResource(R.string.voice_tone_info_gone))
     )
     AppPromptKind.Selfie, AppPromptKind.ScenePicture -> listOf(
         AnnotatedString(stringResource(R.string.picture_prompt_info_service)),

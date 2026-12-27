@@ -660,7 +660,7 @@ private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) 
             onOpenCharacterVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) },
             onOpenDefaultVoice = { navController.navigate(Routes.FullScreen.VoicePick.create()) },
             onOpenYourVoice = { navController.navigate(Routes.FullScreen.YOUR_VOICE) },
-            onOpenPrompt = { navController.navigate(Routes.FullScreen.AppPrompt.create(AppPromptKind.VoiceNote.name)) },
+            onOpenPrompt = { kind -> navController.navigate(Routes.FullScreen.AppPrompt.create(kind.name)) },
             onOpenServerSettings = openServerSettings,
             onOpenFullSillyTavern = openFullSillyTavern
         )

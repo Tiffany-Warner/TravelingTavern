@@ -24,7 +24,22 @@
     const LIST_LIMIT_MS = 30000;
     const KEY_LIMIT_MS = 30000;
 
-    const ELEVENLABS_MODELS = { natural: 'eleven_v3', fast: 'eleven_flash_v2_5' };
+    const ELEVENLABS_MODELS = { natural: 'eleven_v4', fast: 'eleven_flash_v2_5' };
+    const IN_BRACKETS = { laughs: '[laughs]', sighs: '[sighs]', exhales: '[exhales]', whispers: '[whispers]', crying: '[crying]' };
+    /**
+     * Which voices can act, by service and model, and how each of the sounds in voice-words.js is written for them, going by the
+     * services' own docs. `directions`: marks of any words are understood and passed on as written. Every other voice
+     * would read them aloud.
+     */
+    const ACTING = [
+        { service: 'elevenlabs', models: /^eleven_v4$/, sounds: IN_BRACKETS, directions: true },
+        // Not its old s1 models, which take round brackets from a fixed list.
+        { service: 'openrouter', models: /^fish-audio\/(?!s1\b)/, sounds: IN_BRACKETS, directions: true },
+        {
+            service: 'openrouter', models: /^google\/gemini-3\.8-/, directions: false,
+            sounds: { laughs: '<laugh>', sighs: '<sigh>', exhales: '<exhales>', whispers: '<whispers>', crying: '<cry>' },
+        },
+    ];
     const OPENROUTER_SPEECH = 'https://openrouter.ai/api/v1/audio/speech';
     const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/audio/speech/models';
     const KOKORO_ADDRESS = '127.0.0.1:8880';
@@ -414,6 +429,13 @@
 
         function isSetUp(service) {
             return NAMES.indexOf(service) >= 0 && planOf(service, saved(service)) !== null;
+        }
+
+        /** What the voice in use can do besides reading: its entry in ACTING, or null. */
+        function acting() {
+            const service = options.inUse();
+            const plan = isSetUp(service) ? planOf(service, saved(service)) : null;
+            return ACTING.find(function (one) { return plan !== null && one.service === service && one.models.test(plan.model); }) || null;
         }
 
         /** What the app shows of all this. Whether there is a key, never more about it. */
@@ -873,7 +895,7 @@
                 },
                 holdElevenLabs: function (signal) { return holdKey(planOf('elevenlabs', saved('elevenlabs')), signal); },
             },
-            names: NAMES, isSetUp: isSetUp, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice, make: make, onReady: onReady,
+            names: NAMES, isSetUp: isSetUp, acting: acting, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice, make: make, onReady: onReady,
             actions: {
                 connectVoiceService: connect,
                 requestVoiceList: requestVoiceList,

@@ -18,6 +18,9 @@ enum class AppPromptKind(val set: AppPromptSet) {
     /** How a character answers with a voice note. */
     VoiceNote(AppPromptSet.Voice),
 
+    /** How the character marks its tone in a voice note, for a voice that follows such marks. */
+    Tone(AppPromptSet.Voice),
+
     /** How the picture service makes a selfie. */
     Selfie(AppPromptSet.Pictures),
 

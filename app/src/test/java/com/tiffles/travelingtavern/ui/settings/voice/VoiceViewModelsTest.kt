@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
@@ -86,17 +87,23 @@ class VoiceViewModelsTest {
     private val VoiceSettingsViewModel.content get() = uiState.value as VoiceSettingsUiState.Content
 
     @Test
-    fun `the prompt's row follows what is saved, and stays when it can't be read`() = runTest(dispatcher) {
+    fun `the Tone prompt is there only for a voice that follows directions`() = runTest(dispatcher) {
+        assertEquals(false, voicePage().content.hasTonePrompt)
+        assertEquals(true, voicePage(VoiceSettings(VoiceSetup(VoiceService.None), canDirect = true)).content.hasTonePrompt)
+    }
+
+    @Test
+    fun `the prompts' rows follow what is saved, and stay when it can't be read`() = runTest(dispatcher) {
         val vm = voicePage()
-        assertNull(vm.content.isPromptEdited)
-        vm.loadPrompt()
-        assertEquals(false, vm.content.isPromptEdited)
+        assertNull(vm.content.editedPrompts)
+        vm.loadPrompts()
+        assertEquals(emptySet<AppPromptKind>(), vm.content.editedPrompts)
         prompts.saved = Result.success(voicePrompts(isEdited = true))
         page.pageReady.emit(Unit)
-        assertEquals(true, vm.content.isPromptEdited)
+        assertEquals(setOf(AppPromptKind.VoiceNote), vm.content.editedPrompts)
         prompts.saved = Result.failure(IllegalStateException())
-        vm.loadPrompt()
-        assertEquals(true, vm.content.isPromptEdited)
+        vm.loadPrompts()
+        assertEquals(setOf(AppPromptKind.VoiceNote), vm.content.editedPrompts)
         assertEquals(setOf(AppPromptSet.Voice), prompts.setsRead.toSet())
     }
 

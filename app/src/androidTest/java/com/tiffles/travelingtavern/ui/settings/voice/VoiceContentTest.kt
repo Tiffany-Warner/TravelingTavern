@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
@@ -63,7 +64,7 @@ class VoiceContentTest {
                 onOpenCharacterVoices = { calls += "characters" },
                 onOpenDefaultVoice = { calls += "default" },
                 onOpenYourVoice = { calls += "yours" },
-                onOpenPrompt = { calls += "prompt" },
+                onOpenPrompt = { calls += it },
                 serverError = VoiceServerErrorActions(onRetry = { calls += "retry" })
             )
         )
@@ -71,24 +72,33 @@ class VoiceContentTest {
 
     @Test
     fun voice_beforeItIsSetUp_offersToSetItUp() {
-        showVoice(VoiceSettingsUiState.Content(VoiceService.None, isPromptEdited = false))
+        showVoice(VoiceSettingsUiState.Content(VoiceService.None, editedPrompts = emptySet()))
         text(R.string.voice_characters_not_set_up).assertIsDisplayed()
         text(R.string.voice_set_up).assertIsDisplayed().performClick()
         text(R.string.voice_default_title).assertDoesNotExist()
         text(R.string.voice_yours_by_phone).performClick()
         text(R.string.app_prompts_original).performClick()
-        assertEquals(listOf<Any?>("characters", "yours", "prompt"), calls)
+        text(R.string.voice_tone_prompt).assertDoesNotExist()
+        assertEquals(listOf<Any?>("characters", "yours", AppPromptKind.VoiceNote), calls)
     }
 
     @Test
     fun voice_onceSetUp_namesTheDefaultVoice() {
-        showVoice(VoiceSettingsUiState.Content(VoiceService.ThisPhone, default = voices[1], toText = TextService.ElevenLabs, isPromptEdited = true))
+        showVoice(VoiceSettingsUiState.Content(VoiceService.ThisPhone, default = voices[1], toText = TextService.ElevenLabs, editedPrompts = setOf(AppPromptKind.VoiceNote)))
         text(R.string.voice_this_phone).assertIsDisplayed()
         text(R.string.voice_set_up).assertDoesNotExist()
         text(R.string.voice_default_detail, string(R.string.voice_name, 2)).assertIsDisplayed().performClick()
         text(R.string.voice_yours_by_service, string(R.string.voice_elevenlabs)).assertIsDisplayed()
         text(R.string.app_prompts_edited).assertIsDisplayed()
         assertEquals(listOf<Any?>("default"), calls)
+    }
+
+    @Test
+    fun voice_thatFollowsDirections_hasATonePrompt() {
+        showVoice(VoiceSettingsUiState.Content(VoiceService.ElevenLabs, hasTonePrompt = true, editedPrompts = setOf(AppPromptKind.VoiceNote)))
+        text(R.string.app_prompts_original).assertIsDisplayed()
+        text(R.string.voice_tone_prompt).performScrollTo().performClick()
+        assertEquals(listOf<Any?>(AppPromptKind.Tone), calls)
     }
 
     @Test

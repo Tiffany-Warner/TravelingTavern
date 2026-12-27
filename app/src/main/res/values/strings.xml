@@ -415,7 +415,11 @@
     <string name="scene_info_once">It\'s used for that one reply only. It isn\'t sent as a message from you, and it never shows up in the chat.</string>
     <string name="voice_note_prompt">Voice note prompt</string>
     <string name="voice_note_info_what">When a character answers with a voice note, this text goes to the AI as a hidden note, right after the newest message.</string>
+    <string name="voice_note_info_own_line">The app adds a short line of its own when it\'s needed: that your words may be misheard, and, after a voice note, to go back to normal writing.</string>
     <string name="voice_note_info_once">It\'s used for that one reply only and never shows up in the chat.</string>
+    <string name="voice_tone_prompt">Tone prompt</string>
+    <string name="voice_tone_info_what">When a character answers with a voice note, this goes to the AI together with the voice note prompt. It asks for short notes in brackets, such as [softly] or [laughs], that tell the voice how to say it.</string>
+    <string name="voice_tone_info_gone">The voice acts them out. They\'re taken out of the chat, so you don\'t see them and the AI doesn\'t pick them up as a habit.</string>
     <string name="scene_info_note">In SillyTavern: an in-chat injection at depth 0, as System.</string>
     <string name="chat_send">Send</string>
     <string name="chat_stop">Stop</string>
@@ -845,9 +849,9 @@
     <string name="voice_key_saved">Key saved</string>
     <string name="voice_quality">Quality</string>
     <string name="voice_quality_natural">Most natural</string>
-    <string name="voice_quality_natural_detail">Costs twice as much as Fast</string>
+    <string name="voice_quality_natural_detail">Can laugh, whisper and match the mood. Costs twice as much as Fast</string>
     <string name="voice_quality_fast">Fast</string>
-    <string name="voice_quality_fast_detail">Good for everyday chats</string>
+    <string name="voice_quality_fast_detail">Cheaper, but doesn\'t follow the mood</string>
     <string name="voice_model">Model</string>
     <string name="voice_model_choose">Choose a model</string>
     <string name="voice_model_detail">Each model has its own voices and price.</string>

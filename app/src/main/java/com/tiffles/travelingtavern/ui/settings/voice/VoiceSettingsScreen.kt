@@ -16,9 +16,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
+import com.tiffles.travelingtavern.ui.chat.prompts.nameRes
 import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
 import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ValueRow
@@ -34,7 +36,7 @@ data class VoiceSettingsActions(
     val onOpenCharacterVoices: () -> Unit = {},
     val onOpenDefaultVoice: () -> Unit = {},
     val onOpenYourVoice: () -> Unit = {},
-    val onOpenPrompt: () -> Unit = {},
+    val onOpenPrompt: (AppPromptKind) -> Unit = {},
     val serverError: VoiceServerErrorActions = VoiceServerErrorActions()
 )
 
@@ -45,13 +47,13 @@ fun VoiceSettingsScreen(
     onOpenCharacterVoices: () -> Unit,
     onOpenDefaultVoice: () -> Unit,
     onOpenYourVoice: () -> Unit,
-    onOpenPrompt: () -> Unit,
+    onOpenPrompt: (AppPromptKind) -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     viewModel: VoiceSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.loadPrompt() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.loadPrompts() }
     VoiceSettingsContent(
         uiState = uiState,
         actions = VoiceSettingsActions(
@@ -78,7 +80,7 @@ fun VoiceSettingsContent(uiState: VoiceSettingsUiState, actions: VoiceSettingsAc
     }
 }
 
-/** Default voice shows only once there are voices to pick from. */
+/** Default voice shows only once there are voices to pick from, the Tone prompt only for a voice that follows it. */
 @Composable
 private fun Rows(state: VoiceSettingsUiState.Content, actions: VoiceSettingsActions) {
     val isSetUp = state.service != VoiceService.None
@@ -104,14 +106,20 @@ private fun Rows(state: VoiceSettingsUiState.Content, actions: VoiceSettingsActi
         },
         onClick = actions.onOpenYourVoice
     )
+    PromptRow(AppPromptKind.VoiceNote, state.editedPrompts, actions.onOpenPrompt)
+    if (state.hasTonePrompt) PromptRow(AppPromptKind.Tone, state.editedPrompts, actions.onOpenPrompt)
+}
+
+@Composable
+private fun PromptRow(kind: AppPromptKind, edited: Set<AppPromptKind>?, onOpen: (AppPromptKind) -> Unit) {
     ValueRow(
-        title = stringResource(R.string.voice_note_prompt),
-        value = when (state.isPromptEdited) {
-            true -> stringResource(R.string.app_prompts_edited)
-            false -> stringResource(R.string.app_prompts_original)
-            null -> ""
+        title = stringResource(kind.nameRes()),
+        value = when {
+            edited == null -> ""
+            kind in edited -> stringResource(R.string.app_prompts_edited)
+            else -> stringResource(R.string.app_prompts_original)
         },
-        onClick = actions.onOpenPrompt
+        onClick = { onOpen(kind) }
     )
 }
 
@@ -125,7 +133,8 @@ private fun VoiceSettingsPreview() {
                 VoiceService.OpenRouter,
                 default = Voice("kore", 1, "", name = "Kore"),
                 toText = TextService.Groq,
-                isPromptEdited = true
+                hasTonePrompt = true,
+                editedPrompts = setOf(AppPromptKind.VoiceNote)
             ),
             VoiceSettingsActions()
         )
@@ -135,5 +144,5 @@ private fun VoiceSettingsPreview() {
 @Preview(name = "Voice · not set up", showBackground = true)
 @Composable
 private fun VoiceSettingsNotSetUpPreview() {
-    TravelingTavernTheme { VoiceSettingsContent(VoiceSettingsUiState.Content(VoiceService.None, isPromptEdited = false), VoiceSettingsActions()) }
+    TravelingTavernTheme { VoiceSettingsContent(VoiceSettingsUiState.Content(VoiceService.None, editedPrompts = emptySet()), VoiceSettingsActions()) }
 }

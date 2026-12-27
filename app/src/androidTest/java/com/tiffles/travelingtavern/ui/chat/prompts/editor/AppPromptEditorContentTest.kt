@@ -97,7 +97,15 @@ class AppPromptEditorContentTest {
         node(R.string.scene_prompt_bubble).assertDoesNotExist()
         node(R.string.scene_prompt_how_often).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(text(R.string.app_prompt_info_title)).performClick()
-        listOf(R.string.voice_note_info_what, R.string.voice_note_info_once, R.string.scene_info_note).forEach { node(it).assertExists() }
+        listOf(R.string.voice_note_info_what, R.string.voice_note_info_own_line, R.string.voice_note_info_once, R.string.scene_info_note).forEach { node(it).assertExists() }
+    }
+
+    @Test
+    fun tone_hasItsOwnInfo() {
+        show(AppPromptKind.Tone)
+        node(R.string.voice_tone_prompt).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.app_prompt_info_title)).performClick()
+        listOf(R.string.voice_tone_info_what, R.string.voice_tone_info_gone, R.string.scene_info_note).forEach { node(it).assertExists() }
     }
 
     @Test

@@ -46,6 +46,8 @@
     const ORIGINAL_EVERY = 2;
     /** Goes along with the reply to a voice note of the user's. */
     const HEARD_NOTE = "[{{user}}'s last message is a voice note. It was turned into text automatically, so a word here and there may be wrong. Go by what {{user}} most likely said.]";
+    /** Goes along with a typed reply after a voice note of the character's, so the model doesn't go on writing only what is said. */
+    const BACK_NOTE = "[{{char}}'s last message was a voice note. This reply isn't one. Write it the way {{char}}'s other replies in this chat are written, with the same mix of actions, description and dialogue, and at their usual length.]";
     /** For replies without a thought, so the model doesn't copy the habit from earlier ones. */
     const NO_THOUGHT_NOTE = "[Some earlier replies may show {{char}}'s secret thoughts. They were never said out loud, so nobody else knows them. Don't write any in this reply.]";
     /** By how often: the line only the copy saved in the chat has, since on a computer nothing counts the replies. */
@@ -227,6 +229,25 @@
             return kit.voiceNotes().isFromUser(before[before.length - 1]);
         }
 
+        /**
+         * Whether the typed reply a request of [type] writes comes after a voice note of the character's, in a chat that also has
+         * a typed reply before that one: without one there is no normal way of writing to go back to.
+         */
+        function isBackFromVoice(ctx, type) {
+            const messages = messagesOf(ctx);
+            const own = messages.slice(0, writtenIndex(messages, type)).filter(function (message) {
+                return !!message && !message[M.isUser] && !message[M.isSystem] && !kit.isPicture(message) && !isSide(message);
+            });
+            const isVoice = kit.voiceNotes().isFromCharacter;
+            return own.length > 0 && isVoice(own[own.length - 1]) && !own.every(isVoice);
+        }
+
+        /** A request of [type] writes a typed reply of the character's; [isOurs]: the one [asked] waits for. */
+        function writesTyped(type, isOurs, isInVoice) {
+            if (isOurs) return asked.action === 'stir' || asked.action === 'text';
+            return !isInVoice && [N.types.normal, N.types.swipe, N.types.regenerate].indexOf(type) >= 0;
+        }
+
         /** The notes for a request: Mind read's (null: leave it alone) and the one-time one ('' for none). */
         function pickNotes(ctx, type, options) {
             const isOurs = isAsked(type, options);
@@ -239,7 +260,11 @@
             const isWithoutThought = isOurs ? asked.action === 'side' || asked.action === 'voice' : isInVoice;
             return {
                 thought: noteFor(ctx, type, isWithoutThought),
-                once: (answersVoiceNote(ctx, type, isOurs) ? [HEARD_NOTE, once] : [once]).filter(Boolean).join('\n'),
+                once: [
+                    answersVoiceNote(ctx, type, isOurs) ? HEARD_NOTE : '',
+                    writesTyped(type, isOurs, isInVoice) && isBackFromVoice(ctx, type) ? BACK_NOTE : '',
+                    once,
+                ].filter(Boolean).join('\n'),
             };
         }
 

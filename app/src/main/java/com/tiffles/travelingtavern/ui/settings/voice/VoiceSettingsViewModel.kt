@@ -39,12 +39,14 @@ sealed interface VoiceSettingsUiState {
         val service: VoiceService,
         val default: Voice? = null,
         val toText: TextService = TextService.ThisPhone,
-        /** The voice note prompt isn't the app's own; null while that isn't known. */
-        val isPromptEdited: Boolean? = null
+        /** The voice in use follows directions, so there is a Tone prompt. */
+        val hasTonePrompt: Boolean = false,
+        /** The prompts that aren't the app's own; null while that isn't known. */
+        val editedPrompts: Set<AppPromptKind>? = null
     ) : VoiceSettingsUiState
 }
 
-/** Settings → Voice: who gives the characters their voices, the default voice, who turns the user's into text, and the prompt. */
+/** Settings → Voice: who gives the characters their voices, the default voice, who turns the user's into text, and the prompts. */
 @HiltViewModel
 class VoiceSettingsViewModel @Inject constructor(
     private val voices: VoiceRepository,
@@ -52,13 +54,13 @@ class VoiceSettingsViewModel @Inject constructor(
     private val page: PageRepository
 ) : ViewModel() {
 
-    private val isPromptEdited = MutableStateFlow<Boolean?>(null)
-    private var loadingPrompt: Job? = null
+    private val editedPrompts = MutableStateFlow<Set<AppPromptKind>?>(null)
+    private var loadingPrompts: Job? = null
 
     private val default: Flow<Voice?> = combine(voices.voices, voices.choices) { known, choices -> known?.forEveryone(choices) }
 
     val uiState: StateFlow<VoiceSettingsUiState> =
-        combine(page.pageState, voices.settings, default, isPromptEdited) { state, settings, default, isPromptEdited ->
+        combine(page.pageState, voices.settings, default, editedPrompts) { state, settings, default, editedPrompts ->
             when {
                 state is PageState.Error -> VoiceSettingsUiState.Error(state.error)
                 settings == null -> VoiceSettingsUiState.Loading
@@ -66,7 +68,8 @@ class VoiceSettingsViewModel @Inject constructor(
                     service = settings.setup.service,
                     default = default,
                     toText = settings.toText,
-                    isPromptEdited = isPromptEdited
+                    hasTonePrompt = settings.canDirect,
+                    editedPrompts = editedPrompts
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), VoiceSettingsUiState.Loading)
@@ -79,14 +82,16 @@ class VoiceSettingsViewModel @Inject constructor(
             }
         }
         // A fresh page may have a prompt another device changed.
-        viewModelScope.launch { page.pageReady.collect { loadPrompt() } }
+        viewModelScope.launch { page.pageReady.collect { loadPrompts() } }
     }
 
-    /** Asks whether the prompt was edited, each time the page shows: its editor is opened from here. */
-    fun loadPrompt() {
-        loadingPrompt?.cancel()
-        loadingPrompt = viewModelScope.launch {
-            prompts.prompts(AppPromptSet.Voice).onSuccess { isPromptEdited.value = it[AppPromptKind.VoiceNote].isEdited }
+    /** Asks which prompts were edited, each time the page shows: their editors are opened from here. */
+    fun loadPrompts() {
+        loadingPrompts?.cancel()
+        loadingPrompts = viewModelScope.launch {
+            prompts.prompts(AppPromptSet.Voice).onSuccess { saved ->
+                editedPrompts.value = saved.prompts.filter { it.isEdited }.map { it.kind }.toSet()
+            }
         }
     }
 

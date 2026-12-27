@@ -16,6 +16,7 @@ internal fun AppPromptKind.nameRes(): Int = when (this) {
     AppPromptKind.KnowsTheTime -> R.string.real_time_on
     AppPromptKind.NoticesAway -> R.string.real_time_away
     AppPromptKind.VoiceNote -> R.string.voice_note_prompt
+    AppPromptKind.Tone -> R.string.voice_tone_prompt
     AppPromptKind.Selfie -> R.string.picture_prompt_selfie
     AppPromptKind.ScenePicture -> R.string.picture_prompt_scene
     AppPromptKind.Moment -> R.string.picture_prompt_moment
@@ -39,6 +40,7 @@ private fun allPreviewPrompts() = listOf(
     ),
     AppPrompt(AppPromptKind.NoticesAway, text = "{{char}} teases {{user}} about it.", original = "{{char}}'s life went on.", isEdited = true),
     AppPrompt(AppPromptKind.VoiceNote, text = "Answer with a voice note.", original = "Answer with a voice note."),
+    AppPrompt(AppPromptKind.Tone, text = "Write how it sounds, such as [softly].", original = "Write how it sounds, such as [softly]."),
     AppPrompt(
         AppPromptKind.Selfie,
         text = "Make a new picture of {{char}}.\n\nAlways the same: {{looks}}\n\nRight now: {{moment}}",

@@ -289,7 +289,8 @@ sealed interface BridgeMessage {
      * `other`, with what is filled in for the services and whether SillyTavern has a key for them ([otherKeyAddress]:
      * the address Other's is for). [everyone] and [characters] are the voices chosen for the service in use. Posted at
      * the start and after each change. [toText]: who turns the user's own voice notes into text, `phone`, `elevenlabs`,
-     * `groq`, `mistral` or `openai`; [textKeys]: the ones SillyTavern has a key for. [toString] shows only the service.
+     * `groq`, `mistral` or `openai`; [textKeys]: the ones SillyTavern has a key for.
+     * [canDirect]: the voice in use follows directions such as `[softly]`. [toString] shows only the service.
      */
     @Serializable
     data class VoiceSettings(
@@ -307,7 +308,8 @@ sealed interface BridgeMessage {
         val everyone: String? = null,
         val characters: Map<String, String> = emptyMap(),
         val toText: String = "phone",
-        val textKeys: List<String> = emptyList()
+        val textKeys: List<String> = emptyList(),
+        val canDirect: Boolean = false
     ) : BridgeMessage {
         override fun toString() = "VoiceSettings(service=$service)"
     }
