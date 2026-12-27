@@ -114,7 +114,7 @@ sealed interface ChatEvent {
     data object MessageChanged : ChatEvent
     data object ActionFailed : ChatEvent
 
-    /** Send found SillyTavern still finishing the last reply: nothing was sent, the text is back. */
+    /** Send found SillyTavern still saving the chat or finishing a reply: nothing was sent, the text is back. */
     data object SendBusy : ChatEvent
 
     /** Send found the chat still being read: nothing was sent, the text is back. */
@@ -126,7 +126,7 @@ sealed interface ChatEvent {
     /** Send ran out of time before SillyTavern had the message: nothing was sent, the text is back. */
     data object NotSent : ChatEvent
 
-    /** Regenerate or Continue found SillyTavern still finishing the last reply: nothing ran. */
+    /** Regenerate or Continue found SillyTavern still saving the chat or finishing a reply: nothing ran. */
     data object ReplyBusy : ChatEvent
 
     /** Anything else found the chat still being read: nothing ran. */
@@ -709,7 +709,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** Busy from Regenerate or Continue means SillyTavern is still finishing the last reply. */
+    /** Busy from Regenerate or Continue means SillyTavern is still saving the chat or finishing a reply. */
     private suspend fun onActionResult(result: ChatActionResult, action: MessageAction) {
         when (result) {
             is ChatActionResult.Done -> result.text?.let { _events.trySend(ChatEvent.CopyText(it)) }

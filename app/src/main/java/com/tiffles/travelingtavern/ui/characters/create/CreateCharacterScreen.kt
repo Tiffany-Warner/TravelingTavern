@@ -75,6 +75,7 @@ fun CreateCharacterScreen(
     onOpenLorebooks: (characterId: String) -> Unit = {},
     onOpenApiConnections: () -> Unit = {},
     onOpenPictures: (characterId: String) -> Unit = {},
+    onOpenGallery: (characterId: String) -> Unit = {},
     onOpenVoice: (characterId: String) -> Unit = {},
     viewModel: CreateCharacterViewModel = hiltViewModel(),
     menuViewModel: CharacterMenuViewModel = hiltViewModel(),
@@ -122,6 +123,7 @@ fun CreateCharacterScreen(
                 menuItems = menuItems,
                 menuActions = CharacterMenuActions(
                     onLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
+                    onGallery = { uiState.editingId?.let(onOpenGallery) },
                     onPictures = { uiState.editingId?.let(onOpenPictures) },
                     onRealTime = onOpenRealTime,
                     onVoice = { uiState.editingId?.let(onOpenVoice) }

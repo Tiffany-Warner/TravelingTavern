@@ -38,6 +38,10 @@
         let saving = null;
         /** The img elements whose failures are looked into. */
         const watched = new WeakSet();
+        /** The plain paths of files that were deleted in the gallery: the browser may still have them, and a message still names them. */
+        const deletedFiles = new Set();
+        /** The img elements that are taken for failed because of that. */
+        const hidden = new WeakSet();
         /** The chat is being saved here. */
         let isWriting = false;
 
@@ -267,10 +271,38 @@
 
         // ---- A picture that can't be shown
 
-        /** The tile that stands in [card] while [image] can't be shown; clean-theme.css shows it only then. */
-        function drawMissing(card, image) {
+        /** The tile that stands in [card] while [image], the file at [path], can't be shown; clean-theme.css shows it only then. */
+        function drawMissing(card, image, path) {
             if (image && !watched.has(image)) watch(card, image);
-            if (card.querySelector('.' + MISSING_CLASS)) return;
+            if (!card.querySelector('.' + MISSING_CLASS)) addTile(card);
+            if (image) hideDeleted(card, image, path);
+        }
+
+        /** Without this a picture deleted in the gallery would stay until the page is loaded again. The message isn't changed. */
+        function hideDeleted(card, image, path) {
+            if (hidden.has(image) || !deletedFiles.has(plainPath(path))) return;
+            hidden.add(image);
+            const hide = function () {
+                image.classList.add(P.failedClass);
+                setReason(card, 'deleted');
+            };
+            // SillyTavern takes the class away once the picture has loaded, which its listener does before this one.
+            image.addEventListener('load', hide);
+            hide();
+        }
+
+        /** [path] as the file is called on the server: SillyTavern 1.20.1 writes two signs of it in another way. */
+        function plainPath(path) {
+            return path.replace(/^\//, '').replace(/%23/g, '#').replace(/%3F/gi, '?');
+        }
+
+        /** The gallery deleted the file at the plain [path]. */
+        function onFileDeleted(path) {
+            deletedFiles.add(path);
+            shared.draw();
+        }
+
+        function addTile(card) {
             const tile = shared.el('div', MISSING_CLASS, card);
             shared.el('span', 'tt-picture-missing-icon', tile).innerHTML = MISSING_ICON;
             shared.el('span', 'tt-picture-missing-text', tile);
@@ -306,7 +338,7 @@
             } catch (e) {
                 // No answer: nothing says that the file is gone.
             }
-            if (image.src === source && card.querySelector(P.image) === image) setReason(card, isDeleted ? 'deleted' : 'notLoaded');
+            if (image.src === source && card.querySelector(P.image) === image) setReason(card, isDeleted || hidden.has(image) ? 'deleted' : 'notLoaded');
         }
 
         /** Loads the picture in [card] again. The tile stays until it is there. */
@@ -326,7 +358,7 @@
         return {
             actions: { showPicture: showPicture, deletePicture: deletePicture },
             find: find, setShown: setShown, redraw: redraw, shownIndex: shownIndex, onTapped: onTapped, beforeDelete: beforeDelete, drawPages: drawPages,
-            drawMissing: drawMissing,
+            drawMissing: drawMissing, onFileDeleted: onFileDeleted,
             isWriting: function () { return isWriting; },
         };
     };

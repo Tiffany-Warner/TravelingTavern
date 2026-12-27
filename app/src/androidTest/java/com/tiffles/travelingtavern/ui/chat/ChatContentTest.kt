@@ -227,6 +227,19 @@ class ChatContentTest {
     }
 
     @Test
+    fun galleryOpensAlsoWhileGenerating() {
+        var opened = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatContent(uiState = ChatUiState.Ready(bob, generating = true), input = "", actions = ChatActions(onOpenGallery = { opened++ }))
+            }
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.gallery_title)).performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun menuItemsAreDisabledWhileGenerating() {
         show(ChatUiState.Ready(bob, generating = true))
         composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()

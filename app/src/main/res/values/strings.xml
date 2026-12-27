@@ -426,8 +426,8 @@
     <string name="chat_sent_by">Sent by %1$s</string>
     <string name="chat_message_changed">This message has changed. Try again.</string>
     <string name="chat_action_failed">That didn\'t work. Try again.</string>
-    <string name="chat_send_busy">SillyTavern is still finishing the last reply. Your message wasn\'t sent.</string>
-    <string name="chat_reply_busy">SillyTavern is still finishing the last reply.</string>
+    <string name="chat_send_busy">SillyTavern is still saving the chat or finishing a reply. Your message wasn\'t sent.</string>
+    <string name="chat_reply_busy">SillyTavern is still saving the chat or finishing a reply.</string>
     <string name="chat_send_loading">SillyTavern is still loading this chat. Your message wasn\'t sent.</string>
     <string name="chat_send_not_loaded">SillyTavern couldn\'t load this chat. Your message wasn\'t sent.</string>
     <string name="chat_not_loaded">SillyTavern couldn\'t load this chat.</string>
@@ -1059,6 +1059,14 @@
     <string name="large_picture_not_copied">Couldn\'t copy the picture.</string>
     <string name="large_picture_delete_title">Delete this picture?</string>
     <string name="large_picture_delete_message">This also deletes the picture on your SillyTavern.</string>
+    <string name="gallery_title">Gallery</string>
+    <string name="gallery_title_of">%1$s\'s gallery</string>
+    <string name="gallery_empty">Pictures from your chats with %1$s show up here.</string>
+    <string name="gallery_make">Make a picture</string>
+    <string name="gallery_failed">Couldn\'t load the gallery.</string>
+    <string name="gallery_picture">Picture %1$d of %2$d</string>
+    <string name="gallery_delete_message">This also deletes the picture on your SillyTavern. If a chat has it, the message stays, without the picture.</string>
+    <string name="gallery_not_deleted">Couldn\'t delete the picture. Try again.</string>
     <string name="change_picture_detail">Edit what the picture shows. How %1$s looks stays the same.</string>
     <string name="change_picture_make_another">Make another</string>
     <string name="change_picture_cost_another">This makes a new picture, and your picture service may charge for it. The first one stays.</string>
