@@ -20,13 +20,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
+import com.tiffles.travelingtavern.ui.settings.voice.SampleProblem
 import com.tiffles.travelingtavern.ui.settings.voice.VoiceList
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickActions
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickProblem
@@ -57,7 +61,8 @@ class CharacterVoiceSheetTest {
                         onPick = { calls += it },
                         onToggleSample = { calls += "play $it" },
                         onSave = { calls += "save" },
-                        onRetry = { calls += "retry" }
+                        onRetry = { calls += "retry" },
+                        onOpenCharacterVoices = { calls += "setup" }
                     )
                 )
             }
@@ -99,6 +104,41 @@ class CharacterVoiceSheetTest {
         text(R.string.voice_retry).performClick()
         text(R.string.scene_voice_get).assertIsEnabled().performClick()
         assertEquals(listOf<Any?>("retry", "save"), calls)
+    }
+
+    @Test
+    fun withoutAKey_theDefaultVoiceStays_andTheKeyCanBeAdded() {
+        show(VoicePickUiState(service = VoiceService.ElevenLabs, list = VoiceList.NoKey, isDefaultPicked = true))
+        text(R.string.voice_from, context.getString(R.string.voice_elevenlabs)).assertIsDisplayed()
+        text(R.string.voice_needs_key, context.getString(R.string.voice_elevenlabs)).assertIsDisplayed()
+        text(R.string.voice_retry).assertDoesNotExist()
+        text(R.string.voice_default_title).assertIsSelected()
+        text(R.string.voice_add_key).performClick()
+        text(R.string.scene_voice_get).assertIsEnabled().performClick()
+        assertEquals(listOf<Any?>("setup", "save"), calls)
+    }
+
+    @Test
+    fun aSampleThatFailed_saysWhyUnderItsRow_andChangeOpensTheSetup() {
+        val list = VoiceList.Loaded(voices, selected = null, everyone = voices[0])
+        show(VoicePickUiState(service = VoiceService.Kokoro, list = list, sampleProblem = SampleProblem("Sarah", VoiceFailure.Unreached, VoiceService.Kokoro)))
+        composeRule.onNodeWithContentDescription(context.getString(R.string.voice_from_change_spoken)).performClick()
+        text(R.string.voice_kokoro_unreached).assertIsDisplayed()
+        text(R.string.voice_check_setup).performScrollTo().performClick()
+        text(R.string.scene_voice_get).assertIsDisplayed()
+        assertEquals(listOf<Any?>("setup", "setup"), calls)
+    }
+
+    @Test
+    fun withTheLargestFont_aProblemCanBeReached() {
+        val list = VoiceList.Loaded(voices, selected = null, everyone = voices[0])
+        show(
+            VoicePickUiState(service = VoiceService.Kokoro, list = list, sampleProblem = SampleProblem(null, VoiceFailure.Unreached, VoiceService.Kokoro)),
+            fontScale = 2f
+        )
+        text(R.string.voice_check_setup).performScrollTo().assertIsDisplayed().performClick()
+        text(R.string.scene_voice_get).assertIsDisplayed()
+        assertEquals(listOf<Any?>("setup"), calls)
     }
 
     @Test

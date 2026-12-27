@@ -111,6 +111,10 @@ sealed interface CharacterVoicesUiState {
         val isInUse: Boolean
             get() = VoiceSource.of(saved) == shown && (shown != VoiceSource.Service || service.service == saved)
 
+        /** What characters go on with while another service is shown that isn't connected yet; null when that is nothing, or no service is shown. */
+        val inUseMeanwhile: VoiceService?
+            get() = saved.takeIf { shown == VoiceSource.Service && service.service != null && it != service.service && it != VoiceService.None }
+
         /** Nothing left to do once it is in use, so the button goes. */
         val offersThisPhone: Boolean
             get() = shown == VoiceSource.ThisPhone && saved != VoiceService.ThisPhone && phone == PhoneVoicesState.Ready

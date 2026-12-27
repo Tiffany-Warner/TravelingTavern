@@ -385,7 +385,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
             onOpenCities = { navController.navigate(Routes.FullScreen.Cities.create(inChat = true)) },
             onOpenVoiceSettings = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
-            onSetUpVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) },
+            onSetUpVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) { launchSingleTop = true } },
             onSetUpPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
             onOpenPicture = { navController.navigate(Routes.FullScreen.LARGE_PICTURE) { launchSingleTop = true } },
             reviewEnd = reviewEnd,
@@ -694,7 +694,12 @@ private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) 
                 defaultValue = null
             }
         )
-    ) { entry -> VoicePickScreen(onBack = { navController.popIfTop(entry) }) }
+    ) { entry ->
+        VoicePickScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenCharacterVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) { launchSingleTop = true } }
+        )
+    }
 }
 
 private fun NavGraphBuilder.pictureDestinations(navController: NavHostController) {

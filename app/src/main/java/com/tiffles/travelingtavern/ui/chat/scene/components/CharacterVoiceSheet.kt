@@ -21,10 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -32,6 +34,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.settings.voice.VoiceList
@@ -43,11 +46,19 @@ import com.tiffles.travelingtavern.ui.settings.voice.components.NoPhoneVoices
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceLoading
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickList
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickProblemLine
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesFromLine
+import com.tiffles.travelingtavern.ui.settings.voice.components.needsKeyText
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The character's voice sheet over Chat, open while [use] isn't null. [onSaved]: the choice is saved. */
 @Composable
-fun CharacterVoiceSheetHost(use: VoiceSheetUse?, viewModel: VoicePickViewModel, onSaved: () -> Unit, onDismiss: () -> Unit) {
+fun CharacterVoiceSheetHost(
+    use: VoiceSheetUse?,
+    viewModel: VoicePickViewModel,
+    onSaved: () -> Unit,
+    onOpenCharacterVoices: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(viewModel) { viewModel.saved.collect { currentOnSaved() } }
     if (use == null) return
@@ -62,7 +73,8 @@ fun CharacterVoiceSheetHost(use: VoiceSheetUse?, viewModel: VoicePickViewModel, 
             onPick = viewModel::pick,
             onToggleSample = viewModel::toggleSample,
             onSave = viewModel::save,
-            onRetry = viewModel::loadVoices
+            onRetry = viewModel::loadVoices,
+            onOpenCharacterVoices = onOpenCharacterVoices
         )
     )
 }
@@ -84,10 +96,12 @@ fun CharacterVoiceSheetContent(use: VoiceSheetUse, state: VoicePickUiState, acti
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() }
         )
+        // The list scrolls it along.
+        if (state.list !is VoiceList.Loaded) VoicesFromLine(state.service, actions.onOpenCharacterVoices)
         when (val list = state.list) {
             VoiceList.Loading -> Box(Modifier.fillMaxWidth().height(PLACEHOLDER_HEIGHT)) { VoiceLoading() }
             VoiceList.None -> Box(Modifier.weight(1f, fill = false).heightIn(max = PLACEHOLDER_HEIGHT)) { NoPhoneVoices() }
-            VoiceList.Failed -> NotLoaded(state, actions, Modifier.weight(1f, fill = false))
+            VoiceList.Failed, VoiceList.NoKey -> NotLoaded(state, actions, Modifier.weight(1f, fill = false))
             is VoiceList.Loaded -> VoicePickList(list, state, actions, Modifier.weight(1f, fill = false))
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,15 +115,19 @@ fun CharacterVoiceSheetContent(use: VoiceSheetUse, state: VoicePickUiState, acti
 
 @Composable
 private fun NotLoaded(state: VoicePickUiState, actions: VoicePickActions, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState())) {
+    val service = state.service.takeIf { state.list == VoiceList.NoKey }
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         DefaultVoiceRow(voice = null, selected = state.isDefaultPicked, state, actions)
         Text(
-            text = stringResource(R.string.voice_load_failed),
+            text = service?.let { needsKeyText(it) } ?: stringResource(R.string.voice_load_failed),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        FilledTonalButton(onClick = actions.onRetry, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.voice_retry)) }
+        FilledTonalButton(onClick = if (service != null) actions.onOpenCharacterVoices else actions.onRetry) {
+            Text(stringResource(if (service != null) R.string.voice_add_key else R.string.voice_retry))
+        }
     }
 }
 
@@ -122,14 +140,15 @@ private fun CharacterVoiceSheetPreview() {
     val voices = listOf(Voice("a", 1, "American, female", "Sarah"), Voice("b", 2, "American, male", "Brian"))
     val list = VoiceList.Loaded(voices, selected = "b", everyone = voices.first())
     TravelingTavernTheme {
-        Surface { CharacterVoiceSheetContent(VoiceSheetUse.GetVoiceNote, VoicePickUiState("Theo", list), VoicePickActions()) }
+        Surface { CharacterVoiceSheetContent(VoiceSheetUse.GetVoiceNote, VoicePickUiState("Theo", VoiceService.Kokoro, list), VoicePickActions()) }
     }
 }
 
-@Preview(name = "Voice sheet · not loaded", showBackground = true)
+@Preview(name = "Voice sheet · no key", showBackground = true)
 @Composable
-private fun CharacterVoiceSheetNotLoadedPreview() {
+private fun CharacterVoiceSheetNoKeyPreview() {
     TravelingTavernTheme {
-        Surface { CharacterVoiceSheetContent(VoiceSheetUse.Change, VoicePickUiState("Theo", VoiceList.Failed, isDefaultPicked = true), VoicePickActions()) }
+        val state = VoicePickUiState("Theo", VoiceService.ElevenLabs, VoiceList.NoKey, isDefaultPicked = true)
+        Surface { CharacterVoiceSheetContent(VoiceSheetUse.Change, state, VoicePickActions()) }
     }
 }

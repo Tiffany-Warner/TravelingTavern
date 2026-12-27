@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository.Companion.voices
+import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.voicePrompts
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
@@ -626,15 +627,95 @@ class VoiceViewModelsTest {
         assertEquals(VoiceSample("a", isPlaying = true), vm.uiState.value.sample)
         vm.toggleSample("b")
         assertEquals("b", vm.uiState.value.sample?.voiceId)
-        voiceRepository.samples[0].second.complete(false)
+        voiceRepository.samples[0].second.complete(VoiceFailure.Failed)
         assertEquals("b", vm.uiState.value.sample?.voiceId)
         vm.toggleSample("b")
         assertNull(vm.uiState.value.sample)
         assertNull(vm.uiState.value.problem)
         vm.toggleSample("c")
-        voiceRepository.samples[2].second.complete(false)
-        assertEquals(VoicePickProblem.SampleFailed, vm.uiState.value.problem)
+        voiceRepository.samples[2].second.complete(VoiceFailure.Failed)
+        assertEquals(SampleProblem("c", VoiceFailure.Failed, VoiceService.ThisPhone), vm.uiState.value.sampleProblem)
+        assertNull(vm.uiState.value.problem)
         assertNull(vm.uiState.value.sample)
+    }
+
+    @Test
+    fun `a sample's problem belongs to its row, and goes with a new tap, another service and leaving`() = runTest(dispatcher) {
+        voiceRepository.use(VoiceService.Kokoro)
+        voiceRepository.ofService = voices("a", "b")
+        val vm = pick(theo.id)
+        fun fail(voiceId: String?, why: VoiceFailure) {
+            vm.toggleSample(voiceId)
+            assertNull("gone while it is tried", vm.uiState.value.sampleProblem)
+            voiceRepository.samples.last().second.complete(why)
+            assertEquals(SampleProblem(voiceId, why, VoiceService.Kokoro), vm.uiState.value.sampleProblem)
+        }
+        VoiceFailure.entries.forEach { fail("b", it) }
+        assertEquals("one request per tap", VoiceFailure.entries.size, voiceRepository.samples.size)
+        vm.toggleSample("b")
+        voiceRepository.samples.last().second.complete(null)
+        assertNull(vm.uiState.value.sampleProblem)
+
+        fail(null, VoiceFailure.Unreached)
+        vm.reset()
+        assertNull(vm.uiState.value.sampleProblem)
+
+        vm.pick("b")
+        fail("a", VoiceFailure.Unreached)
+        vm.pause()
+        assertNull(vm.uiState.value.sampleProblem)
+        assertEquals("what was tapped stays", "b", vm.list.selected)
+
+        fail("a", VoiceFailure.Unreached)
+        val asked = voiceRepository.samples.size
+        voiceRepository.use(VoiceService.ElevenLabs)
+        assertNull(vm.uiState.value.sampleProblem)
+        assertEquals(VoiceService.ElevenLabs, vm.uiState.value.service)
+        assertEquals("nothing is asked for by itself", asked, voiceRepository.samples.size)
+    }
+
+    @Test
+    fun `opening Character voices ends a sample and a save that still run`() = runTest(dispatcher) {
+        val vm = pick(theo.id)
+        val closes = watch(vm.saved)
+        vm.toggleSample("a")
+        vm.pause()
+        assertNull(vm.uiState.value.sample)
+        val gate = CompletableDeferred<Unit>().also { voiceRepository.saveGate = it }
+        vm.pick("c")
+        vm.save()
+        vm.pause()
+        gate.complete(Unit)
+        assertFalse(vm.uiState.value.isSaving)
+        assertEquals("c", vm.list.selected)
+        assertTrue(closes.isEmpty() && voiceRepository.choices.value.characters.isEmpty())
+    }
+
+    @Test
+    fun `a list that needs a key says so, and Default voice can still be saved`() = runTest(dispatcher) {
+        voiceRepository.use(VoiceService.ElevenLabs)
+        voiceRepository.listFailure = VoiceFailure.NoKey
+        val vm = pick(theo.id)
+        assertEquals(VoiceList.NoKey, vm.uiState.value.list)
+        assertTrue(vm.uiState.value.canSave)
+        voiceRepository.listFailure = VoiceFailure.Refused
+        vm.loadVoices()
+        assertEquals(VoiceList.Failed, vm.uiState.value.list)
+        voiceRepository.ofService = voices("a")
+        vm.loadVoices()
+        assertEquals("a", vm.list.everyone.id)
+    }
+
+    @Test
+    fun `what stays in use is said only while another service is shown`() {
+        fun meanwhile(shown: VoiceSource, saved: VoiceService, picked: VoiceService?) =
+            CharacterVoicesUiState.Content(shown, saved, service = VoiceServiceState(picked)).inUseMeanwhile
+        assertEquals(VoiceService.Kokoro, meanwhile(VoiceSource.Service, VoiceService.Kokoro, VoiceService.ElevenLabs))
+        assertEquals(VoiceService.ThisPhone, meanwhile(VoiceSource.Service, VoiceService.ThisPhone, VoiceService.Other))
+        assertNull(meanwhile(VoiceSource.Service, VoiceService.Kokoro, VoiceService.Kokoro))
+        assertNull(meanwhile(VoiceSource.Service, VoiceService.None, VoiceService.ElevenLabs))
+        assertNull(meanwhile(VoiceSource.Service, VoiceService.ThisPhone, null))
+        assertNull(meanwhile(VoiceSource.ThisPhone, VoiceService.Kokoro, VoiceService.ElevenLabs))
     }
 
     @Test

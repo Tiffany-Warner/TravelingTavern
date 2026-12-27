@@ -142,13 +142,37 @@ class SceneViewModelTest {
     @Test
     fun `voices that were set up go on only in the chat it began in, once`() = runTest(dispatcher) {
         val vm = viewModel()
-        assertFalse(vm.takeSetUp("Theo - 1"))
+        assertNull(vm.takeSetUp("Theo - 1", isSetUp = true))
         vm.onSetUpVoices("Theo - 1")
-        assertFalse(vm.takeSetUp("Theo - 2"))
-        assertFalse("forgotten", vm.takeSetUp("Theo - 1"))
+        assertNull(vm.takeSetUp("Theo - 2", isSetUp = true))
+        assertNull("forgotten", vm.takeSetUp("Theo - 1", isSetUp = true))
         vm.onSetUpVoices("Theo - 1")
-        assertTrue(vm.takeSetUp("Theo - 1"))
-        assertFalse(vm.takeSetUp("Theo - 1"))
+        assertEquals(VoiceSheetUse.GetVoiceNote, vm.takeSetUp("Theo - 1", isSetUp = true))
+        assertNull(vm.takeSetUp("Theo - 1", isSetUp = true))
+        vm.onSetUpVoices("Theo - 1")
+        assertNull("Back without setting them up", vm.takeSetUp("Theo - 1", isSetUp = false))
+    }
+
+    @Test
+    fun `the voice sheet that led to Character voices opens again, in its own chat only`() = runTest(dispatcher) {
+        voices.use(VoiceService.Kokoro)
+        val vm = viewModel()
+        for (use in VoiceSheetUse.entries) for (isSetUp in listOf(false, true)) {
+            vm.openVoiceSheet(use, "Theo - 1")
+            vm.onSetUpVoicesFromSheet()
+            assertFalse(vm.isVoiceSheetOpen)
+            vm.onSetUpVoicesFromSheet()
+            assertEquals(use, vm.takeSetUp("Theo - 1", isSetUp))
+            assertNull("once", vm.takeSetUp("Theo - 1", isSetUp))
+        }
+        vm.openVoiceSheet(VoiceSheetUse.Change, "Theo - 1")
+        vm.onSetUpVoicesFromSheet()
+        assertNull("another chat", vm.takeSetUp("Theo - 2", isSetUp = false))
+
+        vm.openVoiceSheet(VoiceSheetUse.Change, "Theo - 1")
+        vm.onSetUpVoicesFromSheet()
+        voices.use(VoiceService.None)
+        assertNull("no voices any more", vm.takeSetUp("Theo - 1", isSetUp = false))
     }
 
     @Test

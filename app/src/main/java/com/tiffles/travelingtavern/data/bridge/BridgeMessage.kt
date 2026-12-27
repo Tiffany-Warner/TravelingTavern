@@ -346,14 +346,19 @@ sealed interface BridgeMessage {
         override fun toString() = "VoiceConnectResult(requestId=$requestId, ok=$ok, error=$error)"
     }
 
-    /** The answer to `requestVoiceList`: the voices of the service in use. */
+    /** The answer to `requestVoiceList`: the voices of the service in use. [error]: as in [VoiceSample]. */
     @Serializable
-    data class VoiceList(val requestId: String, val ok: Boolean, val voices: List<Item> = emptyList()) : BridgeMessage {
+    data class VoiceList(
+        val requestId: String,
+        val ok: Boolean,
+        val voices: List<Item> = emptyList(),
+        val error: String? = null
+    ) : BridgeMessage {
         /** [sample]: the address of a free sample, where the service has one. [key] tells this voice's sample from others. */
         @Serializable
         data class Item(val id: String, val name: String, val detail: String = "", val sample: String? = null, val key: String)
 
-        override fun toString() = "VoiceList(requestId=$requestId, ok=$ok, size=${voices.size})"
+        override fun toString() = "VoiceList(requestId=$requestId, ok=$ok, error=$error, size=${voices.size})"
     }
 
     /** The answer to `requestVoiceModels`: OpenRouter's speech models. */
@@ -535,10 +540,13 @@ sealed interface BridgeMessage {
     @Serializable
     data class PictureDeleted(val requestId: String, val ok: Boolean, val error: String? = null, val picture: PictureOpened? = null) : BridgeMessage
 
-    /** The answer to `makeVoiceSample`: a few words in a service's voice (base64). */
+    /**
+     * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,
+     * `refused` or `failed`.
+     */
     @Serializable
-    data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null) : BridgeMessage {
-        override fun toString() = "VoiceSample(requestId=$requestId, ok=$ok)"
+    data class VoiceSample(val requestId: String, val ok: Boolean, val audio: String? = null, val error: String? = null) : BridgeMessage {
+        override fun toString() = "VoiceSample(requestId=$requestId, ok=$ok, error=$error)"
     }
 
     /**

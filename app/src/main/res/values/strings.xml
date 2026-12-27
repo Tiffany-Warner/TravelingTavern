@@ -927,6 +927,28 @@
     <string name="voice_save">Save</string>
     <string name="voice_save_failed">Couldn\'t save. Try again.</string>
     <string name="voice_sample_failed">Couldn\'t play this voice. Try again.</string>
+    <!-- Whose voices the list has -->
+    <string name="voice_from">Voices from %1$s</string>
+    <string name="voice_from_phone">Voices from this phone</string>
+    <string name="voice_from_other">Voices from your voice service</string>
+    <string name="voice_from_change">Change</string>
+    <string name="voice_from_change_spoken">Change where the voices come from</string>
+    <!-- Why a voice can't be heard. %1$s: ElevenLabs or OpenRouter -->
+    <string name="voice_unreached">%1$s isn\'t answering. Try again later.</string>
+    <string name="voice_kokoro_unreached">Kokoro isn\'t answering. Start it on your computer, then tap Play again.</string>
+    <string name="voice_other_unreached">The voice service isn\'t answering. Check that it\'s running and that its address is right.</string>
+    <string name="voice_needs_key">%1$s needs an API key before you can hear its voices.</string>
+    <string name="voice_other_needs_key">The voice service needs its API key again.</string>
+    <string name="voice_refused">%1$s couldn\'t make the audio. Check your key and your credits there.</string>
+    <string name="voice_kokoro_refused">Kokoro couldn\'t make the audio. Check its setup.</string>
+    <string name="voice_other_refused">The voice service couldn\'t make the audio. Check its setup.</string>
+    <string name="voice_add_key">Add a key</string>
+    <string name="voice_check_setup">Check setup</string>
+    <!-- Character voices, while another service is shown than the one in use. The last %s: a service's name, or voice_stays_until_other -->
+    <string name="voice_stays">%1$s stays in use until you connect %2$s.</string>
+    <string name="voice_stays_phone">This phone\'s voices stay in use until you connect %1$s.</string>
+    <string name="voice_stays_other">Your voice service stays in use until you connect %1$s.</string>
+    <string name="voice_stays_until_other">the new service</string>
 
     <!-- Image generation -->
     <string name="pictures_title">Image generation</string>
