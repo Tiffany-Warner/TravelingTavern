@@ -41,7 +41,7 @@ sealed interface VoiceList {
     data object None : VoiceList
 
     /**
-     * [selected]: the voice that is on; null for Same as everyone, which only a character's list has. [everyone]:
+     * [selected]: the voice that is on; null for Default voice, which only a character's list has. [everyone]:
      * the voice that means then.
      */
     data class Loaded(val voices: List<Voice>, val selected: String?, val everyone: Voice) : VoiceList
@@ -117,7 +117,7 @@ class VoicePickViewModel @Inject constructor(
         }
     }
 
-    /** Null [voiceId]: Same as everyone. */
+    /** Null [voiceId]: Default voice. */
     fun pick(voiceId: String?) {
         if (local.value.isSaving) return
         val picked = voiceId ?: SAME_AS_EVERYONE

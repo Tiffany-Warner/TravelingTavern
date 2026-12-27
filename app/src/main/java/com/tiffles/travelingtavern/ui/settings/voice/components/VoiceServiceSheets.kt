@@ -69,6 +69,9 @@ private fun VoiceServiceList(onPick: (VoiceService) -> Unit) {
 internal enum class VoiceServiceInfo {
     Key,
 
+    /** The same, and how to save it on the computer: only ElevenLabs' has a place there of its own. */
+    ElevenLabsKey,
+
     /** A key the chats use too. */
     SharedKey,
     KokoroAddress,
@@ -79,6 +82,8 @@ internal enum class VoiceServiceInfo {
 internal fun VoiceServiceInfoSheet(info: VoiceServiceInfo, onDismiss: () -> Unit) {
     val (title, paragraphs) = when (info) {
         VoiceServiceInfo.Key -> R.string.voice_info_key to listOf(R.string.voice_info_key_what, R.string.voice_info_key_where)
+        VoiceServiceInfo.ElevenLabsKey -> R.string.voice_info_key to
+            listOf(R.string.voice_info_key_what, R.string.voice_info_key_where, R.string.voice_info_key_computer)
         VoiceServiceInfo.SharedKey -> R.string.voice_info_key to
             listOf(R.string.voice_info_key_what, R.string.voice_info_key_where, R.string.voice_info_key_shared)
         VoiceServiceInfo.KokoroAddress -> R.string.voice_info_address to
@@ -88,7 +93,7 @@ internal fun VoiceServiceInfoSheet(info: VoiceServiceInfo, onDismiss: () -> Unit
     InfoSheet(title = stringResource(title), paragraphs = paragraphs.map { AnnotatedString(stringResource(it)) }, onDismiss = onDismiss)
 }
 
-/** The info icon beside Your voice notes. */
+/** The info icon beside Who hears your recording. */
 @Composable
 internal fun WhoHearsYouSheet(onDismiss: () -> Unit) = InfoSheet(
     title = stringResource(R.string.voice_info_yours),

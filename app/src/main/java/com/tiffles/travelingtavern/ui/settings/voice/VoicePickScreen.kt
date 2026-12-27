@@ -49,7 +49,7 @@ data class VoicePickActions(
     val onRetry: () -> Unit = {}
 )
 
-/** Voice for everyone, from Settings → Voice, or one character's voice, from Edit character. Closes once saved. */
+/** The default voice, from Settings → Voice, or one character's voice, from Edit character. Closes once saved. */
 @Composable
 fun VoicePickScreen(onBack: () -> Unit, viewModel: VoicePickViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,7 +72,7 @@ fun VoicePickScreen(onBack: () -> Unit, viewModel: VoicePickViewModel = hiltView
 @Composable
 fun VoicePickContent(uiState: VoicePickUiState, actions: VoicePickActions, modifier: Modifier = Modifier) {
     val title = when (val name = uiState.characterName) {
-        null -> stringResource(R.string.voice_everyone_title)
+        null -> stringResource(R.string.voice_default_title)
         // Not known yet.
         "" -> stringResource(R.string.voice_title)
         else -> stringResource(R.string.voice_pick_title, name)
@@ -121,7 +121,7 @@ private fun Voices(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voi
         if (state.characterName != null) {
             item(contentType = "same") {
                 VoiceRow(
-                    name = stringResource(R.string.voice_same_as_everyone),
+                    name = stringResource(R.string.voice_default_title),
                     detail = voiceLabel(list.everyone),
                     selected = list.selected == null,
                     onPick = { actions.onPick(null) }

@@ -118,5 +118,5 @@ private const val SPEECH_SETTINGS = "com.android.settings.TTS_SETTINGS"
 @Preview(name = "No voices · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NoPhoneVoicesPreview() {
-    TravelingTavernTheme { VoicePage(title = "Voice for everyone", onBack = {}) { NoPhoneVoices() } }
+    TravelingTavernTheme { VoicePage(title = "Default voice", onBack = {}) { NoPhoneVoices() } }
 }

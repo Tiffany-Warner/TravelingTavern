@@ -69,6 +69,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoriesScreen
 import com.tiffles.travelingtavern.ui.memorybooks.memories.editor.MemoryEditorScreen
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScreen
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryScreen
+import com.tiffles.travelingtavern.ui.settings.voice.YourVoiceScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
@@ -96,7 +97,6 @@ import com.tiffles.travelingtavern.ui.settings.pictures.editor.PictureProfileScr
 import com.tiffles.travelingtavern.ui.settings.pictures.models.PictureModelsScreen
 import com.tiffles.travelingtavern.ui.settings.presets.PresetsScreen
 import com.tiffles.travelingtavern.ui.settings.voice.CharacterVoicesScreen
-import com.tiffles.travelingtavern.ui.settings.voice.TextServiceScreen
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickScreen
 import com.tiffles.travelingtavern.ui.settings.voice.VoiceSettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
@@ -651,15 +651,15 @@ private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) 
         VoiceSettingsScreen(
             onBack = { navController.popIfTop(entry) },
             onOpenCharacterVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) },
-            onOpenVoiceForEveryone = { navController.navigate(Routes.FullScreen.VoicePick.create()) },
-            onOpenTextService = { navController.navigate(Routes.FullScreen.TEXT_SERVICE) },
+            onOpenDefaultVoice = { navController.navigate(Routes.FullScreen.VoicePick.create()) },
+            onOpenYourVoice = { navController.navigate(Routes.FullScreen.YOUR_VOICE) },
             onOpenPrompt = { navController.navigate(Routes.FullScreen.AppPrompt.create(AppPromptKind.VoiceNote.name)) },
             onOpenServerSettings = openServerSettings,
             onOpenFullSillyTavern = openFullSillyTavern
         )
     }
-    coveringComposable(Routes.FullScreen.TEXT_SERVICE) { entry ->
-        TextServiceScreen(
+    coveringComposable(Routes.FullScreen.YOUR_VOICE) { entry ->
+        YourVoiceScreen(
             onBack = { navController.popIfTop(entry) },
             onOpenServerSettings = openServerSettings,
             onOpenFullSillyTavern = openFullSillyTavern

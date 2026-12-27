@@ -35,7 +35,8 @@ fun ValueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    valueMaxLines: Int = Int.MAX_VALUE
+    valueMaxLines: Int = Int.MAX_VALUE,
+    action: String? = null
 ) {
     val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -57,7 +58,9 @@ fun ValueRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (enabled) {
+        if (action != null) {
+            Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        } else if (enabled) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,

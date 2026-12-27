@@ -40,11 +40,11 @@ object Routes {
         /** Who gives the characters their voices, from the Voice page. */
         const val CHARACTER_VOICES = "settings/voice/characters"
 
-        /** The service that turns the user's voice notes into text, from the Voice page. */
-        const val TEXT_SERVICE = "settings/voice/yours"
+        /** Who turns the user's voice notes into text, from the Voice page. */
+        const val YOUR_VOICE = "settings/voice/yours"
 
         /**
-         * The list of voices: for everyone, from the Voice page, or with [ARG_CHARACTER_ID] (URL-encoded) for one
+         * The list of voices: the default one, from the Voice page, or with [ARG_CHARACTER_ID] (URL-encoded) for one
          * character, from their settings.
          */
         object VoicePick {

@@ -101,7 +101,7 @@ private fun VoiceRowPreview() {
     TravelingTavernTheme {
         Surface {
             Column {
-                VoiceRow("Same as everyone", "Voice 1", selected = false, onPick = {})
+                VoiceRow("Default voice", "Voice 1", selected = false, onPick = {})
                 VoiceRow("Voice 1", "English (US)", selected = true, onPick = {}, onToggleSample = {})
                 VoiceRow("Voice 2", "English (UK)", selected = false, onPick = {}, sample = VoiceSample("b"), onToggleSample = {})
             }

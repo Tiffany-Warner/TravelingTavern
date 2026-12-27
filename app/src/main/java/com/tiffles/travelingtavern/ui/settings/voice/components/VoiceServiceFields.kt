@@ -91,7 +91,7 @@ fun VoiceServiceFields(state: VoiceServiceState, keyField: TextFieldState, actio
         )
         when (state.service) {
             VoiceService.ElevenLabs -> {
-                KeyField(keyField, state.hasSavedKey, enabled, onInfo = { info = VoiceServiceInfo.Key })
+                KeyField(keyField, state.hasSavedKey, enabled, onInfo = { info = VoiceServiceInfo.ElevenLabsKey })
                 QualityChoice(state.form.quality, enabled) { actions.onChange(state.form.copy(quality = it)) }
             }
             VoiceService.Kokoro -> KokoroFields(state.form, enabled, actions.onChange, onInfo = { info = VoiceServiceInfo.KokoroAddress })
@@ -340,7 +340,7 @@ internal fun PickField(
 }
 
 @Composable
-private fun LabelWithInfo(label: String, infoLabel: String, onInfo: () -> Unit) =
+internal fun LabelWithInfo(label: String, infoLabel: String, onInfo: () -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Label(label, modifier = Modifier.weight(1f, fill = false))
         InfoIcon(label = infoLabel, onClick = onInfo)

@@ -3,20 +3,16 @@ package com.tiffles.travelingtavern.ui.settings.voice
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +36,9 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.components.SheetOutlinedButton
+import com.tiffles.travelingtavern.ui.settings.voice.components.InUseLine
 import com.tiffles.travelingtavern.ui.settings.voice.components.NoPhoneVoices
+import com.tiffles.travelingtavern.ui.settings.voice.components.SourceChips
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceServiceActions
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceServiceFields
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotLoaded
@@ -154,15 +152,19 @@ private fun ConnectButton(state: CharacterVoicesUiState.Content, keyField: TextF
 @Composable
 private fun Choices(state: CharacterVoicesUiState.Content, keyField: TextFieldState, actions: CharacterVoicesActions) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        SourceChips(state, actions.onShow)
+        SourceChips(VoiceSource.entries, state.shown, enabled = !state.isBusy, onShow = actions.onShow)
         when (state.shown) {
-            VoiceSource.None -> Detail(stringResource(R.string.voice_none_detail))
-            VoiceSource.ThisPhone -> ThisPhone(state.phone, actions.onRetryVoices)
+            VoiceSource.None -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Detail(stringResource(R.string.voice_none_detail))
+                if (state.isInUse) InUseLine()
+            }
+            VoiceSource.ThisPhone -> ThisPhone(state.phone, state.isInUse, actions.onRetryVoices)
             VoiceSource.Service -> Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 Detail(stringResource(R.string.voice_service_detail))
+                if (state.isInUse) InUseLine()
                 VoiceServiceFields(state.service, keyField, actions.service)
             }
         }
@@ -170,7 +172,7 @@ private fun Choices(state: CharacterVoicesUiState.Content, keyField: TextFieldSt
 }
 
 @Composable
-private fun ThisPhone(phone: PhoneVoicesState, onRetry: () -> Unit) = when (phone) {
+private fun ThisPhone(phone: PhoneVoicesState, isInUse: Boolean, onRetry: () -> Unit) = when (phone) {
     PhoneVoicesState.None -> NoPhoneVoices()
     PhoneVoicesState.Failed -> VoicesNotLoaded(onRetry)
     PhoneVoicesState.Loading, PhoneVoicesState.Ready -> Column(
@@ -179,29 +181,7 @@ private fun ThisPhone(phone: PhoneVoicesState, onRetry: () -> Unit) = when (phon
     ) {
         Detail(stringResource(R.string.voice_phone_detail))
         Detail(stringResource(R.string.voice_phone_other_phones))
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SourceChips(state: CharacterVoicesUiState.Content, onShow: (VoiceSource) -> Unit) {
-    FlowRow(
-        modifier = Modifier.selectableGroup().padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        VoiceSource.entries.forEach { source ->
-            val label = when (source) {
-                VoiceSource.None -> R.string.voice_none
-                VoiceSource.ThisPhone -> R.string.voice_this_phone
-                VoiceSource.Service -> R.string.voice_service
-            }
-            FilterChip(
-                selected = state.shown == source,
-                onClick = { onShow(source) },
-                enabled = !state.isBusy,
-                label = { Text(stringResource(label)) }
-            )
-        }
+        if (isInUse) InUseLine()
     }
 }
 

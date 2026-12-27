@@ -3,12 +3,13 @@ package com.tiffles.travelingtavern.ui.settings.voice
 import androidx.annotation.StringRes
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceModel
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceForm
 
-/** The three chips of Character voices. */
+/** The chips of Character voices, and, without [None], of Your voice. */
 enum class VoiceSource {
     None, ThisPhone, Service;
 
@@ -18,6 +19,8 @@ enum class VoiceSource {
             VoiceService.ThisPhone -> ThisPhone
             else -> Service
         }
+
+        fun of(service: TextService): VoiceSource = if (service == TextService.ThisPhone) ThisPhone else Service
     }
 }
 
@@ -104,6 +107,10 @@ sealed interface CharacterVoicesUiState {
         val isSaving: Boolean = false,
         val problem: VoiceSaveProblem? = null
     ) : CharacterVoicesUiState {
+        /** What is shown is what the characters have now. */
+        val isInUse: Boolean
+            get() = VoiceSource.of(saved) == shown && (shown != VoiceSource.Service || service.service == saved)
+
         /** Nothing left to do once it is in use, so the button goes. */
         val offersThisPhone: Boolean
             get() = shown == VoiceSource.ThisPhone && saved != VoiceService.ThisPhone && phone == PhoneVoicesState.Ready
