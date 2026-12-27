@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailures
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.MomentToCheck
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
@@ -148,6 +149,13 @@ internal fun pictureUrl(server: String, path: String): String? {
     if (parts.size < 3 || parts[0] != "user" || parts[1] != "images" || parts.any { it.isEmpty() || it == "." || it == ".." }) return null
     val address = server.toHttpUrlOrNull()?.newBuilder() ?: return null
     return parts.fold(address) { url, part -> url.addPathSegment(part.replace("%23", "#").replace("%3F", "?", ignoreCase = true)) }.build().toString()
+}
+
+/** What can't be shown is left out. [server]: SillyTavern's address. */
+internal fun BridgeMessage.Gallery.galleryPictures(server: String): List<GalleryPicture> = files.mapNotNull { file ->
+    // SillyTavern decodes an address twice, so a percent sign in a name is encoded twice.
+    val path = "/" + file.replace("%", "%25")
+    pictureUrl(server, path)?.let { GalleryPicture(file, path, it) }
 }
 
 private fun pictureServiceOf(wireName: String): PictureService? = PictureService.entries.firstOrNull { it.wireName() == wireName }

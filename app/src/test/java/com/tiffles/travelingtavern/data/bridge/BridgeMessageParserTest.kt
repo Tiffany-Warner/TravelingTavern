@@ -619,6 +619,8 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"pictureOpened","characterId":"a","chatFile":"b","sendDate":"c","pictures":[{}]}"""))
         assertNull(parse("""{"v":1,"type":"pictureDeleted","ok":true}"""))
         assertNull(parse("""{"v":1,"type":"pictureSetUp","isSelfie":true}"""))
+        assertNull(parse("""{"v":1,"type":"gallery","requestId":"r","ok":true,"files":[{}]}"""))
+        assertNull(parse("""{"v":1,"type":"galleryDeleted","ok":true}"""))
         assertNull(parse("""{"v":1,"type":"pictureDescribe","isSent":"x"}"""))
         assertNull(parse("""{"v":1,"type":"pictureChange","cardId":"a"}"""))
     }

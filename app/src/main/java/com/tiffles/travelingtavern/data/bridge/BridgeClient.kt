@@ -487,6 +487,17 @@ class BridgeClient @Inject constructor(
         )
     )
 
+    /**
+     * Asks for all pictures SillyTavern has of character [characterId]. Answered by `gallery` tagged [requestId]. As
+     * [CommandOrigin.Return]: a server that can't be reached is said on the page itself.
+     */
+    suspend fun requestGallery(requestId: String, characterId: String): Boolean =
+        run(BridgeScript.call("requestGallery", JsonPrimitive(requestId), JsonPrimitive(characterId)), CommandOrigin.Return)
+
+    /** Deletes the picture file at the plain path [file], and nothing in a chat. Answered by `galleryDeleted` tagged [requestId]. */
+    suspend fun deleteFromGallery(requestId: String, file: String): Boolean =
+        run(BridgeScript.call("deleteFromGallery", JsonPrimitive(requestId), JsonPrimitive(file)))
+
     /** Gives picture card [id] the [lines] that say why the chat's AI didn't describe the moment. */
     suspend fun explainPicture(id: String, lines: List<String>) =
         run(BridgeScript.call("explainPicture", JsonPrimitive(id), JsonArray(lines.map(::JsonPrimitive))), CommandOrigin.App)

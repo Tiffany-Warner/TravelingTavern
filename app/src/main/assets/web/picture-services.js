@@ -17,6 +17,7 @@
     /** The first version that can ask OpenRouter for a picture where it asks for replies, and passes the service's reason on. */
     const CHAT_ROUTE_VERSION = [1, 20, 1];
     const MAX_PROFILES = 20;
+    const MAX_OLD_NAMES = 5;
     const KEY_LIMIT_MS = 30000;
     const LIST_LIMIT_MS = 20000;
 
@@ -85,7 +86,7 @@
         const routes = window.__ttPictureRoutes(kit);
 
         const set = window.__ttAppPrompts(kit, {
-            key: 'pictures', originals: requests.originals, values: ['profiles', 'defaultId', 'selfieSetup', 'askInChat', 'looks', 'lastOutfits'],
+            key: 'pictures', originals: requests.originals, values: ['profiles', 'defaultId', 'selfieSetup', 'askInChat', 'looks', 'lastOutfits', 'oldNames'],
             onChange: function () { report(); },
         });
         let isListening = false;
@@ -179,9 +180,33 @@
             changeFor('lastOutfits', characterId, text || undefined).then(report);
         }
 
+        /** The names character [id] had before, the newest first. */
+        function oldNamesOf(id) {
+            const saved = byCharacter('oldNames')[id];
+            return Array.isArray(saved) ? saved.filter(function (name) { return trimmed(name) !== ''; }) : [];
+        }
+
+        /** The characters whose old name is still being saved. */
+        const keepingNames = new Set();
+
+        /** Character [id] was called [oldName] until now, and has pictures under that name. Nothing waits for it, and it never throws. */
+        function keepOldName(id, oldName, newName) {
+            if (trimmed(oldName) === '' || oldName === newName) return;
+            keepingNames.add(id);
+            window.__ttChangeValues(kit, function () { return set; }, function () {
+                const names = [oldName].concat(oldNamesOf(id)).filter(function (name, i, all) { return name !== newName && all.indexOf(name) === i; });
+                return { oldNames: Object.assign({}, byCharacter('oldNames'), { [id]: names.slice(0, MAX_OLD_NAMES) }) };
+            }).then(function (error) {
+                keepingNames.delete(id);
+                if (error) kit.postError('Old name not kept: ' + error);
+            });
+        }
+
         /** Takes what is saved for character [oldId] over to [newId]; null: they are gone. */
         function moveCharacter(oldId, newId) {
-            const names = ['askInChat', 'looks', 'lastOutfits'].filter(function (name) { return byCharacter(name)[oldId] !== undefined; });
+            const names = ['askInChat', 'looks', 'lastOutfits', 'oldNames'].filter(function (name) {
+                return byCharacter(name)[oldId] !== undefined || (name === 'oldNames' && keepingNames.has(oldId));
+            });
             if (names.length === 0) return;
             window.__ttChangeValues(kit, function () { return set; }, function () {
                 const parts = {};
@@ -378,6 +403,8 @@
                 keepOutfit: keepOutfit,
                 /** What the user wrote about character [id] for every picture; '' for nothing. */
                 looksOf: looksOf,
+                oldNamesOf: oldNamesOf,
+                keepOldName: keepOldName,
                 /** The prompts as the user has them now, by the names of the app's own. */
                 prompts: function () { return { selfie: set.textOf('selfie'), scene: set.textOf('scene'), moment: set.textOf('moment') }; },
                 onChange: function (run) { onChange = run; },

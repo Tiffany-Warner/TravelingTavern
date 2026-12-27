@@ -7,7 +7,9 @@ import androidx.datastore.preferences.core.Preferences
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.data.media.CoilLoadedPictures
 import com.tiffles.travelingtavern.data.media.ContentPictureEncoder
+import com.tiffles.travelingtavern.data.media.LoadedPictures
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
@@ -40,6 +42,7 @@ import com.tiffles.travelingtavern.data.pictures.PhotoStore
 import com.tiffles.travelingtavern.data.remote.OkHttpPictureDownloader
 import com.tiffles.travelingtavern.data.remote.PictureDownloader
 import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.GalleryRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.OwnPictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PhonePictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PictureRepositoryImpl
@@ -92,6 +95,7 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.GalleryRepository
 import com.tiffles.travelingtavern.domain.repository.OwnPictureRepository
 import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
 import com.tiffles.travelingtavern.domain.repository.PictureRepository
@@ -225,6 +229,12 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindOwnPictureRepository(impl: OwnPictureRepositoryImpl): OwnPictureRepository
+
+    @Binds
+    abstract fun bindGalleryRepository(impl: GalleryRepositoryImpl): GalleryRepository
+
+    @Binds
+    abstract fun bindLoadedPictures(impl: CoilLoadedPictures): LoadedPictures
 
     @Binds
     abstract fun bindPictureDownloader(impl: OkHttpPictureDownloader): PictureDownloader

@@ -1,8 +1,6 @@
 package com.tiffles.travelingtavern.ui.chat.pictures.large
 
 import android.content.res.Configuration
-import android.content.res.Resources
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,31 +11,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -52,23 +38,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
 import com.tiffles.travelingtavern.domain.model.pictures.ShownPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.change.ChangePictureHost
 import com.tiffles.travelingtavern.ui.chat.pictures.change.ChangePictureViewModel
-import com.tiffles.travelingtavern.ui.chat.pictures.textRes
-import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
-import kotlinx.coroutines.launch
-
-/** The large view's taps, grouped so previews and tests stay readable. */
-data class LargePictureActions(
-    val onBack: () -> Unit = {},
-    val onPrevious: () -> Unit = {},
-    val onNext: () -> Unit = {},
-    val onSave: () -> Unit = {},
-    val onCopy: () -> Unit = {},
-    val onChange: () -> Unit = {},
-    val onAskToDelete: () -> Unit = {},
-    val onDelete: () -> Unit = {},
-    val onKeep: () -> Unit = {}
-)
 
 /** A picture of the chat, large. Both view models are the chat's own, whose taps opened it. */
 @Composable
@@ -76,7 +46,7 @@ fun LargePictureScreen(onBack: () -> Unit, viewModel: LargePictureViewModel, cha
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val close by rememberUpdatedState(onBack)
-    LargePictureEffects(viewModel, snackbarHostState, onGone = onBack)
+    LargePictureEffects(viewModel.events, snackbarHostState, onGone = onBack)
     LaunchedEffect(change) { change.begun.collect { close() } }
     val shown = state
     if (shown == null) {
@@ -104,29 +74,6 @@ fun LargePictureScreen(onBack: () -> Unit, viewModel: LargePictureViewModel, cha
 private fun OpenPicture.toChange() = PictureToChange.InMessage(chat, sendDate, name, shown.shows)
 
 @Composable
-private fun LargePictureEffects(viewModel: LargePictureViewModel, snackbarHostState: SnackbarHostState, onGone: () -> Unit) {
-    val resources = LocalResources.current
-    val gone by rememberUpdatedState(onGone)
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            if (event == LargePictureEvent.Gone) gone()
-            // Shown beside this collector, so the next event doesn't wait for a snackbar to go.
-            event.text(resources)?.let { launch { snackbarHostState.showSnackbar(it) } }
-        }
-    }
-}
-
-private fun LargePictureEvent.text(resources: Resources): String? = when (this) {
-    LargePictureEvent.Saved -> resources.getString(R.string.large_picture_saved)
-    LargePictureEvent.NotSaved -> resources.getString(R.string.large_picture_not_saved)
-    // Android 13 and later show what was copied themselves.
-    LargePictureEvent.Copied -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) resources.getString(R.string.large_picture_copied) else null
-    LargePictureEvent.NotCopied -> resources.getString(R.string.large_picture_not_copied)
-    is LargePictureEvent.NotDeleted -> resources.getString(why.textRes())
-    LargePictureEvent.Gone -> null
-}
-
-@Composable
 fun LargePictureContent(
     state: LargePictureUiState,
     actions: LargePictureActions,
@@ -134,29 +81,28 @@ fun LargePictureContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val picture = state.picture
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = { LargePictureBar(state, actions) },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
-        BoxWithConstraints(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+    LargePictureFrame(
+        status = LargePictureStatus(state.isTaking, state.asksToDelete, state.isDeleting),
+        actions = actions,
+        deleteMessage = stringResource(R.string.large_picture_delete_message),
+        modifier = modifier,
+        snackbarHostState = snackbarHostState
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val screenHeight = maxHeight
             Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ZoomablePicture(picture, maxHeight = screenHeight, onPrevious = actions.onPrevious, onNext = actions.onNext)
+                ZoomablePicture(
+                    url = picture.shown.url,
+                    description = stringResource(R.string.large_picture_from, picture.name, picture.shown.shows),
+                    maxHeight = screenHeight
+                ) {
+                    if (picture.pictures.size > 1) {
+                        PictureArrows(picture.index, picture.pictures.size, actions.onPrevious, actions.onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                    }
+                }
                 WhatItShows(picture.shown.shows, actions.onChange)
             }
         }
-    }
-    if (state.asksToDelete) {
-        ConfirmDeleteDialog(
-            title = stringResource(R.string.large_picture_delete_title),
-            warning = null,
-            message = stringResource(R.string.large_picture_delete_message),
-            confirmLabel = stringResource(R.string.large_picture_delete),
-            onConfirm = actions.onDelete,
-            onDismiss = actions.onKeep,
-            isWorking = state.isDeleting
-        )
     }
 }
 
@@ -185,45 +131,6 @@ private fun ChangeButton(onClick: () -> Unit) {
         Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))
         Text(stringResource(R.string.large_picture_change))
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LargePictureBar(state: LargePictureUiState, actions: LargePictureActions) {
-    var isMenuOpen by remember { mutableStateOf(false) }
-    TopAppBar(
-        title = {},
-        navigationIcon = {
-            IconButton(onClick = actions.onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
-            }
-        },
-        actions = {
-            IconButton(onClick = actions.onSave, enabled = !state.isTaking) {
-                Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.large_picture_save))
-            }
-            IconButton(onClick = { isMenuOpen = true }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
-            }
-            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.large_picture_copy)) },
-                    enabled = !state.isTaking,
-                    onClick = {
-                        isMenuOpen = false
-                        actions.onCopy()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.large_picture_delete), color = MaterialTheme.colorScheme.error) },
-                    onClick = {
-                        isMenuOpen = false
-                        actions.onAskToDelete()
-                    }
-                )
-            }
-        }
-    )
 }
 
 private val previewState = LargePictureUiState(

@@ -541,6 +541,19 @@ sealed interface BridgeMessage {
     data class PictureDeleted(val requestId: String, val ok: Boolean, val error: String? = null, val picture: PictureOpened? = null) : BridgeMessage
 
     /**
+     * The answer to `requestGallery`: the plain paths of all pictures of a character, newest first. [error]: `noAnswer`, `login`
+     * or `failed`. [toString] never shows the paths.
+     */
+    @Serializable
+    data class Gallery(val requestId: String, val ok: Boolean, val files: List<String> = emptyList(), val error: String? = null) : BridgeMessage {
+        override fun toString() = "Gallery(requestId=$requestId, ok=$ok, size=${files.size}, error=$error)"
+    }
+
+    /** The answer to `deleteFromGallery`; [ok] too when SillyTavern didn't have the file any more. */
+    @Serializable
+    data class GalleryDeleted(val requestId: String, val ok: Boolean) : BridgeMessage
+
+    /**
      * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,
      * `refused` or `failed`.
      */
