@@ -48,6 +48,7 @@ data class GeneratePictureActions(
     val onNext: () -> Unit = {},
     val onShowPictures: () -> Unit = {},
     val onUse: () -> Unit = {},
+    val onLeave: () -> Unit = {},
     val onCloseDialog: () -> Unit = {},
     val onOpenApiConnections: () -> Unit = {}
 )
@@ -84,6 +85,7 @@ fun GeneratePicturePage(viewModel: GeneratePictureViewModel, card: CharacterCard
             onNext = viewModel::next,
             onShowPictures = viewModel::showPictures,
             onUse = viewModel::use,
+            onLeave = viewModel::leave,
             onCloseDialog = viewModel::closeDialog,
             onOpenApiConnections = onOpenApiConnections
         ),
@@ -146,6 +148,14 @@ private fun GeneratePictureDialogs(dialog: GeneratePictureDialog?, actions: Gene
         onConfirm = actions.onStop,
         onDismiss = actions.onCloseDialog,
         dismissLabel = stringResource(R.string.own_picture_keep_going)
+    )
+    GeneratePictureDialog.LeavePictures -> ConfirmDialog(
+        title = stringResource(R.string.own_picture_leave_title),
+        message = stringResource(R.string.own_picture_leave_message),
+        confirmLabel = stringResource(R.string.own_picture_leave),
+        onConfirm = actions.onLeave,
+        onDismiss = actions.onCloseDialog,
+        dismissLabel = stringResource(R.string.own_picture_keep_them)
     )
     null -> Unit
 }

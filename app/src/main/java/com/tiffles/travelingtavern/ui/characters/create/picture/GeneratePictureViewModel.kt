@@ -43,7 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** A question over the page Generate a picture. */
-enum class GeneratePictureDialog { ReplaceText, StopMaking }
+enum class GeneratePictureDialog { ReplaceText, StopMaking, LeavePictures }
 
 /** One-shot things for the page to say or do. */
 sealed interface GeneratePictureEvent {
@@ -303,15 +303,24 @@ class GeneratePictureViewModel @Inject constructor(
         }
     }
 
-    /** Back: from a picture to the fields, and from there to the form. What is written stops; a picture asks first. */
+    /**
+     * Back: from a picture to the fields, and from there to the form. Writing just stops. It asks first while a picture is
+     * being made, and before finished pictures are dropped.
+     */
     fun back() {
         val now = now
         when {
             now.making != null -> show(GeneratePictureDialog.StopMaking)
             now.isWriting -> stopWriting()
             now.index != null -> update { it.copy(index = null) }
+            now.pictures.isNotEmpty() -> show(GeneratePictureDialog.LeavePictures)
             else -> close()
         }
+    }
+
+    /** The user's yes to leaving without the pictures. */
+    fun leave() {
+        if (now.dialog == GeneratePictureDialog.LeavePictures) close()
     }
 
     fun closeDialog() = show(null)

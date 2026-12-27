@@ -68,6 +68,7 @@ class GeneratePictureContentTest {
                         onNext = { calls += "next" },
                         onShowPictures = { calls += "pictures" },
                         onUse = { calls += "use" },
+                        onLeave = { calls += "leave" },
                         onCloseDialog = { calls += "close" }
                     )
                 )
@@ -152,6 +153,16 @@ class GeneratePictureContentTest {
         text(R.string.own_picture_stop_message).assertIsDisplayed()
         text(R.string.own_picture_keep_going).performClick()
         composeRule.runOnIdle { assertEquals(listOf<Any>("close"), calls) }
+    }
+
+    @Test
+    fun theQuestionBeforeLeavingThePictures() {
+        show(filledIn.copy(pictures = listOf(OwnPicture(jpeg())), dialog = GeneratePictureDialog.LeavePictures))
+        text(R.string.own_picture_leave_title).assertIsDisplayed()
+        text(R.string.own_picture_leave_message).assertIsDisplayed()
+        text(R.string.own_picture_keep_them).performClick()
+        text(R.string.own_picture_leave).performClick()
+        composeRule.runOnIdle { assertEquals(listOf<Any>("close", "leave"), calls) }
     }
 
     @Test

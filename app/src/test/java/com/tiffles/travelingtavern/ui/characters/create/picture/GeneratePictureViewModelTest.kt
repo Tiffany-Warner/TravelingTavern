@@ -150,10 +150,56 @@ class GeneratePictureViewModelTest {
         assertSame(made.last(), vm.state.shown)
         vm.back()
         vm.back()
+        vm.leave()
         runCurrent()
         assertFalse(vm.state.isOpen)
         assertTrue(vm.state.pictures.isEmpty())
         assertEquals("", vm.state.shows)
+    }
+
+    @Test
+    fun `Back from the fields asks first while there are pictures`() = runTest(dispatcher) {
+        val vm = opened()
+        val made = madeOne(vm)
+        vm.back()
+        runCurrent()
+        assertNull("from a picture to the fields", vm.state.dialog)
+        vm.leave()
+        vm.back()
+        runCurrent()
+        assertTrue(vm.state.isOpen)
+        assertEquals(GeneratePictureDialog.LeavePictures, vm.state.dialog)
+        vm.closeDialog()
+        runCurrent()
+        assertNull(vm.state.dialog)
+        assertEquals(listOf(made), vm.state.pictures)
+        assertEquals("A baker", vm.state.shows)
+        vm.back()
+        vm.leave()
+        runCurrent()
+        assertFalse(vm.state.isOpen)
+        assertNull(vm.state.dialog)
+    }
+
+    @Test
+    fun `Back without a finished picture, and close after Use this picture, ask nothing`() = runTest(dispatcher) {
+        val vm = opened()
+        make(vm)
+        answer(OwnPictureResult.NotMade(OwnPictureFailure.NotAsked))
+        vm.back()
+        runCurrent()
+        assertFalse(vm.state.isOpen)
+        vm.open()
+        vm.setShows("A baker")
+        runCurrent()
+        madeOne(vm)
+        vm.use()
+        runCurrent()
+        assertTrue(events.last() is GeneratePictureEvent.Use)
+        vm.close()
+        runCurrent()
+        assertFalse(vm.state.isOpen)
+        assertNull(vm.state.dialog)
     }
 
     @Test
@@ -166,6 +212,10 @@ class GeneratePictureViewModelTest {
         assertEquals(why, vm.state.failure)
         assertNull(vm.state.index)
         assertEquals(listOf(first), vm.state.pictures)
+        vm.back()
+        runCurrent()
+        assertEquals(GeneratePictureDialog.LeavePictures, vm.state.dialog)
+        vm.closeDialog()
         make(vm)
         assertNull(vm.state.failure)
     }
