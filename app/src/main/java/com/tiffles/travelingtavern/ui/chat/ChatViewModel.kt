@@ -611,14 +611,14 @@ class ChatViewModel @Inject constructor(
     }
 
     /**
-     * SillyTavern wrote [written] for the user: it goes in the field of the chat it was asked for in, in place
-     * of what is there. While that chat is being opened (again), or isn't the one in the field, it goes after
-     * that chat's text instead, which the user may be typing. Stopped before the first word, there is nothing to put in.
+     * SillyTavern wrote [written] for the user: it goes after that chat's unsent text, on a new line, whether
+     * that text is in the field or kept for later: what the user typed is never replaced. Stopped before the first word,
+     * there is nothing to put in.
      */
     private fun onWrittenForMe(written: WrittenForMe) {
         if (written.text.isBlank()) return
         val isInField = written.chat == inputChat
-        val before = if (isInField) input.takeUnless { isOpen }.orEmpty() else unsentTexts.textOf(written.chat)
+        val before = if (isInField) input else unsentTexts.textOf(written.chat)
         val text = joined(before, written.text)
         if (isInField) changeInput(text) else unsentTexts.keep(written.chat, text)
     }

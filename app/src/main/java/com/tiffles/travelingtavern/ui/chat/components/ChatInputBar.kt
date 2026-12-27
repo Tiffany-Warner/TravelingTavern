@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.chat.components
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,13 +44,14 @@ import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Chat screen's message bar: the microphone for a voice note, one rounded container holding the field, with Write for
- * me and Send pinned to its bottom-right corner, and below them the [persona] chip (once known) and the Scene chip. Scene
- * and the microphone work only while [chatShown] and no reply is written. The field grows upward to [MAX_FIELD_LINES]
- * lines and the buttons stay on its last line. While a reply is generating, Stop replaces Send and Write for me is
- * disabled, as it is until [chatShown]. While the user types ([isTyping]: the keyboard is open for the field), the chips are
- * away and a small arrow in the microphone's place brings both back until the next change to the text. A [voiceNote] of the
- * user's has its own bar in place of all this. Voice typing is the keyboard's.
+ * The Chat screen's message bar: the microphone for a voice note, one rounded container holding the field, with Write
+ * for me in its bottom-left corner and Send in its bottom-right one, so a tap meant for Send never lands on Write for
+ * me, and below them the [persona] chip (once known) and the Scene chip. Scene and the microphone work only while
+ * [chatShown] and no reply is written. The field grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its
+ * last line. While a reply is generating, Stop replaces Send and Write for me is disabled, as it is until [chatShown].
+ * While the user types ([isTyping]: the keyboard is open for the field), the chips are away and a small arrow in the
+ * microphone's place brings both back until the next change to the text. A [voiceNote] of the user's has its own bar in
+ * place of all this. Voice typing is the keyboard's.
  */
 @Composable
 fun ChatInputBar(
@@ -120,7 +122,7 @@ private fun ShowMoreButton(onClick: () -> Unit) {
     }
 }
 
-/** The rounded container: the field plus Write for me and Send / Stop. */
+/** The rounded container: Write for me, the field and Send / Stop. */
 @Composable
 private fun MessageContainer(
     text: String,
@@ -139,12 +141,16 @@ private fun MessageContainer(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         verticalAlignment = Alignment.Bottom
     ) {
-        MessageField(text = text, onTextChange = onTextChange, modifier = Modifier.weight(1f))
-        Row(
-            modifier = Modifier.padding(end = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WriteForMeButton(enabled = canWriteForMe, onClick = onWriteForMe)
+        Box(modifier = Modifier.weight(1f)) {
+            MessageField(text = text, onTextChange = onTextChange, modifier = Modifier.fillMaxWidth().padding(start = FIELD_START))
+            // After the field, so it is on top where the two overlap and keeps its whole touch area.
+            WriteForMeButton(
+                enabled = canWriteForMe,
+                onClick = onWriteForMe,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 4.dp)
+            )
+        }
+        Box(modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)) {
             if (generating) StopButton(onClick = onStop) else SendButton(enabled = canSend, onClick = onSend)
         }
     }
@@ -171,8 +177,8 @@ private fun MessageField(text: String, onTextChange: (String) -> Unit, modifier:
 }
 
 @Composable
-private fun WriteForMeButton(enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled) {
+private fun WriteForMeButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier) {
         Icon(
             painter = painterResource(R.drawable.ic_auto_fix_high),
             contentDescription = stringResource(R.string.chat_write_for_me)
@@ -195,6 +201,9 @@ private fun StopButton(onClick: () -> Unit) {
 }
 
 private const val MAX_FIELD_LINES = 5
+
+/** With the field's own 16 dp in front of its text, the text starts 4 dp after Write for me. */
+private val FIELD_START = 40.dp
 
 @Preview(name = "Input bar · empty", showBackground = true)
 @Preview(name = "Input bar · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
