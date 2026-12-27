@@ -1174,8 +1174,8 @@ data class CharacterDto(
 )
 
 /**
- * One chat file from SillyTavern's recent chats. [chatFile] is its name without `.jsonl`.
- * [lastMessage] is trimmed to 200 characters and null for a chat with no messages;
+ * One chat file from SillyTavern's recent chats. [chatFile] is its name without `.jsonl`,
+ * [chatId] SillyTavern's id of the chat (null in an old one). [lastMessage] is trimmed to 200 characters and null for a chat with no messages;
  * [lastMessageAt] is epoch milliseconds. [messageCount] is null if not reported. [tainted]: SillyTavern's
  * mark for a chat someone changed, so its only message is more than the greeting it opened with.
  */
@@ -1183,6 +1183,7 @@ data class CharacterDto(
 data class RecentChatDto(
     val characterId: String,
     val chatFile: String? = null,
+    val chatId: String? = null,
     val lastMessage: String? = null,
     val lastMessageAt: Long? = null,
     val messageCount: Int? = null,

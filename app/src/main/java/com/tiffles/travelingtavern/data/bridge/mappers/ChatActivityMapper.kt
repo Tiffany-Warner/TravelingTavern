@@ -9,6 +9,7 @@ import java.time.Instant
 internal fun RecentChatDto.toDomain() = ChatActivity(
     characterId = characterId,
     chatFile = chatFile,
+    chatId = chatId,
     lastMessage = lastMessage,
     lastMessageAt = lastMessageAt?.let(Instant::ofEpochMilli),
     messageCount = messageCount,

@@ -100,9 +100,9 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes. Your computer needs the TravelingTavern Extension for it ([more below](#-sillytavern-extensions)) |
+| ✅ | **Lighter chat saving** | Long chats are compressed when they save, so sending a message is faster on slow mobile data. Nothing to set up |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
-| 🔜 | **Lighter chat saving** | Chats are compressed when they save, so sending a message is faster on slow mobile data |
 | 🔜 | **Visual novel mode** | The character's picture fills the screen and their expression changes with the mood of each reply. One tap in the chat turns it on or off |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |

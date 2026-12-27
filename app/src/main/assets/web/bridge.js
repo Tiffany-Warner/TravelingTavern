@@ -54,13 +54,29 @@
         return S.api.chatSaves.indexOf(pathOf(entry.name)) >= 0;
     }
 
+    /** When the page asked for the chat save [entry] (performance.now()): compress-saves.js sends it a moment later. */
+    function saveAskedAt(entry) {
+        const saves = window.__ttCompressSaves;
+        return saves ? saves.askedAt(entry.startTime) : entry.startTime;
+    }
+
     /**
-     * Calls [onSaved] once, when the page's own chat save request that started after this call
+     * The chat save [entry] is over and was asked for at [from] or later. One the server answered with 415 isn't over:
+     * compress-saves.js sends it once more, plain.
+     */
+    function isSaveSince(entry, from) {
+        if (!isChatSave(entry) || (window.__ttCompressSaves && entry.responseStatus === 415)) return false;
+        return saveAskedAt(entry) >= from;
+    }
+
+    /**
+     * Calls [onSaved] once, when the page's own chat save request that was asked for after this call
      * has completed (any status), or never; disarms itself after [maxMs]. Returns the disarm
      * function, or null without PerformanceObserver.
      */
     function observeChatSave(onSaved, maxMs) {
-        return observeRequest(isChatSave, onSaved, maxMs);
+        const armedAt = performance.now();
+        return observeRequest(function (entry) { return isSaveSince(entry, armedAt); }, onSaved, maxMs);
     }
 
     /**
@@ -214,7 +230,8 @@
     }
 
     /**
-     * One /api/chats/recent row → { characterId, chatFile, lastMessage, lastMessageAt, messageCount }.
+     * One /api/chats/recent row → { characterId, chatFile, chatId, lastMessage, lastMessageAt, messageCount }.
+     * chatId is the chat's own `integrity`: it stays when the file or the character is renamed. Null in an old chat.
      * messageCount is null when the row has no usable count, so the app shows the chat. `tainted`:
      * the chat got past its greeting, or began with a message of the user's own.
      */
@@ -224,14 +241,17 @@
         const count = typeof reported === 'number' && Number.isFinite(reported) ? reported : null;
         const text = typeof row[F.lastMessage] === 'string' ? row[F.lastMessage] : '';
         const at = Date.parse(row[F.lastMessageAt]);
+        const metadata = row[F.metadata] || {};
+        const id = metadata[S.chatMetadataIntegrity];
         return {
             characterId: row[F.characterId],
             chatFile: typeof row[F.chatFile] === 'string' ? row[F.chatFile] : null,
+            chatId: typeof id === 'string' && id ? id : null,
             // An empty chat reports a placeholder text, not a message.
             lastMessage: count !== 0 && text ? text.slice(0, PREVIEW_MAX_CHARS) : null,
             lastMessageAt: isNaN(at) ? null : at,
             messageCount: count,
-            tainted: (row[F.metadata] || {})[S.chatMetadataTainted] === true,
+            tainted: metadata[S.chatMetadataTainted] === true,
         };
     }
 
@@ -1705,6 +1725,7 @@
         const observer = new PerformanceObserver(function (list) {
             list.getEntries().forEach(function (entry) {
                 if (status !== null || entry.startTime < armedAt || !isSameOriginPath(entry.name, path)) return;
+                if (isChatSave(entry) && !isSaveSince(entry, armedAt)) return;
                 status = entry.responseStatus || 0;
                 if (onStatus) onStatus();
             });
@@ -2366,7 +2387,7 @@
         if (unsavedChat) unsavedChat.stop();
         const mine = { key: openChatKey(), at: performance.now(), hasFailed: false };
         mine.stop = observeRequest(function (entry) {
-            if (!isChatSave(entry) || entry.startTime < from) return false;
+            if (!isChatSave(entry) || saveAskedAt(entry) < from) return false;
             mine.hasFailed = isFailed(entry);
             return !mine.hasFailed;
         }, function () {
@@ -2385,7 +2406,7 @@
         observeRequest(function (entry) {
             if (!isChatSave(entry)) return false;
             if (!unsavedChat && isFailed(entry)) {
-                noteSave(entry.startTime);
+                noteSave(saveAskedAt(entry));
                 if (unsavedChat) unsavedChat.hasFailed = true;
             }
             drawAfterReply();

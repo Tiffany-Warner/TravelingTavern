@@ -20,6 +20,9 @@ object SettingsKeys {
     /** Chats hidden from the Chats tab, as `avatar/chatFile` keys. */
     val HIDDEN_CHATS = stringSetPreferencesKey("hidden_chats")
 
+    /** The user's own names for chats, as a JSON object of chat to name. */
+    val CHAT_NAMES = stringPreferencesKey("chat_names")
+
     /** The app's light or dark choice, as the name of an `Appearance`. */
     val APPEARANCE = stringPreferencesKey("appearance")
 
