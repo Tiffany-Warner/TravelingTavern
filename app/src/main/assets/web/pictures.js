@@ -596,7 +596,7 @@
                 const data = await window.__ttBase64Of(picture);
                 job.path = await window.__ttLimited(UPLOAD_LIMIT_MS, new AbortController(), async function (signal) {
                     const response = await kit.postJson(kit.context(), P.uploadPath, {
-                        [P.uploadData]: data, [P.uploadFormat]: 'jpeg', [P.uploadFolder]: folderFor(job.name), [P.uploadName]: job.file,
+                        [P.uploadData]: data, [P.uploadFormat]: 'jpeg', [P.uploadFolder]: requests.folderFor(job.name), [P.uploadName]: job.file,
                     }, signal);
                     const path = response.ok ? (await response.json())[P.uploadedPath] : null;
                     if (typeof path !== 'string' || !P.ownFile.test(path)) throw new Error('Not uploaded');
@@ -610,11 +610,6 @@
             job.picture = null;
             goTo(job, 'waiting');
             return true;
-        }
-
-        /** The character's folder: without the signs that SillyTavern's server doesn't find a file by. */
-        function folderFor(name) {
-            return name.replace(/[#%?]/g, '').trim() || 'TravelingTavern';
         }
 
         /** Nothing is written in the open chat, by SillyTavern or a reply. */
@@ -1022,9 +1017,9 @@
                 if (!isOurs) return;
                 const card = element.querySelector(C.messageCard);
                 const image = element.querySelector(P.image);
-                if (card) view.drawMissing(card, image);
-                if (card) view.drawPages(card, message);
                 const file = filesOf(message)[view.shownIndex(message)];
+                if (card) view.drawMissing(card, image, String(file[P.mediaUrl] || ''));
+                if (card) view.drawPages(card, message);
                 const label = 'Picture from ' + String(message[M.name] || '') + ': ' + String(file[P.mediaTitle] || '');
                 if (image && image.getAttribute('aria-label') !== label) image.setAttribute('aria-label', label);
             });
@@ -1073,6 +1068,8 @@
                 return safely(function () { return view.beforeDelete(id); });
             },
             isPicture: isPicture,
+            /** For gallery.js. */
+            chatPictures: { onFileDeleted: function (path) { safely(function () { view.onFileDeleted(path); }); } },
             onTapped: function (message) { return view.onTapped(message); },
         };
     });

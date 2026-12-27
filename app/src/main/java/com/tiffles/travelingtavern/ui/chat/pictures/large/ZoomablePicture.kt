@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,11 +25,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,34 +59,39 @@ import coil3.compose.AsyncImagePainter
 import coil3.network.HttpException
 import coil3.request.ImageRequest
 import com.tiffles.travelingtavern.R
-import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.math.roundToInt
 
 /**
- * The picture that shows, whole: as wide as the screen, or [maxHeight] high when it would be higher than that, as in landscape.
- * Two fingers zoom. With several, arrows at its bottom.
+ * The picture at [url], whole: as wide as the screen, or [maxHeight] high when it would be higher than that, as in landscape.
+ * Two fingers zoom; [onZoomed] tells whether it is larger than whole. [over] is drawn on it.
  */
 @Composable
-internal fun ZoomablePicture(picture: OpenPicture, maxHeight: Dp, onPrevious: () -> Unit, onNext: () -> Unit) {
-    val url = picture.shown.url
+internal fun ZoomablePicture(
+    url: String,
+    description: String,
+    maxHeight: Dp,
+    modifier: Modifier = Modifier,
+    onZoomed: (Boolean) -> Unit = {},
+    over: @Composable BoxScope.() -> Unit = {}
+) {
     var tries by remember(url) { mutableIntStateOf(0) }
     var loading by remember(url, tries) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
-    Box(modifier = Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
         val request = ImageRequest.Builder(LocalContext.current).data(url).memoryCacheKeyExtra("try", "$tries").build()
         AsyncImage(
             model = request,
-            contentDescription = stringResource(R.string.large_picture_from, picture.name, picture.shown.shows),
+            contentDescription = description,
             contentScale = ContentScale.Fit,
             onState = { loading = it },
-            modifier = Modifier.fillMaxWidth().wholeWithin(maxHeight, (loading as? AsyncImagePainter.State.Success)?.painter).zoomable(url)
+            modifier = Modifier.fillMaxWidth().wholeWithin(maxHeight, (loading as? AsyncImagePainter.State.Success)?.painter).zoomable(url, onZoomed)
         )
         when (val now = loading) {
             is AsyncImagePainter.State.Error -> NotLoaded(isGone = now.isGone(), onRetry = { tries++ })
             is AsyncImagePainter.State.Success -> Unit
             else -> Box(Modifier.fillMaxWidth().heightIn(min = EMPTY_HEIGHT), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
-        if (picture.pictures.size > 1) PictureArrows(picture.index, picture.pictures.size, onPrevious, onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+        over()
     }
 }
 
@@ -133,10 +141,13 @@ private fun NotLoadedPreview() {
 
 /** Two fingers zoom in, up to [MAX_ZOOM] times; one finger then moves the picture. Another [key] starts whole again. */
 @Composable
-private fun Modifier.zoomable(key: String): Modifier {
+private fun Modifier.zoomable(key: String, onZoomed: (Boolean) -> Unit): Modifier {
     var zoom by remember(key) { mutableFloatStateOf(1f) }
     var offset by remember(key) { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
+    val isZoomed = zoom > 1f
+    val report by rememberUpdatedState(onZoomed)
+    LaunchedEffect(key, isZoomed) { report(isZoomed) }
     val state = rememberTransformableState { zoomChange, offsetChange, _ ->
         zoom = (zoom * zoomChange).coerceIn(1f, MAX_ZOOM)
         offset = (offset + offsetChange * zoom).within(size, zoom)

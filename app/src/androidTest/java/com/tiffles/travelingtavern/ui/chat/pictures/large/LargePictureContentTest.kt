@@ -104,6 +104,7 @@ class LargePictureContentTest {
     fun threePictures_sayWhichOneShows() {
         showPicture(index = 1, count = 3)
         text(R.string.large_picture_number, 2, 3).assertIsDisplayed()
+        text(R.string.large_picture_shows).assertIsDisplayed()
         icon(R.string.large_picture_previous).performClick()
         icon(R.string.large_picture_next).performClick()
         assertEquals(listOf<Any?>("previous", "next"), calls)

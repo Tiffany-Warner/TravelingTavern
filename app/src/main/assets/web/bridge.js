@@ -1748,6 +1748,15 @@
         }
     }
 
+    /** After a rename to [newName]: SillyTavern leaves the pictures under [oldName], where the gallery then looks too. Never throws. */
+    function keepOldName(id, oldName, newName) {
+        try {
+            partKit.pictureProfiles().keepOldName(id, oldName, newName);
+        } catch (e) {
+            postError('Old name not kept: ' + (e && e.name));
+        }
+    }
+
     /**
      * Updates character [id] with SillyTavern's own /char-update callback (not through the parser,
      * so `{{char}}`, quotes and pipes are saved as typed), sending only the text fields in [fields]
@@ -1760,6 +1769,7 @@
         const K = S.characterUpdate;
         const f = fields || {};
         const renames = typeof f.name === 'string';
+        let oldName = '';
         let watch = null;
         Promise.resolve()
             .then(function () {
@@ -1768,6 +1778,8 @@
                 return prepareCard(context(), id, f);
             })
             .then(function () {
+                const card = findCharacter(context(), id);
+                if (renames && card) oldName = card[S.character.name];
                 const command = slashCommand(context(), K.command);
                 const args = characterArgs(f);
                 args[K.args.char] = id;
@@ -1782,7 +1794,9 @@
             .then(function (avatar) {
                 if (avatar !== id) throw new Error('Not updated');
                 // Before the picture's outcome: the new name is on the card either way.
-                return renames ? useNewName(id) : null;
+                if (!renames) return null;
+                keepOldName(id, oldName, f.name);
+                return useNewName(id);
             })
             .then(function () {
                 return watch ? watch.uploaded() : true;
@@ -4684,9 +4698,9 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -4696,7 +4710,7 @@
     // onAppHidden() runs when the app goes to the background, voiceNotes is what voice.js lets scene.js use,
     // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
     // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
-    // part asks the model for something that is no reply; isPicture, drafts and pictureProfiles are what pictures.js, character-draft.js and
+    // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
     // picture-services.js let the others use, and onTapped(message) returns true for a message whose tap the part has dealt with.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
@@ -4796,6 +4810,8 @@
         drafts: function () { return parts.map(function (part) { return part.drafts; }).find(Boolean); },
         /** What picture-services.js shares: a picture profile, and what this SillyTavern can do. */
         pictureProfiles: function () { return parts.map(function (part) { return part.pictureProfiles; }).find(Boolean); },
+        /** What pictures.js shares: which file is gone. */
+        chatPictures: function () { return parts.map(function (part) { return part.chatPictures; }).find(Boolean); },
         isPicture: isPicture,
         /** Saves [key] as the active key of Chat Completion source [source], as API connections does; true once SillyTavern has it. */
         saveApiKey: function (source, key) { return writeKey({ rule: A.chatSources[source] }, key); },

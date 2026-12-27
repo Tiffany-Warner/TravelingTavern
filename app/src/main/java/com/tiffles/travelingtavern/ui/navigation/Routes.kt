@@ -94,6 +94,16 @@ object Routes {
             fun create(characterId: String): String = "characters/looks/${Uri.encode(characterId)}"
         }
 
+        /** All pictures of character [ARG_CHARACTER_ID] (URL-encoded). [ARG_FROM_CHAT]: opened over their chat, not over Edit character. */
+        object Gallery {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ARG_FROM_CHAT = "fromChat"
+            const val ROUTE = "characters/gallery/{$ARG_CHARACTER_ID}?$ARG_FROM_CHAT={$ARG_FROM_CHAT}"
+
+            fun create(characterId: String, fromChat: Boolean): String =
+                "characters/gallery/${Uri.encode(characterId)}?$ARG_FROM_CHAT=$fromChat"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
@@ -167,6 +177,9 @@ object Routes {
 
         /** Set in Chat's entry when character voices were set up on the page it opened. */
         const val VOICES_SET_UP = "voicesSetUp"
+
+        /** Set in Chat's entry when its character's gallery asked for a picture. */
+        const val MAKE_PICTURE = "makePicture"
 
         /** A chat's Memories, from Chat's ⋮: character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object Memories {

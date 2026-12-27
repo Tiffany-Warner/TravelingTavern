@@ -224,7 +224,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.PictureSettingsResult, is BridgeMessage.PictureModels,
             is BridgeMessage.PictureResult, BridgeMessage.PictureStopped, is BridgeMessage.PictureRefused, is BridgeMessage.PictureDescribe,
             is BridgeMessage.PictureChange, is BridgeMessage.PictureSetUp, is BridgeMessage.PictureOpened, is BridgeMessage.PictureDeleted,
-            is BridgeMessage.OwnPicture,
+            is BridgeMessage.OwnPicture, is BridgeMessage.Gallery, is BridgeMessage.GalleryDeleted,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -277,6 +277,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.PictureSetUp -> "pictureSetUp selfie=$isSelfie"
         is BridgeMessage.PictureOpened -> "pictureOpened (${pictures.size})"
         is BridgeMessage.PictureDeleted -> if (ok) "pictureDeleted ok" else "pictureDeleted ${error.orEmpty()}"
+        is BridgeMessage.Gallery -> if (ok) "gallery ok (${files.size})" else "gallery ${error.orEmpty()}"
+        is BridgeMessage.GalleryDeleted -> "galleryDeleted ok=$ok"
         is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
         is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"

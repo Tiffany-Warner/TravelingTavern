@@ -142,6 +142,7 @@ data class ChatActions(
     val onContinueInNewChat: () -> Unit = {},
     val onRestartChat: () -> Unit = {},
     val onEditCharacter: () -> Unit = {},
+    val onOpenGallery: () -> Unit = {},
     val onOpenLorebook: () -> Unit = {},
     val onOpenRealTime: () -> Unit = {},
     val onConfirm: () -> Unit = {},
@@ -176,6 +177,7 @@ fun ChatScreen(
     onOpenPersonas: () -> Unit,
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
+    onOpenGallery: (characterId: String) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     onOpenReview: (PendingReview) -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
@@ -193,6 +195,8 @@ fun ChatScreen(
     onStartPickingTaken: () -> Unit,
     voicesSetUp: Boolean,
     onVoicesSetUpTaken: () -> Unit,
+    makePicture: Boolean,
+    onMakePictureTaken: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
@@ -310,6 +314,11 @@ fun ChatScreen(
         }
         onVoicesSetUpTaken()
     }
+    LaunchedEffect(makePicture && chatShown) {
+        if (!makePicture || !chatShown) return@LaunchedEffect
+        pictureViewModel.open()
+        onMakePictureTaken()
+    }
     RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities, onEditPrompts = { onOpenPrompts(AppPromptSet.RealTime) })
     ChatContent(
         uiState = uiState,
@@ -327,6 +336,7 @@ fun ChatScreen(
             onContinueInNewChat = { viewModel.followedChatFile?.let { onContinueInNewChat(viewModel.characterId, it) } },
             onRestartChat = viewModel::onRestartChat,
             onEditCharacter = { onEditCharacter(viewModel.characterId) },
+            onOpenGallery = { onOpenGallery(viewModel.characterId) },
             onOpenLorebook = { lorebookViewModel.open(viewModel.followedChatFile) },
             onOpenRealTime = realTimeViewModel::open,
             onConfirm = viewModel::onConfirm,
@@ -893,6 +903,7 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
             ChatMenuItem(stringResource(R.string.continue_chat_title), enabled = enabled, onClick = actions.onContinueInNewChat)
             ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
             ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
+            ChatMenuItem(stringResource(R.string.gallery_title), enabled = editEnabled, onClick = actions.onOpenGallery)
             ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
             ChatMenuItem(stringResource(R.string.real_time_menu), enabled = enabled, onClick = actions.onOpenRealTime)
             if (state.memoryBooksOn) {

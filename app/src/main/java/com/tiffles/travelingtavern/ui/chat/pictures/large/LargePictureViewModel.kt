@@ -38,9 +38,20 @@ sealed interface LargePictureEvent {
     data object NotCopied : LargePictureEvent
     data class NotDeleted(val why: PictureStart) : LargePictureEvent
 
+    /** In the gallery, where a picture is only a file. */
+    data object FileNotDeleted : LargePictureEvent
+
     /** Its last picture is deleted. */
     data object Gone : LargePictureEvent
 }
+
+/** Saves the picture at [path] with the phone's photos, and what to say then. */
+internal suspend fun PhonePictureRepository.saved(path: String): LargePictureEvent =
+    if (savePhoto(path)) LargePictureEvent.Saved else LargePictureEvent.NotSaved
+
+/** Copies the picture at [path], and what to say then. */
+internal suspend fun PhonePictureRepository.copied(path: String): LargePictureEvent =
+    if (copy(path)) LargePictureEvent.Copied else LargePictureEvent.NotCopied
 
 /** The picture the user tapped in Chat, shown large. It belongs to the chat's screen, which hears the tap. */
 @HiltViewModel
@@ -83,9 +94,9 @@ class LargePictureViewModel @Inject constructor(
         viewModelScope.launch { pictures.show(picture) }
     }
 
-    fun save() = take { if (phone.savePhoto(it)) LargePictureEvent.Saved else LargePictureEvent.NotSaved }
+    fun save() = take(phone::saved)
 
-    fun copy() = take { if (phone.copy(it)) LargePictureEvent.Copied else LargePictureEvent.NotCopied }
+    fun copy() = take(phone::copied)
 
     private fun take(run: suspend (path: String) -> LargePictureEvent) {
         val now = state.value ?: return
