@@ -25,31 +25,31 @@ A native Android app for your self-hosted [SillyTavern](https://github.com/Silly
       Pick up a recent chat and keep talking
     </td>
     <td align="center" width="33%">
-      <img src="docs/media/create-character.gif" alt="Creating a character" width="220"><br>
-      <b>Create a character</b><br>
-      Picture, name, description and first message, then straight into the chat
+      <img src="docs/media/selfie.gif" alt="Getting a selfie from a character" width="220"><br>
+      <b>Get a selfie</b><br>
+      Your character sends a picture that fits the moment
     </td>
     <td align="center" width="33%">
-      <img src="docs/media/lorebooks.gif" alt="Searching and filtering lorebooks" width="220"><br>
-      <b>Find any lorebook</b><br>
-      Search by lorebook or character name, filter, and edit entries
+      <img src="docs/media/voice-note.gif" alt="Sending a voice note and getting one back" width="220"><br>
+      <b>Send a voice note</b><br>
+      Tap the microphone and talk. They can answer with one too
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/media/api-connections.gif" alt="Connecting a model" width="220"><br>
-      <b>Connect a model</b><br>
-      Choose a source, add your key, pick a model
+      <img src="docs/media/lorebooks.gif" alt="Importing a lorebook and opening an entry" width="220"><br>
+      <b>Bring your lorebooks</b><br>
+      Import one from a file, or make your own, and edit entries
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/create-character.gif" alt="Creating a character with Draft with AI" width="220"><br>
+      <b>Create a character</b><br>
+      Start from one idea and let your AI draft the rest
     </td>
     <td align="center" width="33%">
       <img src="docs/media/full-sillytavern.gif" alt="Opening full SillyTavern from Settings" width="220"><br>
       <b>Full SillyTavern, one tap away</b><br>
       Every SillyTavern menu and setting, right in the app
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/media/personas.gif" alt="Switching persona from the chat" width="220"><br>
-      <b>Be whoever you want</b><br>
-      Tap the persona chip to switch who you're chatting as
     </td>
   </tr>
 </table>
@@ -91,10 +91,10 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
-| ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
-| ✅ | **Voice notes** | Send a voice note, and get one back: tap the microphone next to the message box, or **Scene** under a chat. You can listen to your recording before you send it. Free with your phone's own voices and speech recognition, or use a voice service like ElevenLabs. The AI only gets the text, never your recording. Your phone's speech recognition may use the internet |
-| ✅ | **Pictures** | Get a selfie from your character, a picture of the scene, or one you describe: tap **Scene** under a chat, then **Picture**. Uses OpenRouter or Google AI Studio with your key, or whatever Image Generation is set up with in SillyTavern: pick one in **Settings → Image generation**. **Looks in pictures** says what never changes about a character: **Edit character → ⋮ → Picture settings**. Tap a picture to see it large, save or copy it, or change what it shows and make another. You can also let a character offer one when you ask for it in the chat: the same **Picture settings**. The service may charge for each picture |
-| ✅ | **Portraits** | Make a character's own picture: **Generate a picture** in the picture menu of a new character or Edit character. You describe it, or have your chat AI write that, then crop it like a photo |
+| ✅ | **Scene** | Tap **Scene** under a chat. **Mind read** shows what the character is secretly thinking, **Stir things up** makes something unexpected happen, and **Their side** retells the last scene the way the character saw it. You can edit all three prompts |
+| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. Get one back with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), or with a voice service like ElevenLabs. The AI only gets the text, never your recording |
+| ✅ | **Pictures** | **Scene → Picture** makes a selfie, a picture of the scene, or one you describe. Tap a picture to see it large, save it, or change it and make another. Set it up in **Settings → Image generation** with OpenRouter, Google AI Studio, or whatever SillyTavern's Image Generation uses. The service may charge for each picture. Needs SillyTavern 1.19.1 or newer |
+| ✅ | **Portraits** | Make a character's own picture: describe it, or have your chat AI write that for you, then crop it like a photo |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
@@ -102,8 +102,8 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
-| 🔜 | **Voice calls** | Hands-free calls with your characters |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
+| 🔜 | **Voice calls** | Hands-free calls with your characters |
 
 <p align="right"><a href="#travelingtavern">↑ Back to top</a></p>
 
