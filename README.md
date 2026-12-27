@@ -10,7 +10,7 @@ A native Android app for your self-hosted [SillyTavern](https://github.com/Silly
 
 [![Latest release](https://img.shields.io/github/v/release/Tiffany-Warner/TravelingTavern?label=release)](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)
 [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-what-you-need)
-[![SillyTavern 1.19](https://img.shields.io/badge/SillyTavern-1.19-8A2BE2)](https://github.com/SillyTavern/SillyTavern)
+[![SillyTavern 1.19 to 1.20.1](https://img.shields.io/badge/SillyTavern-1.19%20to%201.20.1-8A2BE2)](https://github.com/SillyTavern/SillyTavern)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
 **[📥 Download](https://github.com/Tiffany-Warner/TravelingTavern/releases/latest)** · **[🚀 Get started](#-getting-started)** · **[🐛 Report a bug](https://github.com/Tiffany-Warner/TravelingTavern/issues)**
@@ -123,7 +123,7 @@ You don't HAVE to use Tailscale. It's just how I choose to connect, and it's wha
 
 ### ✅ What you need
 
-- [ ] **SillyTavern running on your computer** (tested with 1.19.0 and 1.19.1)
+- [ ] **SillyTavern running on your computer** (tested with 1.19.0, 1.19.1 and 1.20.1)
 - [ ] **An Android phone** running Android 12 or newer
 - [ ] **A way for your phone to reach SillyTavern.** Any of these works:
   - **[Tailscale](https://tailscale.com/) (recommended):** a free private network between your devices. Works at home and away, and nothing is exposed to the internet. See the **[Tailscale setup guide](docs/tailscale-setup.md)**
