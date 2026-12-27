@@ -137,7 +137,8 @@
     - Cover each state (loading/error/empty/content), taps → right callback, enabled/disabled buttons
     - Find by text/content description; `testTag` only if neither works
     - Skip layout-only composables and WebView host
-    - When they run: before a release (`./gradlew connectedDebugAndroidTest`); `./gradlew build` runs the unit tests
+    - When they run: with every feature and on GitHub, together with the unit tests and without an emulator (`./gradlew test`, also part of `./gradlew build`); before a release also on an emulator (`./gradlew connectedDebugAndroidTest`)
+    - Without an emulator they run in Robolectric, which has no real keyboard. Every test class needs `@RunWith(AndroidJUnit4::class)`. Its settings, with the screen size, are in `app/src/test/resources`; a dialog with a text field that ends in `AppNotIdleException` needs the small screen, set for its package there. A test that only a real Android can pass skips itself (`assumeFalse(Build.FINGERPRINT == "robolectric")`)
 - WebView/bridge: verify manually on a device or emulator against a separate SillyTavern test install, never the server in daily use; note what was checked
 
 ## Quality

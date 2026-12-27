@@ -51,7 +51,15 @@ jobs:
       - name: Release build and lint
         run: ./gradlew assembleRelease lintRelease
 
-      - name: Unit tests
+      # The Android that Robolectric runs the UI tests on: about 200 MB, kept between runs.
+      - name: Cache Robolectric's Android
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+
+      # Also runs the Compose UI tests, without an emulator.
+      - name: Unit and UI tests
         run: ./gradlew test
 
       - name: Lint

@@ -1,3 +1,4 @@
+import com.android.build.api.variant.HostTestBuilder
 import java.util.Properties
 
 plugins {
@@ -76,6 +77,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions {
+        unitTests {
+            // The UI tests need the app's texts and theme
+            isIncludeAndroidResources = true
+            all { test ->
+                // They draw whole screens, so they need more memory than Gradle's 512 MB. Two processes
+                // side by side, not more: each can take the whole 2 GB
+                test.maxHeapSize = "2g"
+                test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
+            }
+        }
+    }
     buildFeatures {
         compose = true
         // BuildConfig.DEBUG gates WebView debugging
@@ -110,6 +123,26 @@ abstract class CopySessionLeaseTask : DefaultTask() {
     }
 }
 
+/**
+ * Copies the UI tests of `androidTest` into the unit tests, which run them with Robolectric, without
+ * an emulator. A copy, because Android Studio can't have one folder in two test source sets.
+ */
+abstract class CopyUiTestsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val uiTests: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile
+        target.deleteRecursively()
+        uiTests.get().asFile.copyRecursively(target)
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val copyTask = tasks.register<CopySessionLeaseTask>(
@@ -118,6 +151,15 @@ androidComponents {
             leaseScript.set(sessionLeaseScript)
         }
         variant.sources.assets?.addGeneratedSourceDirectory(copyTask, CopySessionLeaseTask::outputDir)
+
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.let { unitTest ->
+            val copyUiTests = tasks.register<CopyUiTestsTask>(
+                "copy${variant.name.replaceFirstChar { it.uppercase() }}UiTests"
+            ) {
+                uiTests.set(layout.projectDirectory.dir("src/androidTest/java"))
+            }
+            unitTest.sources.kotlin?.addGeneratedSourceDirectory(copyUiTests, CopyUiTestsTask::outputDir)
+        }
     }
 }
 
@@ -157,6 +199,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    // The UI tests of androidTest, run as unit tests
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.espresso.core)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.navigation.testing)
 
     // Instrumented tests
     androidTestImplementation(libs.androidx.junit)
