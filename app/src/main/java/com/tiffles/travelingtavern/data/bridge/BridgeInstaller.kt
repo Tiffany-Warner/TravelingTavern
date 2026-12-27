@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonPrimitive
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,7 +74,8 @@ class BridgeInstaller @Inject constructor(
      * Injects the bundled `session-lease.js` (APK assets, never the HTTP cache) at document
      * start of every page from [origin], replacing the rule for an earlier origin. Like the
      * listener, it applies from the next navigation, so call it before loading the server.
-     * The script itself skips frames and SillyTavern's login page.
+     * The script itself skips frames and SillyTavern's login page. In the same script and before it
+     * runs `compress-saves.js`, so the lease sends its chat saves through that.
      *
      * @return false when the lease couldn't be added: the page must not load as if it were protected.
      */
@@ -85,7 +87,7 @@ class BridgeInstaller @Inject constructor(
         leaseScript = null
         leaseOrigin = null
         return try {
-            leaseScript = WebViewCompat.addDocumentStartJavaScript(view, readAsset(LEASE_ASSET), setOf(origin))
+            leaseScript = WebViewCompat.addDocumentStartJavaScript(view, documentStartScript(), setOf(origin))
             leaseOrigin = origin
             true
         } catch (e: RuntimeException) {
@@ -93,6 +95,17 @@ class BridgeInstaller @Inject constructor(
             Log.w(TAG, "Couldn't add the session lease at document start", e)
             false
         }
+    }
+
+    /** The lease, after the script that compresses chat saves. Without that one saves go out as they are. */
+    private fun documentStartScript(): String {
+        val compressSaves = try {
+            readAsset(COMPRESS_SAVES_ASSET)
+        } catch (e: IOException) {
+            Log.w(TAG, "Couldn't read $COMPRESS_SAVES_ASSET", e)
+            ""
+        }
+        return compressSaves + "\n" + readAsset(LEASE_ASSET)
     }
 
     /**
@@ -130,6 +143,7 @@ class BridgeInstaller @Inject constructor(
         val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice-services.js", "web/voice-own.js", "web/voice-fix.js", "web/voice-to-text.js", "web/voice-words.js", "web/voice.js", "web/picture-request.js", "web/picture-routes.js", "web/picture-services.js", "web/picture-ask.js", "web/picture-maker.js", "web/picture-own.js", "web/picture-view.js", "web/picture-offer.js", "web/pictures.js", "web/gallery.js", "web/real-time.js", "web/presets.js", "web/lorebook-import.js", "web/bridge.js")
         const val CLEAN_THEME_ASSET = "web/clean-theme.css"
         const val CLEAN_THEME_STYLE_ID = "tt-clean-theme"
+        const val COMPRESS_SAVES_ASSET = "web/compress-saves.js"
         const val LEASE_ASSET = "web/session-lease.js"
     }
 }
