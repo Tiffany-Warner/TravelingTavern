@@ -518,7 +518,10 @@ sealed interface BridgeMessage {
     @Serializable
     data class PictureSetUp(val characterId: String, val chatFile: String, val isSelfie: Boolean) : BridgeMessage
 
-    /** A tap on a picture in the chat: the message sent at [sendDate], which shows picture [index] of its [pictures]. */
+    /**
+     * A tap on a picture in the chat: message [messageId], sent at [sendDate], which shows picture [index] of its [pictures].
+     * [isHidden]: the chat's AI doesn't get it.
+     */
     @Serializable
     data class PictureOpened(
         val characterId: String,
@@ -526,7 +529,9 @@ sealed interface BridgeMessage {
         val sendDate: String,
         val name: String = "",
         val index: Int = 0,
-        val pictures: List<Item> = emptyList()
+        val pictures: List<Item> = emptyList(),
+        val messageId: Int,
+        val isHidden: Boolean = false
     ) : BridgeMessage {
         @Serializable
         data class Item(val path: String, val shows: String = "") {

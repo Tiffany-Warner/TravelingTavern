@@ -64,6 +64,7 @@ data class LargePictureActions(
     val onNext: () -> Unit = {},
     val onSave: () -> Unit = {},
     val onCopy: () -> Unit = {},
+    val onToggleHidden: () -> Unit = {},
     val onChange: () -> Unit = {},
     val onAskToDelete: () -> Unit = {},
     val onDelete: () -> Unit = {},
@@ -91,6 +92,7 @@ fun LargePictureScreen(onBack: () -> Unit, viewModel: LargePictureViewModel, cha
             onNext = viewModel::next,
             onSave = viewModel::save,
             onCopy = viewModel::copy,
+            onToggleHidden = viewModel::toggleHidden,
             onChange = { change.open(shown.picture.toChange()) },
             onAskToDelete = viewModel::askToDelete,
             onDelete = viewModel::delete,
@@ -123,6 +125,7 @@ private fun LargePictureEvent.text(resources: Resources): String? = when (this) 
     LargePictureEvent.Copied -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) resources.getString(R.string.large_picture_copied) else null
     LargePictureEvent.NotCopied -> resources.getString(R.string.large_picture_not_copied)
     is LargePictureEvent.NotDeleted -> resources.getString(why.textRes())
+    is LargePictureEvent.NotHidden -> resources.getString(why.textRes())
     LargePictureEvent.Gone -> null
 }
 
@@ -143,7 +146,7 @@ fun LargePictureContent(
             val screenHeight = maxHeight
             Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 ZoomablePicture(picture, maxHeight = screenHeight, onPrevious = actions.onPrevious, onNext = actions.onNext)
-                WhatItShows(picture.shown.shows, actions.onChange)
+                WhatItShows(picture.shown.shows, picture.isHidden, actions.onChange)
             }
         }
     }
@@ -161,7 +164,7 @@ fun LargePictureContent(
 }
 
 @Composable
-private fun WhatItShows(text: String, onChange: () -> Unit) {
+private fun WhatItShows(text: String, isHidden: Boolean, onChange: () -> Unit) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.large_picture_shows),
@@ -170,6 +173,7 @@ private fun WhatItShows(text: String, onChange: () -> Unit) {
             modifier = Modifier.semantics { heading() }
         )
         Text(text, style = MaterialTheme.typography.bodyLarge)
+        WhoReadsIt(isHidden)
         ChangeButton(onChange)
     }
 }
@@ -202,6 +206,7 @@ private fun LargePictureBar(state: LargePictureUiState, actions: LargePictureAct
             IconButton(onClick = actions.onSave, enabled = !state.isTaking) {
                 Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.large_picture_save))
             }
+            HideFromAiButton(state.picture.isHidden, enabled = !state.isHiding, onClick = actions.onToggleHidden)
             IconButton(onClick = { isMenuOpen = true }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
             }
@@ -232,7 +237,9 @@ private val previewState = LargePictureUiState(
         sendDate = "",
         name = "Ivy",
         index = 1,
-        pictures = List(3) { ShownPicture("$it", "", "Dark green raincoat with the hood down, on a rainy city street at night.") }
+        pictures = List(3) { ShownPicture("$it", "", "Dark green raincoat with the hood down, on a rainy city street at night.") },
+        messageId = 4,
+        isHidden = false
     )
 )
 

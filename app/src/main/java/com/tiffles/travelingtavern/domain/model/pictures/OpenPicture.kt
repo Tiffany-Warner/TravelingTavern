@@ -7,13 +7,18 @@ data class ShownPicture(val path: String, val url: String, val shows: String) {
     override fun toString() = "ShownPicture"
 }
 
-/** A picture message of [name]'s in [chat], sent at [sendDate], with one or more [pictures], of which number [index] shows. */
+/**
+ * A picture message of [name]'s in [chat], number [messageId] there and sent at [sendDate], with one or more [pictures], of which
+ * number [index] shows. [isHidden]: the chat's AI doesn't get the message, so it knows nothing of its pictures.
+ */
 data class OpenPicture(
     val chat: ChatRef,
     val sendDate: String,
     val name: String,
     val index: Int,
-    val pictures: List<ShownPicture>
+    val pictures: List<ShownPicture>,
+    val messageId: Int,
+    val isHidden: Boolean
 ) {
     /** The one that shows. */
     val shown: ShownPicture get() = pictures[index]
