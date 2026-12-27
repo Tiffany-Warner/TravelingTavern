@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.domain.model.voice.HeardResult
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
+import com.tiffles.travelingtavern.domain.model.voice.PlayingEnd
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
@@ -304,10 +305,16 @@ class OwnVoiceNoteRepositoryImplTest {
     fun `playing makes a sound file and takes it away again`() = runBlocking {
         val recording = recorded()
         var played: WavAudio? = null
-        coEvery { player.play(any(), any()) } answers { played = WavAudio.read(firstArg()); true }
-        assertTrue(repository.play(recording))
+        val places = mutableListOf<Duration>()
+        coEvery { player.playFrom(any(), 2.seconds, any()) } answers {
+            played = WavAudio.read(firstArg())
+            thirdArg<(Duration) -> Unit>()(3.seconds)
+            PlayingEnd.Interrupted
+        }
+        assertEquals(PlayingEnd.Interrupted, repository.play(recording, 2.seconds) { places += it })
+        assertEquals(listOf(3.seconds), places)
         assertEquals(6.seconds, played?.length)
         assertEquals(listOf("${recording.id}.pcm"), leftFiles())
-        assertFalse("its file is gone", repository.play(recording.copy(id = "gone")))
+        assertEquals("its file is gone", PlayingEnd.Failed, repository.play(recording.copy(id = "gone"), Duration.ZERO) {})
     }
 }

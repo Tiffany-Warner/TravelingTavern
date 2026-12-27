@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.model.voice.HeardResult
+import com.tiffles.travelingtavern.domain.model.voice.PlayingEnd
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState.Idle
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,13 +68,16 @@ class VoiceNoteViewModelTest {
 
     private fun TestScope.recordingViewModel() = viewModel().also { it.start(here.chatFile, mayRecord = true) }
 
-    /** Recorded, and kept in the bar since the app went away. */
-    private fun TestScope.keptViewModel() = recordingViewModel().also { it.onBarHidden() }
+    /** Recorded and stopped. */
+    private fun TestScope.keptViewModel() = recordingViewModel().also { it.stop() }
+
+    /** With its words, after a send that didn't work. */
+    private val sendable get() = Kept(notes.recording, words = "I made it home.")
 
     private val VoiceNoteViewModel.state get() = uiState.value
 
     @Test
-    fun `a tap records at once, and Send sends the words in that chat`() = runTest(dispatcher) {
+    fun `a tap records at once, Stop keeps it, and Send sends the words in that chat`() = runTest(dispatcher) {
         val vm = viewModel()
         assertEquals(Idle, vm.state)
         vm.start(here.chatFile, mayRecord = true)
@@ -80,6 +85,12 @@ class VoiceNoteViewModelTest {
         notes.onHeard(1.seconds, 40)
         notes.onHeard(2.seconds, 60)
         assertEquals(Recording(2.seconds, listOf(40, 60)), vm.state)
+
+        vm.send()
+        assertTrue("there is no Send while recording", vm.state is Recording)
+        vm.stop()
+        assertEquals(Kept(notes.recording), vm.state)
+        assertEquals("nothing is asked for or sent before a tap", 0, notes.heardTimes + notes.sent.size)
 
         notes.sendGate = CompletableDeferred()
         vm.send()
@@ -133,13 +144,13 @@ class VoiceNoteViewModelTest {
     fun `less than a second is thrown away without a word, and a microphone that fails says so`() = runTest(dispatcher) {
         notes.recorded = RecordingResult.TooShort
         val vm = recordingViewModel()
-        vm.send()
+        vm.stop()
         assertEquals(Idle, vm.state)
         assertTrue(events.isEmpty())
 
         notes.recorded = RecordingResult.Failed
         vm.start(here.chatFile, mayRecord = true)
-        vm.send()
+        vm.stop()
         assertEquals(Idle, vm.state)
         assertEquals(listOf<VoiceNoteEvent>(VoiceNoteEvent.NotRecorded), events)
         assertEquals(0, notes.heardTimes)
@@ -155,7 +166,7 @@ class VoiceNoteViewModelTest {
         val vm = keptViewModel()
         problems.forEach { (heard, problem) ->
             notes.heard = heard
-            vm.send()
+            if (heard == HeardResult.NoWords) vm.send() else vm.tryAgain()
             assertEquals(Kept(notes.recording, problem), vm.state)
         }
         assertTrue(notes.sent.isEmpty())
@@ -166,21 +177,21 @@ class VoiceNoteViewModelTest {
     @Test
     fun `a send that failed is tried again with the same words`() = runTest(dispatcher) {
         notes.result = VoiceNoteSendResult.NotSent
-        val vm = recordingViewModel()
+        val vm = keptViewModel()
         vm.send()
-        assertEquals(Kept(notes.recording, VoiceNoteProblem.NotSent), vm.state)
+        assertEquals(sendable.copy(problem = VoiceNoteProblem.NotSent), vm.state)
 
         notes.result = VoiceNoteSendResult.ChatLoading
-        vm.send()
-        assertEquals(Kept(notes.recording, VoiceNoteProblem.ChatLoading), vm.state)
+        vm.tryAgain()
+        assertEquals(sendable.copy(problem = VoiceNoteProblem.ChatLoading), vm.state)
 
         notes.result = VoiceNoteSendResult.ChatNotLoaded
-        vm.send()
-        assertEquals(Kept(notes.recording, VoiceNoteProblem.ChatNotLoaded), vm.state)
+        vm.tryAgain()
+        assertEquals(sendable.copy(problem = VoiceNoteProblem.ChatNotLoaded), vm.state)
 
         notes.result = VoiceNoteSendResult.NotConnected
-        vm.send()
-        assertEquals(Kept(notes.recording), vm.state)
+        vm.tryAgain()
+        assertEquals(sendable, vm.state)
         assertEquals(listOf<VoiceNoteEvent>(VoiceNoteEvent.NotConnected), events)
 
         notes.result = VoiceNoteSendResult.Sent
@@ -199,6 +210,7 @@ class VoiceNoteViewModelTest {
 
         notes.hearGate = CompletableDeferred()
         vm.start(here.chatFile, mayRecord = true)
+        vm.stop()
         vm.send()
         vm.discard()
         assertEquals(Idle, vm.state)
@@ -208,6 +220,7 @@ class VoiceNoteViewModelTest {
         notes.hearGate = null
         notes.sendGate = CompletableDeferred()
         vm.start(here.chatFile, mayRecord = true)
+        vm.stop()
         vm.send()
         vm.discard()
         assertEquals(Idle, vm.state)
@@ -223,7 +236,8 @@ class VoiceNoteViewModelTest {
 
     @Test
     fun `hidden, a recording is kept and waits for a tap, and a send goes on`() = runTest(dispatcher) {
-        val vm = keptViewModel()
+        val vm = recordingViewModel()
+        vm.onBarHidden()
         assertEquals(Kept(notes.recording), vm.state)
         assertEquals(0, notes.heardTimes)
 
@@ -267,23 +281,180 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `a kept recording plays to its end, or until Stop, Send or Home`() = runTest(dispatcher) {
+    fun `Pause keeps the place, the end starts over, and a call only pauses`() = runTest(dispatcher) {
         val vm = keptViewModel()
         vm.togglePlay()
-        assertEquals(Kept(notes.recording, isPlaying = true), vm.state)
-        notes.playing?.complete(true)
-        assertEquals(Kept(notes.recording), vm.state)
+        notes.onPlayed(2.seconds)
+        assertEquals(Kept(notes.recording, isPlaying = true, played = 2.seconds), vm.state)
+        vm.togglePlay()
+        assertEquals(Kept(notes.recording, played = 2.seconds), vm.state)
+        assertEquals(1, notes.cancelled)
 
-        listOf(vm::togglePlay, vm::onBarHidden).forEachIndexed { times, stop ->
-            vm.togglePlay()
-            stop()
-            assertEquals(Kept(notes.recording), vm.state)
-            assertEquals(times + 1, notes.cancelled)
-        }
+        vm.togglePlay()
+        notes.onPlayed(3.seconds)
+        notes.playing?.complete(PlayingEnd.Interrupted)
+        assertEquals(Kept(notes.recording, played = 3.seconds), vm.state)
+
+        vm.togglePlay()
+        notes.playing?.complete(PlayingEnd.Failed)
+        assertEquals("a refused Play keeps the place too", Kept(notes.recording, played = 3.seconds), vm.state)
+
+        vm.togglePlay()
+        notes.playing?.complete(PlayingEnd.Finished)
+        assertEquals(Kept(notes.recording), vm.state)
+        vm.togglePlay()
+        assertEquals(listOf(0.seconds, 2.seconds, 3.seconds, 3.seconds, 0.seconds), notes.playedFrom)
+    }
+
+    @Test
+    fun `Home, Send, Record again and the trash can stop playing`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        vm.togglePlay()
+        vm.onBarHidden()
+        assertEquals(Kept(notes.recording), vm.state)
+        assertEquals(1, notes.cancelled)
+
         vm.togglePlay()
         vm.send()
-        assertEquals(3, notes.cancelled)
+        assertEquals(2, notes.cancelled)
         assertEquals(Idle, vm.state)
+
+        vm.start(here.chatFile, mayRecord = true)
+        vm.stop()
+        vm.togglePlay()
+        vm.recordAgain(mayRecord = true)
+        assertEquals(3, notes.cancelled)
+        assertTrue(vm.state is Recording)
+
+        vm.stop()
+        vm.togglePlay()
+        vm.discard()
+        assertEquals(4, notes.cancelled)
+        assertEquals(Idle, vm.state)
+    }
+
+    @Test
+    fun `the arrow makes the words once, shows and hides them, and sends nothing`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        notes.hearGate = CompletableDeferred()
+        vm.toggleWords()
+        assertEquals(Kept(notes.recording, showsWords = true), vm.state)
+        vm.togglePlay()
+        vm.toggleWords()
+        vm.toggleWords()
+        assertEquals("listening and hiding don't stop it", 0, notes.cancelled)
+        vm.onBarHidden()
+        notes.hearGate?.complete(Unit)
+        assertEquals(sendable.copy(showsWords = true), vm.state)
+        vm.toggleWords()
+        assertEquals(sendable, vm.state)
+        vm.toggleWords()
+        assertEquals(1, notes.heardTimes)
+        assertTrue(notes.sent.isEmpty())
+
+        vm.send()
+        assertEquals(listOf(here to "I made it home."), notes.sent)
+        assertEquals("the same words", 1, notes.heardTimes)
+    }
+
+    @Test
+    fun `Send waits for the words that are still being made`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        notes.hearGate = CompletableDeferred()
+        vm.toggleWords()
+        vm.send()
+        assertEquals(Sending(notes.recording), vm.state)
+        assertTrue(notes.sent.isEmpty())
+        notes.hearGate?.complete(Unit)
+        assertEquals(1, notes.heardTimes)
+        assertEquals(1, notes.sent.size)
+        assertEquals(Idle, vm.state)
+    }
+
+    @Test
+    fun `Try again after the arrow never sends, and after Send it does`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        notes.heard = HeardResult.NoWords
+        vm.toggleWords()
+        assertEquals(Kept(notes.recording, VoiceNoteProblem.NoWords), vm.state)
+        notes.heard = HeardResult.Words("I made it home.")
+        vm.tryAgain()
+        assertEquals(sendable.copy(showsWords = true), vm.state)
+        assertTrue(notes.sent.isEmpty())
+        assertEquals(2, notes.heardTimes)
+
+        vm.recordAgain(mayRecord = true)
+        vm.stop()
+        notes.heard = HeardResult.Failed
+        notes.hearGate = CompletableDeferred()
+        vm.toggleWords()
+        vm.send()
+        notes.hearGate?.complete(Unit)
+        assertEquals("Send was the last tap", Kept(notes.recording, VoiceNoteProblem.NotHeard), vm.state)
+        notes.heard = HeardResult.Words("I made it home.")
+        vm.tryAgain()
+        assertEquals(1, notes.sent.size)
+        assertEquals(4, notes.heardTimes)
+    }
+
+    @Test
+    fun `a corrected text is what is sent, and only Save takes it`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        vm.toggleWords()
+        vm.fixWords()
+        val open = vm.state as Kept
+        assertEquals("I made it home.", open.fixing)
+        assertFalse("nothing changed", open.canSaveFix)
+        vm.onFixChange(" ")
+        assertFalse((vm.state as Kept).canSaveFix)
+        vm.onFixChange("I made it.")
+        vm.closeFix()
+        assertEquals(sendable.copy(showsWords = true), vm.state)
+
+        vm.fixWords()
+        vm.onFixChange("I made it. ")
+        vm.saveFix()
+        assertEquals(sendable.copy(words = "I made it.", showsWords = true), vm.state)
+        assertTrue(notes.sent.isEmpty())
+        vm.send()
+        assertEquals(listOf(here to "I made it."), notes.sent)
+        assertEquals(1, notes.heardTimes)
+    }
+
+    @Test
+    fun `Record again throws away the old one and its words, and a late answer never shows`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        notes.hearGate = CompletableDeferred()
+        vm.toggleWords()
+        vm.recordAgain(mayRecord = true)
+        assertTrue(vm.state is Recording)
+        assertEquals(listOf(notes.recording), notes.discarded)
+        assertEquals(1, notes.cancelled)
+        vm.stop()
+        notes.hearGate?.complete(Unit)
+        assertEquals("hidden again, and not asked for", Kept(notes.recording), vm.state)
+        assertEquals(1, notes.heardTimes)
+    }
+
+    @Test
+    fun `Record again keeps the old one until the new one can start`() = runTest(dispatcher) {
+        val vm = keptViewModel()
+        connections.connection.value = connection(connected = false)
+        vm.recordAgain(mayRecord = true)
+        connections.connection.value = null
+        vm.recordAgain(mayRecord = true)
+        vm.onBarHidden()
+        advanceTimeBy(2.seconds)
+        connections.connection.value = connection(connected = true)
+        vm.recordAgain(mayRecord = false)
+        assertEquals(listOf(VoiceNoteEvent.NotConnected, VoiceNoteEvent.AskForMicrophone), events)
+        assertEquals(Kept(notes.recording), vm.state)
+        assertTrue(notes.discarded.isEmpty())
+        assertEquals(1, notes.recordings)
+
+        vm.onMicrophoneAllowed(here.chatFile)
+        assertTrue(vm.state is Recording)
+        assertEquals(listOf(notes.recording), notes.discarded)
     }
 
     @Test

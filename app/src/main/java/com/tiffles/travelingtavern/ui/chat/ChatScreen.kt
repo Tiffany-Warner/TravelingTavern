@@ -8,10 +8,13 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -52,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +86,6 @@ import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
 import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
-import com.tiffles.travelingtavern.ui.chat.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.chat.pictures.ChatPictures
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureHost
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureViewModel
@@ -95,11 +98,13 @@ import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
 import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheetHost
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
+import com.tiffles.travelingtavern.ui.chat.voice.FixRecordedTextHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteViewModel
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteEffects
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteViewModel
+import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.chat.voice.mayRecord
 import com.tiffles.travelingtavern.ui.components.StuckPageBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
@@ -222,6 +227,7 @@ fun ChatScreen(
         onSent = viewModel::onVoiceNoteSent,
         onOpenApiConnections = onOpenApiConnections
     )
+    (uiState as? ChatUiState.Ready)?.let { FixRecordedTextHost(voiceNote, characterName = it.character.name, voiceNoteViewModel) }
     FixVoiceNoteHost(
         viewModel = fixVoiceNoteViewModel,
         recorder = voiceNoteViewModel,
@@ -313,9 +319,14 @@ fun ChatScreen(
             onOpenChatDisplay = displayViewModel::open,
             voiceNote = VoiceNoteActions(
                 onStart = { viewModel.followedChatFile?.let { voiceNoteViewModel.start(it, context.mayRecord()) } },
+                onStop = voiceNoteViewModel::stop,
                 onDiscard = voiceNoteViewModel::discard,
+                onRecordAgain = { voiceNoteViewModel.recordAgain(context.mayRecord()) },
                 onSend = voiceNoteViewModel::send,
+                onTryAgain = voiceNoteViewModel::tryAgain,
                 onTogglePlay = voiceNoteViewModel::togglePlay,
+                onToggleWords = voiceNoteViewModel::toggleWords,
+                onFixWords = voiceNoteViewModel::fixWords,
                 onOpenVoiceSettings = onOpenVoiceSettings
             )
         ),
@@ -594,9 +605,10 @@ fun ChatContent(
 
 /**
  * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell
- * and its top edge's screen Y to [onTopChange]. Scene and Voice note put the keyboard away for good: closing the
+ * and its top edge's screen Y to [onTopChange]. Scene and the microphone put the keyboard away for good: closing the
  * sheet or the recording bar doesn't bring it back.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MeasuredInputBar(
     ready: ChatUiState.Ready?,
@@ -608,6 +620,9 @@ private fun MeasuredInputBar(
 ) {
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
+    // The field keeps its focus when the keyboard is closed, and the keyboard can be a sheet's or the page's.
+    var isFieldFocused by remember { mutableStateOf(false) }
+    val isTyping = isFieldFocused && WindowInsets.isImeVisible && LocalWindowInfo.current.isWindowFocused
     ChatInputBar(
         text = input,
         generating = ready?.generating == true,
@@ -625,6 +640,9 @@ private fun MeasuredInputBar(
             focus.clearFocus()
             actions.onSceneClick()
         },
+        isTyping = isTyping,
+        onFieldFocusChange = { isFieldFocused = it },
+        characterName = ready?.character?.name.orEmpty(),
         voiceNote = voiceNote,
         voiceNoteActions = actions.voiceNote.copy(
             onStart = {

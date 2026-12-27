@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.voice.HeardResult
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
+import com.tiffles.travelingtavern.domain.model.voice.PlayingEnd
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
@@ -33,7 +34,11 @@ class FakeOwnVoiceNoteRepository : OwnVoiceNoteRepository {
     var heardTimes = 0
     val sent = mutableListOf<Pair<ChatRef, String>>()
     val discarded = mutableListOf<VoiceRecording>()
-    var playing: CompletableDeferred<Boolean>? = null
+    var playing: CompletableDeferred<PlayingEnd>? = null
+    var onPlayed: (Duration) -> Unit = {}
+
+    /** The places playing started from. */
+    val playedFrom = mutableListOf<Duration>()
 
     override suspend fun record(stop: Deferred<Unit>, onHeard: (Duration, Int) -> Unit): RecordingResult {
         recordings++
@@ -54,8 +59,10 @@ class FakeOwnVoiceNoteRepository : OwnVoiceNoteRepository {
         return result
     }
 
-    override suspend fun play(recording: VoiceRecording): Boolean {
-        val end = CompletableDeferred<Boolean>().also { playing = it }
+    override suspend fun play(recording: VoiceRecording, from: Duration, onPlayed: (Duration) -> Unit): PlayingEnd {
+        playedFrom += from
+        this.onPlayed = onPlayed
+        val end = CompletableDeferred<PlayingEnd>().also { playing = it }
         return countingCancels { end.await() }
     }
 

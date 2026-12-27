@@ -63,10 +63,56 @@ fun FixTextContent(
     onSave: (wantsReply: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    FixTextFields(
+        text = state.text,
+        detail = stringResource(R.string.voice_fix_detail),
+        onTextChange = onTextChange,
+        modifier = modifier.then(if (state.isSaving) Modifier.keepScreenOn() else Modifier),
+        readOnly = state.isSaving,
+        problem = state.problem?.let { stringResource(it.textRes()) }
+    ) {
+        SaveButtons(state, onSave)
+    }
+}
+
+/** The text of a recording that isn't sent yet, for [characterName]: Save only keeps it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FixRecordedTextSheet(
+    text: String,
+    canSave: Boolean,
+    characterName: String,
+    onTextChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
+        FixRecordedTextContent(text, canSave, characterName, onTextChange, onSave)
+    }
+}
+
+/** What [FixRecordedTextSheet] holds. */
+@Composable
+fun FixRecordedTextContent(text: String, canSave: Boolean, characterName: String, onTextChange: (String) -> Unit, onSave: () -> Unit) {
+    FixTextFields(text, detail = stringResource(R.string.own_voice_fix_detail, characterName), onTextChange = onTextChange) {
+        MainButton(stringResource(R.string.own_voice_fix_save), enabled = canSave, onClick = onSave)
+    }
+}
+
+/** Fix the text: what it is, [detail], the field with [text], why it wasn't saved, and [buttons]. */
+@Composable
+private fun FixTextFields(
+    text: String,
+    detail: String,
+    onTextChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    problem: String? = null,
+    buttons: @Composable () -> Unit
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (state.isSaving) Modifier.keepScreenOn() else Modifier)
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
@@ -75,24 +121,22 @@ fun FixTextContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.voice_fix_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(
-                stringResource(R.string.voice_fix_detail),
+                detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         LongTextField(
-            value = state.text,
+            value = text,
             onValueChange = onTextChange,
             label = stringResource(R.string.voice_fix_title),
             showLabel = false,
             minLines = TEXT_LINES,
-            readOnly = state.isSaving,
+            readOnly = readOnly,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
         )
-        state.problem?.let {
-            ErrorLine(stringResource(it.textRes()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
-        SaveButtons(state, onSave)
+        problem?.let { ErrorLine(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        buttons()
     }
 }
 
@@ -100,20 +144,25 @@ fun FixTextContent(
 private fun SaveButtons(state: FixVoiceNoteUiState.FixingText, onSave: (wantsReply: Boolean) -> Unit) {
     val isLatest = state.note.isLatest
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = { onSave(isLatest) },
+        MainButton(
+            stringResource(if (isLatest) R.string.voice_fix_new_reply else R.string.voice_fix_only_save),
             enabled = state.canSave,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) {
-            if (state.isSaving) CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
-            Text(stringResource(if (isLatest) R.string.voice_fix_new_reply else R.string.voice_fix_only_save))
-        }
+            isBusy = state.isSaving,
+            onClick = { onSave(isLatest) }
+        )
         if (isLatest) {
             TextButton(onClick = { onSave(false) }, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.voice_fix_only_save))
             }
         }
+    }
+}
+
+@Composable
+private fun MainButton(label: String, enabled: Boolean, onClick: () -> Unit, isBusy: Boolean = false) {
+    Button(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        if (isBusy) CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
+        Text(label)
     }
 }
 
@@ -140,6 +189,7 @@ private fun FixTextPreview() = TravelingTavernTheme {
             FixTextContent(
                 FixVoiceNoteUiState.FixingText(note.copy(isLatest = false), problem = OwnVoiceNoteChange.Failed), onTextChange = {}, onSave = {}
             )
+            FixRecordedTextContent("I made it comb.", canSave = false, characterName = "Theo", onTextChange = {}, onSave = {})
         }
     }
 }

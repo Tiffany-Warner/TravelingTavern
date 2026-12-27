@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.chat.showNotConnected
+import com.tiffles.travelingtavern.ui.chat.voice.components.FixRecordedTextSheet
 import kotlinx.coroutines.launch
 
 /** Whether the app may use the microphone. */
@@ -46,7 +47,7 @@ internal fun VoiceNoteEffects(
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        if (isGranted) chatFile()?.let { viewModel.start(it, mayRecord = true) }
+        if (isGranted) chatFile()?.let(viewModel::onMicrophoneAllowed)
         else scope.launch { snackbarHostState.askForMicrophoneInSettings(context, resources) }
     }
     val sent by rememberUpdatedState(onSent)
@@ -68,6 +69,21 @@ internal fun VoiceNoteEffects(
     LifecycleStartEffect(viewModel) {
         onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.onBarHidden() }
     }
+}
+
+/** The sheet that corrects the words of a recording before it is sent to [characterName]. */
+@Composable
+internal fun FixRecordedTextHost(state: VoiceNoteUiState, characterName: String, viewModel: VoiceNoteViewModel) {
+    val kept = state as? VoiceNoteUiState.Kept ?: return
+    val text = kept.fixing ?: return
+    FixRecordedTextSheet(
+        text = text,
+        canSave = kept.canSaveFix,
+        characterName = characterName,
+        onTextChange = viewModel::onFixChange,
+        onSave = viewModel::saveFix,
+        onDismiss = viewModel::closeFix
+    )
 }
 
 /** Says that voice notes need the microphone; its button opens the app's page in the phone's settings. */

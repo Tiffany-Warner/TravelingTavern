@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.voice.HeardResult
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
+import com.tiffles.travelingtavern.domain.model.voice.PlayingEnd
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
 import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
@@ -37,8 +38,8 @@ interface OwnVoiceNoteRepository {
      */
     suspend fun send(chat: ChatRef, recording: VoiceRecording, words: String): VoiceNoteSendResult
 
-    /** Plays [recording] to its end; false when it can't be played. */
-    suspend fun play(recording: VoiceRecording): Boolean
+    /** Plays [recording] from the place [from] on. [onPlayed]: how far it is, some times a second. */
+    suspend fun play(recording: VoiceRecording, from: Duration, onPlayed: (Duration) -> Unit): PlayingEnd
 
     /** Deletes [recording] from the phone. */
     fun discard(recording: VoiceRecording)

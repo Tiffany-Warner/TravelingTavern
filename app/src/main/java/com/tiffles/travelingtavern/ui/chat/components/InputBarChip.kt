@@ -113,8 +113,8 @@ private fun InputBarChipPreview() {
     TravelingTavernTheme {
         Surface {
             Column {
-                InputBarChip(R.drawable.ic_mic, "Voice note", enabled = true, onClick = {})
-                InputBarChip(R.drawable.ic_mic, "Voice note", enabled = false, onClick = {})
+                InputBarChip(R.drawable.ic_mic, "Record again", enabled = true, onClick = {})
+                InputBarChip(R.drawable.ic_mic, "Record again", enabled = false, onClick = {})
                 InputBarChip(R.drawable.ic_movie, "Scene", enabled = true, onClick = {}, isOn = true)
             }
         }

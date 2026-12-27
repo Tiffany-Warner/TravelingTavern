@@ -22,6 +22,7 @@ import com.tiffles.travelingtavern.domain.model.voice.HeardResult
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
+import com.tiffles.travelingtavern.domain.model.voice.PlayingEnd
 import com.tiffles.travelingtavern.domain.model.voice.RecordingResult
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceNoteSendResult
@@ -167,16 +168,16 @@ class OwnVoiceNoteRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun play(recording: VoiceRecording): Boolean {
+    override suspend fun play(recording: VoiceRecording, from: Duration, onPlayed: (Duration) -> Unit): PlayingEnd {
         val wav = files.noteFile(".wav")
         return try {
             withContext(Dispatchers.IO) { samplesOf(files.recordingFile(recording.id)).writeTo(wav) }
-            player.play(wav) {}
+            player.playFrom(wav, from, onPlayed)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Not played: ${e.javaClass.simpleName}")
-            false
+            PlayingEnd.Failed
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { wav.delete() }
         }

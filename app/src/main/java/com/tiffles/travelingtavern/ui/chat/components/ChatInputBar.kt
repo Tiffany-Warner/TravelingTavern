@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -19,9 +20,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,15 +39,17 @@ import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneChip
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
 import com.tiffles.travelingtavern.ui.chat.voice.components.RecordingBar
+import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Chat screen's message bar: one rounded container holding the field, with Write for me and
- * Send pinned to its bottom-right corner, and below it the [persona] chip (once known), the Scene
- * chip and the Voice note chip; the last two work only while [chatShown], no reply is written and no [voiceNote] is
- * in the bar. The field grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its last line. While a reply is
- * generating, Stop replaces Send and Write for me is disabled, as it is until [chatShown]. While the user records a [voiceNote], its bar stands in
- * for the container. Voice typing is the keyboard's.
+ * The Chat screen's message bar: the microphone for a voice note, one rounded container holding the field, with Write for
+ * me and Send pinned to its bottom-right corner, and below them the [persona] chip (once known) and the Scene chip. Scene
+ * and the microphone work only while [chatShown] and no reply is written. The field grows upward to [MAX_FIELD_LINES]
+ * lines and the buttons stay on its last line. While a reply is generating, Stop replaces Send and Write for me is
+ * disabled, as it is until [chatShown]. While the user types ([isTyping]: the keyboard is open for the field), the chips are
+ * away and a small arrow in the microphone's place brings both back until the next change to the text. A [voiceNote] of the
+ * user's has its own bar in place of all this. Voice typing is the keyboard's.
  */
 @Composable
 fun ChatInputBar(
@@ -57,39 +66,59 @@ fun ChatInputBar(
     mindReadOn: Boolean = false,
     chatShown: Boolean = true,
     onSceneClick: () -> Unit = {},
+    isTyping: Boolean = false,
+    onFieldFocusChange: (Boolean) -> Unit = {},
+    characterName: String = "",
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     voiceNoteActions: VoiceNoteActions = VoiceNoteActions()
 ) {
+    var showsMore by remember { mutableStateOf(false) }
+    LaunchedEffect(isTyping) { if (!isTyping) showsMore = false }
+    val showsAll = !isTyping || showsMore
+    val areEnabled = chatShown && !generating
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (voiceNote == VoiceNoteUiState.Idle) {
-                MessageContainer(text, generating, canSend, canWriteForMe = chatShown && !generating, onTextChange, onSend, onWriteForMe, onStop)
+            if (voiceNote != VoiceNoteUiState.Idle) {
+                RecordingBar(voiceNote, characterName, voiceNoteActions)
             } else {
-                RecordingBar(
-                    state = voiceNote,
-                    onDiscard = voiceNoteActions.onDiscard,
-                    onSend = voiceNoteActions.onSend,
-                    onTogglePlay = voiceNoteActions.onTogglePlay,
-                    onOpenVoiceSettings = voiceNoteActions.onOpenVoiceSettings
-                )
-            }
-            val areEnabled = chatShown && !generating && voiceNote == VoiceNoteUiState.Idle
-            InputBarChipRow(first = persona?.let { { PersonaChip(persona = it, onClick = onPersonaClick) } }) {
-                SceneChip(mindReadOn = mindReadOn, enabled = areEnabled, onClick = onSceneClick)
-                InputBarChip(R.drawable.ic_mic, stringResource(R.string.own_voice_chip), enabled = areEnabled, onClick = voiceNoteActions.onStart)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    if (showsAll) RecordButton(enabled = areEnabled, onClick = voiceNoteActions.onStart) else ShowMoreButton { showsMore = true }
+                    MessageContainer(
+                        text, generating, canSend, canWriteForMe = areEnabled,
+                        onTextChange = {
+                            showsMore = false
+                            onTextChange(it)
+                        },
+                        onSend, onWriteForMe, onStop,
+                        modifier = Modifier.weight(1f).onFocusChanged { onFieldFocusChange(it.hasFocus) }
+                    )
+                }
+                if (showsAll) {
+                    InputBarChipRow(first = persona?.let { { PersonaChip(persona = it, onClick = onPersonaClick) } }) {
+                        SceneChip(mindReadOn = mindReadOn, enabled = areEnabled, onClick = onSceneClick)
+                    }
+                }
             }
         }
     }
 }
 
-/** The taps on the Voice note chip and in its bar. */
-data class VoiceNoteActions(
-    val onStart: () -> Unit = {},
-    val onDiscard: () -> Unit = {},
-    val onSend: () -> Unit = {},
-    val onTogglePlay: () -> Unit = {},
-    val onOpenVoiceSettings: () -> Unit = {}
-)
+/** On the last line of the field, like the buttons in it. */
+private val BesideField = Modifier.padding(end = 4.dp, bottom = 4.dp)
+
+@Composable
+private fun RecordButton(enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = BesideField) {
+        Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.own_voice_record))
+    }
+}
+
+@Composable
+private fun ShowMoreButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = BesideField) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.own_voice_show_more))
+    }
+}
 
 /** The rounded container: the field plus Write for me and Send / Stop. */
 @Composable
@@ -101,11 +130,11 @@ private fun MessageContainer(
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onWriteForMe: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         verticalAlignment = Alignment.Bottom
@@ -190,6 +219,16 @@ private fun ChatInputBarTextPreview() {
             onStop = {},
             persona = Persona("1-Mira.png", "Mira", "", "", null, isActive = true, isDefault = false),
             mindReadOn = true
+        )
+    }
+}
+
+@Preview(name = "Input bar · typing", showBackground = true)
+@Composable
+private fun ChatInputBarTypingPreview() {
+    TravelingTavernTheme {
+        ChatInputBar(
+            text = "I made it", generating = false, canSend = true, onTextChange = {}, onSend = {}, onWriteForMe = {}, onStop = {}, isTyping = true
         )
     }
 }
