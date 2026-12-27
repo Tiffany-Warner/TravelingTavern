@@ -1,7 +1,7 @@
 // TravelingTavern bridge part for a picture in the chat (Chat → Scene → Picture). Injected by the app after
 // picture-request.js, which has the texts and the requests, picture-routes.js (full SillyTavern's picture setup and connection
-// profiles), picture-view.js (pictures that are there already) and
-// picture-offer.js (the button Make selfie), and before bridge.js, which calls the factory below once with its kit and adds
+// profiles), picture-maker.js (asks for the picture), picture-own.js (a character's own picture), picture-view.js (pictures that
+// are there already) and picture-offer.js (the button Make selfie), and before bridge.js, which calls the factory below once with its kit and adds
 // the returned actions to window.__ttBridge. SillyTavern's names come only from window.__ttSelectors.
 //
 // One tap is at most one request to the chat AI, or the connection profile the user picked for it, which describes the moment,
@@ -33,10 +33,6 @@
     const MINIMUM_REPLY = 1000;
     const DESCRIBE_LIMIT_MS = 600000;
     const PORTRAIT_LIMIT_MS = 30000;
-    const REACH_LIMIT_MS = 10000;
-    const PICTURE_LIMIT_MS = 300000;
-    /** What is set up in full SillyTavern can be the user's own computer, which takes longer. */
-    const SETUP_LIMIT_MS = 900000;
     const UPLOAD_LIMIT_MS = 120000;
     const SAVE_LIMIT_MS = 55000;
     const POLL_MS = 500;
@@ -44,8 +40,6 @@
     const SLOW_AFTER_MS = 60000;
 
     const PORTRAIT_SIDE = 1024;
-    const PICTURE_SIDE = 2048;
-    const JPEG_QUALITY = 0.9;
 
     const PICTURE_CLASS = 'tt-picture';
     const CARDS_ID = 'tt-picture-cards';
@@ -84,6 +78,7 @@
         const M = S.message;
         const requests = window.__ttPictureRequest;
         const routes = window.__ttPictureRoutes(kit);
+        const maker = window.__ttPictureMaker(kit, routes);
 
         /**
          * The pictures that are made, waiting or failed, oldest first: `{ id, step, chat, name, user, kind, isInIt, profile, shows, … }`.
@@ -220,7 +215,7 @@
 
         /** Runs [start] with this tap as the only one; what it returns is why nothing was begun, null when it was. */
         async function onlyOne(start) {
-            if (isStarting || jobs.some(isAtWork)) return 'making';
+            if (isStarting || own.isMaking() || jobs.some(isAtWork)) return 'making';
             isStarting = true;
             try {
                 return await start();
@@ -357,13 +352,13 @@
                     return;
                 }
                 if (!await addPortrait(job)) return;
-                if (isFullSetup(job)) {
-                    if (await askFullSetup(job)) await add(job);
-                    return;
-                }
-                const picture = await ask(job);
-                if (!picture) return;
-                await keep(job, picture);
+                const made = await ask(job);
+                if (!made) return;
+                if (made.path) {
+                    job.path = made.path;
+                    goTo(job, 'waiting');
+                    await add(job);
+                } else await keep(job, made.picture);
             } catch (e) {
                 kit.postError('Picture not made: ' + (e && e.name));
                 if (!isWanted(job) || job.step === 'failed') return;
@@ -529,7 +524,7 @@
                     const response = await fetch(url, { signal: signal, cache: 'no-cache' });
                     isAnswered = true;
                     if (!response.ok) throw new Error('No portrait');
-                    return 'data:image/jpeg;base64,' + await window.__ttBase64Of(await scaled(await response.blob(), PORTRAIT_SIDE));
+                    return 'data:image/jpeg;base64,' + await window.__ttBase64Of(await maker.scaled(await response.blob(), PORTRAIT_SIDE));
                 });
             } catch (e) {
                 kit.postError('Portrait not read: ' + (e && e.name));
@@ -539,48 +534,7 @@
             return isWanted(job);
         }
 
-        /** [blob], a picture, as a JPEG of at most [side] pixels on its long side. */
-        async function scaled(blob, side) {
-            const image = await createImageBitmap(blob);
-            try {
-                const scale = Math.min(1, side / Math.max(image.width, image.height));
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(1, Math.round(image.width * scale));
-                canvas.height = Math.max(1, Math.round(image.height * scale));
-                const pen = canvas.getContext('2d');
-                // JPEG has no see-through parts: without this they turn black.
-                pen.fillStyle = '#ffffff';
-                pen.fillRect(0, 0, canvas.width, canvas.height);
-                pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-                const jpeg = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY); });
-                if (!jpeg) throw new Error('No picture');
-                return jpeg;
-            } finally {
-                image.close();
-            }
-        }
-
         // ---- 3: the picture
-
-        /** SillyTavern answers now. Without it a request that never left the phone couldn't be told from one that was lost on the way. */
-        async function isReachable() {
-            try {
-                await window.__ttLimited(REACH_LIMIT_MS, new AbortController(), function (signal) {
-                    return fetch(P.versionPath, { signal: signal, cache: 'no-store' });
-                });
-                return true;
-            } catch (e) {
-                return false;
-            }
-        }
-
-        /** SillyTavern can be asked for [job] now; false when it can't, or the user stopped it. */
-        async function canAsk(job) {
-            const isThere = await isReachable();
-            if (!isWanted(job)) return false;
-            if (!isThere) fail(job, { kind: 'notAsked' });
-            return isThere;
-        }
 
         function promptFor(job) {
             return requests.picturePrompt({
@@ -589,85 +543,35 @@
             });
         }
 
-        function isFullSetup(job) {
-            return job.profile.service === S.pictureServices.fullSetup;
-        }
-
-        /** Has SillyTavern make the picture with what is set up there, once. True when it is there: SillyTavern has saved it already. */
-        async function askFullSetup(job) {
-            if (!await canAsk(job)) return false;
-            const controller = job.controller = new AbortController();
-            job.isAsked = true;
-            store();
+        /** Asks for the picture, once: `{ picture }`, `{ path }` when SillyTavern has saved it already, or null when there is none. */
+        async function ask(job) {
+            job.controller = new AbortController();
             let answer;
             try {
-                answer = await window.__ttLimited(SETUP_LIMIT_MS, controller, function (signal) { return routes.askSetup(promptFor(job), signal); });
-            } catch (e) {
-                answer = { isLost: true };
+                answer = await maker.make({
+                    profile: job.profile, prompt: promptFor(job), portrait: job.hasPortrait ? job.portrait : null, controller: job.controller,
+                    isWanted: function () { return isWanted(job); },
+                    // Written down first: after a reload nobody else knows that it was asked for.
+                    onAsked: function () {
+                        job.isAsked = true;
+                        store();
+                    },
+                });
             } finally {
                 job.controller = null;
             }
-            if (!isWanted(job)) return false;
-            if (answer.path) {
-                job.path = answer.path;
-                goTo(job, 'waiting');
-                return true;
-            }
+            if (!answer) return null;
             if (answer.isStopped) {
                 remove(job);
                 kit.post('pictureStopped', {});
-            } else if (answer.isNotSetUp) {
-                job.isAsked = false;
-                fail(job, { kind: 'notSetUp' });
-            } else if (answer.isLost) fail(job, { kind: 'unknown', isLate: controller.signal.aborted });
-            else fail(job, { kind: 'refused', words: answer.words, isMute: answer.isMute === true });
-            return false;
-        }
-
-        /** Asks the picture service, once; the picture as a blob, or null when there is none. */
-        async function ask(job) {
-            const byChatRoute = await kit.pictureProfiles().asksByChatRoute();
-            if (!await canAsk(job)) return null;
-            const request = requests.requestFor(job.profile, promptFor(job), job.hasPortrait ? job.portrait : null, byChatRoute);
-            const controller = job.controller = new AbortController();
-            // Written down first: after a reload nobody else knows that it was asked for.
-            job.isAsked = true;
-            store();
-            let answer;
-            try {
-                answer = await window.__ttLimited(PICTURE_LIMIT_MS, controller, async function (signal) {
-                    return requests.readAnswer(await kit.postJson(kit.context(), request.path, request.body, signal), request.path);
-                });
-            } catch (e) {
-                // The session lease says so when it kept the request from being sent.
-                const isKeptBack = !controller.signal.aborted && P.notSent.test(String(e && e.message));
-                answer = { isLost: true, isLate: controller.signal.aborted, isKeptBack: isKeptBack };
-            } finally {
-                job.controller = null;
-            }
-            if (!isWanted(job)) return null;
-            if (answer.isLost) {
-                if (answer.isKeptBack) job.isAsked = false;
-                fail(job, answer.isKeptBack ? { kind: 'notAsked' } : { kind: 'unknown', isLate: answer.isLate === true });
                 return null;
             }
-            const picture = answer.picture ? await pictureIn(answer.picture) : null;
-            if (!isWanted(job)) return null;
-            if (!picture) fail(job, { kind: 'refused', words: answer.words || null, isMute: answer.isMute === true });
-            return picture;
-        }
-
-        /** The `data:` [url] as a JPEG to keep; null when it isn't a picture. */
-        async function pictureIn(url) {
-            try {
-                const text = atob(url.slice(url.indexOf(',') + 1));
-                const bytes = new Uint8Array(text.length);
-                for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i);
-                return await scaled(new Blob([bytes], { type: url.slice(5, url.indexOf(';')) }), PICTURE_SIDE);
-            } catch (e) {
-                kit.postError('Picture not read: ' + (e && e.name));
+            if (answer.problem) {
+                if (answer.problem.kind === 'notAsked' || answer.problem.kind === 'notSetUp') job.isAsked = false;
+                fail(job, answer.problem);
                 return null;
             }
+            return answer;
         }
 
         // ---- 4: keeping it
@@ -858,7 +762,7 @@
         // ---- What the app is told
 
         function tell() {
-            const state = { isMaking: jobs.some(isAtWork), isDescribing: jobs.some(function (job) { return job.step === 'describing' && !job.profile.describer; }) };
+            const state = { isMaking: own.isMaking() || jobs.some(isAtWork), isDescribing: jobs.some(function (job) { return job.step === 'describing' && !job.profile.describer; }) };
             const problem = jobs.filter(function (job) { return isHere(job) && job.step === 'failed' && job.problem.kind === 'notDescribed'; }).pop();
             const check = jobs.filter(function (job) { return isHere(job) && job.step === 'checking'; }).pop();
             const news = Object.assign(state, problem ? { problem: Object.assign({ id: problem.id, tries: problem.failures }, problem.problem.facts) } : {},
@@ -883,7 +787,7 @@
             store();
             safely(tell);
             safely(draw);
-            if (jobs.some(wouldBeLost)) return;
+            if (own.wouldBeLost() || jobs.some(wouldBeLost)) return;
             const waiting = whenDone;
             whenDone = [];
             waiting.forEach(function (next) { safely(next); });
@@ -1128,16 +1032,17 @@
             /** The picture at [path] was deleted: one that couldn't be saved before doesn't come back. */
             onDeleted: function (path) { jobs.filter(function (job) { return job.path === path; }).forEach(remove); },
         });
+        const own = window.__ttPictureOwn(kit, maker, { onlyOne: onlyOne, changed: changed });
         const offer = window.__ttPictureOffer(kit, {
             messages: messages, isPicture: isPicture, el: el, button: button, begin: begin,
             /** One picture at a time; and what is still open here comes first. */
-            isBlocked: function () { return isStarting || jobs.some(function (job) { return isAtWork(job) || isHere(job); }); },
+            isBlocked: function () { return isStarting || own.isMaking() || jobs.some(function (job) { return isAtWork(job) || isHere(job); }); },
         });
 
         return {
             actions: Object.assign({
                 makePicture: makePicture, explainPicture: explainPicture, changePicture: changePicture, dropPictureCheck: dropPictureCheck,
-            }, view.actions),
+            }, view.actions, own.actions),
             onReady: onReady,
             onDecorate: function () {
                 safely(dropOldCards);
@@ -1148,7 +1053,7 @@
             /** What runs is a question about the moment, not a reply. */
             isAskingQuietly: function () { return asking !== null; },
             writesChat: function () { return isSaving || view.isWriting(); },
-            busy: function () { return jobs.some(wouldBeLost); },
+            busy: function () { return own.wouldBeLost() || jobs.some(wouldBeLost); },
             busyWith: 'picture',
             onChange: function (next) { whenDone.push(next); },
             /** A picture the user deletes before it was saved doesn't come back. Its files go after the message. */

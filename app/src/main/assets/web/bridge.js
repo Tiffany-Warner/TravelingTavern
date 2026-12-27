@@ -4634,7 +4634,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-view.js, picture-offer.js and picture-ask.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern

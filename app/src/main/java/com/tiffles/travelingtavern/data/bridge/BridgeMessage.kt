@@ -457,6 +457,25 @@ sealed interface BridgeMessage {
         }
     }
 
+    /**
+     * How the character's own picture asked for as [requestId] ended: [ok] with the number of [pieces] to take with
+     * `ownPicturePiece`, or [error]: `making`, `failed`, `notAsked`, `notSetUp`, `stopped` (in SillyTavern), `unknown`
+     * ([isLate]: after the page's limit) or `refused`, with the service's own [words] if it had any; [isMute]: this
+     * SillyTavern can't pass them on. [toString] never shows them.
+     */
+    @Serializable
+    data class OwnPicture(
+        val requestId: String,
+        val ok: Boolean,
+        val pieces: Int = 0,
+        val error: String? = null,
+        val words: String? = null,
+        val isMute: Boolean = false,
+        val isLate: Boolean = false
+    ) : BridgeMessage {
+        override fun toString() = "OwnPicture(requestId=$requestId, ok=$ok, pieces=$pieces, error=$error)"
+    }
+
     /** The user stopped a picture that its service had been asked for already. */
     data object PictureStopped : BridgeMessage
 

@@ -59,6 +59,8 @@ import com.tiffles.travelingtavern.ui.characters.create.draft.DraftStep
 import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftQuestionDialog
 import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftResultPage
 import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftSheet
+import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePicturePage
+import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePictureViewModel
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
@@ -76,11 +78,13 @@ fun CreateCharacterScreen(
     onOpenVoice: (characterId: String) -> Unit = {},
     viewModel: CreateCharacterViewModel = hiltViewModel(),
     menuViewModel: CharacterMenuViewModel = hiltViewModel(),
+    generateViewModel: GeneratePictureViewModel = hiltViewModel(),
     onOpenRealTime: (() -> Unit)? = null
 ) {
     val currentOpenApiConnections by rememberUpdatedState(onOpenApiConnections)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val menuItems by menuViewModel.items.collectAsStateWithLifecycle()
+    val generate by generateViewModel.uiState.collectAsStateWithLifecycle()
     var pictureSheetOpen by rememberSaveable { mutableStateOf(false) }
     // A picked picture goes through the 2:3 crop step first; Cancel keeps the current picture.
     var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -99,25 +103,33 @@ fun CreateCharacterScreen(
     // Android may close the app from here on without another word.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.keepUnsaved() }
 
-    CreateCharacterContent(
-        uiState = uiState,
-        onBack = viewModel::back,
-        onFormChange = viewModel::update,
-        onChangePicture = { pictureSheetOpen = true },
-        onSave = viewModel::save,
-        onDiscard = viewModel::discard,
-        onKeepEditing = viewModel::keepEditing,
-        onRetryLoad = viewModel::retryLoad,
-        onOpenList = viewModel::openList,
-        menuItems = menuItems,
-        menuActions = CharacterMenuActions(
-            onLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
-            onPictures = { uiState.editingId?.let(onOpenPictures) },
-            onRealTime = onOpenRealTime,
-            onVoice = { uiState.editingId?.let(onOpenVoice) }
-        ),
-        draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
-    )
+    // The form's place on the page and what is unfolded there stay while a picture is generated in its place.
+    val pages = rememberSaveableStateHolder()
+    if (generate.isOpen) {
+        GeneratePicturePage(generateViewModel, uiState.form, onUse = { cropUri = it }, onOpenApiConnections = onOpenApiConnections)
+    } else {
+        pages.SaveableStateProvider(FORM_PAGE) {
+            CreateCharacterContent(
+                uiState = uiState,
+                onBack = viewModel::back,
+                onFormChange = viewModel::update,
+                onChangePicture = { pictureSheetOpen = true },
+                onSave = viewModel::save,
+                onDiscard = viewModel::discard,
+                onKeepEditing = viewModel::keepEditing,
+                onRetryLoad = viewModel::retryLoad,
+                onOpenList = viewModel::openList,
+                menuItems = menuItems,
+                menuActions = CharacterMenuActions(
+                    onLorebooks = { uiState.editingId?.let(onOpenLorebooks) },
+                    onPictures = { uiState.editingId?.let(onOpenPictures) },
+                    onRealTime = onOpenRealTime,
+                    onVoice = { uiState.editingId?.let(onOpenVoice) }
+                ),
+                draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
+            )
+        }
+    }
     uiState.cardLorebook?.let { offer ->
         CardLorebookSheet(
             offer = offer,
@@ -130,7 +142,10 @@ fun CreateCharacterScreen(
         KeptCharacterDialog(
             name = kept.card.name,
             onContinue = viewModel::continueKept,
-            onStartOver = viewModel::startOver,
+            onStartOver = {
+                generateViewModel.close()
+                viewModel.startOver()
+            },
             onLeave = viewModel::leaveKept
         )
     }
@@ -148,6 +163,12 @@ fun CreateCharacterScreen(
                     pictureSheetOpen = false
                     pickers.browseFiles()
                 },
+                onGenerate = if (menuItems.hasPictures) {
+                    {
+                        pictureSheetOpen = false
+                        generateViewModel.open()
+                    }
+                } else null,
                 // Create only, after a pick: a character in Edit always keeps a picture.
                 onUseDefault = if (!uiState.isEditing && uiState.pictureUri != null) {
                     {
@@ -166,6 +187,7 @@ fun CreateCharacterScreen(
             onUse = { crop ->
                 cropUri = null
                 viewModel.setPicture(pickedUri, crop)
+                generateViewModel.close()
             },
             onCancel = { cropUri = null }
         )

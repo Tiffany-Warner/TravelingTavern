@@ -39,7 +39,8 @@ fun PictureSheet(isWorking: Boolean, onDismiss: () -> Unit, content: @Composable
 
 /**
  * The Picture sheet's rows: Choose from photos (the photo picker), Browse files (the file
- * browser, for pictures outside the photo library), Use a character's picture (only with
+ * browser, for pictures outside the photo library), Generate a picture (only with [onGenerate]: a character's, once
+ * pictures are set up), Use a character's picture (only with
  * [onUseCharacter]), Use default picture (only with [onUseDefault]: Create a character, after a
  * pick, to go back to SillyTavern's default avatar; nothing saved, so no dialog), then Remove
  * picture in red (only with [onRemove], which callers pass only when there is a picture). While
@@ -50,6 +51,7 @@ fun PictureOptions(
     isWorking: Boolean,
     onChoosePhoto: () -> Unit,
     onBrowseFiles: () -> Unit,
+    onGenerate: (() -> Unit)? = null,
     onUseCharacter: (() -> Unit)? = null,
     onUseDefault: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null
@@ -58,6 +60,9 @@ fun PictureOptions(
         PictureSheetTitle(stringResource(R.string.picture_title))
         PictureOptionRow(R.drawable.ic_photo_library, R.string.picture_choose_photos, isWorking, onChoosePhoto)
         PictureOptionRow(R.drawable.ic_folder_open, R.string.picture_browse_files, isWorking, onBrowseFiles)
+        if (onGenerate != null) {
+            PictureOptionRow(R.drawable.ic_auto_fix_high, R.string.own_picture_title, isWorking, onGenerate)
+        }
         if (onUseCharacter != null) {
             PictureOptionRow(R.drawable.ic_people_outline, R.string.picture_use_character, isWorking, onUseCharacter)
         }

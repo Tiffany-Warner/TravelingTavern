@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.chat.pictures.large
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -19,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,9 +47,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -81,7 +83,7 @@ internal fun ZoomablePicture(picture: OpenPicture, maxHeight: Dp, onPrevious: ()
             is AsyncImagePainter.State.Success -> Unit
             else -> Box(Modifier.fillMaxWidth().heightIn(min = EMPTY_HEIGHT), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
-        if (picture.pictures.size > 1) Arrows(picture, onPrevious, onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+        if (picture.pictures.size > 1) PictureArrows(picture.index, picture.pictures.size, onPrevious, onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
     }
 }
 
@@ -123,9 +125,10 @@ internal fun NotLoaded(isGone: Boolean, onRetry: () -> Unit) {
 }
 
 @Preview
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NotLoadedPreview() {
-    TravelingTavernTheme { NotLoaded(isGone = false, onRetry = {}) }
+    TravelingTavernTheme { Surface { NotLoaded(isGone = false, onRetry = {}) } }
 }
 
 /** Two fingers zoom in, up to [MAX_ZOOM] times; one finger then moves the picture. Another [key] starts whole again. */
@@ -157,22 +160,23 @@ private fun Offset.within(size: IntSize, zoom: Float): Offset {
     return Offset(this.x.coerceIn(-x, x), this.y.coerceIn(-y, y))
 }
 
+/** Over a picture: which one of [count] shows, and the way to the others. */
 @Composable
-private fun Arrows(picture: OpenPicture, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier) {
+internal fun PictureArrows(index: Int, count: Int, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = ARROWS_ALPHA), CircleShape),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onPrevious, enabled = picture.hasPrevious) {
+        IconButton(onClick = onPrevious, enabled = index > 0) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.large_picture_previous))
         }
         Text(
-            stringResource(R.string.large_picture_number, picture.index + 1, picture.pictures.size),
+            stringResource(R.string.large_picture_number, index + 1, count),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        IconButton(onClick = onNext, enabled = picture.hasNext) {
+        IconButton(onClick = onNext, enabled = index < count - 1) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.large_picture_next))
         }
     }

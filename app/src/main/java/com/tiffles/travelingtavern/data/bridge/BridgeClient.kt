@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+import com.tiffles.travelingtavern.domain.model.pictures.OwnPictureWish
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
@@ -415,6 +416,30 @@ class BridgeClient @Inject constructor(
             }
         )
     )
+
+    /** Makes a picture for a character, outside any chat: one request to the picture service. Answered by `ownPicture` tagged [requestId] at its end. */
+    suspend fun makeOwnPicture(requestId: String, wish: OwnPictureWish) = run(
+        BridgeScript.call(
+            "makeOwnPicture", JsonPrimitive(requestId),
+            buildJsonObject {
+                put("profileId", wish.profileId)
+                put("shows", wish.shows)
+                put("style", wish.style)
+            }
+        )
+    )
+
+    /** Piece number [index] of the finished picture [requestId], in Base64; null when the page doesn't have it or didn't answer. Not gated: it only reads. */
+    suspend fun ownPicturePiece(requestId: String, index: Int): String? {
+        val value = evaluate(BridgeScript.call("ownPicturePiece", JsonPrimitive(requestId), JsonPrimitive(index)), PIECE_ANSWER) ?: return null
+        return runCatching { Json.decodeFromString<String?>(value) }.getOrNull()
+    }
+
+    /**
+     * Ends picture [requestId], and frees it if it is there already. Whether a service had been asked for it; null when the page
+     * didn't answer. Not gated: a Stop must always work.
+     */
+    suspend fun stopOwnPicture(requestId: String): Boolean? = evaluateForAnswer(BridgeScript.call("stopOwnPicture", JsonPrimitive(requestId)), LEASE_ANSWER)
 
     private fun SelfieDetails.toJson() = buildJsonObject {
         put("outfit", outfit)
@@ -1078,10 +1103,13 @@ class BridgeClient @Inject constructor(
     suspend fun leaseAction(function: String): Boolean? = evaluateForAnswer(BridgeScript.leaseCall(function), LEASE_ANSWER)
 
     /** Runs [script] unchecked. Whether its value is `true`, or null when the page doesn't answer within [limit]. */
-    private suspend fun evaluateForAnswer(script: String, limit: Duration): Boolean? = withContext(Dispatchers.Main) {
+    private suspend fun evaluateForAnswer(script: String, limit: Duration): Boolean? = evaluate(script, limit)?.let { it == "true" }
+
+    /** Runs [script] unchecked. Its value as JSON (`null` as text for nothing), or null when the page doesn't answer within [limit]. */
+    private suspend fun evaluate(script: String, limit: Duration): String? = withContext(Dispatchers.Main) {
         withTimeoutOrNull(limit) {
             suspendCancellableCoroutine { cont ->
-                holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value == "true") }
+                holder.webView.evaluateJavascript(script) { value -> if (cont.isActive) cont.resume(value.orEmpty()) }
             }
         }
     }

@@ -41,6 +41,7 @@ fun VoicePage(
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     Scaffold(
@@ -56,7 +57,8 @@ fun VoicePage(
                 actions = actions
             )
         },
-        bottomBar = bottomBar
+        bottomBar = bottomBar,
+        snackbarHost = snackbarHost
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize(), content = content)
     }

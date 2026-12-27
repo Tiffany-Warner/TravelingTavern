@@ -39,6 +39,7 @@ import com.tiffles.travelingtavern.data.pictures.PhotoStore
 import com.tiffles.travelingtavern.data.remote.OkHttpPictureDownloader
 import com.tiffles.travelingtavern.data.remote.PictureDownloader
 import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.OwnPictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PhonePictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PresetRepositoryImpl
@@ -87,6 +88,7 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.OwnPictureRepository
 import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
 import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import com.tiffles.travelingtavern.domain.repository.PresetRepository
@@ -212,6 +214,10 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPhonePictureRepository(impl: PhonePictureRepositoryImpl): PhonePictureRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOwnPictureRepository(impl: OwnPictureRepositoryImpl): OwnPictureRepository
 
     @Binds
     abstract fun bindPictureDownloader(impl: OkHttpPictureDownloader): PictureDownloader

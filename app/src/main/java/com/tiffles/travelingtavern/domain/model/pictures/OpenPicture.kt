@@ -17,9 +17,6 @@ data class OpenPicture(
 ) {
     /** The one that shows. */
     val shown: ShownPicture get() = pictures[index]
-
-    val hasPrevious: Boolean get() = index > 0
-    val hasNext: Boolean get() = index < pictures.lastIndex
 }
 
 /** What another picture is made from: the description of this one, which the user edits. */

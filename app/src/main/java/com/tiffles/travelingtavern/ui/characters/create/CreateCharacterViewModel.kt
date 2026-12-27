@@ -91,7 +91,7 @@ data class CardLorebookOffer(val entries: Int, val isAdding: Boolean = false, va
 enum class CardLoad { Loading, Failed, Loaded }
 
 /**
- * [pictureUri] is a picture picked on the phone (a content URI), [pictureCrop] the 2:3 part of it
+ * [pictureUri] is a picture picked on the phone (a content or file URI), [pictureCrop] the 2:3 part of it
  * the user framed. [isGenerating]: SillyTavern is
  * writing a reply, so Save waits (SillyTavern's own Create refuses meanwhile).
  *

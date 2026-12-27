@@ -25,7 +25,8 @@ import javax.inject.Inject
 
 /**
  * The sheet Your selfie for a picture in [chat], made with profile [profileId]. [checkId]: an AI wrote the texts, and the page
- * waits for the user. [isByProfile]: that was a connection profile, not the chat's AI. Without [isSelfie] it is another picture the user asked for, and [scene] is all of it.
+ * waits for the user. [isByProfile]: that was a connection profile, not the chat's AI. Without [isSelfie] it is another
+ * picture the user asked for, and [scene] is all of it.
  * [position]: null when the app has none to change. [problem]: why it wasn't begun.
  */
 data class YourSelfieUiState(

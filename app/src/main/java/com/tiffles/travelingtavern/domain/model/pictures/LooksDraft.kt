@@ -18,19 +18,21 @@ object LooksDraft {
     private val sentenceEnd = Regex("""[.!?…]["”')]*(?=\s|$)""")
 
     /** The request, from [card]'s name and description. */
-    fun prompt(card: CharacterCard): DraftPrompt = DraftPrompt(
-        system = INSTRUCTIONS,
+    fun prompt(card: CharacterCard): DraftPrompt = promptWith(INSTRUCTIONS, card)
+
+    internal fun promptWith(instructions: String, card: CharacterCard) = DraftPrompt(
+        system = instructions,
         user = DraftNames.toMarkers("The character's name: ${card.name.trim()}\n\nThe description:\n${card.description.trim()}")
     )
 
     /**
-     * What [answer] says about the character called [name], at most [PictureSettings.MAX_LOOKS] characters and always ending with a
+     * What [answer] says about the character called [name], at most [max] characters and always ending with a
      * whole sentence when something had to go. [cutOff]: its end is missing. Empty when nothing is left.
      */
-    fun read(answer: String, name: String, cutOff: Boolean): String {
+    fun read(answer: String, name: String, cutOff: Boolean, max: Int = PictureSettings.MAX_LOOKS): String {
         val text = DraftNames.fromMarkers(DraftAnswer.withoutThinking(answer)).replace("{{char}}", name).trim()
-        if (!cutOff && text.length <= PictureSettings.MAX_LOOKS) return text
-        val room = text.take(PictureSettings.MAX_LOOKS)
+        if (!cutOff && text.length <= max) return text
+        val room = text.take(max)
         return sentenceEnd.findAll(room).lastOrNull()?.let { room.take(it.range.last + 1) }.orEmpty()
     }
 }

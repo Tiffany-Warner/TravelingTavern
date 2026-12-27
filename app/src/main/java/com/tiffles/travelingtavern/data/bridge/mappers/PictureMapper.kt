@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.pictures.MomentDescriber
 import com.tiffles.travelingtavern.domain.model.pictures.MomentToCheck
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+import com.tiffles.travelingtavern.domain.model.pictures.OwnPictureFailure
 import com.tiffles.travelingtavern.domain.model.pictures.PictureKind
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
@@ -100,6 +101,17 @@ internal fun pictureRefusalOf(error: String?): PictureStart = when (error) {
     "memoryBusy" -> PictureStart.MemoryBooksWorking
     "full" -> PictureStart.Full
     else -> PictureStart.Failed
+}
+
+/** Why there is no picture for a character. */
+internal fun BridgeMessage.OwnPicture.failure(): OwnPictureFailure = when (error) {
+    "making" -> OwnPictureFailure.AlreadyMaking
+    "notAsked" -> OwnPictureFailure.NotAsked
+    "notSetUp" -> OwnPictureFailure.NotSetUp
+    "stopped" -> OwnPictureFailure.Stopped
+    "unknown" -> OwnPictureFailure.Unknown(isLate)
+    "refused" -> OwnPictureFailure.Refused(words, isMute)
+    else -> OwnPictureFailure.NotBegun
 }
 
 internal fun BridgeMessage.PictureState.Problem.toDomain() = UndescribedMoment(

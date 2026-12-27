@@ -2,7 +2,6 @@ package com.tiffles.travelingtavern.ui.characters.pictures.looks
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,14 +25,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,11 +40,8 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
-import com.tiffles.travelingtavern.domain.usecase.characters.DraftBlocker
-import com.tiffles.travelingtavern.ui.characters.create.draft.components.BlockerLine
-import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftFailureLine
+import com.tiffles.travelingtavern.ui.characters.create.draft.components.WriteForMe
 import com.tiffles.travelingtavern.ui.characters.create.draft.components.WritingContent
-import com.tiffles.travelingtavern.ui.chat.pictures.momentTextRes
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.components.InfoSheet
@@ -171,7 +162,11 @@ private fun Fields(state: CharacterLooksUiState, actions: CharacterLooksActions)
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.writing != null) WritingContent(state.writing.takingLong, actions.onStop) else WriteForMe(state, actions)
+            if (state.writing != null) {
+                WritingContent(state.writing.takingLong, actions.onStop)
+            } else {
+                WriteForMe(state.canWrite, state.blocker, state.failure, actions.onWrite, actions.onOpenApiConnections)
+            }
         }
     }
     if (showsInfo) {
@@ -181,42 +176,6 @@ private fun Fields(state: CharacterLooksUiState, actions: CharacterLooksActions)
             onDismiss = { showsInfo = false }
         )
     }
-}
-
-@Composable
-private fun WriteForMe(state: CharacterLooksUiState, actions: CharacterLooksActions) {
-    state.failure?.let { DraftFailureLine(it, actions.onOpenApiConnections, text = stringResource(it.looksTextRes())) }
-    OutlinedButton(
-        onClick = actions.onWrite,
-        enabled = state.canWrite,
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    ) {
-        Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))
-        Text(stringResource(R.string.looks_write))
-    }
-    // The failure already says the same about the connection.
-    val saidAbove = state.blocker == DraftBlocker.NotConnected && state.failure?.cause == DraftFailureCause.NotConnected
-    if (state.blocker != null && !saidAbove) {
-        BlockerLine(state.blocker, actions.onOpenApiConnections)
-    } else {
-        Text(
-            stringResource(R.string.looks_write_cost),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-/** Draft with AI's words for a failure, except where those are about the parts of a character or about the chat. */
-@StringRes
-private fun DraftFailure.looksTextRes(): Int = when {
-    cause == DraftFailureCause.Unknown && serviceWords != null -> R.string.draft_failed
-    cause == DraftFailureCause.Refused -> R.string.looks_failed_refused
-    else -> cause.momentTextRes()
 }
 
 @Composable

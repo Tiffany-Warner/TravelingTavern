@@ -94,6 +94,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Scene** | Tap **Scene** under a chat. Mind read: see what the character is secretly thinking. Stir things up: get a reply where something unexpected happens. Their side: get the last scene retold the way the character saw it. You can edit all three prompts |
 | ✅ | **Voice notes** | Send a voice note, and get one back: tap **Voice note** or **Scene** under a chat. Free with your phone's own voices and speech recognition, or use a voice service like ElevenLabs. The AI only gets the text, never your recording. Your phone's speech recognition may use the internet |
 | ✅ | **Pictures** | Get a selfie from your character, a picture of the scene, or one you describe: tap **Scene** under a chat, then **Picture**. Uses OpenRouter or Google AI Studio with your key, or whatever Image Generation is set up with in SillyTavern: pick one in **Settings → Image generation**. **Looks in pictures** says what never changes about a character: **Edit character → ⋮ → Picture settings**. Tap a picture to see it large, save or copy it, or change what it shows and make another. You can also let a character offer one when you ask for it in the chat: the same **Picture settings**. The service may charge for each picture |
+| ✅ | **Portraits** | Make a character's own picture: **Generate a picture** in the picture menu of a new character or Edit character. You describe it, or have your chat AI write that, then crop it like a photo |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
@@ -101,7 +102,6 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
-| 🔜 | **Portraits** | Make a picture for a new character, through OpenRouter or Google AI Studio |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 

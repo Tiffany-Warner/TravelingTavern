@@ -204,8 +204,9 @@ private fun CharacterRow(name: String, isInIt: Boolean, enabled: Boolean, onChan
     }
 }
 
+/** The picture profile that makes a picture, and a menu to pick another. */
 @Composable
-private fun ProfileField(profiles: List<PictureProfile>, selected: PictureProfile, enabled: Boolean, onPick: (id: String) -> Unit) {
+internal fun ProfileField(profiles: List<PictureProfile>, selected: PictureProfile, enabled: Boolean, onPick: (id: String) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         PickField(
