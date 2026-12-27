@@ -402,9 +402,14 @@ Scene: everything else`;
         return words.length <= MAX_WORDS ? words : words.slice(0, MAX_WORDS - 1).replace(/[\ud800-\udbff]$/, '').trimEnd() + '…';
     }
 
+    /** The folder for a character's pictures: their name without the signs that SillyTavern's server doesn't find a file by. */
+    function folderFor(name) {
+        return name.replace(/[#%?]/g, '').trim() || 'TravelingTavern';
+    }
+
     window.__ttPictureRequest = Object.freeze({
         originals: ORIGINALS, momentPrompt: momentPrompt, momentMessages: momentMessages, momentIn: momentIn, momentParts: momentParts, momentOf: momentOf, cutAtSentence: cutAtSentence,
         selfiePosition: selfiePosition, picturePrompt: picturePrompt, messageText: messageText, movedText: movedText,
-        requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn, shortWords: shortWords,
+        requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn, shortWords: shortWords, folderFor: folderFor,
     });
 })();

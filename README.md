@@ -95,13 +95,13 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. With character voices set up in **Settings → Voice**, they answer with one too, or you can ask for one with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), or with a voice service like ElevenLabs. The chat AI only gets the text, never your recording. If you pick a voice service to turn your recordings into text, that service gets them |
 | ✅ | **Pictures** | **Scene → Picture** makes a selfie, a picture of the scene, or one you describe. Tap a picture to see it large, save it, or change it and make another. Set it up in **Settings → Image generation** with OpenRouter, Google AI Studio, or whatever SillyTavern's Image Generation uses. The service may charge for each picture. Needs SillyTavern 1.19.1 or newer |
 | ✅ | **Portraits** | Make a character's own picture: describe it, or have your chat AI write that for you, then crop it like a photo |
+| ✅ | **Gallery** | All pictures of a character in one place: **Gallery** in a chat's ⋮ menu or in Edit character's. Tap one to see it large, swipe to the next, save, copy or delete it |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes. Your computer needs the TravelingTavern Extension for it ([more below](#-sillytavern-extensions)) |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
-| 🔜 | **Picture gallery** | All of a character's pictures on one page, to look at, save or delete |
 | 🔜 | **Lighter chat saving** | Chats are compressed when they save, so sending a message is faster on slow mobile data |
 | 🔜 | **Visual novel mode** | The character's picture fills the screen and their expression changes with the mood of each reply. One tap in the chat turns it on or off |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
