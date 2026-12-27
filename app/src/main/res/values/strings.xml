@@ -37,8 +37,8 @@
     <string name="full_sillytavern_banner">Changes here save to your SillyTavern, same as on desktop</string>
     <string name="full_sillytavern_banner_dismiss">Dismiss</string>
 
-    <string name="settings_group_you">You</string>
     <string name="settings_group_connection">Connection</string>
+    <string name="settings_group_chats">Chats</string>
     <string name="settings_group_sillytavern">SillyTavern</string>
     <string name="settings_group_this_app">This app</string>
     <string name="settings_personas">Personas</string>
@@ -1482,7 +1482,6 @@
     <string name="memory_job_notice_range">Messages %1$d–%2$d. You can keep chatting. Keep the app open until it\'s done.</string>
     <string name="memory_job_notice_body">You can keep chatting. Keep the app open until it\'s done.</string>
     <string name="memory_job_notice_close">Close notice</string>
-    <string name="settings_group_memories">Memories</string>
     <string name="settings_memory_books">Memory Books</string>
     <string name="settings_memory_books_default">Default profile: %1$s</string>
     <string name="settings_memory_books_unreadable">Couldn\'t read its settings</string>
