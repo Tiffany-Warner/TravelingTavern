@@ -67,6 +67,13 @@ class YourSelfieContentTest {
     }
 
     @Test
+    fun writtenByAConnectionProfile_saysSo() {
+        showSheet(empty.copy(checkId = "p1", isByProfile = true, outfit = "A coat"))
+        text(R.string.your_selfie_written_profile).assertIsDisplayed()
+        text(R.string.your_selfie_written).assertDoesNotExist()
+    }
+
+    @Test
     fun anotherPicture_hasOneField_andSaysWhatWentWrong() {
         showSheet(empty.copy(isSelfie = false, checkId = "p1", scene = "A red truck", position = null, problem = PictureStart.Busy))
         icon(R.string.your_selfie_outfit).assertDoesNotExist()

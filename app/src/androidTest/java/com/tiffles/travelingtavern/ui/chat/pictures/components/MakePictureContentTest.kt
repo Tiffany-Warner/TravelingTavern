@@ -19,6 +19,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureUiState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
@@ -70,6 +71,20 @@ class MakePictureContentTest {
         button().performClick()
         assertEquals(listOf(PictureKind.Scene, PictureKind.Other, "make"), taps)
         rule.onNodeWithText("Your chat AI describes the moment, then the picture service makes one picture. Both may charge for it.").assertExists()
+    }
+
+    @Test
+    fun aConnectionProfileThatDescribes_isNamedInTheCost() {
+        show(state.copy(profile = good.copy(describer = "c")))
+        rule.onNodeWithText("Your connection profile describes the moment, then the picture service makes one picture. Both may charge for it.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aConnectionProfileTheUserChecks_isNamedInTheCost() {
+        val settings = checkNotNull(state.settings).copy(selfieSetup = SelfieSetup.ChatAiChecked)
+        show(state.copy(settings = settings, profile = good.copy(describer = "c")))
+        rule.onNodeWithText("Your connection profile may charge for it. You check it before the picture is made.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

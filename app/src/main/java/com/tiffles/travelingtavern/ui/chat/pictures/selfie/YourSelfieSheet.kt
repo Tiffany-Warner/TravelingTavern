@@ -95,7 +95,9 @@ fun YourSelfieContent(state: YourSelfieUiState, actions: YourSelfieActions, modi
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            if (state.isWrittenByAi) QuietLine(stringResource(R.string.your_selfie_written))
+            if (state.isWrittenByAi) {
+                QuietLine(stringResource(if (state.isByProfile) R.string.your_selfie_written_profile else R.string.your_selfie_written))
+            }
         }
         if (state.isSelfie) SelfieFields(state, actions) else {
             Field(stringResource(R.string.large_picture_shows), state.scene, actions.onScene, PictureWish.MAX_DESCRIPTION, state.isStarting, lines = 3)

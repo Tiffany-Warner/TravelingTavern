@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The sheet Your selfie for a picture in [chat], made with profile [profileId]. [checkId]: the chat's AI wrote the texts, and
- * the page waits for the user. Without [isSelfie] it is another picture the user asked for, and [scene] is all of it.
+ * The sheet Your selfie for a picture in [chat], made with profile [profileId]. [checkId]: an AI wrote the texts, and the page
+ * waits for the user. [isByProfile]: that was a connection profile, not the chat's AI. Without [isSelfie] it is another picture the user asked for, and [scene] is all of it.
  * [position]: null when the app has none to change. [problem]: why it wasn't begun.
  */
 data class YourSelfieUiState(
@@ -34,6 +34,7 @@ data class YourSelfieUiState(
     val characterName: String,
     val isSelfie: Boolean = true,
     val checkId: String? = null,
+    val isByProfile: Boolean = false,
     val outfit: String = "",
     val scene: String = "",
     val looks: String = "",
@@ -97,6 +98,7 @@ class YourSelfieViewModel @Inject constructor(
             characterName = name,
             isSelfie = check.isSelfie,
             checkId = check.id,
+            isByProfile = profiles.settings.value?.profile(check.profileId)?.describer != null,
             outfit = check.outfit,
             scene = check.scene,
             looks = if (check.isSelfie) looks() else "",

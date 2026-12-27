@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.chat.pictures.components
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,14 +138,19 @@ private fun Choices(
             isWorking = state.isStarting,
             onClick = actions.onMake
         )
-        val note = when {
-            state.isMaking -> R.string.make_picture_busy
-            state.kind == PictureKind.Other -> R.string.make_picture_cost_service
-            state.setup == SelfieSetup.ChatAiChecked -> R.string.make_picture_cost_check
-            state.setup == SelfieSetup.Myself -> R.string.make_picture_cost_myself
-            else -> R.string.make_picture_cost_both
-        }
-        NoteUnderButton(stringResource(note))
+        NoteUnderButton(stringResource(if (state.isMaking) R.string.make_picture_busy else state.costRes(profile)))
+    }
+}
+
+/** Who may charge for a picture made with [profile]: a connection profile that describes the moment takes the chat AI's place. */
+@StringRes
+private fun MakePictureUiState.costRes(profile: PictureProfile): Int {
+    val byProfile = profile.describer != null
+    return when {
+        kind == PictureKind.Other -> R.string.make_picture_cost_service
+        setup == SelfieSetup.Myself -> R.string.make_picture_cost_myself
+        setup == SelfieSetup.ChatAiChecked -> if (byProfile) R.string.make_picture_cost_check_profile else R.string.make_picture_cost_check
+        else -> if (byProfile) R.string.make_picture_cost_both_profile else R.string.make_picture_cost_both
     }
 }
 

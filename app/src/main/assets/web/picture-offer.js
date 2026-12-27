@@ -11,12 +11,12 @@
     const OFFER_ID = 'tt-picture-offer';
     const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z"/></svg>';
     const LABELS = { selfie: 'Make selfie', picture: 'Make picture' };
-    /** By who sets up a selfie. */
-    const COSTS = {
-        ai: 'Your chat AI and your picture service may charge for it.',
-        check: 'Your chat AI may charge for it. You check it before the picture is made.',
-        me: 'You set it up first.',
-    };
+    /** Who may charge, by who sets up a selfie. [who]: who describes the moment. */
+    function costOf(setup, who) {
+        if (setup === 'me') return 'You set it up first.';
+        if (setup === 'check') return who + ' may charge for it. You check it before the picture is made.';
+        return who + ' and your picture service may charge for it.';
+    }
 
     /** [shared], from pictures.js: `{ messages, isPicture, isBlocked, begin, el, button }`. */
     window.__ttPictureOffer = function (kit, shared) {
@@ -76,7 +76,8 @@
             }
             const label = box.children[0].children[1];
             if (label.textContent !== LABELS[now.wish]) label.textContent = LABELS[now.wish];
-            if (box.children[1].textContent !== COSTS[now.setup]) box.children[1].textContent = COSTS[now.setup];
+            const cost = costOf(now.setup, kit.pictureProfiles().byDefault().describer ? 'Your connection profile' : 'Your chat AI');
+            if (box.children[1].textContent !== cost) box.children[1].textContent = cost;
             const isAtEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
             const messages = document.querySelectorAll(S.dom.chat + ' ' + S.chatScreen.message);
             const last = messages[messages.length - 1];

@@ -10,6 +10,9 @@ import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.pictures.MomentToCheck
 import com.tiffles.travelingtavern.domain.model.pictures.PictureKind
+import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
 import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
@@ -96,6 +99,16 @@ class YourSelfieViewModelTest {
         val details = pictures.made.single().second.selfie
         assertEquals(SelfieDetails("a blue scarf", "on a pier", "round glasses", "Theo looks away."), details)
         assertTrue(pictures.dropped.isEmpty())
+    }
+
+    @Test
+    fun `it knows that a connection profile wrote it`() = runTest {
+        val profile = PictureProfile("a", "Good", PictureService.Google, PictureModel("m", "M", takesPortrait = true))
+        for (describer in listOf(null, "c")) {
+            profiles.settings.value = PictureSettings(profiles = listOf(profile.copy(describer = describer)))
+            pictures.toCheck.value = check
+            assertEquals(describer != null, viewModel().uiState.value?.isByProfile)
+        }
     }
 
     @Test

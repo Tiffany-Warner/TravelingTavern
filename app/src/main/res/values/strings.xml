@@ -963,10 +963,13 @@
     <string name="make_picture_failed_unknown">SillyTavern didn\'t say why. Check that your AI is running, and that your key and credit are fine.</string>
     <string name="make_picture_next">Next</string>
     <string name="make_picture_cost_check">Your chat AI may charge for it. You check it before the picture is made.</string>
+    <string name="make_picture_cost_both_profile">Your connection profile describes the moment, then the picture service makes one picture. Both may charge for it.</string>
+    <string name="make_picture_cost_check_profile">Your connection profile may charge for it. You check it before the picture is made.</string>
     <string name="make_picture_cost_myself">You set it up first.</string>
     <string name="make_picture_full">This message has 20 pictures already. Delete one first.</string>
     <string name="your_selfie_title">Your selfie</string>
     <string name="your_selfie_written">Written by your chat AI. Change what you like.</string>
+    <string name="your_selfie_written_profile">Written by your connection profile. Change what you like.</string>
     <string name="your_selfie_outfit">Outfit</string>
     <string name="your_selfie_outfit_hint">What is %1$s wearing?</string>
     <string name="your_selfie_scene">Scene</string>
