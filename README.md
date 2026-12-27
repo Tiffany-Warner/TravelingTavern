@@ -211,7 +211,7 @@ Found a bug, or have a cool feature you'd like to see? [Open an issue](https://g
 
 ### Stack
 
-Kotlin + Jetpack Compose (Material 3), Hilt, Jetpack Navigation Compose, AndroidX WebKit (WebView + JS bridge), DataStore, Room, OkHttp, Coil, Kotlin Serialization. Min SDK 31 (Android 12), Target SDK 37.
+Kotlin + Jetpack Compose (Material 3), Hilt, Jetpack Navigation Compose, AndroidX WebKit (WebView + JS bridge), DataStore, Tink, OkHttp, Coil, Kotlin Serialization. Min SDK 31 (Android 12), Target SDK 37.
 
 ### Project docs
 
