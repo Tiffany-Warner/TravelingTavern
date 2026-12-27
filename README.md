@@ -37,9 +37,9 @@ A native Android app for your self-hosted [SillyTavern](https://github.com/Silly
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/media/mind-read.gif" alt="A secret thought under a reply with Mind read" width="220"><br>
-      <b>Read their mind</b><br>
-      See what your character is secretly thinking
+      <img src="docs/media/lorebooks.gif" alt="Importing a lorebook and opening an entry" width="220"><br>
+      <b>Bring your lorebooks</b><br>
+      Import one from a file, or make your own, and edit entries
     </td>
     <td align="center" width="33%">
       <img src="docs/media/create-character.gif" alt="Creating a character with Draft with AI" width="220"><br>
