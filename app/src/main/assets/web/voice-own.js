@@ -24,9 +24,6 @@
     const POLL_MS = 300;
     /** SillyTavern puts the message in the chat and saves it 100 ms later: often enough to mark it in between. */
     const TAKE_POLL_MS = 25;
-    /** SillyTavern saves a second after a message was deleted. */
-    const DELETE_SAVE_START_MS = 1500;
-    const DELETE_SAVE_LIMIT_MS = 60000;
 
     /**
      * [shared], from voice.js: `{ upload, deleteFile, onSent, onReplyOver, isSetUp, isFree, marksOf, bytesOf, isAbout, isSameChat }`.
@@ -189,39 +186,10 @@
 
         // ---- Deleting
 
-        /** Another chat has this message too: this one is a branch or checkpoint, or one was made from here on. */
-        function isInAnotherChat(id) {
-            const metadata = kit.context()[S.context.chatMetadata];
-            return !!(metadata && metadata[V.mainChat]) || messages().slice(id).some(function (message) {
-                const extra = (message && message[M.extra]) || {};
-                return (Array.isArray(extra[V.branches]) && extra[V.branches].length > 0) || !!extra[V.checkpoint];
-            });
-        }
-
-        /**
-         * Message [id] is about to be deleted. The returned function, called after that, deletes its audio files once
-         * the chat was saved without it; null when there is nothing to do. A file that another message or chat uses stays,
-         * and so does one whose chat couldn't be saved.
-         */
+        /** Message [id] is about to be deleted. Returns what then deletes its audio files, or null ([__ttFilesOfDeleted]). */
         function beforeDelete(id) {
-            const message = messages()[id];
-            const paths = Array.from(new Set(shared.marksOf(message).map(function (mark) { return mark.path; }).filter(Boolean)));
-            if (paths.length === 0 || isInAnotherChat(id)) return null;
-            const watch = kit.watchUpload(S.api.chatSaves[0], DELETE_SAVE_LIMIT_MS);
-            return async function () {
-                const script = await kit.scriptModule();
-                const left = messages();
-                if (!watch || left.length === 0 || left.indexOf(message) >= 0) return;
-                const used = left.flatMap(shared.marksOf).map(function (mark) { return mark.path; });
-                await pause(DELETE_SAVE_START_MS);
-                const until = Date.now() + DELETE_SAVE_LIMIT_MS;
-                while (!shared.isFree(script) && Date.now() < until) await pause(POLL_MS);
-                if (!await watch.uploaded()) {
-                    kit.postError('Voice note file kept: the chat was not saved');
-                    return;
-                }
-                paths.filter(function (path) { return used.indexOf(path) < 0; }).forEach(shared.deleteFile);
-            };
+            const pathsOf = function (message) { return shared.marksOf(message).map(function (mark) { return mark.path; }).filter(Boolean); };
+            return window.__ttFilesOfDeleted(kit, id, pathsOf, shared.isFree, shared.deleteFile);
         }
 
         return {

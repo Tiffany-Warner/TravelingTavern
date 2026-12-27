@@ -399,10 +399,19 @@
             uploadFolder: 'ch_name',
             uploadName: 'filename',
             uploadedPath: 'path',
+            /** POST { path }: 200, or 404 when the file is gone already. */
+            deletePath: '/api/images/delete',
+            deletedPath: 'path',
+            /** GET, without anything done: tells that SillyTavern can be reached. */
+            versionPath: '/version',
+            /** What the session lease says when it kept a request from being sent. */
+            notSent: /reply not started/,
             fileStart: 'tt-picture-',
             ownFile: /^\/?user\/images\/[^?#]*tt-picture-[^/?#]+$/,
             /** (message) draws a message at the end of the chat; the caller has added it to `chat`. */
             drawMessage: 'addOneMessage',
+            /** (messageId, message) draws a message again, its pictures too. Tells no extension. */
+            redrawMessage: 'updateMessageBlock',
             /** () scrolls down once the pictures in the chat have loaded. */
             scrollToMedia: 'scrollOnMediaLoad',
             /** What SillyTavern's own picture extension gives the message events as their type. */

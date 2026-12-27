@@ -58,11 +58,14 @@
                               .tt-voice-open on the message while its text shows
      .tt-voice-writing        a voice note that is being written: .tt-voice-dots instead of its text
      .tt-picture              a message with a picture the app made (pictures.js); .tt-picture-gone is its text when the
-                              file is missing. SillyTavern's own parts of it: .mes_media_wrapper, .mes_media_container
+                              file is missing, .tt-picture-pages the arrows (.tt-picture-page) and "2 of 3"
+                              (.tt-picture-page-number) on one with several. SillyTavern's own parts of it: .mes_media_wrapper, .mes_media_container
                               with .mes_img (.error) and .mes_img_controls, .mes_img_swipes (verified on 1.19.1, 1.20.1)
      #tt-picture-cards        the cards at the end of the chat while a picture is made or after that failed; each one is a
                               .tt-picture-job: .tt-picture-box (.tt-picture-head with -icon and -title, -bar, -line,
                               -buttons with .tt-picture-button) and .tt-picture-name
+     #tt-picture-offer        Make selfie or Make picture under a reply (picture-offer.js): .tt-picture-offer-button with
+                              -icon and -label, .tt-picture-offer-cost
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
@@ -947,7 +950,9 @@ body.tt-clean dialog.tt-driven::backdrop {
 
 /* ---- Pictures (pictures.js): the picture is the card. A tap on it is a tap on the message. */
 
-.tt-picture-gone {
+.tt-picture-gone,
+.tt-picture-pages,
+#tt-picture-offer {
     display: none;
 }
 
@@ -957,6 +962,60 @@ body.tt-clean #chat .mes.tt-picture:not(:has(#curEditTextarea)) .mes_block {
     max-width: 250px;
     border-radius: 16px;
     overflow: hidden;
+    position: relative;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+/* The bar looks lower than it is to the touch. It is dark in both themes, as it lies on a picture. */
+body.tt-clean #chat .mes.tt-picture .tt-picture-pages {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    height: 48px;
+    white-space: nowrap;
+    color: #ffffff;
+}
+
+body.tt-clean #chat .mes.tt-picture .tt-picture-pages::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0;
+    border-radius: 18px;
+    background: rgba(0, 0, 0, 0.65);
+}
+
+body.tt-clean .tt-picture-page {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+}
+
+body.tt-clean .tt-picture-page:disabled {
+    opacity: 0.38;
+}
+
+body.tt-clean .tt-picture-page svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+body.tt-clean .tt-picture-page-number {
+    position: relative;
+    font-size: 13px;
+    line-height: 20px;
 }
 
 body.tt-clean #chat .mes.tt-picture .mes_media_wrapper {
@@ -1114,6 +1173,44 @@ body.tt-clean .tt-picture-name {
     color: var(--tt-on-surface-variant);
 }
 
-body.tt-clean.tt-has-bg .tt-picture-name {
+body.tt-clean.tt-has-bg .tt-picture-name,
+body.tt-clean.tt-has-bg .tt-picture-offer-cost {
     color: rgba(255, 255, 255, 0.8);
+}
+
+/* Make selfie, under a reply when the user asked for one. It is no message. */
+body.tt-clean #tt-picture-offer {
+    display: block;
+    margin: 8px 0 12px;
+}
+
+body.tt-clean .tt-picture-offer-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 20px 0 16px;
+    border: none;
+    border-radius: 24px;
+    background: var(--tt-primary-container);
+    color: var(--tt-on-primary-container);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+body.tt-clean .tt-picture-offer-icon svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+
+body.tt-clean .tt-picture-offer-cost {
+    padding: 4px 4px 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--tt-on-surface-variant);
 }

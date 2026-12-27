@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
 import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.domain.model.pictures.UndescribedMoment
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
@@ -47,6 +48,10 @@ data class MakePictureUiState(
     val isMaking: Boolean = false,
     val isStarting: Boolean = false
 ) {
+    /** Who says what the picture shows; only a selfie has the choice. */
+    val setup: SelfieSetup
+        get() = if (kind == PictureKind.Selfie) settings?.selfieSetup ?: SelfieSetup.ChatAi else SelfieSetup.ChatAi
+
     val canMake: Boolean
         get() = profile != null && !isMaking && !isStarting && (kind != PictureKind.Other || description.isNotBlank())
 
@@ -59,6 +64,9 @@ data class MakePictureUiState(
 sealed interface MakePictureEvent {
     data object Stopped : MakePictureEvent
     data class NotBegun(val why: PictureStart) : MakePictureEvent
+
+    /** Your selfie opens, for a selfie in [chatFile] with the profile [profileId]. */
+    data class SetUpSelfie(val chatFile: String, val profileId: String) : MakePictureEvent
 }
 
 /**
@@ -69,7 +77,7 @@ sealed interface MakePictureEvent {
 class MakePictureViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     characters: CharacterRepository,
-    profiles: PictureRepository,
+    private val profiles: PictureRepository,
     private val pictures: ChatPictureRepository,
     private val chats: ChatSessionRepository
 ) : ViewModel() {
@@ -115,13 +123,23 @@ class MakePictureViewModel @Inject constructor(
                 when (tap) {
                     PictureCardTap.Stopped -> _events.trySend(MakePictureEvent.Stopped)
                     is PictureCardTap.Refused -> onNotBegun(tap.why)
-                    PictureCardTap.DescribeIt -> sheet.update { it.copy(isOpen = true, kind = PictureKind.Other) }
+                    is PictureCardTap.DescribeIt -> sheet.update {
+                        it.copy(isOpen = true, kind = PictureKind.Other, isAskedFor = tap.isAskedFor, isCharacterInIt = tap.isCharacterInIt)
+                    }
+                    is PictureCardTap.SetUp -> if (tap.chat.characterId == characterId) setUp(tap)
+                    is PictureCardTap.ChangeIt -> Unit
                 }
             }
         }
     }
 
-    fun open() = sheet.update { it.copy(isOpen = true) }
+    private fun setUp(tap: PictureCardTap.SetUp) {
+        val profile = profiles.settings.value?.default ?: return
+        if (tap.isSelfie) _events.trySend(MakePictureEvent.SetUpSelfie(tap.chat.chatFile, profile.id))
+        else sheet.update { it.copy(isOpen = true, kind = PictureKind.Other, isCharacterInIt = false, isAskedFor = true) }
+    }
+
+    fun open() = sheet.update { it.copy(isOpen = true, isAskedFor = false, isCharacterInIt = it.isCharacterInIt || it.isAskedFor) }
 
     fun dismiss() = sheet.update { it.copy(isOpen = false) }
 
@@ -136,14 +154,22 @@ class MakePictureViewModel @Inject constructor(
 
     private fun change(change: (SheetState) -> SheetState) = sheet.update { if (it.isStarting) it else change(it) }
 
-    /** Makes the picture in [chatFile], the chat on the screen. The sheet closes with the page's answer. */
+    /**
+     * Makes the picture in [chatFile], the chat on the screen. The sheet closes with the page's answer. A selfie that the
+     * user sets up themselves goes on to its own sheet instead.
+     */
     fun make(chatFile: String) {
         val now = uiState.value
         val profile = now.profile ?: return
         if (!now.canMake || sheet.value.isStarting) return
+        if (now.setup == SelfieSetup.Myself) {
+            sheet.update { it.copy(isOpen = false, profileId = null) }
+            _events.trySend(MakePictureEvent.SetUpSelfie(chatFile, profile.id))
+            return
+        }
         val asked = sheet.updateAndGet { it.copy(isStarting = true) }
         viewModelScope.launch {
-            val wish = PictureWish(asked.kind, profile.id, asked.description.trim(), asked.isCharacterInIt)
+            val wish = PictureWish(asked.kind, profile.id, asked.description.trim(), asked.isCharacterInIt, asked.isAskedFor && asked.kind == PictureKind.Other)
             val result = pictures.make(ChatRef(characterId, chatFile), wish)
             // Another chat opened meanwhile: its sheet has nothing to do with this.
             if (sheet.value.isStarting) {
@@ -169,6 +195,8 @@ class MakePictureViewModel @Inject constructor(
         val kind: PictureKind = PictureKind.Selfie,
         val description: String = "",
         val isCharacterInIt: Boolean = true,
+        /** The user asked the character for this picture, with the button under a reply. */
+        val isAskedFor: Boolean = false,
         /** The profile picked for this one picture; null: the default. */
         val profileId: String? = null,
         val isStarting: Boolean = false

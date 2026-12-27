@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -65,7 +66,8 @@ fun CharacterForm(
     modifier: Modifier = Modifier,
     onDraft: () -> Unit = {},
     voiceRow: CharacterVoiceRow = CharacterVoiceRow.Hidden,
-    onOpenVoice: () -> Unit = {}
+    onOpenVoice: () -> Unit = {},
+    onOpenSettings: (() -> Unit)? = null
 ) {
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -77,6 +79,7 @@ fun CharacterForm(
         // Edit only: a new character has no lorebooks to show until it exists.
         if (uiState.isEditing) {
             Column {
+                onOpenSettings?.let { SettingsRow(uiState.original?.name ?: uiState.form.name, enabled = !uiState.isSaving, onClick = it) }
                 LorebooksRow(enabled = !uiState.isSaving, onClick = onOpenLorebooks)
                 VoiceRow(voiceRow, enabled = !uiState.isSaving, onClick = onOpenVoice)
             }
@@ -237,6 +240,19 @@ fun ShortTextField(
     }
 }
 
+/** Opens the settings of the character, who is still called [name] until this form is saved. */
+@Composable
+private fun SettingsRow(name: String, enabled: Boolean, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.character_settings_title, name)) },
+        supportingContent = { Text(stringResource(R.string.character_settings_pictures)) },
+        leadingContent = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    )
+}
+
 /**
  * Opens the character's Lorebooks screen. Its links save at once there, apart from this form's
  * Save, so the row says so; what is typed here stays in the form meanwhile.
@@ -289,7 +305,8 @@ private fun CharacterFormPreview() {
                 onOpenLorebooks = {},
                 onOpenList = {},
                 onInfo = {},
-                voiceRow = CharacterVoiceRow.Own(Voice("c", 3, "English (US)"))
+                voiceRow = CharacterVoiceRow.Own(Voice("c", 3, "English (US)")),
+                onOpenSettings = {}
             )
         }
     }

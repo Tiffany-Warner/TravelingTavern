@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
 import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -196,8 +197,54 @@ class MakePictureViewModelTest {
         pictures.cardTaps.emit(PictureCardTap.Refused(PictureStart.Busy))
         assertEquals(listOf(MakePictureEvent.Stopped, MakePictureEvent.NotBegun(PictureStart.Busy)), events)
         assertFalse(vm.state.isOpen)
-        pictures.cardTaps.emit(PictureCardTap.DescribeIt)
+        pictures.cardTaps.emit(PictureCardTap.DescribeIt(isAskedFor = false, isCharacterInIt = true))
         assertTrue(vm.state.isOpen)
         assertEquals(PictureKind.Other, vm.state.kind)
+        assertTrue(vm.state.isCharacterInIt)
+    }
+
+    @Test
+    fun `a picture that was asked for in the chat stays one when the user describes it`() = runTest(dispatcher) {
+        val vm = viewModel()
+        pictures.cardTaps.emit(PictureCardTap.DescribeIt(isAskedFor = true, isCharacterInIt = false))
+        vm.describe("a red truck")
+        vm.make(chat.chatFile)
+        val wish = pictures.made.single().second
+        assertTrue(wish.isAskedFor)
+        assertFalse(wish.isCharacterInIt)
+    }
+
+    @Test
+    fun `a selfie the user sets up goes on to its own sheet`() = runTest(dispatcher) {
+        profiles.settings.value = profiles.settings.value?.copy(selfieSetup = SelfieSetup.Myself)
+        val vm = viewModel()
+        vm.open()
+        vm.pickProfile("words")
+        vm.make(chat.chatFile)
+        assertEquals(listOf<MakePictureEvent>(MakePictureEvent.SetUpSelfie(chat.chatFile, "words")), events)
+        assertTrue(pictures.made.isEmpty())
+        assertFalse(vm.state.isOpen)
+        // Only a selfie: the scene is always the chat AI's.
+        vm.pickKind(PictureKind.Scene)
+        vm.make(chat.chatFile)
+        assertEquals(PictureKind.Scene, pictures.made.single().second.kind)
+    }
+
+    @Test
+    fun `the button under a reply opens the right sheet`() = runTest(dispatcher) {
+        val vm = viewModel()
+        pictures.cardTaps.emit(PictureCardTap.SetUp(chat, isSelfie = true))
+        assertEquals(listOf<MakePictureEvent>(MakePictureEvent.SetUpSelfie(chat.chatFile, "good")), events)
+        assertFalse(vm.state.isOpen)
+        pictures.cardTaps.emit(PictureCardTap.SetUp(chat, isSelfie = false))
+        assertEquals(PictureKind.Other, vm.state.kind)
+        vm.describe("a truck")
+        vm.make(chat.chatFile)
+        assertEquals(PictureWish(PictureKind.Other, "good", "a truck", isCharacterInIt = false, isAskedFor = true), pictures.made.single().second)
+        // Opened from the Scene sheet again, it is no answer to a question.
+        vm.open()
+        vm.describe("a boat")
+        vm.make(chat.chatFile)
+        assertEquals(PictureWish(PictureKind.Other, "good", "a boat"), pictures.made.last().second)
     }
 }

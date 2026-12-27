@@ -66,7 +66,8 @@ sealed interface BridgeMessage {
         val name: String = "",
         val isUser: Boolean,
         val isLatest: Boolean,
-        val isHidden: Boolean = false
+        val isHidden: Boolean = false,
+        val isPicture: Boolean = false
     ) : BridgeMessage
 
     /**
@@ -357,7 +358,12 @@ sealed interface BridgeMessage {
         val isNewer: Boolean = false,
         val profiles: List<Profile> = emptyList(),
         val defaultId: String = "",
-        val keys: List<String> = emptyList()
+        val keys: List<String> = emptyList(),
+        /** `ai`, `check` or `me`. */
+        val selfieSetup: String = "",
+        val askInChat: List<String> = emptyList(),
+        val lastOutfits: Map<String, String> = emptyMap(),
+        val selfiePosition: String? = null
     ) : BridgeMessage {
         /** [shape]: `tall`, `square` or `wide`. Also what the app sends to save one. */
         @Serializable
@@ -378,7 +384,7 @@ sealed interface BridgeMessage {
         override fun toString() = "PictureSettings(isSupported=$isSupported, isNewer=$isNewer, size=${profiles.size})"
     }
 
-    /** The answer to `changePictureProfiles`. [error]: `newer` or `failed`; the profiles weren't changed then. */
+    /** The answer to `changePictureProfiles` and `changePictureChoice`. [error]: `newer` or `failed`; the profiles weren't changed then. */
     @Serializable
     data class PictureSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
@@ -392,21 +398,23 @@ sealed interface BridgeMessage {
     }
 
     /**
-     * The answer to `makePicture`: ok once it is begun. Otherwise nothing was asked for, and [error] says why: `making`, `stale`,
-     * `loading`, `notLoaded`, `busy`, `notConnected`, `memoryBusy` or `failed`.
+     * The answer to `makePicture` and `changePicture`: ok once it is begun. Otherwise nothing was asked for, and [error] says why: `making`, `stale`,
+     * `loading`, `notLoaded`, `busy`, `notConnected`, `memoryBusy`, `full` or `failed`.
      */
     @Serializable
     data class PictureResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
      * The picture that is being made, posted at the start and on each change. [isDescribing]: the chat's AI is being asked what
-     * it shows. [problem]: that failed in the open chat, and its card waits for the app's words (`explainPicture`).
+     * it shows. [problem]: that failed in the open chat, and its card waits for the app's words (`explainPicture`). [check]: what
+     * it wrote there waits for the user.
      */
     @Serializable
     data class PictureState(
         val isMaking: Boolean = false,
         val isDescribing: Boolean = false,
-        val problem: Problem? = null
+        val problem: Problem? = null,
+        val check: Check? = null
     ) : BridgeMessage {
         /**
          * [tries]: how often this picture has failed. [error]: `background`, `late`, `noAnswer`, `reloaded`, `empty` or `failed`; the last with what is known about the request.
@@ -423,6 +431,19 @@ sealed interface BridgeMessage {
         ) {
             override fun toString() = "Problem(error=$error, status=$status, serverStatus=$serverStatus)"
         }
+
+        @Serializable
+        data class Check(
+            val id: String,
+            val characterId: String,
+            val chatFile: String,
+            val profileId: String,
+            val isSelfie: Boolean,
+            val outfit: String = "",
+            val scene: String = ""
+        ) {
+            override fun toString() = "Check(isSelfie=$isSelfie)"
+        }
     }
 
     /** The user stopped a picture that its service had been asked for already. */
@@ -432,8 +453,42 @@ sealed interface BridgeMessage {
     @Serializable
     data class PictureRefused(val error: String = "") : BridgeMessage
 
-    /** A tap on Describe it yourself on a picture's card. */
-    data object PictureDescribe : BridgeMessage
+    /** A tap on Describe it yourself on a picture's card. [isSent]: the user had asked the character for it; [isInIt]: they are in it. */
+    @Serializable
+    data class PictureDescribe(val isSent: Boolean = false, val isInIt: Boolean = true) : BridgeMessage
+
+    /** A tap on Change it on card [cardId] of a picture that wasn't made; [shows] is what it was to show. */
+    @Serializable
+    data class PictureChange(val cardId: String, val name: String = "", val shows: String = "", val characterId: String, val chatFile: String) :
+        BridgeMessage {
+        override fun toString() = "PictureChange"
+    }
+
+    /** A tap on Make selfie or Make picture under a reply, which the user sets up themselves. */
+    @Serializable
+    data class PictureSetUp(val characterId: String, val chatFile: String, val isSelfie: Boolean) : BridgeMessage
+
+    /** A tap on a picture in the chat: the message sent at [sendDate], which shows picture [index] of its [pictures]. */
+    @Serializable
+    data class PictureOpened(
+        val characterId: String,
+        val chatFile: String,
+        val sendDate: String,
+        val name: String = "",
+        val index: Int = 0,
+        val pictures: List<Item> = emptyList()
+    ) : BridgeMessage {
+        @Serializable
+        data class Item(val path: String, val shows: String = "") {
+            override fun toString() = "Item"
+        }
+
+        override fun toString() = "PictureOpened(index=$index, size=${pictures.size})"
+    }
+
+    /** The answer to `deletePicture`. [picture]: its message with what is left; null when that is gone. [error] as in [PictureResult]. */
+    @Serializable
+    data class PictureDeleted(val requestId: String, val ok: Boolean, val error: String? = null, val picture: PictureOpened? = null) : BridgeMessage
 
     /** The answer to `makeVoiceSample`: a few words in a service's voice (base64). */
     @Serializable

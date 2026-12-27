@@ -52,6 +52,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureUiState
 import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
@@ -131,7 +132,7 @@ private fun Choices(
     if (state.isPortraitLeftOut) WordsOnlyNotice(state.characterName)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WideButton(
-            text = stringResource(R.string.make_picture_make),
+            text = stringResource(if (state.setup == SelfieSetup.ChatAi) R.string.make_picture_make else R.string.make_picture_next),
             enabled = state.canMake && isChatReady,
             isWorking = state.isStarting,
             onClick = actions.onMake
@@ -139,15 +140,11 @@ private fun Choices(
         val note = when {
             state.isMaking -> R.string.make_picture_busy
             state.kind == PictureKind.Other -> R.string.make_picture_cost_service
+            state.setup == SelfieSetup.ChatAiChecked -> R.string.make_picture_cost_check
+            state.setup == SelfieSetup.Myself -> R.string.make_picture_cost_myself
             else -> R.string.make_picture_cost_both
         }
-        Text(
-            stringResource(note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
-        )
+        NoteUnderButton(stringResource(note))
     }
 }
 
@@ -250,8 +247,18 @@ private fun WordsOnlyNotice(name: String) {
     }
 }
 
+/** What a picture may cost, or why none can be made now. */
 @Composable
-private fun WideButton(text: String, enabled: Boolean, onClick: () -> Unit, isWorking: Boolean = false) {
+internal fun NoteUnderButton(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+)
+
+@Composable
+internal fun WideButton(text: String, enabled: Boolean, onClick: () -> Unit, isWorking: Boolean = false) {
     Button(
         onClick = onClick,
         enabled = enabled,

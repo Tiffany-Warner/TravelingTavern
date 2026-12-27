@@ -38,5 +38,6 @@ internal fun PictureStart.textRes(): Int = when (this) {
     PictureStart.Busy -> R.string.chat_reply_busy
     PictureStart.NotConnected -> R.string.chat_not_connected
     PictureStart.MemoryBooksWorking -> R.string.draft_blocked_memory_books
+    PictureStart.Full -> R.string.make_picture_full
     PictureStart.Begun, PictureStart.Failed -> R.string.chat_action_failed
 }

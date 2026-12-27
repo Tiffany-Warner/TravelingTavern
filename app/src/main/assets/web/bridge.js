@@ -2669,13 +2669,73 @@
 
     // -- Message taps (clean mode only).
 
-    function onChatPointerDown() {
+    /** A finger down on a picture this long opens its actions: a tap shows it large. */
+    const LONG_PRESS_MS = 500;
+    const PRESS_MOVE_PX = 10;
+    /** The finger on a picture: `{ element, x, y, timer, isOver }`, `isOver` once it was long enough; or null. */
+    let press = null;
+
+    function onChatPointerDown(event) {
         const selection = window.getSelection();
         selectionAtPointerDown = !!selection && !selection.isCollapsed;
+        endPress();
+        press = null;
+        const tapped = tappedMessage(event);
+        if (!tapped || !isPicture(tapped.message)) return;
+        press = { x: event.clientX, y: event.clientY, isOver: false, timer: setTimeout(function () { onLongPress(tapped); }, LONG_PRESS_MS) };
+    }
+
+    function onChatPointerMove(event) {
+        if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PRESS_MOVE_PX) endPress();
+    }
+
+    /** The finger is gone, moved away or was taken over. The click of a long press may still come, and is the last of it. */
+    function endPress() {
+        const mine = press;
+        if (!mine) return;
+        clearTimeout(mine.timer);
+        setTimeout(function () { if (press === mine) press = null; }, LONG_PRESS_MS);
+    }
+
+    function onLongPress(tapped) {
+        if (press) {
+            clearTimeout(press.timer);
+            if (press.isOver) return;
+            press.isOver = true;
+        }
+        postTapped(tapped);
+    }
+
+    /** Android tells of a long press itself, sometimes before the timer, which it then ends. */
+    function onChatContextMenu(event) {
+        const tapped = tappedMessage(event);
+        if (!tapped || !isPicture(tapped.message)) return;
+        event.preventDefault();
+        onLongPress(tapped);
+    }
+
+    /** The message a tap in the clean chat is for, `{ id, message }`; null on what has a tap of its own, and while it is edited. */
+    function tappedMessage(event) {
+        const target = event.target;
+        if (!document.body.classList.contains(S.cleanClass) || !(target instanceof Element) || target.closest(C.tapIgnore)) return null;
+        const element = target.closest(C.message);
+        if (!element || element.querySelector(C.editTextarea)) return null;
+        const ctx = context();
+        const id = Number(element.getAttribute(C.messageIdAttr));
+        const message = ctx ? chatOf(ctx)[id] : null;
+        return message ? { id: id, message: message } : null;
+    }
+
+    function postTapped(tapped) {
+        post('messageTapped', describeTappedMessage(context(), tapped.id, tapped.message));
     }
 
     function onChatClick(event) {
         if (!document.body.classList.contains(S.cleanClass)) return;
+        if (press && press.isOver) {
+            press = null;
+            return;
+        }
         if (selectionAtPointerDown) {
             // A tap while text is selected only clears the selection.
             selectionAtPointerDown = false;
@@ -2683,14 +2743,9 @@
             if (selection) selection.removeAllRanges();
             return;
         }
-        const target = event.target;
-        if (!(target instanceof Element) || target.closest(C.tapIgnore)) return;
-        const element = target.closest(C.message);
-        if (!element || element.querySelector(C.editTextarea)) return;
-        const ctx = context();
-        const id = Number(element.getAttribute(C.messageIdAttr));
-        const message = ctx ? chatOf(ctx)[id] : null;
-        if (message) post('messageTapped', describeTappedMessage(ctx, id, message));
+        const tapped = tappedMessage(event);
+        if (!tapped || parts.some(function (part) { return !!part.onTapped && part.onTapped(tapped.message); })) return;
+        postTapped(tapped);
     }
 
     function describeTappedMessage(ctx, id, message) {
@@ -2704,6 +2759,7 @@
             isUser: isUser,
             isLatest: isLatest,
             isHidden: isHidden,
+            isPicture: isPicture(message),
         };
     }
 
@@ -3648,6 +3704,10 @@
             new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
             chatElement.addEventListener('scroll', scheduleScrollButton, { passive: true });
             chatElement.addEventListener('pointerdown', onChatPointerDown, true);
+            chatElement.addEventListener('pointermove', onChatPointerMove, { passive: true });
+            chatElement.addEventListener('pointerup', endPress);
+            chatElement.addEventListener('pointercancel', endPress);
+            chatElement.addEventListener('contextmenu', onChatContextMenu);
             // Any tap can be a change of SillyTavern's own: the check mark of its editor, a swipe.
             chatElement.addEventListener('click', noteChatWrite, true);
             chatElement.addEventListener('click', onChatClick);
@@ -3772,7 +3832,7 @@
         /**
          * Runs [action] on message [messageId] if it still has [sendDate] and the page shows
          * character [expectedId] (else `stale`), and answers with a `chatResult` tagged [requestId].
-         * Only copy runs during a generation; regenerate and continue answer `busy` while
+         * A picture of ours has no edit, regenerate and continue. Only copy runs during a generation; regenerate and continue answer `busy` while
          * [refusesReply], and branch, which opens another chat, while the
          * open one is being saved. While the chat is being read
          * ([chatIncomplete]) everything answers `loading`, a copy only when its message isn't there.
@@ -3782,7 +3842,7 @@
             const run = hasOwn(MESSAGE_ACTIONS, action) ? MESSAGE_ACTIONS[action] : null;
             const id = Number(messageId);
             const message = ctx ? chatOf(ctx)[id] : null;
-            if (!run || (GENERATING_ACTIONS.indexOf(action) >= 0 && isPicture(message))) {
+            if (!run || ((GENERATING_ACTIONS.indexOf(action) >= 0 || action === 'edit') && isPicture(message))) {
                 postChatResult(requestId, false, 'failed');
             } else if (!showsCharacter(expectedId)) {
                 postChatResult(requestId, false, 'stale');
@@ -4574,9 +4634,9 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-view.js, picture-offer.js and picture-ask.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, drafts?, pictureProfiles? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -4587,7 +4647,7 @@
     // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
     // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
     // part asks the model for something that is no reply; isPicture, drafts and pictureProfiles are what pictures.js, character-draft.js and
-    // picture-services.js let the others use.
+    // picture-services.js let the others use, and onTapped(message) returns true for a message whose tap the part has dealt with.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {

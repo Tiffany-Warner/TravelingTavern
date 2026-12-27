@@ -65,6 +65,17 @@
             android:name=".data.service.ReplyService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+
+        <!-- Hands a copied picture to the app it is pasted in. Nothing else is in its folder. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.copied"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/copied_pictures" />
+        </provider>
     </application>
 
 </manifest>

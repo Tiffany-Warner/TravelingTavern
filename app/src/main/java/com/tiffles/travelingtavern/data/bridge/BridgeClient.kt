@@ -11,9 +11,13 @@ import com.tiffles.travelingtavern.data.session.PersonaSyncSwitch
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
+import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
+import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieDetails
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
@@ -371,6 +375,19 @@ class BridgeClient @Inject constructor(
     private suspend fun changePictureProfiles(requestId: String, change: JsonObjectBuilder.() -> Unit) =
         run(BridgeScript.call("changePictureProfiles", JsonPrimitive(requestId), buildJsonObject(change)))
 
+    /** Who sets up a selfie. This and the next are answered by `pictureSettingsResult` tagged [requestId]. */
+    suspend fun setSelfieSetup(requestId: String, setup: SelfieSetup) =
+        changePictureChoice(requestId) { put("selfieSetup", setup.wireName()) }
+
+    suspend fun setSendsPicturesWhenAsked(requestId: String, characterId: String, isOn: Boolean) =
+        changePictureChoice(requestId) {
+            put("characterId", characterId)
+            put("sendsWhenAsked", isOn)
+        }
+
+    private suspend fun changePictureChoice(requestId: String, change: JsonObjectBuilder.() -> Unit) =
+        run(BridgeScript.call("changePictureChoice", JsonPrimitive(requestId), buildJsonObject(change)))
+
     /** Asks for [service]'s models that make pictures. Answered by `pictureModels` tagged [requestId]. */
     suspend fun requestPictureModels(requestId: String, service: PictureService) =
         run(BridgeScript.call("requestPictureModels", JsonPrimitive(requestId), JsonPrimitive(service.wireName())), CommandOrigin.App)
@@ -386,8 +403,51 @@ class BridgeClient @Inject constructor(
                 put("kind", wish.kind.wireName())
                 put("description", wish.description)
                 put("isInIt", wish.isCharacterInIt)
+                put("isSent", wish.isAskedFor)
                 put("profileId", wish.profileId)
+                wish.selfie?.let { put("setUp", it.toJson()) }
             }
+        )
+    )
+
+    private fun SelfieDetails.toJson() = buildJsonObject {
+        put("outfit", outfit)
+        put("scene", scene)
+        put("looks", looks)
+        position?.let { put("position", it) }
+        put("isOwn", isOwn)
+    }
+
+    /** The user closed the sheet with what the chat's AI wrote for the picture with [id]. */
+    suspend fun dropPictureCheck(id: String) = run(BridgeScript.call("dropPictureCheck", JsonPrimitive(id)), CommandOrigin.App)
+
+    /** Makes another picture in place of or beside [picture], which shows [shows]. Answered like [makePicture]. */
+    suspend fun changePicture(requestId: String, picture: PictureToChange, shows: String) = run(
+        BridgeScript.call(
+            "changePicture", JsonPrimitive(requestId), JsonPrimitive(picture.chat.characterId), JsonPrimitive(picture.chat.chatFile),
+            buildJsonObject {
+                when (picture) {
+                    is PictureToChange.InMessage -> put("sendDate", picture.sendDate)
+                    is PictureToChange.Failed -> put("cardId", picture.cardId)
+                }
+                put("description", shows)
+            }
+        )
+    )
+
+    /** The message of [picture] shows the one that shows here. */
+    suspend fun showPicture(picture: OpenPicture) = run(
+        BridgeScript.call(
+            "showPicture", JsonPrimitive(picture.chat.characterId), JsonPrimitive(picture.chat.chatFile),
+            JsonPrimitive(picture.sendDate), JsonPrimitive(picture.shown.path)
+        )
+    )
+
+    /** Deletes the one that shows of [picture]. Answered by `pictureDeleted` tagged [requestId]. */
+    suspend fun deletePicture(requestId: String, picture: OpenPicture) = run(
+        BridgeScript.call(
+            "deletePicture", JsonPrimitive(requestId), JsonPrimitive(picture.chat.characterId), JsonPrimitive(picture.chat.chatFile),
+            JsonPrimitive(picture.sendDate), JsonPrimitive(picture.shown.path)
         )
     )
 

@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,12 @@ class FakePictureRepository(settings: PictureSettings? = PictureSettings()) : Pi
 
     override suspend fun delete(id: String) = end { now ->
         now.copy(profiles = now.profiles.filterNot { it.id == id }, defaultId = now.defaultAfterDeleting(id))
+    }
+
+    override suspend fun setSelfieSetup(setup: SelfieSetup) = end { it.copy(selfieSetup = setup) }
+
+    override suspend fun setSendsWhenAsked(characterId: String, isOn: Boolean) = end {
+        it.copy(sendWhenAsked = if (isOn) it.sendWhenAsked + characterId else it.sendWhenAsked - characterId)
     }
 
     override suspend fun loadModels(service: PictureService): Result<List<PictureModel>> {

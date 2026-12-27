@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
 import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import kotlinx.coroutines.flow.StateFlow
 
 /** The picture profiles, saved in SillyTavern. */
@@ -21,6 +22,12 @@ interface PictureRepository {
     suspend fun makeDefault(id: String): PictureChange
 
     suspend fun delete(id: String): PictureChange
+
+    /** For all characters. */
+    suspend fun setSelfieSetup(setup: SelfieSetup): PictureChange
+
+    /** Whether character [characterId] offers a picture when the user asks for one. */
+    suspend fun setSendsWhenAsked(characterId: String, isOn: Boolean): PictureChange
 
     /** The models of [service] that make pictures, by name. */
     suspend fun loadModels(service: PictureService): Result<List<PictureModel>>

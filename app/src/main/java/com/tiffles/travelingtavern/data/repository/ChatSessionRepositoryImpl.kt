@@ -140,7 +140,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
         senderName = name,
         isUser = isUser,
         isLatest = isLatest,
-        isHidden = isHidden
+        isHidden = isHidden,
+        isPicture = isPicture
     )
 
     private fun BridgeMessage.ImpersonateReady.toDomain(): WrittenForMe? {

@@ -5,6 +5,9 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftErrorFacts
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailures
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.pictures.MomentToCheck
+import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
 import com.tiffles.travelingtavern.domain.model.pictures.PictureKind
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
@@ -12,7 +15,11 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.PictureShape
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
+import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
+import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
+import com.tiffles.travelingtavern.domain.model.pictures.ShownPicture
 import com.tiffles.travelingtavern.domain.model.pictures.UndescribedMoment
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal fun PictureService.wireName(): String = when (this) {
     PictureService.OpenRouter -> "openrouter"
@@ -31,8 +38,18 @@ internal fun BridgeMessage.PictureSettings.toDomain() = PictureSettings(
     isNewer = isNewer,
     profiles = profiles.mapNotNull { it.toDomain() },
     defaultId = defaultId.ifEmpty { null },
-    keys = keys.mapNotNull(::pictureServiceOf).toSet()
+    keys = keys.mapNotNull(::pictureServiceOf).toSet(),
+    selfieSetup = SelfieSetup.entries.firstOrNull { it.wireName() == selfieSetup } ?: SelfieSetup.ChatAi,
+    sendWhenAsked = askInChat.toSet(),
+    lastOutfits = lastOutfits,
+    selfiePosition = selfiePosition
 )
+
+internal fun SelfieSetup.wireName(): String = when (this) {
+    SelfieSetup.ChatAi -> "ai"
+    SelfieSetup.ChatAiChecked -> "check"
+    SelfieSetup.Myself -> "me"
+}
 
 private fun BridgeMessage.PictureSettings.Profile.toDomain(): PictureProfile? {
     return PictureProfile(
@@ -75,6 +92,7 @@ internal fun pictureRefusalOf(error: String?): PictureStart = when (error) {
     "busy" -> PictureStart.Busy
     "notConnected" -> PictureStart.NotConnected
     "memoryBusy" -> PictureStart.MemoryBooksWorking
+    "full" -> PictureStart.Full
     else -> PictureStart.Failed
 }
 
@@ -90,5 +108,24 @@ internal fun BridgeMessage.PictureState.Problem.toDomain() = UndescribedMoment(
         else -> DraftFailures.of(DraftErrorFacts(status, serverStatus, words))
     }
 )
+
+internal fun BridgeMessage.PictureState.Check.toDomain() =
+    MomentToCheck(id, ChatRef(characterId, chatFile), profileId, isSelfie, outfit, scene)
+
+internal fun BridgeMessage.PictureChange.toDomain() = PictureToChange.Failed(ChatRef(characterId, chatFile), cardId, name, shows)
+
+/** Null when it holds no picture that can be shown. [server]: SillyTavern's address. */
+internal fun BridgeMessage.PictureOpened.toDomain(server: String): OpenPicture? {
+    val shown = pictures.map { ShownPicture(it.path, pictureUrl(server, it.path) ?: return null, it.shows) }
+    return if (index in shown.indices) OpenPicture(ChatRef(characterId, chatFile), sendDate, name, index, shown) else null
+}
+
+/** The address of the picture that SillyTavern has at [path] (`/user/images/…`, not encoded); null for any other file. */
+internal fun pictureUrl(server: String, path: String): String? {
+    val parts = path.removePrefix("/").split('/')
+    if (parts.size < 3 || parts[0] != "user" || parts[1] != "images" || parts.any { it.isEmpty() || it == "." || it == ".." }) return null
+    val address = server.toHttpUrlOrNull()?.newBuilder() ?: return null
+    return parts.fold(address) { url, part -> url.addPathSegment(part) }.build().toString()
+}
 
 private fun pictureServiceOf(wireName: String): PictureService? = PictureService.entries.firstOrNull { it.wireName() == wireName }

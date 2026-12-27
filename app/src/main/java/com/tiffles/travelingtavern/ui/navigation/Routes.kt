@@ -75,6 +75,17 @@ object Routes {
             fun create(service: String): String = "settings/pictures/models/$service"
         }
 
+        /** A picture of the chat, large; always opened over Chat, which has it. */
+        const val LARGE_PICTURE = "chat/picture"
+
+        /** What the app does for character [ARG_CHARACTER_ID] (URL-encoded), from Edit character. */
+        object CharacterSettings {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "characters/settings/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "characters/settings/${Uri.encode(characterId)}"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 

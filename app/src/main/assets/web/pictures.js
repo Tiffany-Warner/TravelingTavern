@@ -1,10 +1,12 @@
 // TravelingTavern bridge part for a picture in the chat (Chat → Scene → Picture). Injected by the app after
-// picture-request.js, which has the texts and the requests, and before bridge.js, which calls the factory below once with
-// its kit and adds the returned actions to window.__ttBridge. SillyTavern's names come only from window.__ttSelectors.
+// picture-request.js, which has the texts and the requests, picture-view.js (pictures that are there already) and
+// picture-offer.js (the button Make selfie), and before bridge.js, which calls the factory below once with its kit and adds
+// the returned actions to window.__ttBridge. SillyTavern's names come only from window.__ttSelectors.
 //
 // One tap is at most one request to the chat AI, which describes the moment, and one to the picture service. Neither is
 // ever sent again without another tap, also not after a reload. Then the picture is saved as a file in SillyTavern and
-// added to the chat as a message of the character's, once no reply is written. One picture at a time.
+// added to the chat as a message of the character's, or to the message it is another version of, once no reply is written.
+// One picture at a time.
 //
 // While it is made the page draws a card at the end of the chat. It is no message: SillyTavern doesn't know of it.
 //
@@ -19,11 +21,17 @@
     const MARK_VERSION = 1;
     const KINDS = ['selfie', 'scene', 'other'];
     const MAX_DESCRIPTION = 2000;
+    const MAX_OUTFIT = 500;
+    /** What a picture shows can be longer than what can be typed: an outfit and a scene. */
+    const MAX_SHOWS = 2600;
+    /** The most pictures one message has. */
+    const MAX_PICTURES = 20;
 
     /** The chat AI's answer is short, but thinking counts too. */
     const MINIMUM_REPLY = 1000;
     const DESCRIBE_LIMIT_MS = 600000;
     const PORTRAIT_LIMIT_MS = 30000;
+    const REACH_LIMIT_MS = 10000;
     const PICTURE_LIMIT_MS = 300000;
     const UPLOAD_LIMIT_MS = 120000;
     const SAVE_LIMIT_MS = 55000;
@@ -52,6 +60,7 @@
         mayCharge: 'Your picture service may charge for a new try.',
         lost: 'The connection dropped before the picture arrived.',
         late: "The picture didn't arrive in time.",
+        notAsked: "Your picture service wasn't asked, because the connection dropped.",
         unknown: 'The service may have made it and charged for it. Trying again can cost a second picture.',
         notKept: "The picture was made, but couldn't be saved in SillyTavern.",
         notDescribed: "Your chat AI didn't describe the moment.",
@@ -59,6 +68,7 @@
         tryAgain: 'Try again',
         saveAgain: 'Try saving again',
         describeIt: 'Describe it yourself',
+        changeIt: 'Change it',
         stop: 'Stop',
     };
 
@@ -71,7 +81,8 @@
 
         /**
          * The pictures that are made, waiting or failed, oldest first: `{ id, step, chat, name, user, kind, isInIt, profile, shows, … }`.
-         * `step` is `describing`, `making`, `keeping` (it is there, and goes to SillyTavern), `waiting` (it is in
+         * `isSent`: the user asked the character for it in the chat; `target`: when the message was sent that gets it as another
+         * picture. `step` is `describing`, `checking` (the user looks at what the chat AI wrote, in the app), `making`, `keeping` (it is there, and goes to SillyTavern), `waiting` (it is in
          * SillyTavern, and goes in its chat once that is open and free) or `failed`, with `problem`.
          */
         const jobs = [];
@@ -128,7 +139,7 @@
 
         /** A picture is being made. One that waits for a chat that isn't open doesn't hold up the next. */
         function isAtWork(job) {
-            return job.step === 'waiting' ? isHere(job) : job.step !== 'failed';
+            return job.step === 'waiting' ? isHere(job) : job.step !== 'failed' && job.step !== 'checking';
         }
 
         /** A reload now would lose something: what is being made, or a finished picture that SillyTavern hasn't got yet. */
@@ -153,22 +164,34 @@
             return isPicture(message) && filesOf(message).some(function (file) { return file[P.mediaUrl] === path; });
         }
 
+        function fileFor(job) {
+            return { [P.mediaUrl]: job.path, [P.mediaType]: P.ownType, [P.mediaTitle]: job.shows, [P.mediaSource]: P.generated };
+        }
+
+        /** What Change it needs to know of a picture later: whether the character is in it, and whether they sent it. */
+        function markFor(job) {
+            const mark = { v: MARK_VERSION, kind: job.kind, portrait: job.hasPortrait };
+            if (job.kind === 'other') mark.inIt = job.isInIt;
+            if (job.isSent) mark.sent = true;
+            return mark;
+        }
+
         function messageFor(job) {
             // The character may have been renamed since the tap.
             const name = kit.openChat().name;
             return {
                 [M.name]: name,
                 [M.isUser]: false,
-                // Only a selfie is part of the story.
-                [M.isSystem]: job.kind !== 'selfie',
+                // Only what the character sent is part of the story.
+                [M.isSystem]: job.kind !== 'selfie' && !job.isSent,
                 [M.sendDate]: new Date().toISOString(),
-                [M.text]: requests.messageText(job.kind, job.shows, { char: name, user: job.user }),
+                [M.text]: requests.messageText(job.kind, job.shows, { char: name, user: job.user }, job.isSent),
                 [M.extra]: {
-                    [P.media]: [{ [P.mediaUrl]: job.path, [P.mediaType]: P.ownType, [P.mediaTitle]: job.shows, [P.mediaSource]: P.generated }],
+                    [P.media]: [fileFor(job)],
                     [P.mediaDisplay]: P.gallery,
                     [P.mediaIndex]: 0,
                     [P.showsText]: false,
-                    [S.scene.ownExtra]: { picture: { v: MARK_VERSION, kind: job.kind, portrait: job.hasPortrait } },
+                    [S.scene.ownExtra]: { picture: markFor(job) },
                 },
             };
         }
@@ -176,10 +199,11 @@
         // ---- A tap
 
         /**
-         * Makes a picture in character [characterId]'s chat [chatFile]. [wish]: `{ kind, description, isInIt, profileId }`; the
-         * last three say what `other` shows, whether the character is in it, and the picture profile. Answers
-         * `pictureResult` tagged [requestId]: ok once it is begun, however long it takes. Nothing is sent on `making` (another picture
-         * is being made), `stale`, `loading`, `notLoaded`, `busy` or `notConnected` (as for a reply from the Scene sheet),
+         * Makes a picture in character [characterId]'s chat [chatFile]. [wish]: `{ kind, profileId, description, isInIt, isSent,
+         * setUp }`: the picture profile; for `other` what it shows, whether the character is in it and whether the user
+         * asked them for it; for a selfie the user set up or checked `{ outfit, scene, looks, position, isOwn }`, `isOwn` when they wrote
+         * it themselves. Answers `pictureResult` tagged [requestId]: ok once it is begun, however long it takes. Nothing is sent
+         * on `making` (another picture is being made), `stale`, `loading`, `notLoaded`, `busy` or `notConnected` (as for a reply from the Scene sheet),
          * `memoryBusy` (Memory Books is making something) or `failed`.
          */
         function makePicture(requestId, characterId, chatFile, wish) {
@@ -206,23 +230,98 @@
             return onlyOne(async function () {
                 const profiles = kit.pictureProfiles();
                 const profile = profiles.find(wish.profileId);
-                const description = String(wish.description || '').trim();
                 if (KINDS.indexOf(wish.kind) < 0 || !profile || !await profiles.isSupported()) return 'failed';
-                const isOwn = wish.kind === 'other';
-                if (isOwn && (!description || description.length > MAX_DESCRIPTION)) return 'failed';
-                const error = await refusalOnceLoaded(chat, !isOwn);
+                const isOther = wish.kind === 'other';
+                const asked = isOther && wish.isSent === true ? String(wish.asked || '') : '';
+                const shows = showsOf(wish);
+                if (shows === null || (isOther && !shows && !asked)) return 'failed';
+                const error = await refusalOnceLoaded(chat, !shows);
                 if (error) return error;
-                const open = kit.openChat();
-                const job = {
-                    id: randomName(), chat: chat, name: open.name, user: String(kit.context()[P.userName] || ''),
-                    kind: wish.kind, isInIt: !isOwn || wish.isInIt === true, profile: profile, shows: isOwn ? description : '',
-                };
-                // A new try takes the place of what went wrong here before.
-                jobs.filter(function (old) { return isHere(old) && isDroppable(old); }).forEach(remove);
-                jobs.push(job);
-                run(job);
+                const setUp = wish.kind === 'selfie' && isObject(wish.setUp) ? wish.setUp : {};
+                if (setUp.isOwn === true) profiles.keepOutfit(chat.characterId, setUp.outfit);
+                start(chat, {
+                    kind: wish.kind, isInIt: !isOther || wish.isInIt === true, isSent: isOther && wish.isSent === true, profile: profile,
+                    shows: shows, asked: asked, looks: textOf(setUp.looks), position: typeof setUp.position === 'string' ? setUp.position.trim() : undefined,
+                    isChecked: !shows && (wish.kind === 'selfie' || asked !== '') && profiles.selfieSetup() === 'check',
+                });
                 return null;
             });
+        }
+
+        function textOf(value) {
+            return typeof value === 'string' ? value.trim() : '';
+        }
+
+        /** What [wish] says itself that the picture shows; '' when the chat AI has to say it, null when it can't be used. */
+        function showsOf(wish) {
+            if (wish.kind === 'scene') return '';
+            if (wish.kind === 'other') {
+                const description = textOf(wish.description);
+                return description.length > MAX_DESCRIPTION ? null : description;
+            }
+            if (!isObject(wish.setUp)) return '';
+            const outfit = textOf(wish.setUp.outfit);
+            const scene = textOf(wish.setUp.scene);
+            if (outfit.length > MAX_OUTFIT || scene.length > MAX_DESCRIPTION) return null;
+            return requests.momentOf(outfit, scene) || null;
+        }
+
+        /** Begins a picture in the open [chat]. */
+        function start(chat, about) {
+            const job = Object.assign({
+                id: randomName(), chat: chat, name: kit.openChat().name, user: String(kit.context()[P.userName] || ''),
+            }, about);
+            // A new try takes the place of what went wrong here before, and of what was still to be checked.
+            jobs.filter(function (old) { return isHere(old) && (isDroppable(old) || old.step === 'checking'); }).forEach(remove);
+            jobs.push(job);
+            run(job);
+        }
+
+        /**
+         * Makes another picture from the text [change]`.description`, with the profile that is used by default now, without the chat AI:
+         * one that is added to the message sent at `sendDate`, or in place of the failed one with card `cardId`. Answers like
+         * [makePicture]; `stale` also when that message or card is gone, and `full` when the message has as many as it can.
+         */
+        function changePicture(requestId, characterId, chatFile, change) {
+            const wanted = isObject(change) ? change : {};
+            const chat = { characterId: characterId, chatFile: chatFile };
+            const shows = textOf(wanted.description);
+            onlyOne(async function () {
+                const profiles = kit.pictureProfiles();
+                const profile = profiles.byDefault();
+                if (!shows || shows.length > MAX_SHOWS || !profile || !await profiles.isSupported()) return 'failed';
+                const error = await refusalOnceLoaded(chat, false);
+                if (error) return error;
+                return wanted.cardId ? changeFailed(wanted.cardId, shows, profile) : addTo(chat, wanted.sendDate, shows, profile);
+            }).then(function (error) {
+                kit.post('pictureResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+            });
+        }
+
+        function changeFailed(cardId, shows, profile) {
+            const job = jobs.find(function (one) { return one.id === cardId && isHere(one) && one.step === 'failed' && canChange(one); });
+            if (!job) return 'stale';
+            Object.assign(job, { shows: shows, profile: profile, isAsked: false });
+            run(job);
+            return null;
+        }
+
+        function addTo(chat, sendDate, shows, profile) {
+            const message = messages()[view.find(sendDate)];
+            if (!message) return 'stale';
+            if (filesOf(message).length >= MAX_PICTURES) return 'full';
+            const mark = message[M.extra][S.scene.ownExtra].picture;
+            const kind = KINDS.indexOf(mark.kind) >= 0 ? mark.kind : 'other';
+            start(chat, {
+                kind: kind, isSent: mark.sent === true, profile: profile, shows: shows, target: String(sendDate),
+                isInIt: kind !== 'other' || (typeof mark.inIt === 'boolean' ? mark.inIt : mark.portrait === true),
+            });
+            return null;
+        }
+
+        /** The user closed the app's sheet for [id], what the chat AI wrote: no picture is made of it. */
+        function dropPictureCheck(id) {
+            jobs.filter(function (job) { return job.id === id && job.step === 'checking'; }).forEach(remove);
         }
 
         /** Null when a picture can be begun in [chat] now. [describes]: the chat AI is asked first. Nothing waits between this and the caller. */
@@ -247,6 +346,10 @@
                 job.problem = null;
                 job.startedAt = Date.now();
                 if (!job.shows && !await describe(job)) return;
+                if (job.isChecked) {
+                    goTo(job, 'checking');
+                    return;
+                }
                 if (!await addPortrait(job)) return;
                 const picture = await ask(job);
                 if (!picture) return;
@@ -275,6 +378,7 @@
         function remove(job) {
             const at = jobs.indexOf(job);
             if (at >= 0) jobs.splice(at, 1);
+            if (job.card) job.card.root.remove();
             changed();
         }
 
@@ -308,7 +412,7 @@
                 page = drafts.watchPage(await kit.popupModule());
                 if (!isWanted(job)) return false;
                 answer = await ctx[P.askQuietly]({
-                    [P.quietPrompt]: requests.momentPrompt({ char: job.name, user: job.user }),
+                    [P.quietPrompt]: requests.momentPrompt({ kind: job.kind, char: job.name, user: job.user, asked: job.asked }),
                     [P.replyLength]: drafts.replyLength(ctx, script, MINIMUM_REPLY),
                 });
             } catch (e) {
@@ -331,6 +435,7 @@
             } else if (isStopped) facts = { error: 'background' };
             else if (!facts) {
                 job.shows = requests.momentIn(answer);
+                job.parts = requests.momentParts(answer);
                 if (job.shows) return true;
                 facts = { error: 'empty' };
             }
@@ -353,20 +458,23 @@
 
         /** Reads the character's portrait when it goes along; false when that failed. */
         async function addPortrait(job) {
-            job.hasPortrait = job.isInIt && job.profile.takesPortrait;
+            // What the character sends goes by the portrait's art style, also when they aren't in it.
+            job.hasPortrait = (job.isInIt || !!job.isSent) && job.profile.takesPortrait;
             goTo(job, 'making');
             if (!job.hasPortrait || job.portrait) return true;
+            let isAnswered = false;
             try {
                 const controller = new AbortController();
                 job.portrait = await window.__ttLimited(PORTRAIT_LIMIT_MS, controller, async function (signal) {
                     const url = S.fullAvatarPath + encodeURIComponent(job.chat.characterId);
                     const response = await fetch(url, { signal: signal, cache: 'no-cache' });
+                    isAnswered = true;
                     if (!response.ok) throw new Error('No portrait');
                     return 'data:image/jpeg;base64,' + await window.__ttBase64Of(await scaled(await response.blob(), PORTRAIT_SIDE));
                 });
             } catch (e) {
                 kit.postError('Portrait not read: ' + (e && e.name));
-                if (isWanted(job)) fail(job, { kind: 'portrait' });
+                if (isWanted(job)) fail(job, { kind: isAnswered ? 'portrait' : 'notAsked' });
                 return false;
             }
             return isWanted(job);
@@ -395,12 +503,30 @@
 
         // ---- 3: the picture
 
+        /** SillyTavern answers now. Without it a request that never left the phone couldn't be told from one that was lost on the way. */
+        async function isReachable() {
+            try {
+                await window.__ttLimited(REACH_LIMIT_MS, new AbortController(), function (signal) {
+                    return fetch(P.versionPath, { signal: signal, cache: 'no-store' });
+                });
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
         /** Asks the picture service, once; the picture as a blob, or null when there is none. */
         async function ask(job) {
             const byChatRoute = await kit.pictureProfiles().asksByChatRoute();
+            const canAsk = await isReachable();
             if (!isWanted(job)) return null;
+            if (!canAsk) {
+                fail(job, { kind: 'notAsked' });
+                return null;
+            }
             const prompt = requests.picturePrompt({
-                kind: job.kind, shows: job.shows, hasPortrait: job.hasPortrait, looks: '', style: job.profile.style, char: job.name, user: job.user,
+                kind: job.kind, shows: job.shows, hasPortrait: job.hasPortrait, looks: job.looks || '', position: job.position,
+                isSent: !!job.isSent && !job.isInIt, style: job.profile.style, char: job.name, user: job.user,
             });
             const request = requests.requestFor(job.profile, prompt, job.hasPortrait ? job.portrait : null, byChatRoute);
             const controller = job.controller = new AbortController();
@@ -413,13 +539,16 @@
                     return requests.readAnswer(await kit.postJson(kit.context(), request.path, request.body, signal), request.path);
                 });
             } catch (e) {
-                answer = { isLost: true, isLate: controller.signal.aborted };
+                // The session lease says so when it kept the request from being sent.
+                const isKeptBack = !controller.signal.aborted && P.notSent.test(String(e && e.message));
+                answer = { isLost: true, isLate: controller.signal.aborted, isKeptBack: isKeptBack };
             } finally {
                 job.controller = null;
             }
             if (!isWanted(job)) return null;
             if (answer.isLost) {
-                fail(job, { kind: 'unknown', isLate: answer.isLate === true });
+                if (answer.isKeptBack) job.isAsked = false;
+                fail(job, answer.isKeptBack ? { kind: 'notAsked' } : { kind: 'unknown', isLate: answer.isLate === true });
                 return null;
             }
             const picture = answer.picture ? await pictureIn(answer.picture) : null;
@@ -491,11 +620,12 @@
                 if (!isWanted(job) || !isHere(job)) return;
                 isSaving = true;
                 const isNew = !messages().some(function (message) { return hasFile(message, job.path); });
-                const id = isNew ? put(job) : -1;
+                const isMore = isNew && addToTarget(job);
+                const id = isNew && !isMore ? put(job) : -1;
                 kit.noteChatWrite();
                 const isSaved = await window.__ttSaveChat(kit, Date.now() + SAVE_LIMIT_MS);
                 isSaving = false;
-                if (isNew) await announce(job, id);
+                if (id >= 0) await announce(job, id);
                 if (!isWanted(job)) return;
                 if (isSaved) remove(job);
                 else if (isHere(job)) fail(job, { kind: 'notKept' });
@@ -507,6 +637,17 @@
                 job.isAdding = false;
                 changed();
             }
+        }
+
+        /** Adds [job]'s picture to the message it is another version of, and shows it; false when that is gone, or full. */
+        function addToTarget(job) {
+            const message = job.target ? messages()[view.find(job.target)] : null;
+            const files = filesOf(message);
+            if (!message || files.length >= MAX_PICTURES) return false;
+            message[M.extra][P.media] = files.concat([fileFor(job)]);
+            view.setShown(message, files.length);
+            view.redraw(message);
+            return true;
         }
 
         /** Adds the message at the end of the chat, in the page; its index. */
@@ -568,7 +709,17 @@
 
         function describeInstead(job) {
             remove(job);
-            kit.post('pictureDescribe', {});
+            kit.post('pictureDescribe', { isSent: !!job.isSent, isInIt: !!job.isInIt });
+        }
+
+        /** The app asks what it should show instead, and answers with [changePicture]. The card stays until then. */
+        function changeInstead(job) {
+            kit.post('pictureChange', { cardId: job.id, name: job.name, shows: job.shows, characterId: job.chat.characterId, chatFile: job.chat.chatFile });
+        }
+
+        /** Only what the picture service was asked for can be the reason that it failed. */
+        function canChange(job) {
+            return job.problem.kind === 'refused' || job.problem.kind === 'unknown';
         }
 
         // ---- Over a reload
@@ -582,6 +733,7 @@
                     return {
                         id: job.id, chat: job.chat, name: job.name, user: job.user, kind: job.kind, isInIt: job.isInIt,
                         hasPortrait: job.hasPortrait, profile: job.profile, shows: job.shows, path: job.path || null,
+                        isSent: !!job.isSent, target: job.target, looks: job.looks, position: job.position,
                     };
                 });
                 if (kept.length > 0) sessionStorage.setItem(STORE_KEY, JSON.stringify({ v: MARK_VERSION, jobs: kept }));
@@ -604,11 +756,23 @@
         function tell() {
             const state = { isMaking: jobs.some(isAtWork), isDescribing: jobs.some(function (job) { return job.step === 'describing'; }) };
             const problem = jobs.filter(function (job) { return isHere(job) && job.step === 'failed' && job.problem.kind === 'notDescribed'; }).pop();
-            const news = Object.assign(state, problem ? { problem: Object.assign({ id: problem.id, tries: problem.failures }, problem.problem.facts) } : {});
-            const key = JSON.stringify([news.isMaking, news.isDescribing, problem ? problem.id + problem.failures : '']);
+            const check = jobs.filter(function (job) { return isHere(job) && job.step === 'checking'; }).pop();
+            const news = Object.assign(state, problem ? { problem: Object.assign({ id: problem.id, tries: problem.failures }, problem.problem.facts) } : {},
+                check ? { check: checkOf(check) } : {});
+            const key = JSON.stringify([news.isMaking, news.isDescribing, problem ? problem.id + problem.failures : '', check ? check.id : '']);
             if (key === told) return;
             told = key;
             kit.post('pictureState', news);
+        }
+
+        /** What the chat AI wrote for [job], for the user to change: a selfie in its two parts, anything else in one. */
+        function checkOf(job) {
+            const isSelfie = job.kind === 'selfie';
+            return {
+                id: job.id, characterId: job.chat.characterId, chatFile: job.chat.chatFile, profileId: job.profile.id, isSelfie: isSelfie,
+                outfit: isSelfie ? job.parts.outfit.slice(0, MAX_OUTFIT) : '',
+                scene: isSelfie ? requests.cutAtSentence(job.parts.scene, MAX_DESCRIPTION) : job.shows,
+            };
         }
 
         function changed() {
@@ -676,6 +840,7 @@
                 events.on(names[S.voiceServices.characterRenamed], function (oldId, newId) { safely(function () { onCharacterRenamed(oldId, newId); }); });
                 events.on(names[P.chatRenamed], function (renamed) { safely(function () { onChatRenamed(renamed); }); });
                 events.on(names[S.events.chatChanged], function () { safely(onChatChanged); });
+                kit.pictureProfiles().onChange(function () { safely(draw); });
                 safely(restore);
             }
             told = '';
@@ -704,18 +869,19 @@
             if (element.hidden !== !text) element.hidden = !text;
         }
 
-        /** What went wrong with [job]: `{ title, lines, again, describe }`. Everything is plain text. */
+        /** What went wrong with [job]: `{ title, lines, again, describe, change }`. Everything is plain text. */
         function linesOf(job) {
             const problem = job.problem;
             switch (problem.kind) {
                 case 'notDescribed': return { title: TEXTS.notDescribed, lines: problem.reason, again: TEXTS.tryAgain, describe: TEXTS.describeIt };
                 case 'portrait': return { title: "Couldn't read " + job.name + "'s portrait.", lines: [], again: TEXTS.tryAgain };
                 case 'notKept': return { title: TEXTS.notKept, lines: [], again: TEXTS.saveAgain };
-                case 'unknown': return { title: problem.isLate ? TEXTS.late : TEXTS.lost, lines: [TEXTS.unknown], again: TEXTS.tryAgain };
+                case 'notAsked': return { title: TEXTS.notAsked, lines: [], again: TEXTS.tryAgain };
+                case 'unknown': return { title: problem.isLate ? TEXTS.late : TEXTS.lost, lines: [TEXTS.unknown], again: TEXTS.tryAgain, change: TEXTS.changeIt };
                 default: return {
                     title: TEXTS.refused,
                     lines: [problem.isMute ? TEXTS.mute : problem.words ? 'The service said: ' + problem.words : TEXTS.noWords, TEXTS.mayCharge],
-                    again: TEXTS.tryAgain,
+                    again: TEXTS.tryAgain, change: TEXTS.changeIt,
                 };
             }
         }
@@ -737,6 +903,7 @@
                 stop: button('tt-picture-button', row, function () { stop(job); }),
                 again: button('tt-picture-button', row, function () { tryAgain(job); }),
                 describe: button('tt-picture-button', row, function () { describeInstead(job); }),
+                change: button('tt-picture-button', row, function () { changeInstead(job); }),
             };
             setTextOf(el('div', 'tt-picture-name', root), job.name);
             return job.card;
@@ -757,6 +924,7 @@
             setTextOf(card.stop, canStop ? TEXTS.stop : '');
             setTextOf(card.again, problem ? problem.again : '');
             setTextOf(card.describe, problem && problem.describe ? problem.describe : '');
+            setTextOf(card.change, problem && problem.change ? problem.change : '');
             if (problem === null && !isSlow && !job.slowTimer) {
                 job.slowTimer = setTimeout(function () {
                     job.slowTimer = null;
@@ -766,11 +934,44 @@
             return card.root;
         }
 
-        /** The cards at the end of the open chat, in front of the "…" card. */
+        /** The drawn message that [job]'s picture is another version of, when there are more after it; else null. */
+        function elementOfTarget(job) {
+            const id = job.target ? view.find(job.target) : -1;
+            if (id < 0 || id === messages().length - 1) return null;
+            return Array.from(document.querySelectorAll(S.dom.chat + ' ' + C.message)).find(function (element) {
+                return Number(element.getAttribute(C.messageIdAttr)) === id;
+            }) || null;
+        }
+
+        /**
+         * The cards in the open chat: one for another version of a picture right under that message, the others at the end,
+         * in front of the "…" card.
+         */
         function drawCards() {
             const chat = document.querySelector(S.dom.chat);
+            const shown = chat ? jobs.filter(function (job) { return isHere(job) && job.step !== 'checking'; }) : [];
+            jobs.forEach(function (job) { if (job.card && shown.indexOf(job) < 0) job.card.root.remove(); });
+            // Two for one message stand below each other, in a fixed order: moving them at every drawing would never end.
+            const lastUnder = new Map();
+            const atEnd = shown.filter(function (job) {
+                const element = elementOfTarget(job);
+                if (!element) return true;
+                const root = drawCard(job);
+                const above = lastUnder.get(element) || element;
+                if (above.nextElementSibling !== root) {
+                    const isNew = !root.parentElement;
+                    chat.insertBefore(root, above.nextElementSibling);
+                    if (isNew) root.scrollIntoView({ block: 'nearest' });
+                }
+                lastUnder.set(element, root);
+                return false;
+            });
+            drawCardsAtEnd(chat, atEnd);
+        }
+
+        function drawCardsAtEnd(chat, atEnd) {
             let box = document.getElementById(CARDS_ID);
-            const wanted = chat ? jobs.filter(isHere).map(drawCard) : [];
+            const wanted = atEnd.map(drawCard);
             if (wanted.length === 0) {
                 if (box) box.remove();
                 return;
@@ -802,8 +1003,9 @@
                 if (!isOurs) return;
                 const card = element.querySelector(C.messageCard);
                 if (card && !card.querySelector('.tt-picture-gone')) el('div', 'tt-picture-gone', card).textContent = TEXTS.gone;
+                if (card) view.drawPages(card, message);
                 const image = element.querySelector(P.image);
-                const file = filesOf(message)[Number(message[M.extra][P.mediaIndex]) || 0] || filesOf(message)[0];
+                const file = filesOf(message)[view.shownIndex(message)];
                 const label = 'Picture from ' + String(message[M.name] || '') + ': ' + String(file[P.mediaTitle] || '');
                 if (image && image.getAttribute('aria-label') !== label) image.setAttribute('aria-label', label);
             });
@@ -812,10 +1014,25 @@
         function draw() {
             drawPictures();
             drawCards();
+            offer.draw();
         }
 
+        const view = window.__ttPictureView(kit, {
+            messages: messages, isPicture: isPicture, filesOf: filesOf, isSameChat: isSameChat, isFree: isFree, isSaving: function () { return isSaving; },
+            safely: safely, pause: pause, draw: function () { safely(draw); }, el: el, button: button,
+            /** The picture at [path] was deleted: one that couldn't be saved before doesn't come back. */
+            onDeleted: function (path) { jobs.filter(function (job) { return job.path === path; }).forEach(remove); },
+        });
+        const offer = window.__ttPictureOffer(kit, {
+            messages: messages, isPicture: isPicture, el: el, button: button, begin: begin,
+            /** One picture at a time; and what is still open here comes first. */
+            isBlocked: function () { return isStarting || jobs.some(function (job) { return isAtWork(job) || isHere(job); }); },
+        });
+
         return {
-            actions: { makePicture: makePicture, explainPicture: explainPicture },
+            actions: Object.assign({
+                makePicture: makePicture, explainPicture: explainPicture, changePicture: changePicture, dropPictureCheck: dropPictureCheck,
+            }, view.actions),
             onReady: onReady,
             onDecorate: function () {
                 safely(dropOldCards);
@@ -825,17 +1042,18 @@
             isReplyStarting: function () { return asking !== null; },
             /** What runs is a question about the moment, not a reply. */
             isAskingQuietly: function () { return asking !== null; },
-            writesChat: function () { return isSaving; },
+            writesChat: function () { return isSaving || view.isWriting(); },
             busy: function () { return jobs.some(wouldBeLost); },
             busyWith: 'picture',
             onChange: function (next) { whenDone.push(next); },
-            /** A picture the user deletes before it was saved doesn't come back. */
+            /** A picture the user deletes before it was saved doesn't come back. Its files go after the message. */
             beforeDelete: function (id) {
                 const message = messages()[id];
                 jobs.filter(function (job) { return job.path && hasFile(message, job.path); }).forEach(remove);
-                return null;
+                return safely(function () { return view.beforeDelete(id); });
             },
             isPicture: isPicture,
+            onTapped: function (message) { return view.onTapped(message); },
         };
     });
 })();

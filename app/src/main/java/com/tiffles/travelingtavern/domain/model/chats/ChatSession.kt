@@ -8,7 +8,7 @@ data class OpenChat(val characterId: String?, val chatFile: String?)
 
 /**
  * A message the user tapped in the chat. [messageId] is its index in the chat and [sendDate]
- * SillyTavern's `send_date`, which together detect a message that changed meanwhile.
+ * SillyTavern's `send_date`, which together detect a message that changed meanwhile. [isPicture]: it holds pictures the app made.
  */
 data class TappedMessage(
     val messageId: Int,
@@ -16,7 +16,8 @@ data class TappedMessage(
     val senderName: String,
     val isUser: Boolean,
     val isLatest: Boolean,
-    val isHidden: Boolean
+    val isHidden: Boolean,
+    val isPicture: Boolean = false
 )
 
 /** What SillyTavern's impersonate (Write for me) wrote as the user, for [chat]. */

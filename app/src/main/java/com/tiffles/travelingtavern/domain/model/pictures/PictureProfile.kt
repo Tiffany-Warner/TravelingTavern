@@ -28,21 +28,36 @@ data class PictureProfile(
     val style: String = ""
 )
 
+/** Who says what a selfie shows: the chat's AI, the same with the user checking it, or the user. */
+enum class SelfieSetup { ChatAi, ChatAiChecked, Myself }
+
 /**
  * The picture profiles, as SillyTavern has them. [isSupported]: this SillyTavern is new enough for pictures. [isNewer]: a
  * newer version of the app set them up, so this one can't show or change them. [keys]: the services SillyTavern has a key
- * for; the key itself never comes to the app.
+ * for; the key itself never comes to the app. [sendWhenAsked]: the characters (by id) who offer a picture when the user asks
+ * for one in the chat. [lastOutfits]: what the user last wrote as a character's outfit. [selfiePosition]: how a selfie is
+ * taken, with `{{char}}` for the name; null when the prompt has no such part.
  */
 data class PictureSettings(
     val isSupported: Boolean = true,
     val isNewer: Boolean = false,
     val profiles: List<PictureProfile> = emptyList(),
     val defaultId: String? = null,
-    val keys: Set<PictureService> = emptySet()
+    val keys: Set<PictureService> = emptySet(),
+    val selfieSetup: SelfieSetup = SelfieSetup.ChatAi,
+    val sendWhenAsked: Set<String> = emptySet(),
+    val lastOutfits: Map<String, String> = emptyMap(),
+    val selfiePosition: String? = null
 ) {
     val default: PictureProfile? get() = profiles.firstOrNull { it.id == defaultId }
 
+    /** A picture can be made. */
+    val isSetUp: Boolean get() = isSupported && !isNewer && default != null
+
     val hasRoom: Boolean get() = profiles.size < MAX_PROFILES
+
+    /** Never shows what the characters wear. */
+    override fun toString() = "PictureSettings(isSupported=$isSupported, isNewer=$isNewer, size=${profiles.size})"
 
     fun profile(id: String): PictureProfile? = profiles.firstOrNull { it.id == id }
 

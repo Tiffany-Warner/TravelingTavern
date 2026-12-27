@@ -27,6 +27,9 @@
         { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image', takesPortrait: true, answersText: true },
     ];
     const SHAPES = ['tall', 'square', 'wide'];
+    /** Who writes what a selfie shows: the chat AI, the same with a look by the user, or the user. */
+    const SETUPS = ['ai', 'check', 'me'];
+    const MAX_OUTFIT = 500;
 
     function isObject(value) {
         return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -77,8 +80,12 @@
         const P = S.pictureServices;
         const NAMES = Object.keys(P.sources);
 
-        const set = window.__ttAppPrompts(kit, { key: 'pictures', originals: {}, values: ['profiles', 'defaultId'] });
+        const set = window.__ttAppPrompts(kit, { key: 'pictures', originals: {}, values: ['profiles', 'defaultId', 'selfieSetup', 'askInChat', 'lastOutfits'] });
         let isListening = false;
+        /** What [isSupported] said last; false until it was asked. */
+        let wasSupported = false;
+        /** pictures.js draws again once something here has changed. */
+        let onChange = function () {};
 
         /** SillyTavern's version as `[1, 20, 1]`, null when it hasn't told. The one place that reads it for pictures. */
         async function sillyTavernVersion() {
@@ -86,7 +93,8 @@
         }
 
         async function isSupported() {
-            return isAtLeast(await sillyTavernVersion(), OLDEST_VERSION);
+            wasSupported = isAtLeast(await sillyTavernVersion(), OLDEST_VERSION);
+            return wasSupported;
         }
 
         // ---- The profiles
@@ -123,6 +131,79 @@
             return profiles.length > 0 ? profiles[0].id : '';
         }
 
+        function defaultProfile() {
+            const profiles = shownProfiles(savedProfiles());
+            const id = defaultAmong(profiles, set.valueOf('defaultId'));
+            return profiles.find(function (profile) { return profile.id === id; }) || null;
+        }
+
+        // ---- The other choices
+
+        function selfieSetup() {
+            const saved = set.valueOf('selfieSetup');
+            return SETUPS.indexOf(saved) >= 0 ? saved : SETUPS[0];
+        }
+
+        /** The saved value [name], which has something for each character, by avatar file. */
+        function byCharacter(name) {
+            const saved = set.valueOf(name);
+            return isObject(saved) ? saved : {};
+        }
+
+        /** Saves [value] for [characterId] in the value [name]; undefined takes it out. */
+        function changeFor(name, characterId, value) {
+            return window.__ttChangeValues(kit, function () { return set; }, function () {
+                const all = Object.assign({}, byCharacter(name));
+                if (value === undefined) delete all[characterId];
+                else all[characterId] = value;
+                return { [name]: all };
+            });
+        }
+
+        /** Remembers what the user last wrote for a selfie's outfit. Nothing waits for it. */
+        function keepOutfit(characterId, outfit) {
+            const text = trimmed(outfit).slice(0, MAX_OUTFIT);
+            if (set.isNewer() || text === trimmed(byCharacter('lastOutfits')[characterId])) return;
+            changeFor('lastOutfits', characterId, text || undefined).then(report);
+        }
+
+        /** Takes what is saved for character [oldId] over to [newId]; null: they are gone. */
+        function moveCharacter(oldId, newId) {
+            const names = ['askInChat', 'lastOutfits'].filter(function (name) { return byCharacter(name)[oldId] !== undefined; });
+            if (names.length === 0) return;
+            window.__ttChangeValues(kit, function () { return set; }, function () {
+                const parts = {};
+                names.forEach(function (name) {
+                    const all = parts[name] = Object.assign({}, byCharacter(name));
+                    if (newId && all[oldId] !== undefined) all[newId] = all[oldId];
+                    delete all[oldId];
+                });
+                return parts;
+            }).then(report);
+        }
+
+        /**
+         * Saves one choice: `{ selfieSetup }`, who sets up a selfie, or `{ characterId, sendsWhenAsked }`. Answered like
+         * [changePictureProfiles].
+         */
+        function changePictureChoice(requestId, change) {
+            const wanted = isObject(change) ? change : {};
+            let saving = Promise.resolve('failed');
+            if (SETUPS.indexOf(wanted.selfieSetup) >= 0) {
+                saving = window.__ttChangeValues(kit, function () { return set; }, function () { return { selfieSetup: wanted.selfieSetup }; });
+            } else if (trimmed(wanted.characterId)) {
+                saving = changeFor('askInChat', wanted.characterId, wanted.sendsWhenAsked === true ? true : undefined);
+            }
+            answerChange(requestId, saving);
+        }
+
+        function answerChange(requestId, saving) {
+            saving.then(async function (error) {
+                await report();
+                kit.post('pictureSettingsResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+            });
+        }
+
         /** The services SillyTavern has a key for, for the app to show; none when that can't be read. */
         async function savedKeys() {
             try {
@@ -138,11 +219,17 @@
             try {
                 const profiles = shownProfiles(savedProfiles());
                 const keys = await savedKeys();
+                const asks = byCharacter('askInChat');
+                const outfits = byCharacter('lastOutfits');
                 kit.post('pictureSettings', {
                     isSupported: await isSupported(), isNewer: set.isNewer(),
                     profiles: profiles, defaultId: defaultAmong(profiles, set.valueOf('defaultId')),
-                    keys: keys,
+                    keys: keys, selfieSetup: selfieSetup(),
+                    askInChat: Object.keys(asks).filter(function (id) { return asks[id] === true; }),
+                    lastOutfits: Object.fromEntries(Object.entries(outfits).filter(function (entry) { return typeof entry[1] === 'string'; })),
+                    selfiePosition: window.__ttPictureRequest.selfiePosition(),
                 });
+                onChange();
             } catch (e) {
                 kit.postError('Picture settings not read: ' + (e && e.name));
             }
@@ -199,10 +286,7 @@
          * was the default. Answers `pictureSettingsResult` tagged [requestId]: ok, or `newer` or `failed`.
          */
         function changePictureProfiles(requestId, change) {
-            save(isObject(change) ? change : {}).then(async function (error) {
-                await report();
-                kit.post('pictureSettingsResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
-            });
+            answerChange(requestId, save(isObject(change) ? change : {}));
         }
 
         // ---- The models
@@ -234,14 +318,24 @@
         function onReady(ctx) {
             if (!isListening) {
                 isListening = true;
-                P.secretEvents.forEach(function (name) { ctx[S.context.eventSource].on(ctx[S.context.eventTypes][name], report); });
+                const events = ctx[S.context.eventSource];
+                const names = ctx[S.context.eventTypes];
+                const V = S.voiceServices;
+                P.secretEvents.forEach(function (name) { events.on(names[name], report); });
+                events.on(names[V.characterRenamed], function (oldId, newId) { moveCharacter(oldId, newId); });
+                events.on(names[V.characterDeleted], function (event) {
+                    const character = event && event[V.deletedCharacter];
+                    if (character) moveCharacter(character[S.character.id], null);
+                });
             }
             report();
         }
 
         return {
             onReady: onReady,
-            actions: { changePictureProfiles: changePictureProfiles, requestPictureModels: requestPictureModels },
+            actions: {
+                changePictureProfiles: changePictureProfiles, changePictureChoice: changePictureChoice, requestPictureModels: requestPictureModels,
+            },
             /** For pictures.js. */
             pictureProfiles: {
                 /** The profile with [id]; null when it is gone, or was saved by a newer version of the app. */
@@ -250,6 +344,15 @@
                     return shownProfiles(savedProfiles()).find(function (profile) { return profile.id === id; }) || null;
                 },
                 isSupported: isSupported,
+                /** The profile that is used by default; null for none. */
+                byDefault: function () { return set.isNewer() ? null : defaultProfile(); },
+                /** Pictures are set up, as far as the page knows without waiting. */
+                isSetUp: function () { return wasSupported && !set.isNewer() && defaultProfile() !== null; },
+                selfieSetup: selfieSetup,
+                /** The user's switch "Send pictures when I ask" for character [id]. */
+                sendsWhenAsked: function (id) { return byCharacter('askInChat')[id] === true; },
+                keepOutfit: keepOutfit,
+                onChange: function (run) { onChange = run; },
                 /** OpenRouter is asked where the chat asks for replies; before that version SillyTavern has another address for it. */
                 asksByChatRoute: async function () { return isAtLeast(await sillyTavernVersion(), CHAT_ROUTE_VERSION); },
             },

@@ -118,7 +118,11 @@ object BridgeMessageParser {
             "pictureState" -> decode(obj, BridgeMessage.PictureState.serializer())
             "pictureStopped" -> BridgeMessage.PictureStopped
             "pictureRefused" -> decode(obj, BridgeMessage.PictureRefused.serializer())
-            "pictureDescribe" -> BridgeMessage.PictureDescribe
+            "pictureDescribe" -> decode(obj, BridgeMessage.PictureDescribe.serializer())
+            "pictureChange" -> decode(obj, BridgeMessage.PictureChange.serializer())
+            "pictureSetUp" -> decode(obj, BridgeMessage.PictureSetUp.serializer())
+            "pictureOpened" -> decode(obj, BridgeMessage.PictureOpened.serializer())
+            "pictureDeleted" -> decode(obj, BridgeMessage.PictureDeleted.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

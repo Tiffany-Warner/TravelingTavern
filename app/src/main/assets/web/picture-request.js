@@ -13,7 +13,7 @@ Always the same: {{looks}}
 
 Right now: {{moment}}
 
-Position: Close-up from arm's length, slightly from above. {{char}} looks straight at the viewer, with one arm reaching toward the viewer and out of the picture.
+Position: Close-up selfie from arm's length, slightly from above. {{char}}'s face and upper body fill the picture. {{char}} looks straight at the viewer. One arm reaches toward the camera, and its hand is outside the picture.
 
 If the description above asks for another angle or pose, follow that instead. The scene fills the whole picture, with no frame or border.`;
     const SCENE = `The attached picture shows {{char}}. Make a new picture with the same character. Art style: {{style}}. Keep the face, hair, eye color and body type exactly. Do not copy the clothes, pose or background.
@@ -26,12 +26,24 @@ Show the place and what is happening, seen through the eyes of someone who is th
     const MOMENT = `Pause the story. Don't continue it. Describe what a camera would see of {{char}} at this moment: what {{char}} is wearing now, where {{char}} is, what {{char}} is doing, the expression, the light, and anyone else in view except {{user}}. Go by the newest messages. If the clothes were never mentioned, pick some that fit {{char}}, the place and the moment. Leave out {{char}}'s face, hair and body, unless something changed them, like wet hair. Answer with exactly two lines, in plain words and in English, at most 60 words together:
 Outfit: what {{char}} is wearing
 Scene: everything else`;
+    /** Goes behind MOMENT for a selfie: the chat AI would keep both hands busy, and a third arm would hold the camera. */
+    const SELFIE_HANDS = "This is for a selfie: one of {{char}}'s arms holds the camera. So describe at most one other hand and what it holds, and no phone in {{char}}'s hand or at the ear.";
+    /** Goes behind that while the position is the app's own: clothes further down would move the camera away. */
+    const SELFIE_CLOSE = "The picture shows only {{char}}'s face and upper body, so leave out trousers, skirts and shoes, and describe only what is close behind {{char}}.";
+    /** Goes behind MOMENT when the user asked for a picture of something else. */
+    const ASKED = '{{user}} asked for a picture with these words: "{{asked}}". Describe that picture instead of {{char}}. Leave Outfit empty, unless {{char}} is in it.';
+    /** For what the user asked for: the portrait goes along for its art style only. */
+    const ASKED_FOR = 'The attached picture only shows an art style. Make a new picture in that art style. Art style: {{style}}. Do not show the person from the attached picture, unless the description names them. The picture shows: {{moment}} The scene fills the whole picture, with no frame or border.';
     /** For a model that only reads words, which gets a short description instead of a prompt. */
-    const SELFIE_IN_WORDS = "Close-up selfie from arm's length, one person looking at the viewer, no phone visible.";
+    const SELFIE_IN_WORDS = "Close-up selfie from arm's length, face and upper body, one person looking at the viewer, no phone visible.";
     const STYLE_OF_PORTRAIT = 'the same as in the attached picture';
+    /** The start of the paragraph of a selfie's prompt that the user can change for one selfie. */
+    const POSITION = /^Position:[ \t]*/;
 
     /** The most a description may have. */
     const MAX_MOMENT = 1500;
+    /** The most of the user's own words that go into the question. */
+    const MAX_ASKED = 300;
     /** The most that is shown of what a service said. */
     const MAX_WORDS = 300;
     /** The most of an answer's text that is kept while it is read. */
@@ -47,27 +59,49 @@ Scene: everything else`;
         const text = values.moment && prompt.indexOf('{{moment}}') < 0 ? prompt + '\n\n{{moment}}' : prompt;
         const lines = text.split('\n').filter(function (line) { return values.looks || line.indexOf('{{looks}}') < 0; });
         // All at once, so what a value says is never filled in itself.
-        return lines.join('\n').replace(/\{\{(char|user|looks|moment|style)\}\}/g, function (all, name) {
+        return lines.join('\n').replace(/\{\{(char|user|looks|moment|style|asked)\}\}/g, function (all, name) {
             return values[name] === undefined ? all : values[name];
         }).replace(/\n{3,}/g, '\n\n').trim();
     }
 
-    /** What the chat AI is asked. [names]: `{ char, user }`. */
-    function momentPrompt(names) {
-        return filledIn(MOMENT, { char: names.char, user: names.user });
+    /**
+     * What the chat AI is asked. [about]: `{ kind, char, user, asked }`, `asked` being the user's words when they want a
+     * picture of something else.
+     */
+    function momentPrompt(about) {
+        const extra = about.asked ? [ASKED] : about.kind === 'selfie' ? [SELFIE_HANDS + ' ' + SELFIE_CLOSE] : [];
+        const asked = String(about.asked || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ASKED).replace(/[\ud800-\udbff]$/, '');
+        return filledIn([MOMENT].concat(extra).join('\n\n'), { char: about.char, user: about.user, asked: asked });
+    }
+
+    /** The paragraph of a selfie's prompt that says how it is taken, with its placeholders; null when it has none. */
+    function selfiePosition() {
+        const paragraph = SELFIE.split(/\n{2,}/).find(function (part) { return POSITION.test(part); });
+        return paragraph === undefined ? null : paragraph.replace(POSITION, '');
+    }
+
+    /** [prompt] with [position] in place of its own; an empty one goes, and undefined changes nothing. */
+    function withPosition(prompt, position) {
+        if (position === undefined) return prompt;
+        return prompt.split(/\n{2,}/).map(function (part) {
+            return !POSITION.test(part) ? part : position ? 'Position: ' + position : '';
+        }).filter(Boolean).join('\n\n');
     }
 
     /**
-     * What the picture service is asked. [about]: `{ kind, shows, hasPortrait, looks, style, char, user }`, `kind` being
-     * `selfie`, `scene` or `other`.
+     * What the picture service is asked. [about]: `{ kind, shows, hasPortrait, looks, position, isSent, style, char, user }`, `kind`
+     * being `selfie`, `scene` or `other`; `position` how a selfie is taken when the user changed that; `isSent` what the user asked the character for.
      */
     function picturePrompt(about) {
         if (about.hasPortrait) {
-            return filledIn(about.kind === 'selfie' ? SELFIE : SCENE, {
-                char: about.char, user: about.user, looks: about.looks, moment: about.shows, style: about.style || STYLE_OF_PORTRAIT,
+            const prompt = about.kind === 'selfie' ? withPosition(SELFIE, about.position) : about.isSent ? ASKED_FOR : SCENE;
+            return filledIn(prompt, {
+                char: about.char, user: about.user, looks: about.looks, style: about.style || STYLE_OF_PORTRAIT,
+                moment: about.isSent && about.kind !== 'selfie' ? asSentence(about.shows) : about.shows,
             });
         }
-        return [about.kind === 'selfie' ? SELFIE_IN_WORDS : '', about.looks, about.shows, about.style ? 'Art style: ' + about.style : '']
+        const position = about.kind !== 'selfie' ? '' : about.position === undefined ? SELFIE_IN_WORDS : about.position;
+        return [position, about.looks, about.shows, about.style ? 'Art style: ' + about.style : '']
             .map(asSentence).filter(Boolean).join(' ');
     }
 
@@ -76,8 +110,19 @@ Scene: everything else`;
         return !words || /[.!?…]["”»')]*$/.test(words) ? words : words + '.';
     }
 
+    /** What a picture shows, from what the character wears and the rest; each can be empty. */
+    function momentOf(outfit, scene) {
+        return [outfit.trim() ? asSentence('Wearing: ' + outfit.trim()) : '', scene.trim()].filter(Boolean).join(' ');
+    }
+
     /** What the chat AI's [answer] says the picture shows; '' when it says nothing. */
     function momentIn(answer) {
+        const parts = momentParts(answer);
+        return cutAtSentence(momentOf(parts.outfit, parts.scene), MAX_MOMENT);
+    }
+
+    /** The two parts of the chat AI's [answer], `{ outfit, scene }`. An answer without their names is all scene. */
+    function momentParts(answer) {
         const text = unquoted(withoutThinking(String(answer == null ? '' : answer)));
         const found = { outfit: '', scene: '' };
         const labels = Array.from(text.matchAll(/(^|\n|[.!?]["”]?[ \t]+)[ \t]*[-*_#>]*[ \t]*(outfit|scene)[*_]*[ \t]*:[*_]*/gi));
@@ -89,9 +134,7 @@ Scene: everything else`;
             const part = unquoted(text.slice(label.index + label[0].length, end));
             if (part) found[name] = found[name] ? found[name] + ' ' + part : part;
         });
-        const outfit = found.outfit ? asSentence('Wearing: ' + found.outfit) : '';
-        const moment = labels.length > 0 ? [outfit, found.scene].filter(Boolean).join(' ') : text;
-        return cutAtSentence(moment, MAX_MOMENT);
+        return labels.length > 0 ? found : { outfit: '', scene: text };
     }
 
     function withoutThinking(text) {
@@ -118,10 +161,17 @@ Scene: everything else`;
         return space > 0 ? head.slice(0, space) : head.replace(/[\ud800-\udbff]$/, '');
     }
 
-    /** The line the chat has for the picture. The AI reads a selfie's. */
-    function messageText(kind, shows, names) {
+    /** The line the chat has for the picture. The AI reads a selfie's, and that of a picture the user asked for ([isSent]). */
+    function messageText(kind, shows, names, isSent) {
         const words = shows.replace(/\s+/g, ' ');
-        return kind === 'selfie' ? '[' + names.char + ' sends ' + names.user + ' a selfie. It shows: ' + words + ']' : '[A picture: ' + words + ']';
+        if (kind !== 'selfie' && !isSent) return '[A picture: ' + words + ']';
+        return '[' + names.char + ' sends ' + names.user + ' a ' + (kind === 'selfie' ? 'selfie' : 'picture') + '. It shows: ' + words + ']';
+    }
+
+    /** [old], a line of [messageText], for a picture that shows [shows]. The names in it stay as they were; null when it is no such line. */
+    function movedText(old, shows) {
+        const start = /^\[(?:A picture: |[\s\S]*? a (?:selfie|picture)\. It shows: )/.exec(String(old));
+        return start ? start[0] + shows.replace(/\s+/g, ' ') + ']' : null;
     }
 
     // ---- The request
@@ -314,7 +364,8 @@ Scene: everything else`;
     }
 
     window.__ttPictureRequest = Object.freeze({
-        momentPrompt: momentPrompt, momentIn: momentIn, picturePrompt: picturePrompt, messageText: messageText,
+        momentPrompt: momentPrompt, momentIn: momentIn, momentParts: momentParts, momentOf: momentOf, cutAtSentence: cutAtSentence,
+        selfiePosition: selfiePosition, picturePrompt: picturePrompt, messageText: messageText, movedText: movedText,
         requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn,
     });
 })();

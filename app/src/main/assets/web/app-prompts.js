@@ -16,6 +16,10 @@
     const VERSION = 1;
     /** Counted from the request, for the whole change. Shorter than the app's own wait. */
     const SAVE_LIMIT_MS = 30000;
+    /** SillyTavern saves a second after a message was deleted. */
+    const DELETE_SAVE_START_MS = 1500;
+    const DELETE_SAVE_LIMIT_MS = 60000;
+    const DELETE_POLL_MS = 300;
 
     /** The sets by their key. */
     const sets = {};
@@ -194,6 +198,48 @@
      */
     window.__ttSaveChat = function (kit, deadline) {
         return kit.asChatSave(function () { return saveChat(kit, deadline); });
+    };
+
+    /** Another chat has message [id] of the open one too: this one is a branch or checkpoint, or one was made from there on. */
+    window.__ttIsInAnotherChat = function (kit, id) {
+        const S = window.__ttSelectors;
+        const V = S.voice;
+        const ctx = kit.context();
+        const metadata = ctx[S.context.chatMetadata];
+        return !!(metadata && metadata[V.mainChat]) || (ctx[S.context.chat] || []).slice(id).some(function (message) {
+            const extra = (message && message[S.message.extra]) || {};
+            return (Array.isArray(extra[V.branches]) && extra[V.branches].length > 0) || !!extra[V.checkpoint];
+        });
+    };
+
+    /**
+     * Message [id] of the open chat is about to be deleted. The returned function, called after that, runs [deleteFile] on
+     * each of its files ([pathsOf] a message) once the chat was saved without it; null when there is nothing to do. A file
+     * that another message or chat uses stays, and so does one whose chat couldn't be saved. [isFree](script.js): nothing is
+     * written in the chat.
+     */
+    window.__ttFilesOfDeleted = function (kit, id, pathsOf, isFree, deleteFile) {
+        const S = window.__ttSelectors;
+        const messages = function () { return kit.context()[S.context.chat] || []; };
+        const message = messages()[id];
+        const paths = Array.from(new Set(pathsOf(message)));
+        if (paths.length === 0 || window.__ttIsInAnotherChat(kit, id)) return null;
+        const watch = kit.watchUpload(S.api.chatSaves[0], DELETE_SAVE_LIMIT_MS);
+        const pause = function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); };
+        return async function () {
+            const script = await kit.scriptModule();
+            const left = messages();
+            if (!watch || left.length === 0 || left.indexOf(message) >= 0) return;
+            const used = left.flatMap(pathsOf);
+            await pause(DELETE_SAVE_START_MS);
+            const until = Date.now() + DELETE_SAVE_LIMIT_MS;
+            while (!isFree(script) && Date.now() < until) await pause(DELETE_POLL_MS);
+            if (!await watch.uploaded()) {
+                kit.postError('File of a deleted message kept: the chat was not saved');
+                return;
+            }
+            paths.filter(function (path) { return used.indexOf(path) < 0; }).forEach(deleteFile);
+        };
     };
 
     async function saveChat(kit, deadline) {

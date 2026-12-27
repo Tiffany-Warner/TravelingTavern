@@ -34,7 +34,12 @@ import com.tiffles.travelingtavern.data.repository.SceneRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.SummariesRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PersonaRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PresetImportRepositoryImpl
+import com.tiffles.travelingtavern.data.pictures.AndroidPhotoStore
+import com.tiffles.travelingtavern.data.pictures.PhotoStore
+import com.tiffles.travelingtavern.data.remote.OkHttpPictureDownloader
+import com.tiffles.travelingtavern.data.remote.PictureDownloader
 import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PhonePictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PresetRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ServerConfigRepositoryImpl
@@ -82,6 +87,7 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
 import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import com.tiffles.travelingtavern.domain.repository.PresetRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
@@ -113,11 +119,17 @@ import javax.inject.Singleton
 import kotlin.time.AbstractLongTimeSource
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
+import java.io.File
 
 /** The OkHttp client for pictures (Coil): the app's client plus the WebView's cookies for the saved server. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ImageClient
+
+/** The app's folder for files it can make again, which Android may clear. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class CacheFolder
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -199,6 +211,15 @@ abstract class DataModule {
     abstract fun bindChatPictureRepository(impl: ChatPictureRepositoryImpl): ChatPictureRepository
 
     @Binds
+    abstract fun bindPhonePictureRepository(impl: PhonePictureRepositoryImpl): PhonePictureRepository
+
+    @Binds
+    abstract fun bindPictureDownloader(impl: OkHttpPictureDownloader): PictureDownloader
+
+    @Binds
+    abstract fun bindPhotoStore(impl: AndroidPhotoStore): PhotoStore
+
+    @Binds
     abstract fun bindVoiceRepository(impl: VoiceRepositoryImpl): VoiceRepository
 
     @Binds
@@ -276,6 +297,10 @@ abstract class DataModule {
         fun provideElapsedTime(): TimeSource.WithComparableMarks = object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
             override fun read(): Long = SystemClock.elapsedRealtime()
         }
+
+        @Provides
+        @CacheFolder
+        fun provideCacheFolder(@ApplicationContext context: Context): File = context.cacheDir
 
         /** The one OkHttp client for the app. Coil and the bridge reuse it so auth applies everywhere. */
         @Provides

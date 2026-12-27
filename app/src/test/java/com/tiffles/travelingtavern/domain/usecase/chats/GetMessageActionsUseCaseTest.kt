@@ -34,6 +34,12 @@ class GetMessageActionsUseCaseTest {
     }
 
     @Test
+    fun `a picture has no Edit`() {
+        val actions = getActions(tappedMessage().copy(isPicture = true))
+        assertEquals(listOf(MessageAction.Copy, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete), actions)
+    }
+
+    @Test
     fun `only Copy is enabled while generating`() {
         MessageAction.entries.forEach { action ->
             assertTrue(getActions.isEnabled(action, generating = false))

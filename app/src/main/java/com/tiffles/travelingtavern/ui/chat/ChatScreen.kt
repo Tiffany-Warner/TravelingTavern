@@ -84,8 +84,13 @@ import com.tiffles.travelingtavern.ui.chat.components.MessageActionsSheet
 import com.tiffles.travelingtavern.ui.chat.components.MemoryWaitingBanner
 import com.tiffles.travelingtavern.ui.chat.components.ModelConnectionBanner
 import com.tiffles.travelingtavern.ui.chat.components.VoiceNoteActions
+import com.tiffles.travelingtavern.ui.chat.pictures.ChatPictures
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureHost
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureViewModel
+import com.tiffles.travelingtavern.ui.chat.pictures.change.ChangePictureViewModel
+import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureViewModel
+import com.tiffles.travelingtavern.ui.chat.pictures.selfie.YourSelfieHost
+import com.tiffles.travelingtavern.ui.chat.pictures.selfie.YourSelfieViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeUiState
 import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
@@ -173,6 +178,7 @@ fun ChatScreen(
     onOpenCities: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
     onSetUpPictures: () -> Unit,
+    onOpenPicture: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
@@ -188,7 +194,10 @@ fun ChatScreen(
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
     voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel(),
     fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel(),
-    pictureViewModel: MakePictureViewModel = hiltViewModel()
+    pictureViewModel: MakePictureViewModel = hiltViewModel(),
+    yourSelfieViewModel: YourSelfieViewModel = hiltViewModel(),
+    largePictureViewModel: LargePictureViewModel = hiltViewModel(),
+    changePictureViewModel: ChangePictureViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -228,9 +237,12 @@ fun ChatScreen(
         isChatReady = chatShown,
         snackbarHostState = snackbarHostState,
         chatFile = { viewModel.followedChatFile },
+        onSetUpSelfie = yourSelfieViewModel::setUp,
         onSetUpPictures = onSetUpPictures,
         onOpenApiConnections = onOpenApiConnections
     )
+    if (chatShown) YourSelfieHost(yourSelfieViewModel)
+    ChatPictures(largePictureViewModel, changePictureViewModel, onOpenPicture)
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbarHostState, onReviewEndShown)
     val activity = LocalActivity.current

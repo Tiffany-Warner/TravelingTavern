@@ -25,11 +25,12 @@ internal fun MakePictureHost(
     isChatReady: Boolean,
     snackbarHostState: SnackbarHostState,
     chatFile: () -> String?,
+    onSetUpSelfie: (chatFile: String, profileId: String) -> Unit,
     onSetUpPictures: () -> Unit,
     onOpenApiConnections: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    MakePictureEffects(viewModel, snackbarHostState, onOpenApiConnections)
+    MakePictureEffects(viewModel, snackbarHostState, onSetUpSelfie, onOpenApiConnections)
     if (!state.isOpen) return
     MakePictureSheet(
         state = state,
@@ -50,7 +51,13 @@ internal fun MakePictureHost(
 }
 
 @Composable
-private fun MakePictureEffects(viewModel: MakePictureViewModel, snackbarHostState: SnackbarHostState, onOpenApiConnections: () -> Unit) {
+private fun MakePictureEffects(
+    viewModel: MakePictureViewModel,
+    snackbarHostState: SnackbarHostState,
+    onSetUpSelfie: (chatFile: String, profileId: String) -> Unit,
+    onOpenApiConnections: () -> Unit
+) {
+    val setUpSelfie by rememberUpdatedState(onSetUpSelfie)
     val resources = LocalResources.current
     val openApiConnections by rememberUpdatedState(onOpenApiConnections)
     LaunchedEffect(viewModel) {
@@ -59,6 +66,7 @@ private fun MakePictureEffects(viewModel: MakePictureViewModel, snackbarHostStat
             launch {
                 when (event) {
                     MakePictureEvent.Stopped -> snackbarHostState.showSnackbar(resources.getString(R.string.make_picture_stopped))
+                    is MakePictureEvent.SetUpSelfie -> setUpSelfie(event.chatFile, event.profileId)
                     is MakePictureEvent.NotBegun ->
                         if (event.why != PictureStart.NotConnected) snackbarHostState.showSnackbar(resources.getString(event.why.textRes()))
                         else if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()

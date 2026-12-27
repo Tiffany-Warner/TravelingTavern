@@ -1,0 +1,149 @@
+package com.tiffles.travelingtavern.ui.chat.pictures.large
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.network.HttpException
+import coil3.request.ImageRequest
+import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+
+/** The picture that shows, as wide as the screen, with two fingers to zoom. With several, arrows at its bottom. */
+@Composable
+internal fun ZoomablePicture(picture: OpenPicture, onPrevious: () -> Unit, onNext: () -> Unit) {
+    val url = picture.shown.url
+    var tries by remember(url) { mutableIntStateOf(0) }
+    var loading by remember(url, tries) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
+    Box(modifier = Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+        val request = ImageRequest.Builder(LocalContext.current).data(url).memoryCacheKeyExtra("try", "$tries").build()
+        AsyncImage(
+            model = request,
+            contentDescription = stringResource(R.string.large_picture_from, picture.name, picture.shown.shows),
+            contentScale = ContentScale.FillWidth,
+            onState = { loading = it },
+            modifier = Modifier.fillMaxWidth().zoomable(url)
+        )
+        when (val now = loading) {
+            is AsyncImagePainter.State.Error -> NotLoaded(isGone = now.isGone(), onRetry = { tries++ })
+            is AsyncImagePainter.State.Success -> Unit
+            else -> Box(Modifier.fillMaxWidth().heightIn(min = EMPTY_HEIGHT), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+        if (picture.pictures.size > 1) Arrows(picture, onPrevious, onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+    }
+}
+
+/** SillyTavern answered that it has no such picture. */
+private fun AsyncImagePainter.State.Error.isGone(): Boolean = (result.throwable as? HttpException)?.response?.code == 404
+
+@Composable
+private fun NotLoaded(isGone: Boolean, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().heightIn(min = EMPTY_HEIGHT).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            stringResource(if (isGone) R.string.large_picture_gone else R.string.large_picture_not_loaded),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        if (!isGone) TextButton(onClick = onRetry) { Text(stringResource(R.string.large_picture_retry)) }
+    }
+}
+
+/** Two fingers zoom in, up to [MAX_ZOOM] times; one finger then moves the picture. Another [key] starts at its full width again. */
+@Composable
+private fun Modifier.zoomable(key: String): Modifier {
+    var zoom by remember(key) { mutableFloatStateOf(1f) }
+    var offset by remember(key) { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val state = rememberTransformableState { zoomChange, offsetChange, _ ->
+        zoom = (zoom * zoomChange).coerceIn(1f, MAX_ZOOM)
+        offset = (offset + offsetChange * zoom).within(size, zoom)
+    }
+    return this
+        .onSizeChanged { size = it }
+        .graphicsLayer {
+            scaleX = zoom
+            scaleY = zoom
+            translationX = offset.x
+            translationY = offset.y
+        }
+        // At its full width one finger scrolls the page.
+        .transformable(state, canPan = { zoom > 1f })
+}
+
+/** As far as a picture of [size], [zoom] times as large, can move without leaving its frame. */
+private fun Offset.within(size: IntSize, zoom: Float): Offset {
+    val x = size.width * (zoom - 1) / 2
+    val y = size.height * (zoom - 1) / 2
+    return Offset(this.x.coerceIn(-x, x), this.y.coerceIn(-y, y))
+}
+
+@Composable
+private fun Arrows(picture: OpenPicture, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier) {
+    Row(
+        modifier = modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = ARROWS_ALPHA), CircleShape),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onPrevious, enabled = picture.hasPrevious) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.large_picture_previous))
+        }
+        Text(
+            stringResource(R.string.large_picture_number, picture.index + 1, picture.pictures.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        IconButton(onClick = onNext, enabled = picture.hasNext) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.large_picture_next))
+        }
+    }
+}
+
+private const val MAX_ZOOM = 5f
+private const val ARROWS_ALPHA = 0.8f
+private val EMPTY_HEIGHT = 240.dp
