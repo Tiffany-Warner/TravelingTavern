@@ -5,6 +5,9 @@
 // Which picture shows, what the message says and the picture's title always change together: the text is what the chat
 // AI reads. Deleting takes a picture out of the chat first; its file goes only once the chat is saved without it.
 //
+// A picture that can't be shown has a tile in its place. Its img doesn't say why, so the server is asked once whether the file
+// is still there, and only its "no such file" counts as deleted.
+//
 // Descriptions and paths are never logged or posted as an error.
 (function () {
     'use strict';
@@ -15,7 +18,14 @@
     const SAVE_AFTER_MS = 1000;
     const SAVE_LIMIT_MS = 55000;
     const DELETE_LIMIT_MS = 30000;
+    const FILE_LIMIT_MS = 10000;
+    const NO_SUCH_FILE = 404;
     const PAGES_CLASS = 'tt-picture-pages';
+    const MISSING_CLASS = 'tt-picture-missing';
+    const MISSING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21,5v6.59l-3,-3.01 -4,4.01 -4,-4 -4,4 -3,-3.01V5c0,-1.1 0.9,-2 2,-2h14c1.1,0 2,0.9 2,2zM18,11.42l3,3.01V19c0,1.1 -0.9,2 -2,2H5c-1.1,0 -2,-0.9 -2,-2v-6.58l3,2.99 4,-4 4,4z"/></svg>';
+    const MISSING_TEXTS = { deleted: 'Picture deleted', notLoaded: "Couldn't load the picture", retry: 'Retry' };
+    /** Makes a retry another address for the browser, so it can't answer from what it kept. */
+    const RETRY_PARAM = 'tt-try';
     const ARROWS = { back: 'M15.41,7.41L14,6l-6,6 6,6 1.41,-1.41L10.83,12z', on: 'M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z' };
 
     /** [shared], from pictures.js: `{ messages, isPicture, filesOf, isSameChat, isFree, isSaving, safely, pause, draw, el, button, onDeleted }`. */
@@ -26,6 +36,8 @@
 
         /** The change that is saved next: `{ chat }`, or null. */
         let saving = null;
+        /** The img elements whose failures are looked into. */
+        const watched = new WeakSet();
         /** The chat is being saved here. */
         let isWriting = false;
 
@@ -253,6 +265,60 @@
             setDisabled(pages.children[2], index === count - 1);
         }
 
+        // ---- A picture that can't be shown
+
+        /** The tile that stands in [card] while [image] can't be shown; clean-theme.css shows it only then. */
+        function drawMissing(card, image) {
+            if (image && !watched.has(image)) watch(card, image);
+            if (card.querySelector('.' + MISSING_CLASS)) return;
+            const tile = shared.el('div', MISSING_CLASS, card);
+            shared.el('span', 'tt-picture-missing-icon', tile).innerHTML = MISSING_ICON;
+            shared.el('span', 'tt-picture-missing-text', tile);
+            shared.button('tt-picture-missing-retry', tile, function () { retry(card); }).textContent = MISSING_TEXTS.retry;
+            setReason(card, null);
+        }
+
+        function watch(card, image) {
+            watched.add(image);
+            const onFailed = function () { shared.safely(function () { return findReason(card, image); }); };
+            image.addEventListener('error', onFailed);
+            if (image.classList.contains(P.failedClass)) onFailed();
+        }
+
+        /** [reason]: 'deleted', 'notLoaded', or null while it isn't known. */
+        function setReason(card, reason) {
+            const text = card.querySelector('.tt-picture-missing-text');
+            if (!text) return;
+            text.textContent = reason ? MISSING_TEXTS[reason] : '';
+            card.querySelector('.tt-picture-missing-retry').hidden = reason !== 'notLoaded';
+        }
+
+        /** Asks the server once whether it still has the file of [image], which just failed to load. */
+        async function findReason(card, image) {
+            const source = image.src;
+            setReason(card, null);
+            let isDeleted = false;
+            try {
+                const response = await window.__ttLimited(FILE_LIMIT_MS, new AbortController(), function (signal) {
+                    return fetch(source, { method: 'HEAD', cache: 'no-store', signal: signal });
+                });
+                isDeleted = response.status === NO_SUCH_FILE;
+            } catch (e) {
+                // No answer: nothing says that the file is gone.
+            }
+            if (image.src === source && card.querySelector(P.image) === image) setReason(card, isDeleted ? 'deleted' : 'notLoaded');
+        }
+
+        /** Loads the picture in [card] again. The tile stays until it is there. */
+        function retry(card) {
+            const image = card.querySelector(P.image);
+            if (!image) return;
+            setReason(card, null);
+            const address = new URL(image.src, location.href);
+            address.searchParams.set(RETRY_PARAM, String(Date.now()));
+            image.src = address.href;
+        }
+
         function setDisabled(button, isDisabled) {
             if (button.disabled !== isDisabled) button.disabled = isDisabled;
         }
@@ -260,6 +326,7 @@
         return {
             actions: { showPicture: showPicture, deletePicture: deletePicture },
             find: find, setShown: setShown, redraw: redraw, shownIndex: shownIndex, onTapped: onTapped, beforeDelete: beforeDelete, drawPages: drawPages,
+            drawMissing: drawMissing,
             isWriting: function () { return isWriting; },
         };
     };

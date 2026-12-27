@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -38,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -52,6 +55,7 @@ import coil3.network.HttpException
 import coil3.request.ImageRequest
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
+import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.math.roundToInt
 
 /**
@@ -93,13 +97,20 @@ private fun Modifier.wholeWithin(maxHeight: Dp, picture: Painter?): Modifier = l
 /** SillyTavern answered that it has no such picture. */
 private fun AsyncImagePainter.State.Error.isGone(): Boolean = (result.throwable as? HttpException)?.response?.code == 404
 
+/** In the place of a picture that can't be shown. It is only called deleted when SillyTavern said so. */
 @Composable
-private fun NotLoaded(isGone: Boolean, onRetry: () -> Unit) {
+internal fun NotLoaded(isGone: Boolean, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().heightIn(min = EMPTY_HEIGHT).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Icon(
+            painterResource(R.drawable.ic_broken_image),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp).size(40.dp)
+        )
         Text(
             stringResource(if (isGone) R.string.large_picture_gone else R.string.large_picture_not_loaded),
             style = MaterialTheme.typography.bodyLarge,
@@ -109,6 +120,12 @@ private fun NotLoaded(isGone: Boolean, onRetry: () -> Unit) {
         )
         if (!isGone) TextButton(onClick = onRetry) { Text(stringResource(R.string.large_picture_retry)) }
     }
+}
+
+@Preview
+@Composable
+private fun NotLoadedPreview() {
+    TravelingTavernTheme { NotLoaded(isGone = false, onRetry = {}) }
 }
 
 /** Two fingers zoom in, up to [MAX_ZOOM] times; one finger then moves the picture. Another [key] starts whole again. */

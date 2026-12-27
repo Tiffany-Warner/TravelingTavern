@@ -989,8 +989,8 @@
     <string name="large_picture_previous">Previous picture</string>
     <string name="large_picture_next">Next picture</string>
     <string name="large_picture_number">%1$d of %2$d</string>
-    <string name="large_picture_gone">This picture isn\'t on your SillyTavern anymore.</string>
-    <string name="large_picture_not_loaded">Couldn\'t load the picture.</string>
+    <string name="large_picture_gone">Picture deleted</string>
+    <string name="large_picture_not_loaded">Couldn\'t load the picture</string>
     <string name="large_picture_retry">Retry</string>
     <string name="large_picture_saved">Saved to your photos.</string>
     <string name="large_picture_not_saved">Couldn\'t save the picture.</string>

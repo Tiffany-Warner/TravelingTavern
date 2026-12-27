@@ -434,6 +434,8 @@
             mediaSource: 'source',
             generated: 'generated',
             image: '.mes_img',
+            /** On that img once it failed to load; a later load takes it away. */
+            failedClass: 'error',
         }),
         /**
          * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a

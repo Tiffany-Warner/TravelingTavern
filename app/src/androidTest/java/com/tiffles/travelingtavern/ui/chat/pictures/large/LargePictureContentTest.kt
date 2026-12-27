@@ -74,6 +74,21 @@ class LargePictureContentTest {
     }
 
     @Test
+    fun aDeletedPicture_saysSo_withoutRetry() {
+        show { NotLoaded(isGone = true, onRetry = { calls += "retry" }) }
+        text(R.string.large_picture_gone).assertIsDisplayed()
+        text(R.string.large_picture_retry).assertDoesNotExist()
+    }
+
+    @Test
+    fun aPictureThatDidNotLoad_canBeTriedAgain() {
+        show { NotLoaded(isGone = false, onRetry = { calls += "retry" }) }
+        text(R.string.large_picture_not_loaded).assertIsDisplayed()
+        text(R.string.large_picture_retry).performClick()
+        assertEquals(listOf<Any?>("retry"), calls)
+    }
+
+    @Test
     fun threePictures_sayWhichOneShows() {
         showPicture(index = 1, count = 3)
         text(R.string.large_picture_number, 2, 3).assertIsDisplayed()
@@ -96,7 +111,7 @@ class LargePictureContentTest {
                 LargePictureContent(
                     state = LargePictureUiState(OpenPicture(ChatRef("Ivy.png", "Ivy - 1"), "d1", "Ivy", 1, List(3) { ShownPicture("p$it", "", "A red boat $it") })),
                     actions = LargePictureActions(),
-                    modifier = Modifier.requiredSize(width = 640.dp, height = 320.dp)
+                    modifier = Modifier.requiredSize(width = 400.dp, height = 320.dp)
                 )
             }
         }

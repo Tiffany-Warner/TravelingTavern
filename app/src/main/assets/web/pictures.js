@@ -70,7 +70,6 @@
         notDescribed: "Your chat AI didn't describe the moment.",
         notDescribedByProfile: "The moment wasn't described.",
         notSetUp: "Pictures aren't set up in full SillyTavern yet.",
-        gone: "This picture isn't on your SillyTavern anymore.",
         tryAgain: 'Try again',
         saveAgain: 'Try saving again',
         describeIt: 'Describe it yourself',
@@ -1108,9 +1107,9 @@
                 element.classList.toggle(PICTURE_CLASS, isOurs);
                 if (!isOurs) return;
                 const card = element.querySelector(C.messageCard);
-                if (card && !card.querySelector('.tt-picture-gone')) el('div', 'tt-picture-gone', card).textContent = TEXTS.gone;
-                if (card) view.drawPages(card, message);
                 const image = element.querySelector(P.image);
+                if (card) view.drawMissing(card, image);
+                if (card) view.drawPages(card, message);
                 const file = filesOf(message)[view.shownIndex(message)];
                 const label = 'Picture from ' + String(message[M.name] || '') + ': ' + String(file[P.mediaTitle] || '');
                 if (image && image.getAttribute('aria-label') !== label) image.setAttribute('aria-label', label);
