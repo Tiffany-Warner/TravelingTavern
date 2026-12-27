@@ -1,6 +1,6 @@
 package com.tiffles.travelingtavern.domain.model.voice
 
-/** Why a voice couldn't be heard, or the voices couldn't be read. */
+/** Why a voice couldn't be heard, or the voices couldn't be read. The last two are about the phone, whoever makes the audio. */
 enum class VoiceFailure {
     /** The service didn't answer. */
     Unreached,
@@ -15,7 +15,13 @@ enum class VoiceFailure {
     Refused,
 
     /** Anything else, or not known. */
-    Failed
+    Failed,
+
+    /** Another app has the phone's sound: nothing was heard. */
+    SoundTaken,
+
+    /** The phone's media volume is 0. */
+    VolumeOff
 }
 
 /** The failure of a request for a voice or the voices. */

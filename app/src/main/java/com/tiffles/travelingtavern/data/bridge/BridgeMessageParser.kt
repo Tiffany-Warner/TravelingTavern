@@ -63,6 +63,8 @@ object BridgeMessageParser {
             "voiceTextResult" -> decode(obj, BridgeMessage.VoiceTextResult.serializer())
             "voiceNoteTapped" -> decode(obj, BridgeMessage.VoiceNoteTapped.serializer())
                 ?.takeIf { it.action in BridgeMessage.VoiceNoteTapped.ACTIONS }
+            "voiceSetUpTapped" -> decode(obj, BridgeMessage.VoiceSetUpTapped.serializer())
+                ?.takeIf { it.action in BridgeMessage.VoiceSetUpTapped.ACTIONS }
             "voiceFixResult" -> decode(obj, BridgeMessage.VoiceFixResult.serializer())
             "voiceCancel" -> decode(obj, BridgeMessage.VoiceCancel.serializer())
             "appPromptResult" -> decode(obj, BridgeMessage.AppPromptResult.serializer())

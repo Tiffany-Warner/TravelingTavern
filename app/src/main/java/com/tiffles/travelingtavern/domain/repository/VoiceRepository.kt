@@ -68,9 +68,13 @@ interface VoiceRepository {
 
     /**
      * Plays a short sample of [voice], one of [voices], and returns when it has ended; cancel it to stop. [onStarted]:
-     * the sound starts now. Null once it was heard, else why it couldn't be made or played.
+     * the sound starts now, unheard when the phone's media volume is 0 (`isVolumeOff`). Null once it was played, else why
+     * it couldn't be.
      */
-    suspend fun playSample(voice: Voice, onStarted: () -> Unit): VoiceFailure?
+    suspend fun playSample(voice: Voice, onStarted: (isVolumeOff: Boolean) -> Unit): VoiceFailure?
+
+    /** The user tapped the button under a character's voice note that couldn't be made: Character voices can help. */
+    val setUpTaps: Flow<Unit>
 
     /** Stops the voice note that plays in the chat, for when Chat is left. */
     fun stopVoiceNote()

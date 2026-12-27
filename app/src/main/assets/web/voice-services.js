@@ -654,22 +654,34 @@
             return clipOf(new Uint8Array(await response.arrayBuffer()), options.bars);
         }
 
-        /** Has the service in use read [text] as [characterId]: `{ blob, seconds, wave, by }`. Throws when it couldn't, or [controller] ends it. */
+        /** [speak] with the right key, once: [request] remembers how far it got. */
+        function speakWithKey(request, plan, voice, text, signal) {
+            return sendWithKey(plan, signal, function () {
+                request.isAsked = true;
+                return speak(plan, voice, text, signal, function () { request.isAnswered = true; });
+            });
+        }
+
+        /**
+         * Has the service in use read [text] as [characterId]: `{ blob, seconds, wave, by }`. Throws when it couldn't, or
+         * [controller] ends it; the error says `why` ([reasonOf]) and which `service`.
+         */
         async function make(text, characterId, controller) {
-            const service = options.inUse();
+            const request = newRequest(controller);
+            const service = request.service;
             const plan = planOf(service, saved(service));
             try {
                 return await limited(LIMITS[service].audio, controller, async function (signal) {
                     // ElevenLabs' list needs the key too. The lists can take a while, so the last look is right before the text goes.
                     if (service === 'elevenlabs' && !elevenVoices) await holdKey(plan, signal);
                     const voice = await voiceFor(plan, characterId);
-                    const clip = await sendWithKey(plan, signal, function () { return speak(plan, voice, text, signal); });
+                    const clip = await speakWithKey(request, plan, voice, text, signal);
                     return Object.assign(clip, { by: service + ':' + voice });
                 });
             } catch (e) {
                 // A voice or a model may be gone since the lists were read.
                 elevenVoices = models = null;
-                throw e;
+                throw Object.assign(new Error('No audio'), { name: String(e && e.name), why: await reasonOf(request, e), service: service });
             }
         }
 
@@ -840,12 +852,12 @@
             });
         }
 
-        /** One request to the service in use, from the tap on: what [reasonOf] needs once it has failed. */
-        function newRequest() {
+        /** One request to the service in use, from the tap on: what [reasonOf] needs once it has failed. [controller] ends it. */
+        function newRequest(controller = new AbortController()) {
             const service = options.inUse();
             // Kokoro's address isn't saved while it is the usual one.
             const form = Object.assign({ address: KOKORO_ADDRESS }, saved(service), { service: service });
-            return { service: service, form: form, controller: new AbortController(), isAsked: false, isAnswered: false };
+            return { service: service, form: form, controller: controller, isAsked: false, isAnswered: false };
         }
 
         /**
@@ -893,10 +905,7 @@
                     const plan = planOf(request.service, saved(request.service));
                     const clip = await kit.whileAsking(function () {
                         return limited(LIMITS[request.service].connect, request.controller, function (signal) {
-                            return sendWithKey(plan, signal, function () {
-                                request.isAsked = true;
-                                return speak(plan, voice, SAMPLE_TEXT, signal, function () { request.isAnswered = true; });
-                            });
+                            return speakWithKey(request, plan, voice, SAMPLE_TEXT, signal);
                         });
                     });
                     return { audio: await sampleOf(clip) };

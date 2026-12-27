@@ -17,6 +17,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,10 +53,13 @@ sealed interface VoiceList {
     data class Loaded(val voices: List<Voice>, val selected: String?, val everyone: Voice) : VoiceList
 }
 
-/** The sample of [voiceId], or of the row Default voice when that is null: being made, or (once [isPlaying]) heard. */
-data class VoiceSample(val voiceId: String?, val isPlaying: Boolean = false)
+/**
+ * The sample of [voiceId], or of the row Default voice when that is null: being made, or (once [isPlaying]) heard. [waitingFor]:
+ * the service that hasn't answered for a while.
+ */
+data class VoiceSample(val voiceId: String?, val isPlaying: Boolean = false, val waitingFor: VoiceService? = null)
 
-/** Why the sample of [voiceId] (null: the row Default voice) couldn't be heard. [service]: the one that was asked. */
+/** Why the sample of [voiceId] (null: the row Default voice) couldn't be heard, or can't be right now. [service]: the one that was asked. */
 data class SampleProblem(val voiceId: String?, val why: VoiceFailure, val service: VoiceService)
 
 /** What went wrong with Save. */
@@ -154,7 +158,8 @@ class VoicePickViewModel @Inject constructor(
         loading = viewModelScope.launch {
             local.update { it.copy(loadFailure = null) }
             val result = voices.loadVoices()
-            val hasList = result.isSuccess || !voices.voices.value?.all.isNullOrEmpty()
+            // While nobody knows whose voices to show, a list from before may be another server's or the phone's.
+            val hasList = result.isSuccess || voices.service.value != null && !voices.voices.value?.all.isNullOrEmpty()
             val failure = (result.exceptionOrNull() as? VoiceFailureException)?.why ?: VoiceFailure.Failed
             local.update { it.copy(isLoaded = hasList, loadFailure = failure.takeUnless { hasList }) }
         }
@@ -178,9 +183,22 @@ class VoicePickViewModel @Inject constructor(
         val service = uiState.value.service ?: return
         local.update { it.copy(sample = VoiceSample(voiceId), sampleProblem = null) }
         playing = viewModelScope.launch {
-            val failure = voices.playSample(voice) { local.update { it.copy(sample = VoiceSample(voiceId, isPlaying = true)) } }
-            local.update { it.copy(sample = null, sampleProblem = failure?.let { why -> SampleProblem(voiceId, why, service) }) }
+            val waiting = launch { sayWaiting(service) }
+            val failure = voices.playSample(voice) { isVolumeOff ->
+                waiting.cancel()
+                val problem = if (isVolumeOff) SampleProblem(voiceId, VoiceFailure.VolumeOff, service) else null
+                local.update { it.copy(sample = VoiceSample(voiceId, isPlaying = true), sampleProblem = problem) }
+            }
+            waiting.cancel()
+            local.update { it.copy(sample = null, sampleProblem = failure?.let { why -> SampleProblem(voiceId, why, service) } ?: it.sampleProblem) }
         }
+    }
+
+    /** Says after a while that [service] hasn't answered yet. The phone's own voices need no service. */
+    private suspend fun sayWaiting(service: VoiceService) {
+        if (!service.isOutsidePhone) return
+        delay(WAITING_AFTER)
+        local.update { it.copy(sample = it.sample?.copy(waitingFor = service)) }
     }
 
     fun stopSample() {
@@ -235,10 +253,12 @@ class VoicePickViewModel @Inject constructor(
         val problem: VoicePickProblem? = null
     )
 
-    private companion object {
+    internal companion object {
+        val WAITING_AFTER = 8.seconds
+
         /** No engine or service calls a voice this. */
-        const val PICKED_DEFAULT = ""
-        const val KEY_PICKED = "pickedVoice"
-        val STOP_TIMEOUT = 5.seconds
+        private const val PICKED_DEFAULT = ""
+        private const val KEY_PICKED = "pickedVoice"
+        private val STOP_TIMEOUT = 5.seconds
     }
 }

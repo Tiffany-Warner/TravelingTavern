@@ -8,8 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -544,6 +546,81 @@ class VoiceContentTest {
             text(R.string.voice_check_setup).assertDoesNotExist()
             text(R.string.voice_add_key).assertDoesNotExist()
         }
+    }
+
+    private val saveOrFrom = SemanticsMatcher("Save or Voices from") { node ->
+        val shown = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        string(R.string.voice_save) in shown || shown.any { it.startsWith("Voices from") }
+    }
+
+    private fun assertNotSetUp() {
+        text(R.string.voice_none_yet).performScrollTo().assertIsDisplayed()
+        text(R.string.voice_none_yet_detail).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodes(saveOrFrom, useUnmergedTree = true).assertCountEquals(0)
+        text(R.string.voice_set_up_voices).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf<Any?>("setup"), calls)
+    }
+
+    @Test
+    fun list_withoutCharacterVoices_offersToSetThemUp_andThenHasTheVoices() {
+        var state by mutableStateOf(VoicePickUiState("Theo", service = VoiceService.None, list = VoiceList.Loaded(voices, null, voices[0])))
+        show { List(state) }
+        text(R.string.voice_pick_title, "Theo").assertIsDisplayed()
+        text(R.string.voice_name, 2).assertDoesNotExist()
+        assertNotSetUp()
+        state = state.copy(service = VoiceService.Kokoro)
+        text(R.string.voice_none_yet).assertDoesNotExist()
+        text(R.string.voice_name, 2).assertIsDisplayed()
+        text(R.string.voice_save).assertIsDisplayed()
+    }
+
+    @Test
+    fun list_withTheLargestFont_settingUpCanBeReached() {
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                List(VoicePickUiState("Theo", service = VoiceService.None))
+            }
+        }
+        assertNotSetUp()
+    }
+
+    @Test
+    fun list_theSoundIsTakenOrOff_isSaidWithoutAButton() {
+        var state by mutableStateOf(failed(VoiceService.Kokoro, VoiceFailure.SoundTaken))
+        show { List(state) }
+        for (service in listOf(VoiceService.Kokoro, VoiceService.ThisPhone)) {
+            for ((why, line) in listOf(VoiceFailure.SoundTaken to R.string.voice_sound_taken, VoiceFailure.VolumeOff to R.string.voice_volume_off)) {
+                state = failed(service, why)
+                text(line).assertIsDisplayed()
+                text(R.string.voice_check_setup).assertDoesNotExist()
+                text(R.string.voice_add_key).assertDoesNotExist()
+            }
+        }
+        // It plays all the same.
+        state = state.copy(sample = VoiceSample("a", isPlaying = true))
+        text(R.string.voice_volume_off).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.voice_stop_sample, "Voice 1")).assertIsDisplayed()
+    }
+
+    @Test
+    fun list_aLongWait_isSaidUnderTheRow_andTheButtonStaysStop() {
+        fun waiting(service: VoiceService) =
+            failed(service, VoiceFailure.Failed).copy(sampleProblem = null, sample = VoiceSample("a", waitingFor = service))
+        var state by mutableStateOf(waiting(VoiceService.Kokoro))
+        show { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { List(state) } }
+        for ((service, line) in listOf(
+            VoiceService.Kokoro to string(R.string.voice_waiting_kokoro),
+            VoiceService.OpenRouter to string(R.string.voice_waiting, string(R.string.voice_openrouter)),
+            VoiceService.ElevenLabs to string(R.string.voice_waiting, string(R.string.voice_elevenlabs)),
+            VoiceService.Other to string(R.string.voice_waiting_other)
+        )) {
+            state = waiting(service)
+            composeRule.onNodeWithText(line).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithContentDescription(string(R.string.voice_stop_sample, "Voice 1")).assertExists()
+            text(R.string.voice_check_setup).assertDoesNotExist()
+        }
+        state = state.copy(sample = VoiceSample("a", isPlaying = true))
+        text(R.string.voice_waiting_other).assertDoesNotExist()
     }
 
     @Test

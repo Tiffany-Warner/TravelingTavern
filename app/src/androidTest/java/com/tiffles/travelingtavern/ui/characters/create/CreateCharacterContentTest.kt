@@ -465,7 +465,7 @@ class CreateCharacterContentTest {
     fun edit_theMenuOpensEachPlace() {
         val opened = mutableListOf<String>()
         val actions = CharacterMenuActions({ opened += "lorebooks" }, { opened += "pictures" }, { opened += "real time" }, { opened += "voice" })
-        showMenu(editing(), CharacterMenuItems(hasPictures = true, hasVoice = true), actions)
+        showMenu(editing(), CharacterMenuItems(hasPictures = true), actions)
         menuLabels.forEach { label ->
             openMenu()
             composeRule.onNodeWithText(string(label)).performClick()
@@ -474,12 +474,12 @@ class CreateCharacterContentTest {
     }
 
     @Test
-    fun edit_onlyWhatWorksIsInTheMenu_andTheFormHasNoRowsForIt() {
+    fun edit_withoutPictures_theMenuHasVoiceAndNoPictureSettings_andTheFormHasNoRowsForIt() {
         showMenu(editing(), CharacterMenuItems(), CharacterMenuActions())
         menuLabels.forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
         openMenu()
-        composeRule.onNodeWithText(string(R.string.character_menu_lorebooks)).assertIsDisplayed()
-        menuLabels.drop(1).forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
+        listOf(R.string.character_menu_lorebooks, R.string.voice_title).forEach { composeRule.onNodeWithText(string(it)).assertIsDisplayed() }
+        composeRule.onNodeWithText(string(R.string.character_picture_settings)).assertDoesNotExist()
     }
 
     @Test
@@ -488,11 +488,12 @@ class CreateCharacterContentTest {
         openMenu()
         composeRule.onNodeWithText(string(R.string.character_menu_lorebooks)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.real_time_title)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.voice_title)).assertIsNotEnabled()
     }
 
     @Test
     fun create_hasNoMenu() {
-        showMenu(CreateCharacterUiState(form = CharacterCard("Ash")), CharacterMenuItems(hasPictures = true, hasVoice = true), CharacterMenuActions(onRealTime = {}))
+        showMenu(CreateCharacterUiState(form = CharacterCard("Ash")), CharacterMenuItems(hasPictures = true), CharacterMenuActions(onRealTime = {}))
         composeRule.onNodeWithContentDescription(string(R.string.character_menu, "Ash")).assertDoesNotExist()
     }
 

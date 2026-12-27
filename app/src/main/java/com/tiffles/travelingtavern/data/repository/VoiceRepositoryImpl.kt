@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.voice.PhoneVoiceReader
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.voice.SoundTakenException
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.voice.TextService
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -142,7 +144,7 @@ class VoiceRepositoryImpl @Inject constructor(
         else -> VoiceServiceChange.Failed
     }
 
-    override suspend fun playSample(voice: Voice, onStarted: () -> Unit): VoiceFailure? = trying("Sample not played") {
+    override suspend fun playSample(voice: Voice, onStarted: (isVolumeOff: Boolean) -> Unit): VoiceFailure? = trying("Sample not played") {
         val from = voice.sample
         val key = when (from) {
             is VoiceSampleFrom.Made -> from.key
@@ -156,7 +158,13 @@ class VoiceRepositoryImpl @Inject constructor(
         // Whatever was wrong with the file, the next tap makes a new one. Without the sound, play throws and the file stays.
         if (!played) withContext(Dispatchers.IO) { file.delete() }
         if (played) null else VoiceFailure.Failed
-    }.getOrElse { (it as? VoiceFailureException)?.why ?: VoiceFailure.Failed }
+    }.getOrElse {
+        when (it) {
+            is VoiceFailureException -> it.why
+            is SoundTakenException -> VoiceFailure.SoundTaken
+            else -> VoiceFailure.Failed
+        }
+    }
 
     /** Puts [voice]'s sample in [file]. */
     private suspend fun fill(voice: Voice, from: VoiceSampleFrom, file: File) {
@@ -185,6 +193,8 @@ class VoiceRepositoryImpl @Inject constructor(
     }
 
     private fun File.writeSound(base64: String) = writeBytes(Base64.getDecoder().decode(base64))
+
+    override val setUpTaps: Flow<Unit> = bridge.messages.filterIsInstance<BridgeMessage.VoiceSetUpTapped>().map { }
 
     override fun stopVoiceNote() {
         scope.launch { client.stopVoiceNote() }

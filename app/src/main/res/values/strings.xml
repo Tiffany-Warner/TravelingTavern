@@ -944,6 +944,14 @@
     <string name="voice_other_refused">The voice service couldn\'t make the audio. Check its setup.</string>
     <string name="voice_add_key">Add a key</string>
     <string name="voice_check_setup">Check setup</string>
+    <string name="voice_sound_taken">Something else is using your phone\'s sound. Tap Play again.</string>
+    <string name="voice_volume_off">Your phone\'s media volume is off.</string>
+    <string name="voice_waiting">Still waiting for %1$s.</string>
+    <string name="voice_waiting_kokoro">Waiting for Kokoro. The first voice can take a few minutes.</string>
+    <string name="voice_waiting_other">Still waiting for the voice service.</string>
+    <string name="voice_none_yet">Characters don\'t have voices yet.</string>
+    <string name="voice_none_yet_detail">Use your phone\'s voices for free, or connect a voice service.</string>
+    <string name="voice_set_up_voices">Set up voices</string>
     <!-- Character voices, while another service is shown than the one in use. The last %s: a service's name, or voice_stays_until_other -->
     <string name="voice_stays">%1$s stays in use until you connect %2$s.</string>
     <string name="voice_stays_phone">This phone\'s voices stay in use until you connect %1$s.</string>

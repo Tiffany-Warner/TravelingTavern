@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.voice.PhoneVoiceReader
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
+import com.tiffles.travelingtavern.data.voice.SoundTakenException
 import com.tiffles.travelingtavern.data.voice.VoiceFiles
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
@@ -168,8 +169,8 @@ class VoiceRepositoryImplTest {
         coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
 
         // During a call nothing is wrong with the file, and a new one may cost credits.
-        coEvery { player.play(any(), any()) } throws IllegalStateException("No sound")
-        assertEquals(VoiceFailure.Failed, repository.playSample(phoneVoice) {})
+        coEvery { player.play(any(), any()) } throws SoundTakenException()
+        assertEquals(VoiceFailure.SoundTaken, repository.playSample(phoneVoice) {})
         coEvery { player.play(any(), any()) } returns true
         assertNull(repository.playSample(phoneVoice) {})
         coVerify(exactly = 2) { speech.speak(any(), "a", any()) }
@@ -331,6 +332,27 @@ class VoiceRepositoryImplTest {
         assertEquals(VoiceFailure.Failed, repository.playSample(Voice("s", 2, "", "Mine", VoiceSampleFrom.Missing)) {})
         coVerify(exactly = 2) { client.makeVoiceSample(any(), any()) }
         coVerify(exactly = 0) { speech.speak(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a sample says that it starts, and whether the volume is off`() = runBlocking {
+        coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("sound") }
+        val started = mutableListOf<Boolean>()
+        for (isVolumeOff in listOf(false, true)) {
+            coEvery { player.play(any(), any()) } answers { secondArg<(Boolean) -> Unit>()(isVolumeOff); true }
+            assertNull(repository.playSample(phoneVoice) { started += it })
+        }
+        assertEquals(listOf(false, true), started)
+    }
+
+    @Test
+    fun `a tap on a card's setup button is passed on, an unknown one isn't`() = runTest(UnconfinedTestDispatcher()) {
+        var taps = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.setUpTaps.collect { taps++ } }
+        page("voiceSetUpTapped", ""","action":"check"""")
+        page("voiceSetUpTapped", ""","action":"key"""")
+        page("voiceSetUpTapped", ""","action":"new one"""")
+        assertEquals(2, taps)
     }
 
     @Test

@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.voice.Voice
@@ -31,6 +30,7 @@ import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickProblem
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesFromLine
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNeedKey
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotLoaded
+import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotSetUp
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceLoading
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePage
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -45,7 +45,10 @@ data class VoicePickActions(
     val onOpenCharacterVoices: () -> Unit = {}
 )
 
-/** The default voice, from Settings → Voice, or one character's voice, from Edit character. Closes once saved. */
+/**
+ * The default voice, from Settings → Voice, or one character's voice, from Edit character. Closes once saved. While Character voices
+ * is None, it has the way to set them up.
+ */
 @Composable
 fun VoicePickScreen(onBack: () -> Unit, onOpenCharacterVoices: () -> Unit, viewModel: VoicePickViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,11 +56,6 @@ fun VoicePickScreen(onBack: () -> Unit, onOpenCharacterVoices: () -> Unit, viewM
     LaunchedEffect(viewModel) { viewModel.saved.collect { currentOnBack() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadVoices() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopSample() }
-    // Turned off in Character voices, opened from here: no voices to choose from.
-    LifecycleResumeEffect(uiState.service) {
-        if (uiState.service == VoiceService.None) currentOnBack()
-        onPauseOrDispose {}
-    }
     VoicePickContent(
         uiState = uiState,
         actions = VoicePickActions(
@@ -82,14 +80,17 @@ fun VoicePickContent(uiState: VoicePickUiState, actions: VoicePickActions, modif
         "" -> stringResource(R.string.voice_title)
         else -> stringResource(R.string.voice_pick_title, name)
     }
+    val hasVoices = uiState.service != VoiceService.None
     VoicePage(
         title = title,
         onBack = actions.onBack,
         modifier = modifier,
-        bottomBar = { if (uiState.list is VoiceList.Loaded) SaveBar(uiState, actions.onSave) }
+        bottomBar = { if (hasVoices && uiState.list is VoiceList.Loaded) SaveBar(uiState, actions.onSave) }
     ) {
-        when (val list = uiState.list) {
-            is VoiceList.Loaded -> VoicePickList(list, uiState, actions, Modifier.fillMaxSize())
+        val list = uiState.list
+        when {
+            !hasVoices -> VoicesNotSetUp(actions.onOpenCharacterVoices)
+            list is VoiceList.Loaded -> VoicePickList(list, uiState, actions, Modifier.fillMaxSize())
             else -> Column {
                 VoicesFromLine(uiState.service, actions.onOpenCharacterVoices)
                 Box(Modifier.fillMaxSize()) {

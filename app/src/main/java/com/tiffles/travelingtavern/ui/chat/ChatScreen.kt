@@ -305,6 +305,7 @@ fun ChatScreen(
         },
         onDismiss = { closeVoiceSheet(sceneViewModel, voicePickViewModel) }
     )
+    VoiceSetUpEffect(sceneViewModel, onSetUpVoices)
     DisposableEffect(sceneViewModel, voicePickViewModel) {
         // Another screen over Chat: a save that still runs must not ask for a voice note later. A rotation keeps the sheet.
         onDispose {
@@ -407,6 +408,17 @@ private fun openVoiceSheet(use: VoiceSheetUse, chat: ChatViewModel, scene: Scene
         scene.openVoiceSheet(use, chat.followedChatFile)
     }
     if (use == VoiceSheetUse.GetVoiceNote) chat.beforeVoiceNote(open) else open()
+}
+
+/** Opens Character voices from a voice note that couldn't be made. Nothing goes on by itself on the way back, so nothing is remembered. */
+@Composable
+private fun VoiceSetUpEffect(viewModel: SceneViewModel, onSetUpVoices: () -> Unit) {
+    val setUpVoices by rememberUpdatedState(onSetUpVoices)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Only while Chat is on view: a tap told of later opens nothing.
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.setUpTaps.collect { setUpVoices() } }
+    }
 }
 
 /** Closes the voice sheet, with its sample and a save that still runs. */

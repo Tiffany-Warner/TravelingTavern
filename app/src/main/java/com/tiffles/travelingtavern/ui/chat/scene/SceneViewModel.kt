@@ -199,6 +199,9 @@ class SceneViewModel @Inject constructor(
         }
     }
 
+    /** A tap on Check setup or Add a key under a voice note in the chat. */
+    val setUpTaps: Flow<Unit> = voices.setUpTaps
+
     /** Chat isn't showing any more: a voice note that plays stops, and none starts. */
     fun onChatLeft() = voices.stopVoiceNote()
 

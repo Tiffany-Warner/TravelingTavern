@@ -49,7 +49,26 @@
         making: 'Getting the audio…',
         failed: "Couldn't get the audio. Try again, or check Voice in Settings.",
         gone: "This recording isn't on your SillyTavern anymore.",
+        blocked: "If it runs on another device, SillyTavern may be blocking its address. To allow it, add the address to allowedRanges under privateAddressWhitelist in SillyTavern's config.yaml.",
     };
+    const SERVICE_NAMES = { elevenlabs: 'ElevenLabs', kokoro: 'Kokoro', openrouter: 'OpenRouter', other: 'The voice service' };
+    /** Why a service didn't make a note's audio, where Character voices may help; [name]: one of SERVICE_NAMES. The app's lists say the same. */
+    const REASONS = {
+        unreached: function (name, service) {
+            if (service === 'kokoro') return "Kokoro isn't answering. Start it on your computer, then try again.";
+            return name + (service === 'other' ? " isn't answering. Check that it's running and that its address is right." : " isn't answering. Try again later.");
+        },
+        maybeBlocked: function (name, service) { return REASONS.unreached(name, service) + '\n' + TEXTS.blocked; },
+        noKey: function (name, service) {
+            return name + (service === 'other' ? ' needs its API key again.' : ' needs an API key before you can hear this.');
+        },
+        refused: function (name, service) {
+            const isOwnSetup = service === 'kokoro' || service === 'other';
+            return name + " couldn't make the audio. Check " + (isOwnSetup ? 'its setup.' : 'your key and your credits there.');
+        },
+    };
+    const FAILED = { why: 'failed' };
+    const GONE = { why: 'gone' };
 
     const parts = window.__ttBridgeParts = window.__ttBridgeParts || [];
     parts.push(function (kit) {
@@ -95,7 +114,7 @@
         let chat = null;
         /** Notes whose text is shown. */
         const open = new Set();
-        /** What went wrong at the last tap, by note: a key of TEXTS. */
+        /** What went wrong at the last tap, by note: `{ why, service }`, [FAILED], [GONE] or one of REASONS for a service. */
         const problems = new Map();
         /** Audio being made or fetched, by note: `{ requestId, isCancelled, controller }`. */
         const jobs = new Map();
@@ -573,12 +592,33 @@
             if (clip && !clip.isKept) dropUnkept(key, clip);
             else dropClip(key);
             if (message && !isOwn) setShownMark(message, plainMark(spokenOf(message, message[M.text])));
-            fail(key, isOwn ? 'gone' : 'failed');
+            fail(key, isOwn ? GONE : FAILED);
         }
 
         function fail(key, problem) {
             problems.set(key, problem);
             draw();
+        }
+
+        /** The problem to show for [e]. Its own words are never shown: they may be the service's. */
+        function problemOf(e) {
+            const isKnown = !!e && Object.keys(REASONS).indexOf(e.why) >= 0 && e.service in SERVICE_NAMES;
+            return isKnown ? { why: e.why, service: e.service } : FAILED;
+        }
+
+        /** Character voices can help with [problem]. */
+        function canSetUp(problem) {
+            return !!problem && problem.why in REASONS;
+        }
+
+        function textOf(problem) {
+            return canSetUp(problem) ? REASONS[problem.why](SERVICE_NAMES[problem.service], problem.service) : TEXTS[problem.why];
+        }
+
+        /** Check setup or Add a key under note [key]: the app opens Character voices. Nothing else goes on by itself. */
+        function tapSetUp(key) {
+            const problem = problems.get(key);
+            if (canSetUp(problem)) kit.post('voiceSetUpTapped', { action: problem.why === 'noKey' ? 'key' : 'check' });
         }
 
         // ---- A tap on Play
@@ -606,7 +646,7 @@
             } else if (note.path) {
                 startJob(key, function (job) { return fetchClip(job, key, note); });
             } else if (note.from === 'user') {
-                fail(key, 'gone');
+                fail(key, GONE);
             } else {
                 startJob(key, function (job) { return makeClip(job, key, textFor(message)); });
             }
@@ -619,14 +659,14 @@
             return readAloud(spokenOf(message, text) || text, acting && Object.assign({ name: message[M.name] }, acting));
         }
 
-        /** Runs [work] as the one job of note [key]. It puts the clip in [clips] and returns true, or the problem to show. */
+        /** Runs [work] as the one job of note [key]. It puts the clip in [clips] and returns true, or the problem to show ([problems]). */
         function startJob(key, work) {
             const job = { requestId: null, isCancelled: false, controller: new AbortController() };
             jobs.set(key, job);
             draw();
             work(job).catch(function (e) {
                 if (!job.isCancelled) kit.postError('Voice note audio failed: ' + (e && e.name));
-                return 'failed';
+                return problemOf(e);
             }).then(function (result) {
                 if (job.isCancelled) return;
                 jobs.delete(key);
@@ -697,7 +737,7 @@
 
         async function makeClip(job, key, text) {
             const maker = service();
-            if (maker === NO_SERVICE || !text) return 'failed';
+            if (maker === NO_SERVICE || !text) return FAILED;
             const work = function () { return makeWith(maker, job, key, text); };
             return maker === PHONE ? work() : kit.whileAsking(work);
         }
@@ -705,7 +745,7 @@
         async function makeWith(maker, job, key, text) {
             const made = await (maker === PHONE ? askApp(job, text) : services.make(text, chat.characterId, job.controller));
             if (job.isCancelled) return false;
-            if (!made) return 'failed';
+            if (!made) return FAILED;
             let path = null;
             try {
                 path = await upload(made.blob);
@@ -1012,15 +1052,17 @@
             parts.problem = el('div', 'tt-voice-problem');
             setIcon(el('span', 'tt-voice-problem-icon', parts.problem), 'problem');
             parts.reason = el('span', '', parts.problem);
-            parts.again = button('tt-voice-again', null, function () { tapPlay(parts.key); });
+            parts.help = el('div', 'tt-voice-help');
+            parts.again = button('tt-voice-again', parts.help, function () { tapPlay(parts.key); });
             parts.again.textContent = 'Try again';
+            parts.setUp = button('tt-voice-set-up', parts.help, function () { tapSetUp(parts.key); });
             text.before(row, parts.dots);
             parts.redo = el('div', 'tt-voice-redo');
             parts.fix = button('tt-voice-fix', parts.redo, function () { tapRedo('fix', parts.key); });
             parts.fix.textContent = 'Fix the text';
             parts.record = button('tt-voice-record', parts.redo, function () { tapRedo('again', parts.key); });
             parts.record.textContent = 'Record again';
-            text.after(parts.problem, parts.again, parts.redo);
+            text.after(parts.problem, parts.help, parts.redo);
             card.ttVoice = parts;
             return parts;
         }
@@ -1095,8 +1137,10 @@
             setTextOf(row.label, isMaking ? TEXTS.making : problem ? 'Voice note' : '');
             drawTime(row.time, about, note, message);
             change(row.arrow, 'aria-label', isOpen ? 'Hide text' : 'Show text');
-            setTextOf(row.reason, problem ? TEXTS[problem] : '');
-            row.again.hidden = problem !== 'failed';
+            setTextOf(row.reason, problem ? textOf(problem) : '');
+            row.help.hidden = !problem || problem === GONE;
+            row.setUp.hidden = !canSetUp(problem);
+            setTextOf(row.setUp, problem && problem.why === 'noKey' ? 'Add a key' : 'Check setup');
             row.problem.hidden = !problem;
             row.redo.hidden = !(isOpen && note.from === 'user');
             row.record.hidden = row.redo.hidden || fixing.replyTo(id) === undefined;

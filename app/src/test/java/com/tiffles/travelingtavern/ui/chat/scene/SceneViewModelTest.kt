@@ -154,6 +154,17 @@ class SceneViewModelTest {
     }
 
     @Test
+    fun `a tap on a card's setup button is passed on, and no sheet opens afterwards`() = runTest(dispatcher) {
+        val vm = viewModel()
+        var taps = 0
+        backgroundScope.launch(dispatcher) { vm.setUpTaps.collect { taps++ } }
+        voices.setUpTaps.tryEmit(Unit)
+        assertEquals(1, taps)
+        assertNull(vm.takeSetUp("Theo - 1", isSetUp = true))
+        assertFalse(vm.isVoiceSheetOpen)
+    }
+
+    @Test
     fun `the voice sheet that led to Character voices opens again, in its own chat only`() = runTest(dispatcher) {
         voices.use(VoiceService.Kokoro)
         val vm = viewModel()

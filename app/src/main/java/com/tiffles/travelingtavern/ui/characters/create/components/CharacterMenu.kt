@@ -34,7 +34,8 @@ data class CharacterMenuActions(
 
 /**
  * ⋮ in Edit character: what is saved apart from the form, for the character who is still called [name] until the form is
- * saved. Only what works shows. Nothing opens while the form is being saved ([enabled] is false then).
+ * saved. Picture settings shows only once there are pictures; Voice always, as its page has the way
+ * to set voices up. Nothing opens while the form is being saved ([enabled] is false then).
  */
 @Composable
 fun CharacterMenu(name: String, items: CharacterMenuItems, enabled: Boolean, actions: CharacterMenuActions) {
@@ -60,7 +61,7 @@ fun CharacterMenu(name: String, items: CharacterMenuItems, enabled: Boolean, act
             Item(R.string.character_menu_lorebooks, R.drawable.ic_book_outline, actions.onLorebooks)
             if (items.hasPictures) Item(R.string.character_picture_settings, R.drawable.ic_image, actions.onPictures)
             actions.onRealTime?.let { Item(R.string.real_time_title, R.drawable.ic_schedule, it) }
-            if (items.hasVoice) Item(R.string.voice_title, R.drawable.ic_mic, actions.onVoice)
+            Item(R.string.voice_title, R.drawable.ic_mic, actions.onVoice)
         }
     }
 }
@@ -69,5 +70,5 @@ fun CharacterMenu(name: String, items: CharacterMenuItems, enabled: Boolean, act
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun CharacterMenuPreview() = TravelingTavernTheme {
-    Surface { CharacterMenu("Ivy", CharacterMenuItems(hasPictures = true, hasVoice = true), enabled = true, CharacterMenuActions(onRealTime = {})) }
+    Surface { CharacterMenu("Ivy", CharacterMenuItems(hasPictures = true), enabled = true, CharacterMenuActions(onRealTime = {})) }
 }

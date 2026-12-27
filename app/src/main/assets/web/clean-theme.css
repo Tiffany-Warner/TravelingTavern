@@ -54,7 +54,7 @@
      .tt-side                 a retelling of Their side (scene.js), with the character's name in its card's
                               data-tt-side-name; it has its look only while it is hidden from the AI
      .tt-voice-note           a message shown as a voice note (voice.js): .tt-voice is its row (.tt-voice-play, -wave,
-                              -label, -time, -arrow), .tt-voice-problem and .tt-voice-again say what went wrong,
+                              -label, -time, -arrow), .tt-voice-problem and .tt-voice-help say what went wrong,
                               .tt-voice-redo has the buttons that put one of the user's right;
                               .tt-voice-open on the message while its text shows
      .tt-voice-writing        a voice note that is being written: .tt-voice-dots instead of its text
@@ -302,7 +302,7 @@ body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i
 .tt-voice,
 .tt-voice-dots,
 .tt-voice-problem,
-.tt-voice-again,
+.tt-voice-help,
 .tt-voice-redo {
     display: none;
 }
@@ -329,7 +329,7 @@ body.tt-clean #chat .mes.tt-voice-note .tt-voice {
 
 body.tt-clean #chat .tt-voice button,
 body.tt-clean #chat .tt-voice-redo button,
-body.tt-clean #chat .tt-voice-again {
+body.tt-clean #chat .tt-voice-help button {
     margin: 0;
     padding: 0;
     border: none;
@@ -462,6 +462,7 @@ body.tt-clean #chat .mes.tt-voice-note .tt-voice-problem:not([hidden]) {
     padding: 4px 8px 8px;
     font-size: 13px;
     line-height: 19px;
+    white-space: pre-line;
     color: var(--tt-error);
 }
 
@@ -472,8 +473,13 @@ body.tt-clean #chat .mes.tt-voice-note .tt-voice-problem:not([hidden]) {
     fill: currentColor;
 }
 
-body.tt-clean #chat .mes.tt-voice-note .tt-voice-again:not([hidden]) {
-    display: block;
+body.tt-clean #chat .mes.tt-voice-note .tt-voice-help:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+}
+
+body.tt-clean #chat .mes.tt-voice-note .tt-voice-help button:not([hidden]) {
     min-height: 48px;
     padding: 0 8px;
     font-size: 14px;
@@ -494,7 +500,7 @@ body.tt-clean #chat .tt-voice-redo button:not([hidden]) {
     font-weight: 600;
 }
 
-body.tt-clean.tt-picking #chat :is(.tt-voice, .tt-voice-again, .tt-voice-redo) {
+body.tt-clean.tt-picking #chat :is(.tt-voice, .tt-voice-help, .tt-voice-redo) {
     pointer-events: none;
 }
 

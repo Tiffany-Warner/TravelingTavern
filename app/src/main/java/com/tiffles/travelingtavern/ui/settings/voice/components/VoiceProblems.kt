@@ -1,13 +1,19 @@
 package com.tiffles.travelingtavern.ui.settings.voice.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +32,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
@@ -59,15 +66,27 @@ fun VoicesFromLine(service: VoiceService?, onChange: () -> Unit) {
     }
 }
 
-/**
- * Why a sample couldn't be heard, under the voice's row and in line with its name, with the way to Character voices where
- * that can help. It scrolls into view, and TalkBack reads it when it appears.
- */
+/** Under the voice's row: [service] hasn't answered for a while. Nothing while that is null. */
 @Composable
-fun SampleProblemLine(problem: SampleProblem?, onOpenCharacterVoices: () -> Unit) {
-    if (problem == null) return
+fun SampleWaitingLine(service: VoiceService?) {
+    if (service == null) return
+    val text = when (service) {
+        VoiceService.Kokoro -> stringResource(R.string.voice_waiting_kokoro)
+        VoiceService.Other -> stringResource(R.string.voice_waiting_other)
+        else -> stringResource(R.string.voice_waiting, stringResource(service.nameRes()))
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.shownOnce().padding(start = NAME_START, end = 16.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
+    )
+}
+
+/** Scrolls what it is on into view, once: not again when its row is scrolled back in, or after a rotation. */
+@Composable
+private fun Modifier.shownOnce(): Modifier {
     val requester = remember { BringIntoViewRequester() }
-    // Once: not again when the row is scrolled back in, or after a rotation.
     var isShown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(requester) {
         if (!isShown) {
@@ -75,10 +94,20 @@ fun SampleProblemLine(problem: SampleProblem?, onOpenCharacterVoices: () -> Unit
             requester.bringIntoView()
         }
     }
+    return bringIntoViewRequester(requester)
+}
+
+/**
+ * Why a sample couldn't be heard, under the voice's row and in line with its name, with the way to Character voices where
+ * that can help. It scrolls into view, and TalkBack reads it when it appears.
+ */
+@Composable
+fun SampleProblemLine(problem: SampleProblem?, onOpenCharacterVoices: () -> Unit) {
+    if (problem == null) return
     val text = failureText(problem.service, problem.why)
-    Column(modifier = Modifier.bringIntoViewRequester(requester).padding(start = NAME_START, end = 16.dp)) {
+    Column(modifier = Modifier.shownOnce().padding(start = NAME_START, end = 16.dp)) {
         ErrorLine(
-            text = text ?: stringResource(R.string.voice_sample_failed),
+            text = phoneText(problem.why) ?: text ?: stringResource(R.string.voice_sample_failed),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         ) {
             if (problem.why == VoiceFailure.MaybeBlocked) Text(stringResource(R.string.voice_check_blocked), style = MaterialTheme.typography.bodyMedium)
@@ -99,19 +128,44 @@ fun VoicesNeedKey(service: VoiceService, onOpenCharacterVoices: () -> Unit) = Em
     onAction = onOpenCharacterVoices
 )
 
+/** In place of the list while Character voices is None: what voices need, and the way to set them up. */
+@Composable
+fun VoicesNotSetUp(onSetUp: () -> Unit) = Column(
+    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    horizontalAlignment = Alignment.CenterHorizontally
+) {
+    Text(stringResource(R.string.voice_none_yet), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+    Text(
+        text = stringResource(R.string.voice_none_yet_detail),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+    Button(onClick = onSetUp, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.voice_set_up_voices)) }
+}
+
 /** Says that [service] needs its key before a voice can be heard, or the list be read. */
 @Composable
 fun needsKeyText(service: VoiceService): String =
     if (service == VoiceService.Other) stringResource(R.string.voice_other_needs_key)
     else stringResource(R.string.voice_needs_key, stringResource(service.nameRes()))
 
-/** What [why] means for [service]; null when nothing more is known than that it failed. */
+/** What [why] says about the phone itself; null when it is about something else. */
+@Composable
+private fun phoneText(why: VoiceFailure): String? = when (why) {
+    VoiceFailure.SoundTaken -> stringResource(R.string.voice_sound_taken)
+    VoiceFailure.VolumeOff -> stringResource(R.string.voice_volume_off)
+    else -> null
+}
+
+/** What [why] means for [service], where Character voices can help; else null. */
 @Composable
 private fun failureText(service: VoiceService, why: VoiceFailure): String? {
     if (!service.isOutsidePhone) return null
     val name = stringResource(service.nameRes())
     return when (why) {
-        VoiceFailure.Failed -> null
+        VoiceFailure.Failed, VoiceFailure.SoundTaken, VoiceFailure.VolumeOff -> null
         VoiceFailure.NoKey -> needsKeyText(service)
         VoiceFailure.Unreached, VoiceFailure.MaybeBlocked -> when (service) {
             VoiceService.Kokoro -> stringResource(R.string.voice_kokoro_unreached)
@@ -140,7 +194,16 @@ private fun VoiceProblemsPreview() {
                 VoiceRow("Heart", "American, female", selected = true, onPick = {}, onToggleSample = {})
                 SampleProblemLine(SampleProblem("a", VoiceFailure.Unreached, VoiceService.Kokoro), onOpenCharacterVoices = {})
                 SampleProblemLine(SampleProblem("a", VoiceFailure.NoKey, VoiceService.OpenRouter), onOpenCharacterVoices = {})
+                SampleProblemLine(SampleProblem("a", VoiceFailure.SoundTaken, VoiceService.ThisPhone), onOpenCharacterVoices = {})
+                SampleWaitingLine(VoiceService.Kokoro)
             }
         }
     }
+}
+
+@Preview(name = "Not set up · light", showBackground = true)
+@Preview(name = "Not set up · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun VoicesNotSetUpPreview() = TravelingTavernTheme {
+    VoicePage(title = "Theo's voice", onBack = {}) { VoicesNotSetUp(onSetUp = {}) }
 }

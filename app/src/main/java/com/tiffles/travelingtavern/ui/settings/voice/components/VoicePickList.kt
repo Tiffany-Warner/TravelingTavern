@@ -55,7 +55,7 @@ fun VoicePickList(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voic
                     sample = state.sample?.takeIf { it.voiceId == voice.id },
                     onToggleSample = if (voice.sample == VoiceSampleFrom.Missing) null else { { actions.onToggleSample(voice.id) } }
                 )
-                SampleProblemLine(state.sampleProblem?.takeIf { it.voiceId == voice.id }, actions.onOpenCharacterVoices)
+                SampleLines(voice.id, state, actions.onOpenCharacterVoices)
             }
         }
     }
@@ -72,7 +72,14 @@ fun DefaultVoiceRow(voice: Voice?, selected: Boolean, state: VoicePickUiState, a
         sample = state.sample?.takeIf { it.voiceId == null },
         onToggleSample = if (voice == null || voice.sample == VoiceSampleFrom.Missing) null else { { actions.onToggleSample(null) } }
     )
-    SampleProblemLine(state.sampleProblem?.takeIf { it.voiceId == null }, actions.onOpenCharacterVoices)
+    SampleLines(voiceId = null, state, actions.onOpenCharacterVoices)
+}
+
+/** What there is to say about the sample of [voiceId] (null: Default voice), under its row. */
+@Composable
+private fun SampleLines(voiceId: String?, state: VoicePickUiState, onOpenCharacterVoices: () -> Unit) {
+    SampleWaitingLine(state.sample?.takeIf { it.voiceId == voiceId }?.waitingFor)
+    SampleProblemLine(state.sampleProblem?.takeIf { it.voiceId == voiceId }, onOpenCharacterVoices)
 }
 
 /** Why the choice wasn't saved, above the button; TalkBack reads it when it appears. */

@@ -601,6 +601,19 @@ sealed interface BridgeMessage {
     }
 
     /**
+     * A tap on Check setup ([CHECK]) or Add a key ([KEY]) under a character's voice note that a service didn't make. Both
+     * open Character voices.
+     */
+    @Serializable
+    data class VoiceSetUpTapped(val action: String) : BridgeMessage {
+        companion object {
+            const val CHECK = "check"
+            const val KEY = "key"
+            val ACTIONS = setOf(CHECK, KEY)
+        }
+    }
+
+    /**
      * The answer to `fixVoiceNote` and `deleteVoiceNote`: done and saved. [error]: `stale`, `busy`, `loading`, `notConnected` or
      * `failed`, or `noReply` when the text was saved but no reply could be asked for.
      */

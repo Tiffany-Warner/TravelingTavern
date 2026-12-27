@@ -34,7 +34,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -44,6 +46,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 /** The Voice pages and Edit character's row, on one fake repository. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -672,6 +675,107 @@ class VoiceViewModelsTest {
         assertNull(vm.uiState.value.sampleProblem)
         assertEquals(VoiceService.ElevenLabs, vm.uiState.value.service)
         assertEquals("nothing is asked for by itself", asked, voiceRepository.samples.size)
+    }
+
+    @Test
+    fun `a list from before doesn't count while the voice settings aren't known`() = runTest(dispatcher) {
+        voiceRepository.voices.value = voices("a")
+        voiceRepository.onPhone = null
+        voiceRepository.use(null)
+        val vm = pick(theo.id)
+        assertEquals(VoiceList.Failed, vm.uiState.value.list)
+        voiceRepository.onPhone = voices("a")
+        voiceRepository.use(VoiceService.ThisPhone)
+        vm.loadVoices()
+        assertEquals("a", vm.list.everyone.id)
+    }
+
+    /** A sample of Kokoro's that hasn't answered for [VoicePickViewModel.WAITING_AFTER]. */
+    private fun TestScope.waiting(): VoicePickViewModel {
+        voiceRepository.use(VoiceService.Kokoro)
+        voiceRepository.ofService = voices("a", "b")
+        voiceRepository.startGate = CompletableDeferred()
+        val vm = pick(theo.id)
+        vm.toggleSample("a")
+        advanceTimeBy(VoicePickViewModel.WAITING_AFTER)
+        assertEquals("not yet", VoiceSample("a"), vm.uiState.value.sample)
+        runCurrent()
+        assertEquals(VoiceSample("a", waitingFor = VoiceService.Kokoro), vm.uiState.value.sample)
+        assertNull("not an error", vm.uiState.value.sampleProblem)
+        return vm
+    }
+
+    @Test
+    fun `after 8 seconds the wait is said, until the sound starts`() = runTest(dispatcher) {
+        val vm = waiting()
+        voiceRepository.startGate?.complete(Unit)
+        assertEquals(VoiceSample("a", isPlaying = true), vm.uiState.value.sample)
+        advanceTimeBy(60.seconds)
+        assertEquals("not while it plays", VoiceSample("a", isPlaying = true), vm.uiState.value.sample)
+        assertEquals("one request", 1, voiceRepository.samples.size)
+    }
+
+    @Test
+    fun `the wait is over with a failure, and with Stop`() = runTest(dispatcher) {
+        val vm = waiting()
+        voiceRepository.samples.single().second.complete(VoiceFailure.Unreached)
+        assertNull(vm.uiState.value.sample)
+        assertEquals(SampleProblem("a", VoiceFailure.Unreached, VoiceService.Kokoro), vm.uiState.value.sampleProblem)
+
+        vm.toggleSample("a")
+        advanceTimeBy(9.seconds)
+        assertEquals(VoiceService.Kokoro, vm.uiState.value.sample?.waitingFor)
+        vm.toggleSample("a")
+        advanceTimeBy(9.seconds)
+        assertNull(vm.uiState.value.sample)
+        assertNull(vm.uiState.value.sampleProblem)
+    }
+
+    @Test
+    fun `the phone's own voices say nothing about waiting`() = runTest(dispatcher) {
+        voiceRepository.startGate = CompletableDeferred()
+        val vm = pick()
+        vm.toggleSample("a")
+        advanceTimeBy(60.seconds)
+        assertEquals(VoiceSample("a"), vm.uiState.value.sample)
+    }
+
+    @Test
+    fun `with the volume off the sample plays, and its row says so until the next tap`() = runTest(dispatcher) {
+        voiceRepository.isVolumeOff = true
+        val vm = pick()
+        val expected = SampleProblem("a", VoiceFailure.VolumeOff, VoiceService.ThisPhone)
+        vm.toggleSample("a")
+        assertEquals(VoiceSample("a", isPlaying = true), vm.uiState.value.sample)
+        assertEquals(expected, vm.uiState.value.sampleProblem)
+        voiceRepository.samples.single().second.complete(null)
+        assertNull(vm.uiState.value.sample)
+        assertEquals(expected, vm.uiState.value.sampleProblem)
+        voiceRepository.isVolumeOff = false
+        vm.toggleSample("a")
+        assertNull(vm.uiState.value.sampleProblem)
+    }
+
+    @Test
+    fun `voices that are set up from the empty page show there, and nothing is chosen or played`() = runTest(dispatcher) {
+        voiceRepository.use(VoiceService.None)
+        val vm = pick(theo.id)
+        val closes = watch(vm.saved)
+        assertEquals(VoiceService.None, vm.uiState.value.service)
+        // Back without setting up.
+        vm.pause()
+        vm.loadVoices()
+        assertEquals(VoiceService.None, vm.uiState.value.service)
+        assertTrue("the page stays", closes.isEmpty())
+
+        vm.pause()
+        voiceRepository.ofService = voices("a", "b")
+        voiceRepository.use(VoiceService.Kokoro)
+        vm.loadVoices()
+        assertEquals(VoiceService.Kokoro, vm.uiState.value.service)
+        assertEquals(listOf("a", "b"), vm.list.voices.map { it.id })
+        assertNull("Default voice", vm.list.selected)
+        assertTrue(voiceRepository.samples.isEmpty() && voiceRepository.choices.value.characters.isEmpty() && closes.isEmpty())
     }
 
     @Test

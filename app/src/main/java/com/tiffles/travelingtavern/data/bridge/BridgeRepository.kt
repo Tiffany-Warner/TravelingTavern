@@ -220,7 +220,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VoiceSettingsResult, is BridgeMessage.VoiceConnectResult, is BridgeMessage.VoiceList,
             is BridgeMessage.VoiceModels, is BridgeMessage.VoiceSample, is BridgeMessage.VoiceMake, is BridgeMessage.VoiceCancel,
             is BridgeMessage.VoiceNoteResult, is BridgeMessage.VoiceTextResult,
-            is BridgeMessage.VoiceNoteTapped, is BridgeMessage.VoiceFixResult,
+            is BridgeMessage.VoiceNoteTapped, is BridgeMessage.VoiceSetUpTapped, is BridgeMessage.VoiceFixResult,
             is BridgeMessage.PictureSettingsResult, is BridgeMessage.PictureModels,
             is BridgeMessage.PictureResult, BridgeMessage.PictureStopped, is BridgeMessage.PictureRefused, is BridgeMessage.PictureDescribe,
             is BridgeMessage.PictureChange, is BridgeMessage.PictureSetUp, is BridgeMessage.PictureOpened, is BridgeMessage.PictureDeleted,
@@ -284,6 +284,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.VoiceNoteResult -> if (ok) "voiceNoteResult ok" else "voiceNoteResult ${error.orEmpty()}"
         is BridgeMessage.VoiceTextResult -> "voiceTextResult ok=$ok"
         is BridgeMessage.VoiceNoteTapped -> "voiceNoteTapped $action"
+        is BridgeMessage.VoiceSetUpTapped -> "voiceSetUpTapped $action"
         is BridgeMessage.VoiceFixResult -> if (ok) "voiceFixResult ok" else "voiceFixResult ${error.orEmpty()}"
         is BridgeMessage.RealTime -> if (ok) "realTime ok" else "realTime failed"
         is BridgeMessage.RealTimeResult -> if (ok) "realTimeResult ok" else "realTimeResult ${error.orEmpty()}"

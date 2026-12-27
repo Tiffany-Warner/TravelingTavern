@@ -567,6 +567,11 @@ class BridgeMessageParserTest {
         )
         assertEquals(BridgeMessage.VoiceNoteTapped("fix", "Theo.png", "Theo - 1", 3, "today", "Call me.", isLatest = false), tapped)
         assertFalse(tapped.toString().contains("Call me"))
+        for (action in listOf("key", "check")) {
+            assertEquals(BridgeMessage.VoiceSetUpTapped(action), parse("""{"v":1,"type":"voiceSetUpTapped","action":"$action"}"""))
+        }
+        assertNull(parse("""{"v":1,"type":"voiceSetUpTapped","action":"new one"}"""))
+        assertNull(parse("""{"v":1,"type":"voiceSetUpTapped"}"""))
         assertEquals(
             BridgeMessage.VoiceFixResult("v7", ok = false, error = "noReply"),
             parse("""{"v":1,"type":"voiceFixResult","requestId":"v7","ok":false,"error":"noReply"}""")
