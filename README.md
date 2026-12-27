@@ -103,8 +103,8 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
 | 🔜 | **Picture gallery** | All of a character's pictures on one page, to look at, save or delete |
 | 🔜 | **Lighter chat saving** | Chats are compressed when they save, so sending a message is faster on slow mobile data |
-| 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Visual novel mode** | The character's picture fills the screen and their expression changes with the mood of each reply. One tap in the chat turns it on or off |
+| 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
 
