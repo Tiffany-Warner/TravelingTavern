@@ -470,6 +470,12 @@
             kit.post('chatResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
         }
 
+        /** Answers like [writeScene], without asking for anything: whether [action] could start now. */
+        function canWriteScene(requestId, characterId, chatFile, action) {
+            const error = refusal({ characterId: characterId, chatFile: chatFile }, action);
+            kit.post('chatResult', Object.assign({ requestId: requestId, ok: error === null }, error ? { error: error } : {}));
+        }
+
         function refusal(chat, action) {
             const ctx = kit.context();
             if (!ctx || ACTIONS.indexOf(action) < 0) return 'failed';
@@ -705,6 +711,7 @@
                 /** Posts `mindRead` for the open chat now, unless it is still loading. */
                 requestMindRead: report,
                 writeScene: writeScene,
+                canWriteScene: canWriteScene,
             },
             onReady: onReady,
             /** A tapped reply is on its way, but SillyTavern doesn't say so yet. */

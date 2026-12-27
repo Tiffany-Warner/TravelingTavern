@@ -367,6 +367,10 @@ private fun NavGraphBuilder.fullScreenDestinations(
         val startPicking by entry.savedStateHandle
             .getStateFlow(Routes.FullScreen.START_PICKING, false)
             .collectAsStateWithLifecycle()
+        // Character voices, opened from the Scene sheet: set in this entry's handle once they are set up.
+        val voicesSetUp by entry.savedStateHandle
+            .getStateFlow(Routes.FullScreen.VOICES_SET_UP, false)
+            .collectAsStateWithLifecycle()
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
@@ -381,12 +385,15 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
             onOpenCities = { navController.navigate(Routes.FullScreen.Cities.create(inChat = true)) },
             onOpenVoiceSettings = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
+            onSetUpVoices = { navController.navigate(Routes.FullScreen.CHARACTER_VOICES) },
             onSetUpPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
             onOpenPicture = { navController.navigate(Routes.FullScreen.LARGE_PICTURE) { launchSingleTop = true } },
             reviewEnd = reviewEnd,
             onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
             startPicking = startPicking,
-            onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false }
+            onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false },
+            voicesSetUp = voicesSetUp,
+            onVoicesSetUpTaken = { entry.savedStateHandle[Routes.FullScreen.VOICES_SET_UP] = false }
         )
     }
     coveringComposable(
@@ -668,6 +675,12 @@ private fun NavGraphBuilder.voiceDestinations(navController: NavHostController) 
     coveringComposable(Routes.FullScreen.CHARACTER_VOICES) { entry ->
         CharacterVoicesScreen(
             onBack = { navController.popIfTop(entry) },
+            onSaved = {
+                navController.previousBackStackEntry
+                    ?.takeIf { it.destination.route == Routes.FullScreen.Chat.ROUTE }
+                    ?.savedStateHandle?.set(Routes.FullScreen.VOICES_SET_UP, true)
+                navController.popIfTop(entry)
+            },
             onOpenServerSettings = openServerSettings,
             onOpenFullSillyTavern = openFullSillyTavern
         )

@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.chat.scene.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,15 +13,22 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
+import com.tiffles.travelingtavern.domain.model.voice.Voice
+import com.tiffles.travelingtavern.ui.chat.scene.CharacterVoice
 import com.tiffles.travelingtavern.ui.chat.scene.SceneProblem
 import com.tiffles.travelingtavern.ui.chat.scene.SceneUiState
+import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,6 +46,7 @@ class SceneSheetContentTest {
     private val actions = mutableListOf<SceneAction>()
     private var edits = 0
     private var setUps = 0
+    private val sheets = mutableListOf<VoiceSheetUse>()
 
     private fun show(state: SceneUiState) = composeRule.setContent {
         TravelingTavernTheme {
@@ -44,7 +55,8 @@ class SceneSheetContentTest {
                 onMindReadChange = { changes += it },
                 onAction = { actions += it },
                 onEditPrompts = { edits++ },
-                onSetUpVoices = { setUps++ }
+                onSetUpVoices = { setUps++ },
+                onOpenVoiceSheet = { sheets += it }
             )
         }
     }
@@ -108,16 +120,41 @@ class SceneSheetContentTest {
     }
 
     @Test
-    fun voiceNote_asksForOneOnceCharactersHaveVoices() {
-        show(SceneUiState(mindRead = false, hasVoices = true))
+    fun voiceNote_asksForOneOnceAVoiceIsChosen_andItsChipChangesIt() {
+        show(SceneUiState(mindRead = false, voice = CharacterVoice.Own(Voice("b", 2, "", "Brian"))))
+        composeRule.onNodeWithContentDescription(context.getString(R.string.scene_voice_change, "Theo", "Brian"))
+            .assertTouchHeightIsEqualTo(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(VoiceSheetUse.Change), sheets)
+        assertEquals(emptyList<SceneAction>(), actions)
         composeRule.onNodeWithText(context.getString(R.string.scene_voice_detail, "Theo")).assertIsDisplayed().performClick()
         assertEquals(listOf(SceneAction.VoiceNote), actions)
         assertEquals(0, setUps)
     }
 
     @Test
+    fun voiceNote_theDefaultVoiceIsNamed_andAnUnknownOneIsNot() {
+        var voice by mutableStateOf<CharacterVoice>(CharacterVoice.Default)
+        composeRule.setContent {
+            TravelingTavernTheme { SceneSheetContent(SceneUiState(characterName = "Theo", voice = voice), {}, {}, {}) }
+        }
+        line(R.string.scene_voice_default).assertIsDisplayed()
+        voice = CharacterVoice.Own(null)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.scene_voice_change_unknown, "Theo")).assertIsDisplayed()
+    }
+
+    @Test
+    fun voiceNote_withNoVoiceChosenOpensTheSheetAndAsksForNothing() {
+        show(SceneUiState(mindRead = false, voice = CharacterVoice.NotChosen))
+        line(R.string.scene_voice_default).assertDoesNotExist()
+        line(R.string.scene_voice).performClick()
+        assertEquals(listOf(VoiceSheetUse.GetVoiceNote), sheets)
+        assertEquals(emptyList<SceneAction>(), actions)
+    }
+
+    @Test
     fun voiceNote_withoutVoicesOnlyOpensWhereTheyAreSetUp() {
         show(SceneUiState(mindRead = false))
+        line(R.string.voice_set_up).assertIsDisplayed()
         line(R.string.scene_voice_set_up).assertIsDisplayed().performClick()
         assertEquals(1, setUps)
         assertEquals(emptyList<SceneAction>(), actions)
@@ -135,6 +172,7 @@ class SceneSheetContentTest {
                     onPicture = { calls += "picture" },
                     onEditPrompts = { calls += "edit" },
                     onSetUpVoices = { calls += "voices" },
+                    onOpenVoiceSheet = { calls += "sheet" },
                     onDismiss = { calls += "closed" }
                 )
             }

@@ -155,6 +155,17 @@ class ChatSessionRepositoryImplTest {
     }
 
     @Test
+    fun `whether a voice note could be asked for is only asked, nothing is started`() = runTest {
+        coEvery { client.canWriteScene(any(), any(), any(), any()) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"notConnected"}""")
+            true
+        }
+        assertEquals(ChatActionResult.NotConnected, repository.canWriteScene(ChatRef("Bob.png", "Bob - 1"), SceneAction.VoiceNote))
+        coVerify(exactly = 1) { client.canWriteScene(any(), "Bob.png", "Bob - 1", "voice") }
+        coVerify(exactly = 0) { client.writeScene(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a scene action without an answer times out, and a late answer changes nothing`() = runTest {
         var requestId = ""
         coEvery { client.writeScene(any(), any(), any(), any()) } coAnswers { requestId = firstArg(); true }

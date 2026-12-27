@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.MindReadChange
+import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.PictureRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -29,12 +31,32 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
+/** Whose voice the open character's voice notes have. */
+sealed interface CharacterVoice {
+    /** The user hasn't chosen yet, so the first voice note asks. */
+    data object NotChosen : CharacterVoice
+    data object Default : CharacterVoice
+
+    /** Null [voice]: chosen, but the voices aren't known yet. */
+    data class Own(val voice: Voice?) : CharacterVoice
+}
+
+/** What the character's voice sheet is open for. */
+enum class VoiceSheetUse {
+    /** Its button saves the choice and asks for a voice note. */
+    GetVoiceNote,
+
+    /** Its button only saves. */
+    Change
+}
+
 /** What the Scene sheet says went wrong. */
 enum class SceneProblem { LoadFailed, NotSaved, Busy, ChatLoading }
 
 /**
  * Chat's Scene chip and its sheet. [mindRead]: whether Mind read is on in the open chat, as the user last
- * set it while that [isSaving]; null while it isn't known. [hasVoices]: characters can answer with a voice note.
+ * set it while that [isSaving]; null while it isn't known. [voice]: null while characters can't answer with a voice note.
+ * [voiceSheet]: null while the character's voice sheet is closed.
  * [canHavePictures]: false once SillyTavern is known to be too old for pictures.
  */
 data class SceneUiState(
@@ -43,9 +65,11 @@ data class SceneUiState(
     val mindRead: Boolean? = null,
     val isSaving: Boolean = false,
     val problem: SceneProblem? = null,
-    val hasVoices: Boolean = false,
+    val voice: CharacterVoice? = null,
+    val voiceSheet: VoiceSheetUse? = null,
     val canHavePictures: Boolean = true
 ) {
+    val hasVoices: Boolean get() = voice != null
     val canSwitch: Boolean get() = mindRead != null && !isSaving
 }
 
@@ -56,7 +80,7 @@ data class SceneUiState(
  */
 @HiltViewModel
 class SceneViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     characters: CharacterRepository,
     private val scene: SceneRepository,
     private val voices: VoiceRepository,
@@ -73,15 +97,27 @@ class SceneViewModel @Inject constructor(
     /** Mind read in this character's open chat; null while unknown or while the page shows another character. */
     private val current: Flow<ChatMindRead?> = scene.mindRead.map(::ofThisCharacter)
 
+    private val voice: Flow<CharacterVoice?> = combine(voices.service, voices.choices, voices.voices) { service, choices, known ->
+        when {
+            service == null || service == VoiceService.None -> null
+            characterId !in choices.characters -> CharacterVoice.NotChosen
+            choices.isDefault(characterId) -> CharacterVoice.Default
+            known == null -> CharacterVoice.Own(null)
+            // One that is gone: the default voice speaks.
+            else -> known.ownVoice(characterId, choices)?.let { CharacterVoice.Own(it) } ?: CharacterVoice.Default
+        }
+    }
+
     val uiState: StateFlow<SceneUiState> =
-        combine(sheet, current, characters.characters, voices.service, pictures.settings) { state, mindRead, library, voiceService, pictureSettings ->
+        combine(sheet, current, characters.characters, voice, pictures.settings) { state, mindRead, library, voice, pictureSettings ->
             SceneUiState(
                 isOpen = state.isOpen,
                 characterName = library?.find { it.id == characterId }?.name.orEmpty(),
                 mindRead = if (mindRead != null && state.saving?.chat == mindRead.chat) state.saving.isOn else mindRead?.isOn,
                 isSaving = state.saving != null,
                 problem = if (mindRead == null) SceneProblem.LoadFailed.takeIf { state.loadFailed } else state.problem,
-                hasVoices = voiceService != null && voiceService != VoiceService.None,
+                voice = voice,
+                voiceSheet = state.voiceSheet,
                 canHavePictures = pictureSettings?.isSupported != false
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), SceneUiState())
@@ -105,11 +141,40 @@ class SceneViewModel @Inject constructor(
     fun open() {
         session++
         sheet.update { it.copy(isOpen = true, loadFailed = false, problem = null) }
+        // Only for the name on the voice's chip.
+        if (uiState.value.voice == CharacterVoice.Own(null)) viewModelScope.launch { voices.loadVoices() }
     }
 
     fun dismiss() {
         session++
         sheet.update { it.copy(isOpen = false, loadFailed = false, problem = null) }
+    }
+
+    /** Opens the character's voice sheet in chat [chatFile]. */
+    fun openVoiceSheet(use: VoiceSheetUse, chatFile: String?) = sheet.update { it.copy(voiceSheet = use, voiceSheetChat = chatFile) }
+
+    fun closeVoiceSheet() {
+        sheet.update { it.copy(voiceSheet = null, voiceSheetChat = null) }
+    }
+
+    /**
+     * The voice is saved: closes the sheet. True when a voice note is to be asked for now: the sheet was still open
+     * for one, and [chatFile], the chat that is open now, is the one it was opened in.
+     */
+    fun onVoiceSaved(chatFile: String?): Boolean {
+        val before = sheet.getAndUpdate { it.copy(voiceSheet = null, voiceSheetChat = null) }
+        return before.voiceSheet == VoiceSheetUse.GetVoiceNote && chatFile != null && before.voiceSheetChat == chatFile
+    }
+
+    /** Character voices opens from chat [chatFile], so that setting them up there goes on with the voice sheet. */
+    fun onSetUpVoices(chatFile: String?) {
+        savedStateHandle[KEY_SET_UP_FROM] = chatFile
+    }
+
+    /** Voices were set up: whether that began in [chatFile], the chat that is open now. True once. */
+    fun takeSetUp(chatFile: String?): Boolean {
+        val from = savedStateHandle.remove<String>(KEY_SET_UP_FROM)
+        return from != null && from == chatFile
     }
 
     /** Chat isn't showing any more: a voice note that plays stops, and none starts. */
@@ -142,10 +207,14 @@ class SceneViewModel @Inject constructor(
         val loadFailed: Boolean = false,
         /** The change being saved, and its chat; null when nothing saves. */
         val saving: ChatMindRead? = null,
-        val problem: SceneProblem? = null
+        val problem: SceneProblem? = null,
+        val voiceSheet: VoiceSheetUse? = null,
+        /** The chat file [voiceSheet] was opened in. */
+        val voiceSheetChat: String? = null
     )
 
     internal companion object {
+        private const val KEY_SET_UP_FROM = "voicesSetUpFrom"
         private val STOP_TIMEOUT = 5.seconds
         val LOAD_LIMIT = 10.seconds
     }

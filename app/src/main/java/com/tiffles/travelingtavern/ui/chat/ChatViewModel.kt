@@ -668,6 +668,25 @@ class ChatViewModel @Inject constructor(
     }
 
     /**
+     * Runs [then] when Voice note could be asked for now; else says why not, as [onSceneAction] would. Asks for nothing.
+     * Neither happens when Chat was left, or shows another chat, by the time that is known.
+     */
+    fun beforeVoiceNote(then: () -> Unit) {
+        if (replyStarting) return
+        replyStarting = true
+        viewModelScope.launch {
+            val chatFile = followedChatFile
+            val result = try {
+                chatFile?.let { chat.canWriteScene(ChatRef(characterId, it), SceneAction.VoiceNote) } ?: ChatActionResult.Stale
+            } finally {
+                replyStarting = false
+            }
+            if (!onScreen || followedChatFile != chatFile) return@launch
+            if (result is ChatActionResult.Done) then() else onActionResult(result, MessageAction.Regenerate)
+        }
+    }
+
+    /**
      * One tap, one generation: runs [start] and shows how it went as for [action]. Further taps are
      * ignored until this one is answered; after an ok answer, also until the generation starts
      * (SillyTavern reports it up to about a second later), at most [GENERATION_START_WAIT].

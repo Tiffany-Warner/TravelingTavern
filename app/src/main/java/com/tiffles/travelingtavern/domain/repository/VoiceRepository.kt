@@ -56,10 +56,10 @@ interface VoiceRepository {
     /** Reads this phone's voices, whatever is in use. */
     suspend fun loadPhoneVoices(): Result<Voices>
 
-    /** Saves [voiceId] as the voice for everyone. */
+    /** Saves [voiceId] as the default voice. */
     suspend fun chooseForEveryone(voiceId: String): VoiceServiceChange
 
-    /** Saves [voiceId] as [characterId]'s own voice; null: the same as everyone. */
+    /** Saves [voiceId] as [characterId]'s own voice; null: the default voice, saved as their choice. */
     suspend fun chooseForCharacter(characterId: String, voiceId: String?): VoiceServiceChange
 
     /**

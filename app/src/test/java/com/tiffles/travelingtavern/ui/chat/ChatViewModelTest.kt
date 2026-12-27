@@ -1250,6 +1250,62 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `before the voice sheet opens, the page says whether a reply could be asked for`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onScreenVisible(true)
+        var opened = 0
+        viewModel.beforeVoiceNote { opened++ }
+        assertEquals(1, opened)
+        assertEquals(listOf(sceneChat to SceneAction.VoiceNote), chat.sceneChecks)
+
+        listOf(ChatActionResult.Busy to ChatEvent.ReplyBusy, ChatActionResult.NotConnected to ChatEvent.NotConnected).forEach { (answer, event) ->
+            chat.canWriteResult = answer
+            viewModel.beforeVoiceNote { opened++ }
+            assertEquals(event, events.last())
+        }
+        assertEquals(1, opened)
+
+        chat.canWriteResult = ChatActionResult.Done()
+        chat.actionSuspends = true
+        viewModel.beforeVoiceNote { opened++ }
+        viewModel.beforeVoiceNote { opened++ }
+        chat.releaseAction()
+        assertEquals("a second tap waits for the first", 2, opened)
+        assertTrue("nothing was asked for", chat.sceneActions.isEmpty())
+    }
+
+    @Test
+    fun `the voice sheet stays closed when Chat was left before the page answered`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onScreenVisible(true)
+        chat.actionSuspends = true
+        var opened = 0
+        viewModel.beforeVoiceNote { opened++ }
+        viewModel.onScreenVisible(false)
+        chat.releaseAction()
+        assertEquals(1, chat.sceneChecks.size)
+        assertEquals(0, opened)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `the voice sheet stays closed when another chat opened before the page answered`() = runTest {
+        openSceneChat()
+        val events = collectEvents()
+        viewModel.onScreenVisible(true)
+        chat.actionSuspends = true
+        var opened = 0
+        viewModel.beforeVoiceNote { opened++ }
+        chat.chatChanges.emit(OpenChat("Tide Pods.png", "Tide Pods - 3"))
+        chat.releaseAction()
+        assertEquals(1, chat.sceneChecks.size)
+        assertEquals(0, opened)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun `write for me while a scene reply is starting says it is busy`() = runTest {
         openSceneChat()
         val events = collectEvents()

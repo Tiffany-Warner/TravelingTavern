@@ -314,6 +314,10 @@ class BridgeClient @Inject constructor(
     suspend fun writeScene(requestId: String, characterId: String, chatFile: String, action: String) =
         run(BridgeScript.call("writeScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
 
+    /** Asks whether [writeScene] could start [action] now; answered the same way, and nothing is started. */
+    suspend fun canWriteScene(requestId: String, characterId: String, chatFile: String, action: String) =
+        run(BridgeScript.call("canWriteScene", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(action)))
+
     /** Asks for the prompts of [set] (`scene` or `realTime`); answered by `appPrompts` tagged [requestId]. */
     suspend fun requestAppPrompts(requestId: String, set: String) =
         run(BridgeScript.call("requestAppPrompts", JsonPrimitive(requestId), JsonPrimitive(set)), CommandOrigin.App)

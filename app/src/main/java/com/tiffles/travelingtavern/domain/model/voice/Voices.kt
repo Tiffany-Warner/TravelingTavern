@@ -43,5 +43,14 @@ data class Voices(val all: List<Voice>, val hasPhoneLanguage: Boolean = true) {
     private fun find(id: String?): Voice? = all.firstOrNull { it.id == id }
 }
 
-/** The chosen voices, by [Voice.id]: one for [everyone], and [characters]' own by character ID. */
-data class VoiceChoices(val everyone: String? = null, val characters: Map<String, String> = emptyMap())
+/** The chosen voices, by [Voice.id]: one for [everyone], and [characters]' own, or [DEFAULT_VOICE], by character ID. */
+data class VoiceChoices(val everyone: String? = null, val characters: Map<String, String> = emptyMap()) {
+
+    /** The user chose the default voice for [characterId], or hasn't chosen one yet. */
+    fun isDefault(characterId: String): Boolean = characters[characterId].let { it == null || it == DEFAULT_VOICE }
+
+    companion object {
+        /** In place of a voice's ID: the default voice, whichever that is. No engine or service calls a voice this. */
+        const val DEFAULT_VOICE = "tt-default"
+    }
+}

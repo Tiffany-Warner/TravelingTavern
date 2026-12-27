@@ -553,7 +553,8 @@ class VoiceViewModelsTest {
         vm.pick(null)
         assertNull(vm.list.selected)
         vm.save()
-        assertEquals(emptyMap<String, String>(), voiceRepository.choices.value.characters)
+        assertEquals("a choice too", mapOf(theo.id to VoiceChoices.DEFAULT_VOICE), voiceRepository.choices.value.characters)
+        assertNull(vm.list.selected)
     }
 
     @Test
@@ -567,6 +568,48 @@ class VoiceViewModelsTest {
         assertEquals(VoicePickProblem.NotSaved, vm.uiState.value.problem)
         assertEquals("b", vm.list.selected)
         assertFalse(vm.uiState.value.isSaving)
+    }
+
+    @Test
+    fun `without the voices only Default voice can be saved`() = runTest(dispatcher) {
+        voiceRepository.onPhone = null
+        val vm = pick(theo.id)
+        assertEquals(VoiceList.Failed, vm.uiState.value.list)
+        assertTrue(vm.uiState.value.isDefaultPicked && vm.uiState.value.canSave)
+        vm.save()
+        assertEquals(mapOf(theo.id to VoiceChoices.DEFAULT_VOICE), voiceRepository.choices.value.characters)
+
+        voiceRepository.choices.value = VoiceChoices(characters = mapOf(theo.id to "b"))
+        assertFalse(vm.uiState.value.isDefaultPicked || vm.uiState.value.canSave)
+        vm.save()
+        assertEquals("b", voiceRepository.choices.value.characters[theo.id])
+        vm.pick(null)
+        assertTrue(vm.uiState.value.canSave)
+        assertFalse("the default itself needs the list", pick().uiState.value.canSave)
+    }
+
+    @Test
+    fun `closing the sheet forgets the pick, the sample and a save that still runs`() = runTest(dispatcher) {
+        val vm = pick(theo.id)
+        val closes = watch(vm.saved)
+        vm.toggleSample(null)
+        assertEquals(VoiceSample(null, isPlaying = true), vm.uiState.value.sample)
+        assertEquals("a", voiceRepository.samples.single().first)
+        vm.toggleSample("a")
+        assertEquals("a", vm.uiState.value.sample?.voiceId)
+        vm.pick("c")
+        vm.reset()
+        assertNull(vm.uiState.value.sample)
+        assertNull(vm.list.selected)
+
+        val gate = CompletableDeferred<Unit>().also { voiceRepository.saveGate = it }
+        vm.pick("c")
+        vm.save()
+        assertTrue(vm.uiState.value.isSaving)
+        vm.reset()
+        gate.complete(Unit)
+        assertFalse(vm.uiState.value.isSaving)
+        assertTrue(closes.isEmpty() && voiceRepository.choices.value.characters.isEmpty())
     }
 
     @Test

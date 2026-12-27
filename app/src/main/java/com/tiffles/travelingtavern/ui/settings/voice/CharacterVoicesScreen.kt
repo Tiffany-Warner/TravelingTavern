@@ -58,17 +58,18 @@ data class CharacterVoicesActions(
     val serverError: VoiceServerErrorActions = VoiceServerErrorActions()
 )
 
-/** Settings → Voice → Character voices. Closes once This phone or a voice service is in use. */
+/** Settings → Voice → Character voices, also opened from Chat. Closes with [onSaved] once This phone or a voice service is in use. */
 @Composable
 fun CharacterVoicesScreen(
     onBack: () -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onSaved: () -> Unit = onBack,
     viewModel: CharacterVoicesViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentOnBack by rememberUpdatedState(onBack)
-    LaunchedEffect(viewModel) { viewModel.saved.collect { currentOnBack() } }
+    val currentOnSaved by rememberUpdatedState(onSaved)
+    LaunchedEffect(viewModel) { viewModel.saved.collect { currentOnSaved() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadVoices() }
     CharacterVoicesContent(
         uiState = uiState,

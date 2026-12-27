@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.FakePictureRepository
 import com.tiffles.travelingtavern.domain.FakeSceneRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
+import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.chats.ChatMindRead
@@ -85,6 +86,69 @@ class SceneViewModelTest {
         assertTrue(vm.state.hasVoices)
         vm.onChatLeft()
         assertEquals(1, voices.stops)
+    }
+
+    @Test
+    fun `whose voice it is follows the choice, the service and the list`() = runTest(dispatcher) {
+        voices.service.value = VoiceService.Kokoro
+        val vm = viewModel()
+        assertEquals(CharacterVoice.NotChosen, vm.state.voice)
+        voices.chooseForCharacter(theo.id, null)
+        assertEquals(CharacterVoice.Default, vm.state.voice)
+        vm.open()
+        assertEquals("no name to read", 0, voices.loads)
+
+        voices.chooseForCharacter(theo.id, "b")
+        assertEquals(CharacterVoice.Own(null), vm.state.voice)
+        voices.ofService = FakeVoiceRepository.voices("a", "b")
+        vm.open()
+        assertEquals(1, voices.loads)
+        assertEquals("b", (vm.state.voice as CharacterVoice.Own).voice?.id)
+        voices.voices.value = FakeVoiceRepository.voices("a")
+        assertEquals("a voice that is gone", CharacterVoice.Default, vm.state.voice)
+
+        voices.choices.value = VoiceChoices()
+        assertEquals("another service", CharacterVoice.NotChosen, vm.state.voice)
+    }
+
+    @Test
+    fun `the voice sheet says what it was open for, once`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.openVoiceSheet(VoiceSheetUse.GetVoiceNote, "Theo - 1")
+        assertEquals(VoiceSheetUse.GetVoiceNote, vm.state.voiceSheet)
+        assertTrue(vm.onVoiceSaved("Theo - 1"))
+        assertNull(vm.state.voiceSheet)
+        assertFalse("closed already", vm.onVoiceSaved("Theo - 1"))
+
+        vm.openVoiceSheet(VoiceSheetUse.Change, "Theo - 1")
+        assertFalse("only a change", vm.onVoiceSaved("Theo - 1"))
+    }
+
+    @Test
+    fun `a voice saved after another chat opened, or after the sheet closed, asks for nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.openVoiceSheet(VoiceSheetUse.GetVoiceNote, "Theo - 1")
+        assertFalse(vm.onVoiceSaved("Theo - 2"))
+        assertNull(vm.state.voiceSheet)
+
+        vm.openVoiceSheet(VoiceSheetUse.GetVoiceNote, "Theo - 1")
+        vm.closeVoiceSheet()
+        assertFalse(vm.onVoiceSaved("Theo - 1"))
+
+        vm.openVoiceSheet(VoiceSheetUse.GetVoiceNote, null)
+        assertFalse("no chat is known", vm.onVoiceSaved(null))
+    }
+
+    @Test
+    fun `voices that were set up go on only in the chat it began in, once`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertFalse(vm.takeSetUp("Theo - 1"))
+        vm.onSetUpVoices("Theo - 1")
+        assertFalse(vm.takeSetUp("Theo - 2"))
+        assertFalse("forgotten", vm.takeSetUp("Theo - 1"))
+        vm.onSetUpVoices("Theo - 1")
+        assertTrue(vm.takeSetUp("Theo - 1"))
+        assertFalse(vm.takeSetUp("Theo - 1"))
     }
 
     @Test

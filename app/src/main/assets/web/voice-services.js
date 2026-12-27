@@ -517,6 +517,9 @@
 
         // ---- Who has which voice
 
+        /** Saved for a character whose voice is the default one because the user said so. Never sent to a service. */
+        const DEFAULT_VOICE = 'tt-default';
+
         /** Reads one of the saved lists, `{ <who>: { <service>: voice } }` or `{ <service>: voice }`. */
         function chosen(holder, service) {
             const voice = isObject(holder) && Object.prototype.hasOwnProperty.call(holder, service) ? holder[service] : null;
@@ -537,7 +540,7 @@
         /** The voice [characterId] is heard with. A choice that is gone doesn't count; without the list every choice does. */
         async function voiceFor(plan, characterId) {
             const choices = choicesOf(plan.service);
-            const wanted = [choices.characters[characterId], choices.everyone].filter(Boolean);
+            const wanted = [choices.characters[characterId], choices.everyone].filter(function (id) { return id && id !== DEFAULT_VOICE; });
             let list = null;
             try {
                 list = await voicesOf(plan, false);

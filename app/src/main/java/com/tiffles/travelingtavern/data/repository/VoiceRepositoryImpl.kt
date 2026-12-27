@@ -131,7 +131,7 @@ class VoiceRepositoryImpl @Inject constructor(
         choose(null, voiceId) { store.setEveryone(voiceId) }
 
     override suspend fun chooseForCharacter(characterId: String, voiceId: String?): VoiceServiceChange =
-        choose(characterId, voiceId) { store.setCharacter(characterId, voiceId) }
+        (voiceId ?: VoiceChoices.DEFAULT_VOICE).let { choice -> choose(characterId, choice) { store.setCharacter(characterId, choice) } }
 
     private suspend fun choose(characterId: String?, voiceId: String?, onPhone: suspend () -> Unit): VoiceServiceChange = when {
         settings.value?.setup?.service?.isOutsidePhone == true -> change { client.chooseServiceVoice(it, characterId, voiceId) }

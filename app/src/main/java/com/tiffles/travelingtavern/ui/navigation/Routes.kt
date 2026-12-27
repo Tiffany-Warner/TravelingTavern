@@ -165,6 +165,9 @@ object Routes {
         /** Key in Chat's SavedStateHandle: Memories asked Chat to start choosing messages for a memory. */
         const val START_PICKING = "startPicking"
 
+        /** Set in Chat's entry when character voices were set up on the page it opened. */
+        const val VOICES_SET_UP = "voicesSetUp"
+
         /** A chat's Memories, from Chat's ⋮: character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
         object Memories {
             const val ARG_CHARACTER_ID = "characterId"

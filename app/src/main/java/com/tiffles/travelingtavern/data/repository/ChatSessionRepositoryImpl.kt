@@ -86,6 +86,9 @@ class ChatSessionRepositoryImpl @Inject constructor(
     override suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult =
         request(ACTION_TIMEOUT) { requestId -> client.writeScene(requestId, chat.characterId, chat.chatFile, action.wireName()) }
 
+    override suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.canWriteScene(requestId, chat.characterId, chat.chatFile, action.wireName()) }
+
     override suspend fun stop() {
         client.stopGeneration()
     }

@@ -78,6 +78,9 @@ interface ChatSessionRepository {
      */
     suspend fun writeScene(chat: ChatRef, action: SceneAction): ChatActionResult
 
+    /** What [writeScene] would answer now. Starts nothing. */
+    suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult
+
     suspend fun stop()
 
     /**

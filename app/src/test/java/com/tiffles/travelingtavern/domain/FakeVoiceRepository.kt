@@ -89,8 +89,9 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
 
     override suspend fun chooseForEveryone(voiceId: String) = store { it.copy(everyone = voiceId) }
 
-    override suspend fun chooseForCharacter(characterId: String, voiceId: String?) = store {
-        it.copy(characters = if (voiceId == null) it.characters - characterId else it.characters + (characterId to voiceId))
+    override suspend fun chooseForCharacter(characterId: String, voiceId: String?): VoiceServiceChange {
+        saveGate?.await()
+        return store { it.copy(characters = it.characters + (characterId to (voiceId ?: VoiceChoices.DEFAULT_VOICE))) }
     }
 
     private fun store(change: (VoiceChoices) -> VoiceChoices): VoiceServiceChange {

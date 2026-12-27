@@ -119,6 +119,16 @@ class FakeChatSessionRepository : ChatSessionRepository {
         return actionResult
     }
 
+    /** What [canWriteScene] answers, and what it was asked for. */
+    var canWriteResult: ChatActionResult = ChatActionResult.Done()
+    val sceneChecks = mutableListOf<Pair<ChatRef, SceneAction>>()
+
+    override suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult {
+        sceneChecks += chat to action
+        if (actionSuspends) actionGate.await()
+        return canWriteResult
+    }
+
     override suspend fun stop() {
         stopCalls++
     }

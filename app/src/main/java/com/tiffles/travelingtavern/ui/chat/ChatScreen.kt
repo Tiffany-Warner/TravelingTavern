@@ -73,6 +73,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.characters.City
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
+import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
@@ -97,6 +98,8 @@ import com.tiffles.travelingtavern.ui.chat.realtime.RealTimeViewModel
 import com.tiffles.travelingtavern.ui.chat.realtime.components.ClockLine
 import com.tiffles.travelingtavern.ui.chat.realtime.components.RealTimeSheetHost
 import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
+import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
+import com.tiffles.travelingtavern.ui.chat.scene.components.CharacterVoiceSheetHost
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
 import com.tiffles.travelingtavern.ui.chat.voice.FixRecordedTextHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteHost
@@ -117,6 +120,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNotic
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
+import com.tiffles.travelingtavern.ui.settings.voice.VoicePickViewModel
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.time.Duration.Companion.milliseconds
@@ -180,12 +184,15 @@ fun ChatScreen(
     onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
+    onSetUpVoices: () -> Unit,
     onSetUpPictures: () -> Unit,
     onOpenPicture: () -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     startPicking: Boolean,
     onStartPickingTaken: () -> Unit,
+    voicesSetUp: Boolean,
+    onVoicesSetUpTaken: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
@@ -194,6 +201,7 @@ fun ChatScreen(
     pickViewModel: ChatPickViewModel = hiltViewModel(),
     displayViewModel: ChatDisplayViewModel = hiltViewModel(),
     sceneViewModel: SceneViewModel = hiltViewModel(),
+    voicePickViewModel: VoicePickViewModel = hiltViewModel(),
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
     voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel(),
     fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel(),
@@ -276,9 +284,31 @@ fun ChatScreen(
             onAction = viewModel::onSceneAction,
             onPicture = pictureViewModel::open,
             onEditPrompts = { onOpenPrompts(AppPromptSet.Scene) },
-            onSetUpVoices = onOpenVoiceSettings,
+            onSetUpVoices = {
+                sceneViewModel.onSetUpVoices(viewModel.followedChatFile)
+                onSetUpVoices()
+            },
+            onOpenVoiceSheet = { use -> openVoiceSheet(use, viewModel, sceneViewModel, voicePickViewModel) },
             onDismiss = sceneViewModel::dismiss
         )
+    }
+    CharacterVoiceSheetHost(
+        use = scene.voiceSheet,
+        viewModel = voicePickViewModel,
+        // Closed in the meantime, or another chat is open: nothing is asked for.
+        onSaved = { if (sceneViewModel.onVoiceSaved(viewModel.followedChatFile)) viewModel.onSceneAction(SceneAction.VoiceNote) },
+        onDismiss = { closeVoiceSheet(sceneViewModel, voicePickViewModel) }
+    )
+    DisposableEffect(sceneViewModel, voicePickViewModel) {
+        // Another screen over Chat: a save that still runs must not ask for a voice note later. A rotation keeps the sheet.
+        onDispose { if (activity?.isChangingConfigurations != true) closeVoiceSheet(sceneViewModel, voicePickViewModel) }
+    }
+    LaunchedEffect(voicesSetUp && chatShown) {
+        if (!voicesSetUp || !chatShown) return@LaunchedEffect
+        if (sceneViewModel.takeSetUp(viewModel.followedChatFile)) {
+            openVoiceSheet(VoiceSheetUse.GetVoiceNote, viewModel, sceneViewModel, voicePickViewModel)
+        }
+        onVoicesSetUpTaken()
     }
     RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities, onEditPrompts = { onOpenPrompts(AppPromptSet.RealTime) })
     ChatContent(
@@ -353,6 +383,21 @@ fun ChatScreen(
             onDismiss = lorebookViewModel::dismiss
         )
     }
+}
+
+/** Opens the character's voice sheet; for a voice note only when one could be asked for now. */
+private fun openVoiceSheet(use: VoiceSheetUse, chat: ChatViewModel, scene: SceneViewModel, voices: VoicePickViewModel) {
+    val open = {
+        voices.reset()
+        scene.openVoiceSheet(use, chat.followedChatFile)
+    }
+    if (use == VoiceSheetUse.GetVoiceNote) chat.beforeVoiceNote(open) else open()
+}
+
+/** Closes the voice sheet, with its sample and a save that still runs. */
+private fun closeVoiceSheet(scene: SceneViewModel, voices: VoicePickViewModel) {
+    scene.closeVoiceSheet()
+    voices.reset()
 }
 
 /**

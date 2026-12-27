@@ -215,6 +215,7 @@ class VoiceRepositoryImplTest {
         coEvery { store.setEveryone(any()) } throws java.io.IOException("full")
         assertEquals(VoiceServiceChange.Failed, repository.chooseForEveryone("a"))
         assertEquals(VoiceServiceChange.Saved, repository.chooseForCharacter("Theo.png", null))
+        coVerify { store.setCharacter("Theo.png", VoiceChoices.DEFAULT_VOICE) }
         repository.stopVoiceNote()
         coVerify { client.stopVoiceNote() }
     }
