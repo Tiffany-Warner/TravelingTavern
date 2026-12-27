@@ -87,7 +87,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create a character; long press to edit or delete one |
 | ✅ | **Character creator** | Every part of a character on one form, with token estimates and Draft with AI. Or import a character card |
 | ✅ | **Personas** | Tap the chip with your persona's name under the message box to switch persona for that chat, or create, edit and delete personas |
-| ✅ | **Lorebooks** | Search, filter, create and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
+| ✅ | **Lorebooks** | Search, filter, create, import and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |

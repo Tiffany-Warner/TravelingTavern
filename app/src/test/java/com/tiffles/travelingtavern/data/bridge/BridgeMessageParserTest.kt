@@ -509,6 +509,15 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `an imported lorebook, never logging its name`() {
+        val adding = parse("""{"v":1,"type":"lorebookAdding","requestId":"l1","name":"Secret"}""")
+        val result = parse("""{"v":1,"type":"lorebookResult","requestId":"l1","ok":true,"name":"Secret"}""")
+        assertEquals(BridgeMessage.LorebookAdding("l1", "Secret"), adding)
+        listOf(adding, result).forEach { assertFalse("Secret" in it.toString()) }
+        assertNull(parse("""{"v":1,"type":"lorebookAdding","requestId":"l1"}"""))
+    }
+
+    @Test
     fun `the app's prompts and the answer to a change, never logging a text`() {
         val prompts = parse(
             """{"v":1,"type":"appPrompts","requestId":"p1","ok":true,"isNewer":false,"every":3,""" +

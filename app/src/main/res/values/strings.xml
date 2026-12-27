@@ -461,10 +461,22 @@
         <item quantity="other">%d entries</item>
     </plurals>
     <string name="lorebooks_empty">No lorebooks yet.</string>
-    <string name="lorebooks_create">Create lorebook</string>
     <string name="lorebooks_no_matches">No lorebooks match</string>
     <string name="lorebooks_clear_filters">Clear filters</string>
     <string name="lorebooks_add">Add lorebook</string>
+    <string name="lorebooks_add_title">Add a lorebook</string>
+    <string name="lorebooks_add_new_line">Start empty and write the entries yourself</string>
+    <string name="lorebooks_import">Import a lorebook</string>
+    <string name="lorebooks_import_line">A lorebook file from your phone</string>
+    <string name="lorebooks_import_default_name">Lorebook</string>
+    <string name="lorebooks_import_no_entries">No entries</string>
+    <string name="lorebooks_import_taken">%1$s. You already have a lorebook called %2$s. It stays as it is.</string>
+    <string name="lorebooks_import_action">Import</string>
+    <string name="lorebooks_import_is_character">This is a character card. Import it from Characters. If it has a lorebook, you can add that there too.</string>
+    <string name="lorebooks_import_is_picture">Lorebooks don\'t come as pictures here. If this is a character card, import it from Characters.</string>
+    <string name="lorebooks_import_no_lorebook">There\'s no lorebook in this file.</string>
+    <string name="lorebooks_import_not_added">SillyTavern couldn\'t add this lorebook.</string>
+    <string name="lorebooks_import_no_answer">SillyTavern didn\'t answer in time. Check Lorebooks before trying again.</string>
     <string name="lorebooks_new_title">New lorebook</string>
     <string name="lorebooks_name">Name</string>
     <string name="lorebooks_name_taken">A lorebook with this name already exists</string>

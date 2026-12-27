@@ -155,14 +155,14 @@
             if (!await kit.memoryBooksOn()) return {};
             const book = memoryBookOf(kit.context(), run.characterId);
             if (book.locked || !book.name) return {};
-            const names = await kit.serverLorebookNames(kit.context());
+            const names = await kit.takenLorebookNames(kit.context());
             if (names.indexOf(book.name) < 0) return { name: book.name, copy: null };
             await kit.learnLorebook(book.name);
             const data = await kit.readLorebook(book.name);
             if (!data) throw stop('copyFailed');
             const utils = await kit.utilsModule();
             const name = partName(book.name, function (wanted) {
-                return names.some(function (taken) { return utils[W.sameName](taken, wanted); });
+                return names.concat(kit.lorebooksOnTheWay()).some(function (taken) { return utils[W.sameName](taken, wanted); });
             });
             const copy = copyBook(data, run.chatFile, await kit.isLinkedElsewhere(book.name));
             check(run, 'copyFailed');

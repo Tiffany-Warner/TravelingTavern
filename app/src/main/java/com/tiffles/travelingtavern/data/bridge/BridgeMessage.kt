@@ -120,7 +120,8 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to a lorebook action. [error] is `notFound`, `exists`, `busy`, `loading` or `failed`; [name] is
-     * set by `createLorebook`, [uid] by `saveLorebookEntry`.
+     * set by `createLorebook`, [uid] by `saveLorebookEntry`. Also the answer to `importLorebook` ([name]: what it is
+     * called; `incomplete`, `unsure` or `failed`) and `requestLorebookImportOutcome` (`nothing`, `running` or `unsure`).
      */
     @Serializable
     data class LorebookResult(
@@ -129,7 +130,15 @@ sealed interface BridgeMessage {
         val error: String? = null,
         val name: String? = null,
         val uid: Int? = null
-    ) : BridgeMessage
+    ) : BridgeMessage {
+        override fun toString() = "LorebookResult(requestId=$requestId, ok=$ok, error=$error)"
+    }
+
+    /** Right before an imported lorebook goes to the server as [name]. From now on it may be there. */
+    @Serializable
+    data class LorebookAdding(val requestId: String, val name: String) : BridgeMessage {
+        override fun toString() = "LorebookAdding(requestId=$requestId)"
+    }
 
     /**
      * The answer to [requestChatLorebook][BridgeClient.requestChatLorebook]: the chat's lorebook

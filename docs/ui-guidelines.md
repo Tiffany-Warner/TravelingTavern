@@ -81,6 +81,8 @@ Where each core feature lives in the app:
 | Recent conversations | **Chats** tab (default) |
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |
 | Lorebooks (World Info) | **Lorebooks** tab — browse, filter, create and delete lorebooks; edit entries |
+| Add a lorebook | + on Lorebooks → a small sheet (1.10.0): Make a new one, or Import a lorebook. The empty screen's button opens it too |
+| Import a lorebook | + on Lorebooks → Import a lorebook (1.10.0): Android's file browser, then the same sheet asks for the name, with the number of entries; a name you already have gets a number, and the sheet says that the other one stays as it is. Then Importing… with Cancel, or what went wrong with Choose a file. Always adds, never replaces, and works while a reply is written. The lorebook's page then opens; nothing is turned on or tied |
 | Tie a lorebook to a character | Lorebooks tab → a lorebook → Tied to (1.1.0) |
 | A character's lorebooks | Edit character → ⋮ → Lorebooks (1.1.0, in the menu since 1.10.0): Primary at a glance, Additional list, Add lorebooks |
 | A chat's lorebook | Chat → ⋮ → Lorebook (1.1.0): one book per chat; replace warns, remove confirms |
