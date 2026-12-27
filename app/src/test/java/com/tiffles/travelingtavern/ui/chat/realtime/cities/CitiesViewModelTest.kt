@@ -41,6 +41,11 @@ class CitiesViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /** The list is read on another thread, so the state can have it a moment before it has what is open. */
+    private suspend fun CitiesViewModel.awaitOpen(country: String) {
+        uiState.first { it.countries != null && it.found == null && it.open == setOf(country) }
+    }
+
     @Test
     fun `reads the list once, then finds what is typed`() = runTest {
         val vm = CitiesViewModel(SavedStateHandle(), repository)
@@ -74,15 +79,15 @@ class CitiesViewModelTest {
         val saved = SavedStateHandle()
         val vm = CitiesViewModel(saved, repository)
         vm.onHomeRead(TOKYO)
-        assertEquals(setOf("Japan"), vm.uiState.first { it.countries != null }.open)
+        vm.awaitOpen("Japan")
         vm.toggleCountry("Canada")
         vm.toggleCountry("Japan")
         vm.setQuery("tok")
         vm.setQuery("")
-        assertEquals(setOf("Canada"), vm.uiState.first { it.found == null }.open)
+        vm.awaitOpen("Canada")
         val again = CitiesViewModel(saved, repository)
         again.onHomeRead(TOKYO)
-        assertEquals(setOf("Canada"), again.uiState.first { it.countries != null }.open)
+        again.awaitOpen("Canada")
     }
 
     @Test
