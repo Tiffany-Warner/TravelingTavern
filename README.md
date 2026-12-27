@@ -101,6 +101,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Overwrite protection** | Stops an old SillyTavern tab from saving over your changes ([more below](#-sillytavern-extensions)) |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
+| 🔜 | **Picture gallery** | All of a character's pictures on one page, to look at, save or delete |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
