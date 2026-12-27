@@ -737,8 +737,9 @@
     <string name="lease_unprotected_banner">Not protected: data from another device can be overwritten</string>
 
     <!-- Session lease: reply in the background -->
-    <string name="reply_channel_name">Replies in progress</string>
+    <string name="reply_channel_name">Replies, voices and pictures in progress</string>
     <string name="reply_notification_text">Finishing your reply…</string>
+    <string name="service_request_notification_text">Finishing what you asked for…</string>
     <string name="chat_reply_interrupted">Your reply was interrupted when TravelingTavern went to the background.</string>
 
     <!-- Session lease: notices -->

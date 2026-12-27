@@ -58,6 +58,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     private val _replyInterrupted = MutableStateFlow(false)
     private val _interrupts = MutableStateFlow(0)
     private val _chatSaves = MutableStateFlow(0)
+    private val _askingService = MutableStateFlow(false)
     private val _reports = MutableStateFlow(0)
     private val _modelBanner = MutableStateFlow<ModelBanner?>(null)
     // No replay: a notice nobody is collecting at that moment (Chat not on screen) is dropped.
@@ -86,6 +87,9 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
 
     /** How many `chatSaved` reports the page has sent (the interrupt waits for the next one). */
     val chatSaves: StateFlow<Int> = _chatSaves.asStateFlow()
+
+    /** The page is waiting for a voice, a text or a picture from a service. */
+    val askingService: StateFlow<Boolean> = _askingService.asStateFlow()
 
     /** A reply was stopped because the app went to the background, not yet shown in Chat. */
     val replyInterrupted: StateFlow<Boolean> = _replyInterrupted.asStateFlow()
@@ -162,6 +166,7 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
         useHerePending = false
         preCheckPark = null
         appReloadRequested = false
+        _askingService.value = false
         publish()
     }
 
@@ -253,6 +258,11 @@ class LeaseStateStore internal constructor(private val appLeaseVersion: Int) {
     /** The page reported that its chat save after the interrupt's Stop completed. */
     fun onChatSaved() {
         _chatSaves.value++
+    }
+
+    /** A `serviceRequest`: the page waits for a service, or its last request is over. */
+    fun onServiceRequest(running: Boolean) {
+        _askingService.value = running
     }
 
     /** The background interrupt stopped a reply: the Chat screen tells the user on return. */

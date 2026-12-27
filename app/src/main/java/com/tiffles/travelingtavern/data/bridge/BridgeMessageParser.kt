@@ -31,6 +31,7 @@ object BridgeMessageParser {
             "ready" -> BridgeMessage.Ready
             "setupNeeded" -> BridgeMessage.SetupNeeded
             "chatSaved" -> BridgeMessage.ChatSaved
+            "serviceRequest" -> decode(obj, BridgeMessage.ServiceRequest.serializer())
             "characters" -> decode(obj, BridgeMessage.Characters.serializer())
             "recentChats" -> decode(obj, BridgeMessage.RecentChats.serializer())
             "chatChanged" -> decode(obj, BridgeMessage.ChatChanged.serializer())

@@ -57,11 +57,13 @@
             host.changed();
             let result;
             try {
-                result = await take(await maker.make({
-                    profile: mine.profile, portrait: null, controller: mine.controller, isWanted: isWanted,
-                    prompt: requests.picturePrompt({ kind: 'other', shows: mine.shows, hasPortrait: false, style: mine.style }),
-                    onAsked: function () { mine.isAsked = true; },
-                }));
+                result = await kit.whileAsking(async function () {
+                    return take(await maker.make({
+                        profile: mine.profile, portrait: null, controller: mine.controller, isWanted: isWanted,
+                        prompt: requests.picturePrompt({ kind: 'other', shows: mine.shows, hasPortrait: false, style: mine.style }),
+                        onAsked: function () { mine.isAsked = true; },
+                    }));
+                });
             } catch (e) {
                 kit.postError('Own picture not made: ' + (e && e.name));
                 result = { error: mine.isAsked ? 'unknown' : 'failed' };

@@ -698,6 +698,11 @@
         async function makeClip(job, key, text) {
             const maker = service();
             if (maker === NO_SERVICE || !text) return 'failed';
+            const work = function () { return makeWith(maker, job, key, text); };
+            return maker === PHONE ? work() : kit.whileAsking(work);
+        }
+
+        async function makeWith(maker, job, key, text) {
             const made = await (maker === PHONE ? askApp(job, text) : services.make(text, chat.characterId, job.controller));
             if (job.isCancelled) return false;
             if (!made) return 'failed';

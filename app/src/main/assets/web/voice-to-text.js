@@ -85,7 +85,7 @@
             const pieces = takeRecording(requestId);
             const controller = new AbortController();
             running.set(requestId, controller);
-            textOf(pieces, seconds, controller).then(function (text) {
+            kit.whileAsking(function () { return textOf(pieces, seconds, controller); }).then(function (text) {
                 kit.post('voiceTextResult', { requestId: requestId, ok: true, text: text });
             }, function (e) {
                 if (!controller.signal.aborted) kit.postError('Recording not turned into text: ' + (e && e.name));

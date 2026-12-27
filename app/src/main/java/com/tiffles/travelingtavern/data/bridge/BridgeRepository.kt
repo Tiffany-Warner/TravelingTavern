@@ -207,6 +207,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.LeaseState -> lease.onLeaseState(message)
             is BridgeMessage.LeaseInfo -> lease.onLeaseInfo(message)
             BridgeMessage.ChatSaved -> lease.onChatSaved()
+            is BridgeMessage.ServiceRequest -> lease.onServiceRequest(message.running)
             is BridgeMessage.LeaseNotice -> lease.onLeaseNotice(message)
             is BridgeMessage.Unknown -> Log.d(TAG, "Ignored unknown bridge message type: ${message.type}")
             is BridgeMessage.MessageReceived,

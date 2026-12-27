@@ -4,15 +4,18 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
+import com.tiffles.travelingtavern.data.service.ReplyServiceWork
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -63,6 +66,15 @@ import kotlin.random.Random
  * (`chatSaved`), so the save lands first, then the release. At the service's time limit in the
  * background (a safety net: the deadline normally comes first), the same interrupt runs before
  * the service stops, bounded by [TIMEOUT_STOP] so it fits the time Android allows.
+ *
+ * **A service in the background**: while the page waits for a voice, a text or a picture
+ * ([LeaseStateStore.askingService]) the reply service runs too, so Android doesn't cut the
+ * connection and the WebView doesn't send the request again on return. That holds back no
+ * release and has no interrupt: the lease goes as it does without a request. The service ends
+ * with the last of the two, a reply or a request. In the foreground it is started again on each
+ * return and every [SERVICE_RENEWAL] while a request runs, so leaving always has at least a minute of Android's
+ * time limit (3 minutes) left; in the background it ends at that limit at the latest.
+ * Android 15 cuts the connections; Android 12 and 13, which have no such service, leave them alone.
  *
  * Call [start] once, from `Application.onCreate`. Runs on the main thread (the app scope).
  */
@@ -128,7 +140,12 @@ class LeaseLifecycle internal constructor(
         }
         scope.launch {
             store.status.map { it.isReplying() }.distinctUntilChanged().collect { replying ->
-                if (replying) onReplyStarted() else onReplyEnded()
+                if (replying) startService(ReplyServiceWork.Reply) else onReplyEnded()
+            }
+        }
+        scope.launch {
+            store.askingService.collectLatest { asking ->
+                if (asking) isForeground.collectLatest { if (it) keepServiceForRequest() } else onRequestEnded()
             }
         }
     }
@@ -143,9 +160,13 @@ class LeaseLifecycle internal constructor(
     fun onReplyServiceTimeout(stopService: () -> Unit) {
         serviceRunning = false
         cancelReplyDeadline()
+        val token = serviceToken
         val stop = {
-            replyService.stop()
-            stopService()
+            // Not one that a return has started again meanwhile.
+            if (token == serviceToken) {
+                replyService.stop()
+                stopService()
+            }
         }
         val pending = release?.takeIf { it.isActive } ?: interrupt?.takeIf { it.isActive }
         val job = when {
@@ -205,14 +226,25 @@ class LeaseLifecycle internal constructor(
         }
     }
 
-    /** A reply started: the reply service starts, but only from the foreground. */
-    private fun onReplyStarted() {
+    /** Runs until the request ends or the app is left: a request can outlast Android's time limit, so the service starts again before that. */
+    private suspend fun keepServiceForRequest() {
+        while (true) {
+            startService(if (store.status.value.isReplying()) ReplyServiceWork.Reply else ReplyServiceWork.ServiceRequest)
+            delay(SERVICE_RENEWAL)
+        }
+    }
+
+    /**
+     * The reply service starts for [work], but only from the foreground. One that runs already is
+     * started again: that gives it Android's whole time limit once more, and [work]'s notification.
+     */
+    private fun startService(work: ReplyServiceWork) {
         when {
-            !isForeground.value -> Log.i(TAG, "Reply started in the background: no reply service")
-            !replyService.supported || serviceRunning -> Unit
+            !isForeground.value -> if (!serviceRunning) Log.i(TAG, "$work started in the background: no reply service")
+            !replyService.supported -> Unit
             else -> {
                 serviceToken++
-                serviceRunning = replyService.start()
+                serviceRunning = replyService.start(work)
             }
         }
     }
@@ -221,7 +253,7 @@ class LeaseLifecycle internal constructor(
      * The reply ended (or the page stopped being holder). A deferred release goes out at once: the
      * page reports `busy: false` only after SillyTavern's save of the reply has completed, or after
      * its 3 s bound. The service stops once an interrupt or that release has finished, so
-     * the process keeps its importance for the upload.
+     * the process keeps its importance for the upload, unless a request to a service still needs it.
      */
     private fun onReplyEnded() {
         cancelReplyDeadline()
@@ -231,10 +263,16 @@ class LeaseLifecycle internal constructor(
             finishing = releaseIfHolder()
             if (finishing != null) Log.i(TAG, "Reply ended in the background: releasing")
         }
-        stopServiceAfter(finishing)
+        if (store.askingService.value) startService(ReplyServiceWork.ServiceRequest) else stopServiceAfter(finishing)
     }
 
-    /** Stops the reply service now, or once [job] has finished, unless a new reply restarted it. */
+    /** The page waits for no service any more: the reply service stops, unless a reply still needs it. */
+    private fun onRequestEnded() {
+        if (store.status.value.isReplying()) return
+        stopServiceAfter(interrupt?.takeIf { it.isActive } ?: release?.takeIf { it.isActive })
+    }
+
+    /** Stops the reply service now, or once [job] has finished, unless a new reply or request restarted it. */
     private fun stopServiceAfter(job: Job?) {
         if (!serviceRunning) return
         serviceRunning = false
@@ -430,6 +468,9 @@ class LeaseLifecycle internal constructor(
          * about 6 s are left before the freeze, as margin for other WebView versions.
          */
         val BACKGROUND_REPLY_DEADLINE = 45.seconds
+
+        /** Android gives the service about 3 minutes from its last start in the foreground. */
+        val SERVICE_RENEWAL = 2.minutes
 
         /**
          * At the time limit, the interrupt gets this long before the service stops: the wait plus

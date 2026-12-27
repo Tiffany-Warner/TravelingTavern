@@ -677,7 +677,9 @@
         function connect(requestId, form) {
             cancelConnect();
             const mine = attempt = { requestId: requestId, controller: new AbortController() };
-            connecting = connecting.then(function () { return tryService(mine, isObject(form) ? form : {}); }).catch(function (e) {
+            connecting = connecting.then(function () {
+                return kit.whileAsking(function () { return tryService(mine, isObject(form) ? form : {}); });
+            }).catch(function (e) {
                 kit.postError('Voice service clean-up failed: ' + (e && e.name));
             }).then(options.onChange);
         }
@@ -855,8 +857,10 @@
                 try {
                     const service = options.inUse();
                     const plan = planOf(service, saved(service));
-                    const clip = await limited(LIMITS[service].connect, controller, function (signal) {
-                        return sendWithKey(plan, signal, function () { return speak(plan, voice, SAMPLE_TEXT, signal); });
+                    const clip = await kit.whileAsking(function () {
+                        return limited(LIMITS[service].connect, controller, function (signal) {
+                            return sendWithKey(plan, signal, function () { return speak(plan, voice, SAMPLE_TEXT, signal); });
+                        });
                     });
                     return { audio: await sampleOf(clip) };
                 } finally {

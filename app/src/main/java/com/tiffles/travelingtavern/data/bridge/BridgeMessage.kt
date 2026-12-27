@@ -22,6 +22,10 @@ sealed interface BridgeMessage {
     /** After `interruptReply`: the page's chat save request has completed (any status). Once. */
     data object ChatSaved : BridgeMessage
 
+    /** The page is waiting for a service the user asked for something (a voice, a text or a picture), or isn't any more. */
+    @Serializable
+    data class ServiceRequest(val running: Boolean) : BridgeMessage
+
     @Serializable
     data class Characters(val items: List<CharacterDto>) : BridgeMessage
 

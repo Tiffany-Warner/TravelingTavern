@@ -156,6 +156,13 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `serviceRequest`() {
+        assertEquals(BridgeMessage.ServiceRequest(running = true), parse("""{"v":1,"type":"serviceRequest","running":true}"""))
+        assertEquals(BridgeMessage.ServiceRequest(running = false), parse("""{"v":1,"type":"serviceRequest","running":false}"""))
+        assertNull(parse("""{"v":1,"type":"serviceRequest"}"""))
+    }
+
+    @Test
     fun `chatSaved without a version or malformed is dropped`() {
         assertNull(parse("""{"type":"chatSaved"}"""))
         assertNull(parse("""{"v":1,"type":"chatSaved""""))

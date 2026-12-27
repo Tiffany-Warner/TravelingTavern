@@ -346,25 +346,30 @@
             try {
                 job.problem = null;
                 job.startedAt = Date.now();
-                if (!job.shows && !await describe(job)) return;
-                if (job.isChecked) {
-                    goTo(job, 'checking');
-                    return;
-                }
-                if (!await addPortrait(job)) return;
-                const made = await ask(job);
-                if (!made) return;
-                if (made.path) {
-                    job.path = made.path;
-                    goTo(job, 'waiting');
-                    await add(job);
-                } else await keep(job, made.picture);
+                // Adding it can wait for its chat for a long time, so that isn't part of asking.
+                if (await kit.whileAsking(function () { return makeFile(job); })) await add(job);
             } catch (e) {
                 kit.postError('Picture not made: ' + (e && e.name));
                 if (!isWanted(job) || job.step === 'failed') return;
                 if (job.step === 'describing') fail(job, { kind: 'notDescribed', facts: { error: 'failed' }, reason: [] });
                 else fail(job, { kind: job.picture ? 'notKept' : job.isAsked ? 'unknown' : 'refused' });
             }
+        }
+
+        /** Describes, asks for and uploads [job]'s picture; true when its file is there to be added. */
+        async function makeFile(job) {
+            if (!job.shows && !await describe(job)) return false;
+            if (job.isChecked) {
+                goTo(job, 'checking');
+                return false;
+            }
+            if (!await addPortrait(job)) return false;
+            const made = await ask(job);
+            if (!made) return false;
+            if (!made.path) return upload(job, made.picture);
+            job.path = made.path;
+            goTo(job, 'waiting');
+            return true;
         }
 
         function goTo(job, step) {
@@ -576,8 +581,13 @@
 
         // ---- 4: keeping it
 
-        /** Saves [picture] as a file in SillyTavern, then puts it in its chat. From here on it is never thrown away. */
+        /** Saves [picture] as a file in SillyTavern, then puts it in its chat. */
         async function keep(job, picture) {
+            if (await upload(job, picture)) await add(job);
+        }
+
+        /** Saves [picture] as a file in SillyTavern; true once it is there. From here on it is never thrown away. */
+        async function upload(job, picture) {
             job.picture = picture;
             goTo(job, 'keeping');
             try {
@@ -595,11 +605,11 @@
             } catch (e) {
                 kit.postError('Picture not uploaded: ' + (e && e.name));
                 fail(job, { kind: 'notKept' });
-                return;
+                return false;
             }
             job.picture = null;
             goTo(job, 'waiting');
-            await add(job);
+            return true;
         }
 
         /** The character's folder: without the signs that SillyTavern's server doesn't find a file by. */

@@ -13,7 +13,7 @@ import javax.inject.Singleton
 
 /**
  * [ReplyServiceController] for [ReplyService]. [stop] never calls `stopService`: the service
- * watches [wanted] and stops itself, always after its own `startForeground`, so a reply that ends
+ * watches [wanted] and stops itself, always after its own `startForeground`, so a reply or a request that ends
  * before the service has started can't leave a start without `startForeground` (which Android
  * treats as an error). Main thread only.
  */
@@ -29,17 +29,19 @@ class AndroidReplyServiceController @Inject constructor(
 
     override val supported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
-    override fun start(): Boolean {
+    override fun start(work: ReplyServiceWork): Boolean {
         if (!supported) return false
+        val isRunning = _wanted.value
         _wanted.value = true
         return try {
-            context.startForegroundService(Intent(context, ReplyService::class.java))
+            context.startForegroundService(ReplyService.intent(context, work))
             true
         } catch (e: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException (an IllegalStateException): not allowed now.
-            _wanted.value = false
+            // One that runs already goes on, with what is left of its time limit.
+            _wanted.value = isRunning
             Log.w(TAG, "Reply service not started: ${e.javaClass.simpleName}")
-            false
+            isRunning
         }
     }
 

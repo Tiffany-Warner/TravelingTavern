@@ -2,10 +2,12 @@ package com.tiffles.travelingtavern.data.service
 
 import android.app.Notification
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -24,9 +26,11 @@ import javax.inject.Inject
 
 /**
  * The reply foreground service: a `shortService` that keeps the app's process out of the
- * cached state, so Android doesn't freeze the WebView's renderer while a reply finishes in the
- * background. Started and stopped through [AndroidReplyServiceController]; it always calls
- * `startForeground` first, then stops itself once the controller no longer wants it.
+ * cached state, so Android doesn't freeze the WebView's renderer or cut its connections while a
+ * reply, or a service's answer, finishes in the background. Started and stopped through
+ * [AndroidReplyServiceController]; started again in the foreground, its time limit is renewed.
+ * It always calls `startForeground` first, then stops itself once the controller no longer
+ * wants it.
  *
  * At the time limit (`onTimeout`, about 3 minutes) [LeaseLifecycle] decides what happens before
  * the service stops; Android allows only a few seconds after it (measured on device).
@@ -50,9 +54,10 @@ class ReplyService : Service() {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            notification(),
+            notification(intent),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
         )
+        timedOut = false
         if (watch?.isActive != true) {
             watch = scope.launch {
                 controller.wanted.first { !it }
@@ -87,7 +92,7 @@ class ReplyService : Service() {
         stopSelf()
     }
 
-    private fun notification(): Notification {
+    private fun notification(intent: Intent?): Notification {
         val manager = NotificationManagerCompat.from(this)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -96,15 +101,26 @@ class ReplyService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentText(getString(R.string.reply_notification_text))
+            .setContentText(getString(textOf(intent)))
             .setOngoing(true)
             .setSilent(true)
             .build()
     }
 
-    private companion object {
-        const val TAG = "ReplyService"
-        const val CHANNEL_ID = "replies_in_progress"
-        const val NOTIFICATION_ID = 1
+    @StringRes
+    private fun textOf(intent: Intent?): Int = when (intent?.getStringExtra(EXTRA_WORK)) {
+        ReplyServiceWork.ServiceRequest.name -> R.string.service_request_notification_text
+        else -> R.string.reply_notification_text
+    }
+
+    companion object {
+        private const val TAG = "ReplyService"
+        private const val CHANNEL_ID = "replies_in_progress"
+        private const val NOTIFICATION_ID = 1
+        private const val EXTRA_WORK = "work"
+
+        /** Starts this service for [work]. */
+        fun intent(context: Context, work: ReplyServiceWork): Intent =
+            Intent(context, ReplyService::class.java).putExtra(EXTRA_WORK, work.name)
     }
 }

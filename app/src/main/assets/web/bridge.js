@@ -102,6 +102,23 @@
         };
     }
 
+    /** How many requests of [whileAsking] are on their way. */
+    let asking = 0;
+
+    /**
+     * Runs [work], which asks a service for something the user tapped for, and answers what it answers. The app keeps its
+     * process going meanwhile (`serviceRequest`): Android 15 cuts the connections of an app that is left, and the WebView
+     * then sends the same request again on return, which a service may charge for twice.
+     */
+    async function whileAsking(work) {
+        if (asking++ === 0) post('serviceRequest', { running: true });
+        try {
+            return await work();
+        } finally {
+            if (--asking === 0) post('serviceRequest', { running: false });
+        }
+    }
+
     function context() {
         return S.getContext();
     }
@@ -4759,7 +4776,7 @@
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
         readLorebook: readLorebookFresh, popupModule: popupModule, scriptModule: scriptModule,
-        modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson,
+        modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson, whileAsking: whileAsking,
         /** Reads the characters from the server again and sends them to the app. */
         refreshCharacters: function () { return sendCharacters(true); },
         /** Memory Books is making a memory or a summary. */
