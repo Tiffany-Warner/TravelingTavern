@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.util.Base64
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -184,7 +185,7 @@ class GalleryContentTest {
         }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         try {
-            val url = file.toURI().toString()
+            val url = dataUri(file)
             show(pictures(3).map { it.copy(url = url) }.let { GalleryUiState("Ivy", it, open = it[1]) })
             composeRule.waitUntil(5_000) { isLeftEdgeGreen() }
             icon(R.string.gallery_picture, 2, 3).performTouchInput {
@@ -293,4 +294,7 @@ class GalleryContentTest {
         tester.emulateSavedInstanceStateRestore()
         text(R.string.large_picture_number, 3, 3).assertIsDisplayed()
     }
+
+    /** The picture as text: Coil can't open a file: address on Windows. */
+    private fun dataUri(file: File): String = "data:image/png;base64," + Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
 }
