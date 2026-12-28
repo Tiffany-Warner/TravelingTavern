@@ -596,6 +596,13 @@ sealed interface BridgeMessage {
     @Serializable
     data object EmotionsReady : BridgeMessage
 
+    /**
+     * Visual novel mode's Full screen came to [rest], or no longer rests: at the end of the chat with the keyboard closed, where
+     * the face is free. True as well while Full screen isn't on.
+     */
+    @Serializable
+    data class VisualNovelRest(val rest: Boolean) : BridgeMessage
+
     /** The answer to `prepareEmotions`. [error]: `failed` when SillyTavern answered with an error, else `noAnswer`. */
     @Serializable
     data class EmotionsPrepared(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage

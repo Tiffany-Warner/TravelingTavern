@@ -61,7 +61,7 @@ class BridgeInstallerTest {
         installer.injectScripts(webView)
         installer.injectScripts(webView)
 
-        val call = """__ttBridge.setVisualNovel({"immersion":true,"full":false,"top":232,"tint":"#1e1428"});"""
+        val call = """__ttBridge.setVisualNovel({"immersion":true,"full":false,"top":232,"tint":"#1e1428","keyboard":false});"""
         assertEquals(2, scriptsRun().count { call in it })
     }
 

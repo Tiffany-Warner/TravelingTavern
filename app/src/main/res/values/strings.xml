@@ -1573,7 +1573,12 @@
     <string name="visual_novel_portrait_not_saved">The picture may not have been saved. Check Edit character.</string>
     <string name="chat_display_messages">Messages</string>
     <string name="chat_display_boxes">Boxes</string>
+    <string name="chat_display_boxes_line">Messages in boxes</string>
     <string name="chat_display_immersion">Immersion</string>
+    <string name="chat_display_immersion_line">Only the text</string>
+    <string name="chat_display_look_narration">She looks up.</string>
+    <string name="chat_display_look_speech">\"We close in ten minutes.\"</string>
+    <string name="chat_display_look_reply">I brought cake.</string>
     <string name="chat_display_room">Room for text</string>
     <string name="chat_display_half">Half screen</string>
     <string name="chat_display_full">Full screen</string>

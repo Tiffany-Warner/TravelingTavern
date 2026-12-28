@@ -75,6 +75,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesScree
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryScreen
 import com.tiffles.travelingtavern.ui.settings.voice.YourVoiceScreen
 import com.tiffles.travelingtavern.ui.webview.SillyTavernWebView
+import com.tiffles.travelingtavern.ui.webview.SillyTavernWebViewModel
 import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
 import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
@@ -136,7 +137,8 @@ import kotlin.math.roundToInt
 fun TravelingTavernNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
-    startDestinationViewModel: StartDestinationViewModel = hiltViewModel()
+    startDestinationViewModel: StartDestinationViewModel = hiltViewModel(),
+    webViewModel: SillyTavernWebViewModel = hiltViewModel()
 ) {
     // Blank until the saved server config has been read (a few ms) so the graph
     // starts on the right screen instead of flashing Connect.
@@ -178,13 +180,17 @@ fun TravelingTavernNavHost(
                 // The WebView ignores innerPadding on purpose (see above); it sits inside the
                 // Scaffold so the Scaffold's surface, which swallows touches, stays behind it.
                 Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { stages.shellTop = it.positionInWindow().y.roundToInt() }) {
-                    stages.current?.scene?.let { VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop) }
+                    stages.current?.scene?.let {
+                        val isAtRest by webViewModel.isChatAtRest.collectAsStateWithLifecycle()
+                        VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest)
+                    }
                     SillyTavernWebView(
                         revealed = pageChrome.revealed,
                         cleanMode = pageChrome.clean,
                         onOpenServerSettings = openServerSettings,
                         onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
                         stages = stages,
+                        viewModel = webViewModel,
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
                             .padding(top = ChatChromeHeight, bottom = if (pageChrome.aboveInputBar) inputBarHeight else 0.dp)

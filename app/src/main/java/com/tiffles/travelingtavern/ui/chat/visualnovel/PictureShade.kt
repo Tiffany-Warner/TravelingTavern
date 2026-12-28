@@ -16,7 +16,7 @@ data class PicturePlaces(
     val dp: Float
 )
 
-/** Where messages begin in Half screen, from the top of the shell; an open keyboard still leaves them [MIN_ROOM_DP]. */
+/** Where messages begin in Half screen, and in Full screen at rest, from the top of the shell; an open keyboard still leaves them [MIN_ROOM_DP]. */
 fun textTop(places: PicturePlaces): Float =
     maxOf(places.barBottom, minOf(places.halfTop, places.inputTop - MIN_ROOM_DP * places.dp))
 
@@ -31,9 +31,19 @@ data class ShadeStop(val y: Float, val alpha: Float)
 
 /**
  * The one half-clear layer over the picture, from top to bottom: dark behind the top bar, behind the messages and behind the message
- * box, so that all text can be read on any picture, clear over the face in Half screen, and solid where the picture ends.
+ * box, so that all text can be read on any picture, clear over the face in Half screen, and solid where the picture ends. [rest]:
+ * how far Full screen is at rest, where it looks as Half screen does, from 0 to 1.
  */
-fun pictureShade(messages: MessageLook, room: TextRoom, places: PicturePlaces): List<ShadeStop> {
+fun pictureShade(messages: MessageLook, room: TextRoom, places: PicturePlaces, rest: Float = 0f): List<ShadeStop> {
+    if (room == TextRoom.HalfScreen || rest <= 0f) return shadeOf(messages, room, places)
+    val half = shadeOf(messages, TextRoom.HalfScreen, places)
+    if (rest >= 1f) return half
+    val full = shadeOf(messages, room, places)
+    return (half + full).map { it.y }.distinct().sorted()
+        .map { y -> ShadeStop(y, full.alphaAt(y) * (1 - rest) + half.alphaAt(y) * rest) }
+}
+
+private fun shadeOf(messages: MessageLook, room: TextRoom, places: PicturePlaces): List<ShadeStop> {
     val dim = when {
         messages == MessageLook.Boxes -> BOXES_DIM
         room == TextRoom.FullScreen -> IMMERSION_FULL_DIM

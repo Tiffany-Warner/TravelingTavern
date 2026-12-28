@@ -64,6 +64,21 @@ class PictureShadeTest {
     }
 
     @Test
+    fun `at rest Full screen looks as Half screen, and on the way there each point is between both`() {
+        MessageLook.entries.forEach { look ->
+            val half = pictureShade(look, TextRoom.HalfScreen, closed)
+            val full = pictureShade(look, TextRoom.FullScreen, closed)
+            assertEquals(half, pictureShade(look, TextRoom.FullScreen, closed, rest = 1f))
+            assertEquals(half, pictureShade(look, TextRoom.HalfScreen, closed, rest = 0.5f))
+            assertEquals(full, pictureShade(look, TextRoom.FullScreen, closed, rest = 0f))
+            val between = pictureShade(look, TextRoom.FullScreen, closed, rest = 0.5f)
+            (0..915 step 5).forEach { y ->
+                assertEquals((alphaAt(y.toFloat(), half) + alphaAt(y.toFloat(), full)) / 2, alphaAt(y.toFloat(), between), 0.001)
+            }
+        }
+    }
+
+    @Test
     fun `where the picture ends the background is solid`() {
         looks.forEach { (look, room) ->
             listOf(618f, 700f, 915f).forEach { assertEquals(1.0, alphaAt(it, pictureShade(look, room, closed)), 0.0) }

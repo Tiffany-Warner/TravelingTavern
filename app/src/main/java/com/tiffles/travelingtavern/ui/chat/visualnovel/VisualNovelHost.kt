@@ -44,12 +44,19 @@ fun VisualNovelUiState.sceneOf(chat: ChatUiState, isPicking: Boolean, isTallEnou
 
 /**
  * What the page is asked for: null with the mode off and where it steps aside, as in [sceneOf]. It goes on while another screen
- * covers the chat, so the page doesn't change under it. [halfTop]: where messages begin in Half screen, in dp. [tint]: `#rrggbb`.
+ * covers the chat, so the page doesn't change under it. [halfTop]: where messages begin in Half screen, and in Full screen at rest,
+ * in dp. [tint]: `#rrggbb`.
  */
-fun VisualNovelSettings.pageLook(isPicking: Boolean, isTallEnough: Boolean, halfTop: Int, tint: String): PageVisualNovel? {
+fun VisualNovelSettings.pageLook(isPicking: Boolean, isTallEnough: Boolean, halfTop: Int, tint: String, isKeyboardOpen: Boolean): PageVisualNovel? {
     if (!isOn || isPicking || !isTallEnough) return null
     val isFull = room == TextRoom.FullScreen
-    return PageVisualNovel(immersion = messages == MessageLook.Immersion, full = isFull, top = if (isFull) 0 else halfTop, tint = tint)
+    return PageVisualNovel(
+        immersion = messages == MessageLook.Immersion,
+        full = isFull,
+        top = halfTop,
+        tint = tint,
+        keyboard = isFull && isKeyboardOpen
+    )
 }
 
 /** Tells the app shell ([onStageChange]) what this chat shows, and that it is gone. */

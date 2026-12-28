@@ -6,6 +6,7 @@ import android.webkit.WebView
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
+import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.PageTheme
 import com.tiffles.travelingtavern.data.bridge.PageVisualNovel
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
@@ -38,12 +39,16 @@ data class SillyTavernWebUiState(
 class SillyTavernWebViewModel @Inject constructor(
     private val holder: WebViewHolder,
     private val client: BridgeClient,
+    bridge: BridgeRepository,
     chatDisplay: ChatDisplayRepository,
     visualNovelRepository: VisualNovelRepository
 ) : ViewModel() {
 
     /** Visual novel mode; null until the saved settings have been read. */
     val visualNovel: StateFlow<VisualNovelSettings?> = visualNovelRepository.settings
+
+    /** In visual novel mode's Full screen: the chat is at its end with the keyboard closed, so the face is free. */
+    val isChatAtRest: StateFlow<Boolean> = bridge.isChatAtRest
 
     /** The size of messages' text; null until the saved choice has been read. */
     val textSize: StateFlow<MessageTextSize?> = chatDisplay.textSize

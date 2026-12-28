@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.chat.visualnovel
 import android.content.Context
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -58,11 +60,11 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * The character's picture behind a chat, over the whole screen, with one dark layer on it that makes all text readable. The app shell
  * draws it under the see-through page. It never moves: only the dark layer follows the keyboard and the message box, whose height is
- * [inputBarHeight]. [shellTop]: how far below the window's top edge the shell begins, in pixels. Until the picture is there, and when
- * it can't be loaded, the scene's plain color shows. TalkBack skips it.
+ * [inputBarHeight]. [shellTop]: how far below the window's top edge the shell begins, in pixels. [isAtRest]: Full screen leaves the
+ * face free now. Until the picture is there, and when it can't be loaded, the scene's plain color shows. TalkBack skips it.
  */
 @Composable
-fun VisualNovelPicture(scene: VisualNovelScene, inputBarHeight: Dp, shellTop: Int, modifier: Modifier = Modifier) {
+fun VisualNovelPicture(scene: VisualNovelScene, inputBarHeight: Dp, shellTop: Int, modifier: Modifier = Modifier, isAtRest: Boolean = true) {
     LightBarIcons(isBehindStatusBar = shellTop == 0)
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -73,6 +75,8 @@ fun VisualNovelPicture(scene: VisualNovelScene, inputBarHeight: Dp, shellTop: In
         key(scene.characterId) { CharacterPicture(url, scene.portraitUrl, width, with(density) { pictureHeight.toDp() }) }
         val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val keyboard = bars.union(WindowInsets.ime)
+        // At once when the phone's animations are off.
+        val rest = animateFloatAsState(if (isAtRest) 1f else 0f, tween(REST_FADE.inWholeMilliseconds.toInt(), easing = LinearEasing), label = "rest")
         // The insets are read while drawing, so a moving keyboard only draws this again.
         Canvas(Modifier.fillMaxSize()) {
             val places = PicturePlaces(
@@ -83,7 +87,7 @@ fun VisualNovelPicture(scene: VisualNovelScene, inputBarHeight: Dp, shellTop: In
                 inputTop = size.height - keyboard.getBottom(this) - inputBarHeight.toPx(),
                 dp = density.density
             )
-            val stops = pictureShade(scene.messages, scene.room, places).map { it.y / size.height to scene.base.copy(alpha = it.alpha) }
+            val stops = pictureShade(scene.messages, scene.room, places, rest.value).map { it.y / size.height to scene.base.copy(alpha = it.alpha) }
             drawRect(Brush.verticalGradient(*stops.toTypedArray()))
         }
     }
@@ -142,7 +146,8 @@ private fun FittedPicture(picture: ImageBitmap, height: Dp, modifier: Modifier =
     modifier = modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(height)
 )
 
-private suspend fun loadPicture(context: Context, url: String, width: Int): ImageBitmap? {
+/** The picture at [url] for a place [width] pixels wide, from what the phone keeps when it has it; null when it can't be loaded. */
+suspend fun loadPicture(context: Context, url: String, width: Int): ImageBitmap? {
     val request = ImageRequest.Builder(context)
         .data(url)
         .size(width, (width * PICTURE_HEIGHT).toInt())
@@ -174,7 +179,10 @@ private fun LightBarIcons(isBehindStatusBar: Boolean) {
 }
 
 /** A picture is 2:3, as SillyTavern's portraits are. */
-private const val PICTURE_HEIGHT = 1.5f
+const val PICTURE_HEIGHT = 1.5f
+
+/** Full screen's dimming, as long as the fade of its messages in `clean-theme.css`. */
+private val REST_FADE = 200.milliseconds
 
 /** One picture into the next. */
 private val FADE = 250.milliseconds

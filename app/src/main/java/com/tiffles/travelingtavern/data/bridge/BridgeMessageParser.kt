@@ -133,6 +133,7 @@ object BridgeMessageParser {
             "expressions" -> decode(obj, BridgeMessage.Expressions.serializer())
             "expressionResult" -> decode(obj, BridgeMessage.ExpressionResult.serializer())
             "emotion" -> decode(obj, BridgeMessage.Emotion.serializer())
+            "visualNovelRest" -> decode(obj, BridgeMessage.VisualNovelRest.serializer())
             "emotionsReady" -> BridgeMessage.EmotionsReady
             "emotionsPrepared" -> decode(obj, BridgeMessage.EmotionsPrepared.serializer())
             else -> BridgeMessage.Unknown(type)

@@ -42,6 +42,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _isReady = MutableStateFlow(false)
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
+    private val _isChatAtRest = MutableStateFlow(true)
     private val _pictureState = MutableStateFlow(BridgeMessage.PictureState())
     private val _generating = MutableStateFlow(false)
     private val _stuckPage = MutableStateFlow<StuckPage?>(null)
@@ -96,6 +97,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
      */
     val setupNeeded: StateFlow<Boolean> = _setupNeeded.asStateFlow()
 
+    /** Visual novel mode's Full screen leaves the face free now (see `VisualNovelRest`); true again on every reload. */
+    val isChatAtRest: StateFlow<Boolean> = _isChatAtRest.asStateFlow()
+
     /** The picture the page is making; none again on every reload. */
     val pictureState: StateFlow<BridgeMessage.PictureState> = _pictureState.asStateFlow()
 
@@ -143,6 +147,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _server.value = null
         _setupNeeded.value = false
         _generating.value = false
+        _isChatAtRest.value = true
         _pictureState.value = BridgeMessage.PictureState()
         _stuckPage.value = null
         _openChat.value = null
@@ -190,6 +195,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VoiceSettings -> _voiceSettings.value = message.toDomain()
             is BridgeMessage.PictureSettings -> _pictureSettings.value = message.toDomain()
             is BridgeMessage.PictureState -> _pictureState.value = message
+            is BridgeMessage.VisualNovelRest -> _isChatAtRest.value = message.rest
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))

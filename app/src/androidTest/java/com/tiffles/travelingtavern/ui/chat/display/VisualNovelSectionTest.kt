@@ -1,9 +1,13 @@
 package com.tiffles.travelingtavern.ui.chat.display
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,10 +18,17 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
@@ -28,6 +39,7 @@ import com.tiffles.travelingtavern.ui.chat.display.components.VisualNovelSection
 import com.tiffles.travelingtavern.ui.chat.display.components.VisualNovelSectionActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,5 +129,37 @@ class VisualNovelSectionTest {
     fun whileTheCharacterIsntKnown_theirRowIsntThere() {
         show(name = "")
         text(R.string.visual_novel_expressions, "").assertDoesNotExist()
+    }
+
+    @Test
+    fun eachLook_saysWhatItIs_andItsSampleTextIsntRead() {
+        show()
+        text(R.string.chat_display_boxes).performScrollTo().assert(hasText(context.getString(R.string.chat_display_boxes_line)))
+        text(R.string.chat_display_immersion).performScrollTo().assert(hasText(context.getString(R.string.chat_display_immersion_line)))
+        text(R.string.chat_display_look_reply).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapOnTheSmallChat_picksItsLook() {
+        show()
+        text(R.string.chat_display_immersion).performScrollTo().performTouchInput { click(Offset(centerX, height * 0.2f)) }
+        assertEquals(listOf<Any>(MessageLook.Immersion), taps)
+    }
+
+    @Test
+    fun inANarrowWindowWithALargeFont_bothChoicesFitAndAreEquallyHigh() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) {
+                TravelingTavernTheme {
+                    Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
+                        VisualNovelSection(VisualNovelSettings(), "Ivy", ExpressionCount.Loading, VisualNovelSectionActions())
+                    }
+                }
+            }
+        }
+        val (boxes, immersion) = listOf(R.string.chat_display_boxes, R.string.chat_display_immersion).map { text(it).getUnclippedBoundsInRoot() }
+        assertEquals(boxes.height, immersion.height)
+        assertTrue("a tile of 250 dp and the lines under it: ${boxes.height}", boxes.height >= 306.dp)
+        assertTrue(immersion.right <= 320.dp)
     }
 }

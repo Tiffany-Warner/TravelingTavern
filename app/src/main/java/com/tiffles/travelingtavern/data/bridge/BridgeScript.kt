@@ -51,7 +51,7 @@ object BridgeScript {
     /** `setTextScale(1.2)`: what the clean layout multiplies the size of messages' text by. */
     fun setTextScale(scale: Double): String = call("setTextScale", JsonPrimitive(scale))
 
-    /** `setVisualNovel({ immersion, full, top, tint })`, or `setVisualNovel(null)` to turn it off (`visual-novel.js`). */
+    /** `setVisualNovel({ immersion, full, top, tint, keyboard })`, or `setVisualNovel(null)` to turn it off (`visual-novel.js`). */
     fun setVisualNovel(look: PageVisualNovel?): String = call(
         "setVisualNovel",
         if (look == null) JsonNull else buildJsonObject {
@@ -59,6 +59,7 @@ object BridgeScript {
             put("full", JsonPrimitive(look.full))
             put("top", JsonPrimitive(look.top))
             put("tint", JsonPrimitive(look.tint))
+            put("keyboard", JsonPrimitive(look.keyboard))
         }
     )
 

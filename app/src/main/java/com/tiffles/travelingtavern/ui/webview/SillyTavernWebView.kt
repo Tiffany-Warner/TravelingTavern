@@ -14,10 +14,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
@@ -66,6 +68,7 @@ import kotlin.math.roundToInt
  * opaque and consume touches. Full SillyTavern shows SillyTavern's sign-in page instead of
  * covering it, so the user can sign in there. [stages]: the chat on view, for the page's look in visual novel mode.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SillyTavernWebView(
     revealed: Boolean,
@@ -82,7 +85,8 @@ fun SillyTavernWebView(
         isPicking = stages.current?.isPicking == true,
         isTallEnough = isTallEnoughForPicture(),
         halfTop = pageHalfTop(stages.shellTop),
-        tint = stages.tint.toHex()
+        tint = stages.tint.toHex(),
+        isKeyboardOpen = WindowInsets.isImeVisible
     )
     LaunchedEffect(visualNovel != null, visualNovelLook) { if (visualNovel != null) viewModel.setVisualNovel(visualNovelLook) }
     // Without boxes the text is light in both themes, and so is all that keeps a card.

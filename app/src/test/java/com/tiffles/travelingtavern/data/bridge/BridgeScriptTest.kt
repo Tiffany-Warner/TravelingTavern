@@ -302,8 +302,8 @@ class BridgeScriptTest {
     @Test
     fun `setVisualNovel sends the look, and null for off`() {
         assertEquals(
-            """window.__ttBridge && window.__ttBridge.setVisualNovel({"immersion":false,"full":true,"top":0,"tint":"#252525"});""",
-            BridgeScript.setVisualNovel(PageVisualNovel(immersion = false, full = true, top = 0, tint = "#252525"))
+            """window.__ttBridge && window.__ttBridge.setVisualNovel({"immersion":false,"full":true,"top":232,"tint":"#252525","keyboard":true});""",
+            BridgeScript.setVisualNovel(PageVisualNovel(immersion = false, full = true, top = 232, tint = "#252525", keyboard = true))
         )
         assertEquals("window.__ttBridge && window.__ttBridge.setVisualNovel(null);", BridgeScript.setVisualNovel(null))
     }

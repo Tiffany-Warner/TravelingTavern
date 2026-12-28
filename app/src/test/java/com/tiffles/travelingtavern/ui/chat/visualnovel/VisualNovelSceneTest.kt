@@ -62,15 +62,17 @@ class VisualNovelSceneTest {
 
     @Test
     fun `the page gets the look, and none where the mode steps aside`() {
-        fun look(settings: VisualNovelSettings, isPicking: Boolean = false, isTallEnough: Boolean = true) =
-            settings.pageLook(isPicking, isTallEnough, halfTop = 232, tint = "#1e1428")
+        fun look(settings: VisualNovelSettings, isPicking: Boolean = false, isTallEnough: Boolean = true, isKeyboardOpen: Boolean = false) =
+            settings.pageLook(isPicking, isTallEnough, halfTop = 232, tint = "#1e1428", isKeyboardOpen = isKeyboardOpen)
 
         val on = VisualNovelSettings(isOn = true)
         assertEquals(PageVisualNovel(immersion = false, full = false, top = 232, tint = "#1e1428"), look(on))
         assertEquals(
-            PageVisualNovel(immersion = true, full = true, top = 0, tint = "#1e1428"),
+            PageVisualNovel(immersion = true, full = true, top = 232, tint = "#1e1428"),
             look(on.copy(messages = MessageLook.Immersion, room = TextRoom.FullScreen))
         )
+        assertEquals("only Full screen needs to know of the keyboard", look(on), look(on, isKeyboardOpen = true))
+        assertEquals(true, look(on.copy(room = TextRoom.FullScreen), isKeyboardOpen = true)?.keyboard)
         assertNull(look(on.copy(isOn = false)))
         assertNull(look(on, isPicking = true))
         assertNull(look(on, isTallEnough = false))

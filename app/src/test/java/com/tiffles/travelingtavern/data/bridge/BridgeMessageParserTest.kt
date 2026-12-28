@@ -632,6 +632,9 @@ class BridgeMessageParserTest {
         assertEquals("Emotion", emotion.toString())
         assertEquals(BridgeMessage.Emotion("Ivy.png", "one"), parse("""{"v":1,"type":"emotion","characterId":"Ivy.png","chatFile":"one","label":null,"score":0}"""))
         assertNull(parse("""{"v":1,"type":"emotion","label":"joy"}"""))
+        assertEquals(BridgeMessage.VisualNovelRest(rest = false), parse("""{"v":1,"type":"visualNovelRest","rest":false}"""))
+        assertNull(parse("""{"v":1,"type":"visualNovelRest"}"""))
+        assertNull(parse("""{"v":1,"type":"visualNovelRest","rest":{}}"""))
         assertEquals(BridgeMessage.EmotionsReady, parse("""{"v":1,"type":"emotionsReady"}"""))
         assertEquals(BridgeMessage.EmotionsPrepared("r", ok = false, error = "failed"), parse("""{"v":1,"type":"emotionsPrepared","requestId":"r","ok":false,"error":"failed"}"""))
     }

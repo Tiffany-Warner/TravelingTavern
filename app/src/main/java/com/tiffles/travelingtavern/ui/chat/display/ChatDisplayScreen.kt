@@ -62,7 +62,7 @@ fun ChatDisplayContent(
 ) {
     VoicePage(title = stringResource(R.string.chat_display_title), onBack = onBack, modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            VisualNovelSection(uiState.visualNovel, uiState.characterName, uiState.expressions, visualNovel)
+            VisualNovelSection(uiState.visualNovel, uiState.characterName, uiState.expressions, visualNovel, uiState.sample)
             FontSizeSection(selected = uiState.textSize, onPick = onTextSize)
             uiState.memoryBooks?.let { MemoryBooksSection(state = it, onSet = onSet) }
         }

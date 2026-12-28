@@ -8,6 +8,8 @@ import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeVisualNovelRepository
 import com.tiffles.travelingtavern.domain.model.appearance.MessageLook
 import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
+import com.tiffles.travelingtavern.domain.model.appearance.NeutralTint
+import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.domain.model.appearance.TextRoom
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
@@ -21,6 +23,7 @@ import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.PortraitRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -81,8 +84,14 @@ class ChatDisplayViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private var isPlaceholder: Boolean? = false
+    private val portraits = object : PortraitRepository {
+        override suspend fun tint(portraitUrl: String): Rgb? = Rgb(30, 20, 40)
+        override suspend fun isPlaceholder(portraitUrl: String) = isPlaceholder
+    }
+
     private fun opened(memoryBooks: MemoryBooksRepository = repository): ChatDisplayViewModel =
-        ChatDisplayViewModel(savedState, visualNovel, expressions, characters, chatDisplay, MemoryBooksDisplayRepositoryImpl(memoryBooks, chat, appScope), memoryBooks)
+        ChatDisplayViewModel(savedState, visualNovel, expressions, characters, portraits, chatDisplay, MemoryBooksDisplayRepositoryImpl(memoryBooks, chat, appScope), memoryBooks)
             .also { store.put("page", it) }
 
     private val ChatDisplayViewModel.memoryBooks get() = uiState.value.memoryBooks!!
@@ -178,7 +187,7 @@ class ChatDisplayViewModelTest {
     @Test
     fun `a page opened again during the same reply still says that the change waits`() = runTest(dispatcher) {
         val memoryBooksDisplay = MemoryBooksDisplayRepositoryImpl(repository, chat, appScope)
-        fun page() = ChatDisplayViewModel(savedState, visualNovel, expressions, characters, chatDisplay, memoryBooksDisplay, repository).also { store.put("page", it) }
+        fun page() = ChatDisplayViewModel(savedState, visualNovel, expressions, characters, portraits, chatDisplay, memoryBooksDisplay, repository).also { store.put("page", it) }
         val first = page()
         advanceUntilIdle()
         generating.value = true
@@ -283,5 +292,42 @@ class ChatDisplayViewModelTest {
         vm.countExpressions()
         advanceUntilIdle()
         assertEquals(ExpressionCount.Failed, vm.uiState.value.expressions)
+    }
+
+    @Test
+    fun `the small chats show the neutral expression, else the portrait, once it is known which`() = runTest(dispatcher) {
+        val vm = opened()
+        advanceUntilIdle()
+        assertEquals("not the portrait first", LookSample(), vm.uiState.value.sample)
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertEquals(LookSample("large", "large", Rgb(30, 20, 40)), vm.uiState.value.sample)
+
+        val pictures = mapOf(Emotion.Joy to ExpressionPicture("joy", listOf("p")), Emotion.Neutral to ExpressionPicture("calm", listOf("q")))
+        coEvery { expressions.load("Ivy.png", any()) } returns ExpressionsResult.Loaded(pictures)
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertEquals("the portrait's color stays", LookSample("calm", "large", Rgb(30, 20, 40)), vm.uiState.value.sample)
+
+        coEvery { expressions.load("Ivy.png", any()) } returns ExpressionsResult.NoAnswer
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertEquals("what was read before stays", "calm", vm.uiState.value.sample.pictureUrl)
+    }
+
+    @Test
+    fun `without a portrait of their own the small chats have no picture, and one that can't be told shows`() = runTest(dispatcher) {
+        isPlaceholder = true
+        val vm = opened()
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.sample.pictureUrl)
+
+        isPlaceholder = null
+        coEvery { expressions.load("Ivy.png", any()) } returns ExpressionsResult.NoAnswer
+        val other = opened()
+        other.countExpressions()
+        advanceUntilIdle()
+        assertEquals("large", other.uiState.value.sample.pictureUrl)
     }
 }
