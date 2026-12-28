@@ -46,6 +46,10 @@ val OutlineVariantDark = Color(0xFF333333)
 // so this is too.
 val OnImageScrim = Color(0xFFFFFFFF)
 
+// See-through bars on a character's picture, in both themes: secondary text, and the message field and chips.
+val OnPictureVariant = Color(0xFFDDDDDD)
+val OnPictureContainer = Color(0x24FFFFFF)
+
 // Status "ok" (a Settings row's green check): green for status only, never decoration.
 // Contrast against the surface: light 5.1:1 on #FFFFFF, dark 9.5:1 on #0F0F0F (3:1 needed).
 val StatusOkLight = Color(0xFF2E7D32)

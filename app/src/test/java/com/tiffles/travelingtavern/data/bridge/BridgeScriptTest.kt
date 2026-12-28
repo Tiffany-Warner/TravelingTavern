@@ -298,4 +298,13 @@ class BridgeScriptTest {
     fun `ApiConnectInput never shows the key in toString`() {
         assertFalse(ApiConnectInput("openai", "openrouter", null, "sk-secret", null, null).toString().contains("sk-secret"))
     }
+
+    @Test
+    fun `setVisualNovel sends the look, and null for off`() {
+        assertEquals(
+            """window.__ttBridge && window.__ttBridge.setVisualNovel({"immersion":false,"full":true,"top":0,"tint":"#252525"});""",
+            BridgeScript.setVisualNovel(PageVisualNovel(immersion = false, full = true, top = 0, tint = "#252525"))
+        )
+        assertEquals("window.__ttBridge && window.__ttBridge.setVisualNovel(null);", BridgeScript.setVisualNovel(null))
+    }
 }

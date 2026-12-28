@@ -20,7 +20,7 @@ class PageChromeTest {
 
     @Test
     fun `every other destination covers a clean page with chat's geometry`() {
-        listOf(Routes.Tab.CHATS_ROOT, Routes.Tab.SETTINGS_ROOT, Routes.FullScreen.CONNECT, Routes.FullScreen.CHAT_DISPLAY, null).forEach { route ->
+        listOf(Routes.Tab.CHATS_ROOT, Routes.Tab.SETTINGS_ROOT, Routes.FullScreen.CONNECT, Routes.FullScreen.ChatDisplay.ROUTE, null).forEach { route ->
             val chrome = pageChromeFor(route)
 
             assertFalse("$route", chrome.revealed)

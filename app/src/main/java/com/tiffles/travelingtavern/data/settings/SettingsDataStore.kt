@@ -29,6 +29,14 @@ object SettingsKeys {
     /** The size of messages' text, as the name of a `MessageTextSize`. */
     val MESSAGE_TEXT_SIZE = stringPreferencesKey("message_text_size")
 
+    /** Visual novel mode: on or off, and the names of a `MessageLook` and a `TextRoom`. */
+    val VISUAL_NOVEL_ON = booleanPreferencesKey("visual_novel_on")
+    val VISUAL_NOVEL_MESSAGES = stringPreferencesKey("visual_novel_messages")
+    val VISUAL_NOVEL_ROOM = stringPreferencesKey("visual_novel_room")
+
+    /** The sheet that explains visual novel mode was shown. */
+    val VISUAL_NOVEL_INTRO_SEEN = booleanPreferencesKey("visual_novel_intro_seen")
+
     /** The voices chosen for characters among this phone's, as JSON by server. */
     val PHONE_VOICES = stringPreferencesKey("phone_voices")
 

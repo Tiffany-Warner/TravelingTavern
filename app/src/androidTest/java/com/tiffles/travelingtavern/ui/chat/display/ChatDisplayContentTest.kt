@@ -59,11 +59,11 @@ class ChatDisplayContentTest {
     )
 
     @Test
-    fun withoutMemoryBooks_onlyTheFontSizeShows() {
+    fun withoutMemoryBooks_itsPartIsntThere() {
         show(memoryBooks = null)
 
-        text(R.string.chat_display_font_size).assertIsDisplayed()
-        composeRule.onNodeWithText(context.getString(R.string.chat_display_sample_speech), substring = true).assertIsDisplayed()
+        text(R.string.chat_display_font_size).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.chat_display_sample_speech), substring = true).performScrollTo().assertIsDisplayed()
         text(R.string.chat_display_memory_books).assertDoesNotExist()
         text(R.string.chat_display_saved_in_sillytavern).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(context.getString(R.string.chat_back)).performClick()
@@ -77,7 +77,7 @@ class ChatDisplayContentTest {
         sizeLabels.forEach { (label, size) ->
             val chip = text(label).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             if (size == MessageTextSize.Large) chip.assertIsSelected() else chip.assertIsNotSelected()
-            chip.performClick()
+            chip.performScrollTo().performClick()
         }
         assertEquals(sizeLabels.map { it.second }, sizes)
     }
@@ -109,7 +109,7 @@ class ChatDisplayContentTest {
     @Test
     fun whileItsSettingsLoad_thereAreNoSwitches() {
         show(MemoryBooksDisplayState())
-        text(R.string.chat_display_memory_books).assertIsDisplayed()
+        text(R.string.chat_display_memory_books).performScrollTo().assertIsDisplayed()
         text(R.string.chat_display_line).assertDoesNotExist()
         text(R.string.chat_display_load_failed).assertDoesNotExist()
     }

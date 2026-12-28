@@ -36,7 +36,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FontSizeSection(selected: MessageTextSize?, onPick: (MessageTextSize) -> Unit) {
-    SettingsGroupHeader(stringResource(R.string.chat_display_font_size), first = true)
+    SettingsGroupHeader(stringResource(R.string.chat_display_font_size))
     FlowRow(
         modifier = Modifier.padding(horizontal = 16.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)

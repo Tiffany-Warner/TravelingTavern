@@ -110,7 +110,7 @@ class BridgeInstaller @Inject constructor(
 
     /**
      * Runs st-selectors.js, the bridge's parts and bridge.js, installs the clean theme, and re-applies what the
-     * page loses on a reload: clean mode, the app's foreground state, its theme colors and the text size.
+     * page loses on a reload: clean mode, the app's foreground state, its theme colors, the text size and visual novel mode.
      * Safe to run twice: the scripts guard themselves and the style tag is replaced.
      */
     fun injectScripts(view: WebView) {
@@ -119,7 +119,8 @@ class BridgeInstaller @Inject constructor(
             BridgeScript.call("setClean", JsonPrimitive(pageMode.cleanMode)),
             BridgeScript.call("setAppState", JsonPrimitive(foreground.isForeground.value)),
             pageTheme.theme?.let(BridgeScript::setTheme),
-            pageTheme.textScale?.let(BridgeScript::setTextScale)
+            pageTheme.textScale?.let(BridgeScript::setTextScale),
+            pageTheme.visualNovel?.let(BridgeScript::setVisualNovel)
         )
         view.evaluateJavascript((listOf(scripts) + state).joinToString("\n"), null)
     }
@@ -141,7 +142,7 @@ class BridgeInstaller @Inject constructor(
     private companion object {
         const val TAG = "BridgeInstaller"
         const val LISTENER_NAME = "TravelingTavern"
-        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice-services.js", "web/voice-own.js", "web/voice-fix.js", "web/voice-to-text.js", "web/voice-words.js", "web/voice.js", "web/picture-request.js", "web/picture-routes.js", "web/picture-services.js", "web/picture-ask.js", "web/picture-maker.js", "web/picture-own.js", "web/picture-view.js", "web/picture-offer.js", "web/pictures.js", "web/gallery.js", "web/expressions.js", "web/real-time.js", "web/presets.js", "web/lorebook-import.js", "web/bridge.js")
+        val SCRIPT_ASSETS = listOf("web/st-selectors.js", "web/memory-books.js", "web/character-draft.js", "web/character-import.js", "web/continue-chat.js", "web/app-prompts.js", "web/scene.js", "web/voice-services.js", "web/voice-own.js", "web/voice-fix.js", "web/voice-to-text.js", "web/voice-words.js", "web/voice.js", "web/picture-request.js", "web/picture-routes.js", "web/picture-services.js", "web/picture-ask.js", "web/picture-maker.js", "web/picture-own.js", "web/picture-view.js", "web/picture-offer.js", "web/pictures.js", "web/gallery.js", "web/expressions.js", "web/real-time.js", "web/presets.js", "web/lorebook-import.js", "web/visual-novel.js", "web/bridge.js")
         const val CLEAN_THEME_ASSET = "web/clean-theme.css"
         const val CLEAN_THEME_STYLE_ID = "tt-clean-theme"
         const val COMPRESS_SAVES_ASSET = "web/compress-saves.js"

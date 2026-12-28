@@ -54,4 +54,21 @@ class BridgeInstallerTest {
 
         assertFalse("setTextScale" in scriptsRun().single())
     }
+
+    @Test
+    fun `visual novel mode's look goes to the page with every load, once the page has the theme`() {
+        pageTheme.visualNovel = PageVisualNovel(immersion = true, full = false, top = 232, tint = "#1e1428")
+        installer.injectScripts(webView)
+        installer.injectScripts(webView)
+
+        val call = """__ttBridge.setVisualNovel({"immersion":true,"full":false,"top":232,"tint":"#1e1428"});"""
+        assertEquals(2, scriptsRun().count { call in it })
+    }
+
+    @Test
+    fun `with the mode off the page isn't told anything`() {
+        installer.injectScripts(webView)
+
+        assertFalse("setVisualNovel" in scriptsRun().single())
+    }
 }

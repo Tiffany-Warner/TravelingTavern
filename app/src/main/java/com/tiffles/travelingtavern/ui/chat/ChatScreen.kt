@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +47,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
@@ -101,6 +103,13 @@ import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
 import com.tiffles.travelingtavern.ui.chat.scene.components.CharacterVoiceSheetHost
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStage
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStageEffect
+import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelHost
+import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelViewModel
+import com.tiffles.travelingtavern.ui.chat.visualnovel.components.VisualNovelToggle
+import com.tiffles.travelingtavern.ui.chat.visualnovel.isTallEnoughForPicture
+import com.tiffles.travelingtavern.ui.chat.visualnovel.sceneOf
 import com.tiffles.travelingtavern.ui.chat.voice.FixRecordedTextHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteViewModel
@@ -121,6 +130,8 @@ import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickViewModel
+import com.tiffles.travelingtavern.ui.theme.AppColors
+import com.tiffles.travelingtavern.ui.theme.OnPictureTheme
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.time.Duration.Companion.milliseconds
@@ -163,17 +174,20 @@ data class ChatActions(
     val onClearPick: () -> Unit = {},
     val onMakePickedMemory: () -> Unit = {},
     val onOpenChatDisplay: () -> Unit = {},
+    val onToggleVisualNovel: () -> Unit = {},
     val voiceNote: VoiceNoteActions = VoiceNoteActions()
 )
 
 /**
  * One character's chat: a top bar and the native input bar around the shared SillyTavern
- * WebView, which the app shell draws behind this screen (the middle is transparent on purpose).
+ * WebView, which the app shell draws behind this screen (the middle is transparent on purpose). [onStageChange]: what the
+ * shell shows behind it, null once this screen is gone.
  */
 @Composable
 fun ChatScreen(
     onBack: () -> Unit,
     onInputBarHeightChange: (Dp) -> Unit,
+    onStageChange: (ChatStage?) -> Unit,
     onOpenPersonas: () -> Unit,
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
@@ -183,7 +197,8 @@ fun ChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
-    onOpenChatDisplay: () -> Unit,
+    onOpenChatDisplay: (characterId: String) -> Unit,
+    onOpenExpressions: (characterId: String) -> Unit,
     onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
@@ -212,7 +227,8 @@ fun ChatScreen(
     pictureViewModel: MakePictureViewModel = hiltViewModel(),
     yourSelfieViewModel: YourSelfieViewModel = hiltViewModel(),
     largePictureViewModel: LargePictureViewModel = hiltViewModel(),
-    changePictureViewModel: ChangePictureViewModel = hiltViewModel()
+    changePictureViewModel: ChangePictureViewModel = hiltViewModel(),
+    visualNovelViewModel: VisualNovelViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
@@ -224,6 +240,10 @@ fun ChatScreen(
     val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
+    val visualNovel by visualNovelViewModel.uiState.collectAsStateWithLifecycle()
+    val pictureScene = visualNovel.sceneOf(uiState, isPicking = picking != null, isTallEnough = isTallEnoughForPicture())
+    ChatStageEffect(ChatStage(pictureScene, visualNovel.tint, isPicking = picking != null), onStageChange)
+    VisualNovelHost(visualNovel, visualNovelViewModel, chatShown, snackbarHostState, onAddPictures = { onOpenExpressions(viewModel.characterId) })
     LaunchedEffect(chatShown) {
         memoryReviewViewModel.onChatShown(chatShown)
         if (chatShown) realTimeViewModel.onScreenShown()
@@ -369,7 +389,8 @@ fun ChatScreen(
             onStopPicking = pickViewModel::stop,
             onClearPick = pickViewModel::clear,
             onMakePickedMemory = pickViewModel::makeMemory,
-            onOpenChatDisplay = onOpenChatDisplay,
+            onOpenChatDisplay = { onOpenChatDisplay(viewModel.characterId) },
+            onToggleVisualNovel = visualNovelViewModel::toggle,
             voiceNote = VoiceNoteActions(
                 onStart = { viewModel.followedChatFile?.let { voiceNoteViewModel.start(it, context.mayRecord()) } },
                 onStop = voiceNoteViewModel::stop,
@@ -394,6 +415,8 @@ fun ChatScreen(
             MemoryJobsAction(onOpenChat = onOpenChat, onOpenFullSillyTavern = onOpenFullSillyTavern, viewModel = memoryJobsViewModel)
         },
         snackbarHostState = snackbarHostState,
+        visualNovelOn = visualNovel.settings?.isOn,
+        pictureBase = pictureScene?.base,
         modifier = modifier
     )
     if (lorebookState.isOpen) {
@@ -586,6 +609,10 @@ private fun ChatBanners(ready: ChatUiState.Ready, waitingReview: WaitingReview?,
     }
 }
 
+/**
+ * The screen itself. [visualNovelOn]: null until that is known. [pictureBase]: the character's picture lies behind the chat, dark
+ * and fading into this color, so the bars are see-through.
+ */
 @Composable
 fun ChatContent(
     uiState: ChatUiState,
@@ -600,7 +627,9 @@ fun ChatContent(
     clockCity: City? = null,
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     topBarAction: @Composable () -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    visualNovelOn: Boolean? = null,
+    pictureBase: Color? = null
 ) {
     val ready = uiState as? ChatUiState.Ready
     val character = when (uiState) {
@@ -613,54 +642,58 @@ fun ChatContent(
     // The page's bottom edge is the input bar's top (the shell keeps the WebView above the bar).
     var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (picking != null) {
-                ChooseMessagesTopBar(onClose = actions.onStopPicking)
-            } else {
-                ChatTopBar(
-                    character = character,
-                    menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
-                    clockCity = clockCity,
-                    actions = actions,
-                    extraAction = topBarAction
-                )
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
-                // Errors are shown by the WebView layer's own overlay underneath.
-                if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
-                if (uiState is ChatUiState.WaitingForReply) {
-                    ChatWaitingForReply(
-                        onStop = actions.onStop,
-                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
-                        modifier = Modifier.fillMaxSize()
+        OnPictureTheme(base = pictureBase) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (picking != null) {
+                    ChooseMessagesTopBar(onClose = actions.onStopPicking)
+                } else {
+                    ChatTopBar(
+                        character = character,
+                        menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
+                        clockCity = clockCity,
+                        visualNovelOn = visualNovelOn,
+                        isSeeThrough = pictureBase != null,
+                        actions = actions,
+                        extraAction = topBarAction
                     )
                 }
-                if (uiState is ChatUiState.OpenFailed) {
-                    ChatOpenFailed(
-                        onRetry = actions.onRetryOpen,
-                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
-                        modifier = Modifier.fillMaxSize()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
+                    // Errors are shown by the WebView layer's own overlay underneath.
+                    if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
+                    if (uiState is ChatUiState.WaitingForReply) {
+                        ChatWaitingForReply(
+                            onStop = actions.onStop,
+                            onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    if (uiState is ChatUiState.OpenFailed) {
+                        ChatOpenFailed(
+                            onRetry = actions.onRetryOpen,
+                            onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
+                    // Over the top of the page (the WebView sits right below the top bar).
+                    if (ready != null && picking != null) {
+                        ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    } else if (ready != null) {
+                        ChatBanners(ready = ready, waitingReview = waitingReview, jobNotice = jobNotice, actions = actions)
+                    }
+                }
+                if (picking != null) {
+                    val density = LocalDensity.current
+                    ChooseMessagesBar(
+                        state = picking,
+                        onClear = actions.onClearPick,
+                        onMakeMemory = actions.onMakePickedMemory,
+                        modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
                     )
+                } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
+                    MeasuredInputBar(ready, input, mindReadOn, voiceNote, isSeeThrough = pictureBase != null, actions, onTopChange = { inputBarTop = it })
                 }
-                if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
-                // Over the top of the page (the WebView sits right below the top bar).
-                if (ready != null && picking != null) {
-                    ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                } else if (ready != null) {
-                    ChatBanners(ready = ready, waitingReview = waitingReview, jobNotice = jobNotice, actions = actions)
-                }
-            }
-            if (picking != null) {
-                val density = LocalDensity.current
-                ChooseMessagesBar(
-                    state = picking,
-                    onClear = actions.onClearPick,
-                    onMakeMemory = actions.onMakePickedMemory,
-                    modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
-                )
-            } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
-                MeasuredInputBar(ready, input, mindReadOn, voiceNote, actions, onTopChange = { inputBarTop = it })
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).imePadding())
@@ -694,6 +727,7 @@ private fun MeasuredInputBar(
     input: String,
     mindReadOn: Boolean,
     voiceNote: VoiceNoteUiState,
+    isSeeThrough: Boolean,
     actions: ChatActions,
     onTopChange: (Float) -> Unit
 ) {
@@ -704,6 +738,7 @@ private fun MeasuredInputBar(
     val isTyping = isFieldFocused && WindowInsets.isImeVisible && LocalWindowInfo.current.isWindowFocused
     ChatInputBar(
         text = input,
+        isSeeThrough = isSeeThrough,
         generating = ready?.generating == true,
         canSend = ready?.canSend(input) == true,
         onTextChange = actions.onInputChange,
@@ -848,11 +883,14 @@ private fun ChatTopBar(
     character: CharacterSummary?,
     menu: ChatMenuState,
     clockCity: City?,
+    visualNovelOn: Boolean?,
+    isSeeThrough: Boolean,
     actions: ChatActions,
     extraAction: @Composable () -> Unit
 ) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
+        colors = if (isSeeThrough) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
         navigationIcon = {
             IconButton(onClick = actions.onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
@@ -867,6 +905,9 @@ private fun ChatTopBar(
         },
         actions = {
             extraAction()
+            if (character != null && visualNovelOn != null) {
+                VisualNovelToggle(isOn = visualNovelOn, enabled = menu.chatShown, onToggle = actions.onToggleVisualNovel)
+            }
             ChatMenu(state = menu, editEnabled = character != null, actions = actions)
         }
     )
@@ -922,19 +963,21 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
         IconButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ChatMenuItem(stringResource(R.string.chat_start_new), enabled = enabled, onClick = actions.onStartNewChat)
-            ChatMenuItem(stringResource(R.string.continue_chat_title), enabled = enabled, onClick = actions.onContinueInNewChat)
-            ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
-            ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
-            ChatMenuItem(stringResource(R.string.gallery_title), enabled = editEnabled, onClick = actions.onOpenGallery)
-            ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
-            ChatMenuItem(stringResource(R.string.real_time_menu), enabled = enabled, onClick = actions.onOpenRealTime)
-            if (state.memoryBooksOn) {
-                ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
-                ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
+        AppColors {
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                ChatMenuItem(stringResource(R.string.chat_start_new), enabled = enabled, onClick = actions.onStartNewChat)
+                ChatMenuItem(stringResource(R.string.continue_chat_title), enabled = enabled, onClick = actions.onContinueInNewChat)
+                ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
+                ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
+                ChatMenuItem(stringResource(R.string.gallery_title), enabled = editEnabled, onClick = actions.onOpenGallery)
+                ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
+                ChatMenuItem(stringResource(R.string.real_time_menu), enabled = enabled, onClick = actions.onOpenRealTime)
+                if (state.memoryBooksOn) {
+                    ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
+                    ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
+                }
+                ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
             }
-            ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
         }
     }
 }

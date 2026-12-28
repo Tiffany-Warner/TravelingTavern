@@ -208,7 +208,12 @@ object Routes {
         }
 
         /** How chats look, from Chat's ⋮. */
-        const val CHAT_DISPLAY = "chat-display"
+        object ChatDisplay {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "chat-display/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "chat-display/${Uri.encode(characterId)}"
+        }
 
         /** Scene prompts or Time prompts, from Edit prompts in Chat's sheets: [ARG_SET] is an `AppPromptSet`'s name. */
         object AppPrompts {

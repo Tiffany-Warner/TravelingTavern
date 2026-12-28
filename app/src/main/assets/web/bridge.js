@@ -2114,6 +2114,8 @@
     const C = S.chatScreen;
     const SWIPE_END_CLASS = 'tt-swipe-end';
     const HAS_BACKGROUND_CLASS = 'tt-has-bg';
+    /** Set by visual-novel.js: the character's picture is there instead of SillyTavern's background. */
+    const VISUAL_NOVEL_CLASS = 'tt-vn';
     const BACKGROUND_SIZE_VAR = '--tt-bg-size';
     const BACKGROUND_Y_VAR = '--tt-bg-y';
     const DARK_CLASS = 'tt-dark';
@@ -2125,6 +2127,8 @@
     /** Body class while the app's actions sheet covers the bottom of the chat. */
     const REVEAL_CLASS = 'tt-revealing';
     const REVEAL_GAP_PX = 8;
+    /** In visual novel mode the messages fade out at the top. */
+    const REVEAL_FADE_PX = 48;
     const SCROLL_BUTTON_VISIBLE_CLASS = 'tt-visible';
     const SCROLL_AWAY_PX = 240;
     /** This close to the end of the chat counts as at the end. */
@@ -2602,7 +2606,8 @@
     }
 
     function updateBackgroundFlag() {
-        document.body.classList.toggle(HAS_BACKGROUND_CLASS, chatBackgroundImage() !== 'none');
+        const isHidden = document.body.classList.contains(VISUAL_NOVEL_CLASS);
+        document.body.classList.toggle(HAS_BACKGROUND_CLASS, !isHidden && chatBackgroundImage() !== 'none');
         updateBackgroundGeometry();
     }
 
@@ -2680,17 +2685,20 @@
     }
 
     /**
-     * Runs [change], which makes the chat's messages taller or shorter. At the end of the chat it stays there;
-     * elsewhere the message at the top edge stays where it is, at about the same line.
+     * Runs [change], which makes the chat's messages taller or shorter, or moves its top edge. At either end of the chat it
+     * stays there; elsewhere the message at the top edge stays at that edge, at about the same line. [inset]: how far under the
+     * edge messages can be read, in pixels, asked before and after the change; nothing without it.
      */
-    function keepReadingPlace(change) {
+    function keepReadingPlace(change, inset) {
         const chatElement = document.querySelector(S.dom.chat);
         if (!chatElement) {
             change();
             return;
         }
         const isAtEnd = chatElement.scrollHeight - chatElement.scrollTop - chatElement.clientHeight < AT_END_PX;
-        const top = chatElement.getBoundingClientRect().top;
+        const isAtStart = chatElement.scrollTop <= 0;
+        const edge = function () { return chatElement.getBoundingClientRect().top + (inset ? inset() : 0); };
+        const top = edge();
         const message = isAtEnd ? null : Array.prototype.find.call(chatElement.querySelectorAll(C.message), function (element) {
             return element.getBoundingClientRect().bottom > top;
         });
@@ -2698,11 +2706,13 @@
         change();
         if (isAtEnd) {
             chatElement.scrollTop = chatElement.scrollHeight;
+        } else if (isAtStart) {
+            chatElement.scrollTop = 0;
         } else if (before && before.height > 0) {
             const after = message.getBoundingClientRect();
             const read = Math.max(0, top - before.top) / before.height;
             const gap = Math.max(0, before.top - top);
-            chatElement.scrollTop += after.top + read * after.height - gap - top;
+            chatElement.scrollTop += after.top + read * after.height - gap - edge();
         }
     }
 
@@ -4102,7 +4112,8 @@
             const visibleBottom = chat.clientHeight - covered - REVEAL_GAP_PX;
             const bottom = box.bottom - chatBox.top;
             const top = box.top - chatBox.top;
-            if (bottom > visibleBottom) chat.scrollTop += Math.min(bottom - visibleBottom, top - REVEAL_GAP_PX);
+            const gap = document.body.classList.contains(VISUAL_NOVEL_CLASS) ? REVEAL_FADE_PX : REVEAL_GAP_PX;
+            if (bottom > visibleBottom) chat.scrollTop += Math.min(bottom - visibleBottom, top - gap);
         },
 
         endReveal: function () {
@@ -4806,7 +4817,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, real-time.js, presets.js, visual-novel.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -4935,6 +4946,7 @@
         /** For an action the user asked for, like `chatIncomplete`. */
         chatLoadFailed: function () { return chatLoadFailed() && refusesChatWrite(context()); },
         incompleteError: incompleteError,
+        keepReadingPlace: keepReadingPlace, refreshBackground: updateBackgroundFlag,
         noteChatWrite: noteChatWrite, asChatSave: asChatSave, isChatChanging: isChatChanging, clickMessageButton: clickMessageButton,
         /** Deletes message [id] as the app's own Delete does. */
         deleteMessage: function (id) { return MESSAGE_ACTIONS.delete(context(), id); },

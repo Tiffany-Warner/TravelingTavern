@@ -1,15 +1,28 @@
 package com.tiffles.travelingtavern.ui.chat.display
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.tiffles.travelingtavern.data.repository.MemoryBooksDisplayRepositoryImpl
+import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakeVisualNovelRepository
+import com.tiffles.travelingtavern.domain.model.appearance.MessageLook
 import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
+import com.tiffles.travelingtavern.domain.model.appearance.TextRoom
+import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.expressions.Emotion
+import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
+import com.tiffles.travelingtavern.domain.model.expressions.ExpressionsResult
 import com.tiffles.travelingtavern.domain.model.memorybooks.DisplaySwitch
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.ui.navigation.Routes
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -52,6 +65,13 @@ class ChatDisplayViewModelTest {
         }
     }
 
+    private val savedState = SavedStateHandle(mapOf(Routes.FullScreen.ChatDisplay.ARG_CHARACTER_ID to "Ivy.png"))
+    private val visualNovel = FakeVisualNovelRepository()
+    private val expressions: ExpressionRepository = mockk { coEvery { load("Ivy.png", any()) } returns ExpressionsResult.Loaded(emptyMap()) }
+    private val characters = FakeCharacterRepository().apply {
+        characters.value = listOf(CharacterSummary("Ivy.png", "Ivy", "small", "large", null))
+    }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -62,7 +82,7 @@ class ChatDisplayViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun opened(memoryBooks: MemoryBooksRepository = repository): ChatDisplayViewModel =
-        ChatDisplayViewModel(chatDisplay, MemoryBooksDisplayRepositoryImpl(memoryBooks, chat, appScope), memoryBooks)
+        ChatDisplayViewModel(savedState, visualNovel, expressions, characters, chatDisplay, MemoryBooksDisplayRepositoryImpl(memoryBooks, chat, appScope), memoryBooks)
             .also { store.put("page", it) }
 
     private val ChatDisplayViewModel.memoryBooks get() = uiState.value.memoryBooks!!
@@ -158,7 +178,7 @@ class ChatDisplayViewModelTest {
     @Test
     fun `a page opened again during the same reply still says that the change waits`() = runTest(dispatcher) {
         val memoryBooksDisplay = MemoryBooksDisplayRepositoryImpl(repository, chat, appScope)
-        fun page() = ChatDisplayViewModel(chatDisplay, memoryBooksDisplay, repository).also { store.put("page", it) }
+        fun page() = ChatDisplayViewModel(savedState, visualNovel, expressions, characters, chatDisplay, memoryBooksDisplay, repository).also { store.put("page", it) }
         val first = page()
         advanceUntilIdle()
         generating.value = true
@@ -229,5 +249,39 @@ class ChatDisplayViewModelTest {
         val vm = opened()
         advanceUntilIdle()
         assertTrue(vm.memoryBooks.loadFailed)
+    }
+
+    @Test
+    fun `visual novel mode shows as it is saved, and each choice is saved`() = runTest(dispatcher) {
+        val vm = opened()
+        advanceUntilIdle()
+        assertEquals(VisualNovelSettings(), vm.uiState.value.visualNovel)
+        assertEquals("Ivy", vm.uiState.value.characterName)
+
+        vm.turnVisualNovel(true)
+        vm.chooseMessages(MessageLook.Immersion)
+        vm.chooseRoom(TextRoom.FullScreen)
+        advanceUntilIdle()
+        assertEquals(VisualNovelSettings(true, MessageLook.Immersion, TextRoom.FullScreen), vm.uiState.value.visualNovel)
+    }
+
+    @Test
+    fun `the pictures are counted each time the page shows, and a failed count says so`() = runTest(dispatcher) {
+        val vm = opened()
+        assertEquals(ExpressionCount.Loading, vm.uiState.value.expressions)
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertEquals(ExpressionCount.Added(0), vm.uiState.value.expressions)
+
+        val joy = mapOf(Emotion.Joy to ExpressionPicture("u", listOf("p")))
+        coEvery { expressions.load("Ivy.png", hadSome = false) } returns ExpressionsResult.Loaded(joy)
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertEquals(ExpressionCount.Added(1), vm.uiState.value.expressions)
+
+        coEvery { expressions.load("Ivy.png", hadSome = true) } returns ExpressionsResult.NoAnswer
+        vm.countExpressions()
+        advanceUntilIdle()
+        assertEquals(ExpressionCount.Failed, vm.uiState.value.expressions)
     }
 }

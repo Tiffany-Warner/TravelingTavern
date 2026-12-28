@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.core.util.Consumer
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NamedNavArgument
@@ -80,6 +82,8 @@ import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScr
 import com.tiffles.travelingtavern.ui.characters.expressions.ExpressionsScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksScreen
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
+import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelPicture
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
@@ -105,6 +109,7 @@ import com.tiffles.travelingtavern.ui.settings.voice.VoiceSettingsScreen
 import com.tiffles.travelingtavern.ui.personas.PersonaEditorScreen
 import com.tiffles.travelingtavern.ui.personas.PersonasScreen
 import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
+import kotlin.math.roundToInt
 
 /**
  * The app shell: a bottom navigation bar over four tab graphs, plus full-screen
@@ -123,6 +128,8 @@ import com.tiffles.travelingtavern.ui.session.protection.ExtensionPromptHost
  * text resize it, and only while Chat or full SillyTavern shows it. Full SillyTavern is the one exception: it
  * shows the full page (clean mode off) down to the navigation bar ([pageChromeFor]), so opening
  * and leaving it costs one such blank each (a known limit).
+ *
+ * In visual novel mode the character's picture lies under the WebView while Chat shows ([VisualNovelPicture]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -145,6 +152,7 @@ fun TravelingTavernNavHost(
     val openServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
     val reselectEvents = remember { TabReselectEvents() }
     var inputBarHeight by remember { mutableStateOf(DefaultChatInputBarHeight) }
+    val stages = remember { ChatStages() }
 
     // Over the whole Scaffold, tab bar included, so the parked scrim covers it all.
     LeaseGuard(modifier = modifier) { leaseSnackbarHost ->
@@ -169,12 +177,14 @@ fun TravelingTavernNavHost(
             ) { innerPadding ->
                 // The WebView ignores innerPadding on purpose (see above); it sits inside the
                 // Scaffold so the Scaffold's surface, which swallows touches, stays behind it.
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { stages.shellTop = it.positionInWindow().y.roundToInt() }) {
+                    stages.current?.scene?.let { VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop) }
                     SillyTavernWebView(
                         revealed = pageChrome.revealed,
                         cleanMode = pageChrome.clean,
                         onOpenServerSettings = openServerSettings,
                         onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+                        stages = stages,
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
                             .padding(top = ChatChromeHeight, bottom = if (pageChrome.aboveInputBar) inputBarHeight else 0.dp)
@@ -188,7 +198,8 @@ fun TravelingTavernNavHost(
                         tabGraphs(navController = navController, onOpenServerSettings = openServerSettings)
                         fullScreenDestinations(
                             navController = navController,
-                            onInputBarHeightChange = { inputBarHeight = it }
+                            onInputBarHeightChange = { inputBarHeight = it },
+                            stages = stages
                         )
                     }
                 }
@@ -344,7 +355,8 @@ private fun NavGraphBuilder.tabGraphs(navController: NavHostController, onOpenSe
 
 private fun NavGraphBuilder.fullScreenDestinations(
     navController: NavHostController,
-    onInputBarHeightChange: (Dp) -> Unit
+    onInputBarHeightChange: (Dp) -> Unit,
+    stages: ChatStages
 ) {
     coveringComposable(Routes.FullScreen.CONNECT) {
         ConnectScreen(onSaved = { navController.leaveConnectAfterSave() })
@@ -380,6 +392,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
         ChatScreen(
             onBack = { navController.leaveChat() },
             onInputBarHeightChange = onInputBarHeightChange,
+            onStageChange = { stages.set(entry.id, it) },
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onEditCharacter = { characterId -> navController.navigate(Routes.FullScreen.EditCharacter.create(characterId)) },
@@ -389,7 +402,12 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
-            onOpenChatDisplay = { navController.navigate(Routes.FullScreen.CHAT_DISPLAY) { launchSingleTop = true } },
+            onOpenChatDisplay = { characterId ->
+                navController.navigate(Routes.FullScreen.ChatDisplay.create(characterId)) { launchSingleTop = true }
+            },
+            onOpenExpressions = { characterId ->
+                navController.navigate(Routes.FullScreen.Expressions.create(characterId)) { launchSingleTop = true }
+            },
             onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
             onOpenCities = { navController.navigate(Routes.FullScreen.Cities.create(inChat = true)) },
             onOpenVoiceSettings = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
@@ -417,8 +435,16 @@ private fun NavGraphBuilder.fullScreenDestinations(
         }
         CitiesScreen(onBack = { navController.popIfTop(entry) }, realTime = hiltViewModel(below))
     }
-    coveringComposable(Routes.FullScreen.CHAT_DISPLAY) { entry ->
-        ChatDisplayScreen(onBack = { navController.popIfTop(entry) })
+    coveringComposable(
+        Routes.FullScreen.ChatDisplay.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.ChatDisplay.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) { entry ->
+        ChatDisplayScreen(
+            onBack = { navController.popIfTop(entry) },
+            onOpenExpressions = { characterId ->
+                navController.navigate(Routes.FullScreen.Expressions.create(characterId)) { launchSingleTop = true }
+            }
+        )
     }
     coveringComposable(
         Routes.FullScreen.AppPrompts.ROUTE,

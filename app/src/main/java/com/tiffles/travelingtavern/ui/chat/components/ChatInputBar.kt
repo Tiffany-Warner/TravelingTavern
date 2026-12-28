@@ -51,7 +51,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * last line. While a reply is generating, Stop replaces Send and Write for me is disabled, as it is until [chatShown].
  * While the user types ([isTyping]: the keyboard is open for the field), the chips are away and a small arrow in the
  * microphone's place brings both back until the next change to the text. A [voiceNote] of the user's has its own bar in
- * place of all this. Voice typing is the keyboard's.
+ * place of all this. Voice typing is the keyboard's. [isSeeThrough]: a dark picture lies behind it.
  */
 @Composable
 fun ChatInputBar(
@@ -72,13 +72,18 @@ fun ChatInputBar(
     onFieldFocusChange: (Boolean) -> Unit = {},
     characterName: String = "",
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
-    voiceNoteActions: VoiceNoteActions = VoiceNoteActions()
+    voiceNoteActions: VoiceNoteActions = VoiceNoteActions(),
+    isSeeThrough: Boolean = false
 ) {
     var showsMore by remember { mutableStateOf(false) }
     LaunchedEffect(isTyping) { if (!isTyping) showsMore = false }
     val showsAll = !isTyping || showsMore
     val areEnabled = chatShown && !generating
-    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = if (isSeeThrough) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (voiceNote != VoiceNoteUiState.Idle) {
                 RecordingBar(voiceNote, characterName, voiceNoteActions)

@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.data.bridge
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -49,6 +50,17 @@ object BridgeScript {
 
     /** `setTextScale(1.2)`: what the clean layout multiplies the size of messages' text by. */
     fun setTextScale(scale: Double): String = call("setTextScale", JsonPrimitive(scale))
+
+    /** `setVisualNovel({ immersion, full, top, tint })`, or `setVisualNovel(null)` to turn it off (`visual-novel.js`). */
+    fun setVisualNovel(look: PageVisualNovel?): String = call(
+        "setVisualNovel",
+        if (look == null) JsonNull else buildJsonObject {
+            put("immersion", JsonPrimitive(look.immersion))
+            put("full", JsonPrimitive(look.full))
+            put("top", JsonPrimitive(look.top))
+            put("tint", JsonPrimitive(look.tint))
+        }
+    )
 
     fun encodeBase64(text: String): String =
         Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))

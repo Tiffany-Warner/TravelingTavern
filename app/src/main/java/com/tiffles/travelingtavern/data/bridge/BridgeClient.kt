@@ -52,7 +52,7 @@ import kotlin.coroutines.resume
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode],
- * [setPageTheme] and [setTextScale]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
+ * [setPageTheme], [setTextScale] and [setVisualNovel]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
  * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
@@ -626,6 +626,13 @@ class BridgeClient @Inject constructor(
     suspend fun setTextScale(scale: Double) = withContext(Dispatchers.Main) {
         pageTheme.textScale = scale
         holder.webView.evaluateJavascript(BridgeScript.setTextScale(scale), null)
+    }
+
+    /** Visual novel mode's look in the clean layout, null for off. Remembered, so it is re-applied after every reload. */
+    suspend fun setVisualNovel(look: PageVisualNovel?) = withContext(Dispatchers.Main) {
+        if (pageTheme.visualNovel == look) return@withContext
+        pageTheme.visualNovel = look
+        holder.webView.evaluateJavascript(BridgeScript.setVisualNovel(look), null)
     }
 
     /**

@@ -14,8 +14,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +32,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -37,7 +43,17 @@ import com.tiffles.travelingtavern.data.bridge.PageTheme
 import com.tiffles.travelingtavern.data.webview.WebViewHost
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.appearance.Rgb
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
+import com.tiffles.travelingtavern.ui.chat.visualnovel.HALF_TEXT_TOP
+import com.tiffles.travelingtavern.ui.chat.visualnovel.isTallEnoughForPicture
+import com.tiffles.travelingtavern.ui.chat.visualnovel.pageLook
+import com.tiffles.travelingtavern.ui.chat.visualnovel.toColor
 import com.tiffles.travelingtavern.ui.components.PageStateOverlay
+import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
+import com.tiffles.travelingtavern.ui.theme.DarkColorScheme
+import com.tiffles.travelingtavern.ui.theme.OnPictureTheme
+import kotlin.math.roundToInt
 
 /**
  * The app's one SillyTavern WebView, hosted once by the app shell behind every screen and
@@ -48,7 +64,7 @@ import com.tiffles.travelingtavern.ui.components.PageStateOverlay
  * full SillyTavern) does it show loading/error overlays, follow the
  * keyboard, take focus and appear to accessibility services. Screens drawn over it must be
  * opaque and consume touches. Full SillyTavern shows SillyTavern's sign-in page instead of
- * covering it, so the user can sign in there.
+ * covering it, so the user can sign in there. [stages]: the chat on view, for the page's look in visual novel mode.
  */
 @Composable
 fun SillyTavernWebView(
@@ -57,10 +73,20 @@ fun SillyTavernWebView(
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
+    stages: ChatStages = remember { ChatStages() },
     viewModel: SillyTavernWebViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val colorScheme = MaterialTheme.colorScheme
+    val visualNovel by viewModel.visualNovel.collectAsStateWithLifecycle()
+    val visualNovelLook = visualNovel?.pageLook(
+        isPicking = stages.current?.isPicking == true,
+        isTallEnough = isTallEnoughForPicture(),
+        halfTop = pageHalfTop(stages.shellTop),
+        tint = stages.tint.toHex()
+    )
+    LaunchedEffect(visualNovel != null, visualNovelLook) { if (visualNovel != null) viewModel.setVisualNovel(visualNovelLook) }
+    // Without boxes the text is light in both themes, and so is all that keeps a card.
+    val colorScheme = if (visualNovelLook?.immersion == true) DarkColorScheme else MaterialTheme.colorScheme
     val pageTheme = remember(colorScheme) { colorScheme.toPageTheme() }
     LaunchedEffect(pageTheme) { viewModel.setPageTheme(pageTheme) }
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
@@ -73,12 +99,14 @@ fun SillyTavernWebView(
         // In full SillyTavern the sign-in page, or a page SillyTavern didn't start in, shows as it is.
         val pageShown = !cleanMode && uiState.pageState in PAGE_SHOWN_IN_FULL
         if (revealed && !pageShown) {
-            PageStateOverlay(
-                pageState = uiState.pageState,
-                onRetry = viewModel::retry,
-                onOpenServerSettings = onOpenServerSettings,
-                onOpenFullSillyTavern = onOpenFullSillyTavern
-            )
+            OnPictureTheme(base = stages.current?.scene?.base) {
+                PageStateOverlay(
+                    pageState = uiState.pageState,
+                    onRetry = viewModel::retry,
+                    onOpenServerSettings = onOpenServerSettings,
+                    onOpenFullSillyTavern = onOpenFullSillyTavern
+                )
+            }
         }
     }
 }
@@ -180,6 +208,17 @@ private fun ColorScheme.toPageTheme() = PageTheme(
         "error" to error.toHex()
     )
 )
+
+/** Where messages begin in visual novel mode's Half screen, in dp from the page's top edge. [shellTop]: see [ChatStages.shellTop]. */
+@Composable
+private fun pageHalfTop(shellTop: Int): Int {
+    val density = LocalDensity.current
+    val statusBar = (WindowInsets.systemBars.union(WindowInsets.displayCutout).getTop(density) - shellTop).coerceAtLeast(0)
+    val fromTop = LocalWindowInfo.current.containerSize.height * HALF_TEXT_TOP
+    return ((fromTop - statusBar) / density.density - ChatChromeHeight.value).roundToInt().coerceAtLeast(0)
+}
+
+private fun Rgb.toHex(): String = toColor().toHex()
 
 private fun Color.toHex(): String = "#%06X".format(toArgb() and RGB_MASK)
 

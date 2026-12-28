@@ -4,7 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.tiffles.travelingtavern.data.media.CoilSmallPictures
+import com.tiffles.travelingtavern.data.media.SmallPictures
 import com.tiffles.travelingtavern.data.repository.ChatDisplayRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PortraitRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.VisualNovelRepositoryImpl
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
@@ -81,6 +85,8 @@ import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
+import com.tiffles.travelingtavern.domain.repository.PortraitRepository
+import com.tiffles.travelingtavern.domain.repository.VisualNovelRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
@@ -305,6 +311,15 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindChatDisplayRepository(impl: ChatDisplayRepositoryImpl): ChatDisplayRepository
+
+    @Binds
+    abstract fun bindVisualNovelRepository(impl: VisualNovelRepositoryImpl): VisualNovelRepository
+
+    @Binds
+    abstract fun bindPortraitRepository(impl: PortraitRepositoryImpl): PortraitRepository
+
+    @Binds
+    abstract fun bindSmallPictures(impl: CoilSmallPictures): SmallPictures
 
     @Binds
     abstract fun bindAppNightMode(impl: AndroidAppNightMode): AppNightMode
