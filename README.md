@@ -211,8 +211,8 @@ Found a bug, or have a cool feature you'd like to see? [Open an issue](https://g
 ```bash
 ./gradlew build                      # full project build
 ./gradlew assembleDebug              # build debug APK
-./gradlew test                       # run unit tests
-./gradlew connectedDebugAndroidTest  # run Compose UI tests on a connected emulator/device
+./gradlew test                       # run unit tests and, without an emulator, the Compose UI tests
+./gradlew connectedDebugAndroidTest  # run the Compose UI tests on a connected emulator/device
 ./gradlew lint                       # run lint checks
 ```
 

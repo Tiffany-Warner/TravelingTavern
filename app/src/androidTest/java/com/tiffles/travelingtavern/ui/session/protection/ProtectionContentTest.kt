@@ -166,7 +166,8 @@ class ProtectionContentTest {
     fun noReportedVersionLeavesTheVersionOut() {
         show(known(ExtensionState.Installed, version = null))
 
-        composeRule.onNodeWithText(string(R.string.protection_extension_version, "0.2.0")).assertDoesNotExist()
+        // The line's words without a number: no version line, whatever it would say.
+        composeRule.onNodeWithText(string(R.string.protection_extension_version, ""), substring = true).assertDoesNotExist()
     }
 
     @Test

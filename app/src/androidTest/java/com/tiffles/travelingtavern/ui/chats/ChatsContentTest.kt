@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -102,8 +103,8 @@ class ChatsContentTest {
     fun emptyChatHasNoPreview() {
         show(ChatsUiState.Success(listOf(chat("Oliver", null, Duration.ofMinutes(2)))))
 
-        composeRule.onNodeWithText("Oliver").assertIsDisplayed()
-        composeRule.onNodeWithText("2m").assertIsDisplayed()
+        // The row's only texts are the picture's initial, the name and the time.
+        composeRule.onNodeWithText("Oliver").assertIsDisplayed().assertTextEquals("O", "Oliver", "2m")
     }
 
     @Test

@@ -93,11 +93,13 @@ class ConnectContentTest {
     }
 
     @Test
-    fun loginFieldsShowWhenAuthenticationIsOn() {
+    fun loginFieldsShowWhenAuthenticationIsOn_withoutAHintWhenNoPasswordIsSaved() {
         show(ConnectUiState(loginEnabled = true))
 
         composeRule.onNodeWithText(string(R.string.connect_username)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.connect_password)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.connect_password_retype)).assertDoesNotExist()
     }
 
     @Test
@@ -129,30 +131,6 @@ class ConnectContentTest {
                 url = "192.0.2.2:8000",
                 loginEnabled = true,
                 username = "user",
-                savedPasswordServer = SAVED,
-                savedPasswordUsername = "user"
-            )
-        )
-
-        composeRule.onNodeWithText(string(R.string.connect_password_retype)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertDoesNotExist()
-    }
-
-    @Test
-    fun noSavedPasswordShowsNoHint() {
-        show(ConnectUiState(loginEnabled = true))
-
-        composeRule.onNodeWithText(string(R.string.connect_password_keep)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.connect_password_retype)).assertDoesNotExist()
-    }
-
-    @Test
-    fun aChangedUsernameAsksForThePassword() {
-        show(
-            ConnectUiState(
-                url = SAVED,
-                loginEnabled = true,
-                username = "someone",
                 savedPasswordServer = SAVED,
                 savedPasswordUsername = "user"
             )

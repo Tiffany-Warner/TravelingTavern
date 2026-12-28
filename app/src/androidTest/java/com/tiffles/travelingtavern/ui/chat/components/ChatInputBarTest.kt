@@ -92,9 +92,10 @@ class ChatInputBarTest {
     }
 
     @Test
-    fun whileAReplyIsWritten_itIsDisabled() {
+    fun whileAReplyIsWritten_sceneAndVoiceNoteAreDisabled() {
         show(generating = true)
         scene().assertIsNotEnabled()
+        mic().assertIsNotEnabled()
     }
 
     @Test
@@ -168,12 +169,6 @@ class ChatInputBarTest {
         show()
         wand().performTouchInput { listOf(centerLeft.copy(x = 1f), centerRight.copy(x = right - 1f)).forEach { down(it); up() } }
         assertEquals(listOf("writeForMe", "writeForMe"), calls)
-    }
-
-    @Test
-    fun whileAReplyIsWritten_noVoiceNoteStarts() {
-        show(generating = true)
-        mic().assertIsNotEnabled()
     }
 
     @Test

@@ -86,9 +86,13 @@ class ReviewSummariesContentTest {
     }
 
     @Test
-    fun severalCards_eachWithItsPlaceFieldsAndChoice() {
+    fun severalCards_eachWithItsPlaceFieldsAndChoice_andOnlyTryAgainAsksTheModel() {
         show(state)
 
+        // Everything is kept: only Try again asks the model.
+        composeRule.onNodeWithText(plural(R.plurals.summary_review_try_again_note, 2)).assertIsDisplayed()
+        assertAbsent(text(R.string.summary_review_save_again_note))
+        assertAbsent(text(R.string.summary_review_save_keywords_note))
         for (index in 0..1) {
             composeRule.onNodeWithText("Arc ${index + 1} of 2").performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("Title $index").performScrollTo().assertIsDisplayed()
@@ -191,15 +195,6 @@ class ReviewSummariesContentTest {
         composeRule.onNodeWithText(text(R.string.memory_review_save)).performClick()
 
         assertEquals(listOf("tryAgain", "back", "save"), calls)
-    }
-
-    @Test
-    fun allKept_onlyTryAgainSaysItAsksTheModel() {
-        show(state)
-
-        composeRule.onNodeWithText(plural(R.plurals.summary_review_try_again_note, 2)).assertIsDisplayed()
-        assertAbsent(text(R.string.summary_review_save_again_note))
-        assertAbsent(text(R.string.summary_review_save_keywords_note))
     }
 
     @Test

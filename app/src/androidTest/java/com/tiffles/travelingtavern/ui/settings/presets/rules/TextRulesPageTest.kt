@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.ui.settings.presets.rules
 
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import com.tiffles.travelingtavern.ui.settings.presets.TextRulesUiState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -203,10 +205,19 @@ class TextRulesPageTest {
     }
 
     @Test
-    fun anEmptyReplacementHasNoCopy_andATextTooLongForAndroidSaysSo() {
+    fun anEmptyReplacementHasNoCopy() {
+        showRule(TextRule("x", RuleChange.Removes, emptyList(), RuleEffect.Shown, finds = "f", replacesWith = ""))
+        node(R.string.text_rule_show).performClick()
+        copy(R.string.text_rule_copy_finds).performScrollTo().assertIsDisplayed()
+        copy(R.string.text_rule_copy_replaces_with).assertDoesNotExist()
+    }
+
+    /** Only a real Android has a clipboard with a limit; Robolectric's takes any length. */
+    @Test
+    fun aTextTooLongForAndroidSaysSo() {
+        assumeFalse(Build.FINGERPRINT == "robolectric")
         showRule(TextRule("x", RuleChange.Removes, emptyList(), RuleEffect.Shown, finds = "f".repeat(3_000_000), replacesWith = ""))
         node(R.string.text_rule_show).performClick()
-        copy(R.string.text_rule_copy_replaces_with).assertDoesNotExist()
         copy(R.string.text_rule_copy_finds).performClick()
         node(R.string.text_rule_copy_too_long).performScrollTo().assertIsDisplayed()
     }

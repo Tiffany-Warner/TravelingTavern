@@ -72,13 +72,6 @@ class ApiConnectionsContentTest {
         previewContent(previewConnection(source = "openrouter", connected = connected))
 
     @Test
-    fun connectedStatusNamesTheModel() {
-        show(previewContent())
-
-        composeRule.onNodeWithText(string(R.string.api_status_connected_model, "mock-model")).assertIsDisplayed()
-    }
-
-    @Test
     fun notCheckedStatusAddsTheTestMessageHint() {
         show(previewContent(previewConnection(bypassed = true)))
 
@@ -87,7 +80,7 @@ class ApiConnectionsContentTest {
     }
 
     @Test
-    fun notConnectedAndConnectingStatuses() {
+    fun connectingSaysSo_andConnectWaits() {
         show(openRouter().copy(connecting = true))
 
         composeRule.onNodeWithText(string(R.string.api_status_connecting)).assertIsDisplayed()
@@ -95,37 +88,26 @@ class ApiConnectionsContentTest {
     }
 
     @Test
-    fun notConnectedStatus() {
-        show(openRouter())
-
-        composeRule.onNodeWithText(string(R.string.api_status_not_connected)).assertIsDisplayed()
-    }
-
-    @Test
-    fun addressFormShowsAddressAndTypedModel() {
+    fun connectedAddressFormShowsAddressAndModel() {
         show(previewContent())
 
-        composeRule.onNodeWithText(string(R.string.api_field_address)).assertIsDisplayed()
-        composeRule.onNodeWithText("http://192.0.2.1:5001/v1").assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_field_key_optional)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_status_connected_model, "mock-model")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_field_address)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("http://192.0.2.1:5001/v1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_field_key_optional)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun keyedFormShowsTheSavedKeyLabelAndWaitsForAConnectionForModels() {
         show(openRouter())
 
+        composeRule.onNodeWithText(string(R.string.api_status_not_connected)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.api_field_key)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.api_key_saved_label, "home")).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_model_connect_first)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.api_field_address)).assertDoesNotExist()
-    }
-
-    @Test
-    fun keyEyeOnlyWithATypedKey() {
-        show(openRouter())
-
         // A saved key only: no eye, so there is nothing to show.
         composeRule.onNodeWithContentDescription(string(R.string.api_key_show)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.api_model_connect_first)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_field_address)).assertDoesNotExist()
     }
 
     @Test
@@ -154,9 +136,9 @@ class ApiConnectionsContentTest {
         val content = previewContent()
         show(content.copy(setup = content.connection.chatSources.first { it.id == "azure_openai" }))
 
-        composeRule.onNodeWithText(string(R.string.api_set_up_in_full, "Azure OpenAI")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.api_set_up_in_full, "Azure OpenAI")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.api_connect)).assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.api_open_full)).performClick()
+        composeRule.onNodeWithText(string(R.string.api_open_full)).performScrollTo().performClick()
         assertEquals(1, fullOpens)
     }
 
@@ -176,13 +158,6 @@ class ApiConnectionsContentTest {
 
         composeRule.onNodeWithText(string(R.string.api_connect)).assertIsEnabled().performClick()
         assertEquals(1, connects)
-    }
-
-    @Test
-    fun connectDisabledWhileGenerating() {
-        show(previewContent().copy(generating = true))
-
-        composeRule.onNodeWithText(string(R.string.api_connect)).assertIsNotEnabled()
     }
 
     @Test
@@ -246,7 +221,7 @@ class ApiConnectionsContentTest {
     }
 
     @Test
-    fun testMessageDisabledWhenNotConnectedOrGenerating() {
+    fun testMessageAndConnectWaitWhileGenerating_andTestMessageWithoutAConnection() {
         var state by mutableStateOf<ApiConnectionsUiState>(openRouter())
         composeRule.setContent {
             TravelingTavernTheme { ApiConnectionsContent(state, TextFieldState(), ApiConnectionsActions()) }
@@ -255,6 +230,7 @@ class ApiConnectionsContentTest {
 
         state = previewContent().copy(generating = true)
         composeRule.onNodeWithText(string(R.string.api_test_message)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.api_connect)).assertIsNotEnabled()
 
         state = previewContent().copy(testing = true)
         composeRule.onNodeWithText(string(R.string.api_test_sending)).assertIsNotEnabled()

@@ -1,7 +1,9 @@
 package com.tiffles.travelingtavern.ui.lorebooks
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -66,5 +68,35 @@ class LorebookEntryContentTest {
         show(LorebookEntryUiState.Editing(wood, isNew = false))
 
         composeRule.onNodeWithText(context.getString(R.string.discard_changes_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun saveAndDeleteFromTheMenuCallBack() {
+        show(LorebookEntryUiState.Editing(wood, isNew = false))
+
+        composeRule.onNodeWithText(context.getString(R.string.entry_save)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.lorebook_more_options)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.entry_delete)).performClick()
+
+        assertEquals(listOf("save", "delete"), calls)
+    }
+
+    @Test
+    fun aNewEntryHasNoDeleteMenu_andSaveWaitsWhileSaving() {
+        show(LorebookEntryUiState.Editing(wood, isNew = true, isWorking = true))
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.lorebook_more_options)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.entry_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun aFailedLoadOffersRetry_withoutSave() {
+        show(LorebookEntryUiState.LoadFailed)
+
+        composeRule.onNodeWithText(context.getString(R.string.entry_load_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.entry_save)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.lorebook_retry)).performClick()
+
+        assertEquals(listOf("retry"), calls)
     }
 }

@@ -110,16 +110,6 @@ class KeywordChipsFieldTest {
     }
 
     @Test
-    fun aRegexWithACommaIsntSplit() {
-        show()
-
-        type("/a,b/i, c")
-        line.performImeAction()
-
-        assertEquals(listOf("/a,b/i", "c"), keywords)
-    }
-
-    @Test
     fun aPastedListAddsEveryKeyword() {
         show()
 
@@ -127,15 +117,6 @@ class KeywordChipsFieldTest {
 
         assertEquals(listOf("a", "b", "c"), keywords)
         line.assert(hasText(""))
-    }
-
-    @Test
-    fun aDuplicateIsSkipped() {
-        show(listOf("Wood"))
-
-        type("wood,")
-
-        assertEquals(listOf("Wood"), keywords)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performScrollTo
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import java.time.Instant
@@ -93,11 +94,13 @@ class MemoryPromptsContentTest {
     }
 
     @Test
-    fun aTapOpensThePrompt_aBuiltinWithoutTextDoesNotOpen() {
+    fun aTapOpensThePrompt_aBuiltinWithoutTextDoesNotOpen_andNewPromptCallsBack() {
         show(ready())
         composeRule.onNodeWithText("Archivist").performClick()
         composeRule.onNodeWithText("Minimal").performClick()
         assertEquals(listOf(archivist), opened)
+        composeRule.onNodeWithText(text(R.string.mb_prompts_new)).performClick()
+        assertEquals(1, newTaps)
     }
 
     @Test
@@ -116,13 +119,6 @@ class MemoryPromptsContentTest {
         composeRule.onNodeWithContentDescription(text(R.string.mb_prompts_more, "Summary")).performClick()
         composeRule.onNodeWithText(text(R.string.mb_prompts_reset)).performClick()
         assertEquals(listOf(list.prompts[1] to PromptAction.Reset), picked)
-    }
-
-    @Test
-    fun newPromptIsTheOneFilledButton() {
-        show(ready())
-        composeRule.onNodeWithText(text(R.string.mb_prompts_new)).performClick()
-        assertEquals(1, newTaps)
     }
 
     @Test
@@ -216,19 +212,13 @@ class MemoryPromptsContentTest {
     }
 
     @Test
-    fun aPromptNamedLikeTheRestoreNoticeShowsWithIt() {
-        val prompts = MemoryPromptList(listOf(MemoryPrompt("reset", "Reset", "Text")), writable = true)
-        show(PromptsUiState.Ready(prompts, reset = PromptResetNotice(Instant.parse("2026-12-20T15:30:00Z"))))
+    fun promptsNamedLikeTheNoticesShowWithThem() {
+        val prompts = listOf(MemoryPrompt("reset", "Reset", "Text"), MemoryPrompt("unchecked", "Unchecked", "Text"))
+        show(PromptsUiState.Ready(MemoryPromptList(prompts, writable = false), reset = notice))
 
         composeRule.onNodeWithText(text(R.string.mb_prompts_restore)).assertIsDisplayed()
-        composeRule.onNodeWithText("Reset").assertIsDisplayed()
-    }
-
-    @Test
-    fun aPromptNamedLikeTheUncheckedNoticeShowsWithIt() {
-        show(PromptsUiState.Ready(MemoryPromptList(listOf(MemoryPrompt("unchecked", "Unchecked", "Text")), writable = false)))
-
         composeRule.onNodeWithText(text(R.string.mb_prompts_unchecked)).assertIsDisplayed()
-        composeRule.onNodeWithText("Unchecked").assertIsDisplayed()
+        composeRule.onNodeWithText("Reset").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Unchecked").performScrollTo().assertIsDisplayed()
     }
 }

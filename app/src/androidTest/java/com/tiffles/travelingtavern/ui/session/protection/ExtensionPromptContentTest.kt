@@ -41,18 +41,12 @@ class ExtensionPromptContentTest {
     }
 
     @Test
-    fun installButton() {
+    fun installAndNotNowCallBack() {
         show(ExtensionPromptUiState(prompt = true))
 
         composeRule.onNodeWithText(string(R.string.protection_prompt_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.protection_install)).performClick()
         assertEquals(1, installs)
-    }
-
-    @Test
-    fun notNowButton() {
-        show(ExtensionPromptUiState(prompt = true))
-
         composeRule.onNodeWithText(string(R.string.protection_not_now)).performClick()
         assertEquals(1, notNow)
     }

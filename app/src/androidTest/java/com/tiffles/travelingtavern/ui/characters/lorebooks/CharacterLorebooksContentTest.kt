@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
@@ -50,6 +51,7 @@ class CharacterLorebooksContentTest {
 
     private val opened = mutableListOf<String>()
     private val untied = mutableListOf<String>()
+    private val bannerTaps = mutableListOf<String>()
     private var adds = 0
 
     private fun show(state: CharacterLorebooksUiState) {
@@ -61,8 +63,8 @@ class CharacterLorebooksContentTest {
                     onOpenLorebook = { opened += it },
                     onUntie = { untied += it },
                     onAdd = { adds++ },
-                    onRetry = {},
-                    onOpenServerSettings = {},
+                    onRetry = { bannerTaps += "retry" },
+                    onOpenServerSettings = { bannerTaps += "server" },
                     onOpenFullSillyTavern = {}
                 )
             }
@@ -70,6 +72,17 @@ class CharacterLorebooksContentTest {
     }
 
     // ---- Screen ---------------------------------------------------------------------------
+
+    @Test
+    fun unreachableShowsTheBanner_RetryAndServerSettingsCallBack() {
+        show(CharacterLorebooksUiState.Error(PageError.Unreachable))
+
+        composeRule.onNodeWithText(string(R.string.banner_unreachable)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.webview_server_settings)).performClick()
+
+        assertEquals(listOf("retry", "server"), bannerTaps)
+    }
 
     @Test
     fun showsThePrimaryCardAndTheAdditionalRows() {
@@ -173,13 +186,15 @@ class CharacterLorebooksContentTest {
     }
 
     @Test
-    fun tiedLorebooksAreChecked_andThePrimaryIsLocked() {
+    fun tiedLorebooksAreChecked_thePrimaryIsLocked_andAddWaitsForAPick() {
         showSheet()
 
         composeRule.onNodeWithText("Harbor City").assertIsOn().assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.character_lorebooks_in_card)).assertIsDisplayed()
         composeRule.onNodeWithText("Quinn Family").assertIsOn().assertIsEnabled()
         composeRule.onNodeWithText("Old Docks").assertIsOff()
+        // Nothing picked yet. The heading reads the same as the button, so find that by its role.
+        composeRule.onNode(hasText(string(R.string.character_lorebooks_add)) and hasClickAction()).assertIsNotEnabled()
     }
 
     @Test
@@ -200,14 +215,6 @@ class CharacterLorebooksContentTest {
         composeRule.onNodeWithText("Quinn Family").performClick()
 
         assertEquals(listOf("Quinn Family"), untied)
-    }
-
-    @Test
-    fun withNothingPickedAddIsOff() {
-        showSheet()
-
-        // The heading reads the same, so find the button by its role.
-        composeRule.onNode(hasText(string(R.string.character_lorebooks_add)) and hasClickAction()).assertIsNotEnabled()
     }
 
     @Test

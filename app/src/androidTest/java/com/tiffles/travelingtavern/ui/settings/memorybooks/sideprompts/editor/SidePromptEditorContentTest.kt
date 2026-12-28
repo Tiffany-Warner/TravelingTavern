@@ -34,6 +34,7 @@ class SidePromptEditorContentTest {
     private var overwrites = 0
     private var discards = 0
     private var fullTaps = 0
+    private var backs = 0
 
     private fun show(state: SidePromptEditorUiState, reload: PromptReload = PromptReload.Idle) = composeRule.setContent {
         TravelingTavernTheme {
@@ -41,6 +42,7 @@ class SidePromptEditorContentTest {
                 uiState = state,
                 reload = reload,
                 actions = SidePromptEditorActions(
+                    onBack = { backs++ },
                     onSave = { saves++ },
                     onOverwrite = { overwrites++ },
                     onDiscard = { discards++ },
@@ -51,7 +53,7 @@ class SidePromptEditorContentTest {
     }
 
     @Test
-    fun showsTheThreeFields_whenItRuns_andWhereTheRestIsSetUp() {
+    fun showsTheThreeFields_whenItRuns_andWhereTheRestIsSetUp_andSaveWaitsForAChange() {
         show(previewSideEditing())
 
         composeRule.onNodeWithText(text(R.string.mb_side_edit_title)).assertIsDisplayed()
@@ -61,11 +63,6 @@ class SidePromptEditorContentTest {
         composeRule.onNodeWithText("Analyze the scene for plot threads.").assertIsDisplayed()
         composeRule.onNodeWithText("=== Plot Points ===").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_prompt_save_note)).assertIsDisplayed()
-    }
-
-    @Test
-    fun saveIsOffWithoutChanges_andOnWithThem() {
-        show(previewSideEditing())
         composeRule.onNodeWithText(text(R.string.mb_prompt_save)).assertIsNotEnabled()
     }
 
@@ -127,8 +124,18 @@ class SidePromptEditorContentTest {
     }
 
     @Test
-    fun goneAndUnreadableStates() {
+    fun unreadableOffersFullSillyTavern() {
         show(SidePromptEditorUiState.Unreadable)
         composeRule.onNodeWithText(text(R.string.mb_side_unreadable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_settings_open_full)).performClick()
+        assertEquals(1, fullTaps)
+    }
+
+    @Test
+    fun aPromptThatIsGoneSaysSo_andGoesBack() {
+        show(SidePromptEditorUiState.Gone)
+        composeRule.onNodeWithText(text(R.string.mb_side_gone)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.chat_back)).performClick()
+        assertEquals(1, backs)
     }
 }

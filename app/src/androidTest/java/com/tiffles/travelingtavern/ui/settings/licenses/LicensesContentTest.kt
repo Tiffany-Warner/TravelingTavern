@@ -54,17 +54,11 @@ class LicensesContentTest {
     }
 
     @Test
-    fun sourceLinkOpensTheSource() {
+    fun sourceLinkOpensTheSource_andBackLeaves() {
         show()
 
         composeRule.onNodeWithText(string(R.string.licenses_source)).performClick()
         assertEquals(1, sourceOpens)
-    }
-
-    @Test
-    fun backLeaves() {
-        show()
-
         composeRule.onNodeWithContentDescription(string(R.string.licenses_back)).performClick()
         assertEquals(1, backs)
     }

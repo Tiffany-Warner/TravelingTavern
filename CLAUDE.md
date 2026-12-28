@@ -23,7 +23,7 @@ The owner's working notes live in `context/`, which is local only (gitignored) a
 git submodule update --init  # if extension/ is empty; the build needs extension/session-lease.js
 ./gradlew build              # full project build — run before every commit
 ./gradlew assembleDebug      # build debug APK
-./gradlew test               # run unit tests
+./gradlew test               # run unit tests and, without an emulator, the Compose UI tests
 ./gradlew connectedDebugAndroidTest  # run Compose UI tests on a connected emulator/device
 ./gradlew lint               # run lint checks
 ```
@@ -39,7 +39,7 @@ git submodule update --init  # if extension/ is empty; the build needs extension
 - **OkHttp** for direct HTTP calls; **Coil** for images
 - **Kotlin Serialization** for JSON (bridge messages, lease files, SillyTavern API requests)
 - **Coroutines** and `StateFlow` for async work and UI state
-- **JUnit 4**, **MockK** and `kotlinx-coroutines-test` for unit tests; Compose UI tests in `androidTest/`
+- **JUnit 4**, **MockK** and `kotlinx-coroutines-test` for unit tests; Compose UI tests in `androidTest/`, which **Robolectric** also runs without an emulator
 - AGP 9 with its built-in Kotlin, Java 17
 - Min SDK 31 (Android 12), Target SDK 37, Compile SDK 37.2
 

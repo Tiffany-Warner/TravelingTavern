@@ -87,4 +87,32 @@ class PageStateOverlayTest {
         assertEquals(true, retried)
         assertEquals(true, opened)
     }
+
+    @Test
+    fun unreachableOffersRetryAndServerSettings() =
+        offersRetryAndServerSettings(PageError.Unreachable, string(R.string.connect_result_unreachable))
+
+    @Test
+    fun aRefusedLoginOffersRetryAndServerSettings() =
+        offersRetryAndServerSettings(PageError.AuthFailed, string(R.string.webview_error_auth_failed))
+
+    private fun offersRetryAndServerSettings(error: PageError, message: String) {
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            TravelingTavernTheme {
+                PageStateOverlay(
+                    pageState = PageState.Error(error),
+                    onRetry = { calls += "retry" },
+                    onOpenServerSettings = { calls += "server" },
+                    onOpenFullSillyTavern = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(message).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_open_full)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.webview_server_settings)).performClick()
+        assertEquals(listOf("retry", "server"), calls)
+    }
 }

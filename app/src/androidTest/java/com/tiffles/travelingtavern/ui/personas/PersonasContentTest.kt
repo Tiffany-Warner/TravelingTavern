@@ -54,13 +54,14 @@ class PersonasContentTest {
     }
 
     @Test
-    fun cardsShowNamesAndBadges() {
+    fun cardsShowNamesAndBadges_withTheMenuClosed() {
         show(PersonasUiState.Success(listOf(mira, rowan), inChat = true))
 
         composeRule.onNodeWithText("Mira").assertIsDisplayed()
         composeRule.onNodeWithText("Rowan").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.personas_badge_active)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.personas_badge_default)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.personas_action_edit)).assertDoesNotExist()
     }
 
     @Test
@@ -88,13 +89,6 @@ class PersonasContentTest {
     }
 
     @Test
-    fun menuIsClosedUntilOpened() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = false))
-
-        composeRule.onNodeWithText(string(R.string.personas_action_edit)).assertDoesNotExist()
-    }
-
-    @Test
     fun deleteAsksFirst() {
         show(PersonasUiState.Success(listOf(mira, rowan), inChat = false, confirmDelete = rowan))
 
@@ -117,10 +111,12 @@ class PersonasContentTest {
     }
 
     @Test
-    fun unreachableShowsTheBanner() {
+    fun unreachableShowsTheBannerWithRetry_andNoCreate() {
         show(PersonasUiState.Error(PageError.Unreachable))
 
-        composeRule.onNodeWithText("Mira").assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.banner_unreachable)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.personas_create)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        assertEquals(listOf("retry"), calls)
     }
 }

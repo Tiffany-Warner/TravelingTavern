@@ -97,16 +97,11 @@ class PersonaEditorContentTest {
     fun changePictureCallsBack() {
         show(PersonaEditorUiState.Editing(mira, mira, isNew = false))
 
+        // The ways to pick a picture are in the sheet, not on the page.
+        composeRule.onNodeWithText(context.getString(R.string.picture_browse_files)).assertDoesNotExist()
         composeRule.onNodeWithText(context.getString(R.string.picture_change)).performClick()
 
         assertEquals(listOf("picture"), calls)
-    }
-
-    @Test
-    fun browseFilesIsInTheSheetNotTheEditor() {
-        show(PersonaEditorUiState.Editing(mira, mira, isNew = false))
-
-        composeRule.onNodeWithText(context.getString(R.string.picture_browse_files)).assertDoesNotExist()
     }
 
     @Test
