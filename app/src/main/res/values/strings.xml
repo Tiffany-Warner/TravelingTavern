@@ -1054,6 +1054,8 @@
     <string name="large_picture_copy">Copy</string>
     <string name="large_picture_delete">Delete</string>
     <string name="large_picture_shows">What it shows</string>
+    <string name="large_picture_read">Your chat AI reads this text, not the picture.</string>
+    <string name="large_picture_hidden">Hidden from your chat AI.</string>
     <string name="large_picture_change">Change it</string>
     <string name="large_picture_previous">Previous picture</string>
     <string name="large_picture_next">Next picture</string>

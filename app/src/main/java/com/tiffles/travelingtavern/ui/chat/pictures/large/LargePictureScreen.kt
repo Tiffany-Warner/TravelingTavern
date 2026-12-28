@@ -61,6 +61,7 @@ fun LargePictureScreen(onBack: () -> Unit, viewModel: LargePictureViewModel, cha
             onNext = viewModel::next,
             onSave = viewModel::save,
             onCopy = viewModel::copy,
+            onToggleHidden = viewModel::toggleHidden,
             onChange = { change.open(shown.picture.toChange()) },
             onAskToDelete = viewModel::askToDelete,
             onDelete = viewModel::delete,
@@ -86,7 +87,8 @@ fun LargePictureContent(
         actions = actions,
         deleteMessage = stringResource(R.string.large_picture_delete_message),
         modifier = modifier,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        barAction = { HideFromAiButton(picture.isHidden, enabled = !state.isHiding, onClick = actions.onToggleHidden) }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val screenHeight = maxHeight
@@ -100,14 +102,14 @@ fun LargePictureContent(
                         PictureArrows(picture.index, picture.pictures.size, actions.onPrevious, actions.onNext, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
                     }
                 }
-                WhatItShows(picture.shown.shows, actions.onChange)
+                WhatItShows(picture.shown.shows, picture.isHidden, actions.onChange)
             }
         }
     }
 }
 
 @Composable
-private fun WhatItShows(text: String, onChange: () -> Unit) {
+private fun WhatItShows(text: String, isHidden: Boolean, onChange: () -> Unit) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.large_picture_shows),
@@ -116,6 +118,7 @@ private fun WhatItShows(text: String, onChange: () -> Unit) {
             modifier = Modifier.semantics { heading() }
         )
         Text(text, style = MaterialTheme.typography.bodyLarge)
+        WhoReadsIt(isHidden)
         ChangeButton(onChange)
     }
 }
@@ -139,7 +142,9 @@ private val previewState = LargePictureUiState(
         sendDate = "",
         name = "Ivy",
         index = 1,
-        pictures = List(3) { ShownPicture("$it", "", "Dark green raincoat with the hood down, on a rainy city street at night.") }
+        pictures = List(3) { ShownPicture("$it", "", "Dark green raincoat with the hood down, on a rainy city street at night.") },
+        messageId = 4,
+        isHidden = false
     )
 )
 

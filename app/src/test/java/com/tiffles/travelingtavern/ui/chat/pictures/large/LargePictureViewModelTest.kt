@@ -3,7 +3,9 @@ package com.tiffles.travelingtavern.ui.chat.pictures.large
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeChatPictureRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
+import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.pictures.OpenPicture
 import com.tiffles.travelingtavern.domain.model.pictures.PictureRemoval
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
@@ -49,7 +51,7 @@ class LargePictureViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun open(index: Int, count: Int) =
-        OpenPicture(chat, "d1", "Theo", index, List(count) { ShownPicture("p$it", "u$it", "shows $it") })
+        OpenPicture(chat, "d1", "Theo", index, List(count) { ShownPicture("p$it", "u$it", "shows $it") }, messageId = 4, isHidden = false)
 
     private fun TestScope.viewModel(picture: OpenPicture) = LargePictureViewModel(
         SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to chat.characterId)), pictures, phone, chats
@@ -126,6 +128,46 @@ class LargePictureViewModelTest {
         vm.delete()
         assertEquals(LargePictureUiState(open(0, 1)), vm.state)
         assertEquals(listOf<LargePictureEvent>(LargePictureEvent.NotDeleted(PictureStart.Busy)), events)
+    }
+
+    @Test
+    fun `hide from AI and back, once per tap`() = runTest(dispatcher) {
+        val vm = viewModel(open(0, 2))
+        chats.actionSuspends = true
+        vm.toggleHidden()
+        vm.toggleHidden()
+        assertTrue(vm.state.isHiding)
+        assertFalse(vm.state.picture.isHidden)
+        vm.next()
+        chats.releaseAction()
+        assertEquals(LargePictureUiState(open(1, 2).copy(isHidden = true)), vm.state)
+        vm.toggleHidden()
+        assertEquals(LargePictureUiState(open(1, 2)), vm.state)
+        assertEquals(listOf(Triple(4, "d1", MessageAction.Hide), Triple(4, "d1", MessageAction.Show)), chats.actions)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `a hide that failed says why and changes nothing`() = runTest(dispatcher) {
+        val vm = viewModel(open(0, 1))
+        listOf(ChatActionResult.Busy, ChatActionResult.TimedOut, ChatActionResult.Stale).forEach {
+            chats.actionResult = it
+            vm.toggleHidden()
+            assertEquals(LargePictureUiState(open(0, 1)), vm.state)
+        }
+        assertEquals(listOf(PictureStart.Busy, PictureStart.Failed, PictureStart.Stale).map(LargePictureEvent::NotHidden), events)
+        assertEquals(1, chats.reloadCalls)
+    }
+
+    @Test
+    fun `a late answer leaves another picture alone`() = runTest(dispatcher) {
+        val vm = viewModel(open(0, 1))
+        chats.actionSuspends = true
+        vm.toggleHidden()
+        val other = open(0, 1).copy(sendDate = "d2", messageId = 6)
+        vm.open(other)
+        chats.releaseAction()
+        assertEquals(LargePictureUiState(other), vm.state)
     }
 
     @Test

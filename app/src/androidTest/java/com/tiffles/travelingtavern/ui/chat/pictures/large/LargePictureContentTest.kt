@@ -51,7 +51,7 @@ class LargePictureContentTest {
     private fun show(content: @Composable () -> Unit) = composeRule.setContent { TravelingTavernTheme { content() } }
 
     private fun showPicture(index: Int, count: Int, change: LargePictureUiState.() -> LargePictureUiState = { this }) {
-        val picture = OpenPicture(ChatRef("Ivy.png", "Ivy - 1"), "d1", "Ivy", index, List(count) { ShownPicture("p$it", "", "A red boat $it") })
+        val picture = OpenPicture(ChatRef("Ivy.png", "Ivy - 1"), "d1", "Ivy", index, List(count) { ShownPicture("p$it", "", "A red boat $it") }, messageId = 4, isHidden = false)
         show {
             LargePictureContent(
                 state = LargePictureUiState(picture).change(),
@@ -61,6 +61,7 @@ class LargePictureContentTest {
                     onNext = { calls += "next" },
                     onSave = { calls += "save" },
                     onCopy = { calls += "copy" },
+                    onToggleHidden = { calls += "hide" },
                     onChange = { calls += "change" },
                     onAskToDelete = { calls += "ask" },
                     onDelete = { calls += "delete" },
@@ -76,13 +77,14 @@ class LargePictureContentTest {
         icon(R.string.large_picture_next).assertDoesNotExist()
         composeRule.onNodeWithText("A red boat 0").performScrollTo().assertIsDisplayed()
         icon(R.string.large_picture_save).performClick()
+        icon(R.string.chat_action_hide).performClick()
         icon(R.string.chat_more).performClick()
         text(R.string.large_picture_copy).performClick()
         icon(R.string.chat_more).performClick()
         text(R.string.large_picture_delete).performClick()
         text(R.string.large_picture_change).performScrollTo().performClick()
         icon(R.string.chat_back).performClick()
-        assertEquals(listOf<Any?>("save", "copy", "ask", "change", "back"), calls)
+        assertEquals(listOf<Any?>("save", "hide", "copy", "ask", "change", "back"), calls)
     }
 
     @Test
@@ -122,7 +124,7 @@ class LargePictureContentTest {
         composeRule.setContent {
             TravelingTavernTheme {
                 LargePictureContent(
-                    state = LargePictureUiState(OpenPicture(ChatRef("Ivy.png", "Ivy - 1"), "d1", "Ivy", 1, List(3) { ShownPicture("p$it", "", "A red boat $it") })),
+                    state = LargePictureUiState(OpenPicture(ChatRef("Ivy.png", "Ivy - 1"), "d1", "Ivy", 1, List(3) { ShownPicture("p$it", "", "A red boat $it") }, messageId = 4, isHidden = false)),
                     actions = LargePictureActions(),
                     modifier = Modifier.requiredSize(width = 400.dp, height = 320.dp)
                 )
@@ -130,6 +132,22 @@ class LargePictureContentTest {
         }
         icon(R.string.large_picture_next).assertIsDisplayed()
         composeRule.onNodeWithText("A red boat 1").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aHiddenPicture_saysSo_andCanBeShownAgain() {
+        showPicture(index = 0, count = 1) { copy(picture = picture.copy(isHidden = true)) }
+        icon(R.string.chat_action_hide).assertDoesNotExist()
+        text(R.string.large_picture_read).assertDoesNotExist()
+        text(R.string.large_picture_hidden).performScrollTo().assertIsDisplayed()
+        icon(R.string.chat_action_show).performClick()
+        assertEquals(listOf<Any?>("hide"), calls)
+    }
+
+    @Test
+    fun whileHiding_theButtonIsOff() {
+        showPicture(index = 0, count = 1) { copy(isHiding = true) }
+        icon(R.string.chat_action_hide).assertIsNotEnabled()
     }
 
     @Test

@@ -61,10 +61,11 @@ class ChatPictureRepositoryImplTest {
     private fun picture(name: String) = """{"path":"/user/images/Theo & Co/$name","shows":"shows $name"}"""
 
     private fun message(index: Int, vararg names: String) =
-        """"characterId":"Theo.png","chatFile":"Theo - 1","sendDate":"d1","name":"Theo","index":$index,"pictures":[${names.joinToString { picture(it) }}]"""
+        """"characterId":"Theo.png","chatFile":"Theo - 1","sendDate":"d1","name":"Theo","index":$index,"messageId":4,"isHidden":true,"pictures":[${names.joinToString { picture(it) }}]"""
 
     private fun open(index: Int, vararg names: String) = OpenPicture(
-        chat, "d1", "Theo", index, names.map { ShownPicture("/user/images/Theo & Co/$it", "http://192.0.2.1:8000/user/images/Theo%20&%20Co/$it", "shows $it") }
+        chat, "d1", "Theo", index, names.map { ShownPicture("/user/images/Theo & Co/$it", "http://192.0.2.1:8000/user/images/Theo%20&%20Co/$it", "shows $it") },
+        messageId = 4, isHidden = true
     )
 
     @Before
