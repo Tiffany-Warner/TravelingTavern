@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.domain.model.expressions.ExpressionChange
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionFile
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionsResult
+import com.tiffles.travelingtavern.domain.repository.EmotionRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,7 @@ class ExpressionRepositoryImpl @Inject constructor(
     private val loaded: LoadedPictures,
     private val foreground: AppForegroundTracker,
     private val returnCheck: ReturnCheck,
+    private val emotions: EmotionRepository,
     @param:ApplicationScope private val scope: CoroutineScope
 ) : ExpressionRepository {
 
@@ -48,7 +50,7 @@ class ExpressionRepositoryImpl @Inject constructor(
 
     override suspend fun load(characterId: String, hadSome: Boolean): ExpressionsResult {
         val first = read(characterId)
-        return if (hadSome && first == NONE) read(characterId) else first
+        return if (hadSome && first is ExpressionsResult.Loaded && first.pictures.isEmpty()) read(characterId) else first
     }
 
     private suspend fun read(characterId: String): ExpressionsResult {
@@ -58,7 +60,7 @@ class ExpressionRepositoryImpl @Inject constructor(
             }
         } as? BridgeMessage.Expressions ?: return ExpressionsResult.NoAnswer
         return when {
-            answer.ok -> servers.observe().first()?.let { ExpressionsResult.Loaded(answer.toDomain(it.baseUrl)) } ?: ExpressionsResult.Failed
+            answer.ok -> servers.observe().first()?.let { ExpressionsResult.Loaded(answer.toDomain(it.baseUrl), answer.asksAi) } ?: ExpressionsResult.Failed
             answer.error == "noAnswer" -> ExpressionsResult.NoAnswer
             answer.error == "login" -> ExpressionsResult.LoginRefused
             else -> ExpressionsResult.Failed
@@ -110,6 +112,7 @@ class ExpressionRepositoryImpl @Inject constructor(
         val isTheNewOne = new != null && new.url != old?.url && new.paths.first().substringBeforeLast("?t=").endsWith("/${emotion.label}.${file.type}")
         val isDone = answer?.ok == true || isTheNewOne
         if (isDone && new != null) loaded.forget(new.url)
+        if (isDone) emotions.prepareOnce()
         Log.i(TAG, "Adding a picture ended: ok=${answer?.ok} error=${answer?.error} isDone=$isDone")
         return Attempt(ExpressionChange(isDone, after), mayBeSent = true)
     }
@@ -167,7 +170,6 @@ class ExpressionRepositoryImpl @Inject constructor(
 
     internal companion object {
         private const val TAG = "Expressions"
-        private val NONE = ExpressionsResult.Loaded(emptyMap())
 
         /** SillyTavern may still be starting; then the page's own 20 s. */
         val LIST_LIMIT = 40.seconds

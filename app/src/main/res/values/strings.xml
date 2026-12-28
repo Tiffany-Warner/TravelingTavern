@@ -1085,6 +1085,13 @@
     <string name="expressions_info_how">After each reply, SillyTavern works out the emotion on your computer, and the matching picture shows. This doesn\'t use your AI and costs nothing. It works best in English.</string>
     <string name="expressions_info_zip">A ZIP file can add many at once: name the pictures after the emotions, like joy.png.</string>
     <string name="expressions_add_zip">Add many from a ZIP file</string>
+    <string name="expressions_emotions_running">Getting emotions ready…</string>
+    <string name="expressions_emotions_running_how">Your computer downloads about 70 MB, only this once. You can keep chatting. Until it\'s done, the picture doesn\'t change.</string>
+    <string name="expressions_emotions_failed">Emotions aren\'t ready</string>
+    <string name="expressions_emotions_failed_how">Your computer couldn\'t finish the download. Check that it\'s online. Until then, the picture doesn\'t change.</string>
+    <string name="expressions_emotions_no_answer">Couldn\'t tell if emotions are ready.</string>
+    <string name="expressions_emotions_again">Try again</string>
+    <string name="expressions_asks_ai">SillyTavern itself also asks your AI for an emotion, when a chat opens and after each reply. The app doesn\'t need that. You can change it in full SillyTavern, under Character Expressions.</string>
     <string name="expressions_change">Change picture</string>
     <string name="expressions_moving">Moving pictures show as a still for now.</string>
     <string name="expressions_empty_cell">Add a picture for %1$s</string>

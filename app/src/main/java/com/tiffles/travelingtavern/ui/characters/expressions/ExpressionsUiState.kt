@@ -1,13 +1,15 @@
 package com.tiffles.travelingtavern.ui.characters.expressions
 
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
+import com.tiffles.travelingtavern.domain.model.expressions.EmotionPreparation
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionZip
 import com.tiffles.travelingtavern.ui.components.PicturesProblem
 
 /**
  * [name]: the character's, empty while it isn't known. [pictures]: null until they were read once. [reads]: how often that worked.
- * [adding]: the emotion whose picture is on its way; the others wait. [crop]: the picture to frame first.
+ * [adding]: the emotion whose picture is on its way; the others wait. [crop]: the picture to frame first. [preparation]: how far
+ * SillyTavern is with telling emotions apart; null: nothing to say. [asksAi]: SillyTavern itself asks the chat's AI for emotions.
  */
 data class ExpressionsUiState(
     val name: String = "",
@@ -17,7 +19,9 @@ data class ExpressionsUiState(
     val adding: Emotion? = null,
     val sheet: ExpressionSheet? = null,
     val removal: ExpressionRemoval? = null,
-    val crop: String? = null
+    val crop: String? = null,
+    val preparation: EmotionPreparation? = null,
+    val asksAi: Boolean = false
 ) {
     /** Something is sent, or about to be: a list read meanwhile would change what the user was told. */
     val isChanging: Boolean

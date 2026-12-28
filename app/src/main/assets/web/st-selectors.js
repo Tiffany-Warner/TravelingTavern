@@ -482,6 +482,27 @@
             overrides: 'expressionOverrides',
             overrideName: 'name',
             overrideFolder: 'path',
+            /**
+             * POST { text } → { classification: [{ label, score }] }, the best first (`src/endpoints/classify.js`): the emotion, worked
+             * out on the server itself. The first call downloads the model and answers only then; 500 when that fails.
+             */
+            classifyPath: '/api/extra/classify',
+            classifyText: 'text',
+            classification: 'classification',
+            score: 'score',
+            /** The extension's name among those turned off, and in extensionSettings its settings; `api` says who works the emotion out. */
+            extension: 'expressions',
+            disabledExtensions: 'disabledExtensions',
+            settings: 'expressions',
+            api: 'api',
+            /** `EXPRESSION_API.llm`: the AI of the chat. */
+            mainApi: 2,
+            /** utils.js. */
+            trimToEndSentence: 'trimToEndSentence',
+            trimToStartSentence: 'trimToStartSentence',
+            /** message.extra.type of a line by the narrator. */
+            extraType: 'type',
+            narrator: 'narrator',
         }),
         /**
          * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a

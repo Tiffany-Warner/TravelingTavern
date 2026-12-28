@@ -132,6 +132,9 @@ object BridgeMessageParser {
             "galleryDeleted" -> decode(obj, BridgeMessage.GalleryDeleted.serializer())
             "expressions" -> decode(obj, BridgeMessage.Expressions.serializer())
             "expressionResult" -> decode(obj, BridgeMessage.ExpressionResult.serializer())
+            "emotion" -> decode(obj, BridgeMessage.Emotion.serializer())
+            "emotionsReady" -> BridgeMessage.EmotionsReady
+            "emotionsPrepared" -> decode(obj, BridgeMessage.EmotionsPrepared.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

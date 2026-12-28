@@ -122,7 +122,7 @@
     let asking = 0;
 
     /**
-     * Runs [work], which asks a service for something the user tapped for, and answers what it answers. The app keeps its
+     * Runs [work], which asks a service for something the user tapped for, or SillyTavern for an emotion, and answers what it answers. The app keeps its
      * process going meanwhile (`serviceRequest`): Android 15 cuts the connections of an app that is left, and the WebView
      * then sends the same request again on return, which a service may charge for twice.
      */
@@ -4817,7 +4817,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, real-time.js, presets.js, visual-novel.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -4943,6 +4943,8 @@
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
+        /** The same, for something the page does on its own: it never makes the app offer Refresh. */
+        chatBeingRead: function () { return chatIncomplete(context()); },
         /** For an action the user asked for, like `chatIncomplete`. */
         chatLoadFailed: function () { return chatLoadFailed() && refusesChatWrite(context()); },
         incompleteError: incompleteError,

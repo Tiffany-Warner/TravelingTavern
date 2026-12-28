@@ -3,12 +3,14 @@ package com.tiffles.travelingtavern.ui.characters.expressions
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeEmotionRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
+import com.tiffles.travelingtavern.domain.model.expressions.EmotionPreparation
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionChange
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionFile
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
@@ -46,6 +48,7 @@ class ExpressionsViewModelTest {
     private val characters = FakeCharacterRepository()
     private val page = FakePageRepository()
     private val saved = SavedStateHandle(mapOf(Routes.FullScreen.Expressions.ARG_CHARACTER_ID to "Ivy.png"))
+    private val emotions = FakeEmotionRepository()
     private val events = mutableListOf<ExpressionEvent>()
 
     /** What SillyTavern has. */
@@ -114,7 +117,7 @@ class ExpressionsViewModelTest {
 
     private fun picture(name: String) = ExpressionPicture(name, listOf(name))
 
-    private fun TestScope.viewModel() = ExpressionsViewModel(saved, characters, page, expressions, picked, AddExpressionsFromZipUseCase(expressions, picked)).also { vm ->
+    private fun TestScope.viewModel() = ExpressionsViewModel(saved, characters, page, expressions, picked, AddExpressionsFromZipUseCase(expressions, picked), emotions).also { vm ->
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
         vm.load()
@@ -122,6 +125,27 @@ class ExpressionsViewModelTest {
 
     private val ExpressionsViewModel.state get() = uiState.value
     private val ExpressionsViewModel.zip get() = state.sheet as ExpressionSheet.ZipOpen
+
+    @Test
+    fun `how getting ready goes shows, and Try again asks again`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertNull(vm.state.preparation)
+        EmotionPreparation.entries.forEach {
+            emotions.preparation.value = it
+            assertEquals(it, vm.state.preparation)
+        }
+        vm.prepareAgain()
+        assertEquals(1, emotions.againAsked)
+    }
+
+    @Test
+    fun `whether SillyTavern itself asks the AI is read with the pictures`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertFalse(vm.state.asksAi)
+        end = ExpressionsResult.Loaded(there.toMap(), asksAi = true)
+        vm.load()
+        assertTrue(vm.state.asksAi)
+    }
 
     private fun ExpressionsViewModel.pickZip(vararg emotions: Emotion) {
         look = ZipLook.Found(ExpressionZip("content://zip", emotions.withIndex().associate { it.value to it.index }))

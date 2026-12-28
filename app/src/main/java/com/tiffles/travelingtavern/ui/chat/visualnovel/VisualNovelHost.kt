@@ -31,7 +31,15 @@ fun VisualNovelUiState.sceneOf(chat: ChatUiState, isPicking: Boolean, isTallEnou
     val look = settings?.takeIf { it.isOn } ?: return null
     if (isPicking || !isTallEnough) return null
     if (chat !is ChatUiState.Loading && chat !is ChatUiState.Ready) return null
-    return VisualNovelScene(characterId, shownPortraitUrl.takeIf { chat is ChatUiState.Ready }, tint ?: NeutralTint, look.messages, look.room)
+    val isPictureKnown = chat is ChatUiState.Ready && expression.isKnown
+    return VisualNovelScene(
+        characterId = characterId,
+        pictureUrl = (expression.url ?: shownPortraitUrl).takeIf { isPictureKnown },
+        portraitUrl = shownPortraitUrl.takeIf { isPictureKnown },
+        tint = tint ?: NeutralTint,
+        messages = look.messages,
+        room = look.room
+    )
 }
 
 /**

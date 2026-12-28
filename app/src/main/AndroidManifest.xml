@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Granted without asking. Tells whether the phone is on Wi-Fi: only then a character's pictures load ahead. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Asked for at runtime: at the first voice note, or when the SillyTavern page requests the mic or camera. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />

@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.chat.visualnovel
 import android.content.Context
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +26,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -47,6 +50,10 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toBitmap
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The character's picture behind a chat, over the whole screen, with one dark layer on it that makes all text readable. The app shell
@@ -62,8 +69,8 @@ fun VisualNovelPicture(scene: VisualNovelScene, inputBarHeight: Dp, shellTop: In
     val width = window.width
     val pictureHeight = width * PICTURE_HEIGHT
     Box(modifier.fillMaxSize().background(scene.base).clipToBounds()) {
-        val url = scene.portraitUrl ?: return@Box
-        key(scene.characterId) { Portrait(url, width, with(density) { pictureHeight.toDp() }) }
+        val url = scene.pictureUrl ?: return@Box
+        key(scene.characterId) { CharacterPicture(url, scene.portraitUrl, width, with(density) { pictureHeight.toDp() }) }
         val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val keyboard = bars.union(WindowInsets.ime)
         // The insets are read while drawing, so a moving keyboard only draws this again.
@@ -83,42 +90,51 @@ fun VisualNovelPicture(scene: VisualNovelScene, inputBarHeight: Dp, shellTop: In
 }
 
 /**
- * The portrait at [url], as wide as the window; another shape than 2:3 is cut, its top kept. Shows once it is loaded; a new address
- * takes the old picture's place only then, and one that can't be loaded leaves it. Asked for again when the app comes back.
+ * The picture at [url], as wide as the window; another shape than 2:3 is cut, its top kept. Shows once it is loaded; a new address
+ * takes the old picture's place only then, and one that can't be loaded leaves it, or shows [portraitUrl] when nothing shows yet.
+ * Asked for again when the app comes back.
  */
 @Composable
-private fun Portrait(url: String, width: Int, height: Dp) {
+private fun CharacterPicture(url: String, portraitUrl: String?, width: Int, height: Dp) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf<ImageBitmap?>(null) }
     var under by remember { mutableStateOf<ImageBitmap?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var hasFailed by remember { mutableStateOf(false) }
     val alpha = remember { Animatable(0f) }
+    val portrait by rememberUpdatedState(portraitUrl)
     LaunchedEffect(url, width, attempt) {
-        val picture = loadPortrait(context, url, width)
-        hasFailed = picture == null
-        if (picture == null) {
-            // A new address can come while the last picture still fades in.
-            alpha.snapTo(1f)
+        // At once when the phone's animations are off.
+        suspend fun fadeIn() {
+            alpha.animateTo(1f, tween(FADE.inWholeMilliseconds.toInt()))
             under = null
-            return@LaunchedEffect
         }
+        // A new address can come while the last picture still fades in: that goes on while the new one loads.
+        val lastFade = if (shown != null && alpha.value < 1f) launch { fadeIn() } else null
+        val asked = loadPicture(context, url, width)
+        hasFailed = asked == null
+        // The portrait's address can come later than an answer that there is no picture.
+        val instead = if (asked == null && shown == null) snapshotFlow { portrait }.filterNotNull().first().takeIf { it != url } else null
+        val picture = asked ?: instead?.let { loadPicture(context, it, width) }
+        lastFade?.join()
+        if (picture == null) return@LaunchedEffect
         under = shown
         alpha.snapTo(0f)
         shown = picture
-        alpha.animateTo(1f)
-        under = null
+        fadeIn()
     }
     LifecycleResumeEffect(Unit) {
         if (hasFailed) attempt++
         onPauseOrDispose {}
     }
-    under?.let { PortraitImage(it, height) }
-    shown?.let { PortraitImage(it, height, Modifier.graphicsLayer { this.alpha = alpha.value }) }
+    // Behind a see-through picture the old one goes as the new one comes; behind any other it stays, or the background would show.
+    val isSeeThrough = shown?.hasAlpha == true
+    under?.let { FittedPicture(it, height, Modifier.graphicsLayer { this.alpha = if (isSeeThrough) 1f - alpha.value else 1f }) }
+    shown?.let { FittedPicture(it, height, Modifier.graphicsLayer { this.alpha = alpha.value }) }
 }
 
 @Composable
-private fun PortraitImage(picture: ImageBitmap, height: Dp, modifier: Modifier = Modifier) = Image(
+private fun FittedPicture(picture: ImageBitmap, height: Dp, modifier: Modifier = Modifier) = Image(
     bitmap = picture,
     contentDescription = null,
     contentScale = ContentScale.Crop,
@@ -126,7 +142,7 @@ private fun PortraitImage(picture: ImageBitmap, height: Dp, modifier: Modifier =
     modifier = modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(height)
 )
 
-private suspend fun loadPortrait(context: Context, url: String, width: Int): ImageBitmap? {
+private suspend fun loadPicture(context: Context, url: String, width: Int): ImageBitmap? {
     val request = ImageRequest.Builder(context)
         .data(url)
         .size(width, (width * PICTURE_HEIGHT).toInt())
@@ -159,3 +175,6 @@ private fun LightBarIcons(isBehindStatusBar: Boolean) {
 
 /** A picture is 2:3, as SillyTavern's portraits are. */
 private const val PICTURE_HEIGHT = 1.5f
+
+/** One picture into the next. */
+private val FADE = 250.milliseconds

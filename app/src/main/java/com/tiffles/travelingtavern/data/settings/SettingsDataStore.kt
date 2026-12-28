@@ -37,6 +37,9 @@ object SettingsKeys {
     /** The sheet that explains visual novel mode was shown. */
     val VISUAL_NOVEL_INTRO_SEEN = booleanPreferencesKey("visual_novel_intro_seen")
 
+    /** The servers whose SillyTavern has its model for emotions, by address. */
+    val EMOTIONS_READY = stringSetPreferencesKey("emotions_ready")
+
     /** The voices chosen for characters among this phone's, as JSON by server. */
     val PHONE_VOICES = stringPreferencesKey("phone_voices")
 

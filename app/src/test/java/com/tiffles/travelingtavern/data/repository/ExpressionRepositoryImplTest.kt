@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.lifecycle.AppForegroundTracker
 import com.tiffles.travelingtavern.data.media.LoadedPictures
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.session.ReturnCheck
+import com.tiffles.travelingtavern.domain.FakeEmotionRepository
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionChange
@@ -52,7 +53,8 @@ class ExpressionRepositoryImplTest {
     }
     private val foreground = AppForegroundTracker().apply { onStart(mockk()) }
     private val returnCheck = ReturnCheck()
-    private val repository = ExpressionRepositoryImpl(bridge, client, lease, servers, loaded, foreground, returnCheck, scope.backgroundScope)
+    private val emotions = FakeEmotionRepository()
+    private val repository = ExpressionRepositoryImpl(bridge, client, lease, servers, loaded, foreground, returnCheck, emotions, scope.backgroundScope)
     private val logged = mutableListOf<String>()
 
     /** What SillyTavern's list says, one after another; the last one stays. */
@@ -111,6 +113,26 @@ class ExpressionRepositoryImplTest {
             assertEquals(end, repository.load("Ivy.png", hadSome = true))
         }
         assertFalse(logged.any { "Ivy" in it || "joy" in it })
+    }
+
+    @Test
+    fun `an added picture has SillyTavern get its model, one that wasn't added doesn't`() = scope.runTest {
+        lists += listOf(list(), list())
+        onSend = answers(""""ok":false,"error":"failed"""")
+        assertFalse(add().isDone)
+        assertEquals(0, emotions.onceAsked)
+        lists.clear()
+        lists += listOf(list(), list("joy.webp?t=1"))
+        onSend = answers(""""ok":true""")
+        assertTrue(add().isDone)
+        assertEquals(1, emotions.onceAsked)
+    }
+
+    @Test
+    fun `whether SillyTavern itself asks the AI comes along with the list`() = scope.runTest {
+        lists += list() + ""","asksAi":true"""
+        assertEquals(ExpressionsResult.Loaded(emptyMap(), asksAi = true), repository.load("Ivy.png", hadSome = true))
+        assertEquals("an empty list is still asked for twice", 2, listsAsked)
     }
 
     @Test

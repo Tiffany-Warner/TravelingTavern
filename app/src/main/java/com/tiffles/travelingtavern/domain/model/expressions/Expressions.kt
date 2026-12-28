@@ -10,7 +10,8 @@ data class ExpressionPicture(val url: String, val paths: List<String>) {
 
 /** What came of reading a character's expression pictures. */
 sealed interface ExpressionsResult {
-    data class Loaded(val pictures: Map<Emotion, ExpressionPicture>) : ExpressionsResult
+    /** [asksAi]: SillyTavern itself asks the chat's AI for the emotion of a reply. */
+    data class Loaded(val pictures: Map<Emotion, ExpressionPicture>, val asksAi: Boolean = false) : ExpressionsResult
 
     data object NoAnswer : ExpressionsResult
     data object LoginRefused : ExpressionsResult

@@ -626,6 +626,17 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `an emotion is read, and never shows in the log`() {
+        val emotion = parse("""{"v":1,"type":"emotion","characterId":"Ivy.png","chatFile":"one","label":"joy","score":0.8}""")
+        assertEquals(BridgeMessage.Emotion("Ivy.png", "one", "joy", 0.8), emotion)
+        assertEquals("Emotion", emotion.toString())
+        assertEquals(BridgeMessage.Emotion("Ivy.png", "one"), parse("""{"v":1,"type":"emotion","characterId":"Ivy.png","chatFile":"one","label":null,"score":0}"""))
+        assertNull(parse("""{"v":1,"type":"emotion","label":"joy"}"""))
+        assertEquals(BridgeMessage.EmotionsReady, parse("""{"v":1,"type":"emotionsReady"}"""))
+        assertEquals(BridgeMessage.EmotionsPrepared("r", ok = false, error = "failed"), parse("""{"v":1,"type":"emotionsPrepared","requestId":"r","ok":false,"error":"failed"}"""))
+    }
+
+    @Test
     fun `expression pictures are read, and never show in the log`() {
         val list = parse("""{"v":1,"type":"expressions","requestId":"r","ok":true,"files":[{"label":"joy","path":"/characters/Ivy/joy.png?t=1"}]}""")
         assertEquals(BridgeMessage.Expressions("r", ok = true, files = listOf(BridgeMessage.Expressions.Item("/characters/Ivy/joy.png?t=1"))), list)

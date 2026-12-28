@@ -51,6 +51,8 @@ import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
 import com.tiffles.travelingtavern.data.expressions.ImageDecoderMovingPictures
 import com.tiffles.travelingtavern.data.expressions.MovingPictures
 import com.tiffles.travelingtavern.data.expressions.PickedExpressionRepositoryImpl
+import com.tiffles.travelingtavern.data.media.CoilPictureAhead
+import com.tiffles.travelingtavern.data.repository.EmotionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ExpressionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.GalleryRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.OwnPictureRepositoryImpl
@@ -109,7 +111,9 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.EmotionRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
+import com.tiffles.travelingtavern.domain.repository.PictureAheadRepository
 import com.tiffles.travelingtavern.domain.repository.PickedExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.GalleryRepository
 import com.tiffles.travelingtavern.domain.repository.OwnPictureRepository
@@ -254,6 +258,12 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindExpressionRepository(impl: ExpressionRepositoryImpl): ExpressionRepository
+
+    @Binds
+    abstract fun bindEmotionRepository(impl: EmotionRepositoryImpl): EmotionRepository
+
+    @Binds
+    abstract fun bindPictureAheadRepository(impl: CoilPictureAhead): PictureAheadRepository
 
     @Binds
     abstract fun bindPickedExpressionRepository(impl: PickedExpressionRepositoryImpl): PickedExpressionRepository

@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.expressions.ExpressionsResult
 import com.tiffles.travelingtavern.domain.model.expressions.PickedExpression
 import com.tiffles.travelingtavern.domain.model.expressions.ZipLook
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.EmotionRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.PickedExpressionRepository
@@ -45,17 +46,21 @@ class ExpressionsViewModel @Inject constructor(
     private val page: PageRepository,
     private val expressions: ExpressionRepository,
     private val picked: PickedExpressionRepository,
-    private val addFromZip: AddExpressionsFromZipUseCase
+    private val addFromZip: AddExpressionsFromZipUseCase,
+    private val emotions: EmotionRepository
 ) : ViewModel() {
 
     private val characterId: String = checkNotNull(savedState[Routes.FullScreen.Expressions.ARG_CHARACTER_ID])
 
     private val state = MutableStateFlow(ExpressionsUiState())
 
-    val uiState: StateFlow<ExpressionsUiState> = combine(state, characters.characters, page.pageState) { now, library, pageState ->
+    val uiState: StateFlow<ExpressionsUiState> = combine(
+        state, characters.characters, page.pageState, emotions.preparation
+    ) { now, library, pageState, preparation ->
         now.copy(
             name = library?.find { it.id == characterId }?.name.orEmpty(),
-            problem = (pageState as? PageState.Error)?.let { PicturesProblem.NotConnected(it.error) } ?: now.problem
+            problem = (pageState as? PageState.Error)?.let { PicturesProblem.NotConnected(it.error) } ?: now.problem,
+            preparation = preparation
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ExpressionsUiState())
 
@@ -84,7 +89,7 @@ class ExpressionsViewModel @Inject constructor(
             val result = expressions.load(characterId, hadSome = !state.value.pictures.isNullOrEmpty())
             state.update { now ->
                 when (result) {
-                    is ExpressionsResult.Loaded -> now.withPictures(result.pictures)
+                    is ExpressionsResult.Loaded -> now.withPictures(result.pictures).copy(asksAi = result.asksAi)
                     ExpressionsResult.NoAnswer -> now.copy(problem = PicturesProblem.NotConnected(PageError.Unreachable))
                     ExpressionsResult.LoginRefused -> now.copy(problem = PicturesProblem.NotConnected(PageError.AuthFailed))
                     ExpressionsResult.Failed -> now.copy(problem = PicturesProblem.NotLoaded)
@@ -99,6 +104,9 @@ class ExpressionsViewModel @Inject constructor(
         viewModelScope.launch { if (page.pageState.first() is PageState.Error) page.retry() }
         load()
     }
+
+    /** Try again, after emotions didn't get ready. */
+    fun prepareAgain() = emotions.prepareAgain()
 
     /** A tap on the cell of [emotion]. */
     fun open(emotion: Emotion) {

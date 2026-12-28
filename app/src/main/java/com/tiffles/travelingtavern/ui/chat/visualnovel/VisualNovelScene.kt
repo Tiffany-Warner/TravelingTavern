@@ -18,10 +18,18 @@ import com.tiffles.travelingtavern.domain.model.appearance.TextRoom
 import com.tiffles.travelingtavern.ui.theme.BackgroundDark
 
 /**
- * What lies behind [characterId]'s chat in visual novel mode. [portraitUrl]: the picture, null while the chat still opens. [tint]: the character's
- * color, which Immersion has in place of the dark background.
+ * What lies behind [characterId]'s chat in visual novel mode. [pictureUrl]: the picture, for an emotion or the portrait; null while the
+ * chat still opens. [portraitUrl]: the portrait, for a picture that can't be loaded. [tint]: the character's color, which Immersion has
+ * in place of the dark background; it is the portrait's, whatever picture shows.
  */
-data class VisualNovelScene(val characterId: String, val portraitUrl: String?, val tint: Rgb, val messages: MessageLook, val room: TextRoom) {
+data class VisualNovelScene(
+    val characterId: String,
+    val pictureUrl: String?,
+    val portraitUrl: String?,
+    val tint: Rgb,
+    val messages: MessageLook,
+    val room: TextRoom
+) {
     /** The dark color over the picture, and what the picture fades into. */
     val base: Color get() = if (messages == MessageLook.Immersion) tint.toColor() else BackgroundDark
 }

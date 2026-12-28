@@ -2,17 +2,21 @@ package com.tiffles.travelingtavern.ui.chat.visualnovel
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeEmotionRepository
 import com.tiffles.travelingtavern.domain.FakeVisualNovelRepository
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.expressions.ChatEmotion
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionsResult
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
+import com.tiffles.travelingtavern.domain.repository.LoadedAhead
 import com.tiffles.travelingtavern.domain.repository.PortraitRepository
+import com.tiffles.travelingtavern.domain.usecase.expressions.ShowExpressionUseCase
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -43,6 +47,7 @@ class VisualNovelViewModelTest {
         characters.value = listOf(CharacterSummary("Ivy.png", "Ivy", "small", "large", null))
     }
     private val repository = FakeVisualNovelRepository()
+    private val emotions = FakeEmotionRepository()
     private val expressions: ExpressionRepository = mockk()
     private var portrait: Rgb? = Rgb(30, 20, 40)
     private var isPlaceholder: Boolean? = false
@@ -73,7 +78,10 @@ class VisualNovelViewModelTest {
     }
 
     private fun TestScope.opened() =
-        VisualNovelViewModel(SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to "Ivy.png")), characters, repository, portraits, expressions)
+        VisualNovelViewModel(
+            SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to "Ivy.png")), characters, repository, portraits, expressions,
+            ShowExpressionUseCase(expressions, emotions, ahead = mockk { coEvery { loadAhead(any()) } returns LoadedAhead.NotOnWifi })
+        )
             .also {
                 it.onChatShown(true)
                 advanceUntilIdle()
@@ -93,6 +101,22 @@ class VisualNovelViewModelTest {
         assertEquals(Rgb(30, 20, 40), viewModel.uiState.value.tint)
         tap(viewModel)
         assertFalse(viewModel.uiState.value.settings!!.isOn)
+    }
+
+    @Test
+    fun `the emotion's picture shows while the mode is on, and the color stays the portrait's`() = runTest(dispatcher) {
+        pictures(ExpressionsResult.Loaded(mapOf(Emotion.Joy to ExpressionPicture("joy", emptyList()))))
+        repository.settings.value = VisualNovelSettings(isOn = true)
+        val viewModel = opened()
+        assertNull(viewModel.uiState.value.expression.url)
+        emotions.emotions.emit(ChatEmotion("one", Emotion.Joy))
+        advanceUntilIdle()
+        assertEquals("joy", viewModel.uiState.value.expression.url)
+        assertEquals("large", viewModel.uiState.value.shownPortraitUrl)
+        assertEquals(portrait, viewModel.uiState.value.tint)
+        viewModel.onChatShown(false)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), emotions.watched)
     }
 
     @Test

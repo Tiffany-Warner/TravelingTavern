@@ -48,7 +48,9 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
+import com.tiffles.travelingtavern.ui.characters.expressions.components.AsksAiCard
 import com.tiffles.travelingtavern.ui.characters.expressions.components.EXPRESSION_RATIO
+import com.tiffles.travelingtavern.ui.characters.expressions.components.EmotionPreparationCard
 import com.tiffles.travelingtavern.ui.characters.expressions.components.ExpressionGrid
 import com.tiffles.travelingtavern.ui.characters.expressions.components.ExpressionSheetActions
 import com.tiffles.travelingtavern.ui.characters.expressions.components.ExpressionSheets
@@ -72,6 +74,7 @@ data class ExpressionsActions(
     val onCropped: (PhotoCrop) -> Unit = {},
     val onCancelCrop: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onPrepareAgain: () -> Unit = {},
     val onOpenServerSettings: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
 )
@@ -101,6 +104,7 @@ fun ExpressionsScreen(
             onCropped = viewModel::onCropped,
             onCancelCrop = viewModel::cancelCrop,
             onRetry = viewModel::retry,
+            onPrepareAgain = viewModel::prepareAgain,
             onOpenServerSettings = onOpenServerSettings,
             onOpenFullSillyTavern = onOpenFullSillyTavern
         ),
@@ -167,7 +171,7 @@ fun ExpressionsContent(
             val pictures = state.pictures
             when {
                 pictures != null -> ExpressionGrid(pictures, state.reads, state.adding, enabled = !state.isChanging, onOpen = actions.onOpen) {
-                    Header(state.name, pictures.size, canAdd = !state.isChanging, onChooseZip = actions.onChooseZip)
+                    Header(state, pictures.size, actions)
                 }
                 state.problem == PicturesProblem.NotLoaded ->
                     EmptyState(stringResource(R.string.expressions_failed), stringResource(R.string.webview_retry), actions.onRetry)
@@ -196,7 +200,8 @@ private fun ProblemBanner(state: ExpressionsUiState, actions: ExpressionsActions
 }
 
 @Composable
-private fun Header(name: String, count: Int, canAdd: Boolean, onChooseZip: () -> Unit) {
+private fun Header(state: ExpressionsUiState, count: Int, actions: ExpressionsActions) {
+    val name = state.name
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The name can arrive after the pictures.
         if (name.isNotEmpty()) Text(
@@ -208,9 +213,11 @@ private fun Header(name: String, count: Int, canAdd: Boolean, onChooseZip: () ->
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        state.preparation?.let { EmotionPreparationCard(it, onTryAgain = actions.onPrepareAgain) }
+        if (state.asksAi) AsksAiCard(onOpenFullSillyTavern = actions.onOpenFullSillyTavern)
         OutlinedButton(
-            onClick = onChooseZip,
-            enabled = canAdd,
+            onClick = actions.onChooseZip,
+            enabled = !state.isChanging,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {

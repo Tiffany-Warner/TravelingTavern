@@ -12,6 +12,8 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.PortraitRepository
 import com.tiffles.travelingtavern.domain.repository.VisualNovelRepository
+import com.tiffles.travelingtavern.domain.usecase.expressions.ShowExpressionUseCase
+import com.tiffles.travelingtavern.domain.usecase.expressions.ShownExpression
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -49,14 +52,15 @@ enum class VisualNovelSheet {
 
 /**
  * Visual novel mode in [characterId]'s chat. [settings]: null until they have been read. [shownPortraitUrl]: the portrait behind the
- * chat: the last one that could be loaded, so a new one takes its place only once it is there. [tint]: its color, null until known. [crop]:
- * the picked picture on the crop screen. [isWaiting]: a reply is written, so the character can't be saved.
+ * chat: the last one that could be loaded, so a new one takes its place only once it is there. [expression]: the picture for the
+ * newest reply's emotion, in the portrait's place. [tint]: the portrait's color, null until known. [crop]: the picked picture on the crop screen. [isWaiting]: a reply is written, so the character can't be saved.
  */
 data class VisualNovelUiState(
     val characterId: String = "",
     val settings: VisualNovelSettings? = null,
     val name: String = "",
     val shownPortraitUrl: String? = null,
+    val expression: ShownExpression = ShownExpression(),
     val tint: Rgb? = null,
     val sheet: VisualNovelSheet? = null,
     val crop: String? = null,
@@ -70,7 +74,8 @@ class VisualNovelViewModel @Inject constructor(
     private val characters: CharacterRepository,
     private val repository: VisualNovelRepository,
     private val portraits: PortraitRepository,
-    private val expressions: ExpressionRepository
+    private val expressions: ExpressionRepository,
+    showExpression: ShowExpressionUseCase
 ) : ViewModel() {
 
     private val characterId: String = checkNotNull(savedState[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -86,8 +91,13 @@ class VisualNovelViewModel @Inject constructor(
 
     private val own = MutableStateFlow(Own())
 
+    private val isChatShown = MutableStateFlow(false)
+
+    private val expression: Flow<ShownExpression> =
+        showExpression(characterId, isOn = repository.settings.map { it?.isOn == true }, isShown = isChatShown).onStart { emit(ShownExpression()) }
+
     val uiState: StateFlow<VisualNovelUiState> =
-        combine(repository.settings, characters.characters, characters.generatingChat, own) { settings, library, writing, own ->
+        combine(repository.settings, characters.characters, characters.generatingChat, own, expression) { settings, library, writing, own, expression ->
             val character = library?.find { it.id == characterId }
             VisualNovelUiState(
                 characterId = characterId,
@@ -95,6 +105,7 @@ class VisualNovelViewModel @Inject constructor(
                 name = character?.name.orEmpty(),
                 // The address changes with each save of the card, mostly with the same picture.
                 shownPortraitUrl = own.portrait?.first ?: character?.portraitUrl.takeIf { own.hasFailed },
+                expression = expression,
                 tint = own.portrait?.second,
                 sheet = own.sheet,
                 crop = own.crop,
@@ -111,7 +122,6 @@ class VisualNovelViewModel @Inject constructor(
     private val portraitUrl: Flow<String?> = characters.characters.map { library -> library?.find { it.id == characterId }?.portraitUrl }
 
     private var intro: Job? = null
-    private var isChatShown = false
 
     /** Counts up to have a portrait that couldn't be loaded asked for again. */
     private val attempt = MutableStateFlow(0)
@@ -133,7 +143,7 @@ class VisualNovelViewModel @Inject constructor(
 
     /** The chat itself is on view, not another screen, or it no longer is. */
     fun onChatShown(shown: Boolean) {
-        isChatShown = shown
+        isChatShown.value = shown
         if (!shown) intro?.cancel()
         // A portrait that couldn't be loaded before may load now, as the picture itself is asked for again.
         if (shown && own.value.hasFailed) attempt.update { it + 1 }
@@ -161,7 +171,7 @@ class VisualNovelViewModel @Inject constructor(
             own.first { it.portrait?.first == url || it.hasFailed }
             portraits.isPlaceholder(url)
         } ?: return
-        if (!isChatShown || repository.settings.value?.isOn != true) return
+        if (!isChatShown.value || repository.settings.value?.isOn != true) return
         if (!repository.saveIntroSeen()) return
         own.update { it.copy(sheet = if (hasNoPortrait) VisualNovelSheet.IntroWithoutPortrait else VisualNovelSheet.Intro) }
     }

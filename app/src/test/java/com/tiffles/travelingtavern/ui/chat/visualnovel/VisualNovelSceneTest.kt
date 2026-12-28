@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.domain.model.appearance.TextRoom
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.usecase.expressions.ShownExpression
 import com.tiffles.travelingtavern.ui.chat.ChatUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -18,16 +19,23 @@ class VisualNovelSceneTest {
 
     private val ivy = CharacterSummary("Ivy.png", "Ivy", "small", "large", null)
     private val tint = Rgb(30, 20, 40)
-    private val state = VisualNovelUiState("Ivy.png", VisualNovelSettings(isOn = true), "Ivy", shownPortraitUrl = "large", tint = tint)
+    private val state = VisualNovelUiState("Ivy.png", VisualNovelSettings(isOn = true), "Ivy", shownPortraitUrl = "large", expression = ShownExpression(isKnown = true), tint = tint)
 
     private fun VisualNovelUiState.scene(chat: ChatUiState = ChatUiState.Ready(ivy), isPicking: Boolean = false, isTallEnough: Boolean = true) =
         sceneOf(chat, isPicking, isTallEnough)
 
     @Test
     fun `with the mode on the portrait is behind the chat, in the look that was picked`() {
-        assertEquals(VisualNovelScene("Ivy.png", "large", tint, MessageLook.Boxes, TextRoom.HalfScreen), state.scene())
+        assertEquals(VisualNovelScene("Ivy.png", "large", "large", tint, MessageLook.Boxes, TextRoom.HalfScreen), state.scene())
         val other = state.copy(settings = VisualNovelSettings(true, MessageLook.Immersion, TextRoom.FullScreen))
-        assertEquals(VisualNovelScene("Ivy.png", "large", tint, MessageLook.Immersion, TextRoom.FullScreen), other.scene())
+        assertEquals(VisualNovelScene("Ivy.png", "large", "large", tint, MessageLook.Immersion, TextRoom.FullScreen), other.scene())
+    }
+
+    @Test
+    fun `the picture of an emotion takes the portrait's place, and the color stays`() {
+        val scene = state.copy(expression = ShownExpression(isKnown = true, url = "joy")).scene()!!
+        assertEquals(listOf("joy", "large", tint), listOf(scene.pictureUrl, scene.portraitUrl, scene.tint))
+        assertNull("not the portrait first", state.copy(expression = ShownExpression()).scene()!!.pictureUrl)
     }
 
     @Test
@@ -42,7 +50,7 @@ class VisualNovelSceneTest {
     fun `while a chat opens there is no picture yet, only the color`() {
         val scene = state.copy(tint = null).scene(ChatUiState.Loading(ivy))
         assertNotNull(scene)
-        assertNull(scene!!.portraitUrl)
+        assertNull(scene!!.pictureUrl)
         assertEquals(NeutralTint, scene.tint)
     }
 

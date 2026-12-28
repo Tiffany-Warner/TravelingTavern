@@ -56,11 +56,11 @@ import kotlin.coroutines.resume
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
  * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
- * [setExtensionReported] or `setAppState(false)` (page flags).
+ * [setExtensionReported], [watchEmotion] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
- * [requestLorebookImportOutcome], [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestLorebookImportOutcome], [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels], [prepareEmotions] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -520,6 +520,23 @@ class BridgeClient @Inject constructor(
             "removeExpression", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(emotion), JsonArray(paths.map(::JsonPrimitive))
         )
     )
+
+    /**
+     * From now on the page posts `emotion` for the open chat of character [characterId]; null: no more. [isReady]: SillyTavern has its
+     * model for that. Not gated: a page flag.
+     */
+    suspend fun watchEmotion(characterId: String?, isReady: Boolean) = runUnchecked(
+        BridgeScript.call("watchEmotion", characterId?.let {
+            buildJsonObject {
+                put("characterId", JsonPrimitive(it))
+                put("isReady", JsonPrimitive(isReady))
+            }
+        } ?: JsonNull)
+    )
+
+    /** Has SillyTavern get its own small model for emotions. Answered by `emotionsPrepared` tagged [requestId]. */
+    suspend fun prepareEmotions(requestId: String): Boolean =
+        run(BridgeScript.call("prepareEmotions", JsonPrimitive(requestId)), CommandOrigin.App)
 
     /** Gives picture card [id] the [lines] that say why the chat's AI didn't describe the moment. */
     suspend fun explainPicture(id: String, lines: List<String>) =

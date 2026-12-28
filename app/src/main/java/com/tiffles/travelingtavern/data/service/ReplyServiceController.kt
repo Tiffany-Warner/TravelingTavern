@@ -4,7 +4,7 @@ package com.tiffles.travelingtavern.data.service
 enum class ReplyServiceWork {
     Reply,
 
-    /** A voice, a text or a picture from a service. */
+    /** A voice, a text or a picture from a service, or an emotion from SillyTavern's own model. */
     ServiceRequest
 }
 

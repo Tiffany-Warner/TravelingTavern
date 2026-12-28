@@ -1,9 +1,11 @@
 package com.tiffles.travelingtavern.data.bridge.mappers
 
 import com.tiffles.travelingtavern.data.bridge.BridgeMessage
+import com.tiffles.travelingtavern.domain.model.expressions.ChatEmotion
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
 import com.tiffles.travelingtavern.domain.model.expressions.byEmotion
+import com.tiffles.travelingtavern.domain.model.expressions.emotionOf
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** The pictures with the name of an emotion. [server]: SillyTavern's address. */
@@ -11,6 +13,8 @@ internal fun BridgeMessage.Expressions.toDomain(server: String): Map<Emotion, Ex
     files.mapNotNull { file -> expressionUrl(server, file.path)?.let { file.path to it } }
         .byEmotion { (path, _) -> path.replace(FILE_DATE, "").substringAfterLast('/') }
         .mapValues { (_, files) -> ExpressionPicture(url = files.first().second, paths = files.map { it.first }) }
+
+internal fun BridgeMessage.Emotion.toDomain() = ChatEmotion(chatFile, label?.let { emotionOf(it, score) })
 
 /**
  * The address of the expression picture that SillyTavern lists as [path] (`/characters/<folder>/<file>?t=<file date>`); null for

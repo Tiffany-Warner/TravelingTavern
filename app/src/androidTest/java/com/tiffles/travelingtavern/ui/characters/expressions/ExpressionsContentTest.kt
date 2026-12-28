@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
+import com.tiffles.travelingtavern.domain.model.expressions.EmotionPreparation
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionZip
 import com.tiffles.travelingtavern.ui.characters.expressions.components.ExpressionSheetActions
@@ -61,7 +62,9 @@ class ExpressionsContentTest {
                         onChooseZip = { calls += "zip" },
                         onRemove = { calls += "remove" },
                         onKeep = { calls += "keep" },
-                        onRetry = { calls += "retry" }
+                        onRetry = { calls += "retry" },
+                        onPrepareAgain = { calls += "prepare" },
+                        onOpenFullSillyTavern = { calls += "full" }
                     ),
                     sheetActions = ExpressionSheetActions(
                         onDismiss = { calls += "close" },
@@ -79,6 +82,36 @@ class ExpressionsContentTest {
     }
 
     private fun change(now: ExpressionsUiState) = composeRule.runOnIdle { state = now }
+
+    @Test
+    fun gettingEmotionsReady_andWhatWentWrong() {
+        show(ExpressionsUiState("Ivy", pictures(Emotion.Joy)))
+        text(R.string.expressions_emotions_running).assertDoesNotExist()
+
+        state = state.copy(preparation = EmotionPreparation.Running)
+        text(R.string.expressions_emotions_running).assertIsDisplayed()
+        text(R.string.expressions_emotions_running_how).assertIsDisplayed()
+        text(R.string.expressions_emotions_again).assertDoesNotExist()
+
+        state = state.copy(preparation = EmotionPreparation.Failed)
+        text(R.string.expressions_emotions_failed_how).assertIsDisplayed()
+        text(R.string.expressions_emotions_again).performClick()
+
+        state = state.copy(preparation = EmotionPreparation.NoAnswer)
+        text(R.string.expressions_emotions_no_answer).assertIsDisplayed()
+        text(R.string.expressions_emotions_again).performClick()
+        assertEquals(listOf("prepare", "prepare"), calls)
+    }
+
+    @Test
+    fun sillyTavernAskingTheAi_isSaid_withTheWayToChangeIt() {
+        show(ExpressionsUiState("Ivy", pictures(Emotion.Joy)))
+        text(R.string.expressions_asks_ai).assertDoesNotExist()
+        state = state.copy(asksAi = true)
+        text(R.string.expressions_asks_ai).assertIsDisplayed()
+        text(R.string.settings_open_full).performClick()
+        assertEquals(listOf("full"), calls)
+    }
 
     @Test
     fun theCountAboveTheEmotions() {

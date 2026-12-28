@@ -560,10 +560,17 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to `requestExpressions`: every picture in a character's folder for expressions, as SillyTavern lists them, also those
-     * with other names. [error]: `noAnswer`, `login` or `failed`. [toString] never shows the paths.
+     * with other names. [error]: `noAnswer`, `login` or `failed`. [asksAi]: SillyTavern itself asks the chat's AI for emotions.
+     * [toString] never shows the paths.
      */
     @Serializable
-    data class Expressions(val requestId: String, val ok: Boolean, val files: List<Item> = emptyList(), val error: String? = null) : BridgeMessage {
+    data class Expressions(
+        val requestId: String,
+        val ok: Boolean,
+        val files: List<Item> = emptyList(),
+        val error: String? = null,
+        val asksAi: Boolean = false
+    ) : BridgeMessage {
         @Serializable
         data class Item(val path: String) {
             override fun toString() = "Item"
@@ -575,6 +582,23 @@ sealed interface BridgeMessage {
     /** The answer to `addExpression` and `removeExpression`. [error] as in [Expressions]. */
     @Serializable
     data class ExpressionResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * After `watchEmotion`: the emotion of the newest reply in [characterId]'s open chat [chatFile], with SillyTavern's [score] for
+     * it. [label] null: this chat is open now, and its emotion isn't known. [toString] shows nothing of it.
+     */
+    @Serializable
+    data class Emotion(val characterId: String, val chatFile: String, val label: String? = null, val score: Double = 0.0) : BridgeMessage {
+        override fun toString() = "Emotion"
+    }
+
+    /** SillyTavern has answered with an emotion for the first time in this page: its model for that is there. */
+    @Serializable
+    data object EmotionsReady : BridgeMessage
+
+    /** The answer to `prepareEmotions`. [error]: `failed` when SillyTavern answered with an error, else `noAnswer`. */
+    @Serializable
+    data class EmotionsPrepared(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
      * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,

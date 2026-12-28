@@ -226,6 +226,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.PictureChange, is BridgeMessage.PictureSetUp, is BridgeMessage.PictureOpened, is BridgeMessage.PictureDeleted,
             is BridgeMessage.OwnPicture, is BridgeMessage.Gallery, is BridgeMessage.GalleryDeleted,
             is BridgeMessage.Expressions, is BridgeMessage.ExpressionResult,
+            is BridgeMessage.Emotion, BridgeMessage.EmotionsReady, is BridgeMessage.EmotionsPrepared,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -283,6 +284,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.GalleryDeleted -> "galleryDeleted ok=$ok"
         is BridgeMessage.Expressions -> if (ok) "expressions ok (${files.size})" else "expressions ${error.orEmpty()}"
         is BridgeMessage.ExpressionResult -> if (ok) "expressionResult ok" else "expressionResult ${error.orEmpty()}"
+        // Not which one.
+        is BridgeMessage.Emotion -> "emotion"
+        is BridgeMessage.EmotionsPrepared -> if (ok) "emotionsPrepared ok" else "emotionsPrepared ${error.orEmpty()}"
         is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
         is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"

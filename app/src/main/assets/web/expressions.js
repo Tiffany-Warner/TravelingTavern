@@ -116,14 +116,25 @@
             });
         }
 
-        /** All expression pictures of character [id], whatever their names. Answers `expressions` with them as `files`. */
+        /** SillyTavern's own extension asks the chat's AI for emotions. Only read here, never changed. */
+        function asksAi(ctx) {
+            const settings = ctx[S.context.extensionSettings];
+            const off = settings[E.disabledExtensions];
+            if (Array.isArray(off) && off.indexOf(E.extension) >= 0) return false;
+            return Number((settings[E.settings] || {})[E.api]) === E.mainApi;
+        }
+
+        /**
+         * All expression pictures of character [id], whatever their names. Answers `expressions` with them as `files`, and with
+         * `asksAi`.
+         */
         function requestExpressions(requestId, id) {
             answer('expressions', requestId, async function () {
                 // Not part of the limit: a rename can wait for an upload.
                 await keeping;
                 return window.__ttLimited(LIST_LIMIT_MS, new AbortController(), async function (signal) {
                     const ctx = kit.context();
-                    return { files: await read(ctx, folderFor(ctx, id), signal) };
+                    return { files: await read(ctx, folderFor(ctx, id), signal), asksAi: asksAi(ctx) };
                 });
             });
         }
