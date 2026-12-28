@@ -45,6 +45,8 @@
      .tt-pick-first, .tt-pick-last, .tt-pick-between, .tt-pick-faded  the chosen range's marks, with
                               the First / Last tag's text in the card's data-tt-pick-label
      --tt-*                   the app's theme colors (setTheme); body.tt-dark in dark theme
+     --tt-text-scale          what the size of messages' text is multiplied by (setTextScale); body.tt-text-scaled
+                              while that isn't 1
      body.tt-has-bg           SillyTavern has a chat background image
      --tt-bg-size, --tt-bg-y  #bg1's picture size and offset at the tallest page height (on <html>)
      .tt-swipe-end            on the latest message while it shows its last reply
@@ -219,7 +221,27 @@ body.tt-clean #chat .mes[is_system="true"]::after {
 body.tt-clean .mes_text {
     padding: 0;
     color: inherit;
-    font-size: max(16px, var(--mainFontSize));
+    font-size: calc(max(16px, var(--mainFontSize)) * var(--tt-text-scale, 1));
+}
+
+/* Another size than Standard: SillyTavern's line heights, in px, grow with the text. Standard adds nothing. */
+body.tt-clean.tt-text-scaled .mes_text {
+    line-height: calc((var(--mainFontSize) + 0.5rem) * var(--tt-text-scale, 1));
+}
+
+body.tt-clean.tt-text-scaled #curEditTextarea {
+    line-height: calc((var(--mainFontSize) + 0.25rem) * var(--tt-text-scale, 1));
+}
+
+/* As weak as SillyTavern's own rules, so a card's look for its code and headings stays. The other headings follow
+   the text by themselves. */
+:where(body.tt-clean.tt-text-scaled .mes_text) code {
+    line-height: calc(var(--mainFontSize) * var(--tt-text-scale, 1));
+}
+
+:where(body.tt-clean.tt-text-scaled .mes_text) h1 {
+    font-size: calc((var(--mainFontSize) + 1rem) * var(--tt-text-scale, 1));
+    line-height: calc(32px * var(--tt-text-scale, 1));
 }
 
 body.tt-clean .mes_text q,
@@ -607,7 +629,7 @@ body.tt-clean #chat .mes_edit_cancel {
 /* SillyTavern's theme gives the editor a dark fill; inside a light card that hides the card's own
    text color, so the editor takes a faint tint of that color instead. */
 body.tt-clean #curEditTextarea {
-    font-size: max(16px, var(--mainFontSize));
+    font-size: calc(max(16px, var(--mainFontSize)) * var(--tt-text-scale, 1));
     color: inherit;
     background: color-mix(in srgb, currentColor 8%, transparent);
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent);

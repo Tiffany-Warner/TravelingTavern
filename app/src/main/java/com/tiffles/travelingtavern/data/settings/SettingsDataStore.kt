@@ -26,6 +26,9 @@ object SettingsKeys {
     /** The app's light or dark choice, as the name of an `Appearance`. */
     val APPEARANCE = stringPreferencesKey("appearance")
 
+    /** The size of messages' text, as the name of a `MessageTextSize`. */
+    val MESSAGE_TEXT_SIZE = stringPreferencesKey("message_text_size")
+
     /** The voices chosen for characters among this phone's, as JSON by server. */
     val PHONE_VOICES = stringPreferencesKey("phone_voices")
 

@@ -53,6 +53,7 @@ class ChatContentTest {
         onRestartChat = { calls += "restartChat" },
         onOpenLorebook = { calls += "lorebook" },
         onOpenRealTime = { calls += "realTime" },
+        onOpenChatDisplay = { calls += "chatDisplay" },
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
         onConnectModel = { calls += "connect" },
@@ -255,12 +256,28 @@ class ChatContentTest {
     fun menuItemsOfAnOpenChatEachOpenTheirOwn() {
         show(ChatUiState.Ready(bob))
 
-        listOf(R.string.chat_start_new, R.string.continue_chat_title, R.string.chat_lorebook_menu, R.string.real_time_menu).forEach { item ->
+        listOf(R.string.chat_start_new, R.string.continue_chat_title, R.string.chat_lorebook_menu, R.string.real_time_menu, R.string.chat_display_menu).forEach { item ->
             composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
             composeRule.onNodeWithText(string(item)).assertIsEnabled().performClick()
         }
 
-        assertEquals(listOf("startNewChat", "continue", "lorebook", "realTime"), calls)
+        assertEquals(listOf("startNewChat", "continue", "lorebook", "realTime", "chatDisplay"), calls)
+    }
+
+    @Test
+    fun chatDisplayWaitsForTheChat() {
+        composeRule.setContent { TravelingTavernTheme { ChatContent(uiState = ChatUiState.Loading(bob), input = "", actions = actions) } }
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_display_menu)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun chatDisplayIsThereWithoutMemoryBooks_alsoWhileGenerating() {
+        show(ChatUiState.Ready(bob, generating = true))
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.memories_menu)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.chat_display_menu)).assertIsEnabled().performClick()
+        assertEquals(listOf("chatDisplay"), calls)
     }
 
     @Test

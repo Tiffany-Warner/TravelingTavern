@@ -10,6 +10,8 @@ import com.tiffles.travelingtavern.data.bridge.PageTheme
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.data.webview.WebViewHost
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
+import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,8 +34,12 @@ data class SillyTavernWebUiState(
 @HiltViewModel
 class SillyTavernWebViewModel @Inject constructor(
     private val holder: WebViewHolder,
-    private val client: BridgeClient
+    private val client: BridgeClient,
+    chatDisplay: ChatDisplayRepository
 ) : ViewModel() {
+
+    /** The size of messages' text; null until the saved choice has been read. */
+    val textSize: StateFlow<MessageTextSize?> = chatDisplay.textSize
 
     val uiState: StateFlow<SillyTavernWebUiState> =
         combine(holder.pageState, holder.canGoBack, ::SillyTavernWebUiState).stateIn(
@@ -54,6 +60,11 @@ class SillyTavernWebViewModel @Inject constructor(
     /** The app's colors for the page's clean layout; re-sent by the installer after reloads. */
     fun setPageTheme(theme: PageTheme) {
         viewModelScope.launch { client.setPageTheme(theme) }
+    }
+
+    /** The size of messages' text for the page's clean layout; re-sent by the installer after reloads. */
+    fun setTextSize(size: MessageTextSize) {
+        viewModelScope.launch { client.setTextScale(size.scale) }
     }
 
     /** Clean theme on or off (off on full SillyTavern); remembered, so re-applied after reloads. */

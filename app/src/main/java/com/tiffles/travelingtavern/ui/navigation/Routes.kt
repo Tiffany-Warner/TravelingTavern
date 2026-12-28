@@ -199,6 +199,9 @@ object Routes {
             fun create(characterId: String, chatFile: String): String = "chat-continue/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
         }
 
+        /** How chats look, from Chat's ⋮. */
+        const val CHAT_DISPLAY = "chat-display"
+
         /** Scene prompts or Time prompts, from Edit prompts in Chat's sheets: [ARG_SET] is an `AppPromptSet`'s name. */
         object AppPrompts {
             const val ARG_SET = "set"

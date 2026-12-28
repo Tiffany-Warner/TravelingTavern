@@ -110,7 +110,7 @@ class BridgeInstaller @Inject constructor(
 
     /**
      * Runs st-selectors.js, the bridge's parts and bridge.js, installs the clean theme, and re-applies what the
-     * page loses on a reload: clean mode, the app's foreground state and its theme colors.
+     * page loses on a reload: clean mode, the app's foreground state, its theme colors and the text size.
      * Safe to run twice: the scripts guard themselves and the style tag is replaced.
      */
     fun injectScripts(view: WebView) {
@@ -118,7 +118,8 @@ class BridgeInstaller @Inject constructor(
         val state = listOfNotNull(
             BridgeScript.call("setClean", JsonPrimitive(pageMode.cleanMode)),
             BridgeScript.call("setAppState", JsonPrimitive(foreground.isForeground.value)),
-            pageTheme.theme?.let(BridgeScript::setTheme)
+            pageTheme.theme?.let(BridgeScript::setTheme),
+            pageTheme.textScale?.let(BridgeScript::setTextScale)
         )
         view.evaluateJavascript((listOf(scripts) + state).joinToString("\n"), null)
     }

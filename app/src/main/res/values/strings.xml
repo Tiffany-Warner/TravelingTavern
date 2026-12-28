@@ -1483,6 +1483,13 @@
     <string name="choose_messages_load_failed">Couldn\'t read Memory Books\' memories. Try again.</string>
     <string name="chat_display_menu">Chat display</string>
     <string name="chat_display_title">Chat display</string>
+    <string name="chat_display_font_size">Font size, in every chat</string>
+    <string name="chat_display_font_small">Small</string>
+    <string name="chat_display_font_standard">Standard</string>
+    <string name="chat_display_font_large">Large</string>
+    <string name="chat_display_font_extra_large">Extra large</string>
+    <string name="chat_display_sample_narration">She looks up from the desk.</string>
+    <string name="chat_display_sample_speech">\"We close in ten minutes.\"</string>
     <string name="chat_display_saved_in_sillytavern">Saved in SillyTavern: this changes the chat on your desktop too.</string>
     <string name="chat_display_memory_books">Memory Books</string>
     <string name="chat_display_line">Line where memories end</string>

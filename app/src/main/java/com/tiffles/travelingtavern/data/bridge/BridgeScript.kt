@@ -47,6 +47,9 @@ object BridgeScript {
             }
         )
 
+    /** `setTextScale(1.2)`: what the clean layout multiplies the size of messages' text by. */
+    fun setTextScale(scale: Double): String = call("setTextScale", JsonPrimitive(scale))
+
     fun encodeBase64(text: String): String =
         Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
 

@@ -4,12 +4,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The app's theme colors for the clean chat layout, set by the app shell whenever the theme
- * changes and re-sent to the page after every load. Main thread only.
+ * The app's theme colors and text size for the clean chat layout, set by the app shell whenever they
+ * change and re-sent to the page after every load. Main thread only.
  */
 @Singleton
 class PageThemeStore @Inject constructor() {
     var theme: PageTheme? = null
+
+    /** What the size of messages' text is multiplied by; null until the saved choice has been read. */
+    var textScale: Double? = null
 }
 
 /**

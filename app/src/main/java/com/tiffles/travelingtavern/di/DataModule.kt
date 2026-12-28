@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.tiffles.travelingtavern.data.repository.ChatDisplayRepositoryImpl
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
@@ -30,6 +31,7 @@ import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookImportRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.MemoryBooksDisplayRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.RealTimeRepositoryImpl
@@ -74,6 +76,7 @@ import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
@@ -86,6 +89,7 @@ import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookImportRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksDisplayRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.OwnVoiceNoteRepository
@@ -162,6 +166,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindMemoryBooksRepository(impl: MemoryBooksRepositoryImpl): MemoryBooksRepository
+
+    @Binds
+    abstract fun bindMemoryBooksDisplayRepository(impl: MemoryBooksDisplayRepositoryImpl): MemoryBooksDisplayRepository
 
     @Binds
     abstract fun bindSummariesRepository(impl: SummariesRepositoryImpl): SummariesRepository
@@ -280,6 +287,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindAppearanceRepository(impl: AppearanceRepositoryImpl): AppearanceRepository
+
+    @Binds
+    abstract fun bindChatDisplayRepository(impl: ChatDisplayRepositoryImpl): ChatDisplayRepository
 
     @Binds
     abstract fun bindAppNightMode(impl: AndroidAppNightMode): AppNightMode

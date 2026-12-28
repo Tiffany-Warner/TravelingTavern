@@ -51,8 +51,8 @@ import kotlin.coroutines.resume
  *
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
- * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
- * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
+ * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode],
+ * [setPageTheme] and [setTextScale]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
  * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
@@ -597,6 +597,12 @@ class BridgeClient @Inject constructor(
     suspend fun setPageTheme(theme: PageTheme) = withContext(Dispatchers.Main) {
         pageTheme.theme = theme
         holder.webView.evaluateJavascript(BridgeScript.setTheme(theme), null)
+    }
+
+    /** The size of messages' text in the clean layout, as a factor. Remembered, so it is re-applied after every reload. */
+    suspend fun setTextScale(scale: Double) = withContext(Dispatchers.Main) {
+        pageTheme.textScale = scale
+        holder.webView.evaluateJavascript(BridgeScript.setTextScale(scale), null)
     }
 
     /**

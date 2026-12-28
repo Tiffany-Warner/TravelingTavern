@@ -79,7 +79,6 @@ import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
-import com.tiffles.travelingtavern.ui.chat.components.ChatDisplaySheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
@@ -184,6 +183,7 @@ fun ChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
+    onOpenChatDisplay: () -> Unit,
     onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
@@ -204,7 +204,6 @@ fun ChatScreen(
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
     memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
     pickViewModel: ChatPickViewModel = hiltViewModel(),
-    displayViewModel: ChatDisplayViewModel = hiltViewModel(),
     sceneViewModel: SceneViewModel = hiltViewModel(),
     voicePickViewModel: VoicePickViewModel = hiltViewModel(),
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
@@ -220,7 +219,6 @@ fun ChatScreen(
     val waitingReview by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
-    val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
     val scene by sceneViewModel.uiState.collectAsStateWithLifecycle()
     val voiceNote by voiceNoteViewModel.uiState.collectAsStateWithLifecycle()
     val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
@@ -281,7 +279,6 @@ fun ChatScreen(
     val lastLabel = stringResource(R.string.choose_messages_last)
     val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
     ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
-    if (chatDisplay.open) ChatDisplaySheet(state = chatDisplay, onSet = displayViewModel::set, onDismiss = displayViewModel::dismiss)
     if (scene.isOpen) {
         SceneSheet(
             state = scene,
@@ -372,7 +369,7 @@ fun ChatScreen(
             onStopPicking = pickViewModel::stop,
             onClearPick = pickViewModel::clear,
             onMakePickedMemory = pickViewModel::makeMemory,
-            onOpenChatDisplay = displayViewModel::open,
+            onOpenChatDisplay = onOpenChatDisplay,
             voiceNote = VoiceNoteActions(
                 onStart = { viewModel.followedChatFile?.let { voiceNoteViewModel.start(it, context.mayRecord()) } },
                 onStop = voiceNoteViewModel::stop,
@@ -901,7 +898,7 @@ private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, v
 /**
  * ⋮ with SillyTavern's Start new chat and Restart chat, and Continue in a new chat, which wait while a reply generates, Edit
  * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
- * the whole chat file. Real time waits like Lorebook. With Memory Books: Memories, Make a memory from messages and Chat display.
+ * the whole chat file. Real time waits like Lorebook. With Memory Books: Memories and Make a memory from messages. Chat display is always last.
  */
 @Composable
 private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
@@ -936,8 +933,8 @@ private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatAc
             if (state.memoryBooksOn) {
                 ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
                 ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
-                ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
             }
+            ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
         }
     }
 }

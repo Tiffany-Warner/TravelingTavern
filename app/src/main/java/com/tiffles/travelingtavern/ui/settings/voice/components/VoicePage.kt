@@ -32,7 +32,7 @@ import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The frame of the Voice and Image generation pages: a title with Back and [actions], the [content], and a [bottomBar] where one has a button. */
+/** The frame of the Voice and Image generation pages, and of Chat display: a title with Back and [actions], the [content], and a [bottomBar] where one has a button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoicePage(

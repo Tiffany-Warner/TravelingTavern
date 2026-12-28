@@ -128,6 +128,11 @@ class BridgeScriptTest {
     }
 
     @Test
+    fun `setTextScale sends the factor as a number`() {
+        assertEquals("window.__ttBridge && window.__ttBridge.setTextScale(1.375);", BridgeScript.setTextScale(1.375))
+    }
+
+    @Test
     fun `selectCharacter with a chat file and without one`() {
         assertEquals(
             """window.__ttBridge && window.__ttBridge.selectCharacter("r1","Tide Pods.png","Tide Pods - 2026-11-19 @15h 04m",true);""",

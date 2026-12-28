@@ -56,6 +56,7 @@ import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterScreen
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
+import com.tiffles.travelingtavern.ui.chat.display.ChatDisplayScreen
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.ui.chat.prompts.AppPromptsScreen
@@ -387,6 +388,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
             onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
+            onOpenChatDisplay = { navController.navigate(Routes.FullScreen.CHAT_DISPLAY) { launchSingleTop = true } },
             onOpenPrompts = { set -> navController.navigate(Routes.FullScreen.AppPrompts.create(set.name)) },
             onOpenCities = { navController.navigate(Routes.FullScreen.Cities.create(inChat = true)) },
             onOpenVoiceSettings = { navController.navigate(Routes.FullScreen.VOICE_SETTINGS) },
@@ -413,6 +415,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
             navController.getBackStackEntry(if (inChat) Routes.FullScreen.Chat.ROUTE else Routes.FullScreen.EditCharacter.ROUTE)
         }
         CitiesScreen(onBack = { navController.popIfTop(entry) }, realTime = hiltViewModel(below))
+    }
+    coveringComposable(Routes.FullScreen.CHAT_DISPLAY) { entry ->
+        ChatDisplayScreen(onBack = { navController.popIfTop(entry) })
     }
     coveringComposable(
         Routes.FullScreen.AppPrompts.ROUTE,

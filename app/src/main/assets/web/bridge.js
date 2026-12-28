@@ -2117,6 +2117,12 @@
     const REVEAL_GAP_PX = 8;
     const SCROLL_BUTTON_VISIBLE_CLASS = 'tt-visible';
     const SCROLL_AWAY_PX = 240;
+    /** This close to the end of the chat counts as at the end. */
+    const AT_END_PX = 80;
+    const TEXT_SCALE_VAR = '--tt-text-scale';
+    const TEXT_SCALED_CLASS = 'tt-text-scaled';
+    const TEXT_SCALE_MIN = 0.5;
+    const TEXT_SCALE_MAX = 3;
     const THEME_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
     const THEME_KEY = /^[a-z][a-zA-Z]*$/;
     /** Generation types the "…" card waits for (a reply that hasn't appeared yet). */
@@ -2661,6 +2667,33 @@
         if (!chatElement || !button) return;
         const away = chatElement.scrollHeight - chatElement.scrollTop - chatElement.clientHeight > SCROLL_AWAY_PX;
         button.classList.toggle(SCROLL_BUTTON_VISIBLE_CLASS, away);
+    }
+
+    /**
+     * Runs [change], which makes the chat's messages taller or shorter. At the end of the chat it stays there;
+     * elsewhere the message at the top edge stays where it is, at about the same line.
+     */
+    function keepReadingPlace(change) {
+        const chatElement = document.querySelector(S.dom.chat);
+        if (!chatElement) {
+            change();
+            return;
+        }
+        const isAtEnd = chatElement.scrollHeight - chatElement.scrollTop - chatElement.clientHeight < AT_END_PX;
+        const top = chatElement.getBoundingClientRect().top;
+        const message = isAtEnd ? null : Array.prototype.find.call(chatElement.querySelectorAll(C.message), function (element) {
+            return element.getBoundingClientRect().bottom > top;
+        });
+        const before = message ? message.getBoundingClientRect() : null;
+        change();
+        if (isAtEnd) {
+            chatElement.scrollTop = chatElement.scrollHeight;
+        } else if (before && before.height > 0) {
+            const after = message.getBoundingClientRect();
+            const read = Math.max(0, top - before.top) / before.height;
+            const gap = Math.max(0, before.top - top);
+            chatElement.scrollTop += after.top + read * after.height - gap - top;
+        }
     }
 
     function scheduleScrollButton() {
@@ -4203,6 +4236,16 @@
                 style.setProperty('--tt-' + key.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }), value);
             });
             document.body.classList.toggle(DARK_CLASS, theme.dark === true);
+        },
+
+        /** The size of messages' text in the clean layout, as a factor. What is being read stays in view; the same size again does nothing. */
+        setTextScale: function (scale) {
+            if (typeof scale !== 'number' || !(scale >= TEXT_SCALE_MIN && scale <= TEXT_SCALE_MAX)) return;
+            if (document.documentElement.style.getPropertyValue(TEXT_SCALE_VAR) === String(scale)) return;
+            keepReadingPlace(function () {
+                document.documentElement.style.setProperty(TEXT_SCALE_VAR, String(scale));
+                document.body.classList.toggle(TEXT_SCALED_CLASS, scale !== 1);
+            });
         },
     };
 
