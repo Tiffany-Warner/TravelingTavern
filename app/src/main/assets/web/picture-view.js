@@ -119,7 +119,7 @@
             const chat = kit.openChat();
             return {
                 characterId: chat.characterId, chatFile: chat.chatFile, sendDate: String(message[M.sendDate]), name: String(message[M.name] || ''),
-                index: shownIndex(message),
+                index: shownIndex(message), messageId: shared.messages().indexOf(message), isHidden: !!message[M.isSystem],
                 pictures: shared.filesOf(message).map(function (file) {
                     return { path: String(file[P.mediaUrl] || ''), shows: String(file[P.mediaTitle] || '') };
                 }),

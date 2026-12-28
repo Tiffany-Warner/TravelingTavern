@@ -167,11 +167,13 @@ fun activity(
     lastMessage: String?,
     at: String?,
     chatFile: String? = null,
-    messageCount: Int? = null
+    messageCount: Int? = null,
+    chatId: String? = null
 ) = ChatActivity(
     characterId = characterId,
     lastMessage = lastMessage,
     lastMessageAt = at?.let(Instant::parse),
     chatFile = chatFile,
-    messageCount = messageCount
+    messageCount = messageCount,
+    chatId = chatId
 )

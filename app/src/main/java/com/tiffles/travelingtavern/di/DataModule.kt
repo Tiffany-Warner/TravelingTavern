@@ -57,6 +57,7 @@ import com.tiffles.travelingtavern.data.settings.AppNightMode
 import com.tiffles.travelingtavern.data.settings.FullSillyTavernBannerStore
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptFlag
 import com.tiffles.travelingtavern.data.settings.ExtensionPromptStore
+import com.tiffles.travelingtavern.data.settings.ChatNamesStore
 import com.tiffles.travelingtavern.data.settings.HiddenChatsStore
 import com.tiffles.travelingtavern.data.settings.PromptBackupStore
 import com.tiffles.travelingtavern.data.settings.PromptBackups
@@ -78,6 +79,7 @@ import com.tiffles.travelingtavern.domain.repository.ConnectionTester
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
 import com.tiffles.travelingtavern.domain.repository.ExtensionRepository
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
+import com.tiffles.travelingtavern.domain.repository.ChatNamesRepository
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
@@ -272,6 +274,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindHiddenChatsRepository(impl: HiddenChatsStore): HiddenChatsRepository
+
+    @Binds
+    abstract fun bindChatNamesRepository(impl: ChatNamesStore): ChatNamesRepository
 
     @Binds
     abstract fun bindAppearanceRepository(impl: AppearanceRepositoryImpl): AppearanceRepository

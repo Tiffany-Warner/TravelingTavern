@@ -1,22 +1,29 @@
 package com.tiffles.travelingtavern.domain.usecase.chats
 
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeChatNamesRepository
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.activity
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.chats.ChatLabel
+import com.tiffles.travelingtavern.domain.model.chats.ChatOffshoot
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDateTime
 
 class GetRecentChatsUseCaseTest {
 
     private val repository = FakeCharacterRepository()
     private val hidden = FakeHiddenChatsRepository()
-    private val useCase = GetRecentChatsUseCase(repository, hidden)
+    private val names = FakeChatNamesRepository()
+    private val useCase = GetRecentChatsUseCase(repository, hidden, names)
 
     @Test
     fun `null until both lists have arrived`() = runTest {
@@ -180,5 +187,58 @@ class GetRecentChatsUseCaseTest {
 
         assertEquals(RECENT_CHATS_LIMIT, shown.size)
         assertEquals((1..RECENT_CHATS_LIMIT).map { "real $it" }.toSet(), shown)
+    }
+
+    private suspend fun rows(vararg files: String, character: String = "Mara"): List<RecentChat> {
+        repository.characters.value = listOf(character(character, id = "Mara.png"))
+        repository.chatActivity.value = files.mapIndexed { index, file ->
+            activity("Mara.png", "Hi", "2026-12-20T10:00:00Z", chatFile = file, chatId = "id-$index")
+        }
+        return useCase().first()!!.visible
+    }
+
+    @Test
+    fun `a character's only chat has no label until the user names it`() = runTest {
+        assertNull(rows("Old name - 2026-12-12@14h19m05s123ms").single().label)
+
+        names.names.value = mapOf("id-0" to "Beach trip")
+        val label = rows("Mara - 2026-12-12@14h19m05s123ms").single().label
+        assertEquals(ChatLabel(name = "Beach trip", startedAt = LocalDateTime.parse("2026-12-12T14:19:05")), label)
+    }
+
+    @Test
+    fun `several chats show their start, with the time only when two started that day`() = runTest {
+        val labels = rows(
+            "Mara - 2026-12-12@14h19m05s123ms",
+            "Mara - 2026-12-12@20h00m00s000ms",
+            "Mara - 2026-12-13@09h00m00s000ms",
+            "Mara - 2026-12-13@09h00m00s000ms - Branch #1"
+        ).map { it.label!! }
+
+        assertEquals(listOf(true, true, false, false), labels.map { it.showTime })
+        assertEquals(ChatOffshoot(ChatOffshoot.Kind.Branch, 1), labels.last().offshoot)
+        assertTrue(labels.all { it.name == null && it.startedAt != null })
+    }
+
+    @Test
+    fun `a hidden chat doesn't count as another one`() = runTest {
+        hidden.hide(ChatRef("Mara.png", "Mara - 2026-12-13@09h00m00s000ms"))
+        assertNull(rows("Mara - 2026-12-12@14h19m05s123ms", "Mara - 2026-12-13@09h00m00s000ms").single().label)
+    }
+
+    @Test
+    fun `the character's old name in a file name is no name for the chat`() = runTest {
+        val labels = rows("Mara - 2026-12-12@14h19m05s123ms", "Mara - 2026-12-13@09h00m00s000ms", character = "Captain Mara").map { it.label!! }
+        assertEquals(listOf(null, null), labels.map { it.name })
+    }
+
+    @Test
+    fun `a name kept by file is found for a chat that got its id later, and the id's name wins`() = runTest {
+        val file = "Mara - 2026-12-12@14h19m05s123ms"
+        names.names.value = mapOf("Mara.png/$file" to "By file")
+        assertEquals("By file", rows(file).single().ownName)
+
+        names.names.value += "id-0" to "By id"
+        assertEquals("By id", rows(file).single().ownName)
     }
 }

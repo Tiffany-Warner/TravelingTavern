@@ -90,6 +90,16 @@
     <string name="chats_empty">No chats yet.</string>
     <string name="chats_browse_characters">Browse characters</string>
     <string name="chats_options_label">Chat options</string>
+    <string name="chats_option_rename">Rename</string>
+    <string name="chats_rename_title">Rename chat</string>
+    <string name="chats_rename_hint">Only shown in this app, on this phone. Leave it empty to remove the name.</string>
+    <string name="chats_rename_save">Save</string>
+    <string name="chats_branch">Branch %1$d</string>
+    <string name="chats_checkpoint">Checkpoint %1$d</string>
+    <string name="chats_started_today">Started today</string>
+    <string name="chats_started_yesterday">Started yesterday</string>
+    <string name="chats_started_on">Started %1$s</string>
+    <string name="chats_started_time">%1$s, %2$s</string>
     <string name="chats_option_hide">Hide</string>
     <string name="chats_option_delete">Delete</string>
     <string name="chats_delete_title">Delete this chat?</string>
@@ -1044,6 +1054,8 @@
     <string name="large_picture_copy">Copy</string>
     <string name="large_picture_delete">Delete</string>
     <string name="large_picture_shows">What it shows</string>
+    <string name="large_picture_read">Your chat AI reads this text, not the picture.</string>
+    <string name="large_picture_hidden">Hidden from your chat AI.</string>
     <string name="large_picture_change">Change it</string>
     <string name="large_picture_previous">Previous picture</string>
     <string name="large_picture_next">Next picture</string>

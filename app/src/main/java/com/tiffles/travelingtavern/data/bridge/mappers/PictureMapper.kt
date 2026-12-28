@@ -137,7 +137,7 @@ internal fun BridgeMessage.PictureChange.toDomain() = PictureToChange.Failed(Cha
 /** Null when it holds no picture that can be shown. [server]: SillyTavern's address. */
 internal fun BridgeMessage.PictureOpened.toDomain(server: String): OpenPicture? {
     val shown = pictures.map { ShownPicture(it.path, pictureUrl(server, it.path) ?: return null, it.shows) }
-    return if (index in shown.indices) OpenPicture(ChatRef(characterId, chatFile), sendDate, name, index, shown) else null
+    return if (index in shown.indices) OpenPicture(ChatRef(characterId, chatFile), sendDate, name, index, shown, messageId, isHidden) else null
 }
 
 /**

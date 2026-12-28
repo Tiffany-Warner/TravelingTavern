@@ -43,6 +43,7 @@ data class LargePictureActions(
     val onNext: () -> Unit = {},
     val onSave: () -> Unit = {},
     val onCopy: () -> Unit = {},
+    val onToggleHidden: () -> Unit = {},
     val onChange: () -> Unit = {},
     val onAskToDelete: () -> Unit = {},
     val onDelete: () -> Unit = {},
@@ -52,7 +53,10 @@ data class LargePictureActions(
 /** [isTaking]: the picture is being saved to the phone or copied. [asksToDelete]: the red dialog is open. */
 data class LargePictureStatus(val isTaking: Boolean = false, val asksToDelete: Boolean = false, val isDeleting: Boolean = false)
 
-/** What every large view has around its [content]: the bar with Save, Copy and Delete, and the dialog that asks with [deleteMessage]. */
+/**
+ * What every large view has around its [content]: the bar with Save, Copy and Delete, and the dialog that asks with [deleteMessage].
+ * [barAction]: a button of the view's own, next to Save.
+ */
 @Composable
 internal fun LargePictureFrame(
     status: LargePictureStatus,
@@ -60,11 +64,12 @@ internal fun LargePictureFrame(
     deleteMessage: String,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    barAction: @Composable () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { LargePictureBar(status.isTaking, actions) },
+        topBar = { LargePictureBar(status.isTaking, actions, barAction) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) { content() }
@@ -103,13 +108,14 @@ private fun LargePictureEvent.text(resources: Resources): String? = when (this) 
     LargePictureEvent.Copied -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) resources.getString(R.string.large_picture_copied) else null
     LargePictureEvent.NotCopied -> resources.getString(R.string.large_picture_not_copied)
     is LargePictureEvent.NotDeleted -> resources.getString(why.textRes())
+    is LargePictureEvent.NotHidden -> resources.getString(why.textRes())
     LargePictureEvent.FileNotDeleted -> resources.getString(R.string.gallery_not_deleted)
     LargePictureEvent.Gone -> null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LargePictureBar(isTaking: Boolean, actions: LargePictureActions) {
+private fun LargePictureBar(isTaking: Boolean, actions: LargePictureActions, barAction: @Composable () -> Unit) {
     var isMenuOpen by remember { mutableStateOf(false) }
     TopAppBar(
         title = {},
@@ -122,6 +128,7 @@ private fun LargePictureBar(isTaking: Boolean, actions: LargePictureActions) {
             IconButton(onClick = actions.onSave, enabled = !isTaking) {
                 Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.large_picture_save))
             }
+            barAction()
             IconButton(onClick = { isMenuOpen = true }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
             }

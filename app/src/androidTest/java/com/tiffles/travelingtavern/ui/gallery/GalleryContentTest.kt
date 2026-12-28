@@ -151,6 +151,7 @@ class GalleryContentTest {
         show(pictures(3).let { GalleryUiState("Ivy", it, open = it[1]) })
         text(R.string.large_picture_shows).assertDoesNotExist()
         text(R.string.large_picture_change).assertDoesNotExist()
+        icon(R.string.chat_action_hide).assertDoesNotExist()
         icon(R.string.large_picture_save).performClick()
         icon(R.string.chat_more).performClick()
         text(R.string.large_picture_copy).performClick()
