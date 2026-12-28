@@ -44,6 +44,10 @@ import com.tiffles.travelingtavern.data.pictures.PhotoStore
 import com.tiffles.travelingtavern.data.remote.OkHttpPictureDownloader
 import com.tiffles.travelingtavern.data.remote.PictureDownloader
 import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.expressions.ImageDecoderMovingPictures
+import com.tiffles.travelingtavern.data.expressions.MovingPictures
+import com.tiffles.travelingtavern.data.expressions.PickedExpressionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.ExpressionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.GalleryRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.OwnPictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PhonePictureRepositoryImpl
@@ -99,6 +103,8 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
+import com.tiffles.travelingtavern.domain.repository.PickedExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.GalleryRepository
 import com.tiffles.travelingtavern.domain.repository.OwnPictureRepository
 import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
@@ -239,6 +245,15 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindGalleryRepository(impl: GalleryRepositoryImpl): GalleryRepository
+
+    @Binds
+    abstract fun bindExpressionRepository(impl: ExpressionRepositoryImpl): ExpressionRepository
+
+    @Binds
+    abstract fun bindPickedExpressionRepository(impl: PickedExpressionRepositoryImpl): PickedExpressionRepository
+
+    @Binds
+    abstract fun bindMovingPictures(impl: ImageDecoderMovingPictures): MovingPictures
 
     @Binds
     abstract fun bindLoadedPictures(impl: CoilLoadedPictures): LoadedPictures

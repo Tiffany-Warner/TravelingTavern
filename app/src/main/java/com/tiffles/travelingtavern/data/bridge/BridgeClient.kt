@@ -131,7 +131,7 @@ class BridgeClient @Inject constructor(
      */
     suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
 
-    /** Makes room in the page for a file of [type] (its extension), a character card, a preset or a lorebook, given with [importPiece]. */
+    /** Makes room in the page for a file of [type] (its extension), a character card, a preset, a lorebook or an expression picture, given with [importPiece]. */
     suspend fun startImport(requestId: String, type: String) =
         run(BridgeScript.call("startImport", JsonPrimitive(requestId), JsonPrimitive(type)))
 
@@ -497,6 +497,29 @@ class BridgeClient @Inject constructor(
     /** Deletes the picture file at the plain path [file], and nothing in a chat. Answered by `galleryDeleted` tagged [requestId]. */
     suspend fun deleteFromGallery(requestId: String, file: String): Boolean =
         run(BridgeScript.call("deleteFromGallery", JsonPrimitive(requestId), JsonPrimitive(file)))
+
+    /**
+     * Asks for the expression pictures of character [characterId]. Answered by `expressions` tagged [requestId]. As
+     * [CommandOrigin.Return]: a server that can't be reached is said on the page itself.
+     */
+    suspend fun requestExpressions(requestId: String, characterId: String): Boolean =
+        run(BridgeScript.call("requestExpressions", JsonPrimitive(requestId), JsonPrimitive(characterId)), CommandOrigin.Return)
+
+    /**
+     * Adds the file handed over with [startImport] and [importPiece], [size] bytes long, as character [characterId]'s picture for
+     * [emotion], once; one with that name is replaced. Answered by `expressionResult` tagged [requestId]; stopped by [cancelImport].
+     */
+    suspend fun addExpression(requestId: String, characterId: String, emotion: String, size: Int, mayStart: () -> Boolean): Boolean = run(
+        BridgeScript.call("addExpression", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(emotion), JsonPrimitive(size)),
+        mayStart = mayStart
+    )
+
+    /** Deletes the files at [paths], all for [emotion], as `expressions` gave them. Answered by `expressionResult` tagged [requestId]. */
+    suspend fun removeExpression(requestId: String, characterId: String, emotion: String, paths: List<String>): Boolean = run(
+        BridgeScript.call(
+            "removeExpression", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(emotion), JsonArray(paths.map(::JsonPrimitive))
+        )
+    )
 
     /** Gives picture card [id] the [lines] that say why the chat's AI didn't describe the moment. */
     suspend fun explainPicture(id: String, lines: List<String>) =
@@ -1156,17 +1179,19 @@ class BridgeClient @Inject constructor(
     /**
      * Runs [script] if the lease pre-check allows it; true when it was sent. A caller that gave up during
      * the check sends nothing. [onHandedOver] is called in the same step as the hand-over: a caller that gives
-     * up right after it gets no result, and still has to know.
+     * up right after it gets no result, and still has to know. [mayStart] is asked last, as the check can take seconds.
      */
     private suspend fun run(
         script: String,
         origin: CommandOrigin = CommandOrigin.User,
-        onHandedOver: () -> Unit = {}
+        onHandedOver: () -> Unit = {},
+        mayStart: () -> Boolean = { true }
     ): Boolean =
         withContext(Dispatchers.Main) {
             when (gate.check(origin)) {
                 LeaseCheck.Allowed -> {
                     ensureActive()
+                    if (!mayStart()) return@withContext false
                     holder.webView.evaluateJavascript(script, null)
                     onHandedOver()
                     true

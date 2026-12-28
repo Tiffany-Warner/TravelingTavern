@@ -455,6 +455,35 @@
             folders: 'folders',
         }),
         /**
+         * A character's expression pictures (expressions.js): the extension Character Expressions and `src/endpoints/sprites.js`.
+         * Tried on 1.19.1 and 1.20.1.
+         */
+        expressions: Object.freeze({
+            /**
+             * GET ?name=<folder> → [{ label, path }]: every image in `characters/<folder>`, `label` being the file name up to its first
+             * `-` or `.` in lower case, `path` ending in `?t=<file date>`. [] also for a folder that can't be read.
+             */
+            listPath: '/api/sprites/get',
+            /** POST, a form: deletes the files called `spriteName` (any type), then writes the new one with the type of the sent file's name. */
+            uploadPath: '/api/sprites/upload',
+            /** POST { name, label, spriteName } → 200, also when there was no such file; 404 without a folder. */
+            deletePath: '/api/sprites/delete',
+            folder: 'name',
+            label: 'label',
+            path: 'path',
+            /** The file's name without its type. */
+            fileName: 'spriteName',
+            file: 'avatar',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
+            /** What the app sends, by the ending of the file. */
+            types: Object.freeze({ webp: 'image/webp', gif: 'image/gif' }),
+            /** extensionSettings: [{ name, path }], the folder set for a character; `name` is the avatar file without its ending. */
+            overrides: 'expressionOverrides',
+            overrideName: 'name',
+            overrideFolder: 'path',
+        }),
+        /**
          * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a
          * live page of both.
          */

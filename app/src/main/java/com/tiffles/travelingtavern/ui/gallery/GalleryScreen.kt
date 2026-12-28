@@ -23,7 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,9 +48,9 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureActions
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureEffects
-import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
-import com.tiffles.travelingtavern.ui.components.InlineBanner
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
+import com.tiffles.travelingtavern.ui.components.PicturesProblemBanner
 import com.tiffles.travelingtavern.ui.gallery.components.GalleryGrid
 import com.tiffles.travelingtavern.ui.gallery.components.GalleryPager
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -153,7 +152,7 @@ private fun GalleryPage(
             val pictures = state.pictures
             when {
                 !pictures.isNullOrEmpty() -> GalleryGrid(pictures, state.reads, actions.onOpen, grid, lastSeen, onSeen)
-                state.problem == GalleryProblem.NotLoaded ->
+                state.problem == PicturesProblem.NotLoaded ->
                     EmptyState(stringResource(R.string.gallery_failed), stringResource(R.string.webview_retry), actions.onRetry)
                 state.problem != null -> Unit
                 pictures == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -163,21 +162,19 @@ private fun GalleryPage(
     }
 }
 
-/** What went wrong, above the pictures that were read before. */
+/** What went wrong, above the pictures that were read before; without any, an error of SillyTavern's shows in their place. */
 @Composable
 private fun ProblemBanner(state: GalleryUiState, actions: GalleryActions) {
-    val modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
-    when (val problem = state.problem) {
-        is GalleryProblem.NotConnected ->
-            ConnectionBanner(problem.error, actions.onRetry, actions.onOpenServerSettings, actions.onOpenFullSillyTavern, modifier)
-        GalleryProblem.NotLoaded -> if (!state.pictures.isNullOrEmpty()) {
-            InlineBanner(
-                modifier = modifier,
-                actions = { TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.webview_retry)) } }
-            ) { Text(stringResource(R.string.gallery_failed), style = MaterialTheme.typography.bodyMedium) }
-        }
-        null -> Unit
-    }
+    val problem = state.problem ?: return
+    if (problem == PicturesProblem.NotLoaded && state.pictures.isNullOrEmpty()) return
+    PicturesProblemBanner(
+        problem = problem,
+        failed = stringResource(R.string.gallery_failed),
+        onRetry = actions.onRetry,
+        onOpenServerSettings = actions.onOpenServerSettings,
+        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+    )
 }
 
 /** [onMake]: null where no picture can be asked for. */
@@ -217,12 +214,12 @@ private fun GalleryEmptyPreview() = TravelingTavernTheme {
 @Composable
 private fun GalleryOfflinePreview() = TravelingTavernTheme {
     GalleryContent(
-        GalleryUiState("Ivy", previewPictures, problem = GalleryProblem.NotConnected(PageError.Unreachable)), GalleryActions(), LargePictureActions()
+        GalleryUiState("Ivy", previewPictures, problem = PicturesProblem.NotConnected(PageError.Unreachable)), GalleryActions(), LargePictureActions()
     )
 }
 
 @Preview(name = "Failed", showBackground = true)
 @Composable
 private fun GalleryFailedPreview() = TravelingTavernTheme {
-    GalleryContent(GalleryUiState("Ivy", problem = GalleryProblem.NotLoaded), GalleryActions(), LargePictureActions())
+    GalleryContent(GalleryUiState("Ivy", problem = PicturesProblem.NotLoaded), GalleryActions(), LargePictureActions())
 }

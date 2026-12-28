@@ -77,6 +77,7 @@ import com.tiffles.travelingtavern.ui.connect.ConnectScreen
 import com.tiffles.travelingtavern.ui.session.lease.LeaseGuard
 import com.tiffles.travelingtavern.ui.settings.licenses.LicensesScreen
 import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScreen
+import com.tiffles.travelingtavern.ui.characters.expressions.ExpressionsScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
@@ -614,6 +615,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onOpenPictures = { characterId -> navController.navigate(Routes.FullScreen.CharacterPictures.create(characterId)) },
             onOpenGallery = { characterId -> navController.navigate(Routes.FullScreen.Gallery.create(characterId, fromChat = false)) },
+            onOpenExpressions = { characterId -> navController.navigate(Routes.FullScreen.Expressions.create(characterId)) },
             onOpenVoice = { characterId -> navController.navigate(Routes.FullScreen.VoicePick.create(characterId)) }
         )
     }
@@ -637,6 +639,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onOpenPictures = { characterId -> navController.navigate(Routes.FullScreen.CharacterPictures.create(characterId)) },
             onOpenGallery = { characterId -> navController.navigate(Routes.FullScreen.Gallery.create(characterId, fromChat = false)) },
+            onOpenExpressions = { characterId -> navController.navigate(Routes.FullScreen.Expressions.create(characterId)) },
             onOpenVoice = { characterId -> navController.navigate(Routes.FullScreen.VoicePick.create(characterId)) },
             onOpenRealTime = realTimeViewModel::open
         )
@@ -780,6 +783,16 @@ private fun NavGraphBuilder.chatPictureDestinations(navController: NavHostContro
                     ?.savedStateHandle?.set(Routes.FullScreen.MAKE_PICTURE, true)
                 navController.popIfTop(entry)
             },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+        )
+    }
+    coveringComposable(
+        route = Routes.FullScreen.Expressions.ROUTE,
+        arguments = listOf(navArgument(Routes.FullScreen.Expressions.ARG_CHARACTER_ID) { type = NavType.StringType })
+    ) { entry ->
+        ExpressionsScreen(
+            onBack = { navController.popIfTop(entry) },
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )

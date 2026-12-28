@@ -35,6 +35,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureActions
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureStatus
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -123,7 +124,7 @@ class GalleryContentTest {
 
     @Test
     fun failed_withoutPictures_canBeTriedAgain() {
-        show(GalleryUiState("Ivy", problem = GalleryProblem.NotLoaded))
+        show(GalleryUiState("Ivy", problem = PicturesProblem.NotLoaded))
         composeRule.onAllNodesWithText(string(R.string.gallery_failed)).assertCountEquals(1)
         text(R.string.webview_retry).performClick()
         assertEquals(listOf<Any?>("retry"), calls)
@@ -131,10 +132,10 @@ class GalleryContentTest {
 
     @Test
     fun failed_withPictures_keepsThem() {
-        show(GalleryUiState("Ivy", pictures(3), problem = GalleryProblem.NotLoaded))
+        show(GalleryUiState("Ivy", pictures(3), problem = PicturesProblem.NotLoaded))
         text(R.string.gallery_failed).assertIsDisplayed()
         icon(R.string.gallery_picture, 1, 3).assertIsDisplayed()
-        composeRule.runOnIdle { state = state.copy(problem = GalleryProblem.NotConnected(PageError.Unreachable)) }
+        composeRule.runOnIdle { state = state.copy(problem = PicturesProblem.NotConnected(PageError.Unreachable)) }
         text(R.string.webview_retry).performClick()
         icon(R.string.gallery_picture, 1, 3).assertIsDisplayed()
         assertEquals(listOf<Any?>("retry"), calls)
@@ -142,7 +143,7 @@ class GalleryContentTest {
 
     @Test
     fun notConnected_andNothingRead_isNotEmpty() {
-        show(GalleryUiState("Ivy", emptyList(), problem = GalleryProblem.NotConnected(PageError.Unreachable)))
+        show(GalleryUiState("Ivy", emptyList(), problem = PicturesProblem.NotConnected(PageError.Unreachable)))
         text(R.string.webview_retry).assertIsDisplayed()
         text(R.string.gallery_empty, "Ivy").assertDoesNotExist()
     }

@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.repository.GalleryRepository
 import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureEvent
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -117,9 +118,9 @@ class GalleryViewModelTest {
         val vm = viewModel()
         vm.load()
         val ends = mapOf(
-            GalleryResult.NoAnswer to GalleryProblem.NotConnected(PageError.Unreachable),
-            GalleryResult.LoginRefused to GalleryProblem.NotConnected(PageError.AuthFailed),
-            GalleryResult.Failed to GalleryProblem.NotLoaded
+            GalleryResult.NoAnswer to PicturesProblem.NotConnected(PageError.Unreachable),
+            GalleryResult.LoginRefused to PicturesProblem.NotConnected(PageError.AuthFailed),
+            GalleryResult.Failed to PicturesProblem.NotLoaded
         )
         ends.forEach { (end, problem) ->
             result = end
@@ -139,7 +140,7 @@ class GalleryViewModelTest {
         val vm = viewModel()
         vm.load()
         assertNull(vm.state.pictures)
-        assertEquals(GalleryProblem.NotLoaded, vm.state.problem)
+        assertEquals(PicturesProblem.NotLoaded, vm.state.problem)
         loadGate = CompletableDeferred()
         vm.retry()
         assertNull(vm.state.problem)
@@ -150,7 +151,7 @@ class GalleryViewModelTest {
         val vm = viewModel()
         vm.load()
         page.pageState.value = PageState.Error(PageError.Unreachable)
-        assertEquals(GalleryProblem.NotConnected(PageError.Unreachable), vm.state.problem)
+        assertEquals(PicturesProblem.NotConnected(PageError.Unreachable), vm.state.problem)
         vm.retry()
         assertEquals(1, page.retryCalls)
         page.pageState.value = PageState.Ready

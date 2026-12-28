@@ -1812,6 +1812,16 @@
         }
     }
 
+    /** After a rename: SillyTavern leaves the expression pictures under [oldName], too. Never throws; the rename doesn't wait for it. */
+    function keepExpressions(id, oldName) {
+        try {
+            const pictures = parts.map(function (part) { return part.expressionPictures; }).find(Boolean);
+            if (pictures) pictures.keepAfterRename(id, oldName);
+        } catch (e) {
+            postError('Expression pictures not kept: ' + (e && e.name));
+        }
+    }
+
     /**
      * Updates character [id] with SillyTavern's own /char-update callback (not through the parser,
      * so `{{char}}`, quotes and pipes are saved as typed), sending only the text fields in [fields]
@@ -1851,7 +1861,7 @@
                 // Before the picture's outcome: the new name is on the card either way.
                 if (!renames) return null;
                 keepOldName(id, oldName, f.name);
-                return useNewName(id);
+                return useNewName(id).then(function () { keepExpressions(id, oldName); });
             })
             .then(function () {
                 return watch ? watch.uploaded() : true;
@@ -4796,9 +4806,9 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, real-time.js, presets.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -4809,7 +4819,7 @@
     // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
     // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
     // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
-    // picture-services.js let the others use, and onTapped(message) returns true for a message whose tap the part has dealt with.
+    // picture-services.js let the others use, expressionPictures is what expressions.js does after a rename, and onTapped(message) returns true for a message whose tap the part has dealt with.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {

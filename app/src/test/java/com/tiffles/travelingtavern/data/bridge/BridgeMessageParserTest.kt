@@ -626,6 +626,19 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `expression pictures are read, and never show in the log`() {
+        val list = parse("""{"v":1,"type":"expressions","requestId":"r","ok":true,"files":[{"label":"joy","path":"/characters/Ivy/joy.png?t=1"}]}""")
+        assertEquals(BridgeMessage.Expressions("r", ok = true, files = listOf(BridgeMessage.Expressions.Item("/characters/Ivy/joy.png?t=1"))), list)
+        assertFalse("Ivy" in list.toString() || "Ivy" in (list as BridgeMessage.Expressions).files.toString())
+        assertEquals(
+            BridgeMessage.ExpressionResult("r", ok = false, error = "login"),
+            parse("""{"v":1,"type":"expressionResult","requestId":"r","ok":false,"error":"login"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"expressions","requestId":"r","ok":true,"files":[{}]}"""))
+        assertNull(parse("""{"v":1,"type":"expressionResult","ok":true}"""))
+    }
+
+    @Test
     fun `malformed persona messages are dropped`() {
         assertNull(parse("""{"v":1,"type":"personas"}"""))
         assertNull(parse("""{"v":1,"type":"personas","items":[{"name":"No id"}]}"""))

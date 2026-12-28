@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureEvent
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureStatus
 import com.tiffles.travelingtavern.ui.chat.pictures.large.copied
 import com.tiffles.travelingtavern.ui.chat.pictures.large.saved
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -34,14 +35,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-/** Why the pictures couldn't be read. */
-sealed interface GalleryProblem {
-    data class NotConnected(val error: PageError) : GalleryProblem
-
-    /** SillyTavern answered with an error. */
-    data object NotLoaded : GalleryProblem
-}
-
 /**
  * [name]: the character's, empty while it isn't known. [pictures]: null until they were read once. [reads]: how often that
  * worked. [open]: the picture that shows large, and [large] what its bar and dialog show. [canMakePicture]: this page came from
@@ -51,7 +44,7 @@ data class GalleryUiState(
     val name: String = "",
     val pictures: List<GalleryPicture>? = null,
     val reads: Int = 0,
-    val problem: GalleryProblem? = null,
+    val problem: PicturesProblem? = null,
     val open: GalleryPicture? = null,
     val large: LargePictureStatus = LargePictureStatus(),
     val canMakePicture: Boolean = false
@@ -77,7 +70,7 @@ class GalleryViewModel @Inject constructor(
         combine(state, characters.characters, settings.settings, page.pageState) { now, library, pictureSettings, pageState ->
             now.copy(
                 name = library?.find { it.id == characterId }?.name.orEmpty(),
-                problem = (pageState as? PageState.Error)?.let { GalleryProblem.NotConnected(it.error) } ?: now.problem,
+                problem = (pageState as? PageState.Error)?.let { PicturesProblem.NotConnected(it.error) } ?: now.problem,
                 canMakePicture = isFromChat && pictureSettings?.isSupported != false
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), GalleryUiState())
@@ -107,9 +100,9 @@ class GalleryViewModel @Inject constructor(
             state.update { now ->
                 when (result) {
                     is GalleryResult.Loaded -> now.withPictures(result.pictures).copy(reads = now.reads + 1, problem = null)
-                    GalleryResult.NoAnswer -> now.copy(problem = GalleryProblem.NotConnected(PageError.Unreachable))
-                    GalleryResult.LoginRefused -> now.copy(problem = GalleryProblem.NotConnected(PageError.AuthFailed))
-                    GalleryResult.Failed -> now.copy(problem = GalleryProblem.NotLoaded)
+                    GalleryResult.NoAnswer -> now.copy(problem = PicturesProblem.NotConnected(PageError.Unreachable))
+                    GalleryResult.LoginRefused -> now.copy(problem = PicturesProblem.NotConnected(PageError.AuthFailed))
+                    GalleryResult.Failed -> now.copy(problem = PicturesProblem.NotLoaded)
                 }
             }
         }

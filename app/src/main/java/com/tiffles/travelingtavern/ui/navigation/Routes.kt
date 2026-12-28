@@ -104,6 +104,14 @@ object Routes {
                 "characters/gallery/${Uri.encode(characterId)}?$ARG_FROM_CHAT=$fromChat"
         }
 
+        /** The pictures of character [ARG_CHARACTER_ID] (URL-encoded) for each emotion, from Edit character. */
+        object Expressions {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "characters/expressions/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "characters/expressions/${Uri.encode(characterId)}"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 

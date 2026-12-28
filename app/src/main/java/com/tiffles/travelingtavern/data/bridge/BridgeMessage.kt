@@ -559,6 +559,24 @@ sealed interface BridgeMessage {
     data class GalleryDeleted(val requestId: String, val ok: Boolean) : BridgeMessage
 
     /**
+     * The answer to `requestExpressions`: every picture in a character's folder for expressions, as SillyTavern lists them, also those
+     * with other names. [error]: `noAnswer`, `login` or `failed`. [toString] never shows the paths.
+     */
+    @Serializable
+    data class Expressions(val requestId: String, val ok: Boolean, val files: List<Item> = emptyList(), val error: String? = null) : BridgeMessage {
+        @Serializable
+        data class Item(val path: String) {
+            override fun toString() = "Item"
+        }
+
+        override fun toString() = "Expressions(requestId=$requestId, ok=$ok, size=${files.size}, error=$error)"
+    }
+
+    /** The answer to `addExpression` and `removeExpression`. [error] as in [Expressions]. */
+    @Serializable
+    data class ExpressionResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
      * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,
      * `refused` or `failed`.
      */

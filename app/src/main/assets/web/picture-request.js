@@ -407,9 +407,17 @@ Scene: everything else`;
         return name.replace(/[#%?]/g, '').trim() || 'TravelingTavern';
     }
 
+    /** What SillyTavern takes out of a folder's name. */
+    const NOT_IN_A_FOLDER = /[/?<>\\:*|"\u0000-\u001f\u0080-\u009f]/g;
+
+    /** [name] as a folder is called on the server, which leaves some signs out; the same for capital letters. */
+    function sameFolder(name) {
+        return name.replace(NOT_IN_A_FOLDER, '').replace(/[. ]+$/, '').toLowerCase();
+    }
+
     window.__ttPictureRequest = Object.freeze({
         originals: ORIGINALS, momentPrompt: momentPrompt, momentMessages: momentMessages, momentIn: momentIn, momentParts: momentParts, momentOf: momentOf, cutAtSentence: cutAtSentence,
         selfiePosition: selfiePosition, picturePrompt: picturePrompt, messageText: messageText, movedText: movedText,
-        requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn, shortWords: shortWords, folderFor: folderFor,
+        requestFor: requestFor, readAnswer: readAnswer, filledIn: filledIn, shortWords: shortWords, folderFor: folderFor, sameFolder: sameFolder,
     });
 })();
