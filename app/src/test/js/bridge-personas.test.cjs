@@ -80,3 +80,56 @@ test('a new persona that was not saved is gone from the page too, so a second tr
         }
     }
 });
+
+/** A new persona whose texts the server refused, with its picture file there; the server is fine again after it. */
+async function openWithRefused(fields) {
+    const app = await openPersonas();
+    app.server.down[SETTINGS] = 500;
+    assert.deepEqual(await app.ask('createPersona', [fields], 5000), FAILED);
+    app.server.down = {};
+    await app.wait(5000);
+    return Object.assign(app, { left: Object.keys(app.server.personaPictures)[0] });
+}
+
+test('a second try uses the picture file of the refused one, so no unnamed persona is left behind', async () => {
+    const other = 'data:image/png;base64,BBBB';
+    for (const [first, second, file] of [[PICTURE, PICTURE, PICTURE], [PICTURE, other, other], [undefined, PICTURE, PICTURE], [undefined, undefined, 'default']]) {
+        const app = await openWithRefused({ name: 'Ash', title: 'Cook', description: 'Hums.', picture: first });
+        app.server.down[SETTINGS] = 500;
+        assert.deepEqual(await app.ask('createPersona', [{ name: 'Ash', title: '', description: '', picture: first }], 5000), FAILED);
+        app.server.down = {};
+        const made = await app.ask('createPersona', [{ name: 'Bea', title: '', description: 'Sings.', picture: second }], 5000);
+        assert.deepEqual([made.ok, made.avatarId, made.pictureSaved], [true, app.left, true]);
+        assert.deepEqual(namesOf(app), ['Me', 'Bea']);
+        assert.deepEqual(app.server.personas.persona_descriptions[app.left], { title: '', description: 'Sings.', position: 0 });
+        assert.deepEqual(app.server.personaPictures, { [app.left]: file });
+        const next = await app.ask('createPersona', [{ name: 'Cal', picture: PICTURE }], 5000);
+        assert.notEqual(next.avatarId, app.left);
+        assert.deepEqual(namesOf(app), ['Me', 'Bea', 'Cal']);
+    }
+});
+
+test('the file of a refused persona is used while SillyTavern lists it as unnamed, and left alone once somebody uses it', async () => {
+    for (const [name, description, isReused] of [['[Unnamed Persona]', '', true], ['[Unnamed Persona]', 'Mine.', false], ['Dee', '', false]]) {
+        const app = await openWithRefused({ name: 'Ash', picture: PICTURE });
+        app.st.personas.personas[app.left] = name;
+        app.st.personas.persona_descriptions[app.left] = { title: '', description, position: 0 };
+        const made = await app.ask('createPersona', [{ name: 'Ash', picture: PICTURE }], 5000);
+        assert.equal(made.avatarId === app.left, isReused, `${name} ${description}`);
+        if (!isReused) assert.equal(app.server.personas.personas[app.left], name);
+    }
+});
+
+test('a new persona without a picture never gets the picture of a refused one, nor a file that was deleted', async () => {
+    const app = await openWithRefused({ name: 'Ash', picture: PICTURE });
+    const made = await app.ask('createPersona', [{ name: 'Bea' }], 5000);
+    assert.notEqual(made.avatarId, app.left);
+    assert.equal(app.server.personaPictures[made.avatarId], 'default');
+
+    const second = await openWithRefused({ name: 'Ash' });
+    second.st.personas.personas[second.left] = '[Unnamed Persona]';
+    second.st.personas.persona_descriptions[second.left] = { title: '', description: '', position: 0 };
+    assert.equal((await second.ask('deletePersona', [second.left], 5000)).ok, true);
+    const again = await second.ask('createPersona', [{ name: 'Bea' }], 5000);
+    assert.equal(second.server.personaPictures[again.avatarId], 'default');
+});

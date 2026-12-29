@@ -1685,6 +1685,8 @@
              */
             autoLock: 'persona_auto_lock',
             descriptor: Object.freeze({ description: 'description', title: 'title' }),
+            /** The name SillyTavern gives a picture file without a persona (personas.js `addMissingPersonas`). Checked in 1.20.2. */
+            unnamed: '[Unnamed Persona]',
             /**
              * Slash commands whose callbacks are called directly (SlashCommandParser.commands[name]
              * .callback(args, '')): SillyTavern's own create / update / delete, without the

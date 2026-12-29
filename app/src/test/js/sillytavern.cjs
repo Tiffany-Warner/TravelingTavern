@@ -38,7 +38,7 @@ function merge(target, changes) {
  */
 function makeServer(clock, page) {
     const server = {
-        cards: {}, chats: {}, books: {}, photos: [], personas: { personas: {}, persona_descriptions: {} }, down: {}, slow: {}, requests: [], observers: new Set(),
+        cards: {}, chats: {}, books: {}, photos: [], personas: { personas: {}, persona_descriptions: {} }, personaPictures: {}, down: {}, slow: {}, requests: [], observers: new Set(),
         /** The requests to [path]. */
         asked: (path) => server.requests.filter((request) => request.path === path),
         /** How often the model was asked for something. */
@@ -66,7 +66,7 @@ function makeServer(clock, page) {
         },
         '/api/settings/get': () => ({ world_names: Object.keys(server.books), settings: JSON.stringify({ power_user: server.personas }) }),
         '/api/settings/save': (body) => { server.personas = copy(body.power_user); return {}; },
-        '/api/avatars/upload': () => ({}),
+        '/api/avatars/upload': (body) => { server.personaPictures[body.overwrite_name] = body.avatar; return {}; },
         // A lorebook that isn't there is answered as an empty one.
         '/api/worldinfo/get': (body) => copy(server.books[body.name]) || { entries: {} },
         '/api/worldinfo/edit': (body) => { server.books[body.name] = copy(body.data); return {}; },
@@ -338,11 +338,19 @@ function makeSillyTavern(clock, server, events, dom) {
     }
 
     /** Uploads [picture] and says nothing when that fails; SillyTavern's own picture, for a persona without one, does throw. */
-    async function uploadPersonaPicture(picture) {
-        const response = await server.post('/api/avatars/upload', {}).catch(() => null);
+    async function uploadPersonaPicture(id, picture) {
+        const response = await server.post('/api/avatars/upload', { overwrite_name: id, avatar: picture || 'default' }).catch(() => null);
         if (response && response.ok) return true;
         if (!picture) throw new Error('Failed to upload avatar');
         return false;
+    }
+
+    /** SillyTavern's list of personas: a picture file without one gets an unnamed persona. */
+    function listPersonas() {
+        Object.keys(server.personaPictures).filter((id) => !st.personas.personas[id]).forEach((id) => {
+            st.personas.personas[id] = '[Unnamed Persona]';
+            st.personas.persona_descriptions[id] = { title: '', description: '', position: 0 };
+        });
     }
 
     const commands = {
@@ -351,15 +359,22 @@ function makeSillyTavern(clock, server, events, dom) {
             st.personas.personas[id] = name;
             st.personas.persona_descriptions[id] = { title, description, position: 0 };
             saveSettingsDebounced();
-            if (!avatar || !await uploadPersonaPicture(avatar)) await uploadPersonaPicture(null);
+            if (!avatar || !await uploadPersonaPicture(id, avatar)) await uploadPersonaPicture(id, null);
+            listPersonas();
             return id;
         } },
         'persona-update': { async callback({ persona, name, title, description, avatar }) {
             if (name !== undefined) st.personas.personas[persona] = name;
             Object.assign(st.personas.persona_descriptions[persona], title !== undefined && { title }, description !== undefined && { description });
-            if (avatar) await uploadPersonaPicture(avatar);
+            if (avatar) await uploadPersonaPicture(persona, avatar);
             saveSettingsDebounced();
+            listPersonas();
             return persona;
+        } },
+        'persona-delete': { async callback({ persona }) {
+            [st.personas.personas, st.personas.persona_descriptions, server.personaPictures].forEach((all) => delete all[persona]);
+            saveSettingsDebounced();
+            return 'true';
         } },
         // Both answer an empty text when there is no card, and don't say when only the picture failed.
         'char-create': { async callback(args) {

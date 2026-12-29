@@ -1438,18 +1438,61 @@
         }
     }
 
-    /** A new persona, as [writePersona] answers. One whose texts weren't saved is taken out of the page again, or a second try would make two. */
+    /**
+     * The last new persona whose texts weren't saved although its picture file is on the server: `id`, `name`,
+     * `descriptor` and `hasPicture` (its own, not SillyTavern's). SillyTavern lists such a file as an unnamed persona, so
+     * the next try uses it again.
+     */
+    let unsavedPersona = null;
+
+    /** Nobody has made a persona of the file [id] meanwhile: it isn't listed, or as SillyTavern lists a file without one. */
+    function isPersonaFileFree(ctx, id) {
+        const descriptor = personaDescriptor(ctx, id);
+        return !hasOwn(personaNames(ctx), id) || (personaNames(ctx)[id] === P.unnamed &&
+            !textField(descriptor, P.descriptor.title) && !textField(descriptor, P.descriptor.description));
+    }
+
+    /** [unsavedPersona], if the persona of [args] can use its file: never one with a picture for a persona without. */
+    function reusablePersona(ctx, args) {
+        const left = unsavedPersona;
+        return left && (args.avatar || !left.hasPicture) && isPersonaFileFree(ctx, left.id) ? left : null;
+    }
+
+    /** Takes persona [id] out of the page's settings; its picture file stays. Answers with what was there. */
+    function takePersonaOut(ctx, id) {
+        const descriptions = powerUser(ctx)[P.descriptions] || {};
+        const taken = { id: id, name: personaNames(ctx)[id], descriptor: descriptions[id] };
+        delete personaNames(ctx)[id];
+        delete descriptions[id];
+        return taken;
+    }
+
+    /**
+     * A new persona, as [writePersona] answers. One whose texts weren't saved is taken out of the page again, or a
+     * second try would make two; that try goes on with the first one's picture file ([unsavedPersona]).
+     */
     async function addPersona(ctx, args) {
+        const left = reusablePersona(ctx, args);
+        if (left) takePersonaOut(ctx, left.id);
         const before = Object.keys(personaNames(ctx));
         let made = null;
         try {
-            made = await writePersona(ctx, P.commands.create, args);
+            if (left) {
+                personaNames(ctx)[left.id] = left.name;
+                powerUser(ctx)[P.descriptions][left.id] = left.descriptor;
+                made = await writePersona(ctx, P.commands.update, Object.assign({}, args, { persona: left.id }));
+            } else {
+                made = await writePersona(ctx, P.commands.create, args);
+            }
+            if (left && made.isSaved) unsavedPersona = null;
             return made;
         } finally {
             if (!made || !made.isSaved) {
                 Object.keys(personaNames(ctx)).filter(function (id) { return before.indexOf(id) < 0; }).forEach(function (id) {
-                    delete personaNames(ctx)[id];
-                    delete (powerUser(ctx)[P.descriptions] || {})[id];
+                    const taken = takePersonaOut(ctx, id);
+                    if (!made || made.id !== id) return;
+                    const hasPicture = (!!args.avatar && made.isPictureSaved) || (!!left && left.hasPicture);
+                    unsavedPersona = Object.assign(taken, { hasPicture: hasPicture });
                 });
                 // The server may have it although its answer was lost: this makes it match the page again.
                 ctx[S.context.saveSettingsDebounced]();
@@ -1578,6 +1621,7 @@
             answerPersona(requestId, id, async function (ctx) {
                 return asChatWrite(false, async function () {
                     const deleted = await personaCommand(ctx, P.commands.remove, { persona: id, silent: 'true' });
+                    if (unsavedPersona && unsavedPersona.id === id) unsavedPersona = null;
                     return String(deleted) === 'true';
                 });
             }, true);
