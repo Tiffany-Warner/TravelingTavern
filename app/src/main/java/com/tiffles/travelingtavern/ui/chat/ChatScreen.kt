@@ -21,8 +21,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +42,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +83,8 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
+import com.tiffles.travelingtavern.ui.chat.components.ChatMenuSheet
+import com.tiffles.travelingtavern.ui.chat.components.ChatMenuState
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesHint
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
@@ -169,7 +171,6 @@ data class ChatActions(
     val onOpenWaitingMemoryChat: () -> Unit = {},
     val onCloseJobNotice: (jobId: String) -> Unit = {},
     val onOpenMemories: () -> Unit = {},
-    val onStartPicking: () -> Unit = {},
     val onStopPicking: () -> Unit = {},
     val onClearPick: () -> Unit = {},
     val onMakePickedMemory: () -> Unit = {},
@@ -304,7 +305,6 @@ fun ChatScreen(
             state = scene,
             onMindReadChange = sceneViewModel::setMindRead,
             onAction = viewModel::onSceneAction,
-            onPicture = pictureViewModel::open,
             onEditPrompts = { onOpenPrompts(AppPromptSet.Scene) },
             onSetUpVoices = {
                 sceneViewModel.onSetUpVoices(viewModel.followedChatFile)
@@ -385,7 +385,6 @@ fun ChatScreen(
             onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
             onCloseJobNotice = memoryJobsViewModel::dismissNotice,
             onOpenMemories = { viewModel.followedChatFile?.let { onOpenMemories(viewModel.characterId, it) } },
-            onStartPicking = { beginPicking() },
             onStopPicking = pickViewModel::stop,
             onClearPick = pickViewModel::clear,
             onMakePickedMemory = pickViewModel::makeMemory,
@@ -649,7 +648,12 @@ fun ChatContent(
                 } else {
                     ChatTopBar(
                         character = character,
-                        menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
+                        menu = ChatMenuState(
+                            enabled = ready?.menuEnabled == true,
+                            chatShown = ready != null,
+                            canEdit = character != null,
+                            memoryBooksOn = memoryBooksOn
+                        ),
                         clockCity = clockCity,
                         visualNovelOn = visualNovelOn,
                         isSeeThrough = pictureBase != null,
@@ -774,14 +778,6 @@ private fun MeasuredInputBar(
 @Composable
 private fun ChatConfirmationSheet(confirmation: ChatConfirmation, actions: ChatActions) {
     when (confirmation) {
-        ChatConfirmation.StartNewChat -> ConfirmDeleteSheet(
-            title = stringResource(R.string.chat_start_new_title),
-            message = stringResource(R.string.chat_start_new_message),
-            confirmLabel = stringResource(R.string.chat_start_new_action),
-            destructive = false,
-            onConfirm = actions.onConfirm,
-            onDismiss = actions.onConfirmationDismissed
-        )
         ChatConfirmation.RestartChat -> ConfirmDeleteChatDialog(
             title = stringResource(R.string.chat_restart_title),
             message = stringResource(R.string.chat_restart_message),
@@ -905,10 +901,15 @@ private fun ChatTopBar(
         },
         actions = {
             extraAction()
+            if (character != null) {
+                IconButton(onClick = actions.onOpenGallery) {
+                    Icon(painterResource(R.drawable.ic_photo_library), contentDescription = stringResource(R.string.gallery_title))
+                }
+            }
             if (character != null && visualNovelOn != null) {
                 VisualNovelToggle(isOn = visualNovelOn, enabled = menu.chatShown, onToggle = actions.onToggleVisualNovel)
             }
-            ChatMenu(state = menu, editEnabled = character != null, actions = actions)
+            ChatMenu(menu, actions)
         }
     )
 }
@@ -930,56 +931,18 @@ private fun ChatTitle(character: CharacterSummary, underName: @Composable () -> 
     }
 }
 
-/**
- * What Chat's ⋮ offers: [enabled] for the items that save the chat (they wait for a reply);
- * [chatShown] for reads of the open chat; [memoryBooksOn] adds Memory Books' items.
- */
-private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val memoryBooksOn: Boolean)
-
-/**
- * ⋮ with SillyTavern's Start new chat and Restart chat, and Continue in a new chat, which wait while a reply generates, Edit
- * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
- * the whole chat file. Real time waits like Lorebook. With Memory Books: Memories and Make a memory from messages. Chat display is always last.
- */
+/** ⋮ and the sheet it opens. */
 @Composable
-private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
-    val enabled = state.enabled
-    var expanded by remember { mutableStateOf(false) }
-
-    /** One item: closes the menu, then calls [onClick]. */
-    @Composable
-    fun ChatMenuItem(label: String, enabled: Boolean, onClick: () -> Unit) {
-        DropdownMenuItem(
-            text = { Text(label) },
-            enabled = enabled,
-            onClick = {
-                expanded = false
-                onClick()
-            }
-        )
-    }
-
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
+private fun ChatMenu(state: ChatMenuState, actions: ChatActions) {
+    val focus = LocalFocusManager.current
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    IconButton(
+        onClick = {
+            focus.clearFocus()
+            isOpen = true
         }
-        AppColors {
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                ChatMenuItem(stringResource(R.string.chat_start_new), enabled = enabled, onClick = actions.onStartNewChat)
-                ChatMenuItem(stringResource(R.string.continue_chat_title), enabled = enabled, onClick = actions.onContinueInNewChat)
-                ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
-                ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
-                ChatMenuItem(stringResource(R.string.gallery_title), enabled = editEnabled, onClick = actions.onOpenGallery)
-                ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
-                ChatMenuItem(stringResource(R.string.real_time_menu), enabled = enabled, onClick = actions.onOpenRealTime)
-                if (state.memoryBooksOn) {
-                    ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
-                    ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
-                }
-                ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
-            }
-        }
-    }
+    ) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more)) }
+    if (isOpen) AppColors { ChatMenuSheet(state, actions, onDismiss = { isOpen = false }) }
 }
 
 @Preview(name = "Chat · light", showBackground = true)

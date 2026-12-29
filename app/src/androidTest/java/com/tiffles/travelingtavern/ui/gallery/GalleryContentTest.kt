@@ -72,6 +72,7 @@ class GalleryContentTest {
                         isKnown = true
                     },
                     onMakePicture = { calls += "make" },
+                    onOpenPictureSettings = { calls += "settings" },
                     onRetry = { calls += "retry" }
                 ),
                 largeActions = LargePictureActions(
@@ -113,6 +114,27 @@ class GalleryContentTest {
         text(R.string.gallery_empty, "Ivy").assertIsDisplayed()
         text(R.string.gallery_make).performClick()
         assertEquals(listOf<Any?>("make"), calls)
+    }
+
+    @Test
+    fun withPictures_fromAChat_offersToMakeAnother_andTheSettings() {
+        show(GalleryUiState("Ivy", pictures(40), canMakePicture = true, hasPictureSettings = true))
+        text(R.string.gallery_make).assertIsDisplayed().performClick()
+        icon(R.string.character_picture_settings).assertIsDisplayed().performClick()
+        assertEquals(listOf<Any?>("make", "settings"), calls)
+    }
+
+    @Test
+    fun beforePicturesAreSetUp_theSettingsAreMissing() {
+        show(GalleryUiState("Ivy", pictures(3), canMakePicture = true))
+        icon(R.string.character_picture_settings).assertDoesNotExist()
+    }
+
+    @Test
+    fun failed_withoutPictures_onlyOffersRetry() {
+        show(GalleryUiState("Ivy", problem = PicturesProblem.NotLoaded, canMakePicture = true))
+        text(R.string.webview_retry).assertIsDisplayed()
+        text(R.string.gallery_make).assertDoesNotExist()
     }
 
     @Test

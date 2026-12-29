@@ -642,12 +642,12 @@ class ChatViewModelTest {
     // -- ⋮ menu
 
     @Test
-    fun `Start new chat and Restart chat ask first, then call SillyTavern`() = runTest {
+    fun `Start new chat calls SillyTavern at once, Restart chat asks first`() = runTest {
         openReadyChat()
 
         viewModel.onStartNewChat()
-        assertEquals(ChatConfirmation.StartNewChat, ready().confirmation)
-        viewModel.onConfirm()
+        assertNull(ready().confirmation)
+        assertEquals(listOf(false), chat.newChats)
 
         viewModel.onRestartChat()
         assertEquals(ChatConfirmation.RestartChat, ready().confirmation)
@@ -755,7 +755,6 @@ class ChatViewModelTest {
         viewModel.onSend()
         viewModel.onWriteForMe()
         viewModel.onStartNewChat()
-        viewModel.onConfirm()
 
         assertEquals("Good morning!", viewModel.input)
         assertEquals(listOf<ChatEvent>(ChatEvent.SendLoading, ChatEvent.ChatLoading, ChatEvent.ChatLoading), events)
@@ -997,7 +996,6 @@ class ChatViewModelTest {
         openReadyChat(here.chatFile)
         viewModel.onInputChange("Good morn")
         viewModel.onStartNewChat()
-        viewModel.onConfirm()
         assertEquals(mapOf(here to "Good morn"), unsentTexts.texts)
         viewModel.onRestartChat()
         viewModel.onConfirm()

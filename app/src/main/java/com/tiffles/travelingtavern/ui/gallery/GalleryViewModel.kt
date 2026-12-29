@@ -37,7 +37,7 @@ import kotlin.time.Duration.Companion.seconds
  * [name]: the character's, empty while it isn't known. [pictures]: null until they were read once. [reads]: how often that
  * worked. [isConnecting]: they are read again after a problem.
  * [open]: the picture that shows large, and [large] what its bar and dialog show. [canMakePicture]: this page came from
- * a chat that can have pictures.
+ * a chat that can have pictures. [hasPictureSettings]: pictures are set up, so the character has settings for them.
  */
 data class GalleryUiState(
     val name: String = "",
@@ -47,8 +47,12 @@ data class GalleryUiState(
     val isConnecting: Boolean = false,
     val open: GalleryPicture? = null,
     val large: LargePictureStatus = LargePictureStatus(),
-    val canMakePicture: Boolean = false
-)
+    val canMakePicture: Boolean = false,
+    val hasPictureSettings: Boolean = false
+) {
+    /** Not next to the Retry of a list that failed: a page has one filled button. */
+    val showsMakePicture: Boolean get() = canMakePicture && (problem != PicturesProblem.NotLoaded || !pictures.isNullOrEmpty())
+}
 
 /** All pictures SillyTavern has of one character, and the one that shows large. */
 @HiltViewModel
@@ -61,7 +65,7 @@ class GalleryViewModel @Inject constructor(
     private val phone: PhonePictureRepository
 ) : ViewModel() {
 
-    private val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Gallery.ARG_CHARACTER_ID])
+    val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Gallery.ARG_CHARACTER_ID])
     private val isFromChat: Boolean = savedStateHandle[Routes.FullScreen.Gallery.ARG_FROM_CHAT] ?: false
 
     private val state = MutableStateFlow(GalleryUiState())
@@ -75,7 +79,8 @@ class GalleryViewModel @Inject constructor(
                 name = library?.find { it.id == characterId }?.name.orEmpty(),
                 problem = status.problem,
                 isConnecting = status.isConnecting,
-                canMakePicture = isFromChat && pictureSettings?.isSupported != false
+                canMakePicture = isFromChat && pictureSettings?.isSupported != false,
+                hasPictureSettings = pictureSettings?.isSetUp == true
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), GalleryUiState())
 

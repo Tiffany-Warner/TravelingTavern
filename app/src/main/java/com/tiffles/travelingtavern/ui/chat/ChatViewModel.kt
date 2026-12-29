@@ -103,7 +103,6 @@ data class MessageSheet(
 
 /** A confirmation sheet the Chat screen is showing. */
 sealed interface ChatConfirmation {
-    data object StartNewChat : ChatConfirmation
     data object RestartChat : ChatConfirmation
     data class DeleteMessage(val message: TappedMessage) : ChatConfirmation
 }
@@ -727,7 +726,10 @@ class ChatViewModel @Inject constructor(
 
     // -- ⋮ menu and confirmations
 
-    fun onStartNewChat() = askToConfirm(ChatConfirmation.StartNewChat)
+    /** The chat that is open stays in the list, so nothing is asked first. */
+    fun onStartNewChat() {
+        if (!generating.value) startNewChat(deleteCurrent = false)
+    }
 
     fun onRestartChat() = askToConfirm(ChatConfirmation.RestartChat)
 
@@ -743,7 +745,6 @@ class ChatViewModel @Inject constructor(
         local.update { it.copy(confirmation = null) }
         when (confirmation) {
             is ChatConfirmation.DeleteMessage -> runAction(confirmation.message, MessageAction.Delete)
-            ChatConfirmation.StartNewChat -> startNewChat(deleteCurrent = false)
             ChatConfirmation.RestartChat -> startNewChat(deleteCurrent = true)
         }
     }

@@ -62,6 +62,7 @@ class SceneSheetContentTest {
     }
 
     private fun line(id: Int) = composeRule.onNodeWithText(context.getString(id))
+    private val editPrompts get() = composeRule.onNodeWithContentDescription(context.getString(R.string.app_prompts_edit))
     private val switch get() = line(R.string.scene_mind_read)
 
     @Test
@@ -107,7 +108,7 @@ class SceneSheetContentTest {
         show(SceneUiState(problem = SceneProblem.LoadFailed))
         line(R.string.scene_load_failed).assertIsDisplayed()
         switch.assertIsNotEnabled()
-        line(R.string.app_prompts_edit).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        editPrompts.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
         assertEquals(1, edits)
     }
 
@@ -163,7 +164,7 @@ class SceneSheetContentTest {
     }
 
     @Test
-    fun aTapOnARowClosesTheSheetFirst() {
+    fun aTapOnATileClosesTheSheetFirst() {
         val calls = mutableListOf<Any>()
         composeRule.setContent {
             TravelingTavernTheme {
@@ -171,7 +172,6 @@ class SceneSheetContentTest {
                     state = SceneUiState(isOpen = true, characterName = "Theo"),
                     onMindReadChange = {},
                     onAction = { calls += it },
-                    onPicture = { calls += "picture" },
                     onEditPrompts = { calls += "edit" },
                     onSetUpVoices = { calls += "voices" },
                     onOpenVoiceSheet = { calls += "sheet" },
@@ -182,19 +182,11 @@ class SceneSheetContentTest {
         line(R.string.scene_stir).performClick()
         line(R.string.scene_side).performClick()
         line(R.string.scene_voice).performClick()
-        line(R.string.make_picture_title).performClick()
-        line(R.string.app_prompts_edit).performClick()
+        editPrompts.performClick()
         assertEquals(
-            listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "voices", "closed", "picture", "closed", "edit"),
+            listOf("closed", SceneAction.StirThingsUp, "closed", SceneAction.TheirSide, "closed", "voices", "closed", "edit"),
             calls
         )
-    }
-
-    @Test
-    fun picture_isMissingWhenSillyTavernIsTooOld() {
-        show(SceneUiState(canHavePictures = false))
-        line(R.string.make_picture_title).assertDoesNotExist()
-        line(R.string.scene_voice).assertExists()
     }
 
     @Test

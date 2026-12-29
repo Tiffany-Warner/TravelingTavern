@@ -54,6 +54,9 @@ class ChatContentTest {
         onOpenLorebook = { calls += "lorebook" },
         onOpenRealTime = { calls += "realTime" },
         onOpenChatDisplay = { calls += "chatDisplay" },
+        onEditCharacter = { calls += "editCharacter" },
+        onOpenGallery = { calls += "gallery" },
+        onOpenMemories = { calls += "memories" },
         onConfirm = { calls += "confirm" },
         onPersonaClick = { calls += "persona" },
         onConnectModel = { calls += "connect" },
@@ -215,10 +218,17 @@ class ChatContentTest {
 
     // -- ⋮ menu
 
+    private fun openMenu() = composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+
+    private fun openNewChat() {
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.chat_new_title)).performClick()
+    }
+
     @Test
-    fun menuItemsCallBackAndRestartAsksWithItsOwnButton() {
+    fun restartAsksWithItsOwnButton() {
         show(ChatUiState.Ready(bob))
-        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
+        openNewChat()
         composeRule.onNodeWithText(string(R.string.chat_restart)).performClick()
         assertEquals(listOf("restartChat"), calls)
 
@@ -229,39 +239,64 @@ class ChatContentTest {
     }
 
     @Test
-    fun galleryOpensAlsoWhileGenerating() {
-        var opened = 0
-        composeRule.setContent {
-            TravelingTavernTheme {
-                ChatContent(uiState = ChatUiState.Ready(bob, generating = true), input = "", actions = ChatActions(onOpenGallery = { opened++ }))
-            }
-        }
-        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
-        composeRule.onNodeWithText(string(R.string.gallery_title)).performClick()
-        assertEquals(1, opened)
-    }
-
-    @Test
-    fun menuItemsAreDisabledWhileGenerating() {
+    fun thePicturesIconOpensTheGalleryAlsoWhileGenerating() {
         show(ChatUiState.Ready(bob, generating = true))
-        composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
-        composeRule.onNodeWithText(string(R.string.chat_start_new)).assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.continue_chat_title)).assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.chat_restart)).assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.chat_lorebook_menu)).assertIsNotEnabled()
-        composeRule.onNodeWithText(string(R.string.real_time_menu)).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.gallery_title)).assertIsDisplayed().performClick()
+        assertEquals(listOf("gallery"), calls)
     }
 
     @Test
-    fun menuItemsOfAnOpenChatEachOpenTheirOwn() {
-        show(ChatUiState.Ready(bob))
-
-        listOf(R.string.chat_start_new, R.string.continue_chat_title, R.string.chat_lorebook_menu, R.string.real_time_menu, R.string.chat_display_menu).forEach { item ->
-            composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
-            composeRule.onNodeWithText(string(item)).assertIsEnabled().performClick()
+    fun whatSavesTheChatWaitsWhileGenerating() {
+        show(ChatUiState.Ready(bob, generating = true))
+        openMenu()
+        listOf(R.string.chat_new_title, R.string.chat_lorebook_menu, R.string.real_time_menu).forEach {
+            composeRule.onNodeWithText(string(it)).assertIsNotEnabled()
         }
+        composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertIsEnabled()
+    }
 
-        assertEquals(listOf("startNewChat", "continue", "lorebook", "realTime", "chatDisplay"), calls)
+    @Test
+    fun aReplyThatStartsWhileNewChatIsOpenTurnsItsRowsOff() {
+        show(ChatUiState.Ready(bob))
+        openNewChat()
+        show(ChatUiState.Ready(bob, generating = true))
+        listOf(R.string.chat_start_fresh, R.string.continue_chat_title, R.string.chat_restart).forEach {
+            composeRule.onNodeWithText(string(it)).assertIsNotEnabled().performClick()
+        }
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun eachTileOpensItsOwnAndClosesTheMenu() {
+        show(ChatUiState.Ready(bob))
+        val tiles = listOf(R.string.chat_lorebook_menu, R.string.real_time_menu, R.string.chat_display_menu, R.string.edit_character_menu)
+        tiles.forEach { item ->
+            openMenu()
+            composeRule.onNodeWithText(string(item)).assertIsEnabled().performClick()
+            composeRule.onNodeWithText(string(R.string.chat_menu_title)).assertDoesNotExist()
+        }
+        assertEquals(listOf("lorebook", "realTime", "chatDisplay", "editCharacter"), calls)
+    }
+
+    @Test
+    fun newChatStartsFreshOrContinues() {
+        show(ChatUiState.Ready(bob))
+        listOf(R.string.chat_start_fresh, R.string.continue_chat_title).forEach { item ->
+            openNewChat()
+            composeRule.onNodeWithText(string(item)).assertIsEnabled().performClick()
+            composeRule.onNodeWithText(string(R.string.chat_start_fresh)).assertDoesNotExist()
+        }
+        assertEquals(listOf("startNewChat", "continue"), calls)
+    }
+
+    @Test
+    fun memoriesShowsWithMemoryBooks() {
+        composeRule.setContent {
+            TravelingTavernTheme { ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = actions, memoryBooksOn = true) }
+        }
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.memories_menu)).assertIsEnabled().performClick()
+        assertEquals(listOf("memories"), calls)
     }
 
     @Test

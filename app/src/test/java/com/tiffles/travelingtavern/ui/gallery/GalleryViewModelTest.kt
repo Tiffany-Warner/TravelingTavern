@@ -9,6 +9,9 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryResult
+import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
+import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
+import com.tiffles.travelingtavern.domain.model.pictures.PictureService
 import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.repository.GalleryRepository
 import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
@@ -306,5 +309,14 @@ class GalleryViewModelTest {
         assertFalse(viewModel(fromChat = false).state.canMakePicture)
         settings.settings.value = PictureSettings(isSupported = false)
         assertFalse(viewModel(fromChat = true).state.canMakePicture)
+    }
+
+    @Test
+    fun `picture settings are offered once pictures are set up`() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertFalse(vm.state.hasPictureSettings)
+        val profile = PictureProfile("a", "Main", PictureService.Google, PictureModel("a", "A", takesPortrait = true))
+        settings.settings.value = PictureSettings(profiles = listOf(profile), defaultId = "a")
+        assertTrue(vm.state.hasPictureSettings)
     }
 }

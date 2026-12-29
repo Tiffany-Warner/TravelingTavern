@@ -827,6 +827,7 @@ private fun NavGraphBuilder.chatPictureDestinations(navController: NavHostContro
                 navController.popIfTop(entry)
             },
             // A second tap opens no second one.
+            onOpenPictureSettings = { id -> navController.navigate(Routes.FullScreen.CharacterPictures.create(id)) { launchSingleTop = true } },
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) { launchSingleTop = true } },
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) { launchSingleTop = true } }
         )

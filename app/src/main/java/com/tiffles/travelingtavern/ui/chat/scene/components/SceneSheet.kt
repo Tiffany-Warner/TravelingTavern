@@ -1,13 +1,9 @@
 package com.tiffles.travelingtavern.ui.chat.scene.components
 
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -20,6 +16,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -30,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -41,12 +37,11 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
 import com.tiffles.travelingtavern.domain.model.voice.Voice
-import com.tiffles.travelingtavern.ui.chat.prompts.components.EditPromptsRow
 import com.tiffles.travelingtavern.ui.chat.scene.CharacterVoice
 import com.tiffles.travelingtavern.ui.chat.scene.SceneProblem
 import com.tiffles.travelingtavern.ui.chat.scene.SceneUiState
 import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
-import com.tiffles.travelingtavern.ui.components.SwitchRow
+import com.tiffles.travelingtavern.ui.components.TileGrid
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -58,7 +53,6 @@ fun SceneSheet(
     state: SceneUiState,
     onMindReadChange: (Boolean) -> Unit,
     onAction: (SceneAction) -> Unit,
-    onPicture: () -> Unit,
     onEditPrompts: () -> Unit,
     onSetUpVoices: () -> Unit,
     onOpenVoiceSheet: (VoiceSheetUse) -> Unit,
@@ -71,10 +65,6 @@ fun SceneSheet(
             onAction = { action ->
                 onDismiss()
                 onAction(action)
-            },
-            onPicture = {
-                onDismiss()
-                onPicture()
             },
             onEditPrompts = {
                 onDismiss()
@@ -93,10 +83,8 @@ fun SceneSheet(
 }
 
 /**
- * The sheet's content: title, what went wrong, Mind read's switch, the three actions, Picture and Edit prompts. Those
- * don't need Mind read's state, so they work while it is loading or saving, or couldn't be loaded. Without
- * character voices, Voice note goes to where they are set up, and without a voice chosen for this character it opens
- * their voice sheet; neither asks for anything.
+ * The sheet's content: title with Edit prompts, what went wrong, and a tile each for Mind read and the three actions. The
+ * actions don't need Mind read's state, so they work while it is loading or saving, or couldn't be loaded.
  */
 @Composable
 fun SceneSheetContent(
@@ -105,65 +93,88 @@ fun SceneSheetContent(
     onAction: (SceneAction) -> Unit,
     onEditPrompts: () -> Unit,
     onSetUpVoices: () -> Unit = {},
-    onPicture: () -> Unit = {},
     onOpenVoiceSheet: (VoiceSheetUse) -> Unit = {}
 ) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        Text(
-            text = stringResource(R.string.scene_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() }
-        )
+        SceneTitle(onEditPrompts)
         state.problem?.let { SceneProblemLine(it) }
-        SwitchRow(
-            label = stringResource(R.string.scene_mind_read),
-            supporting = stringResource(R.string.scene_mind_read_detail, state.characterName),
-            checked = state.mindRead == true,
-            enabled = state.canSwitch,
-            onCheckedChange = onMindReadChange,
+        TileGrid(
+            columns = 2,
+            tiles = listOf(
+                { MindReadTile(state, onMindReadChange, it) },
+                {
+                    SceneTile(
+                        R.drawable.ic_bolt, stringResource(R.string.scene_stir), stringResource(R.string.scene_stir_detail),
+                        onClick = { onAction(SceneAction.StirThingsUp) }, modifier = it
+                    )
+                },
+                {
+                    SceneTile(
+                        R.drawable.ic_visibility, stringResource(R.string.scene_side), stringResource(R.string.scene_side_detail, state.characterName),
+                        onClick = { onAction(SceneAction.TheirSide) }, modifier = it
+                    )
+                },
+                { VoiceNoteTile(state, onAsk = { onAction(SceneAction.VoiceNote) }, onSetUpVoices, onOpenVoiceSheet, it) }
+            ),
             modifier = Modifier.padding(top = 8.dp)
         )
-        SceneActionRow(
-            label = stringResource(R.string.scene_stir),
-            detail = stringResource(R.string.scene_stir_detail),
-            onClick = { onAction(SceneAction.StirThingsUp) }
-        )
-        SceneActionRow(
-            label = stringResource(R.string.scene_side),
-            detail = stringResource(R.string.scene_side_detail, state.characterName),
-            onClick = { onAction(SceneAction.TheirSide) }
-        )
-        VoiceNoteRow(state, onAsk = { onAction(SceneAction.VoiceNote) }, onSetUpVoices, onOpenVoiceSheet)
-        if (state.canHavePictures) {
-            SceneActionRow(label = stringResource(R.string.make_picture_title), detail = stringResource(R.string.scene_picture_detail), onClick = onPicture)
-        }
-        EditPromptsRow(onEditPrompts)
     }
 }
 
 @Composable
-private fun VoiceNoteRow(state: SceneUiState, onAsk: () -> Unit, onSetUpVoices: () -> Unit, onOpenVoiceSheet: (VoiceSheetUse) -> Unit) {
-    val label = stringResource(R.string.scene_voice)
-    val detail = stringResource(R.string.scene_voice_detail, state.characterName)
-    when (val voice = state.voice) {
-        null -> Row(
-            modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clickable(role = Role.Button, onClick = onSetUpVoices).heightIn(min = 56.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LabelAndDetail(label, stringResource(R.string.scene_voice_set_up), Modifier.weight(1f))
-            Text(stringResource(R.string.voice_set_up), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+private fun SceneTitle(onEditPrompts: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.scene_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f).semantics { heading() }
+        )
+        IconButton(onClick = onEditPrompts) {
+            Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.app_prompts_edit))
         }
-        CharacterVoice.NotChosen -> SceneActionRow(label, detail, onClick = { onOpenVoiceSheet(VoiceSheetUse.GetVoiceNote) })
-        else -> Row(
-            modifier = Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onAsk).heightIn(min = 56.dp),
-                contentAlignment = Alignment.CenterStart
-            ) { LabelAndDetail(label, detail) }
-            VoiceChip(voice, state.characterName, onClick = { onOpenVoiceSheet(VoiceSheetUse.Change) })
+    }
+}
+
+@Composable
+private fun MindReadTile(state: SceneUiState, onChange: (Boolean) -> Unit, modifier: Modifier) = SceneSwitchTile(
+    iconRes = R.drawable.ic_thought,
+    label = stringResource(R.string.scene_mind_read),
+    detail = stringResource(R.string.scene_mind_read_detail, state.characterName),
+    isOn = state.mindRead == true,
+    isKnown = state.mindRead != null,
+    enabled = state.canSwitch,
+    onChange = onChange,
+    modifier = modifier
+)
+
+/**
+ * Asks for a voice note. Without character voices it goes to where they are set up, and without a voice chosen for this
+ * character it opens their voice sheet; neither asks for anything.
+ */
+@Composable
+private fun VoiceNoteTile(
+    state: SceneUiState,
+    onAsk: () -> Unit,
+    onSetUpVoices: () -> Unit,
+    onOpenVoiceSheet: (VoiceSheetUse) -> Unit,
+    modifier: Modifier
+) {
+    val voice = state.voice
+    SceneTile(
+        iconRes = R.drawable.ic_mic,
+        label = stringResource(R.string.scene_voice),
+        detail = if (voice == null) stringResource(R.string.scene_voice_set_up) else stringResource(R.string.scene_voice_detail, state.characterName),
+        onClick = when (voice) {
+            null -> onSetUpVoices
+            CharacterVoice.NotChosen -> ({ onOpenVoiceSheet(VoiceSheetUse.GetVoiceNote) })
+            else -> onAsk
+        },
+        modifier = modifier
+    ) {
+        when (voice) {
+            null -> Text(stringResource(R.string.voice_set_up), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            CharacterVoice.NotChosen -> Unit
+            else -> VoiceChip(voice, state.characterName, onClick = { onOpenVoiceSheet(VoiceSheetUse.Change) })
         }
     }
 }
@@ -183,33 +194,11 @@ private fun VoiceChip(voice: CharacterVoice, characterName: String, onClick: () 
         trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
         shape = CircleShape,
         colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             labelColor = MaterialTheme.colorScheme.onSurface,
             trailingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        border = null
+        border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outline)
     )
-}
-
-/** One of the things to ask for; laid out like the switch row above it. */
-@Composable
-private fun SceneActionRow(label: String, detail: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .padding(top = 8.dp)
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp),
-        contentAlignment = Alignment.CenterStart
-    ) { LabelAndDetail(label, detail) }
-}
-
-@Composable
-private fun LabelAndDetail(label: String, detail: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 /** A red line with its icon; TalkBack reads it when it appears. */
