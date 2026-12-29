@@ -28,16 +28,24 @@ import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
 import com.tiffles.travelingtavern.ui.memorybooks.memories.reasonRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The Memories card's part about a memory of the [uncovered] messages, made before the new chat starts. */
+/**
+ * The Memories card's part about a memory of the [uncovered] messages, made before the new chat starts.
+ * [isSmall]: they are so few that its button is a small one.
+ */
 @Composable
-internal fun MemoryFirstPart(first: MemoryFirst, uncovered: Int, enabled: Boolean, actions: ContinueChatActions) {
+internal fun MemoryFirstPart(first: MemoryFirst, uncovered: Int, isSmall: Boolean, enabled: Boolean, actions: ContinueChatActions) {
     when (first) {
         is MemoryFirst.Offer -> {
             if (first.hasFailed) {
                 val text = if (first.isChatLoading) R.string.continue_chat_make_loading else R.string.continue_chat_make_failed
                 ErrorLine(stringResource(text), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
-            CardButton(stringResource(R.string.continue_chat_make_first), onClick = actions.onMakeMemory, enabled = enabled && first.block == null)
+            CardButton(
+                stringResource(R.string.continue_chat_make_first),
+                onClick = actions.onMakeMemory,
+                enabled = enabled && first.block == null,
+                isSmall = isSmall
+            )
             QuietLine(
                 first.block?.let { stringResource(it.reasonRes()) } ?: pluralStringResource(R.plurals.continue_chat_make_first_line, uncovered)
             )
@@ -105,7 +113,7 @@ private fun MemoryFirstPartPreview() {
                     MemoryFirst.Making(lastMessages = 14, messages = null, isReviewed = true),
                     MemoryFirst.Making(lastMessages = 14, messages = null, isReviewed = true, isAsking = true),
                     MemoryFirst.InReview
-                ).forEach { MemoryFirstPart(it, uncovered = 14, enabled = true, actions = ContinueChatActions()) }
+                ).forEach { MemoryFirstPart(it, uncovered = 14, isSmall = false, enabled = true, actions = ContinueChatActions()) }
             }
         }
     }

@@ -1878,6 +1878,14 @@
         <item quantity="one">This chat\'s only message isn\'t in a memory, so %2$s won\'t remember it.</item>
         <item quantity="other">This chat\'s %1$d messages aren\'t in a memory, so %2$s won\'t remember them.</item>
     </plurals>
+    <plurals name="continue_chat_uncovered_few">
+        <item quantity="one">Only the last message isn\'t in a memory. You can start without one.</item>
+        <item quantity="other">Only the last %1$d messages aren\'t in a memory. You can start without one.</item>
+    </plurals>
+    <plurals name="continue_chat_uncovered_all_few">
+        <item quantity="one">This chat has only 1 message, and %2$s won\'t remember it. You can start without a memory of it.</item>
+        <item quantity="other">This chat has only %1$d messages, and %2$s won\'t remember them. You can start without a memory of them.</item>
+    </plurals>
     <string name="continue_chat_none_yet">No memories to bring yet</string>
     <string name="continue_chat_none">No memories to bring</string>
     <string name="continue_chat_no_book">This chat has no Memory Book yet, so %1$s starts fresh.</string>
