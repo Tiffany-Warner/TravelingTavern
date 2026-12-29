@@ -37,7 +37,7 @@ class ChatVisualNovelTest {
     val composeRule = createComposeRule()
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private val ivy = CharacterSummary("Ivy.png", "Ivy", avatarUrl = "", portraitUrl = "", lastChatAt = null)
+    private val ivy = CharacterSummary("Ivy.png", "Ivy", avatarUrl = "", portraitUrl = "")
     private val isOn = mutableStateOf<Boolean?>(false)
     private var taps = 0
 

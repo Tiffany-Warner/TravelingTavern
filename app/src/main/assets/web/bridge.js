@@ -182,14 +182,12 @@
     function toSummary(ctx, character) {
         const id = character[S.character.id];
         const thumbnail = ctx[S.context.getThumbnailUrl](S.thumbnailType, id);
-        const lastChat = Number(character[S.character.lastChatAt]);
         const changedAt = Number(character[S.character.changedAt]);
         return {
             id: id,
             name: character[S.character.name] || '',
             avatarUrl: versionedUrl(thumbnail, changedAt),
             fullAvatarUrl: versionedUrl(S.fullAvatarPath + encodeURIComponent(id), changedAt),
-            lastChatAt: lastChat > 0 ? Math.floor(lastChat) : null,
             hasGreeting: hasGreeting(character),
         };
     }
@@ -2916,13 +2914,11 @@
 
     function describeTappedMessage(ctx, id, message) {
         const isLatest = id === chatOf(ctx).length - 1;
-        const isUser = !!message[S.message.isUser];
         const isHidden = !!message[S.message.isSystem];
         return {
             messageId: id,
             sendDate: sendDateOf(message),
             name: String(message[S.message.name] || ''),
-            isUser: isUser,
             isLatest: isLatest,
             isHidden: isHidden,
             isPicture: isPicture(message),

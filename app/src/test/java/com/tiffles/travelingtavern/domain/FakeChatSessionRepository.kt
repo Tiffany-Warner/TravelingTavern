@@ -164,7 +164,6 @@ fun tappedMessage(
     messageId = id,
     sendDate = "2026-11-19T15:0$id:00.000Z",
     senderName = if (isUser) "User" else "Tide Pods",
-    isUser = isUser,
     isLatest = isLatest,
     isHidden = isHidden
 )

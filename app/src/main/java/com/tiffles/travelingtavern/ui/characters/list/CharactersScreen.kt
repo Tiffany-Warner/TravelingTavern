@@ -441,7 +441,7 @@ private fun CharacterCard(character: CharacterSummary, onClick: () -> Unit, onLo
 private const val SCRIM_ALPHA = 0.5f
 
 private val previewCharacters = listOf("Bob", "Oliver", "Seraphina", "Tide Pods").map {
-    CharacterSummary(id = "$it.png", name = it, avatarUrl = "", portraitUrl = "", lastChatAt = null)
+    CharacterSummary(id = "$it.png", name = it, avatarUrl = "", portraitUrl = "")
 }
 
 @Preview(name = "Characters · light", showBackground = true)

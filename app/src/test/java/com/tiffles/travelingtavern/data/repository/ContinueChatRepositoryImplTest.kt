@@ -106,13 +106,9 @@ class ContinueChatRepositoryImplTest {
     fun `refused by the session lease nothing was sent`() = scope.runTest {
         coEvery { client.continueInNewChat(any(), any(), any(), any(), any()) } returns false
         assertEquals(NewChatResult.Failed(NewChatFailure.NotSent), starting().await())
-    }
 
-    @Test
-    fun `refused because another device took over nothing was sent either`() = scope.runTest {
-        coEvery { client.continueInNewChat(any(), any(), any(), any(), any()) } returns false
         lease.onPreCheckFailed(ParkReason.Held)
-        assertEquals(NewChatResult.Failed(NewChatFailure.NotSent), starting().await())
+        assertEquals("another device took over", NewChatResult.Failed(NewChatFailure.NotSent), starting().await())
     }
 
     @Test

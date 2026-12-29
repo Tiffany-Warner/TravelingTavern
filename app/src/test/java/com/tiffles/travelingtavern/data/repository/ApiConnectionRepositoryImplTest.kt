@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,6 +76,7 @@ class ApiConnectionRepositoryImplTest {
 
         repository.refresh()
 
+        assertEquals("doesn't wait for its time limit", 0L, currentTime)
         coVerify(exactly = 1) { client.requestApiConnection() }
         assertEquals("mock-model", repository.connection.first()?.model)
     }

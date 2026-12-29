@@ -527,7 +527,7 @@ class VoiceViewModelsTest {
 
     // The voice list
 
-    private val theo = CharacterSummary(id = "Theo.png", name = "Theo", avatarUrl = "", portraitUrl = "", lastChatAt = null)
+    private val theo = CharacterSummary(id = "Theo.png", name = "Theo", avatarUrl = "", portraitUrl = "")
 
     private fun TestScope.pick(characterId: String? = null, handle: SavedStateHandle = SavedStateHandle()): VoicePickViewModel {
         handle[Routes.FullScreen.VoicePick.ARG_CHARACTER_ID] = characterId

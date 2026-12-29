@@ -102,7 +102,7 @@ class ServerConfigRepositoryImplTest {
     }
 
     @Test
-    fun `clear removes the stored password`() = runTest {
+    fun `saving with the password cleared removes the stored one`() = runTest {
         val repository = repository()
         repository.save(SERVER, "user", PasswordUpdate.Replace("pass"))
 

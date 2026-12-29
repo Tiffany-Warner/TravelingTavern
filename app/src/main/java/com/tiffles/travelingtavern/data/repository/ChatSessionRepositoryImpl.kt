@@ -141,7 +141,6 @@ class ChatSessionRepositoryImpl @Inject constructor(
         messageId = messageId,
         sendDate = sendDate,
         senderName = name,
-        isUser = isUser,
         isLatest = isLatest,
         isHidden = isHidden,
         isPicture = isPicture

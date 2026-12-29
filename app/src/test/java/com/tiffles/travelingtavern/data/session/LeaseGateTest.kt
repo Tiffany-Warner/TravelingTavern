@@ -109,21 +109,14 @@ class LeaseGateTest {
     }
 
     @Test
-    fun `the pair compares holder and epoch together`() = runTest {
-        store.onLeaseState(state())
-        reader.result = LeaseFileRead.Found("t2.l9", 3) // same epoch, another page
+    fun `another holder or another epoch parks as lost and asks the page to check`() = runTest {
+        listOf(LeaseFileRead.Found("t2.l9", 3), LeaseFileRead.Found("t1.l1", 4)).forEach {
+            store.onLeaseState(state())
+            reader.result = it
 
-        assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check())
-        assertEquals(ParkReason.Lost, store.parkReason())
-    }
-
-    @Test
-    fun `a changed epoch parks as lost and asks the page to check`() = runTest {
-        store.onLeaseState(state())
-        reader.result = LeaseFileRead.Found("t1.l1", 4)
-
-        assertEquals(LeaseCheck.RefusedPageMustCheck, gate().check())
-        assertEquals(ParkReason.Lost, store.parkReason())
+            assertEquals("$it", LeaseCheck.RefusedPageMustCheck, gate().check())
+            assertEquals("$it", ParkReason.Lost, store.parkReason())
+        }
     }
 
     @Test

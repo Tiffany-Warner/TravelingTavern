@@ -7,14 +7,12 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.characters.ExampleChats
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
-import java.time.Instant
 
 internal fun CharacterDto.toDomain() = CharacterSummary(
     id = id,
     name = name,
     avatarUrl = avatarUrl,
     portraitUrl = fullAvatarUrl ?: avatarUrl,
-    lastChatAt = lastChatAt?.let(Instant::ofEpochMilli),
     hasGreeting = hasGreeting
 )
 

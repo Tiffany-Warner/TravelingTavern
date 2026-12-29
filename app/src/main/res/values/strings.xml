@@ -1813,7 +1813,6 @@
     <string name="mb_prompt_save">Save</string>
     <string name="mb_prompt_save_note">Saving reloads SillyTavern, a few seconds.</string>
     <string name="mb_prompt_saved">Saved.</string>
-    <string name="mb_prompt_read_only">Edit this prompt in full SillyTavern.</string>
     <string name="mb_prompt_json_title">Save this prompt?</string>
     <string name="mb_prompt_json_message">This prompt may not ask for the JSON Memory Books needs. Memories can fail. Save anyway?</string>
     <string name="mb_prompt_json_confirm">Save anyway</string>

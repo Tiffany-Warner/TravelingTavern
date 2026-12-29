@@ -49,10 +49,12 @@ class BridgeInstallerTest {
     }
 
     @Test
-    fun `a text size that isn't read yet isn't sent`() {
+    fun `a text size that isn't read yet and visual novel mode that is off aren't sent`() {
         installer.injectScripts(webView)
 
-        assertFalse("setTextScale" in scriptsRun().single())
+        val script = scriptsRun().single()
+        assertFalse("setTextScale" in script)
+        assertFalse("setVisualNovel" in script)
     }
 
     @Test
@@ -63,12 +65,5 @@ class BridgeInstallerTest {
 
         val call = """__ttBridge.setVisualNovel({"immersion":true,"full":false,"top":232,"tint":"#1e1428","typing":false});"""
         assertEquals(2, scriptsRun().count { call in it })
-    }
-
-    @Test
-    fun `with the mode off the page isn't told anything`() {
-        installer.injectScripts(webView)
-
-        assertFalse("setVisualNovel" in scriptsRun().single())
     }
 }

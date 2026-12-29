@@ -68,7 +68,6 @@ sealed interface BridgeMessage {
         val messageId: Int,
         val sendDate: String,
         val name: String = "",
-        val isUser: Boolean,
         val isLatest: Boolean,
         val isHidden: Boolean = false,
         val isPicture: Boolean = false
@@ -1133,9 +1132,9 @@ data class SummaryCardDto(
     val sources: List<SummarySourceDto> = emptyList()
 )
 
-/** A memory a summary was made from: its [title] and the first words of its text. */
+/** A memory a summary was made from. */
 @Serializable
-data class SummarySourceDto(val title: String, val excerpt: String = "")
+data class SummarySourceDto(val title: String)
 
 /** A preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
 @Serializable
@@ -1209,8 +1208,8 @@ data class MemorySceneDto(
 
 /**
  * A character as `bridge.js` reports it. [avatarUrl] is the small thumbnail,
- * [fullAvatarUrl] the original image. [lastChatAt] is epoch milliseconds. [hasGreeting]:
- * whether SillyTavern starts its new chats with a greeting; null when unknown (lazy-loaded).
+ * [fullAvatarUrl] the original image. [hasGreeting]: whether SillyTavern starts its new chats
+ * with a greeting; null when unknown (lazy-loaded).
  */
 @Serializable
 data class CharacterDto(
@@ -1218,7 +1217,6 @@ data class CharacterDto(
     val name: String,
     val avatarUrl: String,
     val fullAvatarUrl: String? = null,
-    val lastChatAt: Long? = null,
     val hasGreeting: Boolean? = null
 )
 

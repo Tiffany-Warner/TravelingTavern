@@ -59,17 +59,10 @@ class BasicAuthInterceptorTest {
     }
 
     @Test
-    fun `other hosts get no auth and the credentials are never read`() {
-        val sent = intercept(get("http://192.0.2.2:8000/image.png"))
-
-        assertNull(sent.header("Authorization"))
-        coVerify(exactly = 0) { repository.credentials() }
-    }
-
-    @Test
-    fun `another port or scheme on the same host counts as another server`() {
-        assertNull(intercept(get("http://192.0.2.1:8080/")).header("Authorization"))
-        assertNull(intercept(get("https://192.0.2.1:8000/")).header("Authorization"))
+    fun `another host, port or scheme gets no auth and the credentials are never read`() {
+        listOf("http://192.0.2.2:8000/image.png", "http://192.0.2.1:8080/", "https://192.0.2.1:8000/").forEach {
+            assertNull(it, intercept(get(it)).header("Authorization"))
+        }
         coVerify(exactly = 0) { repository.credentials() }
     }
 

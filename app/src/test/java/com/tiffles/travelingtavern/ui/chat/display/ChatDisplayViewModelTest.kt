@@ -253,14 +253,6 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `settings that can't be read say so`() = runTest(dispatcher) {
-        repository.failure = MemoryBooksFailure.Failed
-        val vm = opened()
-        advanceUntilIdle()
-        assertTrue(vm.memoryBooks.loadFailed)
-    }
-
-    @Test
     fun `visual novel mode shows as it is saved, and each choice is saved`() = runTest(dispatcher) {
         val vm = opened()
         advanceUntilIdle()

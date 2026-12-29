@@ -39,7 +39,7 @@ class ChatContentTest {
     private fun string(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     // No image URL: the initial shows instead, and nothing touches the network.
-    private val bob = CharacterSummary("Bob.png", "Bob", avatarUrl = "", portraitUrl = "", lastChatAt = null)
+    private val bob = CharacterSummary("Bob.png", "Bob", avatarUrl = "", portraitUrl = "")
     private val calls = mutableListOf<String>()
     private val actionsRun = mutableListOf<MessageAction>()
 
@@ -88,7 +88,6 @@ class ChatContentTest {
         messageId = 3,
         sendDate = "2026-11-19T15:04:00.000Z",
         senderName = if (isUser) "User" else "Bob",
-        isUser = isUser,
         isLatest = isLatest,
         isHidden = false
     )

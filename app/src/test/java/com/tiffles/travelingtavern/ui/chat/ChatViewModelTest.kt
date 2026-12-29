@@ -694,6 +694,8 @@ class ChatViewModelTest {
 
         assertEquals(emptyList<String>(), chat.sent)
         assertEquals("Good morning!", viewModel.input)
+        // Nothing was sent, so there is nothing to put back later either.
+        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
     }
 
     @Test
@@ -1637,16 +1639,6 @@ class ChatViewModelTest {
 
         assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
         assertEquals("", viewModel.input)
-    }
-
-    @Test
-    fun `a refused send leaves nothing to put back later`() = runTest {
-        openReadyChat()
-        chat.sendResult = ChatActionResult.Failed
-        viewModel.onInputChange("Good morning!")
-        viewModel.onSend()
-
-        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
     }
 
     @Test

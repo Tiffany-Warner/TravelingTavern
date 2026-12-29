@@ -22,11 +22,11 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `characters with and without a last chat time`() {
+    fun `characters with and without a full picture and a greeting`() {
         val raw = """
             {"v":1,"type":"characters","items":[
-              {"id":"Seraphina.png","name":"Seraphina","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Seraphina.png","lastChatAt":1794698573120},
-              {"id":"Bob.png","name":"Bob","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Bob.png","lastChatAt":null},
+              {"id":"Seraphina.png","name":"Seraphina","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Seraphina.png","fullAvatarUrl":"http://h:8000/characters/Seraphina.png","hasGreeting":true},
+              {"id":"Bob.png","name":"Bob","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Bob.png","hasGreeting":null},
               {"id":"New.png","name":"New","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=New.png"}
             ]}
         """.trimIndent()
@@ -34,9 +34,8 @@ class BridgeMessageParserTest {
         val message = parse(raw) as BridgeMessage.Characters
 
         assertEquals(listOf("Seraphina.png", "Bob.png", "New.png"), message.items.map { it.id })
-        assertEquals(1794698573120L, message.items[0].lastChatAt)
-        assertNull(message.items[1].lastChatAt)
-        assertNull(message.items[2].lastChatAt)
+        assertEquals(listOf("http://h:8000/characters/Seraphina.png", null, null), message.items.map { it.fullAvatarUrl })
+        assertEquals(listOf(true, null, null), message.items.map { it.hasGreeting })
     }
 
     @Test
@@ -669,11 +668,6 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `mic presses from an old page are an unknown type now`() {
-        assertEquals(BridgeMessage.Unknown("micPressed"), parse("""{"v":1,"type":"micPressed","target":"story"}"""))
-    }
-
-    @Test
     fun `generation state`() {
         assertEquals(BridgeMessage.GenerationState(true), parse("""{"v":1,"type":"generationState","running":true}"""))
         assertEquals(BridgeMessage.GenerationState(false), parse("""{"v":1,"type":"generationState","running":false}"""))
@@ -692,20 +686,20 @@ class BridgeMessageParserTest {
     fun `message tapped with all fields, with defaults, and malformed`() {
         assertEquals(
             BridgeMessage.MessageTapped(
-                messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina", isUser = false,
+                messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina",
                 isLatest = true, isHidden = false
             ),
             parse(
                 """{"v":1,"type":"messageTapped","messageId":4,"sendDate":"2026-11-19T15:04:00.000Z","name":"Seraphina",
-                "isUser":false,"isLatest":true,"isHidden":false,"canRegenerate":true,"canContinue":true}"""
+                "isLatest":true,"isHidden":false,"canRegenerate":true,"canContinue":true}"""
             )
         )
         assertEquals(
-            BridgeMessage.MessageTapped(messageId = 0, sendDate = "", isUser = true, isLatest = false),
-            parse("""{"v":1,"type":"messageTapped","messageId":0,"sendDate":"","isUser":true,"isLatest":false}""")
+            BridgeMessage.MessageTapped(messageId = 0, sendDate = "", isLatest = false),
+            parse("""{"v":1,"type":"messageTapped","messageId":0,"sendDate":"","isLatest":false}""")
         )
-        assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x","isUser":true,"isLatest":false}"""))
-        assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x","isUser":true,"isLatest":false}"""))
+        assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x","isLatest":false}"""))
+        assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x","isLatest":false}"""))
     }
 
     @Test

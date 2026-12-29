@@ -47,7 +47,7 @@ class ChatsContentTest {
 
     private fun chat(name: String, message: String?, ago: Duration) = RecentChat(
         // No image URLs: the initial shows instead, and nothing touches the network.
-        character = CharacterSummary("$name.png", name, avatarUrl = "", portraitUrl = "", lastChatAt = null),
+        character = CharacterSummary("$name.png", name, avatarUrl = "", portraitUrl = ""),
         lastMessage = message,
         lastMessageAt = now.minus(ago),
         chatFile = "$name - 1"

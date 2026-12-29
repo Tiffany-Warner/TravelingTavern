@@ -49,14 +49,6 @@ class LeaseNoticeTest {
     private fun notice(kind: String) = bridge.onRawMessage("""{"v":1,"type":"leaseNotice","kind":"$kind"}""")
 
     @Test
-    fun `notConnected shows the banner for a holder that isn't connected`() {
-        leaseState(connected = false)
-        notice("notConnected")
-
-        assertEquals(ModelBanner(), store.modelBanner.value)
-    }
-
-    @Test
     fun `no banner when the last report already says connected or parked`() {
         leaseState(connected = true)
         notice("notConnected")
@@ -79,6 +71,8 @@ class LeaseNoticeTest {
     fun `the banner stays while still not connected`() {
         leaseState(connected = false)
         notice("notConnected")
+        assertEquals(ModelBanner(), store.modelBanner.value)
+
         leaseState(connected = false)
 
         assertEquals(ModelBanner(), store.modelBanner.value)

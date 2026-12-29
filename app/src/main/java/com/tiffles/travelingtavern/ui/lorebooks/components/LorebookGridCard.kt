@@ -131,7 +131,7 @@ internal fun previewLorebook(name: String, global: Boolean = false, characters: 
             personaNames = if (persona) listOf("Me") else emptyList()
         ),
         characters = listOf("Seraphina", "Bob", "Oliver").take(characters).map {
-            CharacterSummary(id = "$it.png", name = it, avatarUrl = "", portraitUrl = "", lastChatAt = null)
+            CharacterSummary(id = "$it.png", name = it, avatarUrl = "", portraitUrl = "")
         }
     )
 

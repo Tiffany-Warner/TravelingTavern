@@ -68,14 +68,6 @@ class ServerConfigRepositoryImpl @Inject constructor(
         return prefs[SettingsKeys.SERVER_PASSWORD_ENCRYPTED]?.let(cipher::decrypt)
     }
 
-    override suspend fun clear() {
-        dataStore.edit { prefs ->
-            prefs.remove(SettingsKeys.SERVER_BASE_URL)
-            prefs.remove(SettingsKeys.SERVER_USERNAME_ENCRYPTED)
-            prefs.remove(SettingsKeys.SERVER_PASSWORD_ENCRYPTED)
-        }
-    }
-
     /**
      * The saved login, decrypted, for the network layer (basic-auth interceptor, WebView).
      * Null when no server is saved or no username/password is stored.

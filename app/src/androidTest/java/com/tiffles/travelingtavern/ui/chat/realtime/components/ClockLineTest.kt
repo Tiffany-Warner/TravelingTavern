@@ -95,7 +95,7 @@ class ClockLineTest {
     @Test
     fun aLongName_keepsTheMenuAndTheLine() {
         val name = "Maximiliana Theodora Featherstonehaugh-Cholmondeley the Third"
-        val haru = CharacterSummary("Haru.png", name, avatarUrl = "", portraitUrl = "", lastChatAt = null)
+        val haru = CharacterSummary("Haru.png", name, avatarUrl = "", portraitUrl = "")
         // A city that is never at the phone's own time.
         val city = if (ZoneId.systemDefault() == ZoneId.of("Asia/Tokyo")) City("Africa/Accra", "Accra", "Ghana") else tokyo
         composeRule.setContent {
@@ -113,7 +113,7 @@ class ClockLineTest {
 
     @Test
     fun noCity_onlyTheName() {
-        val haru = CharacterSummary("Haru.png", "Haru", avatarUrl = "", portraitUrl = "", lastChatAt = null)
+        val haru = CharacterSummary("Haru.png", "Haru", avatarUrl = "", portraitUrl = "")
         composeRule.setContent { TravelingTavernTheme { ChatContent(ChatUiState.Ready(haru), input = "", actions = ChatActions()) } }
         composeRule.onNodeWithText("Haru").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Real time", substring = true).assertDoesNotExist()

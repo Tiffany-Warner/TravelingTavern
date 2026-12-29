@@ -158,7 +158,6 @@ fun character(name: String, id: String = "$name.png", hasGreeting: Boolean? = nu
     name = name,
     avatarUrl = "http://192.0.2.1:8000/thumbnail?type=avatar&file=$id",
     portraitUrl = "http://192.0.2.1:8000/characters/$id",
-    lastChatAt = null,
     hasGreeting = hasGreeting
 )
 

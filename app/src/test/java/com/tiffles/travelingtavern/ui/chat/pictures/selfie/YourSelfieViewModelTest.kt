@@ -43,7 +43,7 @@ class YourSelfieViewModelTest {
     )
     private val chats = FakeChatSessionRepository()
     private val characters = FakeCharacterRepository().apply {
-        characters.value = listOf(CharacterSummary("Theo.png", "Theo", avatarUrl = "", portraitUrl = "", lastChatAt = null))
+        characters.value = listOf(CharacterSummary("Theo.png", "Theo", avatarUrl = "", portraitUrl = ""))
     }
     private val check = MomentToCheck("p1", chat, "a", isSelfie = true, outfit = "a red scarf", scene = "on a pier")
 
