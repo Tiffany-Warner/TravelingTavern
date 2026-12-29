@@ -21,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -31,6 +32,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GalleryViewModelTest {
@@ -98,7 +100,7 @@ class GalleryViewModelTest {
     fun `the first load fills the page, a later one keeps what is there until it ends`() = runTest(dispatcher) {
         loadGate = CompletableDeferred()
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         assertNull(vm.state.pictures)
         assertEquals("Ivy", vm.state.name)
         loadGate?.complete(Unit)
@@ -107,7 +109,7 @@ class GalleryViewModelTest {
 
         loadGate = CompletableDeferred()
         result = GalleryResult.Loaded(all.drop(1))
-        vm.load()
+        vm.onShown()
         assertEquals(all, vm.state.pictures)
         loadGate?.complete(Unit)
         assertEquals(all.drop(1), vm.state.pictures)
@@ -116,7 +118,7 @@ class GalleryViewModelTest {
     @Test
     fun `a load that fails keeps the pictures and says why, until one works`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         val ends = mapOf(
             GalleryResult.NoAnswer to PicturesProblem.NotConnected(PageError.Unreachable),
             GalleryResult.LoginRefused to PicturesProblem.NotConnected(PageError.AuthFailed),
@@ -124,7 +126,7 @@ class GalleryViewModelTest {
         )
         ends.forEach { (end, problem) ->
             result = end
-            vm.load()
+            vm.onShown()
             assertEquals(problem, vm.state.problem)
             assertEquals(all, vm.state.pictures)
         }
@@ -138,18 +140,37 @@ class GalleryViewModelTest {
     fun `without a first list a failure is never an empty gallery, and Retry shows the progress`() = runTest(dispatcher) {
         result = GalleryResult.Failed
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         assertNull(vm.state.pictures)
         assertEquals(PicturesProblem.NotLoaded, vm.state.problem)
         loadGate = CompletableDeferred()
         vm.retry()
+        assertNull(vm.state.problem)
+        assertTrue(vm.state.isConnecting)
+    }
+
+    @Test
+    fun `nothing is read by itself while a picture is deleted`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onShown()
+        vm.open(all[0])
+        result = GalleryResult.NoAnswer
+        vm.onShown()
+        deleteGate = CompletableDeferred()
+        vm.deleteOpen()
+        val before = loads
+        advanceTimeBy(60.seconds)
+        assertEquals(before, loads)
+        result = GalleryResult.Loaded(all.drop(1))
+        deleteGate?.complete(Unit)
+        assertEquals(before + 1, loads)
         assertNull(vm.state.problem)
     }
 
     @Test
     fun `a page that is down says so at once, Retry loads it again, and a new page is read`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         page.pageState.value = PageState.Error(PageError.Unreachable)
         assertEquals(PicturesProblem.NotConnected(PageError.Unreachable), vm.state.problem)
         vm.retry()
@@ -164,7 +185,7 @@ class GalleryViewModelTest {
     @Test
     fun `after a delete the next picture shows, after the last the one before, after the only one the page`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         vm.open(all[1])
         vm.deleteOpen()
         assertEquals(all[2], vm.state.open)
@@ -182,7 +203,7 @@ class GalleryViewModelTest {
     fun `a delete that fails keeps the picture and says so`() = runTest(dispatcher) {
         deletes = false
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         vm.open(all[1])
         vm.deleteOpen()
         assertEquals(all, vm.state.pictures)
@@ -195,7 +216,7 @@ class GalleryViewModelTest {
     fun `only the dialog deletes, and once`() = runTest(dispatcher) {
         deleteGate = CompletableDeferred()
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         vm.open(all[0])
         vm.delete()
         vm.askToDelete()
@@ -214,10 +235,10 @@ class GalleryViewModelTest {
     @Test
     fun `a list asked for before a delete is asked for again after it`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         vm.open(all[0])
         loadGate = CompletableDeferred()
-        vm.load()
+        vm.onShown()
         deleteGate = CompletableDeferred()
         vm.deleteOpen()
         loadGate?.complete(Unit)
@@ -236,12 +257,12 @@ class GalleryViewModelTest {
             result = GalleryResult.Loaded(all)
             deleteGate = null
             val vm = viewModel()
-            vm.load()
+            vm.onShown()
             vm.open(all[0])
             deleteGate = CompletableDeferred()
             vm.deleteOpen()
             result = GalleryResult.Loaded(listOf(GalleryPicture("new", "/new", "unew")) + all.drop(1))
-            vm.load()
+            vm.onShown()
             assertEquals(all, vm.state.pictures)
             vm.open(all[2])
             deleteGate?.complete(Unit)
@@ -256,11 +277,11 @@ class GalleryViewModelTest {
     @Test
     fun `an open picture that a new list lacks makes way, and its dialog goes`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         vm.open(all[1])
         vm.askToDelete()
         result = GalleryResult.Loaded(listOf(all[0], all[2]))
-        vm.load()
+        vm.onShown()
         assertEquals(all[2], vm.state.open)
         assertFalse(vm.state.large.asksToDelete)
     }
@@ -268,7 +289,7 @@ class GalleryViewModelTest {
     @Test
     fun `save and copy take the address, one at a time, and say how it ended`() = runTest(dispatcher) {
         val vm = viewModel()
-        vm.load()
+        vm.onShown()
         vm.save()
         vm.open(all[1])
         vm.save()

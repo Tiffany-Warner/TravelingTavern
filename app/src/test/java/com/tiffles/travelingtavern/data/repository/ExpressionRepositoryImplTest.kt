@@ -155,6 +155,8 @@ class ExpressionRepositoryImplTest {
         lists += list("joy.png?t=1")
         assertEquals(ExpressionChange(false, mapOf(Emotion.Joy to picture("joy.png?t=1"))), add())
         lists[0] = """"ok":false,"error":"noAnswer""""
+        assertEquals(ExpressionChange(false, null, lostConnection = true), add(mayReplace = true))
+        lists[0] = """"ok":false,"error":"login""""
         assertEquals(ExpressionChange(false, null), add(mayReplace = true))
         assertEquals(0, sent)
     }
@@ -163,8 +165,8 @@ class ExpressionRepositoryImplTest {
     fun `after an error or no answer, the list tells whether it was added, and it is sent only once`() = scope.runTest {
         lists += listOf(list("joy.png?t=1"), list("joy.webp?t=9"), list("joy.webp?t=9"))
         onSend = answers(""""ok":false,"error":"noAnswer"""")
-        assertTrue(add(mayReplace = true).isDone)
-        assertFalse(add(mayReplace = true).isDone)
+        assertEquals(true to false, add(mayReplace = true).let { it.isDone to it.lostConnection })
+        assertEquals(false to true, add(mayReplace = true).let { it.isDone to it.lostConnection })
 
         // The page starts again while the picture is on its way.
         onSend = { page("ready") }
@@ -181,7 +183,7 @@ class ExpressionRepositoryImplTest {
         lists += listOf(list("joy.png?t=1", "joy-1.png?t=1"), list("joy-1.png?t=1"))
         onSend = answers(""""ok":false,"error":"failed"""")
         val change = add(mayReplace = true)
-        assertFalse(change.isDone)
+        assertFalse(change.isDone || change.lostConnection)
         assertEquals(url("joy-1.png?t=1"), change.now?.get(Emotion.Joy)?.url)
     }
 

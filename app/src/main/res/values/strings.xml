@@ -73,6 +73,7 @@
     <string name="licenses_third_party">Third-party notices</string>
 
     <string name="banner_unreachable">Can\'t reach your server</string>
+    <string name="banner_connecting">Connecting…</string>
     <string name="banner_auth_failed">Login failed</string>
     <string name="banner_sign_in">SillyTavern is asking you to sign in</string>
     <string name="banner_not_started">SillyTavern didn\'t start</string>
@@ -1116,6 +1117,8 @@
     </plurals>
     <string name="expressions_zip_add">Add</string>
     <string name="expressions_zip_adding">Adding %1$d of %2$d</string>
+    <string name="expressions_zip_out_of_reach">Can\'t reach your server. Still trying…</string>
+    <string name="expressions_zip_lost">The connection was lost. What was added stays.</string>
     <string name="expressions_zip_stop">Stop</string>
     <plurals name="expressions_zip_added">
         <item quantity="one">%1$d of %2$d was added.</item>

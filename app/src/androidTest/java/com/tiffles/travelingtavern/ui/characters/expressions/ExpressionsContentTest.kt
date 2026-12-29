@@ -64,6 +64,7 @@ class ExpressionsContentTest {
                         onKeep = { calls += "keep" },
                         onRetry = { calls += "retry" },
                         onPrepareAgain = { calls += "prepare" },
+                        onOpenServerSettings = { calls += "server" },
                         onOpenFullSillyTavern = { calls += "full" }
                     ),
                     sheetActions = ExpressionSheetActions(
@@ -159,6 +160,38 @@ class ExpressionsContentTest {
         change(ExpressionsUiState("Ivy", problem = PicturesProblem.NotConnected(PageError.Unreachable)))
         text(R.string.webview_retry).performClick()
         assertEquals(listOf<Any?>("retry", "retry"), calls)
+    }
+
+    @Test
+    fun connecting_takesThePlaceOfTheBanner_andHasNothingToTap() {
+        show(ExpressionsUiState("Ivy", pictures(Emotion.Joy), problem = PicturesProblem.NotConnected(PageError.Unreachable)))
+        text(R.string.webview_retry).performClick()
+        text(R.string.webview_server_settings).performClick()
+        assertEquals(listOf<Any?>("retry", "server"), calls)
+        change(ExpressionsUiState("Ivy", pictures(Emotion.Joy), isConnecting = true))
+        text(R.string.banner_connecting).assertIsDisplayed().performClick()
+        text(R.string.webview_retry).assertDoesNotExist()
+        text(R.string.expressions_some, 1, "Ivy").assertIsDisplayed()
+        assertEquals(2, calls.size)
+        // Without pictures there is the progress circle.
+        change(ExpressionsUiState("Ivy", isConnecting = true))
+        text(R.string.banner_connecting).assertDoesNotExist()
+    }
+
+    @Test
+    fun aZipFile_saysWhenTheServerIsOutOfReach_andWhyItEnded() {
+        val open = ExpressionSheet.ZipOpen(zip(Emotion.Joy, Emotion.Fear), added = setOf(Emotion.Joy), isRunning = true, number = 2)
+        show(ExpressionsUiState("Ivy", pictures(Emotion.Joy), sheet = open))
+        text(R.string.expressions_zip_out_of_reach).assertDoesNotExist()
+        change(state.copy(sheet = open.copy(isOutOfReach = true)))
+        text(R.string.expressions_zip_out_of_reach).assertIsDisplayed()
+        change(state.copy(sheet = open.copy(isRunning = false, hasRun = true)))
+        text(R.string.expressions_zip_lost).assertDoesNotExist()
+        change(state.copy(sheet = open.copy(isRunning = false, hasRun = true, lostConnection = true)))
+        text(R.string.expressions_zip_lost).assertIsDisplayed()
+        text(R.string.expressions_zip_rest).performClick()
+        text(R.string.import_card_close).performClick()
+        assertEquals(listOf<Any?>("add", "close"), calls)
     }
 
     @Test

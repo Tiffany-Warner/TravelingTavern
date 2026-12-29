@@ -97,13 +97,16 @@ class ExpressionRepositoryImpl @Inject constructor(
 
     private suspend fun addOnce(server: String?, characterId: String, emotion: Emotion, file: ExpressionFile, mayReplace: Boolean): Attempt {
         // Another device may have added one since the page was read.
-        val before = (load(characterId, hadSome = mayReplace) as? ExpressionsResult.Loaded)?.pictures
+        val list = load(characterId, hadSome = mayReplace)
+        val before = (list as? ExpressionsResult.Loaded)?.pictures
         val old = before?.get(emotion)
-        if (before == null || (old != null && !mayReplace)) return Attempt(ExpressionChange(isDone = false, now = before), mayBeSent = false)
+        if (before == null || (old != null && !mayReplace)) {
+            return Attempt(ExpressionChange(isDone = false, now = before, lostConnection = list == ExpressionsResult.NoAnswer), mayBeSent = false)
+        }
 
         val upload = upload(server, characterId, emotion, file)
-        if (!upload.mayBeSent) return Attempt(ExpressionChange(isDone = false, now = null), mayBeSent = false)
-        if (server() != server) return Attempt(ExpressionChange(isDone = false, now = null), mayBeSent = true)
+        if (server() != server) return Attempt(ExpressionChange(isDone = false, now = null), mayBeSent = upload.mayBeSent)
+        if (!upload.mayBeSent) return Attempt(ExpressionChange(isDone = false, now = null, lostConnection = true), mayBeSent = false)
         val answer = upload.answer
         val after = (load(characterId, hadSome = before.isNotEmpty()) as? ExpressionsResult.Loaded)?.pictures
         val new = after?.get(emotion)
@@ -114,7 +117,8 @@ class ExpressionRepositoryImpl @Inject constructor(
         if (isDone && new != null) loaded.forget(new.url)
         if (isDone) emotions.prepareOnce()
         Log.i(TAG, "Adding a picture ended: ok=${answer?.ok} error=${answer?.error} isDone=$isDone")
-        return Attempt(ExpressionChange(isDone, after), mayBeSent = true)
+        val lostConnection = !isDone && (answer == null || answer.error == "noAnswer")
+        return Attempt(ExpressionChange(isDone, after, lostConnection), mayBeSent = true)
     }
 
     /** [answer] is null when none came: the picture may be there or not, unless it can't have been sent ([mayBeSent]). */

@@ -121,6 +121,7 @@ class GalleryRepositoryImplTest {
 
     @Test
     fun `a deleted picture is forgotten, one that isn't deleted stays`() = runTest(dispatcher) {
+        page("ready")
         val gone = async { repository.delete(picture) }
         page("galleryDeleted", """"requestId":"${asked.last()}","ok":true""")
         assertTrue(gone.await())
@@ -135,5 +136,23 @@ class GalleryRepositoryImplTest {
         assertFalse(reloaded.await())
         assertFalse(repository.delete(picture))
         assertEquals(1, forgotten.size)
+    }
+
+    @Test
+    fun `a delete isn't sent to a page that doesn't come`() = runTest(dispatcher) {
+        bridge.onPageStarted()
+        assertFalse(repository.delete(picture))
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `a delete waits for a page that still loads`() = runTest(dispatcher) {
+        bridge.onPageStarted()
+        val gone = async { repository.delete(picture) }
+        assertEquals(emptyList<String>(), asked)
+        page("ready")
+        assertEquals(1, asked.size)
+        page("galleryDeleted", """"requestId":"${asked.last()}","ok":true""")
+        assertTrue(gone.await())
     }
 }

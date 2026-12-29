@@ -40,14 +40,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureActions
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureEffects
+import com.tiffles.travelingtavern.ui.components.ConnectingBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.components.PicturesProblemBanner
@@ -76,7 +76,10 @@ fun GalleryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.load() }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown()
+        onStopOrDispose { viewModel.onHidden() }
+    }
     LargePictureEffects(viewModel.events, snackbarHostState)
     GalleryContent(
         state = state,
@@ -154,7 +157,7 @@ private fun GalleryPage(
                 !pictures.isNullOrEmpty() -> GalleryGrid(pictures, state.reads, actions.onOpen, grid, lastSeen, onSeen)
                 state.problem == PicturesProblem.NotLoaded ->
                     EmptyState(stringResource(R.string.gallery_failed), stringResource(R.string.webview_retry), actions.onRetry)
-                state.problem != null -> Unit
+                state.problem != null || (state.isConnecting && pictures != null) -> Unit
                 pictures == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> NoPictures(state.name, actions.onMakePicture.takeIf { state.canMakePicture })
             }
@@ -165,6 +168,9 @@ private fun GalleryPage(
 /** What went wrong, above the pictures that were read before; without any, an error of SillyTavern's shows in their place. */
 @Composable
 private fun ProblemBanner(state: GalleryUiState, actions: GalleryActions) {
+    val modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+    // Without pictures, the progress circle shows.
+    if (state.isConnecting && state.pictures != null) return ConnectingBanner(modifier)
     val problem = state.problem ?: return
     if (problem == PicturesProblem.NotLoaded && state.pictures.isNullOrEmpty()) return
     PicturesProblemBanner(
@@ -173,7 +179,7 @@ private fun ProblemBanner(state: GalleryUiState, actions: GalleryActions) {
         onRetry = actions.onRetry,
         onOpenServerSettings = actions.onOpenServerSettings,
         onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+        modifier = modifier
     )
 }
 

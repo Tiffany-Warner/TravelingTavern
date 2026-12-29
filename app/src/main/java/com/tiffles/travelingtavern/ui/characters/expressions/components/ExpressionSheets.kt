@@ -162,8 +162,17 @@ private fun ZipRunning(sheet: ExpressionSheet.ZipOpen, actions: ExpressionSheetA
         modifier = Modifier.keepScreenOn().semantics { liveRegion = LiveRegionMode.Polite }
     )
     LinearProgressIndicator(progress = { sheet.added.size.toFloat() / sheet.total }, modifier = Modifier.fillMaxWidth())
+    if (sheet.isOutOfReach) ConnectionLine(stringResource(R.string.expressions_zip_out_of_reach))
     SheetOutlinedButton(stringResource(R.string.expressions_zip_stop), onClick = actions.onStopZip)
 }
+
+@Composable
+private fun ConnectionLine(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+)
 
 /** Before the first picture is sent, and again when adding them has ended early. */
 @Composable
@@ -180,6 +189,7 @@ private fun ZipQuestion(sheet: ExpressionSheet.ZipOpen, existing: Set<Emotion>?,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
+        if (sheet.lostConnection) ConnectionLine(stringResource(R.string.expressions_zip_lost))
         if (replaced > 0) Text(pluralStringResource(R.plurals.expressions_zip_replaces, replaced, replaced), style = MaterialTheme.typography.bodyLarge)
     }
     if (isListMissing) ErrorLine(stringResource(R.string.expressions_failed), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

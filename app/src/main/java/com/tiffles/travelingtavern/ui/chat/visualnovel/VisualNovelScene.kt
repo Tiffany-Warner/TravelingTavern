@@ -1,11 +1,16 @@
 package com.tiffles.travelingtavern.ui.chat.visualnovel
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -16,6 +21,8 @@ import com.tiffles.travelingtavern.domain.model.appearance.NeutralTint
 import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.domain.model.appearance.TextRoom
 import com.tiffles.travelingtavern.ui.theme.BackgroundDark
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * What lies behind [characterId]'s chat in visual novel mode. [pictureUrl]: the picture, for an emotion or the portrait; null while the
@@ -51,6 +58,18 @@ class ChatStages {
     /** How far below the window's top edge the shell begins, in pixels: more than 0 while a banner stands over it. */
     var shellTop by mutableIntStateOf(0)
 
+    /** The keyboard is open for the chat's own fields. */
+    var isTyping by mutableStateOf(false)
+        private set
+
+    /**
+     * Typing begins only while the app's own window has the focus, so a sheet's or a dialog's keyboard doesn't count, and ends with the
+     * keyboard, so looking at the notifications doesn't change the chat.
+     */
+    fun onKeyboard(isOpen: Boolean, hasFocus: Boolean) {
+        if (!isOpen || current == null) isTyping = false else if (hasFocus) isTyping = true
+    }
+
     /** The chat with [id], a navigation entry's, shows [stage]; null once it is gone. */
     fun set(id: String, stage: ChatStage?) {
         val at = stages.indexOfFirst { it.first == id }
@@ -63,6 +82,25 @@ class ChatStages {
     }
 }
 
+/**
+ * Tells [stages] of the keyboard, as soon as it begins to open or to close. One that was open before the chat or its window had the focus
+ * is the one of a sheet or another screen, which mostly goes with it, so it counts only when it stays.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChatTypingEffect(stages: ChatStages) {
+    val isOpen = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current) > 0
+    val hasFocus = LocalWindowInfo.current.isWindowFocused
+    val hasChat = stages.current != null
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(stages, isOpen, hasFocus, hasChat) {
+        val isLeftOver = isOpen && wasOpen && !stages.isTyping
+        wasOpen = isOpen
+        if (isLeftOver) delay(LEFT_OVER_KEYBOARD)
+        stages.onKeyboard(isOpen, hasFocus)
+    }
+}
+
 /** Whether the window has room for a picture and text; a phone turned sideways doesn't. */
 @Composable
 fun isTallEnoughForPicture(): Boolean {
@@ -71,5 +109,8 @@ fun isTallEnoughForPicture(): Boolean {
 }
 
 private val MIN_WINDOW_HEIGHT = 480.dp
+
+/** Longer than a screen or a sheet takes to fade out. */
+private val LEFT_OVER_KEYBOARD = 1.seconds
 
 fun Rgb.toColor(): Color = Color(red, green, blue)

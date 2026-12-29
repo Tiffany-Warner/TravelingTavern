@@ -22,6 +22,7 @@ class AddExpressionsFromZipUseCaseTest {
     private val pictures = mutableMapOf<Emotion, PickedExpression>()
     private val sent = mutableListOf<Pair<Emotion, Boolean>>()
     private val failing = mutableSetOf<Emotion>()
+    private var losesConnection = false
     private val changes = mutableListOf<Pair<Emotion?, Map<Emotion, ExpressionPicture>?>>()
     private var starts = 0
 
@@ -34,7 +35,7 @@ class AddExpressionsFromZipUseCaseTest {
         }
         coEvery { expressions.add("Ivy.png", any(), any(), any()) } answers {
             sent += secondArg<Emotion>() to arg<Boolean>(3)
-            ExpressionChange(secondArg<Emotion>() !in failing, emptyMap())
+            ExpressionChange(secondArg<Emotion>() !in failing, emptyMap(), lostConnection = losesConnection && secondArg<Emotion>() in failing)
         }
     }
 
@@ -61,6 +62,8 @@ class AddExpressionsFromZipUseCaseTest {
         assertEquals(ZipRun(setOf(Emotion.Joy)), run())
         assertEquals(listOf(Emotion.Joy, null), changes.map { it.first })
         assertEquals(2, sent.size)
+        losesConnection = true
+        assertEquals(ZipRun(emptySet(), lostConnection = true), run(setOf(Emotion.Anger, Emotion.Fear)))
         failing.clear()
         assertEquals(ZipRun(setOf(Emotion.Anger, Emotion.Fear)), run(zip.places.keys - Emotion.Joy))
     }

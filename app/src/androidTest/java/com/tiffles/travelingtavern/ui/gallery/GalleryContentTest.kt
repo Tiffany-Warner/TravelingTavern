@@ -142,6 +142,16 @@ class GalleryContentTest {
     }
 
     @Test
+    fun connecting_takesThePlaceOfTheBanner() {
+        show(GalleryUiState("Ivy", pictures(3), isConnecting = true))
+        text(R.string.banner_connecting).assertIsDisplayed()
+        icon(R.string.gallery_picture, 1, 3).assertIsDisplayed()
+        text(R.string.webview_retry).assertDoesNotExist()
+        composeRule.runOnIdle { state = state.copy(pictures = emptyList()) }
+        text(R.string.gallery_empty, "Ivy").assertDoesNotExist()
+    }
+
+    @Test
     fun notConnected_andNothingRead_isNotEmpty() {
         show(GalleryUiState("Ivy", emptyList(), problem = PicturesProblem.NotConnected(PageError.Unreachable)))
         text(R.string.webview_retry).assertIsDisplayed()

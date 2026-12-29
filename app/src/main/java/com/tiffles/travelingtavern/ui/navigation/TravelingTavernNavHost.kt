@@ -3,6 +3,12 @@ package com.tiffles.travelingtavern.ui.navigation
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -84,6 +90,7 @@ import com.tiffles.travelingtavern.ui.characters.expressions.ExpressionsScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksScreen
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatTypingEffect
 import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelPicture
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
@@ -155,6 +162,7 @@ fun TravelingTavernNavHost(
     val reselectEvents = remember { TabReselectEvents() }
     var inputBarHeight by remember { mutableStateOf(DefaultChatInputBarHeight) }
     val stages = remember { ChatStages() }
+    ChatTypingEffect(stages)
 
     // Over the whole Scaffold, tab bar included, so the parked scrim covers it all.
     LeaseGuard(modifier = modifier) { leaseSnackbarHost ->
@@ -182,7 +190,7 @@ fun TravelingTavernNavHost(
                 Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { stages.shellTop = it.positionInWindow().y.roundToInt() }) {
                     stages.current?.scene?.let {
                         val isAtRest by webViewModel.isChatAtRest.collectAsStateWithLifecycle()
-                        VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest)
+                        VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest, isTyping = stages.isTyping)
                     }
                     SillyTavernWebView(
                         revealed = pageChrome.revealed,
@@ -198,6 +206,9 @@ fun TravelingTavernNavHost(
                     NavHost(
                         navController = navController,
                         startDestination = startDestination,
+                        // Connect goes at once when it closes: while it fades out it lies on top and takes the taps.
+                        popEnterTransition = { if (leavesConnect()) EnterTransition.None else fadeIn(tween(FADE_MS)) },
+                        popExitTransition = { if (leavesConnect()) ExitTransition.None else fadeOut(tween(FADE_MS)) },
                         // Consumed so screens that add imePadding() don't count the system bars twice.
                         modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
                     ) {
@@ -815,8 +826,9 @@ private fun NavGraphBuilder.chatPictureDestinations(navController: NavHostContro
                     ?.savedStateHandle?.set(Routes.FullScreen.MAKE_PICTURE, true)
                 navController.popIfTop(entry)
             },
-            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            // A second tap opens no second one.
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) { launchSingleTop = true } },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) { launchSingleTop = true } }
         )
     }
     coveringComposable(
@@ -825,8 +837,9 @@ private fun NavGraphBuilder.chatPictureDestinations(navController: NavHostContro
     ) { entry ->
         ExpressionsScreen(
             onBack = { navController.popIfTop(entry) },
-            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            // A second tap opens no second one.
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) { launchSingleTop = true } },
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) { launchSingleTop = true } }
         )
     }
     coveringComposable(
@@ -970,3 +983,9 @@ private fun NavGraphBuilder.coveringComposable(
         }
     }
 }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.leavesConnect() =
+    initialState.destination.route == Routes.FullScreen.CONNECT
+
+/** As long as the fades of `NavHost` itself. */
+private const val FADE_MS = 700
