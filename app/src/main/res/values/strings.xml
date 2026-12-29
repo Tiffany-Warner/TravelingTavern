@@ -108,6 +108,30 @@
     <string name="chat_delete_warning">This also deletes the chat on your SillyTavern.</string>
     <string name="chats_hidden">Chat hidden</string>
     <string name="chats_undo">Undo</string>
+    <string name="chat_delete_lorebook">Also delete its lorebook “%1$s”</string>
+    <plurals name="chat_delete_lorebook_memories">
+        <item quantity="one">%1$d memory</item>
+        <item quantity="other">%1$d memories</item>
+    </plurals>
+    <plurals name="chat_delete_lorebook_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="chat_delete_lorebook_other_entries">
+        <item quantity="one">%1$d other entry</item>
+        <item quantity="other">%1$d other entries</item>
+    </plurals>
+    <string name="chat_delete_lorebook_both">%1$s and %2$s</string>
+    <string name="chat_delete_lorebook_for_good">%1$s, gone for good.</string>
+    <string name="chat_delete_lorebook_empty">It\'s empty.</string>
+    <string name="chat_delete_lorebook_checking">Looking for its lorebook…</string>
+    <string name="chat_delete_lorebook_unknown">If it has a lorebook, that stays: the app couldn\'t check whether anything else uses it.</string>
+    <string name="chat_delete_lorebook_all_chats">Its lorebook “%1$s” stays: it\'s turned on for all chats.</string>
+    <string name="chat_delete_lorebook_character">Its lorebook “%1$s” stays: a character uses it too.</string>
+    <string name="chat_delete_lorebook_persona">Its lorebook “%1$s” stays: a persona uses it too.</string>
+    <string name="chat_delete_lorebook_other_chat">Its lorebook “%1$s” stays: another chat uses it too.</string>
+    <string name="chat_delete_lorebook_busy">Its lorebook “%1$s” stays: Memory Books is still working.</string>
+    <string name="chat_delete_lorebook_left">The chat is deleted, but its lorebook “%1$s” may still be there. Check Lorebooks.</string>
     <string name="chats_delete_failed">Couldn\'t delete the chat</string>
     <string name="chats_more">More options</string>
     <string name="chats_show_hidden">Show hidden chats</string>

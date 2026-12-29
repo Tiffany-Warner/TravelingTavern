@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.character
@@ -16,6 +17,7 @@ import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
@@ -63,6 +65,7 @@ class ChatViewModelTest {
     }
 
     private val unsentTexts = FakeUnsentTextRepository()
+    private val lorebooks = FakeLorebookRepository()
 
     private fun createViewModel(chatFile: String? = null, saved: Map<String, Any?> = emptyMap()) {
         savedState = SavedStateHandle(
@@ -71,7 +74,7 @@ class ChatViewModelTest {
                 Routes.FullScreen.Chat.ARG_CHAT_FILE to chatFile
             ) + saved
         )
-        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease, unsentTexts)
+        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease, unsentTexts, lorebooks)
     }
 
     private fun TestScope.collectState() {
@@ -372,6 +375,31 @@ class ChatViewModelTest {
         viewModel.onConfirm()
 
         assertEquals(List(4) { "Tide Pods.png" }, chat.actedFor)
+    }
+
+    @Test
+    fun `restart deletes the chosen lorebook of this chat once the new chat started, and not after a failure`() = runTest {
+        lorebooks.deletable = DeletableLorebook.Unused("Harbor", memories = 9, otherEntries = 0)
+        openReadyChat(chatFile = "Tide Pods - 1")
+        val events = collectEvents()
+
+        chat.newChatResult = ChatActionResult.Failed
+        viewModel.onRestartChat()
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirm()
+        assertTrue(lorebooks.deleted.isEmpty())
+
+        chat.newChatResult = ChatActionResult.Done()
+        viewModel.onRestartChat()
+        viewModel.onConfirm()
+        assertTrue(lorebooks.deleted.isEmpty())
+
+        viewModel.onRestartChat()
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirm()
+        assertEquals(listOf("Harbor"), lorebooks.deleted)
+        assertEquals(ChatRef("Tide Pods.png", "Tide Pods - 1"), lorebooks.deletableReads.last())
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
     }
 
     @Test

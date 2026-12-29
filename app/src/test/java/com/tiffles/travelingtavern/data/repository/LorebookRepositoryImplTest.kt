@@ -8,7 +8,10 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.entry
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookUse
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
@@ -167,6 +170,39 @@ class LorebookRepositoryImplTest {
         }
 
         assertEquals(LorebookFailure.Failed, failureOf(repository.chatLorebook("Mara.png", "Mara - 1")))
+    }
+
+    @Test
+    fun `whether a chat's lorebook can go too - what the page says, and never when in doubt`() = runTest {
+        val chat = ChatRef("Mara.png", "Mara - 1")
+        suspend fun found(fields: String): DeletableLorebook {
+            coEvery { client.requestDeletableLorebook(any(), "Mara.png", "Mara - 1") } coAnswers {
+                answer("""{"v":1,"type":"deletableLorebook","requestId":"${firstArg<String>()}",$fields}""")
+            }
+            return repository.deletableLorebook(chat)
+        }
+
+        assertEquals(DeletableLorebook.None, found(""""ok":true"""))
+        assertEquals(DeletableLorebook.Unused("Harbor", 9, 2), found(""""ok":true,"name":"Harbor","memories":9,"otherEntries":2"""))
+        assertEquals(DeletableLorebook.InUse("Harbor", LorebookUse.OtherChat), found(""""ok":true,"name":"Harbor","usedBy":"chat""""))
+        assertEquals(DeletableLorebook.Unknown, found(""""ok":true,"name":"Harbor","usedBy":"somethingNew""""))
+        assertEquals(DeletableLorebook.Unknown, found(""""ok":false"""))
+
+        coEvery { client.requestDeletableLorebook(any(), any(), any()) } returns true
+        assertEquals("no answer in time", DeletableLorebook.Unknown, repository.deletableLorebook(chat))
+    }
+
+    @Test
+    fun `an unused lorebook is deleted only when the page says so`() = runTest {
+        coEvery { client.deleteUnusedLorebook(any(), "Harbor") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.deleteUnusedLorebook(any(), "Shared") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.deleteUnused("Harbor").isSuccess)
+        assertEquals(LorebookFailure.Failed, failureOf(repository.deleteUnused("Shared")))
     }
 
     @Test

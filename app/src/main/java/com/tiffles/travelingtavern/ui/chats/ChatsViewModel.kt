@@ -11,7 +11,10 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNamesRepository
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChooser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
@@ -61,6 +64,8 @@ sealed interface ChatsEvent {
     data class DeleteFailed(val busy: Boolean) : ChatsEvent
     /** Nothing was deleted: it is the open chat, still being read. */
     data object ChatLoading : ChatsEvent
+    /** The chat is deleted, but its lorebook [name], which should go too, may still be there. */
+    data class LorebookLeft(val name: String) : ChatsEvent
 }
 
 @HiltViewModel
@@ -68,7 +73,8 @@ class ChatsViewModel @Inject constructor(
     getRecentChats: GetRecentChatsUseCase,
     private val repository: CharacterRepository,
     private val hiddenChats: HiddenChatsRepository,
-    private val chatNames: ChatNamesRepository
+    private val chatNames: ChatNamesRepository,
+    lorebooks: LorebookRepository
 ) : ViewModel() {
 
     private val chatList = getRecentChats().shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), replay = 1)
@@ -92,6 +98,11 @@ class ChatsViewModel @Inject constructor(
                 canDelete = state.optionsFor?.ref.let { it != null && it != generating }
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ChatOptionsState())
+
+    private val lorebookChooser = ChatLorebookChooser(lorebooks, viewModelScope)
+
+    /** Whether the lorebook of the chat in the delete confirmation goes too. */
+    val lorebookChoice: StateFlow<ChatLorebookChoice> = lorebookChooser.choice
 
     private val _events = Channel<ChatsEvent>(Channel.BUFFERED)
     val events: Flow<ChatsEvent> = _events.receiveAsFlow()
@@ -159,22 +170,30 @@ class ChatsViewModel @Inject constructor(
         val chat = dialogs.value.optionsFor ?: return
         if (!optionsState.value.canDelete) return
         dialogs.update { it.copy(optionsFor = null, confirmDeleteFor = chat) }
+        lorebookChooser.open(chat.ref)
     }
+
+    fun onDeleteLorebookChange(isChecked: Boolean) = lorebookChooser.onCheckedChange(isChecked)
 
     fun onDismissDelete() {
         if (dialogs.value.isDeleting) return
         dialogs.update { it.copy(confirmDeleteFor = null) }
     }
 
-    /** The confirmation's Delete: SillyTavern deletes the chat; on failure the row stays and a snackbar says so. */
+    /**
+     * The confirmation's Delete: SillyTavern deletes the chat, then its lorebook if the user chose that. When the
+     * chat can't be deleted, its row and the lorebook stay and a snackbar says so.
+     */
     fun onConfirmDelete() {
         val state = dialogs.value
         val row = state.confirmDeleteFor ?: return
         val chat = row.ref ?: return
         if (state.isDeleting) return
+        val lorebook = lorebookChooser.chosen()
         dialogs.update { it.copy(isDeleting = true) }
         viewModelScope.launch {
-            when (repository.deleteChat(chat)) {
+            val result = repository.deleteChat(chat)
+            when (result) {
                 DeleteChatResult.Deleted -> {
                     hiddenChats.unhide(chat)
                     chatNames.rename(row, "")
@@ -184,6 +203,8 @@ class ChatsViewModel @Inject constructor(
                 DeleteChatResult.Failed -> _events.send(ChatsEvent.DeleteFailed(busy = false))
             }
             dialogs.update { it.copy(confirmDeleteFor = null, isDeleting = false) }
+            if (result != DeleteChatResult.Deleted || lorebook == null) return@launch
+            if (!lorebookChooser.delete(lorebook)) _events.send(ChatsEvent.LorebookLeft(lorebook))
         }
     }
 

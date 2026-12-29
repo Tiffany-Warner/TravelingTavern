@@ -42,6 +42,7 @@ object BridgeMessageParser {
             "lorebookResult" -> decode(obj, BridgeMessage.LorebookResult.serializer())
             "lorebookAdding" -> decode(obj, BridgeMessage.LorebookAdding.serializer())
             "chatLorebook" -> decode(obj, BridgeMessage.ChatLorebook.serializer())
+            "deletableLorebook" -> decode(obj, BridgeMessage.DeletableLorebook.serializer())
             "personas" -> decode(obj, BridgeMessage.Personas.serializer())
             "personaResult" -> decode(obj, BridgeMessage.PersonaResult.serializer())
             "characterResult" -> decode(obj, BridgeMessage.CharacterResult.serializer())

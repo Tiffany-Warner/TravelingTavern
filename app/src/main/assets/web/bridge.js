@@ -421,6 +421,16 @@
             /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(path.slice(prefix.length));
     }
 
+    /**
+     * Lorebook [name]'s file as it is on the server, past SillyTavern's own loader: from 1.20 on that one converts old
+     * entries and saves them a second later, which brings back a lorebook deleted meanwhile. Throws if it can't be read.
+     */
+    async function savedLorebook(ctx, name) {
+        const response = await postJson(ctx, S.api.lorebook, { name: name });
+        if (!response.ok) throw new Error('Lorebook HTTP ' + response.status);
+        return response.json();
+    }
+
     /** The app's own photo path stored in a loaded lorebook, or null (none, a character, or not the app's). */
     function photoPathOf(data) {
         const picture = storedPicture(pictureOf(data));
@@ -656,6 +666,22 @@
             changed = true;
         }
         if (changed) ctx[S.context.saveSettingsDebounced]();
+    }
+
+    /**
+     * Deletes lorebook [name] as SillyTavern does, and answers whether it's gone. Its photo follows in the
+     * background, if the app uploaded one and no other lorebook shows it.
+     */
+    async function removeLorebook(name) {
+        const ctx = context();
+        const wi = await worldInfo();
+        const photo = photoPathOf(await savedLorebook(ctx, name).then(null, function () { return null; }));
+        const deleted = await wi[W.module.remove](name) === true;
+        // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
+        if (deleted) removeFromCharLore(ctx, wi, name);
+        sendLorebooks(false);
+        if (deleted && photo) deletePhotoIfUnused(wi, photo, name);
+        return deleted;
     }
 
     /** The Additional Lorebooks of the character whose charLore key is [key], as the page has them now. */
@@ -940,16 +966,8 @@
         /** Deletes the lorebook, then its photo (if the app uploaded one and no other lorebook shows it). */
         deleteLorebook: function (requestId, name) {
             answer(requestId, async function () {
-                const ctx = context();
-                const wi = await worldInfo();
-                evict(wi, [name]);
-                const photo = photoPathOf(await loadForEdit(wi, name).then(null, function () { return null; }));
-                const deleted = await wi[W.module.remove](name);
-                // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
-                if (deleted === true) removeFromCharLore(ctx, wi, name);
-                postResult(requestId, deleted === true, deleted === true ? {} : { error: 'failed' });
-                sendLorebooks(false);
-                if (deleted === true && photo) await deletePhotoIfUnused(wi, photo, name);
+                const deleted = await removeLorebook(name);
+                postResult(requestId, deleted, deleted ? {} : { error: 'failed' });
             });
         },
 
@@ -4817,7 +4835,7 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
     // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, readableFrom?, onPlaceKept? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
@@ -4964,13 +4982,14 @@
             if (!replySettling) settleAfterReply();
         },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
+        savedLorebook: function (name) { return savedLorebook(context(), name); },
         worldInfoModule: worldInfo, convertBook: convertBook, sendLorebooks: sendLorebooks,
         /** Drops the page's copy of lorebook [name]. */
         forgetLorebook: async function (name) { evict(await worldInfo(), [name]); },
         lorebooksOnTheWay: function () { return onTheWay.slice(); }, takenLorebookNames: takenLorebookNames, whileOnTheWay: whileOnTheWay,
         /** How many entries lorebook [name] has on the server; null when it can't be read. */
         savedEntryCount: async function (name) { return savedEntryCount(await worldInfo(), name); },
-        isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
+        isLinkedElsewhere: isLinkedElsewhere, lorebookLinks: lorebookLinks, deleteLorebook: removeLorebook, firstMessageOf: firstMessageOf,
         /** The page's own copy of a character's card, as last read; undefined when it has none. */
         cardInPage: findCharacter,
         rereadCard: rereadCard, prepareCard: prepareCard, setCardValue: setCardValue, refreshOpenEditor: refreshOpenEditor,

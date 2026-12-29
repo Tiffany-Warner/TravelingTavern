@@ -12,7 +12,9 @@ import com.tiffles.travelingtavern.data.bridge.mappers.toInput
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -82,6 +84,14 @@ class LorebookRepositoryImpl @Inject constructor(
 
     override suspend fun delete(name: String): Result<Unit> = ask { client.deleteLorebook(it, name) }
         .toResult { }
+
+    override suspend fun deletableLorebook(chat: ChatRef): DeletableLorebook {
+        val answer = ask(ALL_CHATS_TIMEOUT) { client.requestDeletableLorebook(it, chat.characterId, chat.chatFile) }
+        return (answer as? BridgeMessage.DeletableLorebook)?.toDomain() ?: DeletableLorebook.Unknown
+    }
+
+    override suspend fun deleteUnused(name: String): Result<Unit> =
+        ask(ALL_CHATS_TIMEOUT) { client.deleteUnusedLorebook(it, name) }.toResult { }
 
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         ask { client.setLorebookGlobal(it, name, enabled) }.toResult { }
@@ -163,6 +173,7 @@ class LorebookRepositoryImpl @Inject constructor(
         is BridgeMessage.LorebookEntries -> requestId
         is BridgeMessage.LorebookResult -> requestId
         is BridgeMessage.ChatLorebook -> requestId
+        is BridgeMessage.DeletableLorebook -> requestId
         else -> null
     }
 
@@ -197,6 +208,9 @@ class LorebookRepositoryImpl @Inject constructor(
          */
         val CHAT_SAVE_TIMEOUT = 60.seconds
         val PHOTO_TIMEOUT = 30.seconds
+
+        /** The server reads every chat file once to list all chats. */
+        val ALL_CHATS_TIMEOUT = 30.seconds
 
         /** About eight server round trips: the card, the names, the save, its check, the link and its check. */
         val CARD_LOREBOOK_TIMEOUT = 30.seconds

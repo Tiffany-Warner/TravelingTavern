@@ -958,6 +958,8 @@
              * chats (usually at most one per character) only after the server's cut.
              */
             recentChatsMax: 100,
+            /** Takes `{ name }`, answers the lorebook's file; an empty one when there is no such lorebook. */
+            lorebook: '/api/worldinfo/get',
             /**
              * POST, body `{}`: the saved settings. `settings` is settings.json as a string;
              * its `power_user` holds the personas. Needs getRequestHeaders().

@@ -122,6 +122,7 @@ import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.chat.voice.mayRecord
 import com.tiffles.travelingtavern.ui.components.StuckPageBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
@@ -160,6 +161,7 @@ data class ChatActions(
     val onOpenRealTime: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onConfirmationDismissed: () -> Unit = {},
+    val onDeleteLorebookChange: (Boolean) -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
     val onPersonaClick: () -> Unit = {},
     val onSceneClick: () -> Unit = {},
@@ -232,6 +234,7 @@ fun ChatScreen(
     visualNovelViewModel: VisualNovelViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lorebookChoice by viewModel.lorebookChoice.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val waitingReview by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
@@ -357,6 +360,7 @@ fun ChatScreen(
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
+        lorebookChoice = lorebookChoice,
         actions = ChatActions(
             onBack = onBack,
             onInputChange = viewModel::onInputChange,
@@ -375,6 +379,7 @@ fun ChatScreen(
             onOpenRealTime = realTimeViewModel::open,
             onConfirm = viewModel::onConfirm,
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
+            onDeleteLorebookChange = viewModel::onDeleteLorebookChange,
             onInputBarHeightChange = onInputBarHeightChange,
             onPersonaClick = onOpenPersonas,
             onSceneClick = sceneViewModel::open,
@@ -551,6 +556,8 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
                 ChatEvent.ChatNotLoaded ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_loaded))
+                is ChatEvent.LorebookLeft ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_delete_lorebook_left, event.name))
                 // Its action only opens API connections, never a send.
                 ChatEvent.NotConnected ->
                     if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
@@ -631,7 +638,8 @@ fun ChatContent(
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     visualNovelOn: Boolean? = null,
-    pictureBase: Color? = null
+    pictureBase: Color? = null,
+    lorebookChoice: ChatLorebookChoice = ChatLorebookChoice()
 ) {
     val ready = uiState as? ChatUiState.Ready
     val character = when (uiState) {
@@ -720,7 +728,7 @@ fun ChatContent(
             }
         )
     }
-    ready?.confirmation?.let { ChatConfirmationSheet(it, actions) }
+    ready?.confirmation?.let { ChatConfirmationSheet(it, lorebookChoice, actions) }
 }
 
 /**
@@ -780,14 +788,16 @@ private fun MeasuredInputBar(
 }
 
 @Composable
-private fun ChatConfirmationSheet(confirmation: ChatConfirmation, actions: ChatActions) {
+private fun ChatConfirmationSheet(confirmation: ChatConfirmation, lorebookChoice: ChatLorebookChoice, actions: ChatActions) {
     when (confirmation) {
         ChatConfirmation.RestartChat -> ConfirmDeleteChatDialog(
             title = stringResource(R.string.chat_restart_title),
             message = stringResource(R.string.chat_restart_message),
             confirmLabel = stringResource(R.string.chat_restart_action),
             onConfirm = actions.onConfirm,
-            onDismiss = actions.onConfirmationDismissed
+            onDismiss = actions.onConfirmationDismissed,
+            lorebook = lorebookChoice,
+            onDeleteLorebookChange = actions.onDeleteLorebookChange
         )
         is ChatConfirmation.DeleteMessage -> ConfirmDeleteSheet(
             title = stringResource(R.string.chat_delete_message_title),

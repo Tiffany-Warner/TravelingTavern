@@ -60,6 +60,7 @@ import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.ui.chats.components.ChatLabelLine
 import com.tiffles.travelingtavern.ui.chats.components.ChatOptionsSheet
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.NameDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
@@ -89,6 +90,7 @@ fun ChatsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val optionsState by viewModel.optionsState.collectAsStateWithLifecycle()
+    val lorebookChoice by viewModel.lorebookChoice.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val now by rememberNow()
@@ -125,7 +127,9 @@ fun ChatsScreen(
         onDelete = viewModel::onDelete,
         onDismissOptions = viewModel::onDismissOptions,
         onConfirmDelete = viewModel::onConfirmDelete,
-        onDismissDelete = viewModel::onDismissDelete
+        onDismissDelete = viewModel::onDismissDelete,
+        lorebook = lorebookChoice,
+        onDeleteLorebookChange = viewModel::onDeleteLorebookChange
     )
 }
 
@@ -154,6 +158,8 @@ private fun ChatsEventSnackbars(viewModel: ChatsViewModel, snackbarHostState: Sn
                     if (result == SnackbarResult.ActionPerformed) viewModel.onUndoHide(event.chat)
                 }
                 ChatsEvent.ChatLoading -> snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
+                is ChatsEvent.LorebookLeft ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_delete_lorebook_left, event.name))
                 is ChatsEvent.DeleteFailed -> snackbarHostState.showSnackbar(
                     resources.getString(if (event.busy) R.string.delete_character_busy else R.string.chats_delete_failed)
                 )
@@ -176,6 +182,8 @@ fun ChatsDialogs(
     onDismissOptions: () -> Unit,
     onConfirmDelete: () -> Unit,
     onDismissDelete: () -> Unit,
+    lorebook: ChatLorebookChoice = ChatLorebookChoice(),
+    onDeleteLorebookChange: (Boolean) -> Unit = {},
     zone: ZoneId = ZoneId.systemDefault()
 ) {
     state.optionsFor?.let { chat ->
@@ -210,7 +218,9 @@ fun ChatsDialogs(
             confirmLabel = stringResource(R.string.chats_option_delete),
             isWorking = state.isDeleting,
             onConfirm = onConfirmDelete,
-            onDismiss = onDismissDelete
+            onDismiss = onDismissDelete,
+            lorebook = lorebook,
+            onDeleteLorebookChange = onDeleteLorebookChange
         )
     }
 }

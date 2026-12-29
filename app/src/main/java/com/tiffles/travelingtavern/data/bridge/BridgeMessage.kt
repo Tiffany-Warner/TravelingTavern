@@ -154,6 +154,20 @@ sealed interface BridgeMessage {
         val memoryBooks: Boolean = false
     ) : BridgeMessage
 
+    /**
+     * What could be deleted along with a chat: its lorebook [name] (null for none). [usedBy] says what keeps it:
+     * `allChats`, `character`, `persona`, `chat` (another one) or `memoryBooks` (a memory is being made).
+     */
+    @Serializable
+    data class DeletableLorebook(
+        val requestId: String,
+        val ok: Boolean,
+        val name: String? = null,
+        val usedBy: String? = null,
+        val memories: Int = 0,
+        val otherEntries: Int = 0
+    ) : BridgeMessage
+
     /** Every persona, with its badges. Descriptions are cut to 300 characters for previews. */
     @Serializable
     data class Personas(val items: List<PersonaDto>) : BridgeMessage

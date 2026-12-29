@@ -681,6 +681,14 @@ class BridgeClient @Inject constructor(
     suspend fun deleteLorebook(requestId: String, name: String) =
         run(BridgeScript.call("deleteLorebook", JsonPrimitive(requestId), JsonPrimitive(name)))
 
+    /** Asks for the lorebook of a chat that may be deleted and whether anything else uses it; answered by `deletableLorebook`. */
+    suspend fun requestDeletableLorebook(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestDeletableLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)))
+
+    /** Deletes lorebook [name], whose chat was just deleted, unless something else uses it; answered by `lorebookResult`. */
+    suspend fun deleteUnusedLorebook(requestId: String, name: String) =
+        run(BridgeScript.call("deleteUnusedLorebook", JsonPrimitive(requestId), JsonPrimitive(name)))
+
     suspend fun setLorebookGlobal(requestId: String, name: String, enabled: Boolean) =
         run(BridgeScript.call("setLorebookGlobal", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(enabled)))
 

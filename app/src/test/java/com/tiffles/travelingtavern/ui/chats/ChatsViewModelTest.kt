@@ -3,10 +3,16 @@ package com.tiffles.travelingtavern.ui.chats
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeChatNamesRepository
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.activity
 import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookUse
+import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.chats.RecentChat
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.usecase.chats.GetRecentChatsUseCase
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
@@ -34,12 +40,13 @@ class ChatsViewModelTest {
     private val repository = FakeCharacterRepository()
     private val hidden = FakeHiddenChatsRepository()
     private val names = FakeChatNamesRepository()
+    private val lorebooks = FakeLorebookRepository()
     private lateinit var viewModel: ChatsViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = ChatsViewModel(GetRecentChatsUseCase(repository, hidden, names), repository, hidden, names)
+        viewModel = ChatsViewModel(GetRecentChatsUseCase(repository, hidden, names), repository, hidden, names, lorebooks)
     }
 
     @After
@@ -259,6 +266,86 @@ class ChatsViewModelTest {
 
         assertEquals(listOf(ChatsEvent.DeleteFailed(busy = false)), events)
         assertEquals(listOf("Bob - 2", "Bob - 1"), visibleFiles())
+        assertNull(viewModel.optionsState.value.confirmDeleteFor)
+    }
+
+    private val harbor = DeletableLorebook.Unused("Harbor", memories = 9, otherEntries = 0)
+
+    private fun askToDelete(chat: RecentChat) {
+        viewModel.onChatLongPress(chat)
+        viewModel.onDelete()
+    }
+
+    @Test
+    fun `the lorebook stays unless its box is checked, and starts unchecked each time`() = runTest {
+        collectState()
+        val chat = twoBobChats()
+        lorebooks.deletable = harbor
+
+        askToDelete(chat)
+        assertEquals(ChatLorebookChoice(harbor, isChecked = false), viewModel.lorebookChoice.value)
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onDismissDelete()
+        askToDelete(chat)
+        assertFalse(viewModel.lorebookChoice.value.isChecked)
+        viewModel.onConfirmDelete()
+
+        assertEquals(listOf(bob2), repository.deletedChats)
+        assertEquals(listOf(bob2, bob2), lorebooks.deletableReads)
+        assertTrue(lorebooks.deleted.isEmpty())
+    }
+
+    @Test
+    fun `the chosen lorebook goes only once the chat is deleted`() = runTest {
+        collectState()
+        val chat = twoBobChats()
+        lorebooks.deletable = harbor
+
+        repository.deleteResult = DeleteChatResult.Failed
+        askToDelete(chat)
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirmDelete()
+        assertTrue(lorebooks.deleted.isEmpty())
+
+        repository.deleteResult = DeleteChatResult.Deleted
+        askToDelete(chat)
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirmDelete()
+        assertEquals(listOf("Harbor"), lorebooks.deleted)
+    }
+
+    @Test
+    fun `a lorebook something else uses, or not looked up yet, can't be chosen`() = runTest {
+        collectState()
+        val chat = twoBobChats()
+        val gate = CompletableDeferred<Unit>()
+        lorebooks.deletableGate = gate
+        lorebooks.deletable = DeletableLorebook.InUse("Harbor", LorebookUse.OtherChat)
+
+        askToDelete(chat)
+        viewModel.onDeleteLorebookChange(true)
+        assertFalse(viewModel.lorebookChoice.value.isChecked)
+        gate.complete(Unit)
+        viewModel.onDeleteLorebookChange(true)
+        assertFalse(viewModel.lorebookChoice.value.isChecked)
+        viewModel.onConfirmDelete()
+
+        assertTrue(lorebooks.deleted.isEmpty())
+    }
+
+    @Test
+    fun `a lorebook that couldn't be deleted is named, and the chat is still gone`() = runTest {
+        collectState()
+        val events = mutableListOf<ChatsEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+        lorebooks.deletable = harbor
+        lorebooks.failure = LorebookFailure.Failed
+
+        askToDelete(twoBobChats())
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirmDelete()
+
+        assertEquals(listOf(ChatsEvent.LorebookLeft("Harbor")), events)
         assertNull(viewModel.optionsState.value.confirmDeleteFor)
     }
 

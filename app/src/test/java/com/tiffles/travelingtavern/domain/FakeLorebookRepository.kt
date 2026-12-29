@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -86,6 +88,19 @@ class FakeLorebookRepository : LorebookRepository {
     override suspend fun stopAddingCardLorebook() = Unit
 
     override suspend fun delete(name: String): Result<Unit> = act { deleted += name }
+
+    /** What [deletableLorebook] answers; suspends until [deletableGate], when set, completes. */
+    var deletable: DeletableLorebook = DeletableLorebook.None
+    var deletableGate: CompletableDeferred<Unit>? = null
+    val deletableReads = mutableListOf<ChatRef>()
+
+    override suspend fun deletableLorebook(chat: ChatRef): DeletableLorebook {
+        deletableReads += chat
+        deletableGate?.await()
+        return deletable
+    }
+
+    override suspend fun deleteUnused(name: String): Result<Unit> = act { deleted += name }
 
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         act { globalChanges += name to enabled }
