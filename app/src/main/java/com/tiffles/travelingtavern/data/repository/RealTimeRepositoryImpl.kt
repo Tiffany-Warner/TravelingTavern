@@ -43,9 +43,6 @@ class RealTimeRepositoryImpl @Inject constructor(
     override suspend fun setOn(characterId: String, on: Boolean): RealTimeChange =
         change(characterId, mapOf("on" to JsonPrimitive(on)))
 
-    override suspend fun setNoticesAway(characterId: String, on: Boolean): RealTimeChange =
-        change(characterId, mapOf("away" to JsonPrimitive(on)))
-
     override suspend fun setHome(characterId: String, city: City?): RealTimeChange =
         change(characterId, mapOf("zone" to JsonPrimitive(city?.zone), "city" to JsonPrimitive(city?.name)))
 
@@ -68,7 +65,7 @@ class RealTimeRepositoryImpl @Inject constructor(
     }
 
     private fun BridgeMessage.RealTime.toDomain() =
-        RealTime(isOn = on && !isNewer, noticesAway = away, zone = zone, city = city, about = about, isNewer = isNewer)
+        RealTime(isOn = on && !isNewer, zone = zone, city = city, about = about, isNewer = isNewer)
 
     internal companion object {
         val READ_LIMIT = 10.seconds

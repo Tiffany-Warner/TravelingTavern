@@ -623,7 +623,7 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("requestRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(fresh)), CommandOrigin.App)
 
     /**
-     * Saves [change] (`on`, `away`, `zone` with `city`) in character [characterId]'s Real time setting; the rest of the card stays.
+     * Saves [change] (`on`, `zone` with `city`) in character [characterId]'s Real time setting; the rest of the card stays.
      * Answered by `realTimeResult` tagged [requestId]. Asks the model for nothing.
      */
     suspend fun setRealTime(requestId: String, characterId: String, change: JsonObject) =

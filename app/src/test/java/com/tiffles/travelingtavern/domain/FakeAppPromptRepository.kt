@@ -54,7 +54,7 @@ fun appPrompts(mindRead: AppPrompt? = null, isNewer: Boolean = false) = AppPromp
 fun timePrompts(away: AppPrompt? = null, isNewer: Boolean = false) = AppPrompts(
     listOf(
         AppPrompt(AppPromptKind.KnowsTheTime, "Time text", "Time text"),
-        away ?: AppPrompt(AppPromptKind.NoticesAway, "Away text", "Away text")
+        away ?: AppPrompt(AppPromptKind.TimeAway, "Away text", "Away text")
     ),
     isNewer
 )

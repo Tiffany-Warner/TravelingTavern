@@ -200,8 +200,8 @@ class AppPromptEditorViewModelTest {
 
     @Test
     fun `a time prompt has no How often, is saved and reset as its own, and its draft comes back`() {
-        handle = SavedStateHandle(mapOf(Routes.FullScreen.AppPrompt.ARG_KIND to AppPromptKind.NoticesAway.name))
-        prompts.saved = Result.success(timePrompts(AppPrompt(AppPromptKind.NoticesAway, "Mine", "Away text", isEdited = true)))
+        handle = SavedStateHandle(mapOf(Routes.FullScreen.AppPrompt.ARG_KIND to AppPromptKind.TimeAway.name))
+        prompts.saved = Result.success(timePrompts(AppPrompt(AppPromptKind.TimeAway, "Mine", "Away text", isEdited = true)))
         val first = editor()
         assertTrue(first.editing().run { text == "Mine" && howOften == null && canReset && !canSave })
         first.updateText("New")
@@ -210,7 +210,7 @@ class AppPromptEditorViewModelTest {
         assertTrue(again.editing().run { text == "New" && canSave })
         assertEquals(1, closes(again) { again.save() })
         editor().let { assertEquals(1, closes(it) { it.reset() }) }
-        assertEquals(listOf("NoticesAway=New/null", "reset NoticesAway"), prompts.promptChanges)
+        assertEquals(listOf("TimeAway=New/null", "reset TimeAway"), prompts.promptChanges)
         assertEquals(setOf(AppPromptSet.RealTime), prompts.setsRead.toSet())
     }
 }

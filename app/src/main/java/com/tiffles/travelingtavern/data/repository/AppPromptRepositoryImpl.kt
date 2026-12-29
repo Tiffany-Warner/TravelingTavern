@@ -82,7 +82,7 @@ class AppPromptRepositoryImpl @Inject constructor(
         AppPromptKind.StirThingsUp -> "stir"
         AppPromptKind.TheirSide -> "side"
         AppPromptKind.KnowsTheTime -> "time"
-        AppPromptKind.NoticesAway -> "away"
+        AppPromptKind.TimeAway -> "away"
         AppPromptKind.VoiceNote -> "prompt"
         AppPromptKind.Tone -> "tonePrompt"
         AppPromptKind.Selfie -> "selfie"

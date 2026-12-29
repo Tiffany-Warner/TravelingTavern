@@ -733,7 +733,7 @@
          * 1.19.1: it stands right above the newest message, or above the message Continue adds to.
          */
         realTime: Object.freeze({
-            /** Path into the card to the app's own setting, `{ v, on, zone, city, away }`. */
+            /** Path into the card to the app's own setting, `{ v, on, zone, city }`. */
             setting: Object.freeze(['data', 'extensions', 'travelingtavern', 'realTime']),
             /** The note among the page's prompts. SillyTavern drops them all when a chat closes. */
             key: 'tt_real_time',

@@ -63,10 +63,9 @@ class RealTimeContentTest {
                     state = state.copy(isOpen = true, characterName = "Haru"),
                     now = now,
                     onSetOn = { calls += "on=$it" },
-                    onSetNoticesAway = { calls += "away=$it" },
                     onChooseHome = { calls += "home" },
                     onEditPrompts = { calls += "prompts" },
-                    onInfo = { calls += "$it" }
+                    onInfo = { calls += "info" }
                 )
             }
         }
@@ -79,7 +78,6 @@ class RealTimeContentTest {
 
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(context.getString(id, *args))
     private val on get() = text(R.string.real_time_on)
-    private val away get() = text(R.string.real_time_away)
     private val card get() = text(R.string.real_time_now, "Haru")
 
     /** On the switch itself: the info icon can sit in the middle of the row. */
@@ -94,24 +92,22 @@ class RealTimeContentTest {
     }
 
     @Test
-    fun off_onlyTheFirstSwitch_andATapTurnsItOn() {
+    fun off_onlyTheSwitch_andATapTurnsItOn() {
         show(RealTimeUiState(setting = RealTime()))
         text(R.string.real_time_on_detail, "Haru").assertIsDisplayed()
         card.assertDoesNotExist()
-        away.assertDoesNotExist()
         on.assertIsOff().tapSwitch()
         assertEquals(listOf("on=true"), calls)
     }
 
     @Test
-    fun on_showsTheTimeAndTheSecondSwitch() {
+    fun on_showsTheTime_andATapTurnsItOff() {
         show(RealTimeUiState(setting = RealTime(isOn = true)))
         card.assertIsDisplayed()
         val clock = if (DateFormat.is24HourFormat(context)) "01:12" else "1:12 AM"
         listOf(clock, "Friday, December 25").forEach { composeRule.onNode(showsText(it)).assertIsDisplayed() }
-        away.assertIsOn().tapSwitch()
         on.assertIsOn().tapSwitch()
-        assertEquals(listOf("away=false", "on=false"), calls)
+        assertEquals(listOf("on=false"), calls)
     }
 
     @Test
@@ -137,16 +133,9 @@ class RealTimeContentTest {
     }
 
     @Test
-    fun noticesAwayOff_showsOff() {
-        show(RealTimeUiState(setting = RealTime(isOn = true, noticesAway = false)))
-        away.assertIsOff()
-    }
-
-    @Test
-    fun saving_bothSwitchesAreDisabled() {
+    fun saving_theSwitchIsDisabled() {
         show(RealTimeUiState(setting = RealTime(isOn = true), isSaving = true))
         on.assertIsOn().assertIsNotEnabled().tapSwitch()
-        away.assertIsNotEnabled().tapSwitch()
         assertEquals(emptyList<String>(), calls)
     }
 
@@ -179,11 +168,10 @@ class RealTimeContentTest {
     }
 
     @Test
-    fun infoIcons_areTheirOwnTapTargets() {
+    fun theInfoIcon_isItsOwnTapTarget() {
         show(RealTimeUiState(setting = RealTime(isOn = true)))
         composeRule.onNodeWithContentDescription(context.getString(R.string.real_time_on_info_label)).performClick()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.real_time_away_info_label)).performClick()
-        assertEquals(listOf("KnowsTheTime", "NoticesAway"), calls)
+        assertEquals(listOf("info"), calls)
     }
 
     @Test
@@ -191,18 +179,18 @@ class RealTimeContentTest {
         show(RealTimeUiState(setting = RealTime(isOn = true), problem = RealTimeProblem.NotSaved), fontScale = 2f)
         on.assertIsDisplayed()
         card.performScrollTo().assertIsDisplayed()
-        away.performScrollTo().tapSwitch()
-        assertEquals(listOf("away=false"), calls)
+        text(R.string.app_prompts_edit).performScrollTo().performClick()
+        assertEquals(listOf("prompts"), calls)
     }
 
     @Test
-    fun editPrompts_showsOnlyWhileItIsOn_alsoWithoutNoticesAway() {
+    fun editPrompts_showsOnlyWhileItIsOn() {
         var isOn by mutableStateOf(true)
         composeRule.setContent {
             TravelingTavernTheme {
                 RealTimeContent(
-                    state = RealTimeUiState(isOpen = true, characterName = "Haru", setting = RealTime(isOn = isOn, noticesAway = false)),
-                    now = now, onSetOn = {}, onSetNoticesAway = {}, onChooseHome = {}, onEditPrompts = { calls += "prompts" }, onInfo = {}
+                    state = RealTimeUiState(isOpen = true, characterName = "Haru", setting = RealTime(isOn = isOn)),
+                    now = now, onSetOn = {}, onChooseHome = {}, onEditPrompts = { calls += "prompts" }, onInfo = {}
                 )
             }
         }

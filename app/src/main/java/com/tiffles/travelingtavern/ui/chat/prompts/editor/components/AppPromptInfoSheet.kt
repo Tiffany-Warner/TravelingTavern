@@ -53,7 +53,7 @@ private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (k
             AnnotatedString(stringResource(R.string.time_info_3))
         )
     }
-    AppPromptKind.NoticesAway -> listOf(
+    AppPromptKind.TimeAway -> listOf(
         AnnotatedString(stringResource(R.string.time_info_away_1)),
         AnnotatedString(stringResource(R.string.time_info_away_2)),
         AnnotatedString(stringResource(R.string.time_info_away_3))

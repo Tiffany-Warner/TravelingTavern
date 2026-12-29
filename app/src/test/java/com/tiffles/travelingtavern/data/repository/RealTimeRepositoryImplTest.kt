@@ -62,9 +62,9 @@ class RealTimeRepositoryImplTest {
         page("ready")
         listOf(
             """"ok":true""" to RealTime(),
-            """"ok":true,"isNewer":false,"on":true,"zone":"Asia/Tokyo","city":"Osaka","away":false,"about":"A baker"""" to
-                RealTime(isOn = true, noticesAway = false, zone = "Asia/Tokyo", city = "Osaka", about = "A baker"),
-            """"ok":true,"on":true,"zone":null,"city":null,"away":true""" to RealTime(isOn = true),
+            """"ok":true,"isNewer":false,"on":true,"zone":"Asia/Tokyo","city":"Osaka","about":"A baker"""" to
+                RealTime(isOn = true, zone = "Asia/Tokyo", city = "Osaka", about = "A baker"),
+            """"ok":true,"on":true,"zone":null,"city":null""" to RealTime(isOn = true),
             """"ok":true,"isNewer":true,"on":true""" to RealTime(isOn = false, isNewer = true)
         ).forEach { (body, expected) ->
             val read = async { repository.read("Haru.png") }
@@ -116,15 +116,12 @@ class RealTimeRepositoryImplTest {
             answer("realTimeResult", requestId, body)
             assertEquals(expected, change.await())
         }
-        val away = async { repository.setNoticesAway("Haru.png", false) }
-        answer("realTimeResult", requestId, """"ok":true""")
-        assertEquals(RealTimeChange.Saved, away.await())
         for (city in listOf(OSAKA, null)) {
             val home = async { repository.setHome("Haru.png", city) }
             answer("realTimeResult", requestId, """"ok":true""")
             assertEquals(RealTimeChange.Saved, home.await())
         }
-        val expected = listOf("""{"on":true}""", """{"away":false}""", """{"zone":"Asia/Tokyo","city":"Osaka"}""", """{"zone":null,"city":null}""")
+        val expected = listOf("""{"on":true}""", """{"zone":"Asia/Tokyo","city":"Osaka"}""", """{"zone":null,"city":null}""")
         assertEquals(expected, sent.distinct())
     }
 

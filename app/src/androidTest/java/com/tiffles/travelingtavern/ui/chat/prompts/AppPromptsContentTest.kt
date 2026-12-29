@@ -55,10 +55,10 @@ class AppPromptsContentTest {
         composeRule.onNodeWithText(text(R.string.time_prompts_intro)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.real_time_on))
             .assertTextEquals(text(R.string.real_time_on), text(R.string.app_prompts_original)).performClick()
-        composeRule.onNodeWithText(text(R.string.real_time_away))
-            .assertTextEquals(text(R.string.real_time_away), text(R.string.app_prompts_edited)).performClick()
+        composeRule.onNodeWithText(text(R.string.time_prompt_away))
+            .assertTextEquals(text(R.string.time_prompt_away), text(R.string.app_prompts_edited)).performClick()
         composeRule.onAllNodesWithText(text(R.string.scene_mind_read)).assertCountEquals(0)
-        assertEquals(listOf<Any>(AppPromptKind.KnowsTheTime, AppPromptKind.NoticesAway), calls)
+        assertEquals(listOf<Any>(AppPromptKind.KnowsTheTime, AppPromptKind.TimeAway), calls)
     }
 
     @Test

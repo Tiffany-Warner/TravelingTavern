@@ -7,14 +7,14 @@ import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.chats.HowOften
 
-/** The prompt's name, the same as its row in the Scene or Real time sheet or on its page in Settings. */
+/** The prompt's name, the same as its row in the Scene or Real time sheet or on its page in Settings, where it has one. */
 @StringRes
 internal fun AppPromptKind.nameRes(): Int = when (this) {
     AppPromptKind.MindRead -> R.string.scene_mind_read
     AppPromptKind.StirThingsUp -> R.string.scene_stir
     AppPromptKind.TheirSide -> R.string.scene_side
     AppPromptKind.KnowsTheTime -> R.string.real_time_on
-    AppPromptKind.NoticesAway -> R.string.real_time_away
+    AppPromptKind.TimeAway -> R.string.time_prompt_away
     AppPromptKind.VoiceNote -> R.string.voice_note_prompt
     AppPromptKind.Tone -> R.string.voice_tone_prompt
     AppPromptKind.Selfie -> R.string.picture_prompt_selfie
@@ -38,7 +38,7 @@ private fun allPreviewPrompts() = listOf(
         text = "Let the hour, the day and the season shape what {{char}} is doing.",
         original = "Let the hour, the day and the season shape what {{char}} is doing."
     ),
-    AppPrompt(AppPromptKind.NoticesAway, text = "{{char}} teases {{user}} about it.", original = "{{char}}'s life went on.", isEdited = true),
+    AppPrompt(AppPromptKind.TimeAway, text = "{{char}} teases {{user}} about it.", original = "{{char}}'s life went on.", isEdited = true),
     AppPrompt(AppPromptKind.VoiceNote, text = "Answer with a voice note.", original = "Answer with a voice note."),
     AppPrompt(AppPromptKind.Tone, text = "Write how it sounds, such as [softly].", original = "Write how it sounds, such as [softly]."),
     AppPrompt(

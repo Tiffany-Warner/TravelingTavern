@@ -156,9 +156,6 @@ class RealTimeViewModel @Inject constructor(
 
     fun setOn(on: Boolean) = change({ copy(setting = setting.copy(isOn = on)) }) { realTime.setOn(characterId, on) }
 
-    fun setNoticesAway(on: Boolean) =
-        change({ copy(setting = setting.copy(noticesAway = on)) }) { realTime.setNoticesAway(characterId, on) }
-
     /** Moves the character to [city], or to the user's own time when null. [homeSaved] follows once it is saved. */
     fun setHome(city: City?) {
         val state = sheet.value

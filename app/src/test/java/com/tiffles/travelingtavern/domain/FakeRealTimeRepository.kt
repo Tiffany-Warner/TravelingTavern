@@ -35,8 +35,6 @@ class FakeRealTimeRepository : RealTimeRepository {
 
     override suspend fun setOn(characterId: String, on: Boolean): RealTimeChange = change("$characterId on=$on")
 
-    override suspend fun setNoticesAway(characterId: String, on: Boolean): RealTimeChange = change("$characterId away=$on")
-
     private suspend fun change(change: String): RealTimeChange {
         changes += change
         saveGate?.await()

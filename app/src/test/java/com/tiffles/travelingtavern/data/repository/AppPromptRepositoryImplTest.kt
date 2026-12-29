@@ -176,7 +176,7 @@ class AppPromptRepositoryImplTest {
         val read = async { repository.prompts(AppPromptSet.RealTime) }
         coVerify { client.requestAppPrompts(any(), "realTime") }
         answer("appPrompts", """"ok":true,"isNewer":true,"every":null,"prompts":[$time,{"id":"away","text":"Mine","original":"A","isEdited":true}]""")
-        val expected = listOf(AppPrompt(AppPromptKind.KnowsTheTime, "T", "T"), AppPrompt(AppPromptKind.NoticesAway, "Mine", "A", isEdited = true))
+        val expected = listOf(AppPrompt(AppPromptKind.KnowsTheTime, "T", "T"), AppPrompt(AppPromptKind.TimeAway, "Mine", "A", isEdited = true))
         assertEquals(AppPrompts(expected, isNewer = true), read.await().getOrThrow())
 
         val half = async { repository.prompts(AppPromptSet.RealTime) }
@@ -187,7 +187,7 @@ class AppPromptRepositoryImplTest {
         answer("appPromptResult", """"ok":true""")
         assertEquals(AppPromptChange.Saved, save.await())
         coVerify { client.saveAppPrompt(any(), "realTime", "time", " x\n", null) }
-        val reset = async { repository.resetPrompt(AppPromptKind.NoticesAway) }
+        val reset = async { repository.resetPrompt(AppPromptKind.TimeAway) }
         answer("appPromptResult", """"ok":true""")
         assertEquals(AppPromptChange.Saved, reset.await())
         coVerify { client.resetAppPrompt(any(), "realTime", "away") }

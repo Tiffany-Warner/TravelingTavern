@@ -461,9 +461,9 @@ class BridgeMessageParserTest {
     fun `Real time and the answer to a change, never logging where they live`() {
         val setting = parse(
             """{"v":1,"type":"realTime","requestId":"t1","characterId":"Haru.png","ok":true,"isNewer":false,"on":true,""" +
-                """"zone":"Asia/Tokyo","city":"Osaka","away":false,"about":"A baker"}"""
+                """"zone":"Asia/Tokyo","city":"Osaka","about":"A baker"}"""
         )
-        assertEquals(BridgeMessage.RealTime("t1", "Haru.png", ok = true, on = true, zone = "Asia/Tokyo", city = "Osaka", away = false, about = "A baker"), setting)
+        assertEquals(BridgeMessage.RealTime("t1", "Haru.png", ok = true, on = true, zone = "Asia/Tokyo", city = "Osaka", about = "A baker"), setting)
         assertFalse("Asia" in setting.toString() || "Osaka" in setting.toString() || "baker" in setting.toString())
         assertEquals(
             BridgeMessage.RealTime("t2", "Haru.png", ok = false),

@@ -17,28 +17,16 @@ class RealTimeInfoSheetTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun show(info: RealTimeInfo) = composeRule.setContent {
-        TravelingTavernTheme { RealTimeInfoSheet(info = info, characterName = "Haru", onDismiss = {}) }
-    }
-
     private fun assertShown(id: Int, vararg args: Any) =
         composeRule.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)).assertIsDisplayed()
 
     @Test
-    fun knowsTheRealTime_hasItsThreeParagraphs() {
-        show(RealTimeInfo.KnowsTheTime)
+    fun saysWhatItDoes_withTheTimeAway_andWhenToTurnItOff() {
+        composeRule.setContent { TravelingTavernTheme { RealTimeInfoSheet(characterName = "Haru", onDismiss = {}) } }
         assertShown(R.string.real_time_on)
         assertShown(R.string.real_time_on_info_1)
         assertShown(R.string.real_time_on_info_2, "Haru")
-        assertShown(R.string.real_time_on_info_3)
-    }
-
-    @Test
-    fun noticesAway_hasItsThreeParagraphs() {
-        show(RealTimeInfo.NoticesAway)
-        assertShown(R.string.real_time_away)
-        assertShown(R.string.real_time_away_info_1, "Haru")
-        assertShown(R.string.real_time_away_info_2)
-        assertShown(R.string.real_time_away_info_3, "Haru")
+        assertShown(R.string.real_time_on_info_3, "Haru")
+        assertShown(R.string.real_time_on_info_4)
     }
 }

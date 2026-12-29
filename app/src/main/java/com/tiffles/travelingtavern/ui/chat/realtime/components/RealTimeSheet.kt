@@ -56,40 +56,37 @@ import java.time.ZonedDateTime
 fun RealTimeSheet(
     state: RealTimeUiState,
     onSetOn: (Boolean) -> Unit,
-    onSetNoticesAway: (Boolean) -> Unit,
     onChooseHome: () -> Unit,
     onEditPrompts: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var info by rememberSaveable { mutableStateOf<RealTimeInfo?>(null) }
+    var showsInfo by rememberSaveable { mutableStateOf(false) }
     val now by rememberMinuteClock()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         RealTimeContent(
             state = state,
             now = now,
             onSetOn = onSetOn,
-            onSetNoticesAway = onSetNoticesAway,
             onChooseHome = onChooseHome,
             onEditPrompts = {
                 onDismiss()
                 onEditPrompts()
             },
-            onInfo = { info = it }
+            onInfo = { showsInfo = true }
         )
     }
-    info?.let { RealTimeInfoSheet(info = it, characterName = state.characterName, onDismiss = { info = null }) }
+    if (showsInfo) RealTimeInfoSheet(characterName = state.characterName, onDismiss = { showsInfo = false })
 }
 
-/** The sheet's content at [now], the user's own time: the title alone until the card is read, then the switches, or why there are none. */
+/** The sheet's content at [now], the user's own time: the title alone until the card is read, then the switch with what belongs to it, or why there is none. */
 @Composable
 fun RealTimeContent(
     state: RealTimeUiState,
     now: ZonedDateTime,
     onSetOn: (Boolean) -> Unit,
-    onSetNoticesAway: (Boolean) -> Unit,
     onChooseHome: () -> Unit,
     onEditPrompts: () -> Unit,
-    onInfo: (RealTimeInfo) -> Unit
+    onInfo: () -> Unit
 ) {
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Text(
@@ -104,45 +101,34 @@ fun RealTimeContent(
             setting.isNewer -> SheetMessage(stringResource(R.string.real_time_newer), Modifier.padding(16.dp))
             else -> {
                 state.problem?.let { ProblemLine(it) }
-                RealTimeSwitches(state, setting, now, onSetOn, onSetNoticesAway, onChooseHome, onEditPrompts, onInfo)
+                RealTimeChoices(state, setting, now, onSetOn, onChooseHome, onEditPrompts, onInfo)
             }
         }
     }
 }
 
 @Composable
-private fun RealTimeSwitches(
+private fun RealTimeChoices(
     state: RealTimeUiState,
     setting: RealTime,
     now: ZonedDateTime,
     onSetOn: (Boolean) -> Unit,
-    onSetNoticesAway: (Boolean) -> Unit,
     onChooseHome: () -> Unit,
     onEditPrompts: () -> Unit,
-    onInfo: (RealTimeInfo) -> Unit
+    onInfo: () -> Unit
 ) {
-    val rowModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
     SwitchRow(
         label = stringResource(R.string.real_time_on),
         supporting = stringResource(R.string.real_time_on_detail, state.characterName),
         checked = setting.isOn,
         enabled = !state.isSaving,
         onCheckedChange = onSetOn,
-        modifier = rowModifier,
-        info = { InfoIcon(label = stringResource(R.string.real_time_on_info_label), onClick = { onInfo(RealTimeInfo.KnowsTheTime) }) }
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        info = { InfoIcon(label = stringResource(R.string.real_time_on_info_label), onClick = onInfo) }
     )
     if (!setting.isOn) return
     TimeCard(characterName = state.characterName, now = state.home.timeAt(now), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
     HomeRow(place = state.home?.inWords() ?: setting.city, onClick = onChooseHome)
-    SwitchRow(
-        label = stringResource(R.string.real_time_away),
-        supporting = stringResource(R.string.real_time_away_detail, state.characterName),
-        checked = setting.noticesAway,
-        enabled = !state.isSaving,
-        onCheckedChange = onSetNoticesAway,
-        modifier = rowModifier,
-        info = { InfoIcon(label = stringResource(R.string.real_time_away_info_label), onClick = { onInfo(RealTimeInfo.NoticesAway) }) }
-    )
     EditPromptsRow(onClick = onEditPrompts, inset = 16.dp)
 }
 
@@ -190,7 +176,6 @@ private fun RealTimePreview(state: RealTimeUiState) {
                 state = state.copy(isOpen = true, characterName = "Haru"),
                 now = ZonedDateTime.of(2026, 12, 25, 1, 12, 0, 0, ZoneId.of("UTC")),
                 onSetOn = {},
-                onSetNoticesAway = {},
                 onChooseHome = {},
                 onEditPrompts = {},
                 onInfo = {}

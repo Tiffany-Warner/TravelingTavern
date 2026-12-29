@@ -13,7 +13,7 @@ enum class AppPromptKind(val set: AppPromptSet) {
     KnowsTheTime(AppPromptSet.RealTime),
 
     /** What the character does with how long the user was away. */
-    NoticesAway(AppPromptSet.RealTime),
+    TimeAway(AppPromptSet.RealTime),
 
     /** How a character answers with a voice note. */
     VoiceNote(AppPromptSet.Voice),

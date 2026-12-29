@@ -11,36 +11,19 @@ import com.tiffles.travelingtavern.ui.components.InfoSheet
 import com.tiffles.travelingtavern.ui.components.InfoSheetContent
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The Real time sheet's switches that have an info icon. */
-enum class RealTimeInfo { KnowsTheTime, NoticesAway }
-
-/** What the switch [info] does, in plain words. */
+/** What Knows the real time does for [characterName], in plain words. */
 @Composable
-fun RealTimeInfoSheet(info: RealTimeInfo, characterName: String, onDismiss: () -> Unit) {
-    InfoSheet(title = info.title(), paragraphs = info.paragraphs(characterName), onDismiss = onDismiss)
+fun RealTimeInfoSheet(characterName: String, onDismiss: () -> Unit) {
+    InfoSheet(title = stringResource(R.string.real_time_on), paragraphs = realTimeInfo(characterName), onDismiss = onDismiss)
 }
 
 @Composable
-private fun RealTimeInfo.title(): String = stringResource(
-    when (this) {
-        RealTimeInfo.KnowsTheTime -> R.string.real_time_on
-        RealTimeInfo.NoticesAway -> R.string.real_time_away
-    }
-)
-
-@Composable
-private fun RealTimeInfo.paragraphs(characterName: String): List<AnnotatedString> = when (this) {
-    RealTimeInfo.KnowsTheTime -> listOf(
-        stringResource(R.string.real_time_on_info_1),
-        stringResource(R.string.real_time_on_info_2, characterName),
-        stringResource(R.string.real_time_on_info_3)
-    )
-    RealTimeInfo.NoticesAway -> listOf(
-        stringResource(R.string.real_time_away_info_1, characterName),
-        stringResource(R.string.real_time_away_info_2),
-        stringResource(R.string.real_time_away_info_3, characterName)
-    )
-}.map(::AnnotatedString)
+private fun realTimeInfo(characterName: String): List<AnnotatedString> = listOf(
+    stringResource(R.string.real_time_on_info_1),
+    stringResource(R.string.real_time_on_info_2, characterName),
+    stringResource(R.string.real_time_on_info_3, characterName),
+    stringResource(R.string.real_time_on_info_4)
+).map(::AnnotatedString)
 
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -48,7 +31,7 @@ private fun RealTimeInfo.paragraphs(characterName: String): List<AnnotatedString
 private fun RealTimeInfoPreview() {
     TravelingTavernTheme {
         Surface {
-            InfoSheetContent(title = RealTimeInfo.KnowsTheTime.title(), paragraphs = RealTimeInfo.KnowsTheTime.paragraphs("Haru"))
+            InfoSheetContent(title = stringResource(R.string.real_time_on), paragraphs = realTimeInfo("Haru"))
         }
     }
 }

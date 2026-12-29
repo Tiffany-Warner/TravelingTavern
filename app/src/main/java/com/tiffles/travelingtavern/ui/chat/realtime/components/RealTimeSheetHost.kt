@@ -29,7 +29,6 @@ fun RealTimeSheetHost(
     RealTimeSheet(
         state = state,
         onSetOn = viewModel::setOn,
-        onSetNoticesAway = viewModel::setNoticesAway,
         onChooseHome = {
             viewModel.onChooseHome()
             onOpenCities()
