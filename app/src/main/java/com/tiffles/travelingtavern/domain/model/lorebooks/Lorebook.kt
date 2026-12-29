@@ -29,13 +29,15 @@ data class Lorebook(
 /**
  * One lorebook entry, limited to what the app shows and edits. [uid] is null for an entry
  * that hasn't been saved yet. [keywords] trigger it; [title] is SillyTavern's "comment".
+ * [isMemory]: Memory Books made it, a memory or a summary; only read, never saved.
  */
 data class LorebookEntry(
     val uid: Int?,
     val title: String,
     val keywords: List<String>,
     val content: String,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val isMemory: Boolean = false
 )
 
 /** What a lorebook card says about where it's used. */

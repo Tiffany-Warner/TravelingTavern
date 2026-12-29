@@ -257,7 +257,7 @@ class BridgeMessageParserTest {
         val raw = """
             {"v":1,"type":"lorebookEntries","requestId":"lb1","name":"Eldoria","entries":[
               {"uid":0,"title":"eldoria","keys":["eldoria","wood"],"content":"A forest","enabled":true},
-              {"uid":3,"title":"","keys":[],"content":"","enabled":false}
+              {"uid":3,"title":"","keys":[],"content":"","enabled":false,"memory":true}
             ]}
         """.trimIndent()
 
@@ -266,6 +266,7 @@ class BridgeMessageParserTest {
         assertEquals("lb1", message.requestId)
         assertEquals(LorebookEntryDto(0, "eldoria", listOf("eldoria", "wood"), "A forest", true), message.entries[0])
         assertEquals(false, message.entries[1].enabled)
+        assertEquals(listOf(false, true), message.entries.map { it.memory })
     }
 
     @Test

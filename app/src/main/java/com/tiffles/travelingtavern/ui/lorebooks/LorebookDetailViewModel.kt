@@ -132,9 +132,14 @@ class LorebookDetailViewModel @Inject constructor(
     /** One-shot: the lorebook was deleted; leave the screen. */
     val closed: Flow<Unit> = _closed.receiveAsFlow()
 
+    private val _entriesCleared = Channel<Unit>(Channel.BUFFERED)
+
+    /** One-shot: the entries were cleared; close the dialog. */
+    val entriesCleared: Flow<Unit> = _entriesCleared.receiveAsFlow()
+
     private val _actionFailed = Channel<Unit>(Channel.BUFFERED)
 
-    /** One-shot: a toggle or delete didn't work. */
+    /** One-shot: a toggle, delete or clear didn't work. */
     val actionFailed: Flow<Unit> = _actionFailed.receiveAsFlow()
 
     private val _pictureSaved = Channel<Unit>(Channel.BUFFERED)
@@ -280,6 +285,25 @@ class LorebookDetailViewModel @Inject constructor(
             deleteLorebook(name)
                 .onSuccess { _closed.send(Unit) }
                 .onFailure { _actionFailed.send(Unit) }
+            working.value = false
+        }
+    }
+
+    /**
+     * Deletes every entry the screen shows; the lorebook stays, and so does an entry added meanwhile.
+     * After a failure the entries are read again: a clear that got no answer may still have worked.
+     */
+    fun clearEntries() {
+        val uids = (load.value as? EntriesLoad.Loaded)?.entries.orEmpty().mapNotNull { it.uid }
+        if (working.value || uids.isEmpty()) return
+        working.value = true
+        viewModelScope.launch {
+            repository.clearEntries(name, uids)
+                .onSuccess { _entriesCleared.send(Unit) }
+                .onFailure {
+                    _actionFailed.send(Unit)
+                    reload(keepLoadedOnFailure = true)
+                }
             working.value = false
         }
     }

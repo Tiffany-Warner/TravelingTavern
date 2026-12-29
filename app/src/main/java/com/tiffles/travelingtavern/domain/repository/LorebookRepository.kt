@@ -121,6 +121,12 @@ interface LorebookRepository {
     suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit>
 
     /**
+     * Deletes the entries [uids] of [lorebook] in one save. The lorebook stays, with its picture and
+     * links, and so does an entry that isn't in [uids] (one added meanwhile).
+     */
+    suspend fun clearEntries(lorebook: String, uids: List<Int>): Result<Unit>
+
+    /**
      * Saves [picture] as [lorebook]'s cover (null removes it), in the lorebook file through
      * SillyTavern's own load and save. Nothing else in the file changes.
      */

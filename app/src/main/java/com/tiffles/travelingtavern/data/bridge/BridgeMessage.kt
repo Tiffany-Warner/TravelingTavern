@@ -1261,14 +1261,15 @@ data class LorebookDto(
 @Serializable
 data class PresetRulesDto(val name: String, val count: Int, val on: Boolean)
 
-/** One lorebook entry: only the fields the app shows or edits. */
+/** One lorebook entry: only the fields the app shows or edits. [memory]: Memory Books made it. */
 @Serializable
 data class LorebookEntryDto(
     val uid: Int,
     val title: String = "",
     val keys: List<String> = emptyList(),
     val content: String = "",
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val memory: Boolean = false
 )
 
 /**

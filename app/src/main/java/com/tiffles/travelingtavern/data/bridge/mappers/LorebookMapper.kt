@@ -22,7 +22,8 @@ internal fun LorebookEntryDto.toDomain() = LorebookEntry(
     title = title,
     keywords = keys,
     content = content,
-    enabled = enabled
+    enabled = enabled,
+    isMemory = memory
 )
 
 /** The entry as the page's save command takes it. */

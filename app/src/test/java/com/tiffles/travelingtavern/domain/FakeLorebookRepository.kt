@@ -112,6 +112,14 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> = act { deletedEntries += lorebook to uid }
 
+    /** (lorebook, uids) per clear; the entries are gone from [entriesByName], as on the server. */
+    val clearedEntries = mutableListOf<Pair<String, List<Int>>>()
+
+    override suspend fun clearEntries(lorebook: String, uids: List<Int>): Result<Unit> = act {
+        clearedEntries += lorebook to uids
+        entriesByName[lorebook] = entriesByName[lorebook].orEmpty().filterNot { it.uid in uids }
+    }
+
     override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
         act { pictureChanges += lorebook to picture }
 

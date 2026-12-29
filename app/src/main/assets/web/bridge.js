@@ -606,6 +606,7 @@
             keys: keys.map(String),
             content: typeof entry[F.content] === 'string' ? entry[F.content] : '',
             enabled: entry[F.disabled] !== true,
+            memory: entry[S.memoryBooks.entry.memory] === true,
         };
     }
 
@@ -1175,6 +1176,32 @@
                 const deleted = data ? await wi[W.module.removeEntry](data, uid, { silent: true }) : false;
                 if (deleted === true) await wi[W.module.save](name, data, true);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'notFound' });
+            });
+        },
+
+        /**
+         * Deletes the entries [uids] of lorebook [name] in one save, on the lorebook freshly loaded from
+         * the server: everything else in the file stays, and so does an entry that isn't in [uids].
+         * `ok` only once a fresh re-read shows them gone (SillyTavern's save doesn't report failures).
+         */
+        clearLorebookEntries: function (requestId, name, uids) {
+            answer(requestId, async function () {
+                const wi = await worldInfo();
+                // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
+                await wi[W.module.updateList]();
+                evict(wi, [name]);
+                const data = await loadForEdit(wi, name);
+                if (!data) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                for (const uid of uids) await wi[W.module.removeEntry](data, uid, { silent: true });
+                await wi[W.module.save](name, data, true);
+                evict(wi, [name]);
+                const saved = await wi[W.module.load](name);
+                const left = saved && saved[W.entries];
+                const ok = !!left && !uids.some(function (uid) { return hasOwn(left, uid); });
+                postResult(requestId, ok, ok ? {} : { error: 'failed' });
             });
         },
 

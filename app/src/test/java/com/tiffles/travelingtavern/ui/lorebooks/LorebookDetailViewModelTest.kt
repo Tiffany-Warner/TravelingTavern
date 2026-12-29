@@ -269,6 +269,51 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
+    fun `clearing deletes the entries shown, in one go, and leaves the lorebook open`() = runTest {
+        val vm = collected(viewModel())
+        val cleared = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.entriesCleared.collect { cleared += it } }
+
+        vm.clearEntries()
+
+        assertEquals(listOf("Eldoria" to listOf(0, 1)), lorebooks.clearedEntries)
+        assertEquals(1, cleared.size)
+        assertTrue(lorebooks.deleted.isEmpty())
+        assertFalse(vm.success.isWorking)
+    }
+
+    @Test
+    fun `clearing runs once at a time, and not at all without entries`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.clearEntries()
+        assertTrue(vm.success.isWorking)
+        vm.clearEntries()
+        lorebooks.actionGate!!.complete(Unit)
+        lorebooks.entriesChanged.emit("Eldoria")
+        vm.clearEntries()
+
+        assertEquals(1, lorebooks.clearedEntries.size)
+        assertTrue(vm.success.entries.isEmpty())
+    }
+
+    @Test
+    fun `a failed clear reports it and reads the entries again, keeping them when that fails too`() = runTest {
+        val vm = collected(viewModel())
+        val failed = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.actionFailed.collect { failed += it } }
+        lorebooks.failure = LorebookFailure.Failed
+        val readsBefore = lorebooks.entriesCalls
+
+        vm.clearEntries()
+
+        assertEquals(1, failed.size)
+        assertEquals(readsBefore + 1, lorebooks.entriesCalls)
+        assertEquals(2, vm.success.entries.size)
+    }
+
+    @Test
     fun `entries reload after one of them changed`() = runTest {
         val vm = collected(viewModel())
         lorebooks.entriesByName["Eldoria"] = listOf(entry(0))

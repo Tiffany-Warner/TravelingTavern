@@ -605,6 +605,18 @@
     <string name="chat_lorebook_busy">Wait until the reply is saved, then try again.</string>
     <string name="chat_lorebook_not_open">This chat isn\'t open any more. Close this and open the chat again.</string>
     <string name="lorebook_more_options">More options</string>
+    <string name="lorebook_clear">Clear all entries</string>
+    <string name="lorebook_clear_title">Clear all entries?</string>
+    <plurals name="lorebook_clear_warning">
+        <item quantity="one">This deletes the only entry in %2$s.</item>
+        <item quantity="other">This deletes all %1$d entries in %2$s.</item>
+    </plurals>
+    <plurals name="lorebook_clear_memories">
+        <item quantity="one">%1$d of them is a memory. A chat you\'re still writing in loses it, and Memory Books won\'t make it again by itself.</item>
+        <item quantity="other">%1$d of them are memories. A chat you\'re still writing in loses them, and Memory Books won\'t make them again by itself.</item>
+    </plurals>
+    <string name="lorebook_clear_message">The lorebook stays, with its picture and everything it\'s tied to. The entries can\'t be brought back.</string>
+    <string name="lorebook_clear_action">Clear</string>
     <string name="lorebook_delete">Delete lorebook</string>
     <string name="lorebook_delete_title">Delete %1$s?</string>
     <string name="lorebook_delete_message">This can\'t be undone.</string>

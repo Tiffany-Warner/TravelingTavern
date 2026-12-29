@@ -734,6 +734,10 @@ class BridgeClient @Inject constructor(
     suspend fun deleteLorebookEntry(requestId: String, name: String, uid: Int) =
         run(BridgeScript.call("deleteLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(uid)))
 
+    /** Deletes the entries [uids] of lorebook [name], and nothing else in it, in one save. */
+    suspend fun clearLorebookEntries(requestId: String, name: String, uids: List<Int>) =
+        run(BridgeScript.call("clearLorebookEntries", JsonPrimitive(requestId), JsonPrimitive(name), JsonArray(uids.map(::JsonPrimitive))))
+
     /** Sets lorebook [name]'s stored picture ([picture] as [LorebookPictureMapper.toStored] makes it; JSON null removes it). */
     suspend fun setLorebookPicture(requestId: String, name: String, picture: JsonElement) =
         run(BridgeScript.call("setLorebookPicture", JsonPrimitive(requestId), JsonPrimitive(name), picture))

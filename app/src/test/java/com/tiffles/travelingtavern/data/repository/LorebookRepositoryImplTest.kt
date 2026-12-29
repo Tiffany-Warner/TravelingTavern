@@ -312,6 +312,25 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `a clear sends the uids and announces the change only when it worked`() = runTest {
+        val changed = mutableListOf<String>()
+        backgroundScope.launch { repository.entriesChanged.collect { changed += it } }
+        runCurrent()
+        coEvery { client.clearLorebookEntries(any(), "Eldoria", listOf(0, 4)) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.clearLorebookEntries(any(), "Kingdoms", any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.clearEntries("Eldoria", listOf(0, 4)).isSuccess)
+        assertEquals(LorebookFailure.Failed, failureOf(repository.clearEntries("Kingdoms", listOf(1))))
+        runCurrent()
+
+        assertEquals(listOf("Eldoria"), changed)
+    }
+
+    @Test
     fun `a new entry saved without a uid in the answer returns null, not a made-up uid`() = runTest {
         coEvery { client.saveLorebookEntry(any(), "Eldoria", any()) } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")

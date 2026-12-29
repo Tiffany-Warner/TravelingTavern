@@ -121,6 +121,13 @@ class LorebookRepositoryImpl @Inject constructor(
         return result
     }
 
+    /** The same four server round trips as [setPicture], so the same bound. */
+    override suspend fun clearEntries(lorebook: String, uids: List<Int>): Result<Unit> {
+        val result = ask(PICTURE_TIMEOUT) { client.clearLorebookEntries(it, lorebook, uids) }.toResult { }
+        if (result.isSuccess) _entriesChanged.tryEmit(lorebook)
+        return result
+    }
+
     /** Four server round trips (list, load, save, re-read), so it gets the longer bound. */
     override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
         ask(PICTURE_TIMEOUT) { client.setLorebookPicture(it, lorebook, LorebookPictureMapper.toStored(picture)) }.toResult { }
