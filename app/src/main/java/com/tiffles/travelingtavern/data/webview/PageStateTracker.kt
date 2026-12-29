@@ -90,6 +90,11 @@ class PageStateTracker {
         }
     }
 
+    /** The server that didn't answer is on the phone's own network, which Android keeps from the app. */
+    fun onLocalNetworkBlocked() {
+        if (_state.value == PageState.Error(PageError.Unreachable)) _state.value = PageState.Error(PageError.LocalNetworkBlocked)
+    }
+
     /** SillyTavern started after all: a "didn't start" or setup error goes away. */
     fun onSillyTavernStarted() {
         val state = _state.value

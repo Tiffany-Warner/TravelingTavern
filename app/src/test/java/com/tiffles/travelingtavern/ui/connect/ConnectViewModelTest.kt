@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.connect
 import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
+import com.tiffles.travelingtavern.domain.repository.LocalNetworkAccess
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.usecase.connection.TestConnectionUseCase
 import io.mockk.coEvery
@@ -33,6 +34,7 @@ class ConnectViewModelTest {
 
     private val testConnection: TestConnectionUseCase = mockk()
     private val repository: ServerConfigRepository = mockk(relaxed = true)
+    private val localNetwork: LocalNetworkAccess = mockk { coEvery { isMissingFor(any()) } returns false }
     private val saved = MutableStateFlow<ServerConfig?>(null)
     private lateinit var viewModel: ConnectViewModel
 
@@ -40,13 +42,13 @@ class ConnectViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { repository.observe() } returns saved
-        viewModel = ConnectViewModel(testConnection, repository)
+        viewModel = ConnectViewModel(testConnection, repository, localNetwork)
     }
 
     /** Change server: a server is already saved when Connect opens. */
     private fun openWithSaved(config: ServerConfig) {
         saved.value = config
-        viewModel = ConnectViewModel(testConnection, repository)
+        viewModel = ConnectViewModel(testConnection, repository, localNetwork)
     }
 
     @After
@@ -243,7 +245,7 @@ class ConnectViewModelTest {
     fun `a slow saved config never overwrites what the user typed`() {
         val gate = CompletableDeferred<ServerConfig?>()
         every { repository.observe() } returns flow { emit(gate.await()) }
-        viewModel = ConnectViewModel(testConnection, repository)
+        viewModel = ConnectViewModel(testConnection, repository, localNetwork)
         viewModel.onUrlChange("192.0.2.9:8000")
 
         gate.complete(ServerConfig(SERVER, username = "user", hasPassword = true))
@@ -267,5 +269,68 @@ class ConnectViewModelTest {
 
     private companion object {
         const val SERVER = "http://192.0.2.1:8000"
+    }
+
+    @Test
+    fun `a home address asks for the local network before anything is sent`() = runTest {
+        val events = collectEvents()
+        coEvery { localNetwork.isMissingFor("http://192.0.2.1:8000") } returns true
+        viewModel.onUrlChange("192.0.2.1:8000")
+
+        viewModel.connect()
+
+        assertEquals(listOf(ConnectEvent.AskForLocalNetwork), events)
+        assertTrue(viewModel.uiState.value.isConnecting)
+        coVerify(exactly = 0) { testConnection(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `once the local network is allowed it connects`() = runTest {
+        val events = collectEvents()
+        coEvery { localNetwork.isMissingFor(any()) } returns true
+        coEvery { testConnection(any(), any(), any(), any()) } returns ConnectionResult.Success
+        viewModel.onUrlChange("192.0.2.1:8000")
+        viewModel.connect()
+
+        coEvery { localNetwork.isMissingFor(any()) } returns false
+        viewModel.onLocalNetworkAnswered()
+
+        assertEquals(listOf(ConnectEvent.AskForLocalNetwork, ConnectEvent.Saved), events)
+    }
+
+    @Test
+    fun `a refused local network still tries the server, then says what is missing`() = runTest {
+        coEvery { localNetwork.isMissingFor(any()) } returns true
+        coEvery { testConnection(any(), any(), any(), any()) } returns ConnectionResult.Unreachable
+        viewModel.onUrlChange("192.0.2.1:8000")
+        viewModel.connect()
+
+        viewModel.onLocalNetworkAnswered()
+
+        coVerify(exactly = 1) { testConnection(any(), any(), any(), any()) }
+        assertEquals(ConnectStatus.Failed(ConnectionResult.LocalNetworkBlocked), viewModel.uiState.value.status)
+        assertTrue(viewModel.uiState.value.canConnect)
+    }
+
+    @Test
+    fun `a refused local network doesn't matter when the server answers`() = runTest {
+        val events = collectEvents()
+        coEvery { localNetwork.isMissingFor(any()) } returns true
+        coEvery { testConnection(any(), any(), any(), any()) } returns ConnectionResult.Success
+        viewModel.onUrlChange("192.0.2.1:8000")
+        viewModel.connect()
+
+        viewModel.onLocalNetworkAnswered()
+
+        assertEquals(ConnectEvent.Saved, events.last())
+    }
+
+    @Test
+    fun `an answer nobody waits for does nothing`() = runTest {
+        viewModel.onUrlChange("192.0.2.1:8000")
+
+        viewModel.onLocalNetworkAnswered()
+
+        coVerify(exactly = 0) { testConnection(any(), any(), any(), any()) }
     }
 }

@@ -2,11 +2,8 @@ package com.tiffles.travelingtavern.ui.chat.voice
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.chat.showNotConnected
 import com.tiffles.travelingtavern.ui.chat.voice.components.FixRecordedTextSheet
+import com.tiffles.travelingtavern.ui.components.openAppSettings
 import kotlinx.coroutines.launch
 
 /** Whether the app may use the microphone. */
@@ -95,6 +93,3 @@ internal suspend fun SnackbarHostState.askForMicrophoneInSettings(context: Conte
     )
     if (result == SnackbarResult.ActionPerformed) context.openAppSettings()
 }
-
-private fun Context.openAppSettings() =
-    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

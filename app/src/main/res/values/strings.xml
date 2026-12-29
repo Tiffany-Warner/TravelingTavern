@@ -19,6 +19,8 @@
     <string name="connect_action">Connect</string>
     <string name="connect_connecting">Connecting…</string>
     <string name="connect_result_unreachable">Can\'t reach the server. Check your connection (and Tailscale, if you use it) and that SillyTavern is running.</string>
+    <string name="local_network_blocked">Android is keeping the app from your home network, where your server is. Allow “Nearby devices” to connect.</string>
+    <string name="local_network_allow">Allow access</string>
     <string name="connect_result_auth_required">This server needs a login</string>
     <string name="connect_result_auth_failed">Username or password is wrong</string>
     <string name="connect_result_not_sillytavern">That address answered, but it doesn\'t look like SillyTavern</string>

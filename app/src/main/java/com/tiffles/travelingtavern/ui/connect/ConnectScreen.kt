@@ -1,6 +1,10 @@
 package com.tiffles.travelingtavern.ui.connect
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -27,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +56,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.ui.components.AppLogo
 import com.tiffles.travelingtavern.ui.components.SwitchRow
+import com.tiffles.travelingtavern.ui.components.rememberLocalNetworkRequest
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlinx.coroutines.flow.drop
 
@@ -61,10 +68,15 @@ fun ConnectScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.onLocalNetworkAnswered()
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 ConnectEvent.Saved -> onSaved()
+                // Sent on Android 17 and later only, where the permission exists.
+                ConnectEvent.AskForLocalNetwork -> @SuppressLint("InlinedApi") localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
             }
         }
     }
@@ -130,7 +142,7 @@ fun ConnectContent(
                         onDone = onConnect
                     )
                 }
-                (uiState.status as? ConnectStatus.Failed)?.let { ConnectError(result = it.result) }
+                (uiState.status as? ConnectStatus.Failed)?.let { ConnectError(result = it.result, onAllowed = onConnect) }
             }
             Spacer(modifier = Modifier.height(24.dp))
             ConnectAction(isConnecting = uiState.isConnecting, enabled = uiState.canConnect, onConnect = onConnect)
@@ -248,26 +260,34 @@ private fun PasswordField(
     )
 }
 
-/** Inline error for a failed attempt, announced by screen readers when it appears. */
+/** Inline error for a failed attempt, announced by screen readers when it appears. [onAllowed]: the local network was allowed from it. */
 @Composable
-private fun ConnectError(result: ConnectionResult) {
+private fun ConnectError(result: ConnectionResult, onAllowed: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer
     ) {
-        Text(
-            text = stringResource(result.messageRes()),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        )
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = stringResource(result.messageRes()), style = MaterialTheme.typography.bodyMedium)
+            if (result is ConnectionResult.LocalNetworkBlocked) {
+                TextButton(
+                    onClick = rememberLocalNetworkRequest(onAllowed),
+                    modifier = Modifier.align(Alignment.End),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
+                ) {
+                    Text(stringResource(R.string.local_network_allow))
+                }
+            }
+        }
     }
 }
 
 private fun ConnectionResult.messageRes(): Int = when (this) {
     // Success never shows: it saves and leaves the screen.
     ConnectionResult.Success, ConnectionResult.Unreachable -> R.string.connect_result_unreachable
+    ConnectionResult.LocalNetworkBlocked -> R.string.local_network_blocked
     ConnectionResult.AuthRequired -> R.string.connect_result_auth_required
     ConnectionResult.AuthFailed -> R.string.connect_result_auth_failed
     ConnectionResult.NotSillyTavern -> R.string.connect_result_not_sillytavern
@@ -323,6 +343,12 @@ private fun ConnectContentErrorPreview() = previewActions(
         password = "pass",
         status = ConnectStatus.Failed(ConnectionResult.AuthFailed)
     )
+)
+
+@Preview(name = "Local network refused", showBackground = true)
+@Composable
+private fun ConnectContentLocalNetworkPreview() = previewActions(
+    ConnectUiState(url = "http://192.0.2.1:8000", status = ConnectStatus.Failed(ConnectionResult.LocalNetworkBlocked))
 )
 
 @Preview(name = "Connecting", showBackground = true)

@@ -107,6 +107,14 @@ private fun ErrorActions(
                 Text(stringResource(R.string.webview_open_full))
             }
         }
+        PageError.LocalNetworkBlocked -> {
+            Button(onClick = rememberLocalNetworkRequest(onAllowed = onRetry)) {
+                Text(stringResource(R.string.local_network_allow))
+            }
+            TextButton(onClick = onOpenServerSettings) {
+                Text(stringResource(R.string.webview_server_settings))
+            }
+        }
         else -> {
             Button(onClick = onRetry) {
                 Text(stringResource(R.string.webview_retry))
@@ -121,6 +129,7 @@ private fun ErrorActions(
 @Composable
 private fun PageError.message(): String = when (this) {
     PageError.Unreachable -> stringResource(R.string.connect_result_unreachable)
+    PageError.LocalNetworkBlocked -> stringResource(R.string.local_network_blocked)
     PageError.AuthFailed -> stringResource(R.string.webview_error_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)

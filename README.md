@@ -134,7 +134,7 @@ You don't HAVE to use Tailscale. It's just how I choose to connect, and it's wha
 - [ ] **An Android phone** running Android 12 or newer
 - [ ] **A way for your phone to reach SillyTavern.** Any of these works:
   - **[Tailscale](https://tailscale.com/) (recommended):** a free private network between your devices. Works at home and away, and nothing is exposed to the internet. See the **[Tailscale setup guide](docs/tailscale-setup.md)**
-  - **Same Wi-Fi only:** your computer's local address (e.g. `http://192.168.1.50:8000`). Only works at home
+  - **Same Wi-Fi only:** your computer's local address (e.g. `http://192.168.1.50:8000`). Only works at home. On Android 17 and later the app asks to access nearby devices; allow it, or it can't connect
   - **Your own setup** (reverse proxy, tunnel, etc.): fine if you know how, but keep SillyTavern behind a login, since it holds your API keys
 - [ ] **SillyTavern set to accept connections from your phone.** Out of the box it only answers on the computer itself. In `config.yaml` in your SillyTavern folder (the [setup guide](docs/tailscale-setup.md#2-let-sillytavern-accept-connections) walks through it):
   - Set `listen: true`, and choose whether **only your Tailscale devices** can connect (more locked down) or devices on the same Wi-Fi can too (simpler)
