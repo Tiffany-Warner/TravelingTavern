@@ -77,7 +77,6 @@
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
-     body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat
      body.tt-edit-guard       a message is edited, or was a second ago: no Regenerate or Continue */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
@@ -165,12 +164,6 @@ body.tt-clean #chat.chat_opened:not(:has(> .mes))::before {
 
 body.tt-clean:is(.tt-has-bg, .tt-vn) #chat.chat_opened:not(:has(> .mes))::before {
     color: var(--tt-on-picture);
-}
-
-/* While the app's actions sheet covers the bottom of the chat, extra room below the messages lets
-   even the latest one scroll up above the sheet (bridge.js revealMessage sets the amount). */
-body.tt-clean.tt-revealing #chat {
-    padding-bottom: calc(72px + var(--tt-reveal-room, 0px));
 }
 
 /* ---- Messages as cards: the character's on the left, yours on the right, name underneath. */
@@ -1394,10 +1387,6 @@ body.tt-clean.tt-vn #chat {
     background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-}
-
-body.tt-clean.tt-vn.tt-revealing #chat {
-    padding-bottom: calc(12px + var(--tt-reveal-room, 0px));
 }
 
 body.tt-clean.tt-vn:not(.tt-vn-full) #chat {

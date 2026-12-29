@@ -227,15 +227,13 @@ class BridgeClientTest {
     fun `DOM and CSS only commands are exempt from the check`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
 
-        assertTrue(client.revealMessage(messageId = 3, coveredPx = 200))
-        assertTrue(client.endReveal())
         client.setCleanMode(true)
         client.setPageTheme(PageTheme(dark = true, colors = emptyMap()))
         client.setTextScale(1.2)
         client.setVisualNovel(PageVisualNovel(immersion = false, full = false, top = 200, tint = "#252525"))
 
         coVerify(exactly = 0) { gate.check(any()) }
-        assertTrue(scriptsRun().size == 6)
+        assertTrue(scriptsRun().size == 4)
     }
 
     @Test

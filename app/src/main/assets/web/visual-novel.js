@@ -22,8 +22,6 @@
     const REST_CLASS = 'tt-vn-rest';
     const FADING_CLASS = 'tt-vn-fading';
     const TYPING_CLASS = 'tt-vn-typing';
-    /** bridge.js: the app's sheet for a message is open, and the chat may stand elsewhere until it closes. */
-    const REVEAL_CLASS = 'tt-revealing';
     /** At least this much for the messages, as in clean-theme.css. */
     const MIN_ROOM_PX = 240;
     const TOP_VAR = '--tt-vn-top';
@@ -67,17 +65,13 @@
         const fingers = new Set();
         /** The furthest down the chat stood since rest began. */
         let furthest = 0;
-        /** The lower edge of what is read at rest. */
-        let restBottom = 0;
         let isTyping = false;
         /** How much further up than its start the chat would have to stand while the keyboard still comes or goes, in pixels. */
         let owed = 0;
         /** The field of the edited message was scrolled out of view. */
         let isEditorLeft = false;
-        /** Whether the chat stood at its end then, and whether the last scroll left it above that. */
-        let restsAtEnd = false;
+        /** Whether the last scroll left the chat above its place at rest. */
         let isScrolledAway = false;
-        let isRevealing = false;
         let wasFull = false;
         let restCheck = 0;
         let restFade = 0;
@@ -107,21 +101,10 @@
             return element.scrollHeight - element.scrollTop - element.clientHeight;
         }
 
-        function bottomOf(element) {
-            return element.scrollTop + element.clientHeight;
-        }
-
-        /** Where the chat stands now is its place at rest. */
-        function noteRestPlace(element) {
-            restBottom = bottomOf(element);
-            restsAtEnd = distanceToEnd(element) <= AT_END_PX;
-        }
-
         /** What is read has other sizes now, or rest begins: what was seen of the chat before doesn't count. */
         function startRestPlace(element) {
             furthest = element.scrollTop;
             isScrolledAway = false;
-            noteRestPlace(element);
         }
 
         function note(element) {
@@ -170,7 +153,7 @@
             const element = chat();
             if (!element || !isFull()) return;
             if (isResting) {
-                if (!isRevealing && distanceToEnd(element) > AWAY_PX && (isScrolledAway || wentUp(element))) setResting(false, true);
+                if (distanceToEnd(element) > AWAY_PX && (isScrolledAway || wentUp(element))) setResting(false, true);
             } else if (!fingers.size && distanceToEnd(element) <= AT_END_PX && element.querySelector(C.message)) {
                 // A chat that is being read again is empty for a moment, which is no end.
                 setResting(true, true);
@@ -188,15 +171,15 @@
 
         /** Under a finger rest ends at once, else once the chat stands still. */
         function followRest(element) {
-            if (!isFull() || document.body.classList.contains(REVEAL_CLASS)) return;
+            if (!isFull()) return;
             if (!isResting) {
                 if (distanceToEnd(element) <= AT_END_PX) checkRestSoon();
                 return;
             }
             furthest = Math.min(Math.max(furthest, element.scrollTop), element.scrollHeight - element.clientHeight);
             isScrolledAway = isAway(element);
-            if (!isScrolledAway) noteRestPlace(element);
-            else if (fingers.size) setResting(false, true);
+            if (!isScrolledAway) return;
+            if (fingers.size) setResting(false, true);
             else checkRestSoon();
         }
 
@@ -337,7 +320,6 @@
             element.scrollTop = shows ? Math.min(end, Math.max(element.scrollTop, element.scrollTop + box.top - top)) : end;
             note(element);
             isHeldShort = !isAtEnd;
-            noteRestPlace(element);
         }
 
         function onWritingChanged() {
@@ -350,18 +332,11 @@
         }
 
         /**
-         * At rest the chat goes back to its place once the app's sheet for a message is closed. In full SillyTavern the chat can be
-         * scrolled without this part, so rest is worked out again after it.
+         * In full SillyTavern the chat can be scrolled without this part, so rest is worked out again after it.
          */
         function onClassChanged() {
             const element = chat();
             if (!element) return;
-            const reveals = document.body.classList.contains(REVEAL_CLASS);
-            if (isRevealing && !reveals && isFull() && isResting) {
-                element.scrollTop = restsAtEnd ? element.scrollHeight : restBottom - element.clientHeight;
-                note(element);
-            }
-            isRevealing = reveals;
             const full = isFull();
             if (full && !wasFull) checkRest();
             wasFull = full;
@@ -422,7 +397,6 @@
 
         return {
             actions: { setVisualNovel: setVisualNovel },
-            readableFrom: readableFrom,
             onPlaceKept: function () {
                 const element = chat();
                 if (element && isResting) startRestPlace(element);

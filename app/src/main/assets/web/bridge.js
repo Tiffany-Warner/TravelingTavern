@@ -2124,9 +2124,6 @@
     const LATEST_ACTIONS_ID = 'tt-latest-actions';
     const LATEST_ACTION_CLASS = 'tt-latest-action';
     const LATEST_NAME_CLASS = 'tt-latest-name';
-    /** Body class while the app's actions sheet covers the bottom of the chat. */
-    const REVEAL_CLASS = 'tt-revealing';
-    const REVEAL_GAP_PX = 8;
     const SCROLL_BUTTON_VISIBLE_CLASS = 'tt-visible';
     const SCROLL_AWAY_PX = 240;
     /** This close to the end of the chat counts as at the end. */
@@ -4158,32 +4155,6 @@
             postChatResult(requestId, true);
         },
 
-        /**
-         * Scrolls message [id] into the part of the chat the app's actions sheet leaves visible:
-         * the bottom [coveredPx] CSS pixels are under the sheet. Adds that much room below the
-         * messages first, so even the latest one can move up. [endReveal] takes the room away.
-         */
-        revealMessage: function (id, coveredPx) {
-            const chat = document.querySelector(S.dom.chat);
-            const element = messageElement(Number(id));
-            if (!chat || !element) return;
-            const covered = Math.max(0, Number(coveredPx) || 0);
-            chat.style.setProperty('--tt-reveal-room', covered + 'px');
-            document.body.classList.add(REVEAL_CLASS);
-            const chatBox = chat.getBoundingClientRect();
-            const box = element.getBoundingClientRect();
-            const visibleBottom = chat.clientHeight - covered - REVEAL_GAP_PX;
-            const bottom = box.bottom - chatBox.top;
-            const top = box.top - chatBox.top;
-            const part = parts.find(function (part) { return !!part.readableFrom; });
-            const gap = Math.max(REVEAL_GAP_PX, part ? part.readableFrom() : 0);
-            if (bottom > visibleBottom) chat.scrollTop += Math.min(bottom - visibleBottom, top - gap);
-        },
-
-        endReveal: function () {
-            document.body.classList.remove(REVEAL_CLASS);
-        },
-
         stopGeneration: function () {
             const ctx = context();
             if (ctx) ctx[S.context.stopGeneration]();
@@ -4899,7 +4870,7 @@
 
     // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, readableFrom?, onPlaceKept? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -4911,7 +4882,7 @@
     // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
     // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
     // picture-services.js let the others use, expressionPictures is what expressions.js does after a rename, and onTapped(message) returns true for a message whose tap the part has dealt with.
-    // readableFrom() is how far under the chat's top edge messages can be read, and onPlaceKept() runs after keepReadingPlace.
+    // onPlaceKept() runs after keepReadingPlace.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {

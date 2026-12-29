@@ -51,7 +51,7 @@ import kotlin.coroutines.resume
  *
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
- * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode],
+ * nothing but the page's DOM or CSS: [setCleanMode],
  * [setPageTheme], [setTextScale] and [setVisualNovel]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
@@ -266,16 +266,6 @@ class BridgeClient @Inject constructor(
      * request, and a refusal would only keep the re-read (the safe side).
      */
     suspend fun setExtensionReported() = runUnchecked(BridgeScript.call("setExtensionReported", JsonPrimitive(true)))
-
-    /**
-     * Scrolls message [messageId] above the actions sheet, which covers the bottom [coveredPx] of
-     * the page. Exempt from the lease check: a scroll and a body class.
-     */
-    suspend fun revealMessage(messageId: Int, coveredPx: Int) =
-        runUnchecked(BridgeScript.call("revealMessage", JsonPrimitive(messageId), JsonPrimitive(coveredPx)))
-
-    /** The actions sheet closed: takes away the room [revealMessage] added. Exempt, like [revealMessage]. */
-    suspend fun endReveal() = runUnchecked(BridgeScript.call("endReveal"))
 
     /**
      * Start new chat, or Restart chat when [deleteCurrent], for character [characterId]; answered by

@@ -586,21 +586,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `the open sheet reveals the tapped message, and closing it ends the reveal`() = runTest {
-        openReadyChat()
-        chat.messageTaps.emit(tappedMessage(id = 5))
-
-        viewModel.onSheetShown(coveredDp = 320)
-        assertEquals(listOf(5 to 320), chat.reveals)
-
-        viewModel.onMessageAction(MessageAction.Copy)
-        assertEquals(1, chat.endRevealCalls)
-
-        viewModel.onSheetShown(coveredDp = 320)
-        assertEquals(1, chat.reveals.size)
-    }
-
-    @Test
     fun `Delete asks first, then deletes`() = runTest {
         openReadyChat()
         chat.messageTaps.emit(tappedMessage())

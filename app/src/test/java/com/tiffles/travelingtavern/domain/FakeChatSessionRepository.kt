@@ -151,17 +151,6 @@ class FakeChatSessionRepository : ChatSessionRepository {
     override suspend fun reloadChat() {
         reloadCalls++
     }
-
-    val reveals = mutableListOf<Pair<Int, Int>>()
-    var endRevealCalls = 0
-
-    override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
-        reveals += messageId to coveredDp
-    }
-
-    override suspend fun endReveal() {
-        endRevealCalls++
-    }
 }
 
 fun tappedMessage(

@@ -636,15 +636,8 @@ class ChatViewModel @Inject constructor(
 
     // -- Message actions
 
-    /** The sheet has settled and covers the bottom [coveredDp] of the page: show the tapped message above it. */
-    fun onSheetShown(coveredDp: Int) {
-        val message = local.value.tapped ?: return
-        viewModelScope.launch { chat.revealMessage(message.messageId, coveredDp) }
-    }
-
     fun onSheetDismissed() {
         local.update { it.copy(tapped = null) }
-        viewModelScope.launch { chat.endReveal() }
     }
 
     fun onMessageAction(action: MessageAction) {

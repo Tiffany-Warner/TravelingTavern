@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,9 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -137,7 +134,6 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
-import kotlin.math.roundToInt
 
 /** The callbacks [ChatContent] needs, grouped so previews and tests stay readable. */
 data class ChatActions(
@@ -148,7 +144,6 @@ data class ChatActions(
     val onStop: () -> Unit = {},
     val onFinishEdit: (save: Boolean) -> Unit = {},
     val onMessageAction: (MessageAction) -> Unit = {},
-    val onSheetShown: (coveredDp: Int) -> Unit = {},
     val onSheetDismissed: () -> Unit = {},
     val onStartNewChat: () -> Unit = {},
     val onContinueInNewChat: () -> Unit = {},
@@ -365,7 +360,6 @@ fun ChatScreen(
             onStop = viewModel::onStop,
             onFinishEdit = viewModel::onFinishEdit,
             onMessageAction = viewModel::onMessageAction,
-            onSheetShown = viewModel::onSheetShown,
             onSheetDismissed = viewModel::onSheetDismissed,
             onStartNewChat = viewModel::onStartNewChat,
             onContinueInNewChat = { viewModel.followedChatFile?.let { onContinueInNewChat(viewModel.characterId, it) } },
@@ -642,7 +636,6 @@ fun ChatContent(
         is ChatUiState.WaitingForReply -> uiState.character
     }
     // The page's bottom edge is the input bar's top (the shell keeps the WebView above the bar).
-    var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
         OnPictureTheme(base = pictureBase) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -694,33 +687,21 @@ fun ChatContent(
                         modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
                     )
                 } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
-                    MeasuredInputBar(ready, input, mindReadOn, voiceNote, isSeeThrough = pictureBase != null, actions, onTopChange = { inputBarTop = it })
+                    MeasuredInputBar(ready, input, mindReadOn, voiceNote, isSeeThrough = pictureBase != null, actions)
                 }
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).imePadding())
     }
     ready?.sheet?.let { sheet ->
-        val density = LocalDensity.current
-        MessageActionsSheet(
-            sheet = sheet,
-            onAction = actions.onMessageAction,
-            onDismiss = actions.onSheetDismissed,
-            onShown = { sheetTop ->
-                if (!inputBarTop.isNaN()) {
-                    val coveredPx = (inputBarTop - sheetTop).coerceAtLeast(0f)
-                    actions.onSheetShown(with(density) { coveredPx.toDp().value.roundToInt() })
-                }
-            }
-        )
+        MessageActionsSheet(sheet = sheet, onAction = actions.onMessageAction, onDismiss = actions.onSheetDismissed)
     }
     ready?.confirmation?.let { ChatConfirmationSheet(it, actions) }
 }
 
 /**
- * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell
- * and its top edge's screen Y to [onTopChange]. Scene and the microphone put the keyboard away for good: closing the
- * sheet or the recording bar doesn't bring it back.
+ * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell. Scene and the
+ * microphone put the keyboard away for good: closing the sheet or the recording bar doesn't bring it back.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -730,8 +711,7 @@ private fun MeasuredInputBar(
     mindReadOn: Boolean,
     voiceNote: VoiceNoteUiState,
     isSeeThrough: Boolean,
-    actions: ChatActions,
-    onTopChange: (Float) -> Unit
+    actions: ChatActions
 ) {
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
@@ -771,7 +751,6 @@ private fun MeasuredInputBar(
         modifier = Modifier
             .imePadding()
             .onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
-            .onGloballyPositioned { onTopChange(it.positionOnScreen().y) }
     )
 }
 

@@ -105,15 +105,6 @@ class ChatSessionRepositoryImpl @Inject constructor(
         client.reloadChat()
     }
 
-    // The page's CSS pixels are dp: the WebView keeps its default zoom.
-    override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
-        client.revealMessage(messageId, coveredDp)
-    }
-
-    override suspend fun endReveal() {
-        client.endReveal()
-    }
-
     /**
      * Sends a command tagged with a new request ID and waits for its `chatResult`. A refusal by the
      * lease pre-check (nothing sent) is [ChatActionResult.Failed]; no answer in time is

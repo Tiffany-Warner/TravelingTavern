@@ -97,10 +97,4 @@ interface ChatSessionRepository {
 
     /** Re-reads the open chat from the server (after a running generation ends). */
     suspend fun reloadChat()
-
-    /** Scrolls message [messageId] into the part of the page the actions sheet leaves visible ([coveredDp] covered). */
-    suspend fun revealMessage(messageId: Int, coveredDp: Int)
-
-    /** The actions sheet closed. */
-    suspend fun endReveal()
 }
