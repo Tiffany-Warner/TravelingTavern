@@ -250,4 +250,16 @@ class CharacterLorebooksViewModelTest {
 
         assertNull(vm.success.untie)
     }
+
+    @Test
+    fun `a second tap on Add while it saves ties nothing twice`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.add(setOf("Weather Lore"))
+        vm.add(setOf("Weather Lore", "Old Docks"))
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertEquals(listOf(Triple("Weather Lore", mara.id, true)), lorebooks.tieChanges)
+    }
 }

@@ -23,6 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.currentTime
@@ -319,5 +320,48 @@ class LorebookRepositoryImplTest {
 
         assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow())
         assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7)).getOrThrow())
+    }
+
+    @Test
+    fun `turning a lorebook on or off for all chats sends which way`() = runTest {
+        coEvery { client.setLorebookGlobal(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertTrue(repository.setGlobal("Harbor", enabled = true).isSuccess)
+        assertTrue(repository.setGlobal("Docks", enabled = false).isSuccess)
+
+        coVerify(exactly = 1) { client.setLorebookGlobal(any(), "Harbor", true) }
+        coVerify(exactly = 1) { client.setLorebookGlobal(any(), "Docks", false) }
+    }
+
+    @Test
+    fun `deleting an entry says so to whoever shows the lorebook, but only once it is gone`() = runTest {
+        var ok = false
+        coEvery { client.deleteLorebookEntry(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":$ok}""")
+        }
+        val changed = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.entriesChanged.collect { changed += it } }
+
+        assertTrue(repository.deleteEntry("Harbor", uid = 4).isFailure)
+        assertEquals(emptyList<String>(), changed)
+
+        ok = true
+        assertTrue(repository.deleteEntry("Harbor", uid = 4).isSuccess)
+        assertEquals(listOf("Harbor"), changed)
+        coVerify(exactly = 2) { client.deleteLorebookEntry(any(), "Harbor", 4) }
+    }
+
+    @Test
+    fun `a refresh asks the server and ends with the list, or after 15 seconds`() = runTest {
+        coEvery { client.requestLorebooks(any()) } coAnswers { answer("""{"v":1,"type":"lorebooks","items":[]}""") }
+        repository.refresh()
+        assertEquals(0L, currentTime)
+
+        coEvery { client.requestLorebooks(any()) } returns true
+        repository.refresh()
+        assertEquals(15_000L, currentTime)
+        coVerify(exactly = 2) { client.requestLorebooks(fromServer = true) }
     }
 }

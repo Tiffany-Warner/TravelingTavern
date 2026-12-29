@@ -27,6 +27,9 @@ class OkHttpReleaseUploaderTest {
     private val requests = mutableListOf<Request>()
     private val bodies = mutableListOf<String?>()
 
+    /** Each request's time limit, in nanoseconds. */
+    private val limits = mutableListOf<Long>()
+
     /** Answers by path: each entry is used once, the last one repeats. */
     private val answers = mutableMapOf<String, ArrayDeque<Answer>>()
 
@@ -52,6 +55,7 @@ class OkHttpReleaseUploaderTest {
     private val fakeServer = Interceptor { chain ->
         val request = chain.request()
         requests += request
+        limits += chain.call().timeout().timeoutNanos()
         bodies += request.body?.let { body -> Buffer().also(body::writeTo).readUtf8() }
         val queue = answers.getValue(request.url.encodedPath)
         val next = if (queue.size > 1) queue.removeFirst() else queue.first()
@@ -191,6 +195,18 @@ class OkHttpReleaseUploaderTest {
 
         assertFalse(uploader().upload(SERVER, BODY))
         assertEquals(listOf("GET /csrf-token"), paths())
+    }
+
+    @Test
+    fun `every request of one attempt gets only what is left of its 5 seconds`() = runTest {
+        answer("/csrf-token", Answer(200, """{"token":"$TOKEN"}"""))
+        answer("/api/files/upload", Answer(403), Answer(200))
+
+        uploader().upload(SERVER, BODY)
+
+        assertEquals(4, limits.size)
+        assertTrue(limits.first() in 1..5_000_000_000)
+        assertEquals("each less than the one before", limits.sortedDescending().distinct(), limits)
     }
 
     private companion object {

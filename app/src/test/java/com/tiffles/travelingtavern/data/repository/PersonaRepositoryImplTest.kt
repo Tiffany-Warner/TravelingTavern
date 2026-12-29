@@ -21,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -157,5 +158,15 @@ class PersonaRepositoryImplTest {
         advanceTimeBy(PersonaRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
 
         assertEquals(PersonaFailure.Failed, failureOf(result.await()))
+    }
+
+    @Test
+    fun `a refresh reads the pictures again and ends with the list`() = runTest {
+        coEvery { client.requestPersonas(any()) } coAnswers { answer("""{"v":1,"type":"personas","items":[]}""") }
+
+        repository.refresh()
+
+        assertEquals(0L, currentTime)
+        coVerify(exactly = 1) { client.requestPersonas(refreshPictures = true) }
     }
 }

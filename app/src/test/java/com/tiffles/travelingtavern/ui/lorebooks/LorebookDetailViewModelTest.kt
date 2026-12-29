@@ -499,6 +499,7 @@ class LorebookDetailViewModelTest {
         vm.setTie(seraphina.id, tied = false)
 
         assertEquals(seraphina, vm.success.untieCharacter)
+        assertFalse("an Additional one", vm.success.untieIsPrimary)
         assertTrue(lorebooks.tieChanges.isEmpty())
         assertTrue(vm.option(seraphina.id).isTied)
 
@@ -587,16 +588,6 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
-    fun `an Additional untie isn't marked as the Primary`() = runTest {
-        withTies()
-        val vm = collected(viewModel())
-
-        vm.setTie(seraphina.id, tied = false)
-
-        assertFalse(vm.success.untieIsPrimary)
-    }
-
-    @Test
     fun `a failed Primary untie keeps the Primary and says so`() = runTest {
         withTies()
         val vm = collected(viewModel())
@@ -656,5 +647,21 @@ class LorebookDetailViewModelTest {
         assertNull(vm.success.untieCharacter)
         vm.confirmUntie()
         assertTrue(lorebooks.tieChanges.isEmpty())
+    }
+
+    @Test
+    fun `while one change is being saved, another tap does nothing`() = runTest {
+        val vm = collected(viewModel())
+        lorebooks.actionGate = CompletableDeferred()
+
+        vm.delete()
+        vm.delete()
+        vm.setGlobal(true)
+        vm.removePicture()
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertEquals(listOf("Eldoria"), lorebooks.deleted)
+        assertEquals(0, lorebooks.globalChanges.size)
+        assertEquals(0, lorebooks.pictureChanges.size)
     }
 }

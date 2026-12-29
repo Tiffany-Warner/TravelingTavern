@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -136,5 +137,26 @@ class MemoryEditorViewModelTest {
 
         memoryBooks.bookFailure = MemoryBooksFailure.Failed
         assertEquals(MemoryEditorUiState.LoadFailed, viewModel().first.uiState.value)
+    }
+
+    @Test
+    fun `a second tap while it saves or deletes does nothing`() = runTest(dispatcher) {
+        val saving = viewModel().first
+        lorebooks.actionGate = CompletableDeferred()
+        saving.save()
+        saving.save()
+        saving.delete()
+        lorebooks.actionGate!!.complete(Unit)
+        assertEquals(1, lorebooks.savedEntries.size)
+        assertEquals(0, lorebooks.deletedEntries.size)
+
+        val deleting = viewModel().first
+        lorebooks.actionGate = CompletableDeferred()
+        deleting.delete()
+        deleting.delete()
+        deleting.save()
+        lorebooks.actionGate!!.complete(Unit)
+        assertEquals(1, lorebooks.deletedEntries.size)
+        assertEquals(1, lorebooks.savedEntries.size)
     }
 }
