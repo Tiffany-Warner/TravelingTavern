@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import kotlinx.coroutines.flow.Flow
@@ -41,10 +42,10 @@ interface CharacterRepository {
     /**
      * Creates [character], all but its other greetings (see [saveOtherGreetings]), with SillyTavern's
      * own create code (the app never writes a card), then
-     * refreshes the list from the page. Succeeds with the new character's ID (its avatar file
-     * name), or fails with a [CreateCharacterException] whose [CreateCharacterFailure] says why.
+     * refreshes the list from the page. Succeeds once the character exists, also when only its picture
+     * is missing, or fails with a [CreateCharacterException] whose [CreateCharacterFailure] says why.
      */
-    suspend fun createCharacter(character: NewCharacter): Result<String>
+    suspend fun createCharacter(character: NewCharacter): Result<CreatedCharacter>
 
     /**
      * Reads [characterId]'s card fresh from the server with SillyTavern's own code (so a change

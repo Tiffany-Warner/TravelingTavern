@@ -172,13 +172,15 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to `createCharacter` and `updateCharacter`. [avatar] is the created or updated
-     * character's ID (its avatar file name, e.g. `Ash.png`); [error] is `failed`.
+     * character's ID (its avatar file name, e.g. `Ash.png`); [error] is `failed`. [pictureSaved] is false
+     * when `createCharacter` made the character but its picture didn't arrive.
      */
     @Serializable
     data class CharacterResult(
         val requestId: String,
         val ok: Boolean,
         val avatar: String? = null,
+        val pictureSaved: Boolean = true,
         val error: String? = null
     ) : BridgeMessage
 

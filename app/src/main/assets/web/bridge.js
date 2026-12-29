@@ -1565,11 +1565,13 @@
     /**
      * Creates a character with SillyTavern's own /char-create callback (not through the parser,
      * so `{{char}}`, quotes and pipes are saved as typed), without selecting it and without the
-     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key.
+     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key, and `pictureSaved`
+     * false when the character is there but its picture's upload failed: /char-create doesn't say so.
      * /char-create already re-reads SillyTavern's character list.
      */
     function createCharacter(requestId, fields) {
         const K = S.characterCreate;
+        let watch = null;
         Promise.resolve()
             .then(function () {
                 const f = fields || {};
@@ -1579,19 +1581,20 @@
                 const args = characterArgs(Object.assign({ description: '', firstMessage: '' }, f));
                 args[K.args.select] = 'false';
                 if (typeof f.picture === 'string' && f.picture) {
+                    watch = watchUpload(S.characterUpdate.avatarUploadPath);
+                    if (!watch) throw new Error('Cannot watch the picture upload');
                     args[K.args.avatar] = f.picture;
                     args[K.args.avatarPromptResize] = 'false';
                 }
                 return command.callback(args, '');
             })
-            .then(function (avatar) {
-                if (typeof avatar === 'string' && avatar) {
-                    post('characterResult', { requestId: requestId, ok: true, avatar: avatar });
-                } else {
-                    post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
-                }
+            .then(async function (avatar) {
+                if (typeof avatar !== 'string' || !avatar) throw new Error('Not created');
+                const isPictureSaved = !watch || await watch.uploaded();
+                post('characterResult', { requestId: requestId, ok: true, avatar: avatar, pictureSaved: isPictureSaved });
             })
             .catch(function (e) {
+                if (watch) watch.stop();
                 post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
                 postError('Create character failed: ' + e);
             });

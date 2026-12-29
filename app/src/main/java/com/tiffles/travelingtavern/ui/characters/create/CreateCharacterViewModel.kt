@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.CharacterName
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
@@ -81,7 +82,13 @@ enum class CreateCharacterError {
     MaybeSaved,
 
     /** "The character was saved, but its other greetings weren't. Try again." */
-    GreetingsNotSaved
+    GreetingsNotSaved,
+
+    /** "The character was saved, but its picture wasn't. Try again." */
+    PictureNotSaved,
+
+    /** The same for both. */
+    PictureAndGreetingsNotSaved
 }
 
 /** The lorebook inside a card that was just imported, with [entries] entries: add it, or not now. */
@@ -108,7 +115,7 @@ enum class CardLoad { Loading, Failed, Loaded }
  *
  * [openList] is the list shown in place of the form. [kept] is an unsaved character found on the phone:
  * the user chooses first whether to go on with it. [isNewlyCreated]: this screen created the character
- * it now edits, because its other greetings weren't saved with it. [draft] is Draft with AI over the form.
+ * it now edits, because its picture or its other greetings weren't saved with it. [draft] is Draft with AI over the form.
  * [cardLorebook] asks about the lorebook an imported card brought.
  */
 data class CreateCharacterUiState(
@@ -186,22 +193,26 @@ data class CreateCharacterUiState(
     val newCharacter: NewCharacter get() = NewCharacter(card = form, pictureUri = pictureUri, pictureCrop = pictureCrop, idea = draft.idea)
 
     /**
-     * The character [id] is on SillyTavern with everything but its other greetings: the screen edits
+     * The character [id] is on SillyTavern without its picture, its other greetings or both: the screen edits
      * it from here on, so another Save never creates it again and sends only what is still missing.
      */
-    fun withGreetingsNotSaved(id: String): CreateCharacterUiState {
+    fun withNotSaved(id: String, picture: Boolean, greetings: Boolean): CreateCharacterUiState {
         val saved = if (isEditing) form else form.copy(name = CharacterName.clean(form.name))
         return copy(
             editingId = id,
             isNewlyCreated = isNewlyCreated || !isEditing,
             isSaving = false,
-            error = CreateCharacterError.GreetingsNotSaved,
+            error = when {
+                picture && greetings -> CreateCharacterError.PictureAndGreetingsNotSaved
+                picture -> CreateCharacterError.PictureNotSaved
+                else -> CreateCharacterError.GreetingsNotSaved
+            },
             form = saved,
-            original = saved.copy(otherGreetings = (original ?: CharacterCard()).otherGreetings),
+            original = if (greetings) saved.copy(otherGreetings = (original ?: CharacterCard()).otherGreetings) else saved,
             unsureFields = emptySet(),
-            unsureGreetings = true,
-            pictureUri = null,
-            pictureCrop = PhotoCrop.Full
+            unsureGreetings = greetings,
+            pictureUri = pictureUri.takeIf { picture },
+            pictureCrop = if (picture) pictureCrop else PhotoCrop.Full
         )
     }
 }
@@ -363,17 +374,26 @@ class CreateCharacterViewModel @Inject constructor(
         _uiState.value = state.copy(isSaving = true, error = null)
         viewModelScope.launch {
             withContext(NonCancellable) {
-                val id = if (state.editingId == null) create(state) else update(state.editingId, state)
-                if (id != null && saveGreetings(id, state)) {
-                    val opensChat = !state.isEditing || state.isNewlyCreated
-                    _events.send(if (opensChat) CreateCharacterEvent.OpenChat(id) else CreateCharacterEvent.Close)
-                }
+                val saved = if (state.editingId == null) create(state) else update(state.editingId, state)
+                if (saved != null) saveGreetingsAndClose(saved, state)
             }
         }
     }
 
-    /** The new character's ID, or null when it failed. */
-    private suspend fun create(state: CreateCharacterUiState): String? {
+    /** The rest of a save whose fields are [saved]: the screen stays open with whatever is still missing. */
+    private suspend fun saveGreetingsAndClose(saved: CreatedCharacter, state: CreateCharacterUiState) {
+        val greetings = state.greetingsToSave
+        val areGreetingsSaved = greetings == null || repository.saveOtherGreetings(saved.id, greetings).isSuccess
+        if (!saved.isPictureSaved || !areGreetingsSaved) {
+            _uiState.update { it.withNotSaved(saved.id, picture = !saved.isPictureSaved, greetings = !areGreetingsSaved) }
+            return
+        }
+        val opensChat = !state.isEditing || state.isNewlyCreated
+        _events.send(if (opensChat) CreateCharacterEvent.OpenChat(saved.id) else CreateCharacterEvent.Close)
+    }
+
+    /** The new character, or null when it failed. */
+    private suspend fun create(state: CreateCharacterUiState): CreatedCharacter? {
         ownsKept = true
         return unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
             .onSuccess { keepsUnsaved = false }
@@ -382,8 +402,8 @@ class CreateCharacterViewModel @Inject constructor(
     }
 
     /** [id] once its fields and picture are saved or needed no saving, or null when that failed. */
-    private suspend fun update(id: String, state: CreateCharacterUiState): String? {
-        if (state.changes.isEmpty) return id
+    private suspend fun update(id: String, state: CreateCharacterUiState): CreatedCharacter? {
+        if (state.changes.isEmpty) return CreatedCharacter(id)
         return repository.updateCharacter(id, state.changes)
             .onFailure {
                 _uiState.update {
@@ -394,15 +414,8 @@ class CreateCharacterViewModel @Inject constructor(
                     )
                 }
             }
-            .map { id }
+            .map { CreatedCharacter(id) }
             .getOrNull()
-    }
-
-    private suspend fun saveGreetings(id: String, state: CreateCharacterUiState): Boolean {
-        val greetings = state.greetingsToSave ?: return true
-        return repository.saveOtherGreetings(id, greetings)
-            .onFailure { _uiState.update { it.withGreetingsNotSaved(id) } }
-            .isSuccess
     }
 
     /**

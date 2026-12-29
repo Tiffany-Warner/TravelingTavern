@@ -35,7 +35,7 @@ test('a new character is saved as typed, without a pop-up in the hidden page, an
     const app = await openSillyTavern();
     const calls = watchCommand(app, 'char-create');
     const typed = 'Says "hi" | {{char}}\nand waves';
-    assert.deepEqual(await app.ask('createCharacter', [{ name: 'Reed', description: typed, picture: PICTURE }]), { ok: true, avatar: 'Reed.png' });
+    assert.deepEqual(await app.ask('createCharacter', [{ name: 'Reed', description: typed, picture: PICTURE }]), { ok: true, avatar: 'Reed.png', pictureSaved: true });
     assert.deepEqual({ ...calls[0] }, { name: 'Reed', description: typed, firstMessage: '', select: 'false', avatar: PICTURE, avatarPromptResize: 'false' });
     assert.equal(calls.length, 1);
     assert.equal(app.server.cards['Reed.png'].description, typed);
@@ -54,10 +54,13 @@ test('a character that was not created is not reported as one, and not asked for
     assert.deepEqual(Object.keys(app.server.cards), [KAI, HARBOR]);
 });
 
-test('a new character whose picture did not arrive is not reported as complete', { todo: 'bridge.js does not look at the upload, as it does for an edit' }, async () => {
+test('a new character whose picture did not arrive is reported with that', async () => {
     const app = await openSillyTavern();
-    app.server.down['/api/characters/edit-avatar'] = 500;
-    assert.notDeepEqual(await app.ask('createCharacter', [{ name: 'Reed', picture: PICTURE }], 5000), { ok: true, avatar: 'Reed.png' });
+    for (const status of [500, 0]) {
+        app.server.down['/api/characters/edit-avatar'] = status;
+        const answer = await app.ask('createCharacter', [{ name: 'Reed', picture: PICTURE }], 5000);
+        assert.deepEqual(answer, { ok: true, avatar: 'Reed.png', pictureSaved: false });
+    }
 });
 
 test('an edit sends only the fields that changed', async () => {

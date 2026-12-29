@@ -674,6 +674,52 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
+    fun `created without its picture becomes Edit with the picture still picked, and Save sends only that`() = runTest(dispatcher) {
+        repository.createSavesPicture = false
+        val vm = viewModel()
+        val events = events(vm)
+        vm.update(withGreetings)
+        vm.setPicture("content://picked/1", framing)
+        vm.save()
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(CreateCharacterError.PictureNotSaved, state.error)
+        assertEquals("New.png", state.editingId)
+        assertEquals("content://picked/1" to framing, state.pictureUri to state.pictureCrop)
+        assertEquals("New.png" to listOf("Two.", "Three."), repository.savedGreetings.single())
+        assertTrue(events.isEmpty())
+
+        vm.save()
+        runCurrent()
+        assertEquals(1, repository.createdCharacters.size)
+        val pictureOnly = CharacterChanges(pictureUri = "content://picked/1", pictureCrop = framing)
+        assertEquals(listOf("New.png" to pictureOnly), repository.updates)
+        assertEquals(1, repository.savedGreetings.size)
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("New.png")), events)
+    }
+
+    @Test
+    fun `created without its picture and its greetings, both are sent again`() = runTest(dispatcher) {
+        repository.createSavesPicture = false
+        repository.greetingsSucceed = false
+        val vm = viewModel()
+        val events = events(vm)
+        vm.update(withGreetings)
+        vm.setPicture("content://picked/1", framing)
+        vm.save()
+        runCurrent()
+        assertEquals(CreateCharacterError.PictureAndGreetingsNotSaved, vm.uiState.value.error)
+
+        repository.greetingsSucceed = true
+        vm.save()
+        runCurrent()
+        assertEquals(1, repository.updates.size)
+        assertEquals(2, repository.savedGreetings.size)
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("New.png")), events)
+    }
+
+    @Test
     fun `after that, a changed field is sent too, and cleared greetings are sent as an empty list`() = runTest(dispatcher) {
         repository.greetingsSucceed = false
         val vm = viewModel()

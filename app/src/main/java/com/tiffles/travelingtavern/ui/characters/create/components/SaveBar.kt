@@ -89,6 +89,8 @@ private fun CreateCharacterError.text(isEditing: Boolean): Int = when (this) {
     CreateCharacterError.Failed -> if (isEditing) R.string.edit_character_failed else R.string.create_character_failed
     CreateCharacterError.MaybeSaved -> R.string.create_character_maybe_saved
     CreateCharacterError.GreetingsNotSaved -> R.string.character_greetings_not_saved
+    CreateCharacterError.PictureNotSaved -> R.string.character_picture_not_saved
+    CreateCharacterError.PictureAndGreetingsNotSaved -> R.string.character_picture_and_greetings_not_saved
 }
 
 private val PROGRESS_SIZE = 20.dp

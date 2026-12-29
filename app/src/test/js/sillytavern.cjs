@@ -329,16 +329,16 @@ function makeSillyTavern(clock, server, events, dom) {
         // Both answer an empty text when the server refused, and don't say when only the picture failed.
         'char-create': { async callback(args) {
             const avatar = `${args.name}.png`;
-            const response = await server.post('/api/characters/create', { ...cardFields(args), avatar, chat: `${args.name} - 1` });
-            if (!response.ok) return '';
-            if (args.avatar) await server.post('/api/characters/edit-avatar', {});
+            const response = await server.post('/api/characters/create', { ...cardFields(args), avatar, chat: `${args.name} - 1` }).catch(() => null);
+            if (!response || !response.ok) return '';
+            if (args.avatar) await server.post('/api/characters/edit-avatar', {}).catch(() => {});
             await getCharacters();
             return avatar;
         } },
         'char-update': { async callback(args) {
-            const response = await server.post('/api/characters/merge-attributes', { ...cardFields(args), avatar: args.char });
-            if (!response.ok) return '';
-            if (args.avatar) await server.post('/api/characters/edit-avatar', {});
+            const response = await server.post('/api/characters/merge-attributes', { ...cardFields(args), avatar: args.char }).catch(() => null);
+            if (!response || !response.ok) return '';
+            if (args.avatar) await server.post('/api/characters/edit-avatar', {}).catch(() => {});
             await getOneCharacter(args.char);
             return args.char;
         } },

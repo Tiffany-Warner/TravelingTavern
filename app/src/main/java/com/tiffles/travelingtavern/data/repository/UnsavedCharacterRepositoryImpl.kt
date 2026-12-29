@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
@@ -63,7 +64,11 @@ class UnsavedCharacterRepositoryImpl internal constructor(
     override suspend fun read(): NewCharacter? = locked {
         if (saving != null) return@locked null
         val file = File(folder, CHARACTER_FILE)
-        if (!file.exists()) return@locked null
+        if (!file.exists()) {
+            // A picture may be left there ([whileSaving]).
+            clear()
+            return@locked null
+        }
         runCatching { json.decodeFromString<Saved>(file.readText()).toDomain() }
             .onFailure {
                 Log.w(TAG, "Unsaved character unreadable: ${it.javaClass.simpleName}")
@@ -82,20 +87,20 @@ class UnsavedCharacterRepositoryImpl internal constructor(
 
     override fun delete() = inOrder { if (saving == null) clear() }
 
-    override suspend fun <T> whileSaving(character: NewCharacter, save: suspend () -> Result<T>): Result<T> {
+    override suspend fun whileSaving(character: NewCharacter, save: suspend () -> Result<CreatedCharacter>): Result<CreatedCharacter> {
         val thisSave = Any()
         inOrder {
             saving = thisSave
             write(character)
         }
-        var created = false
+        var created: CreatedCharacter? = null
         try {
-            return save().also { created = it.isSuccess }
+            return save().also { created = it.getOrNull() }
         } finally {
             inOrder {
                 if (saving === thisSave) {
                     saving = null
-                    if (created) clear()
+                    created?.let { if (it.isPictureSaved) clear() else File(folder, CHARACTER_FILE).delete() }
                 }
             }
         }

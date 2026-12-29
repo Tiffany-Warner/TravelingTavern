@@ -203,6 +203,8 @@
     <string name="create_character_kept_continue">Continue</string>
     <string name="create_character_kept_start_over">Start over</string>
     <string name="character_greetings_not_saved">The character was saved, but its other greetings weren\'t. Try again.</string>
+    <string name="character_picture_not_saved">The character was saved, but its picture wasn\'t. Try again.</string>
+    <string name="character_picture_and_greetings_not_saved">The character was saved, but its picture and other greetings weren\'t. Try again.</string>
     <string name="character_more_options">More options</string>
     <string name="character_more_options_empty">Reminder, instructions for the AI, notes, tags</string>
     <string name="character_more_personality">personality</string>

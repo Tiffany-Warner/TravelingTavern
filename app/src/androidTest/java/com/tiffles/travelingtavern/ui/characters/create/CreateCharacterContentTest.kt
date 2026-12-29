@@ -587,16 +587,20 @@ class CreateCharacterContentTest {
     }
 
     @Test
-    fun greetingsNotSaved_showsItsLine_andSaveWorks() {
+    fun createdButNotAllOfItSaved_eachHasItsLine_andSaveWorks() {
         val form = CharacterCard(name = "Ash", otherGreetings = listOf("Two."))
-        show(
-            CreateCharacterUiState(
-                form = form, original = form.copy(otherGreetings = emptyList()), editingId = "Ash.png", error = CreateCharacterError.GreetingsNotSaved
-            )
-        )
+        var state by mutableStateOf(CreateCharacterUiState(form = form, original = form.copy(otherGreetings = emptyList()), editingId = "Ash.png"))
+        composeRule.setContent { TravelingTavernTheme { Screen(state) } }
 
         composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.character_greetings_not_saved)).assertIsDisplayed()
+        mapOf(
+            CreateCharacterError.GreetingsNotSaved to R.string.character_greetings_not_saved,
+            CreateCharacterError.PictureNotSaved to R.string.character_picture_not_saved,
+            CreateCharacterError.PictureAndGreetingsNotSaved to R.string.character_picture_and_greetings_not_saved
+        ).forEach { (error, line) ->
+            state = state.copy(error = error)
+            composeRule.onNodeWithText(string(line)).assertIsDisplayed()
+        }
         saveButton().assertIsEnabled().performClick()
         assertEquals(1, saved)
     }
