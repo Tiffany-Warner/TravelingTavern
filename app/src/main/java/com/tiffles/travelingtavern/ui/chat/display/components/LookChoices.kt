@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -72,11 +74,12 @@ import kotlin.math.roundToInt
 internal fun LookChoices(selected: MessageLook?, sample: LookSample, onPick: (MessageLook) -> Unit) {
     val picture = rememberPicture(sample)
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp).selectableGroup(),
+        // Both as high as the one whose line needs more room.
+        modifier = Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Min).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         MessageLook.entries.forEach { look ->
-            LookChoice(look, look == selected, sample, picture, onPick = { onPick(look) }, modifier = Modifier.weight(1f))
+            LookChoice(look, look == selected, sample, picture, onPick = { onPick(look) }, modifier = Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
@@ -110,12 +113,16 @@ private fun LookChoice(
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onPick)
             .padding(4.dp)
     ) {
-        val outline = if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, SampleShape) else Modifier
+        val outline = if (isSelected) {
+            Modifier.border(2.dp, MaterialTheme.colorScheme.primary, SampleShape)
+        } else {
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, SampleShape)
+        }
         SampleChat(look, sample, picture, outline)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp).padding(vertical = 8.dp)) {
             RadioButton(selected = isSelected, onClick = null, modifier = Modifier.padding(end = 8.dp))
             Column {
-                Text(stringResource(if (isBoxes) R.string.chat_display_boxes else R.string.chat_display_immersion), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(look.labelRes()), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     stringResource(if (isBoxes) R.string.chat_display_boxes_line else R.string.chat_display_immersion_line),
                     style = MaterialTheme.typography.bodySmall,

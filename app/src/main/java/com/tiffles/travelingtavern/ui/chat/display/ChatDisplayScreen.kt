@@ -1,6 +1,9 @@
 package com.tiffles.travelingtavern.ui.chat.display
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -8,6 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,6 +27,7 @@ import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.memorybooks.DisplaySwitch
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.ui.chat.display.components.FontSizeSection
+import com.tiffles.travelingtavern.ui.chat.display.components.LookPage
 import com.tiffles.travelingtavern.ui.chat.display.components.MemoryBooksSection
 import com.tiffles.travelingtavern.ui.chat.display.components.VisualNovelSection
 import com.tiffles.travelingtavern.ui.chat.display.components.VisualNovelSectionActions
@@ -36,21 +43,29 @@ fun ChatDisplayScreen(onBack: () -> Unit, onOpenExpressions: (characterId: Strin
         viewModel.countExpressions()
         onPauseOrDispose {}
     }
-    ChatDisplayContent(
-        uiState = uiState,
-        onBack = onBack,
-        onTextSize = viewModel::setTextSize,
-        onSet = viewModel::set,
-        visualNovel = VisualNovelSectionActions(
-            onTurn = viewModel::turnVisualNovel,
-            onMessages = viewModel::chooseMessages,
-            onRoom = viewModel::chooseRoom,
-            onOpenExpressions = { onOpenExpressions(viewModel.characterId) }
+    var showsLook by rememberSaveable { mutableStateOf(false) }
+    // Kept here, so that the way back from the look is to the same place.
+    val scroll = rememberScrollState()
+    if (showsLook) {
+        BackHandler { showsLook = false }
+        LookPage(uiState.visualNovel, uiState.sample, onBack = { showsLook = false }, onMessages = viewModel::chooseMessages, onRoom = viewModel::chooseRoom)
+    } else {
+        ChatDisplayContent(
+            uiState = uiState,
+            onBack = onBack,
+            onTextSize = viewModel::setTextSize,
+            onSet = viewModel::set,
+            visualNovel = VisualNovelSectionActions(
+                onTurn = viewModel::turnVisualNovel,
+                onOpenLook = { showsLook = true },
+                onOpenExpressions = { onOpenExpressions(viewModel.characterId) }
+            ),
+            scroll = scroll
         )
-    )
+    }
 }
 
-/** The page's parts, one below the other: visual novel mode, the font size, and with Memory Books on its switches. */
+/** The page's parts, each on its own card: the text size, visual novel mode, and with Memory Books on its switches. */
 @Composable
 fun ChatDisplayContent(
     uiState: ChatDisplayUiState,
@@ -58,12 +73,16 @@ fun ChatDisplayContent(
     onTextSize: (MessageTextSize) -> Unit,
     onSet: (DisplaySwitch, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    visualNovel: VisualNovelSectionActions = VisualNovelSectionActions()
+    visualNovel: VisualNovelSectionActions = VisualNovelSectionActions(),
+    scroll: ScrollState = rememberScrollState()
 ) {
     VoicePage(title = stringResource(R.string.chat_display_title), onBack = onBack, modifier = modifier) {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            VisualNovelSection(uiState.visualNovel, uiState.characterName, uiState.expressions, visualNovel, uiState.sample)
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             FontSizeSection(selected = uiState.textSize, onPick = onTextSize)
+            VisualNovelSection(uiState.visualNovel, uiState.characterName, uiState.expressions, visualNovel)
             uiState.memoryBooks?.let { MemoryBooksSection(state = it, onSet = onSet) }
         }
     }

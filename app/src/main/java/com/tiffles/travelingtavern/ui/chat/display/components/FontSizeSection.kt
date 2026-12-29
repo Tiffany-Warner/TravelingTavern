@@ -3,7 +3,6 @@ package com.tiffles.travelingtavern.ui.chat.display.components
 import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,28 +28,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
-import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
+import com.tiffles.travelingtavern.ui.components.SettingsCard
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The size of messages' text: one chip per size, and a sample message in it. [selected]: null until the saved one is read. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FontSizeSection(selected: MessageTextSize?, onPick: (MessageTextSize) -> Unit) {
-    SettingsGroupHeader(stringResource(R.string.chat_display_font_size))
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 16.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        MessageTextSize.entries.forEach { size ->
-            FilterChip(
-                selected = size == selected,
-                onClick = { onPick(size) },
-                label = { Text(stringResource(size.labelRes())) },
-                modifier = Modifier.semantics { role = Role.RadioButton }
-            )
+    SettingsCard(stringResource(R.string.chat_display_font_size), supporting = stringResource(R.string.chat_display_font_size_line)) {
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 16.dp).selectableGroup(),
+            // Closer than usual, so that all four fit in one line on most phones.
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            MessageTextSize.entries.forEach { size ->
+                FilterChip(
+                    selected = size == selected,
+                    onClick = { onPick(size) },
+                    label = { Text(stringResource(size.labelRes())) },
+                    modifier = Modifier.semantics { role = Role.RadioButton }
+                )
+            }
         }
+        SampleMessage(selected ?: MessageTextSize.Standard)
     }
-    SampleMessage(selected ?: MessageTextSize.Standard)
 }
 
 @StringRes
@@ -61,7 +62,10 @@ private fun MessageTextSize.labelRes(): Int = when (this) {
     MessageTextSize.ExtraLarge -> R.string.chat_display_font_extra_large
 }
 
-/** A character's message card as Chat shows it, with SillyTavern's usual font size as the base. */
+/**
+ * A character's message, with SillyTavern's usual font size as the base. On the page's background color, which sets it apart from the
+ * card around it.
+ */
 @Composable
 private fun SampleMessage(size: MessageTextSize) {
     val narration = SpanStyle(fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -72,9 +76,9 @@ private fun SampleMessage(size: MessageTextSize) {
     }
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
     ) {
         Text(
             text = text,
@@ -82,7 +86,7 @@ private fun SampleMessage(size: MessageTextSize) {
                 fontSize = (TEXT_SIZE * size.scale).sp,
                 lineHeight = (LINE_HEIGHT * size.scale).sp
             ),
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         )
     }
 }
@@ -95,5 +99,5 @@ private const val LINE_HEIGHT = 23
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FontSizeSectionPreview() = TravelingTavernTheme {
-    Surface { Column { FontSizeSection(selected = MessageTextSize.Large, onPick = {}) } }
+    Surface { FontSizeSection(selected = MessageTextSize.Large, onPick = {}) }
 }
