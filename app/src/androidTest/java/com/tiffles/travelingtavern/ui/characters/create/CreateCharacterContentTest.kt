@@ -49,6 +49,7 @@ class CreateCharacterContentTest {
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
     private var saved = 0
+    private var startedChats = 0
     private var backs = 0
     private var discarded = 0
     private var keptEditing = 0
@@ -66,6 +67,7 @@ class CreateCharacterContentTest {
         onFormChange = { lastForm = it },
         onChangePicture = { picks++ },
         onSave = { saved++ },
+        onStartChat = { startedChats++ },
         onDiscard = { discarded++ },
         onKeepEditing = { keptEditing++ },
         onRetryLoad = { retries++ },
@@ -190,6 +192,24 @@ class CreateCharacterContentTest {
     // Edit mode
 
     private val card = CharacterCard(name = "Seraphina", description = "Guards the glade.", firstMessage = "Welcome back.")
+
+    @Test
+    fun justImported_saysSavedAndStartsAChatInPlaceOfSave() {
+        show(editing().copy(isImported = true))
+        composeRule.onNodeWithText("Seraphina is saved in your characters.").assertIsDisplayed()
+        saveButton().assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.import_card_start_chat)).performClick()
+        assertEquals(1, startedChats)
+    }
+
+    @Test
+    fun importedAndChanged_hasSaveAgain() {
+        show(editing(form = card.copy(description = "Changed")).copy(isImported = true))
+        composeRule.onNodeWithText(string(R.string.import_card_start_chat)).assertDoesNotExist()
+        composeRule.onNodeWithText("Seraphina is saved in your characters.").assertDoesNotExist()
+        saveButton().performClick()
+        assertEquals(1, saved)
+    }
 
     private fun editing(form: CharacterCard = card, load: CardLoad = CardLoad.Loaded) =
         CreateCharacterUiState(form = form, editingId = "Seraphina.png", load = load, original = card)

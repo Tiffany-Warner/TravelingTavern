@@ -34,14 +34,22 @@ import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** The tokens sent with every message, the inline error (if any) and the screen's one filled button. */
+/**
+ * The tokens sent with every message, the inline error (if any) and the screen's one filled button: Save,
+ * or Start chat under a line that says the character is saved, while nothing was changed since its import.
+ */
 @Composable
-fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit, onInfo: (CharacterInfo) -> Unit) {
+fun SaveBar(uiState: CreateCharacterUiState, onSave: () -> Unit, onStartChat: () -> Unit, onInfo: (CharacterInfo) -> Unit) {
     FormBottomBar {
         AlwaysSentLine(tokens = uiState.alwaysSentTokens, onInfo = onInfo)
         uiState.error?.let { ErrorLine(stringResource(it.text(uiState.isEditing))) }
-        Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
-            if (uiState.isSaving) SavingSpinner() else Text(stringResource(R.string.create_character_save))
+        if (uiState.showsImported) {
+            CharacterSavedLine(uiState.form.name)
+            Button(onClick = onStartChat, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_card_start_chat)) }
+        } else {
+            Button(onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth()) {
+                if (uiState.isSaving) SavingSpinner() else Text(stringResource(R.string.create_character_save))
+            }
         }
     }
 }
@@ -98,6 +106,6 @@ private val PROGRESS_SIZE = 20.dp
 @Composable
 private fun SaveBarPreview() {
     TravelingTavernTheme {
-        Surface { SaveBar(uiState = CreateCharacterUiState(form = CharacterCard(name = "")), onSave = {}, onInfo = {}) }
+        Surface { SaveBar(uiState = CreateCharacterUiState(form = CharacterCard(name = "")), onSave = {}, onStartChat = {}, onInfo = {}) }
     }
 }

@@ -134,6 +134,8 @@
     <string name="import_card_too_big">This file is too big. The limit is 50 MB.</string>
     <string name="import_card_unreadable">Couldn\'t open that file. Try another one.</string>
     <string name="import_card_nothing_added">SillyTavern didn\'t answer, and nothing was added. Try again.</string>
+    <string name="import_card_saved">%1$s is saved in your characters.</string>
+    <string name="import_card_start_chat">Start chat</string>
     <string name="card_lorebook_title">This character comes with a lorebook</string>
     <plurals name="card_lorebook_question">
         <item quantity="one">It holds %1$d entry about their world. Add it to your lorebooks and link it to %2$s?</item>

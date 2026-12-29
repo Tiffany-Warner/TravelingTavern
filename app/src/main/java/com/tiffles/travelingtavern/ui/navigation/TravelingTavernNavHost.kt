@@ -276,12 +276,14 @@ internal fun NavHostController.leaveConnectAfterSave() {
 }
 
 /**
- * After Create a character: the new chat replaces the create screen, so Back from the chat goes to
- * Characters (where the + was), not back into the form.
+ * After a character was created or imported: the chat replaces the form ([form] is its route), so Back from
+ * the chat goes to Characters (where the + was), not back into the form. A second tap while the form is
+ * leaving does nothing.
  */
-private fun NavHostController.openCreatedCharacterChat(characterId: String) {
+private fun NavHostController.openCreatedCharacterChat(characterId: String, form: String) {
+    if (currentDestination?.route != form) return
     navigate(Routes.FullScreen.Chat.create(characterId)) {
-        popUpTo(Routes.FullScreen.CREATE_CHARACTER) { inclusive = true }
+        popUpTo(form) { inclusive = true }
     }
 }
 
@@ -641,7 +643,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
     coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },
-            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId) },
+            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId, Routes.FullScreen.CREATE_CHARACTER) },
             // Once created with its other greetings still to save, the screen edits the character.
             onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
@@ -661,12 +663,12 @@ private fun NavGraphBuilder.fullScreenDestinations(
             }
         )
     ) { entry ->
-        // Edit mode never creates, so onCreated can't fire; Save closes back to Chat or Characters.
+        // Save closes back to Chat or Characters; only Start chat, right after an import, opens a chat.
         val realTimeViewModel: RealTimeViewModel = hiltViewModel()
         val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },
-            onCreated = {},
+            onCreated = { characterId -> navController.openCreatedCharacterChat(characterId, Routes.FullScreen.EditCharacter.ROUTE) },
             onOpenLorebooks = { characterId -> navController.navigate(Routes.FullScreen.CharacterLorebooks.create(characterId)) },
             onOpenApiConnections = { navController.navigate(Routes.FullScreen.API_CONNECTIONS) },
             onOpenPictures = { characterId -> navController.navigate(Routes.FullScreen.CharacterPictures.create(characterId)) },

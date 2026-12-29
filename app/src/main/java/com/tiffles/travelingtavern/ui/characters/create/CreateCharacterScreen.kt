@@ -117,6 +117,7 @@ fun CreateCharacterScreen(
                 onFormChange = viewModel::update,
                 onChangePicture = { pictureSheetOpen = true },
                 onSave = viewModel::save,
+                onStartChat = viewModel::startChat,
                 onDiscard = viewModel::discard,
                 onKeepEditing = viewModel::keepEditing,
                 onRetryLoad = viewModel::retryLoad,
@@ -208,6 +209,7 @@ fun CreateCharacterContent(
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartChat: () -> Unit = {},
     onRetryLoad: () -> Unit = {},
     onOpenList: (CharacterTextList) -> Unit = {},
     draftEvents: DraftEvents = DraftEvents(),
@@ -230,6 +232,7 @@ fun CreateCharacterContent(
             onFormChange = onFormChange,
             onChangePicture = onChangePicture,
             onSave = onSave,
+            onStartChat = onStartChat,
             onRetryLoad = onRetryLoad,
             onOpenList = onOpenList,
             onDraft = draftEvents.onOpen,
@@ -260,6 +263,7 @@ private fun FormPage(
     onFormChange: (CharacterCard) -> Unit,
     onChangePicture: () -> Unit,
     onSave: () -> Unit,
+    onStartChat: () -> Unit,
     onRetryLoad: () -> Unit,
     onOpenList: (CharacterTextList) -> Unit,
     onDraft: () -> Unit,
@@ -296,7 +300,7 @@ private fun FormPage(
             when {
                 uiState.load != CardLoad.Loaded -> Unit
                 openList != null -> DoneBar(onDone = onBack)
-                else -> SaveBar(uiState = uiState, onSave = onSave, onInfo = { info = it })
+                else -> SaveBar(uiState = uiState, onSave = onSave, onStartChat = onStartChat, onInfo = { info = it })
             }
         }
     ) { innerPadding ->
@@ -414,6 +418,18 @@ private fun EditCharacterPreview() {
                 editingId = "Seraphina.png",
                 original = editedForm
             ),
+            onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
+        )
+    }
+}
+
+@Preview(name = "Edit · just imported · light", showBackground = true)
+@Preview(name = "Edit · just imported · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EditCharacterImportedPreview() {
+    TravelingTavernTheme {
+        CreateCharacterContent(
+            uiState = CreateCharacterUiState(form = editedForm, editingId = "Seraphina.png", original = editedForm, isImported = true),
             onBack = {}, onFormChange = {}, onChangePicture = {}, onSave = {}, onDiscard = {}, onKeepEditing = {}
         )
     }

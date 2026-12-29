@@ -63,6 +63,7 @@ fun CardLorebookContent(offer: CardLorebookOffer, characterName: String, onAdd: 
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        CharacterSavedLine(characterName)
         Text(
             stringResource(R.string.card_lorebook_title),
             style = MaterialTheme.typography.titleLarge,
