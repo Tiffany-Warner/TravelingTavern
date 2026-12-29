@@ -17,7 +17,7 @@
     const REPORT_DELAY_MS = 300;
     /** So many messages are drawn above the one that was read, at least; SillyTavern draws only the newest ones by itself. */
     const DRAWN_ABOVE = 20;
-    /** How often the chat's file is asked for, how long one try may take, and the wait between two. */
+    /** How often the chat's file is asked for, how long all tries together may take, and the wait between two. */
     const COMPARE_TRIES = 3;
     const COMPARE_MAX_MS = 60000;
     const COMPARE_RETRY_MS = 2000;
@@ -192,34 +192,34 @@
         // ---- Whether the chat on the server is the one in the page
 
         /** The chat's file as text; null when SillyTavern has no such file or won't say. Throws when no answer came. */
-        async function readFile(open) {
+        async function readFile(open, signal) {
             const body = {};
             body[S.exportChat.avatar] = open.characterId;
             body[S.exportChat.file] = open.chatFile + '.jsonl';
             body[S.exportChat.isGroup] = false;
             body[S.exportChat.format] = 'jsonl';
             body[S.exportChat.exportName] = open.chatFile + '.jsonl';
-            const limit = new AbortController();
-            const timer = setTimeout(function () { limit.abort(); }, COMPARE_MAX_MS);
-            try {
-                // Not SillyTavern's chat load: the session lease takes one that fails for a chat that didn't load.
-                const response = await kit.postJson(kit.context(), S.api.exportChat, body, limit.signal);
-                if (!response.ok) return null;
-                const text = (await response.json())[S.exportChat.text];
-                return typeof text === 'string' ? text : null;
-            } finally {
-                clearTimeout(timer);
-            }
+            // Not SillyTavern's chat load: the session lease takes one that fails for a chat that didn't load.
+            const response = await kit.postJson(kit.context(), S.api.exportChat, body, signal);
+            if (!response.ok) return null;
+            const text = (await response.json())[S.exportChat.text];
+            return typeof text === 'string' ? text : null;
         }
 
         async function readFileOrRetry(open) {
-            for (let tries = 1; ; tries++) {
-                try {
-                    return await readFile(open);
-                } catch (e) {
-                    if (tries >= COMPARE_TRIES) return null;
-                    await new Promise(function (resolve) { setTimeout(resolve, COMPARE_RETRY_MS); });
+            const limit = new AbortController();
+            const timer = setTimeout(function () { limit.abort(); }, COMPARE_MAX_MS);
+            try {
+                for (let tries = 1; ; tries++) {
+                    try {
+                        return await readFile(open, limit.signal);
+                    } catch (e) {
+                        if (tries >= COMPARE_TRIES || limit.signal.aborted) return null;
+                        await new Promise(function (resolve) { setTimeout(resolve, COMPARE_RETRY_MS); });
+                    }
                 }
+            } finally {
+                clearTimeout(timer);
             }
         }
 
@@ -250,7 +250,7 @@
 
         /**
          * True only when the open chat's file was read and holds exactly what the page has. False for any doubt: no answer after
-         * [COMPARE_TRIES] tries, a group chat, another chat opened meanwhile.
+         * [COMPARE_TRIES] tries or [COMPARE_MAX_MS], a group chat, another chat opened meanwhile.
          */
         async function isAsSaved() {
             const open = kit.openChat();

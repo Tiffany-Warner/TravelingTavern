@@ -3628,12 +3628,17 @@
      * for a running [openSavedChat], which in turn waits for this. A chat that is still loading is new
      * from the server when it arrives; one that doesn't arrive in time is read again. Nothing is read while
      * [isChatNewerThanFile]. With [onlyIfChanged] a chat that is the same as its file on the server is left
-     * alone. A chat that is read again goes back to the message that was being read.
+     * alone. A chat that is read again goes back to the message that was being read. One asked for while a
+     * comparison runs waits for it and then goes on: the file may have changed since that one read it.
      */
     async function reloadOpenChat(wanted, onlyIfChanged) {
         await whenRereadLosesNothing(wanted);
         while (openingSaved) {
             await openingSaved.catch(function () {});
+            await whenRereadLosesNothing(wanted);
+        }
+        while (comparing) {
+            await comparing;
             await whenRereadLosesNothing(wanted);
         }
         const ctx = context();
@@ -3643,14 +3648,15 @@
             if (!chatIncomplete(context())) return;
         }
         if (!wanted() || isChatNewerThanFile()) return;
-        if (onlyIfChanged) {
-            if (await isOpenChatAsSaved()) return;
+        const key = openChatKey();
+        // A re-read that runs already brings the file as it is.
+        if (onlyIfChanged && !chatRereading()) {
+            if (await isOpenChatAsSaved() || openChatKey() !== key) return;
             // Time has passed: something may be written now.
             return reloadOpenChat(wanted, false);
         }
         const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
         const place = places ? places.current() : null;
-        const key = openChatKey();
         await reread(context());
         if (place && openChatKey() === key && !chatIncomplete(context())) await places.goTo(place);
     }
@@ -3658,16 +3664,14 @@
     /** The running comparison of the open chat with its file on the server, or null. */
     let comparing = null;
 
-    /** The open chat's file holds exactly what the page has. False too when that can't be told. */
-    function isOpenChatAsSaved() {
+    /** The open chat's file holds exactly what the page has. False too when that can't be told. Not while one runs. */
+    async function isOpenChatAsSaved() {
         const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
         if (!places) return false;
-        if (!comparing) {
-            comparing = places.isAsSaved().finally(function () {
-                comparing = null;
-                checkStuck();
-            });
-        }
+        comparing = places.isAsSaved().finally(function () {
+            comparing = null;
+            checkStuck();
+        });
         return comparing;
     }
 
