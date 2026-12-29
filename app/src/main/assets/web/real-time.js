@@ -126,6 +126,8 @@
         let isListening = false;
         /** A reply's request is being put together, so its note is needed until that is complete. */
         let isReplyStarting = false;
+        /** That request writes the user's message, not the character's: it gets no note. */
+        let isForUser = false;
         /** When each background request being put together started. No reply gets a note meanwhile. */
         let quietStarts = [];
         /** The prompts as they were when the latest reply's request started: that reply keeps them. */
@@ -171,7 +173,7 @@
 
         /** The note for a request that starts now, or '' for none. */
         function noteNow(ctx) {
-            if (ctx[S.context.groupId]) return '';
+            if (isForUser || ctx[S.context.groupId]) return '';
             const card = ctx[S.context.characters][ctx[S.context.characterId]];
             const setting = settingFrom(savedIn(card));
             if (!setting.on) return '';
@@ -232,6 +234,7 @@
                 return;
             }
             isReplyStarting = true;
+            isForUser = type === T.impersonate;
             texts = currentTexts();
             if (isQuietRunning()) clearNote(); else showNote();
         }

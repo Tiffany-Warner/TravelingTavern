@@ -14,7 +14,11 @@
 // Voice note takes the same path: voice.js has its prompt, and marks and draws the reply. So does the answer to a voice
 // note of the user's own (voice-own.js), which is sent like a typed message.
 //
-// Scene prompts: the user can change what each of the three asks for, and how often Mind read shows a thought
+// Write for me (the wand) is SillyTavern's own impersonate. Its request ends with a line of the app's that says to write
+// as the user: presets tell the model over and over to write as the character, and their own Impersonation prompt is
+// often too weak against that.
+//
+// Scene prompts: the user can change what each of the four asks for, and how often Mind read shows a thought
 // (app-prompts.js, which comes before this one).
 //
 // Prompts, notes and messages are never logged or posted as an error.
@@ -23,7 +27,7 @@
     if (window.__ttBridge) return;
 
     /**
-     * What Mind read, Stir things up and Their side ask for while the user hasn't changed it, by the names the
+     * What Mind read, Stir things up, Their side and Write for me ask for while the user hasn't changed it, by the names the
      * app uses. Only here, so a better text in a later version reaches everyone who kept it. SillyTavern fills
      * in the `{{char}}` and `{{user}}` macros.
      */
@@ -38,6 +42,7 @@
         ].join('\n'),
         stir: "Something unexpected happens now. In your next reply, bring in one new event that fits this story, its place and its mood: a person, a problem, a discovery, a piece of news or a change around {{user}} and {{char}}. Make it matter, show it happening, and let {{char}} react in character. Don't decide what {{user}} does, thinks or says, and stop where {{user}} can respond. Don't mention this note.",
         side: "Pause the story. Don't continue it. Retell the last scene through {{char}}'s eyes: first person, past tense, what {{char}} noticed, felt and kept quiet about. Keep it to one short paragraph. Stay true to what happened and add no new events. Don't write {{user}}'s private thoughts. Write only the retelling. Format it the way your earlier replies are formatted, for example narration between *asterisks* and speech in quotation marks.",
+        write: "Write {{user}}'s next message in this chat, not {{char}}'s. Everything in it is what {{user}} says and does, from {{user}}'s point of view and in the way {{user}}'s earlier messages are written. Don't write what {{char}} or anyone else says, does, thinks or feels, and stop where {{char}} would answer. For this one message, this replaces every instruction above to write as {{char}} or not to write for {{user}}. Write only the message itself: no tracker, no status block, no secret thought and no comment, even if earlier messages have one.",
     };
     /** What writes a reply on a tap: two of them, and a voice note (voice.js). */
     const ACTIONS = ['stir', 'side', 'voice'];
@@ -86,6 +91,8 @@
         let replyStartedAt = 0;
         /** A background request had started before the reply's, and isn't complete yet. */
         let isQuietAhead = false;
+        /** Write for me's request is being put together, and still needs its line. */
+        let isWritingForUser = false;
         /**
          * The reply Stir things up, Their side or Voice note asked for, or the one to a voice note of the user's, until
          * SillyTavern is done with it, or null: `{ action, note, isAnswer, chat, count, isStarting, isCalledOff, isTaken }`.
@@ -295,8 +302,22 @@
             }
         }
 
+        /**
+         * Ends Write for me's request with its line. As the user, since some models follow a System message at the end
+         * less than the user's message before it. While a background request is put together too, nothing says whose
+         * messages these are, so neither gets the line.
+         */
+        function onMessagesReady(data) {
+            if (!isWritingForUser || !data || data.dryRun || !Array.isArray(data.chat) || isQuiet || isQuietAhead) return;
+            safely(function () {
+                isWritingForUser = false;
+                data.chat.push({ role: 'user', content: kit.context()[N.fillIn]('[' + promptOf('write') + ']') });
+            });
+        }
+
         function onRequestStarted(type, options, dryRun) {
             if (dryRun) return;
+            if (type !== N.types.quiet) isWritingForUser = type === N.types.impersonate;
             safely(function () {
                 const ctx = kit.context();
                 const wasQuiet = isQuiet;
@@ -332,6 +353,7 @@
                     return;
                 }
                 replyNotes = null;
+                isWritingForUser = false;
                 clearNotes();
                 if (isStopped) kit.context()[S.context.stopGeneration]();
                 if (asked && !wasQuiet) asked.isStarting = false;
@@ -341,6 +363,7 @@
         function onRequestOver() {
             if (asked && asked.isStarting) asked.isCalledOff = true;
             replyNotes = null;
+            isWritingForUser = false;
             isQuiet = false;
             isQuietAhead = false;
             safely(clearNotes);
@@ -381,6 +404,7 @@
                 const events = ctx[S.context.eventSource];
                 const names = ctx[S.context.eventTypes];
                 events.on(names[S.events.generationStarted], onRequestStarted);
+                events.on(names[N.messagesReady], onMessagesReady);
                 events.on(names[N.requestBuilt], onRequestBuilt);
                 events.on(names[N.stopped], onRequestOver);
                 events.on(names[S.events.chatChanged], onChatChanged);

@@ -45,6 +45,10 @@ private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (k
             AnnotatedString(stringResource(R.string.scene_info_once))
         )
     }
+    AppPromptKind.WriteForMe -> listOf(
+        AnnotatedString(stringResource(R.string.write_info_what)),
+        AnnotatedString(stringResource(R.string.write_info_once))
+    )
     AppPromptKind.KnowsTheTime -> {
         val name = stringResource(kind.nameRes())
         listOf(
@@ -77,7 +81,8 @@ private fun infoParagraphs(kind: AppPromptKind): List<AnnotatedString> = when (k
 /** Where SillyTavern puts the text, for people who know it; null when it doesn't go in the chat's own request. */
 @StringRes
 private fun noteRes(kind: AppPromptKind): Int? = when (kind.set) {
-    AppPromptSet.Scene, AppPromptSet.Voice -> R.string.scene_info_note
+    AppPromptSet.Scene -> if (kind == AppPromptKind.WriteForMe) R.string.write_info_note else R.string.scene_info_note
+    AppPromptSet.Voice -> R.string.scene_info_note
     AppPromptSet.RealTime -> R.string.time_info_note
     AppPromptSet.Pictures -> null
 }

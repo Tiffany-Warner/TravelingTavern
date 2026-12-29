@@ -81,6 +81,7 @@ class AppPromptRepositoryImpl @Inject constructor(
         AppPromptKind.MindRead -> "mindRead"
         AppPromptKind.StirThingsUp -> "stir"
         AppPromptKind.TheirSide -> "side"
+        AppPromptKind.WriteForMe -> "write"
         AppPromptKind.KnowsTheTime -> "time"
         AppPromptKind.NoticesAway -> "away"
         AppPromptKind.VoiceNote -> "prompt"

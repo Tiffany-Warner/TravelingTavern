@@ -13,6 +13,7 @@ internal fun AppPromptKind.nameRes(): Int = when (this) {
     AppPromptKind.MindRead -> R.string.scene_mind_read
     AppPromptKind.StirThingsUp -> R.string.scene_stir
     AppPromptKind.TheirSide -> R.string.scene_side
+    AppPromptKind.WriteForMe -> R.string.chat_write_for_me
     AppPromptKind.KnowsTheTime -> R.string.real_time_on
     AppPromptKind.NoticesAway -> R.string.real_time_away
     AppPromptKind.VoiceNote -> R.string.voice_note_prompt
@@ -33,6 +34,7 @@ private fun allPreviewPrompts() = listOf(
     ),
     AppPrompt(AppPromptKind.StirThingsUp, text = "A storm breaks.", original = "Something unexpected happens.", isEdited = true),
     AppPrompt(AppPromptKind.TheirSide, text = "Retell the last scene.", original = "Retell the last scene."),
+    AppPrompt(AppPromptKind.WriteForMe, text = "Write {{user}}'s next message.", original = "Write {{user}}'s next message."),
     AppPrompt(
         AppPromptKind.KnowsTheTime,
         text = "Let the hour, the day and the season shape what {{char}} is doing.",

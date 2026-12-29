@@ -53,7 +53,7 @@ class AppPromptRepositoryImplTest {
 
     private fun all(every: Int = 3) = """"ok":true,"every":$every,"prompts":[""" +
         """{"id":"mindRead","text":"Mine","original":"M","isEdited":true},""" +
-        """{"id":"stir","text":"S","original":"S"},{"id":"side","text":"T","original":"T"}]"""
+        """{"id":"stir","text":"S","original":"S"},{"id":"side","text":"T","original":"T"},{"id":"write","text":"W","original":"W"}]"""
 
     @Test
     fun `the prompts, once the page is ready`() = runTest(UnconfinedTestDispatcher()) {
@@ -65,7 +65,8 @@ class AppPromptRepositoryImplTest {
         val expected = listOf(
             AppPrompt(AppPromptKind.MindRead, "Mine", "M", isEdited = true, howOften = HowOften.EveryThird),
             AppPrompt(AppPromptKind.StirThingsUp, "S", "S"),
-            AppPrompt(AppPromptKind.TheirSide, "T", "T")
+            AppPrompt(AppPromptKind.TheirSide, "T", "T"),
+            AppPrompt(AppPromptKind.WriteForMe, "W", "W")
         )
         assertEquals(AppPrompts(expected), read.await().getOrThrow())
         assertFalse("Mine" in expected.toString())

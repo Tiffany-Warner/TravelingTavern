@@ -651,6 +651,14 @@
                 /** A background request, for example another extension's. */
                 quiet: 'quiet',
             }),
+            /**
+             * ({ chat, dryRun }) once a Chat Completion request's messages are all in order, SillyTavern's own
+             * Impersonation prompt last; what is added to `chat` is sent. Before [requestBuilt]. Read in the 1.19.1
+             * and 1.20.1 source.
+             */
+            messagesReady: 'CHAT_COMPLETION_PROMPT_READY',
+            /** context: (text) fills in the macros. */
+            fillIn: 'substituteParams',
             /** (data, dryRun) once a request's prompt is complete, before it is sent. */
             requestBuilt: 'GENERATE_AFTER_DATA',
             stopped: 'GENERATION_STOPPED',
@@ -702,8 +710,8 @@
             /** (data, dryRun) once a request's prompt is complete, before it is sent. */
             requestBuilt: 'GENERATE_AFTER_DATA',
             stopped: 'GENERATION_STOPPED',
-            /** A background request, for example another extension's. */
-            types: Object.freeze({ quiet: 'quiet' }),
+            /** Request types: a background one, for example another extension's, and one that writes as the user. */
+            types: Object.freeze({ quiet: 'quiet', impersonate: 'impersonate' }),
         }),
         /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does

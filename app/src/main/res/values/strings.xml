@@ -423,6 +423,9 @@
     <string name="scene_info_stars">Stars alone are easy to miss, because the AI also uses them for actions and bold words.</string>
     <string name="scene_info_action">When you tap %1$s, this text goes to the AI as a hidden note, right after the newest message.</string>
     <string name="scene_info_once">It\'s used for that one reply only. It isn\'t sent as a message from you, and it never shows up in the chat.</string>
+    <string name="write_info_what">When you tap the wand in the message box, this text goes to the AI at the very end, so it writes your message and not the character\'s.</string>
+    <string name="write_info_once">It\'s used for that one message only, and it never shows up in the chat.</string>
+    <string name="write_info_note">In SillyTavern: after the preset\'s Impersonation prompt, as User. Chat Completion only.</string>
     <string name="voice_note_prompt">Voice note prompt</string>
     <string name="voice_note_info_what">When a character answers with a voice note, this text goes to the AI as a hidden note, right after the newest message.</string>
     <string name="voice_note_info_own_line">The app adds a short line of its own when it\'s needed: that your words may be misheard, and, after a voice note, to go back to normal writing.</string>
