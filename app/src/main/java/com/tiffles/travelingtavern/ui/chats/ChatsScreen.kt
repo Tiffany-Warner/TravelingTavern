@@ -35,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -308,13 +309,13 @@ private fun ChatList(
     onChatLongPress: (RecentChat) -> Unit,
     listState: LazyListState
 ) {
+    chats.firstOrNull()?.let { StayAtTop(firstKey = it.rowKey(0), listState = listState) }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 8.dp)
     ) {
-        // A character can have several chats, so the key is the pair (the position if the file is unknown).
-        itemsIndexed(chats, key = { index, chat -> chat.character.id + "/" + (chat.chatFile ?: "#$index") }) { _, chat ->
+        itemsIndexed(chats, key = { index, chat -> chat.rowKey(index) }) { _, chat ->
             ChatRow(
                 chat = chat,
                 now = now,
@@ -323,6 +324,21 @@ private fun ChatList(
                 onLongClick = { onChatLongPress(chat) }
             )
         }
+    }
+}
+
+/** A character can have several chats, so the key is the pair (the position if the file is unknown). */
+private fun RecentChat.rowKey(index: Int): String = character.id + "/" + (chatFile ?: "#$index")
+
+/**
+ * A new chat, or one with a new message, comes in as the first row ([firstKey]): a list that is at its top
+ * shows it, where the list would keep the old first row in place and leave the new one hidden above it.
+ */
+@Composable
+private fun StayAtTop(firstKey: String, listState: LazyListState) {
+    SideEffect {
+        val shown = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@SideEffect
+        if (shown.index == 0 && shown.key != firstKey) listState.requestScrollToItem(0)
     }
 }
 
