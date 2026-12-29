@@ -656,6 +656,7 @@ body.tt-clean #curEditTextarea {
     border: none;
     border-radius: 0;
     box-shadow: none;
+    outline: none;
     text-shadow: none;
     resize: none;
 }
