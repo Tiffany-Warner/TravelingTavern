@@ -44,18 +44,17 @@ fun VisualNovelUiState.sceneOf(chat: ChatUiState, isPicking: Boolean, isTallEnou
 
 /**
  * What the page is asked for: null with the mode off and where it steps aside, as in [sceneOf]. It goes on while another screen
- * covers the chat, so the page doesn't change under it. [halfTop]: where messages begin in Half screen, and in Full screen at rest,
- * in dp. [tint]: `#rrggbb`.
+ * covers the chat, so the page doesn't change under it. [top]: where messages begin in Half screen, in Full screen at rest, and in
+ * both while [isTyping], in dp. [tint]: `#rrggbb`.
  */
-fun VisualNovelSettings.pageLook(isPicking: Boolean, isTallEnough: Boolean, halfTop: Int, tint: String, isKeyboardOpen: Boolean): PageVisualNovel? {
+fun VisualNovelSettings.pageLook(isPicking: Boolean, isTallEnough: Boolean, top: Int, tint: String, isTyping: Boolean): PageVisualNovel? {
     if (!isOn || isPicking || !isTallEnough) return null
-    val isFull = room == TextRoom.FullScreen
     return PageVisualNovel(
         immersion = messages == MessageLook.Immersion,
-        full = isFull,
-        top = halfTop,
+        full = room == TextRoom.FullScreen && !isTyping,
+        top = top,
         tint = tint,
-        keyboard = isFull && isKeyboardOpen
+        typing = isTyping
     )
 }
 

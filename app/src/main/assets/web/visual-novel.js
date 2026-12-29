@@ -8,6 +8,9 @@
 //
 // Full screen leaves the face free while the chat is at rest: at its end, with the keyboard closed. The messages keep their places;
 // only those above the line where Half screen begins are hidden then, so nothing jumps when that changes.
+//
+// While the keyboard is open (typing), the app asks for Half screen with messages that begin higher, whatever is picked; the row and the
+// name under the newest message are away then.
 (function () {
     'use strict';
     if (window.__ttBridge) return;
@@ -18,6 +21,7 @@
     const FULL_CLASS = 'tt-vn-full';
     const REST_CLASS = 'tt-vn-rest';
     const FADING_CLASS = 'tt-vn-fading';
+    const TYPING_CLASS = 'tt-vn-typing';
     /** bridge.js: the app's sheet for a message is open, and the chat may stand elsewhere until it closes. */
     const REVEAL_CLASS = 'tt-revealing';
     /** At least this much for the messages, as in clean-theme.css. */
@@ -47,7 +51,7 @@
         let place = 0;
         /** Where a switch of the look put the chat (Infinity: its end), until the chat's new height was seen; null: nothing to hold. */
         let heldPlace = null;
-        /** The height onResize was last told of. */
+        /** The height onObserved was last told of. */
         let observedHeight = 0;
         let isAtEnd = false;
         let isWriting = false;
@@ -59,14 +63,17 @@
         /** Full screen's rest, and what decides on it. [restTop]: where the messages begin then, in pixels. */
         let isResting = false;
         let restTop = 0;
-        let isKeyboardOpen = false;
         /** The fingers on the chat. */
         const fingers = new Set();
         /** The furthest down the chat stood since rest began. */
         let furthest = 0;
-        /** The lower edge of what is read at rest, and the one of a reply held short whose rest the keyboard ended (null: none). */
+        /** The lower edge of what is read at rest. */
         let restBottom = 0;
-        let heldBottom = null;
+        let isTyping = false;
+        /** How much further up than its start the chat would have to stand while the keyboard still comes or goes, in pixels. */
+        let owed = 0;
+        /** The field of the edited message was scrolled out of view. */
+        let isEditorLeft = false;
         /** Whether the chat stood at its end then, and whether the last scroll left it above that. */
         let restsAtEnd = false;
         let isScrolledAway = false;
@@ -117,15 +124,17 @@
             noteRestPlace(element);
         }
 
-        /** The end, or where a finished reply was held short of it. */
-        function isAtRestPlace(element) {
-            return distanceToEnd(element) <= AT_END_PX || (heldBottom !== null && Math.abs(bottomOf(element) - heldBottom) <= AT_END_PX);
-        }
-
         function note(element) {
             height = element.clientHeight;
             place = element.scrollTop;
             isAtEnd = distanceToEnd(element) <= AT_END_PX;
+            if (isAtEnd) owed = 0;
+        }
+
+        /** The message whose text is being edited in the chat, or null. */
+        function editedMessage(element) {
+            const field = document.activeElement;
+            return field && field.tagName === 'TEXTAREA' && element.contains(field) ? field.closest(C.message) : null;
         }
 
         /** The app draws the picture clear at rest and in Half screen, else dimmed. */
@@ -141,9 +150,7 @@
             isResting = rests;
             const element = chat();
             if (element) startRestPlace(element);
-            // Back at the place where a reply was held short, it is held there again.
-            isHeldShort = rests && (isHeldShort || heldBottom !== null) && !!element && distanceToEnd(element) > AT_END_PX;
-            heldBottom = null;
+            isHeldShort = rests && isHeldShort && !!element && distanceToEnd(element) > AT_END_PX;
             const classes = document.body.classList;
             clearTimeout(restFade);
             classes.toggle(FADING_CLASS, fades);
@@ -164,7 +171,7 @@
             if (!element || !isFull()) return;
             if (isResting) {
                 if (!isRevealing && distanceToEnd(element) > AWAY_PX && (isScrolledAway || wentUp(element))) setResting(false, true);
-            } else if (!isKeyboardOpen && !fingers.size && isAtRestPlace(element) && element.querySelector(C.message)) {
+            } else if (!fingers.size && distanceToEnd(element) <= AT_END_PX && element.querySelector(C.message)) {
                 // A chat that is being read again is empty for a moment, which is no end.
                 setResting(true, true);
             }
@@ -183,7 +190,7 @@
         function followRest(element) {
             if (!isFull() || document.body.classList.contains(REVEAL_CLASS)) return;
             if (!isResting) {
-                if (isAtRestPlace(element)) checkRestSoon();
+                if (distanceToEnd(element) <= AT_END_PX) checkRestSoon();
                 return;
             }
             furthest = Math.min(Math.max(furthest, element.scrollTop), element.scrollHeight - element.clientHeight);
@@ -193,11 +200,41 @@
             else checkRestSoon();
         }
 
-        /** The keyboard ends rest; closed again, a reply that was held short may rest where it was. */
-        function endRestForKeyboard() {
-            const held = isResting && isHeldShort ? restBottom : heldBottom;
-            setResting(false, true);
-            heldBottom = held;
+        /**
+         * SillyTavern keeps the lower edge of the chat when its height changes, which can push the field of an edited message out at the
+         * top. One that is higher than the room only has to show a part: the browser follows the cursor in it. One the user scrolled
+         * out of view stays there.
+         */
+        function keepEditorInView(element) {
+            if (!isOn() || isEditorLeft || !editedMessage(element)) return;
+            const field = document.activeElement.getBoundingClientRect();
+            const chatBox = element.getBoundingClientRect();
+            const top = chatBox.top + readableFrom();
+            const part = Math.min(field.bottom - field.top, chatBox.bottom - top);
+            if (field.bottom < top + part) element.scrollTop += field.bottom - top - part;
+            else if (field.top > chatBox.bottom - part) element.scrollTop += field.top - chatBox.bottom + part;
+        }
+
+        /**
+         * Runs [change], which moves the upper edge of the chat: its end stays the end, else the last line in view, or the message
+         * that is edited, stays where it is on the screen.
+         */
+        function keepLastLine(element, change) {
+            const edited = editedMessage(element);
+            const isEnd = !edited && distanceToEnd(element) <= AT_END_PX;
+            const edge = element.getBoundingClientRect().bottom;
+            const line = isEnd ? null : edited || Array.prototype.filter.call(element.querySelectorAll(C.message), function (message) {
+                return message.getBoundingClientRect().top < edge;
+            }).pop();
+            const before = line ? line.getBoundingClientRect().top : 0;
+            change();
+            if (isEnd) {
+                element.scrollTop = element.scrollHeight;
+            } else if (line) {
+                const wanted = element.scrollTop - owed + line.getBoundingClientRect().top - before;
+                owed = Math.max(0, -wanted);
+                element.scrollTop = wanted;
+            }
         }
 
         function onTouch(event) {
@@ -225,11 +262,13 @@
         function onResize() {
             const element = chat();
             if (!element) return;
-            observedHeight = element.clientHeight;
             if (heldPlace !== null) {
-                // The switch has put the chat in its place already.
-                element.scrollTop = Math.min(heldPlace, element.scrollHeight);
+                // The switch has put the chat in its place already; the keyboard may have moved on since.
+                if (heldPlace === Infinity) element.scrollTop = element.scrollHeight;
+                else if (editedMessage(element)) element.scrollTop = heldPlace;
+                else keepLowerEdge(element, heldPlace + height - element.clientHeight);
                 heldPlace = null;
+                keepEditorInView(element);
                 note(element);
                 return;
             }
@@ -240,16 +279,29 @@
                 showReplyEnd(element);
                 return;
             }
-            // While a message is edited, the browser keeps the cursor in view.
-            const field = document.activeElement;
-            const isEditing = !!field && field.tagName === 'TEXTAREA' && element.contains(field);
-            if (isOn() && height > 0 && !isEditing) {
+            if (isOn() && height > 0 && !editedMessage(element)) {
                 const kept = place + height - element.clientHeight;
                 // SillyTavern, or the "…" card, went to the end meanwhile: after Send the own message is to be seen.
                 const wentToEnd = distanceToEnd(element) <= AT_END_PX && element.scrollTop > Math.max(place, kept) + 1;
-                element.scrollTop = isAtEnd || wentToEnd ? element.scrollHeight : kept;
+                if (isAtEnd || wentToEnd) element.scrollTop = element.scrollHeight;
+                else keepLowerEdge(element, kept);
             }
+            keepEditorInView(element);
             note(element);
+        }
+
+        /** SillyTavern's own observer of the chat has run by now, too. */
+        function onObserved() {
+            const element = chat();
+            if (element) observedHeight = element.clientHeight;
+            onResize();
+        }
+
+        /** [wanted]: the place that keeps the lower edge; what the chat's start takes of it is made up for with the next heights. */
+        function keepLowerEdge(element, wanted) {
+            const exact = wanted - owed;
+            owed = Math.max(0, -exact);
+            element.scrollTop = exact;
         }
 
         function onScroll() {
@@ -257,6 +309,9 @@
             // A new height comes with a scroll event of its own, before onResize knows of it.
             if (!element || element.clientHeight !== height) return;
             note(element);
+            const box = editedMessage(element) ? document.activeElement.getBoundingClientRect() : null;
+            const edges = element.getBoundingClientRect();
+            isEditorLeft = !!box && (box.bottom <= edges.top || box.top >= edges.bottom);
             followRest(element);
         }
 
@@ -290,7 +345,6 @@
             if (writes === isWriting) return;
             isWriting = writes;
             isHeldShort = false;
-            heldBottom = null;
             settlesUntil = !writes && isOn() && isAtEnd ? Date.now() + REPLY_END_MS : 0;
             if (settlesUntil) requestAnimationFrame(settleReply);
         }
@@ -319,9 +373,9 @@
         }
 
         /**
-         * [mode]: null for off, else `{ immersion, full, top, tint, keyboard }`, `top` being where the messages begin, in Full screen
-         * at rest, in CSS pixels, `tint` the character's color, and `keyboard` whether it is open, told for Full screen only. What
-         * is being read stays in view.
+         * [mode]: null for off, else `{ immersion, full, top, tint, typing }`, `top` being where the messages begin, in Full screen
+         * at rest, in CSS pixels, `tint` the character's color, and `typing` whether the keyboard is open, never together with `full`.
+         * What is being read stays in view; with the keyboard, the last line does.
          */
         function setVisualNovel(mode) {
             const on = !!mode && typeof mode === 'object';
@@ -329,34 +383,41 @@
             if (on && COLOR.test(String(mode.tint))) root.setProperty(TINT_VAR, String(mode.tint));
             const top = on && Number.isFinite(mode.top) ? Math.max(0, Math.round(mode.top)) + 'px' : '0px';
             const classes = document.body.classList;
-            const wanted = [[ON_CLASS, on], [IMMERSION_CLASS, on && mode.immersion === true], [FULL_CLASS, on && mode.full === true]];
-            const hadKeyboard = isKeyboardOpen;
-            isKeyboardOpen = on && mode.keyboard === true;
+            const wanted = [[ON_CLASS, on], [IMMERSION_CLASS, on && mode.immersion === true], [FULL_CLASS, on && mode.full === true],
+                [TYPING_CLASS, on && mode.typing === true]];
             const isSame = wanted.every(function (pair) { return classes.contains(pair[0]) === pair[1]; });
-            if (isSame && (!on || root.getPropertyValue(TOP_VAR) === top)) {
-                if (isKeyboardOpen && isFull()) endRestForKeyboard();
-                else if (hadKeyboard) checkRestSoon();
-                return;
-            }
-            settlesUntil = 0;
+            if (isSame && (!on || root.getPropertyValue(TOP_VAR) === top)) return;
+            const wasTyping = isTyping;
+            isTyping = on && mode.typing === true;
+            const isKeyboardMove = isOn() && on && wasTyping !== isTyping;
             const before = chat();
-            const staysHeld = isFull() && isResting && isHeldShort;
-            const rests = on && mode.full === true && !isKeyboardOpen && (!before || staysHeld || distanceToEnd(before) <= AT_END_PX);
-            isHeldShort = rests && staysHeld;
-            heldBottom = null;
-            kit.keepReadingPlace(function () {
+            // The keyboard may have taken room in this very frame, which the observer hasn't told of yet.
+            if (isOn() && before && before.clientHeight !== height) onResize();
+            const staysHeld = isHeldShort && (wasTyping || (isFull() && isResting));
+            const rests = on && mode.full === true && (!before || staysHeld || distanceToEnd(before) <= AT_END_PX);
+            function change() {
                 if (on) root.setProperty(TOP_VAR, top);
                 wanted.forEach(function (pair) { classes.toggle(pair[0], pair[1]); });
                 restTop = parseInt(top, 10);
                 setResting(rests, false);
                 kit.refreshBackground();
-            }, readableFrom);
+            }
+            if (isKeyboardMove && before) {
+                keepLastLine(before, change);
+                if (isResting) startRestPlace(before);
+            } else {
+                settlesUntil = 0;
+                owed = 0;
+                kit.keepReadingPlace(change, readableFrom);
+            }
+            // A reply that was held short is so again once the keyboard is closed.
+            isHeldShort = staysHeld && (rests || isTyping);
             tellRest();
             const element = chat();
             if (!element) return;
             note(element);
             // A reply can grow until then, so the end is held as such.
-            heldPlace = height === observedHeight ? null : isAtEnd ? Infinity : place;
+            heldPlace = height === observedHeight ? null : isAtEnd && !editedMessage(element) ? Infinity : place;
         }
 
         return {
@@ -375,9 +436,9 @@
                 observedHeight = element.clientHeight;
                 element.addEventListener('scroll', onScroll, { passive: true });
                 // A finger on the chat decides from here on.
-                element.addEventListener('pointerdown', function () { settlesUntil = 0; heldPlace = null; if (!isResting) isHeldShort = false; }, { passive: true, capture: true });
+                element.addEventListener('pointerdown', function () { settlesUntil = 0; heldPlace = null; owed = 0; if (!isResting) isHeldShort = false; }, { passive: true, capture: true });
                 element.addEventListener('touchstart', onTouch, { passive: true, capture: true });
-                new ResizeObserver(onResize).observe(element);
+                new ResizeObserver(onObserved).observe(element);
                 isWriting = document.body.hasAttribute(C.generatingAttr);
                 wasFull = isFull();
                 new MutationObserver(onBodyChanged).observe(document.body, { attributes: true, attributeFilter: [C.generatingAttr, 'class'] });

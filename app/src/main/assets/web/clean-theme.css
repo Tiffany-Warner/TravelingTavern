@@ -50,7 +50,8 @@
                               while that isn't 1
      body.tt-has-bg           SillyTavern has a chat background image
      body.tt-vn               visual novel mode (visual-novel.js); .tt-vn-immersion: text without boxes, .tt-vn-full: text up to
-                              the top edge, .tt-vn-rest: that at rest, below the face, .tt-vn-fading: while rest begins or ends.
+                              the top edge, .tt-vn-rest: that at rest, below the face, .tt-vn-fading: while rest begins or ends,
+                              .tt-vn-typing: the keyboard is open, never together with .tt-vn-full.
                               --tt-vn-top: where the messages begin (in Full screen at rest), --tt-vn-tint: the character's color
      --tt-bg-size, --tt-bg-y  #bg1's picture size and offset at the tallest page height (on <html>)
      .tt-swipe-end            on the latest message while it shows its last reply
@@ -1327,9 +1328,17 @@ body.tt-clean.tt-vn :is(#bg1, #expression-wrapper) {
     display: none !important;
 }
 
-/* At least 240px for the messages when the keyboard is open. */
+/* At least this much for the messages, however low the page is. */
+body.tt-clean.tt-vn {
+    --tt-vn-room: 240px;
+}
+
+body.tt-clean.tt-vn-typing {
+    --tt-vn-room: 120px;
+}
+
 body.tt-clean.tt-vn #sheld {
-    --tt-vn-start: max(0px, min(var(--tt-vn-top, 0px), 100dvh - 240px));
+    --tt-vn-start: max(0px, min(var(--tt-vn-top, 0px), 100dvh - var(--tt-vn-room)));
     top: var(--tt-vn-start) !important;
     height: calc(100dvh - var(--tt-vn-start)) !important;
     max-height: calc(100dvh - var(--tt-vn-start)) !important;
@@ -1373,7 +1382,7 @@ body.tt-clean.tt-vn-full #chat {
    the whole height made that slow. */
 body.tt-clean.tt-vn-full:is(.tt-vn-rest, .tt-vn-fading) #chat {
     /* As high as Half screen's start. */
-    --tt-vn-line: max(0px, min(var(--tt-vn-top, 0px), 100dvh - 240px));
+    --tt-vn-line: max(0px, min(var(--tt-vn-top, 0px), 100dvh - var(--tt-vn-room)));
     -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / var(--tt-vn-above)) var(--tt-vn-line), #000000 calc(var(--tt-vn-line) + 48px));
     mask-image: linear-gradient(to bottom, rgb(0 0 0 / var(--tt-vn-above)) var(--tt-vn-line), #000000 calc(var(--tt-vn-line) + 48px));
 }
@@ -1453,6 +1462,11 @@ body.tt-clean.tt-vn-immersion #tt-typing {
 
 body.tt-clean.tt-vn #chat .stmb_memory_boundary_divider {
     color: var(--tt-on-picture);
+}
+
+/* With the keyboard open, the row and the name under the newest message are away: its text needs the room. */
+body.tt-clean.tt-vn-typing #chat .mes.last_mes :is(#tt-latest-actions, .swipe_left, .swipe_right, .swipes-counter, .tt-latest-name) {
+    display: none !important;
 }
 
 /* While a reply is written, nothing stands under it: SillyTavern's end of the chat is then the end of its text, and the user's own

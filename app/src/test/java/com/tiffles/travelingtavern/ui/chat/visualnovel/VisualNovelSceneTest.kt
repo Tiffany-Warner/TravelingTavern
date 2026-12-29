@@ -11,8 +11,10 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.usecase.expressions.ShownExpression
 import com.tiffles.travelingtavern.ui.chat.ChatUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VisualNovelSceneTest {
@@ -62,8 +64,8 @@ class VisualNovelSceneTest {
 
     @Test
     fun `the page gets the look, and none where the mode steps aside`() {
-        fun look(settings: VisualNovelSettings, isPicking: Boolean = false, isTallEnough: Boolean = true, isKeyboardOpen: Boolean = false) =
-            settings.pageLook(isPicking, isTallEnough, halfTop = 232, tint = "#1e1428", isKeyboardOpen = isKeyboardOpen)
+        fun look(settings: VisualNovelSettings, isPicking: Boolean = false, isTallEnough: Boolean = true, isTyping: Boolean = false) =
+            settings.pageLook(isPicking, isTallEnough, top = 232, tint = "#1e1428", isTyping = isTyping)
 
         val on = VisualNovelSettings(isOn = true)
         assertEquals(PageVisualNovel(immersion = false, full = false, top = 232, tint = "#1e1428"), look(on))
@@ -71,8 +73,9 @@ class VisualNovelSceneTest {
             PageVisualNovel(immersion = true, full = true, top = 232, tint = "#1e1428"),
             look(on.copy(messages = MessageLook.Immersion, room = TextRoom.FullScreen))
         )
-        assertEquals("only Full screen needs to know of the keyboard", look(on), look(on, isKeyboardOpen = true))
-        assertEquals(true, look(on.copy(room = TextRoom.FullScreen), isKeyboardOpen = true)?.keyboard)
+        TextRoom.entries.forEach {
+            assertEquals(PageVisualNovel(immersion = false, full = false, top = 232, tint = "#1e1428", typing = true), look(on.copy(room = it), isTyping = true))
+        }
         assertNull(look(on.copy(isOn = false)))
         assertNull(look(on, isPicking = true))
         assertNull(look(on, isTallEnough = false))
@@ -84,6 +87,18 @@ class VisualNovelSceneTest {
         stages.set("a", ChatStage(null, Rgb(1, 2, 3)))
         stages.set("b", ChatStage(null, tint = null))
         assertEquals(NeutralTint, stages.tint)
+    }
+
+    @Test
+    fun `only the chat's own keyboard counts, and until it is closed`() {
+        val stages = ChatStages()
+        fun after(isOpen: Boolean, hasFocus: Boolean): Boolean = stages.apply { onKeyboard(isOpen, hasFocus) }.isTyping
+        assertFalse("no chat is on view", after(isOpen = true, hasFocus = true))
+        stages.set("a", ChatStage(null))
+        assertFalse("a sheet's field", after(isOpen = true, hasFocus = false))
+        assertTrue(after(isOpen = true, hasFocus = true))
+        assertTrue("the notifications were pulled down", after(isOpen = true, hasFocus = false))
+        assertFalse(after(isOpen = false, hasFocus = true))
     }
 
     @Test

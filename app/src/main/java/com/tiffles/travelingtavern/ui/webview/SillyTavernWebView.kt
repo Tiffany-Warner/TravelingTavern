@@ -14,12 +14,10 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
@@ -48,6 +46,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
 import com.tiffles.travelingtavern.ui.chat.visualnovel.HALF_TEXT_TOP
+import com.tiffles.travelingtavern.ui.chat.visualnovel.TYPING_TEXT_TOP
 import com.tiffles.travelingtavern.ui.chat.visualnovel.isTallEnoughForPicture
 import com.tiffles.travelingtavern.ui.chat.visualnovel.pageLook
 import com.tiffles.travelingtavern.ui.chat.visualnovel.toColor
@@ -68,7 +67,6 @@ import kotlin.math.roundToInt
  * opaque and consume touches. Full SillyTavern shows SillyTavern's sign-in page instead of
  * covering it, so the user can sign in there. [stages]: the chat on view, for the page's look in visual novel mode.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SillyTavernWebView(
     revealed: Boolean,
@@ -84,9 +82,9 @@ fun SillyTavernWebView(
     val visualNovelLook = visualNovel?.pageLook(
         isPicking = stages.current?.isPicking == true,
         isTallEnough = isTallEnoughForPicture(),
-        halfTop = pageHalfTop(stages.shellTop),
+        top = pageTextTop(stages.shellTop, if (stages.isTyping) TYPING_TEXT_TOP else HALF_TEXT_TOP),
         tint = stages.tint.toHex(),
-        isKeyboardOpen = WindowInsets.isImeVisible
+        isTyping = stages.isTyping
     )
     LaunchedEffect(visualNovel != null, visualNovelLook) { if (visualNovel != null) viewModel.setVisualNovel(visualNovelLook) }
     // Without boxes the text is light in both themes, and so is all that keeps a card.
@@ -213,12 +211,12 @@ private fun ColorScheme.toPageTheme() = PageTheme(
     )
 )
 
-/** Where messages begin in visual novel mode's Half screen, in dp from the page's top edge. [shellTop]: see [ChatStages.shellTop]. */
+/** Where messages that begin at [part] of the window's height do so in dp from the page's top edge. [shellTop]: see [ChatStages.shellTop]. */
 @Composable
-private fun pageHalfTop(shellTop: Int): Int {
+private fun pageTextTop(shellTop: Int, part: Float): Int {
     val density = LocalDensity.current
     val statusBar = (WindowInsets.systemBars.union(WindowInsets.displayCutout).getTop(density) - shellTop).coerceAtLeast(0)
-    val fromTop = LocalWindowInfo.current.containerSize.height * HALF_TEXT_TOP
+    val fromTop = LocalWindowInfo.current.containerSize.height * part
     return ((fromTop - statusBar) / density.density - ChatChromeHeight.value).roundToInt().coerceAtLeast(0)
 }
 

@@ -21,9 +21,9 @@ class PageThemeStore @Inject constructor() {
 /**
  * How the page looks in visual novel mode, over the picture the app draws behind it. [immersion]: text without boxes. [full]: text up
  * to the page's top edge, except at rest; else, and at rest, from [top] (dp) down. [tint]: the character's color as `#rrggbb`.
- * [keyboard]: whether it is open, told only with [full], where it ends the rest.
+ * [typing]: the keyboard is open; never together with [full], and the row under the newest message is away.
  */
-data class PageVisualNovel(val immersion: Boolean, val full: Boolean, val top: Int, val tint: String, val keyboard: Boolean = false)
+data class PageVisualNovel(val immersion: Boolean, val full: Boolean, val top: Int, val tint: String, val typing: Boolean = false)
 
 /**
  * [colors] maps a camelCase name (e.g. `primaryContainer`) to `#rrggbb`; the page turns it into

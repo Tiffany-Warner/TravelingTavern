@@ -11,7 +11,7 @@ import org.junit.Test
 /** A phone of 412 x 915 dp, 1 px per dp, with the keyboard closed and open. */
 class PictureShadeTest {
 
-    private val closed = PicturePlaces(height = 915f, pictureBottom = 618f, halfTop = 915 * HALF_TEXT_TOP, barBottom = 88f, inputTop = 780f, dp = 1f)
+    private val closed = PicturePlaces(height = 915f, pictureBottom = 618f, halfTop = 915 * HALF_TEXT_TOP, barBottom = 88f, inputTop = 780f, dp = 1f, typingTop = 915 * TYPING_TEXT_TOP)
     private val open = closed.copy(inputTop = 520f)
     private val white = Rgb.White
 
@@ -76,6 +76,44 @@ class PictureShadeTest {
                 assertEquals((alphaAt(y.toFloat(), half) + alphaAt(y.toFloat(), full)) / 2, alphaAt(y.toFloat(), between), 0.001)
             }
         }
+    }
+
+    @Test
+    fun `while typing every look leaves the face free, and text can be read on a white picture`() {
+        val top = typingTextTop(open)
+        assertEquals(915 * 0.22f, top, 0.01f)
+        looks.forEach { (look, room) ->
+            val stops = pictureShade(look, room, open, rest = 0f, typing = 1f)
+            assertEquals("as in Half screen", pictureShade(look, TextRoom.HalfScreen, open, typing = 1f), stops)
+            assertEquals(0.0, alphaAt(130f, stops), 0.0)
+            val base = if (look == MessageLook.Immersion) pictureTint(white) else dark
+            (top.toInt() + 1..open.inputTop.toInt() step 4).forEach { y ->
+                val contrast = white.contrastOn(base.over(white, alphaAt(y.toFloat(), stops)))
+                assertTrue("$look at $y: $contrast", contrast >= if (look == MessageLook.Immersion) 7.0 else 4.5)
+            }
+            (0..88 step 4).plus(open.inputTop.toInt()..915 step 5).forEach { y ->
+                assertTrue("$look at $y", barText.contrastOn(base.over(white, alphaAt(y.toFloat(), stops))) >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun `the smaller picture ends its face above the messages`() {
+        listOf(24f, 40f, 52f).forEach { bar ->
+            val scale = typingScale(bar, 618f, 201f)
+            assertTrue("$bar: $scale", scale in 0.4f..0.7f)
+            assertTrue("$bar", bar + scale * 618f * 0.48f <= 201.01f)
+        }
+        assertEquals("never larger than this", 0.7f, typingScale(0f, 618f, 600f), 0f)
+        assertEquals("nor smaller", 0.25f, typingScale(50f, 618f, 60f), 0f)
+        // An unfolded foldable, 674 x 841.
+        assertTrue("the chin is above the text", 24 + typingScale(24f, 1011f, 185f) * 1011 * 0.48f <= 185.1f)
+    }
+
+    @Test
+    fun `messages above a high keyboard keep some room, never behind the top bar`() {
+        assertEquals(180f, typingTextTop(open.copy(inputTop = 300f)), 0.01f)
+        assertEquals(88f, typingTextTop(open.copy(inputTop = 150f)), 0.01f)
     }
 
     @Test

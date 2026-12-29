@@ -90,6 +90,7 @@ import com.tiffles.travelingtavern.ui.characters.expressions.ExpressionsScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksScreen
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatTypingEffect
 import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelPicture
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
@@ -161,6 +162,7 @@ fun TravelingTavernNavHost(
     val reselectEvents = remember { TabReselectEvents() }
     var inputBarHeight by remember { mutableStateOf(DefaultChatInputBarHeight) }
     val stages = remember { ChatStages() }
+    ChatTypingEffect(stages)
 
     // Over the whole Scaffold, tab bar included, so the parked scrim covers it all.
     LeaseGuard(modifier = modifier) { leaseSnackbarHost ->
@@ -188,7 +190,7 @@ fun TravelingTavernNavHost(
                 Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { stages.shellTop = it.positionInWindow().y.roundToInt() }) {
                     stages.current?.scene?.let {
                         val isAtRest by webViewModel.isChatAtRest.collectAsStateWithLifecycle()
-                        VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest)
+                        VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest, isTyping = stages.isTyping)
                     }
                     SillyTavernWebView(
                         revealed = pageChrome.revealed,
