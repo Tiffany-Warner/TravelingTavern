@@ -239,6 +239,7 @@ fun ChatScreen(
     val scene by sceneViewModel.uiState.collectAsStateWithLifecycle()
     val voiceNote by voiceNoteViewModel.uiState.collectAsStateWithLifecycle()
     val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
+    val realTimeOn by realTimeViewModel.isOn.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
     val visualNovel by visualNovelViewModel.uiState.collectAsStateWithLifecycle()
@@ -407,6 +408,7 @@ fun ChatScreen(
         picking = picking,
         mindReadOn = scene.mindRead == true,
         clockCity = realTime.clockCity,
+        realTimeOn = realTimeOn,
         memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingReview = waitingReview,
         jobNotice = memoryJobs.notice,
@@ -624,6 +626,7 @@ fun ChatContent(
     picking: ChatPickUiState? = null,
     mindReadOn: Boolean = false,
     clockCity: City? = null,
+    realTimeOn: Boolean? = null,
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -652,7 +655,8 @@ fun ChatContent(
                             enabled = ready?.menuEnabled == true,
                             chatShown = ready != null,
                             canEdit = character != null,
-                            memoryBooksOn = memoryBooksOn
+                            memoryBooksOn = memoryBooksOn,
+                            realTimeOn = realTimeOn
                         ),
                         clockCity = clockCity,
                         visualNovelOn = visualNovelOn,

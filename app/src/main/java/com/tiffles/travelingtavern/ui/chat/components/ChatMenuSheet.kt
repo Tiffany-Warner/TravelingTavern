@@ -35,9 +35,15 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * What Chat's ⋮ offers: [enabled] for what saves the chat (it waits for a reply); [chatShown] for reads of the
- * open chat; [canEdit] once the character is known; [memoryBooksOn] adds Memories.
+ * open chat; [canEdit] once the character is known; [memoryBooksOn] adds Memories; [realTimeOn]: null while that isn't known.
  */
-data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val canEdit: Boolean, val memoryBooksOn: Boolean)
+data class ChatMenuState(
+    val enabled: Boolean,
+    val chatShown: Boolean,
+    val canEdit: Boolean,
+    val memoryBooksOn: Boolean,
+    val realTimeOn: Boolean? = null
+)
 
 /** What Chat's ⋮ opens. New chat shows its choices in the same sheet; any other tap closes it first. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,31 +61,38 @@ fun ChatMenuSheet(state: ChatMenuState, actions: ChatActions, onDismiss: () -> U
 
 /**
  * The menu's tiles. New chat, Lorebook and Real time wait while a reply is written, as they save the chat. Edit character
- * doesn't: only its Save waits.
+ * doesn't: only its Save waits. New chat and Real time have a line that says that a tap changes nothing yet, and what is set.
  */
 @Composable
 private fun ChatMenuContent(state: ChatMenuState, actions: ChatActions, onNewChat: () -> Unit, closeThen: (() -> Unit) -> Unit) {
-    fun tile(@DrawableRes icon: Int, @StringRes label: Int, enabled: Boolean, onClick: () -> Unit): @Composable (Modifier) -> Unit =
-        { modifier -> IconTile(icon, stringResource(label), onClick, modifier, enabled) }
+    fun tile(@DrawableRes icon: Int, @StringRes label: Int, enabled: Boolean, line: String = "", onClick: () -> Unit): @Composable (Modifier) -> Unit =
+        { modifier -> IconTile(icon, stringResource(label), onClick, modifier, enabled, line = line) }
 
     SheetColumn(R.string.chat_menu_title) {
         TileGrid(
             columns = 3,
             tiles = listOfNotNull(
-                tile(R.drawable.ic_add_comment, R.string.chat_new_title, state.enabled, onNewChat),
+                tile(R.drawable.ic_add_comment, R.string.chat_new_title, state.enabled, stringResource(R.string.chat_new_line), onNewChat),
                 if (state.memoryBooksOn) {
                     tile(R.drawable.ic_bookmark_outline, R.string.memories_menu, state.chatShown) { closeThen(actions.onOpenMemories) }
                 } else {
                     null
                 },
                 tile(R.drawable.ic_book_outline, R.string.chat_lorebook_menu, state.enabled) { closeThen(actions.onOpenLorebook) },
-                tile(R.drawable.ic_schedule, R.string.real_time_menu, state.enabled) { closeThen(actions.onOpenRealTime) },
+                tile(R.drawable.ic_schedule, R.string.real_time_menu, state.enabled, realTimeLine(state.realTimeOn)) { closeThen(actions.onOpenRealTime) },
                 tile(R.drawable.ic_format_size, R.string.chat_display_menu, state.chatShown) { closeThen(actions.onOpenChatDisplay) },
                 tile(R.drawable.ic_edit, R.string.edit_character_menu, state.canEdit) { closeThen(actions.onEditCharacter) }
             ),
             modifier = Modifier.padding(top = 8.dp)
         )
     }
+}
+
+@Composable
+private fun realTimeLine(isOn: Boolean?): String = when (isOn) {
+    null -> ""
+    true -> stringResource(R.string.real_time_menu_on)
+    false -> stringResource(R.string.real_time_menu_off)
 }
 
 /** The three ways to a new chat. Only Delete and restart loses anything, and it asks first. */
@@ -121,7 +134,7 @@ private fun SheetColumn(@StringRes title: Int, content: @Composable ColumnScope.
     }
 }
 
-private val previewState = ChatMenuState(enabled = true, chatShown = true, canEdit = true, memoryBooksOn = true)
+private val previewState = ChatMenuState(enabled = true, chatShown = true, canEdit = true, memoryBooksOn = true, realTimeOn = false)
 
 @Preview(name = "Menu · light", showBackground = true)
 @Preview(name = "Menu · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

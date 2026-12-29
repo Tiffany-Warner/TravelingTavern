@@ -6,9 +6,12 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -253,6 +256,23 @@ class ChatContentTest {
             composeRule.onNodeWithText(string(it)).assertIsNotEnabled()
         }
         composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertIsEnabled()
+    }
+
+    @Test
+    fun newChatAndRealTimeSayWhatATapDoesOrWhatIsSet() {
+        val realTimeOn = mutableStateOf<Boolean?>(null)
+        composeRule.setContent {
+            TravelingTavernTheme { ChatContent(ChatUiState.Ready(bob), input = "", actions = actions, realTimeOn = realTimeOn.value) }
+        }
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.chat_new_title)).assert(hasText(string(R.string.chat_new_line)))
+        val realTime = composeRule.onNodeWithText(string(R.string.real_time_menu))
+        realTime.assertTextEquals(string(R.string.real_time_menu))
+        realTimeOn.value = true
+        realTime.assert(hasText(string(R.string.real_time_menu_on)))
+        realTimeOn.value = false
+        realTime.assert(hasText(string(R.string.real_time_menu_off)))
+        assertEquals(emptyList<String>(), calls)
     }
 
     @Test

@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,7 +56,10 @@ fun TileGrid(columns: Int, tiles: List<@Composable (Modifier) -> Unit>, modifier
 fun Modifier.tileBackground(isOn: Boolean = false): Modifier = clip(MaterialTheme.shapes.large)
     .background(if (isOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
 
-/** An icon over a label. [isSelected]: null for a button, else whether this one of several choices is picked. */
+/**
+ * An icon over a label. [isSelected]: null for a button, else whether this one of several choices is picked. [line]: a few words
+ * under the label; empty keeps the room for one, so that a tile without words lines up with one that has them.
+ */
 @Composable
 fun IconTile(
     @DrawableRes iconRes: Int,
@@ -63,7 +67,8 @@ fun IconTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    isSelected: Boolean? = null
+    isSelected: Boolean? = null,
+    line: String? = null
 ) {
     val tap = if (isSelected == null) {
         Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -82,9 +87,22 @@ fun IconTile(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(painterResource(iconRes), contentDescription = null, tint = color)
-        Text(label, style = MaterialTheme.typography.labelLarge, color = color, textAlign = TextAlign.Center)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = color, textAlign = TextAlign.Center)
+            line?.let { TileLine(it, isSelected == true) }
+        }
     }
 }
+
+@Composable
+private fun TileLine(text: String, isOnAccent: Boolean) = Text(
+    text = text,
+    style = MaterialTheme.typography.bodySmall,
+    color = if (isOnAccent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+    // Nothing to read for TalkBack when it only keeps the room.
+    modifier = if (text.isEmpty()) Modifier.clearAndSetSemantics {} else Modifier
+)
 
 /** How much of a tile's content is left to see while it can't be tapped. */
 const val TILE_DISABLED_ALPHA = 0.38f

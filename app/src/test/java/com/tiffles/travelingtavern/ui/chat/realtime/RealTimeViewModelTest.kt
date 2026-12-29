@@ -339,6 +339,28 @@ class RealTimeViewModelTest {
     }
 
     @Test
+    fun `whether it is on is what the card has, and unknown before and with a newer version's setting`() = runTest(dispatcher) {
+        val vm = viewModel()
+        backgroundScope.launch(dispatcher) { vm.isOn.collect {} }
+        assertNull(vm.isOn.value)
+        realTime.inPage = Result.success(RealTime(isOn = false))
+        vm.onScreenShown()
+        assertEquals(false, vm.isOn.value)
+
+        realTime.saved = Result.success(RealTime(isOn = false))
+        vm.open()
+        realTime.saveGate = CompletableDeferred()
+        vm.setOn(true)
+        assertEquals("not saved yet", false, vm.isOn.value)
+        realTime.saveGate?.complete(Unit)
+        assertEquals(true, vm.isOn.value)
+
+        realTime.inPage = Result.success(RealTime(isNewer = true))
+        vm.onScreenShown()
+        assertNull(vm.isOn.value)
+    }
+
+    @Test
     fun `the clock waits for the next full minute`() {
         val time = ZonedDateTime.of(2026, 12, 25, 1, 12, 59, 999_000_000, ZoneId.of("UTC"))
         assertEquals(1.milliseconds, time.untilNextMinute())

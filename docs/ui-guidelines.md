@@ -78,7 +78,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Info icons:** a circled i right after a label (`InfoIcon`, `TextWithInfo`, or `SwitchRow`'s `info`), centered on its line, opens a small sheet (`InfoSheet`: title, a few plain sentences, an optional quiet last line). Its 48dp touch area doesn't push the lines around it apart; each has its own TalkBack label. For something a new user can't know, not for every setting (1.3.0)
 - **Overflow menus:** a ⋮ (or a persona card's horizontal ⋯) opens a dropdown anchored under it, not a sheet
     - Exception: Chat's ⋮ opens a sheet with tiles (1.15.9)
-- **Tiles in a sheet:** a few things to pick from, each with an icon (`TileGrid`, `IconTile`): 16dp corners, no border, 8dp apart, on `surfaceContainerHigh`; all of a row are equally tall. Three in a row with an icon over a short label, or two with a line of text too (`SceneTile`). Above font scale 1.3 there is one less in a row (1.15.9, approved mockup)
+- **Tiles in a sheet:** a few things to pick from, each with an icon (`TileGrid`, `IconTile`): 16dp corners, no border, 8dp apart, on `surfaceContainerHigh`; all of a row are equally tall. Three in a row with an icon over a short label, or two with a line of text too (`SceneTile`). Above font scale 1.3 there is one less in a row (1.15.9, approved mockup). A tile that opens choices but could be taken for one that acts at once has a few words under its label that say so; one that speaks for itself has none (1.15.11, approved mockup)
 - **Motion:** Material defaults only; no custom animations until a later polish pass
 
 ## Screen Map
@@ -89,7 +89,7 @@ Where each core feature lives in the app:
 |---|---|
 | Recent conversations | **Chats** tab (default) |
 | A character's chats apart | Chats (1.11.2): when a character has several chats, a line under the name says when each started ("Started Dec 12", with the time when two started that day), with Branch 1 or Checkpoint 1 for a copy, or the name its file was given in SillyTavern. A chat the user named always shows its name in front: "Beach trip · Started Dec 12" |
-| Chat's menu | Chat → ⋮ (1.15.9): a sheet with tiles: New chat, Memories (only while Memory Books is on), Lorebook, Real time, Chat display and Edit character. What saves the chat is off while a reply is written |
+| Chat's menu | Chat → ⋮ (1.15.9): a sheet with tiles: New chat, Memories (only while Memory Books is on), Lorebook, Real time, Chat display and Edit character. A line under New chat, Choose how, says that a tap starts nothing yet, and one under Real time says On or Off (1.15.11). What saves the chat is off while a reply is written |
 | New chat | Chat → ⋮ → New chat (1.15.9), in the same sheet: Start fresh, at once, as the old chat stays in the list; Continue in a new chat; and Delete and restart in red, after the red dialog |
 | Name a chat | Chats → press and hold a chat → Rename (1.11.2): a dialog with one field; saving it empty removes the name. Kept on this phone only |
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |

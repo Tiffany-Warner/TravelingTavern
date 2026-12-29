@@ -337,6 +337,7 @@
     <string name="chat_restart">Delete and restart</string>
     <string name="chat_menu_title">Chat</string>
     <string name="chat_new_title">New chat</string>
+    <string name="chat_new_line">Choose how</string>
     <string name="chat_start_fresh">Start fresh</string>
     <string name="chat_start_fresh_detail">This chat stays in your list</string>
     <string name="chat_continue_detail">Takes the memories along</string>
@@ -541,6 +542,8 @@
     <string name="character_lorebooks_add_failed">Couldn\'t add that. Try again.</string>
     <string name="character_lorebooks_untie_failed">Couldn\'t untie %1$s.</string>
     <string name="real_time_menu">Real time</string>
+    <string name="real_time_menu_on">On</string>
+    <string name="real_time_menu_off">Off</string>
     <string name="real_time_title">Real time</string>
     <string name="real_time_on">Knows the real time</string>
     <string name="real_time_on_detail">%1$s knows what day and time it is when they reply.</string>
