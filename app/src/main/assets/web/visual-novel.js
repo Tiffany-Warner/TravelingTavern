@@ -203,10 +203,10 @@
         /**
          * SillyTavern keeps the lower edge of the chat when its height changes, which can push the field of an edited message out at the
          * top. One that is higher than the room only has to show a part: the browser follows the cursor in it. One the user scrolled
-         * out of view stays there.
+         * out of view stays there. It counts with visual novel mode off too.
          */
         function keepEditorInView(element) {
-            if (!isOn() || isEditorLeft || !editedMessage(element)) return;
+            if (!document.body.classList.contains(S.cleanClass) || isEditorLeft || !editedMessage(element)) return;
             const field = document.activeElement.getBoundingClientRect();
             const chatBox = element.getBoundingClientRect();
             const top = chatBox.top + readableFrom();
