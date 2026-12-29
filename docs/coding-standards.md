@@ -156,7 +156,9 @@
     - Without an emulator they run in Robolectric, which has no real keyboard. Every test class needs `@RunWith(AndroidJUnit4::class)`. Its settings, with the screen size, are in `app/src/test/resources`; a dialog with a text field that ends in `AppNotIdleException` needs the small screen, set for its package there. A test that only a real Android can pass skips itself (`assumeFalse(Build.FINGERPRINT == "robolectric")`)
 - A command in `BridgeClient` gets a line in `BridgeClientCommandsTest`: exactly what is written into the page, with a different value for every argument
 - Page scripts (`assets/web/*.js`): `node --test "app/src/test/js/*.test.cjs"` (Node 22 or newer, nothing to install; GitHub runs it too). `contract.test.cjs` compares the calls and messages of the app with those of the page
-    - `page.cjs` runs a script in an empty stand-in for SillyTavern's page, so parts that only work something out (what a text means, what a request holds) are tested there. What needs SillyTavern or a drawn chat stays with the manual check
+    - `page.cjs` runs a script in an empty stand-in for SillyTavern's page, so parts that only work something out (what a text means, what a request holds) are tested there. What needs a drawn chat stays with the manual check
+    - `sillytavern.cjs` is a stand-in for SillyTavern itself: a server, the page's copies, the functions `bridge.js` calls, and time that only passes when a test says so. Use it for anything in `bridge.js` that saves, deletes, opens a chat or asks the model: tap as the app does, then look at what the server has. `server.down` makes requests fail, `server.slow` makes them slow. When SillyTavern changes a function the bridge calls, change it there too
+    - A bug that is known and not fixed yet is a test marked `todo`: it doesn't fail the run, and the mark goes with the fix
 - WebView/bridge: verify manually on a device or emulator against a separate SillyTavern test install, never the server in daily use; note what was checked
 
 ## Quality

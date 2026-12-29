@@ -8,13 +8,47 @@ const vm = require('node:vm');
 const MAIN = path.join(__dirname, '../../main');
 const KOTLIN = path.join(MAIN, 'java/com/tiffles/travelingtavern');
 
-function emptyElement() {
-    return {
-        style: { setProperty() {}, removeProperty() {} }, dataset: {}, children: [], childNodes: [],
+/** An element that finds nothing and does nothing, but keeps its attributes. [extra]: what a test wants to be different. */
+function emptyElement(extra) {
+    const attributes = new Map();
+    return Object.assign({
+        style: { display: '', setProperty() {}, removeProperty() {} }, dataset: {}, children: [], childNodes: [], value: '',
+        scrollHeight: 0, scrollTop: 0, clientHeight: 0,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-        addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null,
-        appendChild: (child) => child, append() {}, remove() {}, matches: () => false, closest: () => null,
+        addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+        setAttribute: (name, value) => { attributes.set(name, String(value)); }, removeAttribute: (name) => { attributes.delete(name); },
+        getAttribute: (name) => attributes.get(name) ?? null, hasAttribute: (name) => attributes.has(name),
+        appendChild: (child) => child, insertBefore: (child) => child, append() {}, remove() {}, matches: () => false, closest: () => null, contains: () => false,
         querySelector: () => null, querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, height: 0, width: 0 }),
+    }, extra);
+}
+
+/** Time that only passes in `advance`, which runs the timers that are due on the way. */
+function makeClock() {
+    const timers = new Map();
+    let now = 0;
+    let lastId = 0;
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    return {
+        now: () => now,
+        pending: () => timers.size,
+        setTimeout(work, ms) { timers.set(++lastId, { at: now + Math.max(0, ms || 0), work }); return lastId; },
+        clearTimeout(id) { timers.delete(id); },
+        async advance(ms) {
+            const end = now + ms;
+            for (;;) {
+                await settle();
+                let next = null;
+                for (const [id, timer] of timers) if (timer.at <= end && (!next || timer.at < next[1].at)) next = [id, timer];
+                if (!next) break;
+                timers.delete(next[0]);
+                now = next[1].at;
+                next[1].work();
+            }
+            now = end;
+            await settle();
+        },
     };
 }
 
@@ -29,7 +63,7 @@ function emptyPage() {
         navigator: { userAgent: '' },
         document: {
             ...emptyElement(), readyState: 'complete', body: emptyElement(), head: emptyElement(), documentElement: emptyElement(),
-            createElement: emptyElement, getElementById: () => null,
+            createElement: () => emptyElement(), getElementById: () => null,
         },
         MutationObserver: class { observe() {} disconnect() {} },
         ResizeObserver: class { observe() {} disconnect() {} },
@@ -44,9 +78,10 @@ function emptyPage() {
     return vm.createContext(page);
 }
 
-/** Runs the script [name] of assets/web in [page]. */
+/** Runs the script [name] of assets/web in [page]. Its `import(…)` becomes [page]'s own `importModule(…)`: there is no server to load a module from. */
 function run(page, name) {
-    vm.runInContext(fs.readFileSync(path.join(MAIN, 'assets/web', name), 'utf8'), page, { filename: name });
+    const source = fs.readFileSync(path.join(MAIN, 'assets/web', name), 'utf8').replace(/\bimport\(/g, 'importModule(');
+    vm.runInContext(source, page, { filename: name });
 }
 
 /** An empty page after the scripts [names] ran in it, in that order. */
@@ -67,4 +102,4 @@ function plain(value) {
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
-module.exports = { KOTLIN, MAIN, emptyPage, pageWith, plain, run, scriptsInOrder };
+module.exports = { KOTLIN, MAIN, emptyElement, emptyPage, makeClock, pageWith, plain, run, scriptsInOrder };
