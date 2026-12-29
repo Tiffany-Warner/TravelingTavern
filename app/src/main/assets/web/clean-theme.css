@@ -37,7 +37,8 @@
                               a sibling of <body>, not inside it (verified on EchoText 1.2.6)
      .mes_buttons, .extraMesButtons (.mes_stmb_start, .mes_stmb_end), .swipes-counter  a message's own buttons
                               (SillyTavern's, and Memory Books' scene arrows, verified on 9.4.0)
-     .stmb_memory_boundary_divider  Memory Books' line where memories end
+     .stmb_memory_boundary_divider  Memory Books' line where memories end, first in the message it stands above
+                              (.stmb_memory_boundary_target)
      --mainFontSize           SillyTavern's chat font size (user settings)
      .toast, .action-loader-toast[data-slug]  SillyTavern's notices, and what one with a Stop button is for (verified on 1.19.1 and 1.20.1)
    Added by bridge.js:
@@ -923,6 +924,20 @@ body.tt-clean #tt-scroll-newest svg {
     width: 24px;
     height: 24px;
     fill: currentColor;
+}
+
+/* ---- Memory Books' line where memories end: in its own room above the card, never across it. The latest message is only as
+   wide as its card, which can be too narrow for the line's words. */
+
+body.tt-clean:not(.tt-picking) #chat .mes.stmb_memory_boundary_target {
+    padding-top: 28px;
+}
+
+body.tt-clean #chat .stmb_memory_boundary_divider {
+    top: 6px;
+    left: 4px;
+    right: auto;
+    width: max(100% - 8px, 240px);
 }
 
 /* ---- Choosing messages for a memory: the chat's own buttons go, so a tap only picks; the range's
