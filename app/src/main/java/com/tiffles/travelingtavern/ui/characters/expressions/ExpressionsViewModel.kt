@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.expressions.Emotion
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionPicture
@@ -16,20 +15,25 @@ import com.tiffles.travelingtavern.domain.repository.EmotionRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.PickedExpressionRepository
+import com.tiffles.travelingtavern.domain.usecase.connection.IsServerInReachUseCase
 import com.tiffles.travelingtavern.domain.usecase.expressions.AddExpressionsFromZipUseCase
 import com.tiffles.travelingtavern.ui.components.PicturesProblem
+import com.tiffles.travelingtavern.ui.components.PicturesReader
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -43,10 +47,11 @@ import kotlin.time.Duration.Companion.seconds
 class ExpressionsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     characters: CharacterRepository,
-    private val page: PageRepository,
+    page: PageRepository,
     private val expressions: ExpressionRepository,
     private val picked: PickedExpressionRepository,
     private val addFromZip: AddExpressionsFromZipUseCase,
+    private val isServerInReach: IsServerInReachUseCase,
     private val emotions: EmotionRepository
 ) : ViewModel() {
 
@@ -54,12 +59,15 @@ class ExpressionsViewModel @Inject constructor(
 
     private val state = MutableStateFlow(ExpressionsUiState())
 
+    private val reader = PicturesReader(viewModelScope, page, isChanging = { state.value.isChanging }, read = ::read)
+
     val uiState: StateFlow<ExpressionsUiState> = combine(
-        state, characters.characters, page.pageState, emotions.preparation
-    ) { now, library, pageState, preparation ->
+        state, characters.characters, reader.status, emotions.preparation
+    ) { now, library, status, preparation ->
         now.copy(
             name = library?.find { it.id == characterId }?.name.orEmpty(),
-            problem = (pageState as? PageState.Error)?.let { PicturesProblem.NotConnected(it.error) } ?: now.problem,
+            problem = status.problem,
+            isConnecting = status.isConnecting,
             preparation = preparation
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ExpressionsUiState())
@@ -67,43 +75,25 @@ class ExpressionsViewModel @Inject constructor(
     private val _events = Channel<ExpressionEvent>(Channel.BUFFERED)
     val events: Flow<ExpressionEvent> = _events.receiveAsFlow()
 
-    private var loading: Job? = null
-
-    /** A load was asked for during a change, or the list wasn't read after it: it follows once the change is over. */
-    private var loadsAfterChange = false
     private var zipWork: Job? = null
 
-    init {
-        // A page that starts again has forgotten what it was asked.
-        viewModelScope.launch { page.pageReady.collect { load() } }
-    }
+    fun onShown() = reader.onShown()
 
-    /** Reads the pictures again. What was read before stays meanwhile, and also when it fails. */
-    fun load() {
-        loading?.cancel()
-        if (state.value.isChanging) {
-            loadsAfterChange = true
-            return
-        }
-        loading = viewModelScope.launch {
-            val result = expressions.load(characterId, hadSome = !state.value.pictures.isNullOrEmpty())
-            state.update { now ->
-                when (result) {
-                    is ExpressionsResult.Loaded -> now.withPictures(result.pictures).copy(asksAi = result.asksAi)
-                    ExpressionsResult.NoAnswer -> now.copy(problem = PicturesProblem.NotConnected(PageError.Unreachable))
-                    ExpressionsResult.LoginRefused -> now.copy(problem = PicturesProblem.NotConnected(PageError.AuthFailed))
-                    ExpressionsResult.Failed -> now.copy(problem = PicturesProblem.NotLoaded)
-                }
+    fun onHidden() = reader.onHidden()
+
+    fun retry() = reader.retry()
+
+    /** What was read before stays meanwhile, and also when it fails. */
+    private suspend fun read(): PicturesProblem? =
+        when (val result = expressions.load(characterId, hadSome = !state.value.pictures.isNullOrEmpty())) {
+            is ExpressionsResult.Loaded -> {
+                state.update { it.withPictures(result.pictures).copy(asksAi = result.asksAi) }
+                null
             }
+            ExpressionsResult.NoAnswer -> PicturesProblem.NotConnected(PageError.Unreachable)
+            ExpressionsResult.LoginRefused -> PicturesProblem.NotConnected(PageError.AuthFailed)
+            ExpressionsResult.Failed -> PicturesProblem.NotLoaded
         }
-    }
-
-    fun retry() {
-        // Without pictures the progress circle shows again.
-        state.update { if (it.pictures == null) it.copy(problem = null) else it }
-        viewModelScope.launch { if (page.pageState.first() is PageState.Error) page.retry() }
-        load()
-    }
 
     /** Try again, after emotions didn't get ready. */
     fun prepareAgain() = emotions.prepareAgain()
@@ -164,7 +154,7 @@ class ExpressionsViewModel @Inject constructor(
     private fun pickFor(): Emotion? = savedState.get<String>(PICK_FOR)?.let { name -> Emotion.entries.find { it.name == name } }
 
     private fun startAdding(emotion: Emotion) {
-        startChange()
+        reader.onChangeStarts()
         state.update { it.copy(sheet = null, crop = null, adding = emotion) }
     }
 
@@ -195,7 +185,7 @@ class ExpressionsViewModel @Inject constructor(
         val removal = now.removal ?: return
         if (now.isChanging) return
         val picture = now.pictures?.get(removal.emotion) ?: return keep()
-        startChange()
+        reader.onChangeStarts()
         state.update { it.copy(removal = removal.copy(isWorking = true)) }
         viewModelScope.launch {
             val change = expressions.remove(characterId, removal.emotion, picture)
@@ -227,9 +217,13 @@ class ExpressionsViewModel @Inject constructor(
         val open = now.sheet as? ExpressionSheet.ZipOpen ?: return
         val pictures = now.pictures ?: return
         if (now.isChanging || open.rest.isEmpty()) return
-        startChange()
-        state.update { it.copy(sheet = open.copy(isRunning = true, number = open.added.size + 1)) }
+        reader.onChangeStarts()
+        val isOutOfReach = reader.isOutOfReach
+        state.update {
+            it.copy(sheet = open.copy(isRunning = true, number = open.added.size + 1, isOutOfReach = isOutOfReach, lostConnection = false))
+        }
         zipWork = viewModelScope.launch {
+            val watch = launch { watchServer() }
             val run = addFromZip(
                 characterId = characterId,
                 zip = open.zip,
@@ -239,12 +233,25 @@ class ExpressionsViewModel @Inject constructor(
                 onAdding = { updateZip { it.copy(number = it.added.size + 1) } },
                 onChange = { added, pictures ->
                     noteChange(pictures)
+                    if (pictures != null) updateZip { it.copy(isOutOfReach = false) }
                     if (added != null) updateZip { it.copy(added = it.added + added) }
                 }
             )
+            watch.cancel()
             val hasAdded = run.added.isNotEmpty() || open.added.isNotEmpty()
-            if (run.isReadable || hasAdded) endZip { it.copy(unusable = it.unusable + setOfNotNull(run.unusable)) }
+            if (run.isReadable || hasAdded) endZip { it.copy(unusable = it.unusable + setOfNotNull(run.unusable), lostConnection = run.lostConnection) }
             else endChange { it.copy(sheet = ExpressionSheet.ZipFailed(ZipProblem.Unreadable)) }
+        }
+    }
+
+    /** While a picture takes long: looks whether the server can be reached at all, for the line in the sheet. */
+    private suspend fun watchServer() {
+        state.map { (it.sheet as? ExpressionSheet.ZipOpen)?.number }.distinctUntilChanged().collectLatest {
+            if ((state.value.sheet as? ExpressionSheet.ZipOpen)?.isOutOfReach != true) delay(LONG_FOR_ONE)
+            while (true) {
+                if (reader.isShown) isServerInReach().let { isInReach -> updateZip { it.copy(isOutOfReach = !isInReach) } }
+                delay(LONG_FOR_ONE)
+            }
         }
     }
 
@@ -253,42 +260,38 @@ class ExpressionsViewModel @Inject constructor(
         zipWork?.cancel()
         if (state.value.sheet == ExpressionSheet.ZipLooking) return closeSheet()
         // The picture that was on its way may have arrived.
-        loadsAfterChange = true
+        reader.readAfterChange()
         endZip { it }
     }
 
     /** Closes the sheet when every picture was added, else says how many were. */
     private fun endZip(change: (ExpressionSheet.ZipOpen) -> ExpressionSheet.ZipOpen) = endChange { now ->
         val open = (now.sheet as? ExpressionSheet.ZipOpen)?.let(change) ?: return@endChange now
-        now.copy(sheet = if (open.added.size == open.total) null else open.copy(isRunning = false, hasRun = true))
+        now.copy(sheet = if (open.added.size == open.total) null else open.copy(isRunning = false, hasRun = true, isOutOfReach = false))
     }
 
     private fun updateZip(change: (ExpressionSheet.ZipOpen) -> ExpressionSheet.ZipOpen) =
         state.update { now -> (now.sheet as? ExpressionSheet.ZipOpen)?.let { now.copy(sheet = change(it)) } ?: now }
 
-    /** A list asked for before a change may be older than it. */
-    private fun startChange() {
-        loadsAfterChange = loading?.isActive == true
-        loading?.cancel()
-    }
-
     /** [pictures]: what SillyTavern has after a change; null when that couldn't be read. */
     private fun noteChange(pictures: Map<Emotion, ExpressionPicture>?) {
-        if (pictures == null) loadsAfterChange = true else state.update { it.withPictures(pictures) }
+        if (pictures == null) return reader.readAfterChange()
+        state.update { it.withPictures(pictures) }
+        reader.onReadWithChange()
     }
 
     private fun endChange(end: (ExpressionsUiState) -> ExpressionsUiState) {
         state.update(end)
-        if (loadsAfterChange) {
-            loadsAfterChange = false
-            load()
-        }
+        reader.onChangeEnds()
     }
 
     private companion object {
         const val PICK_FOR = "pickFor"
         const val PICK_REPLACES = "pickReplaces"
         val STOP_TIMEOUT = 5.seconds
+
+        /** Most pictures are added sooner. */
+        val LONG_FOR_ONE = 10.seconds
     }
 }
 
@@ -296,7 +299,6 @@ class ExpressionsViewModel @Inject constructor(
 private fun ExpressionsUiState.withPictures(now: Map<Emotion, ExpressionPicture>): ExpressionsUiState = copy(
     pictures = now,
     reads = reads + 1,
-    problem = null,
     sheet = sheet.takeUnless { it is ExpressionSheet.Large && it.emotion !in now },
     removal = removal.takeUnless { it != null && !it.isWorking && it.emotion !in now }
 )

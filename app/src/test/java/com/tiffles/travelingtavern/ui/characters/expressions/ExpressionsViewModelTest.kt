@@ -20,9 +20,12 @@ import com.tiffles.travelingtavern.domain.model.expressions.PickedExpression
 import com.tiffles.travelingtavern.domain.model.expressions.ZipLook
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.PickedExpressionRepository
+import com.tiffles.travelingtavern.domain.usecase.connection.IsServerInReachUseCase
 import com.tiffles.travelingtavern.domain.usecase.expressions.AddExpressionsFromZipUseCase
 import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -40,6 +44,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpressionsViewModelTest {
@@ -70,7 +75,7 @@ class ExpressionsViewModelTest {
         override suspend fun add(characterId: String, emotion: Emotion, file: ExpressionFile, mayReplace: Boolean): ExpressionChange {
             sent += emotion to mayReplace
             gate?.await()
-            if (emotion == failsAt) return ExpressionChange(false, there.toMap().takeIf { readsAfter })
+            if (emotion == failsAt) return ExpressionChange(false, there.toMap().takeIf { readsAfter }, lostConnection = losesConnection)
             there[emotion] = picture("new ${emotion.label}")
             return ExpressionChange(true, there.toMap())
         }
@@ -83,6 +88,9 @@ class ExpressionsViewModelTest {
         }
     }
 
+    private var isInReach = true
+    private val isServerInReach = mockk<IsServerInReachUseCase> { coEvery { this@mockk.invoke() } answers { isInReach } }
+    private var losesConnection = false
     private var isMoving = false
     private var isShownMoving = false
     private var read: PickedExpression = PickedExpression.Ready(ExpressionFile("webp", ByteArray(1)))
@@ -117,10 +125,10 @@ class ExpressionsViewModelTest {
 
     private fun picture(name: String) = ExpressionPicture(name, listOf(name))
 
-    private fun TestScope.viewModel() = ExpressionsViewModel(saved, characters, page, expressions, picked, AddExpressionsFromZipUseCase(expressions, picked), emotions).also { vm ->
+    private fun TestScope.viewModel() = ExpressionsViewModel(saved, characters, page, expressions, picked, AddExpressionsFromZipUseCase(expressions, picked), isServerInReach, emotions).also { vm ->
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
-        vm.load()
+        vm.onShown()
     }
 
     private val ExpressionsViewModel.state get() = uiState.value
@@ -143,7 +151,7 @@ class ExpressionsViewModelTest {
         val vm = viewModel()
         assertFalse(vm.state.asksAi)
         end = ExpressionsResult.Loaded(there.toMap(), asksAi = true)
-        vm.load()
+        vm.onShown()
         assertTrue(vm.state.asksAi)
     }
 
@@ -158,14 +166,17 @@ class ExpressionsViewModelTest {
         assertEquals("Ivy", vm.state.name)
         assertEquals(setOf(Emotion.Joy), vm.state.pictures?.keys)
         end = ExpressionsResult.Failed
-        vm.load()
+        vm.onShown()
         assertEquals(PicturesProblem.NotLoaded, vm.state.problem)
         assertEquals(setOf(Emotion.Joy), vm.state.pictures?.keys)
         end = ExpressionsResult.LoginRefused
         vm.retry()
+        assertTrue(vm.state.isConnecting)
+        assertNull(vm.state.problem)
+        advanceTimeBy(1.seconds)
         assertEquals(PicturesProblem.NotConnected(PageError.AuthFailed), vm.state.problem)
         end = null
-        vm.load()
+        vm.onShown()
         assertNull(vm.state.problem)
         // Only the first asked without knowing of any.
         assertEquals(listOf(false, true, true, true), loads)
@@ -258,7 +269,7 @@ class ExpressionsViewModelTest {
         assertEquals(ExpressionRemoval(Emotion.Joy, isWorking = true), vm.state.removal)
         // A return to the app meanwhile: the list is read afterwards.
         val before = loads.size
-        vm.load()
+        vm.onShown()
         assertEquals(before, loads.size)
         gate?.complete(Unit)
         assertNull(vm.state.removal)
@@ -303,7 +314,7 @@ class ExpressionsViewModelTest {
         vm.addZip()
         assertTrue(sent.isEmpty())
         end = null
-        vm.load()
+        vm.onShown()
         vm.addZip()
         assertEquals(listOf(Emotion.Joy to true), sent)
     }
@@ -360,5 +371,59 @@ class ExpressionsViewModelTest {
         vm.stopZip()
         lookGate?.complete(Unit)
         assertNull(vm.state.sheet)
+    }
+
+    @Test
+    fun `a ZIP file that ends because of the connection says so, until the rest is added`() = runTest(dispatcher) {
+        val vm = viewModel()
+        failsAt = Emotion.Fear
+        losesConnection = true
+        readsAfter = false
+        end = ExpressionsResult.NoAnswer
+        vm.pickZip(Emotion.Anger, Emotion.Fear)
+        vm.addZip()
+        assertTrue(vm.zip.lostConnection && vm.zip.hasRun)
+        assertEquals(setOf(Emotion.Anger), vm.zip.added)
+        assertEquals(PicturesProblem.NotConnected(PageError.Unreachable), vm.state.problem)
+        // The list is read again by itself, a picture never is sent again.
+        val before = loads.size
+        advanceTimeBy(16.seconds)
+        assertEquals(before + 2, loads.size)
+        assertEquals(2, sent.size)
+
+        // The server still isn't known to answer.
+        gate = CompletableDeferred()
+        isInReach = false
+        vm.addZip()
+        assertTrue(vm.zip.isRunning && vm.zip.isOutOfReach && !vm.zip.lostConnection)
+        val during = loads.size
+        advanceTimeBy(60.seconds)
+        assertEquals("no list during a change", during, loads.size)
+        assertEquals(3, sent.size)
+        failsAt = null
+        end = null
+        gate?.complete(Unit)
+        assertNull(vm.state.sheet)
+        assertNull(vm.state.problem)
+    }
+
+    @Test
+    fun `a picture that takes long is only called out of reach when the server doesn't answer`() = runTest(dispatcher) {
+        val vm = viewModel()
+        gate = CompletableDeferred()
+        vm.pickZip(Emotion.Anger, Emotion.Fear)
+        vm.addZip()
+        advanceTimeBy(11.seconds)
+        assertFalse(vm.zip.isOutOfReach)
+        isInReach = false
+        advanceTimeBy(10.seconds)
+        assertTrue(vm.zip.isOutOfReach)
+        isInReach = true
+        advanceTimeBy(10.seconds)
+        assertFalse(vm.zip.isOutOfReach)
+        isInReach = false
+        advanceTimeBy(10.seconds)
+        vm.stopZip()
+        assertFalse(vm.zip.isOutOfReach || vm.zip.lostConnection)
     }
 }

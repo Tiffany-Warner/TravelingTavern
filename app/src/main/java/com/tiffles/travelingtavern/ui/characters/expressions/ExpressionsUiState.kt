@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.ui.components.PicturesProblem
 
 /**
  * [name]: the character's, empty while it isn't known. [pictures]: null until they were read once. [reads]: how often that worked.
+ * [isConnecting]: they are read again after a problem.
  * [adding]: the emotion whose picture is on its way; the others wait. [crop]: the picture to frame first. [preparation]: how far
  * SillyTavern is with telling emotions apart; null: nothing to say. [asksAi]: SillyTavern itself asks the chat's AI for emotions.
  */
@@ -16,6 +17,7 @@ data class ExpressionsUiState(
     val pictures: Map<Emotion, ExpressionPicture>? = null,
     val reads: Int = 0,
     val problem: PicturesProblem? = null,
+    val isConnecting: Boolean = false,
     val adding: Emotion? = null,
     val sheet: ExpressionSheet? = null,
     val removal: ExpressionRemoval? = null,
@@ -50,14 +52,19 @@ sealed interface ExpressionSheet {
 
     data class ZipFailed(val reason: ZipProblem) : Zip
 
-    /** The pictures of [zip]: those [added] so far, and those that can't be ([unusable]). [hasRun]: adding them has ended early. */
+    /**
+     * The pictures of [zip]: those [added] so far, and those that can't be ([unusable]). [hasRun]: adding them has ended early,
+     * because the connection was lost ([lostConnection]). [isOutOfReach]: the server doesn't answer while they are added.
+     */
     data class ZipOpen(
         val zip: ExpressionZip,
         val added: Set<Emotion> = emptySet(),
         val unusable: Set<Emotion> = emptySet(),
         val hasRun: Boolean = false,
         override val isRunning: Boolean = false,
-        val number: Int = 0
+        val number: Int = 0,
+        val isOutOfReach: Boolean = false,
+        val lostConnection: Boolean = false
     ) : Zip {
         val total: Int get() = zip.places.size
         val rest: Set<Emotion> get() = zip.places.keys - added - unusable

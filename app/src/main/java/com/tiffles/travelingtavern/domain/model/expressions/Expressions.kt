@@ -20,8 +20,11 @@ sealed interface ExpressionsResult {
     data object Failed : ExpressionsResult
 }
 
-/** Whether a picture was added or removed, and what SillyTavern has [now]; null when that couldn't be read. */
-data class ExpressionChange(val isDone: Boolean, val now: Map<Emotion, ExpressionPicture>?)
+/**
+ * Whether a picture was added or removed, and what SillyTavern has [now]; null when that couldn't be read. [lostConnection]: it wasn't
+ * added because SillyTavern didn't answer.
+ */
+data class ExpressionChange(val isDone: Boolean, val now: Map<Emotion, ExpressionPicture>?, val lostConnection: Boolean = false)
 
 /** A picture as it is sent. [type]: the ending of its name. */
 class ExpressionFile(val type: String, val content: ByteArray)

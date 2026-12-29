@@ -43,6 +43,8 @@ class GalleryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun delete(picture: GalleryPicture): Boolean {
+        // The message itself, so that it can't end the wait below, too.
+        if (!bridge.isReady.value) withTimeoutOrNull(PAGE_LIMIT) { bridge.messages.first { it == BridgeMessage.Ready } } ?: return false
         val requestId = UUID.randomUUID().toString()
         val answer = withTimeoutOrNull(DELETE_LIMIT) {
             bridge.messages.sendAndAwait({ client.deleteFromGallery(requestId, picture.file) }) {
@@ -57,6 +59,9 @@ class GalleryRepositoryImpl @Inject constructor(
     internal companion object {
         /** SillyTavern may still be starting; then the page's own 20 s. */
         val LIST_LIMIT = 40.seconds
+
+        /** For a SillyTavern page that is still loading. */
+        val PAGE_LIMIT = 20.seconds
 
         /** The page's own 20 s, and the check of the lease before it. */
         val DELETE_LIMIT = 26.seconds
