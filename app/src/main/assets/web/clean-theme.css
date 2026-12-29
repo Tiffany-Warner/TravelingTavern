@@ -75,7 +75,8 @@
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
-     body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
+     body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat
+     body.tt-edit-guard       a message is edited, or was a second ago: no Regenerate or Continue */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
 body.tt-clean #top-bar,
@@ -838,6 +839,11 @@ body.tt-clean #chat .mes.last_mes[is_user="true"] #tt-latest-actions {
 body.tt-clean #chat .mes[is_system="true"] #tt-latest-actions,
 body.tt-clean #chat .mes:has(#curEditTextarea) #tt-latest-actions {
     display: none;
+}
+
+/* While any message is edited and a moment after. They keep their room, so nothing moves. */
+body.tt-clean.tt-edit-guard #tt-latest-actions {
+    visibility: hidden;
 }
 
 body.tt-clean #chat .tt-latest-action {

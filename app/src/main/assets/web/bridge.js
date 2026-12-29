@@ -2781,7 +2781,7 @@
     }
 
     function onLatestActionClick(event) {
-        if (!document.body.classList.contains(S.cleanClass) || generating) return;
+        if (!document.body.classList.contains(S.cleanClass) || document.body.classList.contains(EDIT_GUARD_CLASS) || generating) return;
         const button = event.target instanceof Element ? event.target.closest('.' + LATEST_ACTION_CLASS) : null;
         const element = button ? button.closest(C.message) : null;
         const ctx = context();
@@ -3327,13 +3327,32 @@
 
     /** How long a second tap on Save or Cancel counts as the first one: the editor closes only after SillyTavern's listeners. */
     const FINISH_EDIT_MS = 1000;
+    /** Body class while a message is edited and for [EDIT_CLOSED_MS] after: hides Regenerate and Continue, so a tap meant for the editor can't ask for a reply. */
+    const EDIT_GUARD_CLASS = 'tt-edit-guard';
+    const EDIT_CLOSED_MS = 1000;
+    let editGuardTimer = null;
     let editorShown = false;
     /** The editor belongs to a change the app makes by itself (Fix the text), so it isn't told of. */
     let editorIsOurs = false;
     let finishedEditor = null;
     let finishedAt = -Infinity;
 
+    function guardLatestActions(isEditing) {
+        const classes = document.body.classList;
+        if (isEditing) {
+            clearTimeout(editGuardTimer);
+            editGuardTimer = null;
+            classes.add(EDIT_GUARD_CLASS);
+        } else if (classes.contains(EDIT_GUARD_CLASS) && editGuardTimer === null) {
+            editGuardTimer = setTimeout(function () {
+                editGuardTimer = null;
+                classes.remove(EDIT_GUARD_CLASS);
+            }, EDIT_CLOSED_MS);
+        }
+    }
+
     function onEditorMayHaveChanged() {
+        guardLatestActions(isEditingMessage());
         const isShown = isEditingMessage() && !editorIsOurs;
         if (isShown === editorShown) return;
         editorShown = isShown;
