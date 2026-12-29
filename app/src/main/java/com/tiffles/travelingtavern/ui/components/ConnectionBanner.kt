@@ -86,7 +86,7 @@ private fun BannerAction(
 @Composable
 private fun PageError.bannerText(): String = when (this) {
     PageError.Unreachable -> stringResource(R.string.banner_unreachable)
-    PageError.LocalNetworkBlocked -> stringResource(R.string.local_network_blocked)
+    PageError.LocalNetworkBlocked -> stringResource(R.string.banner_local_network_blocked)
     PageError.AuthFailed -> stringResource(R.string.banner_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)

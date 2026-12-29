@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.tiffles.travelingtavern.domain.model.connection.hostOf
 import com.tiffles.travelingtavern.domain.model.connection.isLocalAddress
 import com.tiffles.travelingtavern.domain.model.connection.isLocalName
@@ -26,6 +27,7 @@ class AndroidLocalNetworkAccess @Inject constructor(
         return isLocalName(host) || leadsToLocalAddress(host)
     }
 
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     private fun isGranted(): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
