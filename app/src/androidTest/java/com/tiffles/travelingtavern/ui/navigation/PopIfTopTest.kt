@@ -5,6 +5,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,6 +50,29 @@ class PopIfTopTest {
         onMain { navController.popIfTop(editor) }
 
         assertEquals(DETAIL, navController.currentDestination?.route)
+    }
+
+    @Test
+    fun aDeletedCharacterTakesItsChatWithIt_butNotTheListUnderTheForm() {
+        composeRule.setContent {
+            navController = TestNavHostController(InstrumentationRegistry.getInstrumentation().targetContext)
+                .apply { navigatorProvider.addNavigator(ComposeNavigator()) }
+            NavHost(navController = navController, startDestination = Routes.Tab.CHATS) {
+                navigation(route = Routes.Tab.CHATS, startDestination = LIST) { composable(LIST) {} }
+                composable(Routes.FullScreen.Chat.ROUTE) {}
+                composable(EDITOR) {}
+            }
+        }
+        listOf(false, true).forEach { fromChat ->
+            onMain {
+                if (fromChat) navController.navigate(Routes.FullScreen.Chat.create("Ash.png"))
+                navController.navigate(EDITOR)
+            }
+            val editor = checkNotNull(navController.currentBackStackEntry)
+            onMain { navController.leaveDeletedCharacter(editor) }
+            onMain { navController.leaveDeletedCharacter(editor) }
+            assertEquals(LIST, navController.currentDestination?.route)
+        }
     }
 
     private companion object {

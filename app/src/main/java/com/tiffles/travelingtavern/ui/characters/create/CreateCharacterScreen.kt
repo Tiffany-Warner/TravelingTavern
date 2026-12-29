@@ -16,6 +16,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.ui.characters.components.DeleteCharacterDialog
 import com.tiffles.travelingtavern.ui.characters.create.components.CHARACTER_PICTURE_RATIO
 import com.tiffles.travelingtavern.ui.characters.create.components.CardLorebookSheet
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterForm
@@ -61,6 +65,7 @@ import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftRe
 import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftSheet
 import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePicturePage
 import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePictureViewModel
+import com.tiffles.travelingtavern.ui.characters.list.text
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet
@@ -81,7 +86,8 @@ fun CreateCharacterScreen(
     viewModel: CreateCharacterViewModel = hiltViewModel(),
     menuViewModel: CharacterMenuViewModel = hiltViewModel(),
     generateViewModel: GeneratePictureViewModel = hiltViewModel(),
-    onOpenRealTime: (() -> Unit)? = null
+    onOpenRealTime: (() -> Unit)? = null,
+    onDeleted: () -> Unit = onClose
 ) {
     val currentOpenApiConnections by rememberUpdatedState(onOpenApiConnections)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +106,8 @@ fun CreateCharacterScreen(
             }
         }
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    DeleteCharacterHost(menuViewModel, menuItems.canDelete, snackbarHostState, onDeleted)
     // The system Back goes the same way as the top bar's: it asks first when something is typed.
     BackHandler(onBack = viewModel::back)
     // Android may close the app from here on without another word.
@@ -128,8 +136,10 @@ fun CreateCharacterScreen(
                     onExpressions = { uiState.editingId?.let(onOpenExpressions) },
                     onPictures = { uiState.editingId?.let(onOpenPictures) },
                     onRealTime = onOpenRealTime,
-                    onVoice = { uiState.editingId?.let(onOpenVoice) }
+                    onVoice = { uiState.editingId?.let(onOpenVoice) },
+                    onDelete = { uiState.editingId?.let { menuViewModel.onDelete(it, uiState.savedName) } }
                 ),
+                snackbarHostState = snackbarHostState,
                 draftEvents = remember(viewModel) { DraftEvents.of(viewModel) { currentOpenApiConnections() } }
             )
         }
@@ -198,6 +208,34 @@ fun CreateCharacterScreen(
     }
 }
 
+/**
+ * Delete character from the menu: its confirmation, then [onDeleted], or a snackbar that says what went wrong. What was
+ * typed in the form goes with the character, without another question.
+ */
+@Composable
+private fun DeleteCharacterHost(
+    viewModel: CharacterMenuViewModel,
+    canDelete: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onDeleted: () -> Unit
+) {
+    val resources = LocalResources.current
+    val currentOnDeleted by rememberUpdatedState(onDeleted)
+    val toDelete by viewModel.toDelete.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.events.collect { event ->
+            when (event) {
+                CharacterMenuEvent.Deleted -> currentOnDeleted()
+                is CharacterMenuEvent.DeleteFailed -> snackbarHostState.showSnackbar(event.reason.text(resources))
+            }
+        }
+    }
+    toDelete?.let { DeleteCharacterDialog(it.name, it.isDeleting, canDelete, viewModel::onConfirmDelete, viewModel::onDismissDelete) }
+}
+
+/** What the character is called until the form is saved. */
+private val CreateCharacterUiState.savedName: String get() = original?.name ?: form.name
+
 @Composable
 fun CreateCharacterContent(
     uiState: CreateCharacterUiState,
@@ -212,7 +250,8 @@ fun CreateCharacterContent(
     onOpenList: (CharacterTextList) -> Unit = {},
     draftEvents: DraftEvents = DraftEvents(),
     menuItems: CharacterMenuItems = CharacterMenuItems(),
-    menuActions: CharacterMenuActions = CharacterMenuActions()
+    menuActions: CharacterMenuActions = CharacterMenuActions(),
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     // Keeps the form's scroll position and open More options while a list or a draft is shown.
     val pages = rememberSaveableStateHolder()
@@ -235,6 +274,7 @@ fun CreateCharacterContent(
             onDraft = draftEvents.onOpen,
             menuItems = menuItems,
             menuActions = menuActions,
+            snackbarHostState = snackbarHostState,
             modifier = rootModifier
         )
     }
@@ -265,6 +305,7 @@ private fun FormPage(
     onDraft: () -> Unit,
     menuItems: CharacterMenuItems,
     menuActions: CharacterMenuActions,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
     val openList = uiState.openList
@@ -276,6 +317,7 @@ private fun FormPage(
     var info by rememberSaveable { mutableStateOf<CharacterInfo?>(null) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(title)) },
@@ -287,7 +329,7 @@ private fun FormPage(
                 actions = {
                     // Only for a character that exists, and over the form itself.
                     if (uiState.isEditing && uiState.load == CardLoad.Loaded && openList == null) {
-                        CharacterMenu(uiState.original?.name ?: uiState.form.name, menuItems, enabled = !uiState.isSaving, menuActions)
+                        CharacterMenu(uiState.savedName, menuItems, enabled = !uiState.isSaving, menuActions)
                     }
                 }
             )

@@ -31,6 +31,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenu
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenuActions
 import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -487,6 +488,21 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText(string(R.string.character_menu_lorebooks)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.real_time_title)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.voice_title)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun edit_theMenuDeletes_unlessAReplyIsWritten() {
+        var deletes = 0
+        var items by mutableStateOf(CharacterMenuItems(canDelete = false))
+        composeRule.setContent {
+            TravelingTavernTheme { CharacterMenu("Seraphina", items, enabled = true, CharacterMenuActions(onDelete = { deletes++ })) }
+        }
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).assertIsNotEnabled()
+        items = CharacterMenuItems()
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).performClick()
+        composeRule.runOnIdle { assertEquals(1, deletes) }
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).assertDoesNotExist()
     }
 
     @Test

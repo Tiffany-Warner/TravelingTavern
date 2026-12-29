@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.characters.list
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -57,11 +58,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.ui.characters.components.DeleteCharacterDialog
 import com.tiffles.travelingtavern.ui.characters.list.components.AddCharacterSheet
 import com.tiffles.travelingtavern.ui.characters.list.components.CharacterOptionsSheet
 import com.tiffles.travelingtavern.ui.components.AppBarSearchField
 import com.tiffles.travelingtavern.ui.components.CharacterImage
-import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.rememberFilePicker
@@ -153,19 +154,15 @@ private fun ImportedCharacterOpener(viewModel: CharactersViewModel, onImported: 
 private fun CharactersEventSnackbars(viewModel: CharactersViewModel, snackbarHostState: SnackbarHostState) {
     val resources = LocalResources.current
     LaunchedEffect(viewModel, snackbarHostState) {
-        viewModel.events.collect { event ->
-            when (event) {
-                CharactersEvent.ChatLoading -> snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
-                is CharactersEvent.DeleteFailed -> snackbarHostState.showSnackbar(
-                    if (event.busy) {
-                        resources.getString(R.string.delete_character_busy)
-                    } else {
-                        resources.getString(R.string.delete_character_failed, event.name)
-                    }
-                )
-            }
-        }
+        viewModel.events.collect { snackbarHostState.showSnackbar(it.text(resources)) }
     }
+}
+
+/** The event in words, for the snackbar. */
+internal fun CharactersEvent.text(resources: Resources): String = when (this) {
+    CharactersEvent.ChatLoading -> resources.getString(R.string.chat_loading)
+    is CharactersEvent.DeleteFailed ->
+        if (busy) resources.getString(R.string.delete_character_busy) else resources.getString(R.string.delete_character_failed, name)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -268,16 +265,7 @@ private fun CharacterDialogs(
         )
     }
     options.confirmDeleteFor?.let { character ->
-        ConfirmDeleteDialog(
-            title = stringResource(R.string.delete_character_title, character.name),
-            warning = stringResource(R.string.delete_character_warning, character.name),
-            message = stringResource(R.string.delete_character_message),
-            confirmLabel = stringResource(R.string.delete_character_confirm),
-            onConfirm = onConfirmDelete,
-            onDismiss = onDismissDelete,
-            isWorking = options.isDeleting,
-            canConfirm = options.canDelete
-        )
+        DeleteCharacterDialog(character.name, options.isDeleting, options.canDelete, onConfirmDelete, onDismissDelete)
     }
 }
 

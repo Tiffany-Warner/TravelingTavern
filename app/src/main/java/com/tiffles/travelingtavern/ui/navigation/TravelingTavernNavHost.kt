@@ -684,7 +684,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenGallery = { characterId -> navController.navigate(Routes.FullScreen.Gallery.create(characterId, fromChat = false)) },
             onOpenExpressions = { characterId -> navController.navigate(Routes.FullScreen.Expressions.create(characterId)) },
             onOpenVoice = { characterId -> navController.navigate(Routes.FullScreen.VoicePick.create(characterId)) },
-            onOpenRealTime = realTimeViewModel::open
+            onOpenRealTime = realTimeViewModel::open,
+            onDeleted = { navController.leaveDeletedCharacter(entry) }
         )
         RealTimeSheetHost(
             state = realTime,
@@ -959,6 +960,14 @@ private fun NavHostController.closeReviewMemory(entry: NavBackStackEntry, end: R
 @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
 internal fun NavHostController.popIfTop(entry: NavBackStackEntry) {
     if (currentBackStackEntry?.id == entry.id) popBackStack()
+}
+
+/** After Edit character ([entry]) deleted its character: closes the form, and the character's chat when that was under it. */
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.leaveDeletedCharacter(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id != entry.id) return
+    popBackStack()
+    if (currentDestination?.route == Routes.FullScreen.Chat.ROUTE) leaveChat()
 }
 
 /**
