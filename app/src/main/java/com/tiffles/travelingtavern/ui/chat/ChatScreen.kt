@@ -83,8 +83,15 @@ import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
+import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesViewModel
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitch
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitchActions
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitchSheetHost
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitchState
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitches
 import com.tiffles.travelingtavern.ui.chat.components.ChatMenuSheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatMenuState
+import com.tiffles.travelingtavern.ui.chat.components.SwitchStatus
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesHint
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
@@ -158,6 +165,8 @@ data class ChatActions(
     val onOpenGallery: () -> Unit = {},
     val onOpenLorebook: () -> Unit = {},
     val onOpenRealTime: () -> Unit = {},
+    val onOpenAutoVoice: () -> Unit = {},
+    val onOpenAutoPictures: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onConfirmationDismissed: () -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
@@ -222,6 +231,7 @@ fun ChatScreen(
     pickViewModel: ChatPickViewModel = hiltViewModel(),
     sceneViewModel: SceneViewModel = hiltViewModel(),
     voicePickViewModel: VoicePickViewModel = hiltViewModel(),
+    characterPicturesViewModel: CharacterPicturesViewModel = hiltViewModel(),
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
     voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel(),
     fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel(),
@@ -240,6 +250,10 @@ fun ChatScreen(
     val voiceNote by voiceNoteViewModel.uiState.collectAsStateWithLifecycle()
     val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
     val realTimeOn by realTimeViewModel.isOn.collectAsStateWithLifecycle()
+    val voicePick by voicePickViewModel.uiState.collectAsStateWithLifecycle()
+    val characterPictures by characterPicturesViewModel.uiState.collectAsStateWithLifecycle()
+    val switchState = CharacterSwitchState(voicePick, scene.voice, characterPictures)
+    var openSwitch by rememberSaveable { mutableStateOf<CharacterSwitch?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
     val visualNovel by visualNovelViewModel.uiState.collectAsStateWithLifecycle()
@@ -354,6 +368,21 @@ fun ChatScreen(
         onMakePictureTaken()
     }
     RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities, onEditPrompts = { onOpenPrompts(AppPromptSet.RealTime) })
+    CharacterSwitchSheetHost(
+        open = openSwitch,
+        state = switchState,
+        actions = CharacterSwitchActions(
+            onAutoVoice = voicePickViewModel::setAnswers,
+            onOpenVoices = {
+                openSwitch = null
+                openVoiceSheet(VoiceSheetUse.Change, viewModel, sceneViewModel, voicePickViewModel)
+            },
+            onSetUpVoices = onSetUpVoices,
+            onAutoPictures = characterPicturesViewModel::setSendsWhenAsked,
+            onSetUpPictures = onSetUpPictures,
+            onDismiss = { openSwitch = null }
+        )
+    )
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
@@ -373,6 +402,15 @@ fun ChatScreen(
             onOpenGallery = { onOpenGallery(viewModel.characterId) },
             onOpenLorebook = { lorebookViewModel.open(viewModel.followedChatFile) },
             onOpenRealTime = realTimeViewModel::open,
+            onOpenAutoVoice = {
+                voicePickViewModel.reset()
+                sceneViewModel.loadVoiceName()
+                openSwitch = CharacterSwitch.AutoVoice
+            },
+            onOpenAutoPictures = {
+                characterPicturesViewModel.forgetProblem()
+                openSwitch = CharacterSwitch.AutoPictures
+            },
             onConfirm = viewModel::onConfirm,
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
             onInputBarHeightChange = onInputBarHeightChange,
@@ -408,7 +446,11 @@ fun ChatScreen(
         picking = picking,
         mindReadOn = scene.mindRead == true,
         clockCity = realTime.clockCity,
-        realTimeOn = realTimeOn,
+        switches = CharacterSwitches(
+            realTime = realTimeOn?.let { if (it) SwitchStatus.On else SwitchStatus.Off },
+            autoVoice = switchState.autoVoice,
+            autoPictures = switchState.autoPictures
+        ),
         memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingReview = waitingReview,
         jobNotice = memoryJobs.notice,
@@ -626,7 +668,7 @@ fun ChatContent(
     picking: ChatPickUiState? = null,
     mindReadOn: Boolean = false,
     clockCity: City? = null,
-    realTimeOn: Boolean? = null,
+    switches: CharacterSwitches = CharacterSwitches(),
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     topBarAction: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -654,9 +696,9 @@ fun ChatContent(
                         menu = ChatMenuState(
                             enabled = ready?.menuEnabled == true,
                             chatShown = ready != null,
-                            canEdit = character != null,
                             memoryBooksOn = memoryBooksOn,
-                            realTimeOn = realTimeOn
+                            character = character,
+                            switches = switches
                         ),
                         clockCity = clockCity,
                         visualNovelOn = visualNovelOn,

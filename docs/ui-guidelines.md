@@ -15,7 +15,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
     - Exception: the moving bar in the card of a picture that is being made (1.10.0, approved mockup)
     - Exception: the button Make selfie or Make picture under a reply uses the accent container (1.10.0, approved mockup)
     - Exception: the smiley in Chat's top bar is on the accent container while visual novel mode is on (1.14.0, approved mockup)
-    - Exception: the tile Mind read on the Scene sheet while it is on, and the picked tile on Make a picture (1.15.9, approved mockup)
+    - Exception: the tile Mind read on the Scene sheet while it is on, and the picked tile on Make a picture (1.15.9, approved mockup), and the tiles for a character's settings in Chat's ⋮ that are on (1.16.12, approved mockup)
 - **Few things per screen.** If a screen needs explaining, it has too much on it
 - **Phone-first.** Large touch targets (min 48dp), thumb-reachable actions at the bottom, no hover-only affordances
 - **Tuning lives elsewhere.** SillyTavern settings stay in SillyTavern (full SillyTavern) — the app only shows what a phone user needs
@@ -89,7 +89,8 @@ Where each core feature lives in the app:
 |---|---|
 | Recent conversations | **Chats** tab (default) |
 | A character's chats apart | Chats (1.11.2): when a character has several chats, a line under the name says when each started ("Started Dec 12", with the time when two started that day), with Branch 1 or Checkpoint 1 for a copy, or the name its file was given in SillyTavern. A chat the user named always shows its name in front: "Beach trip · Started Dec 12" |
-| Chat's menu | Chat → ⋮ (1.15.9): a sheet with tiles: New chat, Memories (only while Memory Books is on), Lorebook, Real time, Chat display and Edit character. A line under New chat, Choose how, says that a tap starts nothing yet, and one under Real time says On or Off (1.15.11). What saves the chat is off while a reply is written |
+| Chat's menu | Chat → ⋮ (1.15.9): a sheet with tiles: New chat, Memories (only while Memory Books is on), Lorebook, Chat display and Edit character. A line under New chat, Choose how, says that a tap starts nothing yet (1.15.11). Under them a card, "…'s settings", with the character's picture (1.16.12): Real time, Auto voice notes and Auto-offer pictures, each with On, Off or Not set up. What is on stands on the accent container, so nothing is on unnoticed. A tap never flips one: it opens a sheet with the switch. What saves the chat is off while a reply is written |
+| Auto voice notes, Auto-offer pictures | Chat → ⋮ → the card "…'s settings" (1.16.12): a sheet each, with the same switch as on the character's voice page and in Picture settings, and what it may cost. Auto voice notes has a row Voice too, which opens the voice sheet. While voices or pictures aren't set up, the sheet says what they need, with Set up voices or Set up pictures; Back shows the sheet again |
 | New chat | Chat → ⋮ → New chat (1.15.9), in the same sheet: Start fresh, at once, as the old chat stays in the list; Continue in a new chat; and Delete and restart in red, after the red dialog |
 | Name a chat | Chats → press and hold a chat → Rename (1.11.2): a dialog with one field; saving it empty removes the name. Kept on this phone only |
 | Character library | **Characters** tab — one library, since characters live in SillyTavern |

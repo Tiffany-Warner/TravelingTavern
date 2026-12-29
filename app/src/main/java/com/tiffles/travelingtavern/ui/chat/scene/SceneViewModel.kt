@@ -136,7 +136,11 @@ class SceneViewModel @Inject constructor(
     fun open() {
         session++
         sheet.update { it.copy(isOpen = true, loadFailed = false, problem = null) }
-        // Only for the name on the voice's chip.
+        loadVoiceName()
+    }
+
+    /** Reads the voices when the character has one whose name isn't known yet. */
+    fun loadVoiceName() {
         if (uiState.value.voice == CharacterVoice.Own(null)) viewModelScope.launch { voices.loadVoices() }
     }
 

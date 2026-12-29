@@ -63,6 +63,9 @@ class CharacterPicturesViewModelTest {
         pictures.gate?.complete(Unit)
         assertEquals(true, vm.uiState.value.sendsWhenAsked)
         assertEquals(PictureChange.Failed, vm.uiState.value.problem)
+        vm.forgetProblem()
+        assertEquals(null, vm.uiState.value.problem)
+        assertTrue(vm.uiState.value.isSetUp)
         assertEquals("", vm.uiState.value.looks)
         pictures.saveLooks("Mira.png", "a scar")
         pictures.change = PictureChange.Saved

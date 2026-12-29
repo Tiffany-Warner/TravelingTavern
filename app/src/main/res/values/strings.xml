@@ -336,6 +336,13 @@
     <string name="chat_start_new">Start new chat</string>
     <string name="chat_restart">Delete and restart</string>
     <string name="chat_menu_title">Chat</string>
+    <string name="character_switch_on">On</string>
+    <string name="character_switch_off">Off</string>
+    <string name="character_switch_not_set_up">Not set up</string>
+    <string name="auto_voice_title">Auto voice notes</string>
+    <string name="auto_voice_not_set_up">Characters need voices before they can answer you with voice notes. Use your phone\'s voices for free, or connect a voice service.</string>
+    <string name="auto_voice_own">Their own voice</string>
+    <string name="auto_pictures_title">Auto-offer pictures</string>
     <string name="chat_new_title">New chat</string>
     <string name="chat_new_line">Choose how</string>
     <string name="chat_start_fresh">Start fresh</string>
@@ -542,8 +549,6 @@
     <string name="character_lorebooks_add_failed">Couldn\'t add that. Try again.</string>
     <string name="character_lorebooks_untie_failed">Couldn\'t untie %1$s.</string>
     <string name="real_time_menu">Real time</string>
-    <string name="real_time_menu_on">On</string>
-    <string name="real_time_menu_off">Off</string>
     <string name="real_time_title">Real time</string>
     <string name="real_time_on">Knows the real time</string>
     <string name="real_time_on_detail">%1$s knows what day and time it is, and how long you\'ve been away.</string>

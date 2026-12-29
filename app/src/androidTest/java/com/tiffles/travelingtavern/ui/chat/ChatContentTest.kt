@@ -27,6 +27,8 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitches
+import com.tiffles.travelingtavern.ui.chat.components.SwitchStatus
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -56,6 +58,8 @@ class ChatContentTest {
         onRestartChat = { calls += "restartChat" },
         onOpenLorebook = { calls += "lorebook" },
         onOpenRealTime = { calls += "realTime" },
+        onOpenAutoVoice = { calls += "autoVoice" },
+        onOpenAutoPictures = { calls += "autoPictures" },
         onOpenChatDisplay = { calls += "chatDisplay" },
         onEditCharacter = { calls += "editCharacter" },
         onOpenGallery = { calls += "gallery" },
@@ -259,19 +263,22 @@ class ChatContentTest {
     }
 
     @Test
-    fun newChatAndRealTimeSayWhatATapDoesOrWhatIsSet() {
-        val realTimeOn = mutableStateOf<Boolean?>(null)
+    fun newChatSaysThatATapStartsNothingYet_andTheCharactersTilesSayWhatIsOn() {
+        val switches = mutableStateOf(CharacterSwitches())
         composeRule.setContent {
-            TravelingTavernTheme { ChatContent(ChatUiState.Ready(bob), input = "", actions = actions, realTimeOn = realTimeOn.value) }
+            TravelingTavernTheme { ChatContent(ChatUiState.Ready(bob), input = "", actions = actions, switches = switches.value) }
         }
         openMenu()
         composeRule.onNodeWithText(string(R.string.chat_new_title)).assert(hasText(string(R.string.chat_new_line)))
-        val realTime = composeRule.onNodeWithText(string(R.string.real_time_menu))
-        realTime.assertTextEquals(string(R.string.real_time_menu))
-        realTimeOn.value = true
-        realTime.assert(hasText(string(R.string.real_time_menu_on)))
-        realTimeOn.value = false
-        realTime.assert(hasText(string(R.string.real_time_menu_off)))
+        composeRule.onNodeWithText("Bob's settings").assertIsDisplayed()
+        val tiles = listOf(R.string.real_time_menu, R.string.auto_voice_title, R.string.auto_pictures_title).map { composeRule.onNodeWithText(string(it)) }
+        tiles[0].assertTextEquals(string(R.string.real_time_menu))
+        // Not known yet: nothing to open.
+        tiles.drop(1).forEach { it.assertIsNotEnabled() }
+        switches.value = CharacterSwitches(SwitchStatus.On, SwitchStatus.Off, SwitchStatus.NotSetUp)
+        listOf(R.string.character_switch_on, R.string.character_switch_off, R.string.character_switch_not_set_up).forEachIndexed { index, line ->
+            tiles[index].assert(hasText(string(line)))
+        }
         assertEquals(emptyList<String>(), calls)
     }
 
@@ -288,14 +295,20 @@ class ChatContentTest {
 
     @Test
     fun eachTileOpensItsOwnAndClosesTheMenu() {
-        show(ChatUiState.Ready(bob))
-        val tiles = listOf(R.string.chat_lorebook_menu, R.string.real_time_menu, R.string.chat_display_menu, R.string.edit_character_menu)
+        composeRule.setContent {
+            val switches = CharacterSwitches(SwitchStatus.Off, SwitchStatus.On, SwitchStatus.NotSetUp)
+            TravelingTavernTheme { ChatContent(ChatUiState.Ready(bob), input = "", actions = actions, switches = switches) }
+        }
+        val tiles = listOf(
+            R.string.chat_lorebook_menu, R.string.chat_display_menu, R.string.edit_character_menu,
+            R.string.real_time_menu, R.string.auto_voice_title, R.string.auto_pictures_title
+        )
         tiles.forEach { item ->
             openMenu()
             composeRule.onNodeWithText(string(item)).assertIsEnabled().performClick()
             composeRule.onNodeWithText(string(R.string.chat_menu_title)).assertDoesNotExist()
         }
-        assertEquals(listOf("lorebook", "realTime", "chatDisplay", "editCharacter"), calls)
+        assertEquals(listOf("lorebook", "chatDisplay", "editCharacter", "realTime", "autoVoice", "autoPictures"), calls)
     }
 
     @Test

@@ -19,10 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * What the app does about pictures of one character, by [name]. [sendsWhenAsked]: they offer a picture when the user asks for one.
+ * What the app does about pictures of one character, by [name]. [isSetUp]: there is a picture profile. [sendsWhenAsked]: they offer a picture when the user asks for one.
  * [looks]: what never changes about how they look. [error]: SillyTavern's page didn't load. [problem]: why the
  * switch wasn't saved.
  */
@@ -30,6 +31,7 @@ data class CharacterPicturesUiState(
     val name: String = "",
     val isLoading: Boolean = true,
     val error: PageError? = null,
+    val isSetUp: Boolean = false,
     val sendsWhenAsked: Boolean = false,
     val looks: String = "",
     val isSaving: Boolean = false,
@@ -57,6 +59,7 @@ class CharacterPicturesViewModel @Inject constructor(
                 name = all?.find { it.id == characterId }?.name.orEmpty(),
                 isLoading = settings == null,
                 error = (state as? PageState.Error)?.error,
+                isSetUp = settings?.isSetUp == true,
                 sendsWhenAsked = switching.to ?: (characterId in settings?.sendWhenAsked.orEmpty()),
                 looks = settings?.looks?.get(characterId).orEmpty(),
                 isSaving = switching.to != null,
@@ -72,6 +75,9 @@ class CharacterPicturesViewModel @Inject constructor(
             switching.value = Switching(problem = result.takeIf { it != PictureChange.Saved })
         }
     }
+
+    /** What went wrong before is no news when Chat's sheet opens again. */
+    fun forgetProblem() = switching.update { it.copy(problem = null) }
 
     fun retryPage() = page.retry()
 

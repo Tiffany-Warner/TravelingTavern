@@ -57,7 +57,8 @@ fun Modifier.tileBackground(isOn: Boolean = false): Modifier = clip(MaterialThem
     .background(if (isOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
 
 /**
- * An icon over a label. [isSelected]: null for a button, else whether this one of several choices is picked. [line]: a few words
+ * An icon over a label. [isSelected]: null for a button, else whether this one of several choices is picked. [isOn]: what a button
+ * leads to is on, so it stands out like a picked one; [line] has to say so too. [line]: a few words
  * under the label; empty keeps the room for one, so that a tile without words lines up with one that has them.
  */
 @Composable
@@ -68,6 +69,7 @@ fun IconTile(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isSelected: Boolean? = null,
+    isOn: Boolean = false,
     line: String? = null
 ) {
     val tap = if (isSelected == null) {
@@ -75,10 +77,11 @@ fun IconTile(
     } else {
         Modifier.selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
     }
-    val color = if (isSelected == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val isAccent = isOn || isSelected == true
+    val color = if (isAccent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     Column(
         modifier = modifier
-            .tileBackground(isOn = isSelected == true)
+            .tileBackground(isOn = isAccent)
             .then(tap)
             .heightIn(min = 96.dp)
             .padding(horizontal = 4.dp, vertical = 12.dp)
@@ -89,7 +92,7 @@ fun IconTile(
         Icon(painterResource(iconRes), contentDescription = null, tint = color)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = color, textAlign = TextAlign.Center)
-            line?.let { TileLine(it, isSelected == true) }
+            line?.let { TileLine(it, isAccent) }
         }
     }
 }

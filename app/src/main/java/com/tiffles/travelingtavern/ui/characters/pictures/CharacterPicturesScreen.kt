@@ -72,6 +72,18 @@ fun CharacterPicturesContent(uiState: CharacterPicturesUiState, actions: Charact
 
 @Composable
 private fun Choices(uiState: CharacterPicturesUiState, actions: CharacterPicturesActions) {
+    OfferSwitch(uiState, actions.onSendsWhenAsked)
+    ValueRow(
+        title = stringResource(R.string.looks_title),
+        value = uiState.looks.ifBlank { stringResource(R.string.looks_optional) },
+        onClick = actions.onOpenLooks,
+        valueMaxLines = LOOKS_LINES
+    )
+}
+
+/** Whether the character offers pictures the user asks for, on the page and in Chat's sheet. */
+@Composable
+fun OfferSwitch(uiState: CharacterPicturesUiState, onChange: (Boolean) -> Unit) {
     uiState.problem?.let {
         ErrorLine(
             stringResource(if (it == PictureChange.Newer) R.string.app_prompt_newer else R.string.voice_save_failed),
@@ -82,15 +94,9 @@ private fun Choices(uiState: CharacterPicturesUiState, actions: CharacterPicture
         label = stringResource(R.string.character_pictures_send),
         supporting = stringResource(R.string.character_pictures_send_detail, uiState.name),
         checked = uiState.sendsWhenAsked,
-        onCheckedChange = actions.onSendsWhenAsked,
+        onCheckedChange = onChange,
         enabled = !uiState.isSaving,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
-    ValueRow(
-        title = stringResource(R.string.looks_title),
-        value = uiState.looks.ifBlank { stringResource(R.string.looks_optional) },
-        onClick = actions.onOpenLooks,
-        valueMaxLines = LOOKS_LINES
     )
 }
 

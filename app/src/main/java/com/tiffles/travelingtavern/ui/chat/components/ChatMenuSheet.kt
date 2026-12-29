@@ -3,8 +3,10 @@ package com.tiffles.travelingtavern.ui.chat.components
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -19,14 +21,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.ui.chat.ChatActions
+import com.tiffles.travelingtavern.ui.components.CharacterAvatar
 import com.tiffles.travelingtavern.ui.components.IconTile
 import com.tiffles.travelingtavern.ui.components.SheetOptionRow
 import com.tiffles.travelingtavern.ui.components.TileGrid
@@ -35,14 +41,24 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * What Chat's ⋮ offers: [enabled] for what saves the chat (it waits for a reply); [chatShown] for reads of the
- * open chat; [canEdit] once the character is known; [memoryBooksOn] adds Memories; [realTimeOn]: null while that isn't known.
+ * open chat; [memoryBooksOn] adds Memories. [character]: null while it isn't known, so there is nothing to edit or set.
  */
 data class ChatMenuState(
     val enabled: Boolean,
     val chatShown: Boolean,
-    val canEdit: Boolean,
     val memoryBooksOn: Boolean,
-    val realTimeOn: Boolean? = null
+    val character: CharacterSummary? = null,
+    val switches: CharacterSwitches = CharacterSwitches()
+)
+
+/** Whether something that can be on for one character is. */
+enum class SwitchStatus { NotSetUp, Off, On }
+
+/** The character's settings with a tile in the menu; null while SillyTavern hasn't said. */
+data class CharacterSwitches(
+    val realTime: SwitchStatus? = null,
+    val autoVoice: SwitchStatus? = null,
+    val autoPictures: SwitchStatus? = null
 )
 
 /** What Chat's ⋮ opens. New chat shows its choices in the same sheet; any other tap closes it first. */
@@ -60,8 +76,8 @@ fun ChatMenuSheet(state: ChatMenuState, actions: ChatActions, onDismiss: () -> U
 }
 
 /**
- * The menu's tiles. New chat, Lorebook and Real time wait while a reply is written, as they save the chat. Edit character
- * doesn't: only its Save waits. New chat and Real time have a line that says that a tap changes nothing yet, and what is set.
+ * The menu's tiles. New chat and Lorebook wait while a reply is written, as they save the chat. Edit character doesn't: only
+ * its Save waits. New chat has a line that says that a tap changes nothing yet.
  */
 @Composable
 private fun ChatMenuContent(state: ChatMenuState, actions: ChatActions, onNewChat: () -> Unit, closeThen: (() -> Unit) -> Unit) {
@@ -79,20 +95,73 @@ private fun ChatMenuContent(state: ChatMenuState, actions: ChatActions, onNewCha
                     null
                 },
                 tile(R.drawable.ic_book_outline, R.string.chat_lorebook_menu, state.enabled) { closeThen(actions.onOpenLorebook) },
-                tile(R.drawable.ic_schedule, R.string.real_time_menu, state.enabled, realTimeLine(state.realTimeOn)) { closeThen(actions.onOpenRealTime) },
                 tile(R.drawable.ic_format_size, R.string.chat_display_menu, state.chatShown) { closeThen(actions.onOpenChatDisplay) },
-                tile(R.drawable.ic_edit, R.string.edit_character_menu, state.canEdit) { closeThen(actions.onEditCharacter) }
+                tile(R.drawable.ic_edit, R.string.edit_character_menu, state.character != null) { closeThen(actions.onEditCharacter) }
             ),
             modifier = Modifier.padding(top = 8.dp)
         )
+        state.character?.let { CharacterSettingsCard(it, state, actions, closeThen) }
+    }
+}
+
+/**
+ * What can be on for [character], each tile with whether it is. A tap opens the sheet with the switch and never flips it. Real
+ * time waits while a reply is written, as it saves the character's card.
+ */
+@Composable
+private fun CharacterSettingsCard(character: CharacterSummary, state: ChatMenuState, actions: ChatActions, closeThen: (() -> Unit) -> Unit) {
+    val switches = state.switches
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CharacterAvatar(character.avatarUrl, character.name, size = 32.dp, initialStyle = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.character_menu, character.name),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
+            }
+            TileGrid(
+                columns = 3,
+                tiles = listOf(
+                    { SwitchTile(R.drawable.ic_schedule, R.string.real_time_menu, switches.realTime, state.enabled, { closeThen(actions.onOpenRealTime) }, it) },
+                    {
+                        val enabled = state.chatShown && switches.autoVoice != null
+                        SwitchTile(R.drawable.ic_mic, R.string.auto_voice_title, switches.autoVoice, enabled, { closeThen(actions.onOpenAutoVoice) }, it)
+                    },
+                    {
+                        val enabled = state.chatShown && switches.autoPictures != null
+                        SwitchTile(R.drawable.ic_image, R.string.auto_pictures_title, switches.autoPictures, enabled, { closeThen(actions.onOpenAutoPictures) }, it)
+                    }
+                )
+            )
+        }
     }
 }
 
 @Composable
-private fun realTimeLine(isOn: Boolean?): String = when (isOn) {
-    null -> ""
-    true -> stringResource(R.string.real_time_menu_on)
-    false -> stringResource(R.string.real_time_menu_off)
+private fun SwitchTile(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    status: SwitchStatus?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    val line = when (status) {
+        null -> ""
+        SwitchStatus.NotSetUp -> stringResource(R.string.character_switch_not_set_up)
+        SwitchStatus.Off -> stringResource(R.string.character_switch_off)
+        SwitchStatus.On -> stringResource(R.string.character_switch_on)
+    }
+    IconTile(icon, stringResource(label), onClick, modifier, enabled, isOn = status == SwitchStatus.On, line = line)
 }
 
 /** The three ways to a new chat. Only Delete and restart loses anything, and it asks first. */
@@ -134,7 +203,13 @@ private fun SheetColumn(@StringRes title: Int, content: @Composable ColumnScope.
     }
 }
 
-private val previewState = ChatMenuState(enabled = true, chatShown = true, canEdit = true, memoryBooksOn = true, realTimeOn = false)
+private val previewState = ChatMenuState(
+    enabled = true,
+    chatShown = true,
+    memoryBooksOn = true,
+    character = CharacterSummary("Ivy.png", "Ivy", "", "", null),
+    switches = CharacterSwitches(SwitchStatus.On, SwitchStatus.Off, SwitchStatus.NotSetUp)
+)
 
 @Preview(name = "Menu · light", showBackground = true)
 @Preview(name = "Menu · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
