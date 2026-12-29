@@ -60,6 +60,8 @@ sealed interface ChatUiState {
     data class Ready(
         val character: CharacterSummary,
         val generating: Boolean = false,
+        /** A message is open in SillyTavern's editor: Cancel and Save show for it. */
+        val isEditing: Boolean = false,
         val sheet: MessageSheet? = null,
         val confirmation: ChatConfirmation? = null,
         /** The persona the user is chatting as, for the input bar's chip; null until known. */
@@ -288,9 +290,9 @@ class ChatViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<ChatUiState> =
-        combine(chatState, activePersona, lease.modelBanner, chat.stuckPage) { state, persona, banner, stuck ->
+        combine(chatState, activePersona, lease.modelBanner, chat.stuckPage, chat.isEditing) { state, persona, banner, stuck, editing ->
             if (state is ChatUiState.Ready) {
-                state.copy(persona = persona, modelBanner = banner, stuckPage = stuck)
+                state.copy(persona = persona, modelBanner = banner, stuckPage = stuck, isEditing = editing)
             } else {
                 state
             }
@@ -625,6 +627,11 @@ class ChatViewModel @Inject constructor(
 
     fun onStop() {
         viewModelScope.launch { chat.stop() }
+    }
+
+    /** Save ([save]) or Cancel for the message that is being edited. */
+    fun onFinishEdit(save: Boolean) {
+        viewModelScope.launch { onActionResult(chat.finishEdit(save), MessageAction.Edit) }
     }
 
     // -- Message actions

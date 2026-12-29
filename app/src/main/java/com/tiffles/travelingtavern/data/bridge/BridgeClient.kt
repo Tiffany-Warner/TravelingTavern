@@ -242,6 +242,9 @@ class BridgeClient @Inject constructor(
 
     suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
 
+    /** Closes SillyTavern's open message editor, keeping what was typed ([save]) or not, answered by `chatResult` tagged [requestId]. */
+    suspend fun finishEdit(requestId: String, save: Boolean) = run(BridgeScript.call("finishEdit", JsonPrimitive(requestId), JsonPrimitive(save)))
+
     /**
      * Connect on the "Not connected to a model" banner: the page presses SillyTavern's
      * connect button for the selected API (as the lease does after a takeover) and answers with

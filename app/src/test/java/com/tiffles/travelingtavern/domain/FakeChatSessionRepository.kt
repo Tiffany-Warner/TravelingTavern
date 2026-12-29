@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** In-memory [ChatSessionRepository] for tests: emit page events, read back the commands. */
 class FakeChatSessionRepository : ChatSessionRepository {
     override val generating = MutableStateFlow(false)
+    override val isEditing = MutableStateFlow(false)
     override val stuckPage = MutableStateFlow<StuckPage?>(null)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
@@ -131,6 +132,14 @@ class FakeChatSessionRepository : ChatSessionRepository {
 
     override suspend fun stop() {
         stopCalls++
+    }
+
+    /** Every [finishEdit]: saved or not. It answers like [runAction]. */
+    val finishedEdits = mutableListOf<Boolean>()
+
+    override suspend fun finishEdit(save: Boolean): ChatActionResult {
+        finishedEdits += save
+        return actionResult
     }
 
     override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult {

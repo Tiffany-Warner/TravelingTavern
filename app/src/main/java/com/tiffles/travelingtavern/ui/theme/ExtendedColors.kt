@@ -12,10 +12,10 @@ import androidx.compose.ui.graphics.Color
  * row's green check); only for status, never decoration.
  */
 @Immutable
-data class ExtendedColors(val statusOk: Color)
+data class ExtendedColors(val statusOk: Color, val narration: Color)
 
-internal val LightExtendedColors = ExtendedColors(statusOk = StatusOkLight)
-internal val DarkExtendedColors = ExtendedColors(statusOk = StatusOkDark)
+internal val LightExtendedColors = ExtendedColors(statusOk = StatusOkLight, narration = NarrationLight)
+internal val DarkExtendedColors = ExtendedColors(statusOk = StatusOkDark, narration = NarrationDark)
 
 internal val LocalExtendedColors = staticCompositionLocalOf { LightExtendedColors }
 

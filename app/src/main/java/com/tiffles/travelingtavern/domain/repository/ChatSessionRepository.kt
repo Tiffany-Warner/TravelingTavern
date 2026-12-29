@@ -20,6 +20,9 @@ interface ChatSessionRepository {
     /** True while SillyTavern is generating (a reply or impersonate). */
     val generating: Flow<Boolean>
 
+    /** True while a message is open in SillyTavern's editor. */
+    val isEditing: Flow<Boolean>
+
     /**
      * What SillyTavern has been stuck at for longer than the bridge's bound, null for nothing. Only a
      * page reload ends it if the server never answers.
@@ -82,6 +85,9 @@ interface ChatSessionRepository {
     suspend fun canWriteScene(chat: ChatRef, action: SceneAction): ChatActionResult
 
     suspend fun stop()
+
+    /** Closes the message editor, keeping what was typed ([save]) or not. While the chat is being read a save is refused and the editor stays. */
+    suspend fun finishEdit(save: Boolean): ChatActionResult
 
     /**
      * Start new chat, or Restart chat (the current chat is deleted) when [deleteCurrent], for

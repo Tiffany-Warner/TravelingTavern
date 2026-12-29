@@ -1358,6 +1358,30 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `an open editor shows, and Save and Cancel go to the page`() = runTest {
+        openReadyChat()
+        assertFalse(ready().isEditing)
+        chat.isEditing.value = true
+        assertTrue(ready().isEditing)
+
+        viewModel.onFinishEdit(save = true)
+        viewModel.onFinishEdit(save = false)
+
+        assertEquals(listOf(true, false), chat.finishedEdits)
+    }
+
+    @Test
+    fun `an edit that can't be saved yet says so`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.actionResult = ChatActionResult.Loading
+
+        viewModel.onFinishEdit(save = true)
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ChatLoading), events)
+    }
+
+    @Test
     fun `while generating Send is disabled and Stop stops`() = runTest {
         openReadyChat()
         viewModel.onInputChange("Wait")

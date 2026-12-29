@@ -16,6 +16,12 @@ val OnAmberDark = Color(0xFF3D2A00)
 val AmberContainerDark = Color(0xFF5C4200)
 val OnAmberContainerDark = Color(0xFFFFDDB0)
 
+// Messages in Chat, made for reading (`--tt-own-card`, `--tt-on-own-card` and the narration colors in clean-theme.css).
+val OwnMessageCardDark = Color(0xFF4A3600)
+val OnOwnMessageCardDark = Color(0xFFFFF8EC)
+val NarrationLight = Color(0xFF4A4A4A)
+val NarrationDark = Color(0xFFC6C6C6)
+
 // Neutrals — light. BackgroundLight and BackgroundDark are also in res/values(-night)/colors.xml, for
 // the window behind the app: XML can't read these.
 val BackgroundLight = Color(0xFFF7F7F7)

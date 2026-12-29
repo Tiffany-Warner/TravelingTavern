@@ -45,6 +45,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _isChatAtRest = MutableStateFlow(true)
     private val _pictureState = MutableStateFlow(BridgeMessage.PictureState())
     private val _generating = MutableStateFlow(false)
+    private val _isEditing = MutableStateFlow(false)
     private val _stuckPage = MutableStateFlow<StuckPage?>(null)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _mindRead = MutableStateFlow<ChatMindRead?>(null)
@@ -106,6 +107,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
 
+    /** True while a message is open in SillyTavern's editor; false again on every reload. */
+    val isEditing: StateFlow<Boolean> = _isEditing.asStateFlow()
+
     /** What SillyTavern is stuck at, null for nothing; null again on every reload. */
     val stuckPage: StateFlow<StuckPage?> = _stuckPage.asStateFlow()
 
@@ -147,6 +151,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _server.value = null
         _setupNeeded.value = false
         _generating.value = false
+        _isEditing.value = false
         _isChatAtRest.value = true
         _pictureState.value = BridgeMessage.PictureState()
         _stuckPage.value = null
@@ -197,6 +202,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.PictureState -> _pictureState.value = message
             is BridgeMessage.VisualNovelRest -> _isChatAtRest.value = message.rest
             is BridgeMessage.GenerationState -> _generating.value = message.running
+            is BridgeMessage.EditState -> _isEditing.value = message.editing
             is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
             is BridgeMessage.ChatOpened -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -310,6 +316,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.PresetNames -> "presetNames ok=$ok hasOld=$hasOld hasNew=$hasNew"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"
+        is BridgeMessage.EditState -> "editState $editing"
         is BridgeMessage.PageStuck -> "pageStuck $cause"
         is BridgeMessage.LeaseState -> "leaseState $state ${reason.orEmpty()}"
         is BridgeMessage.LeaseNotice -> "leaseNotice $kind"

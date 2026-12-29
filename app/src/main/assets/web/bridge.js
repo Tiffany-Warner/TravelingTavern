@@ -3323,6 +3323,49 @@
         return document.querySelector(C.editTextarea) !== null;
     }
 
+    // -- The message editor: the app has Cancel and Save for it above the keyboard, in place of SillyTavern's own two.
+
+    /** How long a second tap on Save or Cancel counts as the first one: the editor closes only after SillyTavern's listeners. */
+    const FINISH_EDIT_MS = 1000;
+    let editorShown = false;
+    /** The editor belongs to a change the app makes by itself (Fix the text), so it isn't told of. */
+    let editorIsOurs = false;
+    let finishedEditor = null;
+    let finishedAt = -Infinity;
+
+    function onEditorMayHaveChanged() {
+        const isShown = isEditingMessage() && !editorIsOurs;
+        if (isShown === editorShown) return;
+        editorShown = isShown;
+        post('editState', { editing: isShown });
+    }
+
+    /** Runs [change], which opens and closes the editor by itself, without the app's bar. */
+    async function withOwnEditor(change) {
+        editorIsOurs = true;
+        try {
+            return await change();
+        } finally {
+            editorIsOurs = false;
+        }
+    }
+
+    /** Taps SillyTavern's check mark ([save]) or cross in the open editor. Null, or why it didn't. */
+    function finishEdit(save) {
+        const editor = document.querySelector(C.editTextarea);
+        if (!editor) return save ? 'stale' : null;
+        if (editor === finishedEditor && performance.now() - finishedAt < FINISH_EDIT_MS) return null;
+        if (save && refusesChatWrite(context())) return incompleteError();
+        const message = editor.closest(C.message);
+        const button = message && message.querySelector(save ? C.buttons.editDone : C.buttons.editCancel);
+        if (!button) return 'failed';
+        finishedEditor = editor;
+        finishedAt = performance.now();
+        if (save) noteChatWrite();
+        jq()(button).trigger('click');
+        return null;
+    }
+
     /**
      * Whether SillyTavern is still loading the open character's chat: a character is selected
      * and `chat_metadata` has no `integrity` yet (st-selectors.js `chatMetadataIntegrity`).
@@ -3873,6 +3916,8 @@
         const chatElement = document.querySelector(S.dom.chat);
         if (chatElement) {
             new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
+            new MutationObserver(onEditorMayHaveChanged).observe(chatElement, { childList: true, subtree: true });
+            onEditorMayHaveChanged();
             chatElement.addEventListener('scroll', scheduleScrollButton, { passive: true });
             chatElement.addEventListener('pointerdown', onChatPointerDown, true);
             chatElement.addEventListener('pointermove', onChatPointerMove, { passive: true });
@@ -4123,6 +4168,22 @@
         stopGeneration: function () {
             const ctx = context();
             if (ctx) ctx[S.context.stopGeneration]();
+        },
+
+        /**
+         * Closes the open message editor: [save] keeps what was typed, else it is dropped. Answers `chatResult` tagged
+         * [requestId]: ok, `stale` when there is no editor to save any more, `loading` or `notLoaded` with the editor still
+         * open while the chat isn't there ([chatIncomplete]), else `failed`.
+         */
+        finishEdit: function (requestId, save) {
+            let error;
+            try {
+                error = finishEdit(save === true);
+            } catch (e) {
+                postError('Finishing an edit failed: ' + e);
+                error = 'failed';
+            }
+            postChatResult(requestId, !error, error);
         },
 
         /**
@@ -4939,7 +5000,7 @@
         saveApiKey: function (source, key) { return writeKey({ rule: A.chatSources[source] }, key); },
         /** SillyTavern has an active key for Chat Completion source [source], as far as the page knows. */
         hasApiKey: async function (source) { return activeKeyLabel(await secretsApi(), A.chatSources[source].secret) !== null; },
-        utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
+        utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, withOwnEditor: withOwnEditor, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */

@@ -24,13 +24,12 @@
      #bg1                     SillyTavern's chat background
      #expression-wrapper      the picture of SillyTavern's own Expressions (verified on 1.19.1 and 1.20.1)
      .mes[is_user][is_system] one message; .mesAvatarWrapper, .swipe_left,
-                              .mes_block (.ch_name, .mes_text, …), .swipeRightBlock
+                              .mes_block (.ch_name with the inline editor's buttons, .mes_text, …), .swipeRightBlock
                               (.swipe_right, .swipes-counter)
      .mes_text > blockquote   a quote in a message (a line that starts with >)
      .mes_text a, u, small, blockquote, code (.hljs: highlighted, a dark box), hr, th, td
                               parts SillyTavern colors for a dark page; recolored in the light theme
                               only (verified on 1.19.1)
-     .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …) inline editor buttons
      #curEditTextarea         SillyTavern's inline editor
      .mes_reasoning_details   the reasoning block; .mes_reasoning_header is its bar ("Thought for …") with
                               .mes_reasoning_arrow, .mes_reasoning_actions; .mes_reasoning is the reasoning text
@@ -118,6 +117,18 @@ body.tt-clean {
     /* Text that stands on a picture, with the names' and with full strength. */
     --tt-on-picture: rgba(255, 255, 255, 0.8);
     --tt-on-picture-strong: rgba(255, 255, 255, 0.9);
+    /* The chat's own colors, made for reading: your card and its text, and narration on both cards. */
+    --tt-own-card: #ffddb0;
+    --tt-on-own-card: #1f1000;
+    --tt-own-narration: #5a3f14;
+    --tt-narration: #4a4a4a;
+}
+
+body.tt-clean.tt-dark {
+    --tt-own-card: #4a3600;
+    --tt-on-own-card: #fff8ec;
+    --tt-own-narration: #e6d6b8;
+    --tt-narration: #c6c6c6;
 }
 
 /* The picture keeps one size and position while the page gets shorter (input bar growing, keyboard):
@@ -182,7 +193,7 @@ body.tt-clean #chat .mes_block {
     grid-row: 1;
     grid-column: 1 / -1;
     justify-self: start;
-    max-width: 85%;
+    max-width: 92%;
     min-width: 0;
     width: auto;
     padding: 16px;
@@ -194,8 +205,8 @@ body.tt-clean #chat .mes_block {
 
 body.tt-clean #chat .mes[is_user="true"] .mes_block {
     justify-self: end;
-    background: var(--tt-primary-container);
-    color: var(--tt-on-primary-container);
+    background: var(--tt-own-card);
+    color: var(--tt-on-own-card);
 }
 
 /* The sender's name, small and secondary, under the card. */
@@ -224,22 +235,23 @@ body.tt-clean #chat .mes[is_system="true"]::after {
     content: attr(ch_name) " · hidden from AI";
 }
 
-/* Text: narration (*asterisks*) in italic secondary color, everything else in the card's color. */
+/* Text: narration (*asterisks*) in italics and a little quieter, everything else in the card's color. */
 body.tt-clean .mes_text {
     padding: 0;
     color: inherit;
     font-size: calc(max(16px, var(--mainFontSize)) * var(--tt-text-scale, 1));
+    line-height: calc((max(16px, var(--mainFontSize)) + 9px) * var(--tt-text-scale, 1));
 }
 
-/* Another size than Standard: SillyTavern's line heights, in px, grow with the text. Standard adds nothing. */
-body.tt-clean.tt-text-scaled .mes_text {
-    line-height: calc((var(--mainFontSize) + 0.5rem) * var(--tt-text-scale, 1));
+body.tt-clean .mes_text p {
+    margin-bottom: 12px;
 }
 
-body.tt-clean.tt-text-scaled #curEditTextarea {
-    line-height: calc((var(--mainFontSize) + 0.25rem) * var(--tt-text-scale, 1));
+body.tt-clean .mes_text p:last-child {
+    margin-bottom: 0;
 }
 
+/* Another size than Standard: SillyTavern's other sizes in a message, in px, grow with the text. */
 /* As weak as SillyTavern's own rules, so a card's look for its code and headings stays. The other headings follow
    the text by themselves. */
 :where(body.tt-clean.tt-text-scaled .mes_text) code {
@@ -260,13 +272,17 @@ body.tt-clean .mes_text span {
 body.tt-clean .mes_text em,
 body.tt-clean .mes_text i {
     font-style: italic;
-    color: var(--tt-on-surface-variant);
+    color: var(--tt-narration);
 }
 
 body.tt-clean #chat .mes[is_user="true"] .mes_text em,
 body.tt-clean #chat .mes[is_user="true"] .mes_text i {
+    color: var(--tt-own-narration);
+}
+
+/* All of a hidden message is in one color. */
+body.tt-clean #chat .mes[is_system="true"]:not(.tt-side) .mes_text :is(em, i) {
     color: inherit;
-    opacity: 0.75;
 }
 
 /* A quote in a character's message, which is how Mind read's thoughts are written: a line in the accent
@@ -576,8 +592,8 @@ body.tt-clean #chat .mes.tt-voice-writing .tt-voice-dots {
     border-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
-/* The accent is hard to read on the user's own card, which is a light tone of it. */
-:where(body.tt-clean:not(.tt-dark) #chat .mes[is_user="true"]) .mes_text :is(a, u) {
+/* The accent, and SillyTavern's orange, are hard to read on the user's own card in both themes. */
+:where(body.tt-clean #chat .mes[is_user="true"]) .mes_text :is(a, u) {
     color: inherit;
     text-decoration: underline;
 }
@@ -612,35 +628,35 @@ body.tt-clean #chat .mes_reasoning {
     display: none !important;
 }
 
-/* ---- Inline editor: only SillyTavern's confirm and cancel stay. */
+/* ---- Inline editor: the app has Cancel and Save above the keyboard, so SillyTavern's own row stays hidden with the name.
+   The card gets an outline and the room it can have; the text is as it is in a message, without a box in the box. */
 
-body.tt-clean #chat .mes:has(#curEditTextarea) .ch_name {
-    display: flex !important;
-    justify-content: flex-end;
+body.tt-clean #chat .mes:has(#curEditTextarea) .mes_block {
+    width: 92%;
+    outline: 2px solid var(--tt-primary);
 }
 
-body.tt-clean #chat .mes:has(#curEditTextarea) .ch_name > :not(.mes_edit_buttons),
-body.tt-clean #chat .mes_edit_buttons > :not(.mes_edit_done):not(.mes_edit_cancel) {
-    display: none !important;
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]):has(#curEditTextarea) {
+    width: 92%;
 }
 
-/* SillyTavern dims these to 0.5 until hover, which a phone never has. */
-body.tt-clean #chat .mes_edit_done,
-body.tt-clean #chat .mes_edit_cancel {
-    opacity: 1;
-    min-width: 48px;
-    min-height: 48px;
-    line-height: 48px;
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]):has(#curEditTextarea) .mes_block {
+    width: 100%;
 }
 
-/* SillyTavern's theme gives the editor a dark fill; inside a light card that hides the card's own
-   text color, so the editor takes a faint tint of that color instead. */
 body.tt-clean #curEditTextarea {
+    display: block;
+    margin: 0;
+    padding: 0;
     font-size: calc(max(16px, var(--mainFontSize)) * var(--tt-text-scale, 1));
+    line-height: calc((max(16px, var(--mainFontSize)) + 9px) * var(--tt-text-scale, 1));
     color: inherit;
-    background: color-mix(in srgb, currentColor 8%, transparent);
-    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-radius: 12px;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+    resize: none;
 }
 
 /* ---- Swipes: arrows and counter under the latest reply, 48dp targets. On its last reply the
@@ -694,7 +710,7 @@ body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .tt-latest-action {
    left, SillyTavern's own swipe arrows and counter on the right, moved by CSS only), then the
    name on its own line. The arrows get fixed 48px columns, so a hidden arrow keeps its slot and the
    counter never moves: .swipeRightBlock becomes display: contents to put its arrow and counter on
-   the grid. The message shrinks to its card (at most 85%), so the swipes end at the card's right
+   the grid. The message shrinks to its card (at most 92%), so the swipes end at the card's right
    edge. Your own message last: no swipes, only Regenerate at the right edge. Regenerate and Continue
    are 20px icons in 48dp targets, secondary color; hidden outside clean mode, while the message is
    hidden from the AI or open in the editor (SillyTavern fires no event for either; bridge.js
@@ -706,7 +722,7 @@ body.tt-clean #chat .mes.last_mes {
 
 body.tt-clean #chat .mes.last_mes:not([is_user="true"]) {
     width: fit-content;
-    max-width: 85%;
+    max-width: 92%;
 }
 
 body.tt-clean #chat .mes.last_mes:not([is_user="true"]) .mes_block {
@@ -1159,7 +1175,7 @@ body.tt-clean .tt-picture-job {
 body.tt-clean .tt-picture-box {
     box-sizing: border-box;
     width: 292px;
-    max-width: 85%;
+    max-width: 92%;
     padding: 16px;
     border-radius: 20px;
     background: var(--tt-surface);
@@ -1321,6 +1337,7 @@ body.tt-clean.tt-vn:not(.tt-dark) {
 body.tt-clean.tt-vn-immersion {
     --tt-vn-strip: var(--tt-vn-tint, #0f0f0f);
     --tt-vn-card-secondary: #dddddd;
+    --tt-narration: #dddddd;
 }
 
 body.tt-clean.tt-vn :is(#bg1, #expression-wrapper) {
@@ -1432,7 +1449,7 @@ body.tt-clean.tt-vn :is(#tt-typing, .tt-picture-box) {
 }
 
 body.tt-clean.tt-vn #chat .mes[is_user="true"] .mes_block {
-    background: color-mix(in srgb, var(--tt-primary-container) 88%, transparent);
+    background: color-mix(in srgb, var(--tt-own-card) 88%, transparent);
 }
 
 /* Text without a box. What isn't plain text keeps its look: voice notes, pictures, a retelling, the open editor. */

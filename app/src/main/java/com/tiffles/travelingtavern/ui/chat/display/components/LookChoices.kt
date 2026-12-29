@@ -59,10 +59,10 @@ import com.tiffles.travelingtavern.ui.chat.visualnovel.PicturePlaces
 import com.tiffles.travelingtavern.ui.chat.visualnovel.loadPicture
 import com.tiffles.travelingtavern.ui.chat.visualnovel.pictureShade
 import com.tiffles.travelingtavern.ui.chat.visualnovel.toColor
-import com.tiffles.travelingtavern.ui.theme.AmberContainerDark
 import com.tiffles.travelingtavern.ui.theme.BackgroundDark
-import com.tiffles.travelingtavern.ui.theme.OnAmberContainerDark
 import com.tiffles.travelingtavern.ui.theme.OnImageScrim
+import com.tiffles.travelingtavern.ui.theme.OnOwnMessageCardDark
+import com.tiffles.travelingtavern.ui.theme.OwnMessageCardDark
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -150,7 +150,7 @@ private fun SampleChat(look: MessageLook, sample: LookSample, picture: ImageBitm
     ) {
         val reply = AnnotatedString(stringResource(R.string.chat_display_look_reply))
         SampleMessage(characterLine(), OnImageScrim, SampleCard.takeIf { isBoxes }, Alignment.CenterStart)
-        SampleMessage(reply, OnAmberContainerDark, AmberContainerDark.takeIf { isBoxes }, Alignment.CenterEnd)
+        SampleMessage(reply, OnOwnMessageCardDark, OwnMessageCardDark.takeIf { isBoxes }, Alignment.CenterEnd)
     }
 }
 

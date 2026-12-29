@@ -682,6 +682,13 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `edit state`() {
+        assertEquals(BridgeMessage.EditState(true), parse("""{"v":1,"type":"editState","editing":true}"""))
+        assertEquals(BridgeMessage.EditState(false), parse("""{"v":1,"type":"editState","editing":false}"""))
+        assertNull(parse("""{"v":1,"type":"editState"}"""))
+    }
+
+    @Test
     fun `page stuck`() {
         assertEquals(BridgeMessage.PageStuck("chat"), parse("""{"v":1,"type":"pageStuck","cause":"chat"}"""))
         assertEquals(BridgeMessage.PageStuck(null), parse("""{"v":1,"type":"pageStuck","cause":null}"""))

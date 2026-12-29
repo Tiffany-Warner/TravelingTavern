@@ -55,6 +55,10 @@ sealed interface BridgeMessage {
     @Serializable
     data class GenerationState(val running: Boolean) : BridgeMessage
 
+    /** SillyTavern's message editor opened ([editing]) or closed. */
+    @Serializable
+    data class EditState(val editing: Boolean) : BridgeMessage
+
     /**
      * Sending has been impossible for longer than the bridge's bound. [cause] `reply`: a reply's chat
      * save doesn't end; `chat`: the open chat's messages don't arrive. Null once it ends by itself.

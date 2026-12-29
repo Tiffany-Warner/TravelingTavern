@@ -31,6 +31,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
+import com.tiffles.travelingtavern.ui.theme.extendedColors
 
 /** The size of messages' text: one chip per size, and a sample message in it. [selected]: null until the saved one is read. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,7 +65,7 @@ private fun MessageTextSize.labelRes(): Int = when (this) {
 /** A character's message card as Chat shows it, with SillyTavern's usual font size as the base. */
 @Composable
 private fun SampleMessage(size: MessageTextSize) {
-    val narration = SpanStyle(fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val narration = SpanStyle(fontStyle = FontStyle.Italic, color = MaterialTheme.extendedColors.narration)
     val text = buildAnnotatedString {
         withStyle(narration) { append(stringResource(R.string.chat_display_sample_narration)) }
         append(" ")
@@ -87,9 +88,9 @@ private fun SampleMessage(size: MessageTextSize) {
     }
 }
 
-/** What messages have in Chat at Standard (clean-theme.css and SillyTavern's own line height). */
+/** What messages have in Chat at Standard (clean-theme.css). */
 private const val TEXT_SIZE = 16
-private const val LINE_HEIGHT = 23
+private const val LINE_HEIGHT = 25
 
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

@@ -925,6 +925,8 @@
                 edit: '.mes_edit',
                 /** The check mark of the open editor: the text is in the page at once, then SillyTavern draws and saves it. */
                 editDone: '.mes_edit_done',
+                /** The cross of the open editor: what was typed in it is dropped. */
+                editCancel: '.mes_edit_cancel',
                 branch: '.mes_create_branch',
                 hide: '.mes_hide',
                 unhide: '.mes_unhide',

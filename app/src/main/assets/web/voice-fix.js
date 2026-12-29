@@ -143,7 +143,9 @@
                 let isSaved = false;
                 try {
                     isSaved = await savedAfter(script, function () {
-                        return shared.moveNote(message, function () { return typeInEditor(messageId, words); });
+                        return shared.moveNote(message, function () {
+                            return kit.withOwnEditor(function () { return typeInEditor(messageId, words); });
+                        });
                     });
                 } finally {
                     if (!isSaved) await putBack(message, before);

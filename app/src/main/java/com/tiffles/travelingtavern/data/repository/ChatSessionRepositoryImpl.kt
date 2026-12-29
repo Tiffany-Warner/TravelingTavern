@@ -36,6 +36,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
 ) : ChatSessionRepository {
 
     override val generating: Flow<Boolean> = bridge.generating
+
+    override val isEditing: Flow<Boolean> = bridge.isEditing
     override val stuckPage: Flow<StuckPage?> = bridge.stuckPage
 
     override val messageTaps: Flow<TappedMessage> =
@@ -92,6 +94,9 @@ class ChatSessionRepositoryImpl @Inject constructor(
     override suspend fun stop() {
         client.stopGeneration()
     }
+
+    override suspend fun finishEdit(save: Boolean): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.finishEdit(requestId, save) }
 
     override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult =
         request(NEW_CHAT_TIMEOUT) { requestId -> client.newChat(requestId, deleteCurrent, characterId) }

@@ -51,7 +51,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * last line. While a reply is generating, Stop replaces Send and Write for me is disabled, as it is until [chatShown].
  * While the user types ([isTyping]: the keyboard is open for the field), the chips are away and a small arrow in the
  * microphone's place brings both back until the next change to the text. A [voiceNote] of the user's has its own bar in
- * place of all this. Voice typing is the keyboard's. [isSeeThrough]: a dark picture lies behind it.
+ * place of all this. While a message is edited ([isEditingMessage]) that has its bar here, and the field shows only for
+ * Stop. Voice typing is the keyboard's. [isSeeThrough]: a dark picture lies behind it.
  */
 @Composable
 fun ChatInputBar(
@@ -73,7 +74,9 @@ fun ChatInputBar(
     characterName: String = "",
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     voiceNoteActions: VoiceNoteActions = VoiceNoteActions(),
-    isSeeThrough: Boolean = false
+    isSeeThrough: Boolean = false,
+    isEditingMessage: Boolean = false,
+    onFinishEdit: (save: Boolean) -> Unit = {}
 ) {
     var showsMore by remember { mutableStateOf(false) }
     LaunchedEffect(isTyping) { if (!isTyping) showsMore = false }
@@ -85,9 +88,10 @@ fun ChatInputBar(
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (isEditingMessage) EditMessageBar(onCancel = { onFinishEdit(false) }, onSave = { onFinishEdit(true) })
             if (voiceNote != VoiceNoteUiState.Idle) {
                 RecordingBar(voiceNote, characterName, voiceNoteActions)
-            } else {
+            } else if (!isEditingMessage || generating) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     if (showsAll) RecordButton(enabled = areEnabled, onClick = voiceNoteActions.onStart) else ShowMoreButton { showsMore = true }
                     MessageContainer(
@@ -259,6 +263,17 @@ private fun ChatInputBarMultilinePreview() {
             onSend = {},
             onWriteForMe = {},
             onStop = {}
+        )
+    }
+}
+
+@Preview(name = "Input bar · editing a message", showBackground = true)
+@Preview(name = "Input bar · editing, dark, large font", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
+@Composable
+private fun ChatInputBarEditingPreview() {
+    TravelingTavernTheme {
+        ChatInputBar(
+            text = "", generating = false, canSend = false, onTextChange = {}, onSend = {}, onWriteForMe = {}, onStop = {}, isEditingMessage = true
         )
     }
 }
