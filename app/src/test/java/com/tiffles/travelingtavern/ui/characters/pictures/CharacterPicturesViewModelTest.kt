@@ -2,8 +2,10 @@ package com.tiffles.travelingtavern.ui.characters.pictures
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeAppPromptRepository
+import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakePictureRepository
+import com.tiffles.travelingtavern.domain.character
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
 import com.tiffles.travelingtavern.domain.model.pictures.PictureModel
 import com.tiffles.travelingtavern.domain.model.pictures.PictureProfile
@@ -44,10 +46,13 @@ class CharacterPicturesViewModelTest {
 
     @Test
     fun `the switch shows the tap at once, and is back when it wasn't saved`() = runTest(dispatcher) {
+        val characters = FakeCharacterRepository()
         val vm = CharacterPicturesViewModel(
-            SavedStateHandle(mapOf(Routes.FullScreen.CharacterPictures.ARG_CHARACTER_ID to "Theo.png")), pictures, FakePageRepository()
+            SavedStateHandle(mapOf(Routes.FullScreen.CharacterPictures.ARG_CHARACTER_ID to "Theo.png")), characters, pictures, FakePageRepository()
         )
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        characters.characters.value = listOf(character("Mira"), character("Theo"))
+        assertEquals("Theo", vm.uiState.value.name)
         assertEquals(false, vm.uiState.value.sendsWhenAsked)
         vm.setSendsWhenAsked(true)
         assertEquals(setOf("Theo.png"), pictures.settings.value?.sendWhenAsked)

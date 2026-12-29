@@ -1172,8 +1172,8 @@
     <string name="pictures_setup_me_detail">You write the outfit and the scene. Your chat AI isn\'t asked, so that saves a request.</string>
     <string name="character_menu">%1$s\'s settings</string>
     <string name="character_picture_settings">Picture settings</string>
-    <string name="character_pictures_send">Send pictures when I ask</string>
-    <string name="character_pictures_send_detail">Ask for a selfie or a picture in the chat, and a button shows up to make it. Each picture may cost money.</string>
+    <string name="character_pictures_send">Auto-offer pictures I ask for</string>
+    <string name="character_pictures_send_detail">When you ask %1$s for a selfie or a picture, a button shows up in the chat. Nothing is made until you tap it. Each picture may cost money.</string>
     <string name="picture_service_full_about">For everything else, like ComfyUI on your own computer or OpenAI</string>
     <string name="picture_info_describer">Who describes the moment?</string>
     <string name="picture_info_describer_what">Before a selfie, an AI reads the chat and writes what your character is wearing and doing. Normally that\'s the AI you chat with.</string>

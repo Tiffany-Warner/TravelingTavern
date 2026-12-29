@@ -80,7 +80,7 @@ private fun Choices(uiState: CharacterPicturesUiState, actions: CharacterPicture
     }
     SwitchRow(
         label = stringResource(R.string.character_pictures_send),
-        supporting = stringResource(R.string.character_pictures_send_detail),
+        supporting = stringResource(R.string.character_pictures_send_detail, uiState.name),
         checked = uiState.sendsWhenAsked,
         onCheckedChange = actions.onSendsWhenAsked,
         enabled = !uiState.isSaving,
@@ -101,7 +101,7 @@ private const val LOOKS_LINES = 2
 @Composable
 private fun CharacterPicturesPreview() = TravelingTavernTheme {
     CharacterPicturesContent(
-        uiState = CharacterPicturesUiState(isLoading = false, sendsWhenAsked = true, looks = "Curly dark red hair in a messy bun, freckles."),
+        uiState = CharacterPicturesUiState(name = "Ivy", isLoading = false, sendsWhenAsked = true, looks = "Curly dark red hair in a messy bun, freckles."),
         actions = CharacterPicturesActions()
     )
 }

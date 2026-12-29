@@ -37,7 +37,7 @@ class CharacterPicturesContentTest {
     private fun text(id: Int, vararg args: Any) = composeRule.onNodeWithText(string(id, *args))
     private fun show(content: @Composable () -> Unit) = composeRule.setContent { TravelingTavernTheme { content() } }
 
-    private val ivy = CharacterPicturesUiState(isLoading = false)
+    private val ivy = CharacterPicturesUiState(name = "Ivy", isLoading = false)
     private val actions = CharacterPicturesActions(onSendsWhenAsked = { calls += it }, onOpenLooks = { calls += "looks" })
 
     private fun showPictures(state: CharacterPicturesUiState) = show { CharacterPicturesContent(state, actions) }
@@ -46,6 +46,7 @@ class CharacterPicturesContentTest {
     fun theSwitchAndLooks_reportTheirTaps() {
         showPictures(ivy.copy(looks = "Curly red hair"))
         text(R.string.character_picture_settings).assertIsDisplayed()
+        text(R.string.character_pictures_send_detail, "Ivy").assertIsDisplayed()
         text(R.string.character_pictures_send).assertIsOff().performClick()
         composeRule.onNodeWithText("Curly red hair").performScrollTo().performClick()
         assertEquals(listOf<Any?>(true, "looks"), calls)

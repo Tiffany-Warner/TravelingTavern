@@ -398,7 +398,7 @@
                 /** Pictures are set up, as far as the page knows without waiting. */
                 isSetUp: function () { return wasSupported && !set.isNewer() && defaultProfile() !== null; },
                 selfieSetup: selfieSetup,
-                /** The user's switch "Send pictures when I ask" for character [id]. */
+                /** The user's switch "Auto-offer pictures I ask for" for character [id]. */
                 sendsWhenAsked: function (id) { return byCharacter('askInChat')[id] === true; },
                 keepOutfit: keepOutfit,
                 /** What the user wrote about character [id] for every picture; '' for nothing. */

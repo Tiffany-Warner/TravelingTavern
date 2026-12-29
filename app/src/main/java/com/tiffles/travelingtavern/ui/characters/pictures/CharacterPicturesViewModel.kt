@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.pictures.PictureChange
+import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -21,11 +22,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * What the app does about pictures of one character. [sendsWhenAsked]: they offer a picture when the user asks for one.
+ * What the app does about pictures of one character, by [name]. [sendsWhenAsked]: they offer a picture when the user asks for one.
  * [looks]: what never changes about how they look. [error]: SillyTavern's page didn't load. [problem]: why the
  * switch wasn't saved.
  */
 data class CharacterPicturesUiState(
+    val name: String = "",
     val isLoading: Boolean = true,
     val error: PageError? = null,
     val sendsWhenAsked: Boolean = false,
@@ -38,6 +40,7 @@ data class CharacterPicturesUiState(
 @HiltViewModel
 class CharacterPicturesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
+    private val characters: CharacterRepository,
     private val pictures: PictureRepository,
     private val page: PageRepository
 ) : ViewModel() {
@@ -49,8 +52,9 @@ class CharacterPicturesViewModel @Inject constructor(
     private val switching = MutableStateFlow(Switching())
 
     val uiState: StateFlow<CharacterPicturesUiState> =
-        combine(page.pageState, pictures.settings, switching) { state, settings, switching ->
+        combine(characters.characters, page.pageState, pictures.settings, switching) { all, state, settings, switching ->
             CharacterPicturesUiState(
+                name = all?.find { it.id == characterId }?.name.orEmpty(),
                 isLoading = settings == null,
                 error = (state as? PageState.Error)?.error,
                 sendsWhenAsked = switching.to ?: (characterId in settings?.sendWhenAsked.orEmpty()),
