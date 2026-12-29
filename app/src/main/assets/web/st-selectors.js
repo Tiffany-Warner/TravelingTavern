@@ -977,6 +977,8 @@
             ping: '/api/ping',
             /** Path of SillyTavern's settings save (script.js `saveSettings`). Verified in 1.19.1. */
             settingsSave: '/api/settings/save',
+            /** Path of SillyTavern's lorebook save (world-info.js `_save`), which doesn't look at the answer. Same in 1.19.1 and 1.20.2. */
+            lorebookSave: '/api/worldinfo/edit',
             /**
              * Extension install and update (`src/endpoints/extensions.js`, verified in 1.19.1).
              * POST with getRequestHeaders(). Install body `{ url }` (no `branch`: the default

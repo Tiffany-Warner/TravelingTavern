@@ -757,6 +757,24 @@
         return !isOthers && await isSavedAs(wi, name, converted);
     }
 
+    /**
+     * Saves [data] as lorebook [name] and throws unless the server took it: SillyTavern's save doesn't say when it
+     * failed. The page then forgets its copy, or the next change would be made to what was never saved.
+     */
+    async function saveLorebook(wi, name, data) {
+        const watch = watchUpload(S.api.lorebookSave);
+        if (!watch) throw new Error('No PerformanceObserver');
+        let isSaved = false;
+        try {
+            await wi[W.module.save](name, data, true);
+            isSaved = await watch.uploaded();
+        } finally {
+            watch.stop();
+            if (!isSaved) evict(wi, [name]);
+        }
+        if (!isSaved) throw new Error('Lorebook not saved');
+    }
+
     /** Whether lorebook [name] on the server is exactly [data]. Throws when it can't be read: that isn't a no. */
     async function isSavedAs(wi, name, data) {
         evict(wi, [name]);
@@ -1144,7 +1162,7 @@
 
         /**
          * Saves title, keys, content and enabled into an entry ([entry].uid null = a new one),
-         * leaving every other field as SillyTavern has it. Answers with the entry's uid.
+         * leaving every other field as SillyTavern has it. Answers with the entry's uid once the server has it.
          */
         saveLorebookEntry: function (requestId, name, entry) {
             answer(requestId, async function () {
@@ -1161,7 +1179,7 @@
                 target[F.keys] = entry.keys.map(String);
                 target[F.content] = String(entry.content);
                 target[F.disabled] = entry.enabled !== true;
-                await wi[W.module.save](name, data, true);
+                await saveLorebook(wi, name, data);
                 postResult(requestId, true, { uid: Number(target[F.uid]) });
             });
         },
@@ -1171,7 +1189,7 @@
                 const wi = await worldInfo();
                 const data = await loadForEdit(wi, name);
                 const deleted = data ? await wi[W.module.removeEntry](data, uid, { silent: true }) : false;
-                if (deleted === true) await wi[W.module.save](name, data, true);
+                if (deleted === true) await saveLorebook(wi, name, data);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'notFound' });
             });
         },

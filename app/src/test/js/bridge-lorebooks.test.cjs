@@ -118,20 +118,17 @@ test('nothing is saved for an entry or a lorebook that is gone, or one that coul
     assert.equal(app.server.asked(EDIT).length, 0);
 });
 
-/** What the app is told of an entry saved and one deleted while the server answers saves with [status]. */
-async function answersWhileSavesFail(status) {
-    const app = await openBooks();
-    app.server.down[EDIT] = status;
-    const entry = { uid: 0, title: 'Cove', keys: [], content: 'Loud.', enabled: true };
-    return [(await app.ask('saveLorebookEntry', ['Isles', entry])).ok, (await app.ask('deleteLorebookEntry', ['Isles', 1])).ok];
-}
-
-test('an entry is not reported as saved or deleted when the server gave no answer', async () => {
-    assert.deepEqual(await answersWhileSavesFail(0), [false, false]);
-});
-
-test('nor when the server refused', { todo: 'bridge.js says yes: SillyTavern does not tell it, and it does not read the lorebook back' }, async () => {
-    assert.deepEqual(await answersWhileSavesFail(500), [false, false]);
+test('an entry the server refused, or gave no answer for, is not reported as saved or deleted, and is not saved along with a later change', async () => {
+    for (const status of [500, 0]) {
+        const app = await openBooks();
+        const entry = { uid: null, title: 'Fog', keys: ['fog'], content: 'Thick.', enabled: true };
+        app.server.down[EDIT] = status;
+        assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', entry]), FAILED);
+        assert.deepEqual(await app.ask('deleteLorebookEntry', ['Isles', 0]), FAILED);
+        delete app.server.down[EDIT];
+        assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', entry]), { ok: true, uid: 2 });
+        assert.deepEqual(Object.values(app.server.books.Isles.entries).map((one) => one.comment), ['The cove', 'The reef', 'Fog']);
+    }
 });
 
 test('the entries are read from the server each time, in the order of its editor', async () => {
