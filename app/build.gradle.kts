@@ -89,6 +89,10 @@ android {
             }
         }
     }
+    lint {
+        // A text, picture or other resource that nothing uses any more fails the build
+        error += "UnusedResources"
+    }
     buildFeatures {
         compose = true
         // BuildConfig.DEBUG gates WebView debugging

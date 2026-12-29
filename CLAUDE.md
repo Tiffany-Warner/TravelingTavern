@@ -25,6 +25,7 @@ git submodule update --init  # if extension/ is empty; the build needs extension
 ./gradlew assembleDebug      # build debug APK
 ./gradlew test               # run unit tests and, without an emulator, the Compose UI tests
 ./gradlew connectedDebugAndroidTest  # run Compose UI tests on a connected emulator/device
+node --test "app/src/test/js/*.test.cjs"  # test the page scripts (Node 22 or newer, nothing to install)
 ./gradlew lint               # run lint checks
 ```
 

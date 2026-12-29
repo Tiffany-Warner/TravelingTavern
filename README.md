@@ -214,6 +214,7 @@ Found a bug, or have a cool feature you'd like to see? [Open an issue](https://g
 ./gradlew test                       # run unit tests and, without an emulator, the Compose UI tests
 ./gradlew connectedDebugAndroidTest  # run the Compose UI tests on a connected emulator/device
 ./gradlew lint                       # run lint checks
+node --test "app/src/test/js/*.test.cjs"  # test the page scripts (Node 22 or newer)
 ```
 
 ### Stack

@@ -154,10 +154,14 @@
     - Skip layout-only composables and WebView host
     - When they run: with every feature and on GitHub, together with the unit tests and without an emulator (`./gradlew test`, also part of `./gradlew build`); before a release also on an emulator (`./gradlew connectedDebugAndroidTest`)
     - Without an emulator they run in Robolectric, which has no real keyboard. Every test class needs `@RunWith(AndroidJUnit4::class)`. Its settings, with the screen size, are in `app/src/test/resources`; a dialog with a text field that ends in `AppNotIdleException` needs the small screen, set for its package there. A test that only a real Android can pass skips itself (`assumeFalse(Build.FINGERPRINT == "robolectric")`)
+- A command in `BridgeClient` gets a line in `BridgeClientCommandsTest`: exactly what is written into the page, with a different value for every argument
+- Page scripts (`assets/web/*.js`): `node --test "app/src/test/js/*.test.cjs"` (Node 22 or newer, nothing to install; GitHub runs it too). `contract.test.cjs` compares the calls and messages of the app with those of the page
+    - `page.cjs` runs a script in an empty stand-in for SillyTavern's page, so parts that only work something out (what a text means, what a request holds) are tested there. What needs SillyTavern or a drawn chat stays with the manual check
 - WebView/bridge: verify manually on a device or emulator against a separate SillyTavern test install, never the server in daily use; note what was checked
 
 ## Quality
 - No unused imports/vars; no unexplained commented-out code
+- No dead code, harmless or not: a change that leaves a function, class, parameter, field, text or picture without a user removes it too, on both sides of the bridge. Lint fails on unused resources (`UnusedResources`); for code nothing does, so look for it in the diff
 - Functions ≲40 lines; extract well-named helpers freely
 - Self-documenting; KDoc for public APIs and non-obvious logic
 - KDoc and comments say what the code does. No spec decision numbers, requirement IDs (EC…) or phase tags (1.10b); name a document only when it's critical to understanding what the code does or uses (e.g. a SillyTavern behavior verified in a spec's Notes)
