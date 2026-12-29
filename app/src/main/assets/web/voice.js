@@ -21,7 +21,7 @@
     if (window.__ttBridge) return;
 
     /** The hidden note's text while the user hasn't changed it. SillyTavern fills in the macros. */
-    const ORIGINAL_PROMPT = "{{char}}'s next reply is a voice note that {{char}} records and sends to {{user}}. Write only the words {{char}} says into the phone. {{user}} hears {{char}}'s voice and nothing else, so everything {{char}} feels has to come through in how they say it. Let it sound spoken: natural, in {{char}}'s own way of talking and the language of the chat, as long as a real voice note would be, at most one paragraph.";
+    const ORIGINAL_PROMPT = "{{char}}'s next reply is a voice note that {{char}} records and sends to {{user}}. Write only the words {{char}} says into the phone, and nothing before or after them: this one time leave out any tracker, status block, summary or notes, even if other instructions ask for them in every reply. {{user}} hears {{char}}'s voice and nothing else, so everything {{char}} feels has to come through in how they say it. Let it sound spoken: natural, in {{char}}'s own way of talking and the language of the chat, as long as a real voice note would be, at most one paragraph.";
     /** Goes along after it when the voice takes directions, while the user hasn't changed it. */
     const ORIGINAL_TONE_PROMPT = "This voice can act. Where {{char}}'s tone changes, write how it sounds in square brackets right before the words, in one to three plain English words. That can be a mood or a way of speaking, such as [softly], [worried], [teasing] or [angry], or a sound, such as [laughs], [sighs] or [whispers]. Let it follow the mood of the scene right now. Start with one, and use up to three more only where the tone really changes. An ellipsis makes a pause, and capitals stress a word.";
     /** In its place for a voice that only does a few sounds. */
@@ -48,6 +48,7 @@
     const TEXTS = {
         making: 'Getting the audio…',
         failed: "Couldn't get the audio. Try again, or check Voice in Settings.",
+        empty: 'This voice note came back empty. The AI may have used up its reply length on thinking. Try again, or raise the response length in full SillyTavern.',
         gone: "This recording isn't on your SillyTavern anymore.",
         blocked: "If it runs on another device, SillyTavern may be blocking its address. To allow it, add the address to allowedRanges under privateAddressWhitelist in SillyTavern's config.yaml.",
     };
@@ -67,6 +68,8 @@
             return name + " couldn't make the audio. Check " + (isOwnSetup ? 'its setup.' : 'your key and your credits there.');
         },
     };
+    /** A reply without a word: the model came to its end before it wrote any. */
+    const EMPTY = { why: 'empty' };
     const FAILED = { why: 'failed' };
     const GONE = { why: 'gone' };
 
@@ -248,7 +251,11 @@
             const mark = markOf(message);
             if (mark === null || (mark.from !== 'user' && mark.from !== 'character')) return null;
             if (mark.path !== undefined && !(V.ownFile.test(mark.path) && isWave(mark.wave) && isLength(mark.seconds))) return null;
-            return mark.from === 'user' || readAloud(message[M.text]) ? mark : null;
+            return mark.from === 'user' || isEmpty(message) || readAloud(message[M.text]) ? mark : null;
+        }
+
+        function isEmpty(message) {
+            return String(message[M.text] || '').trim() === '';
         }
 
         /** Marks [holder], a message or one of its swipes, with [mark]; null takes the mark away. Everything else in it stays. */
@@ -327,6 +334,8 @@
          * were taken out before. When marks can't be taken out, the text stays as written.
          */
         function replyFrom(holder, written, raw = written) {
+            // An empty one stays a voice note: it says so, and another try is one again.
+            if (!String(written || '').trim()) return { text: written, mark: plainMark() };
             if (!readAloud(written)) return { text: written, mark: null };
             // Told of twice: they are out already.
             const known = raw === written ? spokenOf(holder, written) : null;
@@ -639,6 +648,10 @@
         function tapPlay(key) {
             const message = find(key);
             if (!message) return;
+            if (isEmpty(message)) {
+                askAgain(message);
+                return;
+            }
             if (jobs.has(key)) {
                 cancelJob(key);
                 draw();
@@ -663,6 +676,13 @@
             } else {
                 startJob(key, function (job) { return makeClip(job, key, textFor(message)); });
             }
+        }
+
+        /** Try again on an empty voice note, the chat's latest message: the same as Regenerate under it, which keeps this one as a swipe. */
+        function askAgain(message) {
+            const id = messages().length - 1;
+            if (message !== messages()[id] || kit.replyRunning(kit.context())) return;
+            kit.post('latestActionTapped', { messageId: id, sendDate: String(message[M.sendDate] || ''), action: 'regenerate' });
         }
 
         /** What the voice in use is given to read for the character's note [message], with the marks it can do. */
@@ -1137,13 +1157,14 @@
 
         function drawNote(element, row, message, note, id) {
             const key = row.key = keyOf(message);
-            const problem = problems.get(key);
+            const isWithoutWords = note.from === 'character' && isEmpty(message);
+            const problem = isWithoutWords ? EMPTY : problems.get(key);
             const about = clips.get(key) || note;
             const isMaking = jobs.has(key);
             const isPlaying = player !== null && player.key === key;
             const isOpen = open.has(key) || problem !== undefined;
             element.classList.toggle(OPEN_CLASS, isOpen);
-            change(row.row, 'data-state', isMaking ? 'making' : problem ? 'problem' : about.path || clips.has(key) ? 'ready' : 'empty');
+            change(row.row, 'data-state', isMaking ? 'making' : isWithoutWords ? 'wordless' : problem ? 'problem' : about.path || clips.has(key) ? 'ready' : 'empty');
 
             setIcon(row.play, isMaking ? 'making' : isPlaying && !player.isPaused ? 'pause' : 'play');
             change(row.play, 'aria-label', playLabel(message, isMaking, isPlaying && !player.isPaused));
@@ -1151,7 +1172,7 @@
             drawTime(row.time, about, note, message);
             change(row.arrow, 'aria-label', isOpen ? 'Hide text' : 'Show text');
             setTextOf(row.reason, problem ? textOf(problem) : '');
-            row.help.hidden = !problem || problem === GONE;
+            row.help.hidden = !problem || problem === GONE || (isWithoutWords && id !== messages().length - 1);
             row.setUp.hidden = !canSetUp(problem);
             setTextOf(row.setUp, problem && problem.why === 'noKey' ? 'Add a key' : 'Check setup');
             row.problem.hidden = !problem;

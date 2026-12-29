@@ -440,7 +440,8 @@ body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave {
 body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave span,
 body.tt-clean #chat .tt-voice:is([data-state="making"], [data-state="problem"]) :is(.tt-voice-wave, .tt-voice-time),
 body.tt-clean #chat .tt-voice:is([data-state="empty"], [data-state="ready"]) .tt-voice-label,
-body.tt-clean #chat .tt-voice[data-state="problem"] .tt-voice-arrow {
+body.tt-clean #chat .tt-voice[data-state="problem"] .tt-voice-arrow,
+body.tt-clean #chat .tt-voice[data-state="wordless"] > :not(.tt-voice-label) {
     display: none;
 }
 
