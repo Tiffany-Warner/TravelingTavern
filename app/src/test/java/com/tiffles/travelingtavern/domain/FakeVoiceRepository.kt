@@ -114,6 +114,18 @@ class FakeVoiceRepository(service: VoiceService? = VoiceService.ThisPhone) : Voi
         return VoiceServiceChange.Saved
     }
 
+    /** What the switch was set to, in order. */
+    val answerSwitches = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun setAnswersInVoice(characterId: String, isOn: Boolean): VoiceServiceChange {
+        answerSwitches += characterId to isOn
+        saveGate?.await()
+        if (change == VoiceServiceChange.Saved) {
+            settings.update { it?.copy(answersInVoice = if (isOn) it.answersInVoice + characterId else it.answersInVoice - characterId) }
+        }
+        return change
+    }
+
     override suspend fun playSample(voice: Voice, onStarted: (isVolumeOff: Boolean) -> Unit): VoiceFailure? {
         val end = CompletableDeferred<VoiceFailure?>()
         samples += voice.id to end

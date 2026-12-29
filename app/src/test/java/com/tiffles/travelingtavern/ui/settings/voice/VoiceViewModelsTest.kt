@@ -779,6 +779,54 @@ class VoiceViewModelsTest {
     }
 
     @Test
+    fun `answering with voice notes starts off and is saved at the tap, apart from the voice`() = runTest(dispatcher) {
+        val vm = pick(theo.id)
+        val closes = watch(vm.saved)
+        assertEquals(AnswerSwitchState(), vm.uiState.value.answers)
+        val gate = CompletableDeferred<Unit>().also { voiceRepository.saveGate = it }
+        vm.setAnswers(true)
+        assertEquals(AnswerSwitchState(isOn = true, isSaving = true), vm.uiState.value.answers)
+        vm.setAnswers(false)
+        // Leaving the sheet doesn't take it back.
+        vm.reset()
+        gate.complete(Unit)
+        assertEquals(AnswerSwitchState(isOn = true), vm.uiState.value.answers)
+        assertEquals(listOf(theo.id to true), voiceRepository.answerSwitches)
+        assertTrue(closes.isEmpty() && voiceRepository.choices.value.characters.isEmpty())
+        vm.setAnswers(false)
+        assertEquals(AnswerSwitchState(), vm.uiState.value.answers)
+    }
+
+    @Test
+    fun `a switch that wasn't saved goes back and says why`() = runTest(dispatcher) {
+        val vm = pick(theo.id)
+        voiceRepository.change = VoiceServiceChange.Newer
+        vm.setAnswers(true)
+        assertEquals(AnswerSwitchState(problem = VoicePickProblem.Newer), vm.uiState.value.answers)
+        voiceRepository.change = VoiceServiceChange.Failed
+        vm.setAnswers(true)
+        assertEquals(AnswerSwitchState(problem = VoicePickProblem.NotSaved), vm.uiState.value.answers)
+        vm.reset()
+        assertEquals(AnswerSwitchState(), vm.uiState.value.answers)
+    }
+
+    @Test
+    fun `the switch is only for a character while there are voices, and tells of the cost unless they are free`() = runTest(dispatcher) {
+        assertNull(pick().uiState.value.answers)
+        val vm = pick(theo.id)
+        val mayCharge = VoiceService.entries.associateWith { voiceRepository.use(it); vm.uiState.value.answers?.mayCharge }
+        val expected = mapOf(
+            VoiceService.None to null,
+            VoiceService.ThisPhone to false,
+            VoiceService.ElevenLabs to true,
+            VoiceService.Kokoro to false,
+            VoiceService.OpenRouter to true,
+            VoiceService.Other to true
+        )
+        assertEquals(expected, mayCharge)
+    }
+
+    @Test
     fun `opening Character voices ends a sample and a save that still run`() = runTest(dispatcher) {
         val vm = pick(theo.id)
         val closes = watch(vm.saved)

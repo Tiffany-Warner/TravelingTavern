@@ -100,12 +100,12 @@
 
         const own = window.__ttOwnVoiceNotes(kit, {
             upload: upload, deleteFile: deleteFile, onSent: takeOwn, onReplyOver: keepOwn, isFree: isFree, marksOf: marksOf,
-            bytesOf: bytesOf, isAbout: isAbout, isSameChat: isSameChat, isSetUp: isSetUp,
+            bytesOf: bytesOf, isAbout: isAbout, isSameChat: isSameChat, answersInVoice: answersInVoice,
         });
         const fixing = window.__ttFixVoiceNotes(kit, { isFromUser: isFromUser, isFree: isFree, moveNote: moveNote });
         const set = window.__ttAppPrompts(kit, {
             key: 'voice', originals: { prompt: ORIGINAL_PROMPT, tonePrompt: ORIGINAL_TONE_PROMPT }, onChange: report,
-            values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other', 'toText'],
+            values: ['service', 'everyone', 'characters', 'elevenlabs', 'openrouter', 'kokoro', 'other', 'toText', 'answersInVoice'],
         });
         const services = window.__ttVoiceServices(kit, set, { bars: WAVE_BARS, inUse: service, isInUse: isInUse, onChange: function () { safely(report); } });
         const hearing = window.__ttVoiceToText(kit, set, services.keys, own.takeRecording);
@@ -175,6 +175,11 @@
             return service() !== NO_SERVICE;
         }
 
+        /** A voice note of the user's to [characterId] gets one back: the user turned that on for them, and there are voices. */
+        function answersInVoice(characterId) {
+            return isSetUp() && services.answersInVoice(characterId);
+        }
+
         function report() {
             const inUse = service();
             const acting = services.acting();
@@ -209,6 +214,11 @@
         /** Saves [voice] of the service in use for [characterId]; null: for everyone. Null [voice]: none of their own. Answered like [setVoiceService]. */
         function chooseServiceVoice(requestId, characterId, voice) {
             answerChange(requestId, services.chooseVoice(characterId, voice));
+        }
+
+        /** Saves whether [characterId] answers the user's voice notes with one. Answered like [setVoiceService]. */
+        function setAnswersInVoice(requestId, characterId, isOn) {
+            answerChange(requestId, services.setAnswersInVoice(characterId, isOn));
         }
 
         // ---- The mark
@@ -413,11 +423,14 @@
         }
 
         /**
-         * A request of [type] writes a voice note because of the chat: in one's place, or in answer to the user's. Without
-         * character voices another reply is ordinary text; what Continue adds still belongs to the voice note.
+         * A request of [type] writes a voice note because of the chat: in one's place, or in answer to the user's for a
+         * character who answers in voice. Without character voices another reply is ordinary text; what Continue adds still belongs to the voice note.
          */
         function isNext(type) {
-            if (type === TYPES.regenerate && isFromUser(messages().slice(-1)[0])) return isSetUp();
+            if (type === TYPES.regenerate && isFromUser(messages().slice(-1)[0])) {
+                const here = kit.openChat();
+                return !!here && answersInVoice(here.characterId);
+            }
             if (!isLatestVoiceNote()) return false;
             return type === TYPES.continue || (isSetUp() && [TYPES.swipe, TYPES.regenerate].indexOf(type) >= 0);
         }
@@ -1164,6 +1177,7 @@
             actions: Object.assign({
                 setVoiceService: setVoiceService,
                 chooseServiceVoice: chooseServiceVoice,
+                setAnswersInVoice: setAnswersInVoice,
                 setTextService: setTextService,
                 voiceAudioPiece: voiceAudioPiece,
                 voiceAudioDone: voiceAudioDone,

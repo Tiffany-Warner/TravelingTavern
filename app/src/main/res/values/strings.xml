@@ -928,6 +928,9 @@
     <string name="voice_default_detail">%1$s. For characters without their own voice.</string>
     <string name="voice_default_detail_unknown">For characters without their own voice.</string>
     <string name="voice_pick_title">%1$s\'s voice</string>
+    <string name="voice_answers">Answer with voice notes</string>
+    <string name="voice_answers_detail">When you send a voice note, %1$s sends one back. While this is off, the answer is text.</string>
+    <string name="voice_answers_cost">Your voice service may charge for each voice note you play.</string>
     <string name="voice_pick_intro">Tap Play to hear a voice.</string>
     <string name="voice_pick_intro_paid">Tap Play to hear a voice. Each one uses a little of your credits.</string>
     <string name="voice_name">Voice %1$d</string>

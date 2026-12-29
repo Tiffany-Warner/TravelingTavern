@@ -346,6 +346,10 @@ class BridgeClient @Inject constructor(
     suspend fun chooseServiceVoice(requestId: String, characterId: String?, voice: String?) =
         run(BridgeScript.call("chooseServiceVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(voice)))
 
+    /** Saves whether [characterId] answers the user's voice notes with one. Answered by `voiceSettingsResult`. */
+    suspend fun setAnswersInVoice(requestId: String, characterId: String, isOn: Boolean) =
+        run(BridgeScript.call("setAnswersInVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(isOn)))
+
     /** Tries [service] with [form] and [key], and saves it when it works. Answered by `voiceConnectResult` tagged [requestId]. */
     suspend fun connectVoiceService(requestId: String, service: VoiceService, form: VoiceServiceForm, key: String) =
         run(BridgeScript.call("connectVoiceService", JsonPrimitive(requestId), form.toJson(service, key)))

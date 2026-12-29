@@ -66,6 +66,9 @@ interface VoiceRepository {
     /** Saves [voiceId] as [characterId]'s own voice; null: the default voice, saved as their choice. */
     suspend fun chooseForCharacter(characterId: String, voiceId: String?): VoiceServiceChange
 
+    /** Saves whether [characterId] answers a voice note of the user's with one, whoever makes the audio. */
+    suspend fun setAnswersInVoice(characterId: String, isOn: Boolean): VoiceServiceChange
+
     /**
      * Plays a short sample of [voice], one of [voices], and returns when it has ended; cancel it to stop. [onStarted]:
      * the sound starts now, unheard when the phone's media volume is 0 (`isVolumeOff`). Null once it was played, else why
