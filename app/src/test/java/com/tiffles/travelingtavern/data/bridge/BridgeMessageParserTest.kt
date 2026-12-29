@@ -1033,4 +1033,17 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"reloadWaiting","requestId":7}"""))
         assertEquals(BridgeMessage.ReloadWaiting("r1", "failed"), parse("""{"v":1,"type":"reloadWaiting","requestId":"r1","reason":"failed"}"""))
     }
+
+    @Test
+    fun `the place in a chat is read, null at its end, and a broken one is dropped`() {
+        assertEquals(
+            BridgeMessage.ChatPlace("Ada.png", "Ada - 1", "{\"id\":3}"),
+            parse("""{"v":1,"type":"chatPlace","characterId":"Ada.png","chatFile":"Ada - 1","place":"{\"id\":3}"}""")
+        )
+        assertEquals(
+            BridgeMessage.ChatPlace("Ada.png", "Ada - 1", null),
+            parse("""{"v":1,"type":"chatPlace","characterId":"Ada.png","chatFile":"Ada - 1","place":null}""")
+        )
+        assertNull(parse("""{"v":1,"type":"chatPlace","characterId":"Ada.png"}"""))
+    }
 }

@@ -89,7 +89,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.requestRecentChats(any()) } returns true
         coEvery { client.selectCharacter(any(), any(), any(), any()) } returns true
         coEvery { client.deleteChat(any(), any(), any()) } returns true
-        coEvery { client.reloadChat(any()) } returns true
+        coEvery { client.reloadChat(any(), any()) } returns true
         coEvery { client.setAppState(any(), any()) } returns true
         coEvery { client.createCharacter(any(), any()) } returns true
         coEvery { client.requestCharacterCard(any(), any()) } returns true
@@ -329,9 +329,9 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return, onlyIfChanged = true) }
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.Return) }
-        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
         coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
     }
 
@@ -345,13 +345,13 @@ class CharacterRepositoryImplTest {
         advanceTimeBy(5_000)
 
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
-        coVerify(exactly = 0) { client.reloadChat(any()) }
+        coVerify(exactly = 0) { client.reloadChat(any(), any()) }
 
         returnCheck.open(check, reports = 0)
         runCurrent()
 
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.Return) }
-        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return, onlyIfChanged = true) }
     }
 
     @Test
@@ -373,11 +373,11 @@ class CharacterRepositoryImplTest {
         val repository = repository()
         repository.setChatVisible(true)
         coEvery { client.requestRecentChats(CommandOrigin.Return) } returns false
-        coEvery { client.reloadChat(CommandOrigin.Return) } returns false
+        coEvery { client.reloadChat(CommandOrigin.Return, onlyIfChanged = true) } returns false
 
         goToBackgroundAndBack()
         coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
 
         leaseReport("parked")
         coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
@@ -386,7 +386,7 @@ class CharacterRepositoryImplTest {
         leaseReport("holder")
 
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
     }
 
     @Test
@@ -412,7 +412,7 @@ class CharacterRepositoryImplTest {
         leaseReport("holder")
 
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
     }
 
     @Test
@@ -443,7 +443,7 @@ class CharacterRepositoryImplTest {
         repository.openChat("Bob.png")
         repository.openChat("Bob.png")
 
-        coVerify(exactly = 0) { client.reloadChat(any()) }
+        coVerify(exactly = 0) { client.reloadChat(any(), any()) }
         coVerify(exactly = 1) { client.requestRecentChats(any()) }
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, true) }
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false) }
@@ -458,7 +458,7 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat(any()) }
+        coVerify(exactly = 1) { client.reloadChat(any(), any()) }
     }
 
     @Test
@@ -482,7 +482,7 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat(any()) }
+        coVerify(exactly = 1) { client.reloadChat(any(), any()) }
     }
 
     @Test
@@ -492,7 +492,7 @@ class CharacterRepositoryImplTest {
 
         foreground.onStart(owner)
 
-        coVerify(exactly = 0) { client.reloadChat(any()) }
+        coVerify(exactly = 0) { client.reloadChat(any(), any()) }
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
     }
 

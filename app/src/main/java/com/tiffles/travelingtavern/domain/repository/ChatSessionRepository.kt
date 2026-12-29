@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
@@ -94,6 +95,15 @@ interface ChatSessionRepository {
 
     /** Scrolls message [messageId] into the part of the page the actions sheet leaves visible ([coveredDp] covered). */
     suspend fun revealMessage(messageId: Int, coveredDp: Int)
+
+    /** Where the page's open chat stands, each time that changed, once [followPlace] was called for this page. */
+    val places: Flow<ChatPlace>
+
+    /**
+     * [chat] is open in the page: [places] tells from now on where it stands. A [place] from there, of the same
+     * chat, is where the page scrolls it first; null leaves it where it is.
+     */
+    suspend fun followPlace(chat: ChatRef, place: String?)
 
     /** The actions sheet closed. */
     suspend fun endReveal()

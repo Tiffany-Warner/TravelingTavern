@@ -837,6 +837,21 @@
          * `chat_metadata` as it was until the server answers. Verified in 1.19.1's script.js and util/SimpleMutex.js.
          */
         reloadChatMutex: 'reloadChatMutex',
+        /** script.js export: (count) draws that many older messages above the ones that are drawn. Same in 1.19.1 and 1.20.1. */
+        showMoreMessages: 'showMoreMessages',
+        /**
+         * What SillyTavern puts in `chat_metadata` when it opens a chat, without saving it: the author's note's
+         * defaults (authors-note.js), and the World Info timers (world-info.js). Verified live on 1.20.1.
+         */
+        unsavedMetadata: Object.freeze(['note_prompt', 'note_interval', 'note_position', 'note_depth', 'note_role', 'timedWorldInfo']),
+        /**
+         * Body of `api.exportChat`, the answer's text, and the key of the chat's data in the file's first line. With format
+         * `jsonl` the text is the file as it is; it changes nothing on the server. Verified in 1.19.1's and 1.20.1's chats.js.
+         */
+        exportChat: Object.freeze({
+            avatar: 'avatar_url', file: 'file', isGroup: 'is_group', format: 'format', exportName: 'exportfilename',
+            text: 'result', metadata: 'chat_metadata',
+        }),
         mutexBusy: 'isBusy',
         /**
          * script.js live export: the streamed reply's processor. A streamed reply (or its partial
@@ -952,6 +967,8 @@
          */
         api: Object.freeze({
             recentChats: '/api/chats/recent',
+            /** A chat's file as text (`exportChat`). */
+            exportChat: '/api/chats/export',
             /**
              * Chats the Chats tab shows at most (GetRecentChatsUseCase keeps the same number).
              * The bridge asks for this plus one per character, since the app drops untouched

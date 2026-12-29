@@ -1,0 +1,283 @@
+// TravelingTavern bridge part that keeps the user's place in a chat. When the app comes back it compares the chat's file on
+// the server with the chat in the page, so that one nobody has changed is left as it is. When the open chat is read again after
+// all, or the whole page was loaded again, the chat goes back to the message that was being read: SillyTavern itself always goes
+// to its end. Injected by the app before bridge.js, which calls the factory below once with its kit. SillyTavern's names come
+// only from window.__ttSelectors.
+//
+// It only reads the chat and scrolls it. A place holds a message's number and send date, never its text.
+(function () {
+    'use strict';
+    if (window.__ttBridge) return;
+
+    /** This close to its end the chat counts as being at its end, as in bridge.js. */
+    const AT_END_PX = 80;
+    /** SillyTavern scrolls to the end of a chat it has drawn, and once more when its pictures are there, a second later at most. */
+    const HOLD_MS = 1500;
+    /** The app is told of the place once the chat has stood still for so long. */
+    const REPORT_DELAY_MS = 300;
+    /** So many messages are drawn above the one that was read, at least; SillyTavern draws only the newest ones by itself. */
+    const DRAWN_ABOVE = 20;
+    /** How often the chat's file is asked for, how long one try may take, and the wait between two. */
+    const COMPARE_TRIES = 3;
+    const COMPARE_MAX_MS = 60000;
+    const COMPARE_RETRY_MS = 2000;
+
+    (window.__ttBridgeParts = window.__ttBridgeParts || []).push(function (kit) {
+        const S = window.__ttSelectors;
+        const C = S.chatScreen;
+
+        /** The place the chat is being kept at, until SillyTavern has stopped scrolling or the user takes over; null: none. */
+        let held = null;
+        /** The app has opened its chat in this page, so places are reported. Before that the chat stands where SillyTavern put it. */
+        let isReporting = false;
+        let reportTimer = null;
+        let lastReport = null;
+
+        function chat() {
+            return document.querySelector(S.dom.chat);
+        }
+
+        function messages() {
+            return kit.context()[S.context.chat] || [];
+        }
+
+        function drawn(id) {
+            return document.querySelector(S.dom.chat + ' ' + C.message + '[' + C.messageIdAttr + '="' + id + '"]');
+        }
+
+        function sendDateOf(message) {
+            return String(message && message[S.message.sendDate] != null ? message[S.message.sendDate] : '');
+        }
+
+        // ---- Where the chat stands
+
+        /**
+         * What is being read: `{ id, sendDate, read, gap }`, the message at the chat's top edge, how much of it (0 to 1) is above
+         * that edge and how far it begins under it, in pixels. Null at the end of the chat, and while it has no messages.
+         */
+        function currentPlace() {
+            if (held) return held.place;
+            const element = chat();
+            if (!element || element.scrollHeight - element.scrollTop - element.clientHeight < AT_END_PX) return null;
+            const top = element.getBoundingClientRect().top;
+            const message = Array.prototype.find.call(element.querySelectorAll(C.message), function (candidate) {
+                return candidate.getBoundingClientRect().bottom > top;
+            });
+            if (!message) return null;
+            const box = message.getBoundingClientRect();
+            const id = Number(message.getAttribute(C.messageIdAttr));
+            return {
+                id: id,
+                sendDate: sendDateOf(messages()[id]),
+                read: box.height > 0 ? Math.max(0, top - box.top) / box.height : 0,
+                gap: Math.max(0, box.top - top),
+            };
+        }
+
+        /** The number the message of [place] has now, or -1. Messages before it may be gone, or new. */
+        function idOf(place) {
+            const all = messages();
+            if (all[place.id] && sendDateOf(all[place.id]) === place.sendDate) return place.id;
+            return place.sendDate ? all.findIndex(function (message) { return sendDateOf(message) === place.sendDate; }) : -1;
+        }
+
+        /** Has SillyTavern draw older messages until message [id] is there, with some above it. */
+        async function draw(id) {
+            if (drawn(id)) return;
+            const element = chat();
+            const first = element && element.querySelector(C.message);
+            const firstId = first ? Number(first.getAttribute(C.messageIdAttr)) : NaN;
+            if (!(firstId > id)) return;
+            const script = await kit.scriptModule();
+            await script[S.showMoreMessages](firstId - Math.max(0, id - DRAWN_ABOVE));
+        }
+
+        /** Scrolls the chat to [place], whose message is number [id] now. */
+        function scrollTo(place, id) {
+            const element = chat();
+            const message = drawn(id);
+            if (!element || !message) return;
+            const box = message.getBoundingClientRect();
+            const away = box.top + place.read * box.height - place.gap - element.getBoundingClientRect().top;
+            if (Math.abs(away) >= 1) element.scrollTop += away;
+        }
+
+        /**
+         * Brings the open chat back to [place] and keeps it there while SillyTavern still scrolls it to its end and pictures get
+         * their size. A finger on the chat, a new message or another chat ends that at once.
+         */
+        async function goTo(place) {
+            const id = idOf(place);
+            if (id < 0) return;
+            const mine = held = { place: place };
+            const file = JSON.stringify(kit.openChat());
+            const count = messages().length;
+            function isWanted() {
+                return held === mine && messages().length === count && JSON.stringify(kit.openChat()) === file;
+            }
+            try {
+                await draw(id);
+            } catch (e) {
+                kit.postError('Older messages not drawn: ' + (e && e.name));
+            }
+            if (!isWanted()) return release(mine);
+            scrollTo(place, id);
+            // Counted from the first frame: a page that isn't on the screen has none, and SillyTavern scrolls in one.
+            let until = null;
+            requestAnimationFrame(function keep() {
+                if (until === null) until = performance.now() + HOLD_MS;
+                if (!isWanted() || performance.now() > until) return release(mine);
+                scrollTo(place, id);
+                requestAnimationFrame(keep);
+            });
+        }
+
+        function release(mine) {
+            if (held !== mine) return;
+            held = null;
+            reportSoon();
+        }
+
+        function onUserMoves() {
+            if (held) release(held);
+        }
+
+        // ---- What the app keeps
+
+        function reportSoon() {
+            if (!isReporting) return;
+            clearTimeout(reportTimer);
+            reportTimer = setTimeout(report, REPORT_DELAY_MS);
+        }
+
+        function report() {
+            const open = kit.openChat();
+            // A chat that is being read has no place yet; [release] and the next scroll come back here.
+            if (!open || held || kit.chatBeingRead() || messages().length === 0) return;
+            const place = currentPlace();
+            const message = { characterId: open.characterId, chatFile: open.chatFile, place: place && JSON.stringify(place) };
+            const text = JSON.stringify(message);
+            if (text === lastReport) return;
+            lastReport = text;
+            kit.post('chatPlace', message);
+        }
+
+        function parsePlace(text) {
+            try {
+                const place = JSON.parse(text);
+                const isValid = place && Number.isInteger(place.id) && typeof place.sendDate === 'string' &&
+                    Number.isFinite(place.read) && Number.isFinite(place.gap);
+                return isValid ? place : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        /**
+         * The app has opened [chatFile] of [characterId]: from here on it is told where the chat stands (`chatPlace`). [place]: what
+         * it was last told of this chat, when the page has loaded it anew since; null leaves the chat where it is.
+         */
+        async function followPlace(characterId, chatFile, place) {
+            const wanted = typeof place === 'string' ? parsePlace(place) : null;
+            if (wanted) {
+                await kit.whenChatLoaded();
+                const open = kit.openChat();
+                const isOpen = !!open && open.characterId === characterId && open.chatFile === chatFile;
+                if (isOpen && !kit.chatBeingRead()) await goTo(wanted);
+            }
+            isReporting = true;
+            reportSoon();
+        }
+
+        // ---- Whether the chat on the server is the one in the page
+
+        /** The chat's file as text; null when SillyTavern has no such file or won't say. Throws when no answer came. */
+        async function readFile(open) {
+            const body = {};
+            body[S.exportChat.avatar] = open.characterId;
+            body[S.exportChat.file] = open.chatFile + '.jsonl';
+            body[S.exportChat.isGroup] = false;
+            body[S.exportChat.format] = 'jsonl';
+            body[S.exportChat.exportName] = open.chatFile + '.jsonl';
+            const limit = new AbortController();
+            const timer = setTimeout(function () { limit.abort(); }, COMPARE_MAX_MS);
+            try {
+                // Not SillyTavern's chat load: the session lease takes one that fails for a chat that didn't load.
+                const response = await kit.postJson(kit.context(), S.api.exportChat, body, limit.signal);
+                if (!response.ok) return null;
+                const text = (await response.json())[S.exportChat.text];
+                return typeof text === 'string' ? text : null;
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function readFileOrRetry(open) {
+            for (let tries = 1; ; tries++) {
+                try {
+                    return await readFile(open);
+                } catch (e) {
+                    if (tries >= COMPARE_TRIES) return null;
+                    await new Promise(function (resolve) { setTimeout(resolve, COMPARE_RETRY_MS); });
+                }
+            }
+        }
+
+        /** The same data, whatever the order of its keys. */
+        function isSame(a, b) {
+            if (a === b) return true;
+            if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+            const keys = Object.keys(a);
+            return keys.length === Object.keys(b).length && keys.every(function (key) {
+                return Object.prototype.hasOwnProperty.call(b, key) && isSame(a[key], b[key]);
+            });
+        }
+
+        /** [text], a chat's file, says what the page has: every message and the chat's own data. */
+        function isInPage(text) {
+            const ctx = kit.context();
+            const rows = text.split('\n').filter(function (line) { return line.trim(); }).map(function (line) { return JSON.parse(line); });
+            // As the page would save it: without what JSON has no word for.
+            const page = JSON.parse(JSON.stringify([ctx[S.context.chatMetadata] || {}].concat(messages())));
+            if (rows.length !== page.length || !rows[0]) return false;
+            const saved = rows[0][S.exportChat.metadata] || {};
+            // SillyTavern fills these in when it opens a chat, and saves them with the next change.
+            S.unsavedMetadata.forEach(function (key) {
+                if (!(key in saved)) delete page[0][key];
+            });
+            return isSame(saved, page[0]) && rows.slice(1).every(function (row, index) { return isSame(row, page[index + 1]); });
+        }
+
+        /**
+         * True only when the open chat's file was read and holds exactly what the page has. False for any doubt: no answer after
+         * [COMPARE_TRIES] tries, a group chat, another chat opened meanwhile.
+         */
+        async function isAsSaved() {
+            const open = kit.openChat();
+            if (!open) return false;
+            try {
+                const text = await readFileOrRetry(open);
+                return text !== null && JSON.stringify(kit.openChat()) === JSON.stringify(open) && isInPage(text);
+            } catch (e) {
+                return false;
+            } finally {
+                // Nothing was reported meanwhile.
+                reportSoon();
+            }
+        }
+
+        return {
+            actions: { followPlace: followPlace },
+            /** For bridge.js. */
+            chatPlace: { isAsSaved: isAsSaved, current: currentPlace, goTo: goTo },
+            onReady: function () {
+                const element = chat();
+                if (!element) return;
+                element.addEventListener('scroll', reportSoon, { passive: true });
+                ['pointerdown', 'touchstart', 'wheel'].forEach(function (type) {
+                    element.addEventListener(type, onUserMoves, { passive: true, capture: true });
+                });
+            },
+        };
+    });
+})();

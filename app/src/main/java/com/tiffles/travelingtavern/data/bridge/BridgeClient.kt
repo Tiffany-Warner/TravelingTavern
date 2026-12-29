@@ -51,7 +51,7 @@ import kotlin.coroutines.resume
  *
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
- * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode],
+ * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [followPlace], [setCleanMode],
  * [setPageTheme], [setTextScale] and [setVisualNovel]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
@@ -199,10 +199,11 @@ class BridgeClient @Inject constructor(
     /**
      * Re-reads the open chat from the server once no generation is running. While no other page
      * can have written the chat ([LeaseGate.isOnlyWriter]), the page skips it if a message is being
-     * edited, so the typed text stays. App-started ([origin] App or Return).
+     * edited, so the typed text stays. With [onlyIfChanged] the page first compares the chat with its file
+     * on the server, and leaves it alone when they are the same. App-started ([origin] App or Return).
      */
-    suspend fun reloadChat(origin: CommandOrigin = CommandOrigin.App) =
-        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter())), origin)
+    suspend fun reloadChat(origin: CommandOrigin = CommandOrigin.App, onlyIfChanged: Boolean = false) =
+        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter()), JsonPrimitive(onlyIfChanged)), origin)
 
     /**
      * Runs [action] on a message of character [characterId]'s chat, answered by `chatResult` tagged
@@ -273,6 +274,13 @@ class BridgeClient @Inject constructor(
 
     /** The actions sheet closed: takes away the room [revealMessage] added. Exempt, like [revealMessage]. */
     suspend fun endReveal() = runUnchecked(BridgeScript.call("endReveal"))
+
+    /**
+     * The app has opened [chatFile] of [characterId]: the page reports from now on where that chat stands
+     * (`chatPlace`), and scrolls it to [place] first, an earlier report's, if given. Exempt, like [revealMessage].
+     */
+    suspend fun followPlace(characterId: String, chatFile: String, place: String?) =
+        runUnchecked(BridgeScript.call("followPlace", JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(place)))
 
     /**
      * Start new chat, or Restart chat when [deleteCurrent], for character [characterId]; answered by

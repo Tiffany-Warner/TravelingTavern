@@ -187,12 +187,12 @@ class BridgeClientTest {
         every { gate.isOnlyWriter() } returnsMany listOf(true, false)
 
         client.reloadChat()
-        client.reloadChat()
+        client.reloadChat(onlyIfChanged = true)
 
         assertEquals(
             listOf(
-                "window.__ttBridge && window.__ttBridge.reloadChat(true);",
-                "window.__ttBridge && window.__ttBridge.reloadChat(false);"
+                "window.__ttBridge && window.__ttBridge.reloadChat(true,false);",
+                "window.__ttBridge && window.__ttBridge.reloadChat(false,true);"
             ),
             scriptsRun()
         )
@@ -229,13 +229,14 @@ class BridgeClientTest {
 
         assertTrue(client.revealMessage(messageId = 3, coveredPx = 200))
         assertTrue(client.endReveal())
+        assertTrue(client.followPlace("Ada.png", "Ada - 1", place = null))
         client.setCleanMode(true)
         client.setPageTheme(PageTheme(dark = true, colors = emptyMap()))
         client.setTextScale(1.2)
         client.setVisualNovel(PageVisualNovel(immersion = false, full = false, top = 200, tint = "#252525"))
 
         coVerify(exactly = 0) { gate.check(any()) }
-        assertTrue(scriptsRun().size == 6)
+        assertTrue(scriptsRun().size == 7)
     }
 
     @Test

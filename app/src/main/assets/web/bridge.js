@@ -3397,10 +3397,11 @@
      * aren't there, being read for the first time or again. A save then replaces the whole file.
      * False for a loaded chat that simply has no messages. SillyTavern sets the chat's data anew
      * together with its messages, so the old data still there means that a re-read of ours is about
-     * to empty the chat, or has. One that isn't ours is over once the listeners hear of it.
+     * to empty the chat, or has. One that isn't ours is over once the listeners hear of it. True as well
+     * while the chat is being compared with its file: a save then could replace what another page wrote.
      */
     function chatIncomplete(ctx) {
-        if (chatLoadFailed()) return true;
+        if (chatLoadFailed() || comparing !== null) return true;
         if (reloading !== null) {
             if (ctx[S.context.chatMetadata] === reloadingFrom) return true;
         } else if (chatRereading() && !announcing) {
@@ -3626,9 +3627,10 @@
      * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
      * for a running [openSavedChat], which in turn waits for this. A chat that is still loading is new
      * from the server when it arrives; one that doesn't arrive in time is read again. Nothing is read while
-     * [isChatNewerThanFile].
+     * [isChatNewerThanFile]. With [onlyIfChanged] a chat that is the same as its file on the server is left
+     * alone. A chat that is read again goes back to the message that was being read.
      */
-    async function reloadOpenChat(wanted) {
+    async function reloadOpenChat(wanted, onlyIfChanged) {
         await whenRereadLosesNothing(wanted);
         while (openingSaved) {
             await openingSaved.catch(function () {});
@@ -3641,7 +3643,32 @@
             if (!chatIncomplete(context())) return;
         }
         if (!wanted() || isChatNewerThanFile()) return;
+        if (onlyIfChanged) {
+            if (await isOpenChatAsSaved()) return;
+            // Time has passed: something may be written now.
+            return reloadOpenChat(wanted, false);
+        }
+        const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
+        const place = places ? places.current() : null;
+        const key = openChatKey();
         await reread(context());
+        if (place && openChatKey() === key && !chatIncomplete(context())) await places.goTo(place);
+    }
+
+    /** The running comparison of the open chat with its file on the server, or null. */
+    let comparing = null;
+
+    /** The open chat's file holds exactly what the page has. False too when that can't be told. */
+    function isOpenChatAsSaved() {
+        const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
+        if (!places) return false;
+        if (!comparing) {
+            comparing = places.isAsSaved().finally(function () {
+                comparing = null;
+                checkStuck();
+            });
+        }
+        return comparing;
     }
 
     /** SillyTavern's re-read of the open chat. A second one joins the running one: SillyTavern ignores it and answers at once. */
@@ -3958,10 +3985,11 @@
         /**
          * Re-reads the open chat from the server, after a running generation or save ends. With
          * [keepEdit] (the app knows no other page can have written the chat), skipped while a
-         * message is being edited, so the edit and its typed text stay.
+         * message is being edited, so the edit and its typed text stay. With [onlyIfChanged] (the
+         * app came back) only when the chat on the server isn't the one in the page.
          */
-        reloadChat: function (keepEdit) {
-            reloadOpenChat(function () { return keepEdit !== true || !isEditingMessage(); }).catch(function (e) {
+        reloadChat: function (keepEdit, onlyIfChanged) {
+            reloadOpenChat(function () { return keepEdit !== true || !isEditingMessage(); }, onlyIfChanged === true).catch(function (e) {
                 postError('reloadChat failed: ' + e);
             });
         },
@@ -4831,6 +4859,7 @@
     // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
     // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
     // picture-services.js let the others use, expressionPictures is what expressions.js does after a rename, and onTapped(message) returns true for a message whose tap the part has dealt with.
+    // chatPlace is what chat-place.js lets bridge.js use: whether the chat is as saved, and the message being read.
     // readableFrom() is how far under the chat's top edge messages can be read, and onPlaceKept() runs after keepReadingPlace.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */

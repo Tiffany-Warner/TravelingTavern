@@ -200,6 +200,17 @@ class ChatViewModel @Inject constructor(
         }
 
     /**
+     * The message the user was reading in [followedChatFile], kept with the screen: after a page reload, or when Android had
+     * closed the app, the chat opens there again. Null at the chat's end.
+     */
+    private var readingPlace: String?
+        get() = savedStateHandle.get<String>(KEY_READING_PLACE).takeIf { savedStateHandle.get<String>(KEY_READING_PLACE_FILE) == followedChatFile }
+        set(value) {
+            savedStateHandle[KEY_READING_PLACE] = value
+            savedStateHandle[KEY_READING_PLACE_FILE] = followedChatFile
+        }
+
+    /**
      * The message field's text. Compose state rather than part of [uiState]: a text field must get
      * each edit back synchronously, and a round trip through the StateFlow lags a frame, so the
      * keyboard's next edit lands on stale text (dropped letters, a jumping cursor). Read-only outside.
@@ -330,6 +341,9 @@ class ChatViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            chat.places.collect { if (isOpen && it.chat == followedChat()) readingPlace = it.place }
+        }
+        viewModelScope.launch {
             chat.messageTaps.collect { message ->
                 if (isOpen) local.update { it.copy(tapped = message) }
             }
@@ -423,6 +437,8 @@ class ChatViewModel @Inject constructor(
         characters.openChat(characterId, followedChatFile)
             .onSuccess { opened ->
                 if (opened != null) followedChatFile = opened
+                // Before the page shows, so the chat isn't seen at its end first.
+                followPlace()
                 openStatus.value = OpenStatus.Open
                 if (opened != null) showInputOf(opened) else showInputOfPage()
             }
@@ -435,8 +451,17 @@ class ChatViewModel @Inject constructor(
                     else -> OpenStatus.Failed
                 }
                 // Unconfirmed: the page may still show another chat of this character, and Send goes there.
-                if (isOpen) showInputOfPage()
+                if (isOpen) {
+                    showInputOfPage()
+                    followPlace()
+                }
             }
+    }
+
+    private fun followedChat(): ChatRef? = followedChatFile?.let { ChatRef(characterId, it) }
+
+    private suspend fun followPlace() {
+        followedChat()?.let { chat.followPlace(it, readingPlace) }
     }
 
     private fun sheetFor(message: TappedMessage, busy: Boolean): MessageSheet {
@@ -769,5 +794,7 @@ class ChatViewModel @Inject constructor(
         val GENERATION_START_WAIT = 3.seconds
         private val REPLY_ACTIONS = setOf(MessageAction.Regenerate, MessageAction.Continue)
         const val KEY_FOLLOWED_CHAT_FILE = "followedChatFile"
+        const val KEY_READING_PLACE = "readingPlace"
+        const val KEY_READING_PLACE_FILE = "readingPlaceFile"
     }
 }

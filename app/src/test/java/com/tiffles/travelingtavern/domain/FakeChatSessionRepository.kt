@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
@@ -148,6 +149,15 @@ class FakeChatSessionRepository : ChatSessionRepository {
 
     override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
         reveals += messageId to coveredDp
+    }
+
+    override val places = MutableSharedFlow<ChatPlace>(extraBufferCapacity = 8)
+
+    /** Every [followPlace] call. */
+    val followed = mutableListOf<ChatPlace>()
+
+    override suspend fun followPlace(chat: ChatRef, place: String?) {
+        followed += ChatPlace(chat, place)
     }
 
     override suspend fun endReveal() {

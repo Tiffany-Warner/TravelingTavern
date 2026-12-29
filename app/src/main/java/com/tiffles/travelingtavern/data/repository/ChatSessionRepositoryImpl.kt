@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
@@ -103,6 +104,13 @@ class ChatSessionRepositoryImpl @Inject constructor(
     // The page's CSS pixels are dp: the WebView keeps its default zoom.
     override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
         client.revealMessage(messageId, coveredDp)
+    }
+
+    override val places: Flow<ChatPlace> =
+        bridge.messages.filterIsInstance<BridgeMessage.ChatPlace>().map { ChatPlace(ChatRef(it.characterId, it.chatFile), it.place) }
+
+    override suspend fun followPlace(chat: ChatRef, place: String?) {
+        client.followPlace(chat.characterId, chat.chatFile, place)
     }
 
     override suspend fun endReveal() {

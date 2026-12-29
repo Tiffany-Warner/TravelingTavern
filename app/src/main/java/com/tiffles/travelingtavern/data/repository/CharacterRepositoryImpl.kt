@@ -386,9 +386,12 @@ class CharacterRepositoryImpl @Inject constructor(
         if (!reloaded) refreshChatOnReturn(CommandOrigin.App)
     }
 
-    /** Reloads the open chat if a Chat screen shows, else marks it for a reload when one opens. False if refused. */
+    /**
+     * Has the open chat read again if a Chat screen shows and another page changed it meanwhile, else marks
+     * it for a reload when one opens. False if refused.
+     */
     private suspend fun refreshChatOnReturn(origin: CommandOrigin): Boolean {
-        if (visibleChats.get() > 0) return client.reloadChat(origin)
+        if (visibleChats.get() > 0) return client.reloadChat(origin, onlyIfChanged = true)
         chatStale = true
         return true
     }

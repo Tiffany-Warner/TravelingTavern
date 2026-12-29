@@ -603,6 +603,15 @@ sealed interface BridgeMessage {
     @Serializable
     data class VisualNovelRest(val rest: Boolean) : BridgeMessage
 
+    /**
+     * Where the open chat stands now. [place]: the message being read, as text only the page reads
+     * (`chat-place.js`), for `followPlace`; null at the end of the chat.
+     */
+    @Serializable
+    data class ChatPlace(val characterId: String, val chatFile: String, val place: String? = null) : BridgeMessage {
+        override fun toString() = "ChatPlace"
+    }
+
     /** The answer to `prepareEmotions`. [error]: `failed` when SillyTavern answered with an error, else `noAnswer`. */
     @Serializable
     data class EmotionsPrepared(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage

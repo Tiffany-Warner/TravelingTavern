@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
@@ -524,6 +525,61 @@ class ChatViewModelTest {
 
         assertEquals("Tide Pods - branch", viewModel.followedChatFile)
         assertEquals("Tide Pods - branch", savedState.get<String>(ChatViewModel.KEY_FOLLOWED_CHAT_FILE))
+    }
+
+    // -- The place in the chat
+
+    private val currentChat = ChatRef("Tide Pods.png", "current")
+
+    @Test
+    fun `a chat opened from a list stays where SillyTavern put it`() = runTest {
+        openReadyChat()
+
+        assertEquals(listOf(ChatPlace(currentChat, null)), chat.followed)
+    }
+
+    @Test
+    fun `after a page reload the chat goes back to the message that was read`() = runTest {
+        openReadyChat()
+        viewModel.onScreenVisible(true)
+        chat.pageChat.value = ownChat
+        chat.places.emit(ChatPlace(currentChat, "place 1"))
+        chat.places.emit(ChatPlace(currentChat, "place 2"))
+        chat.followed.clear()
+
+        chat.pageChat.value = null
+
+        assertEquals(listOf(ChatPlace(currentChat, "place 2")), chat.followed)
+    }
+
+    @Test
+    fun `after process death the place is still known, but not in another chat`() = runTest {
+        openReadyChat()
+        chat.places.emit(ChatPlace(currentChat, "place 1"))
+        val saved = savedState.keys().associateWith { savedState.get<Any?>(it) }
+
+        chat = FakeChatSessionRepository()
+        createViewModel(saved = saved)
+        assertEquals(listOf(ChatPlace(currentChat, "place 1")), chat.followed)
+
+        chat = FakeChatSessionRepository()
+        createViewModel(saved = saved + ("followedChatFile" to "other"))
+        assertEquals(listOf(ChatPlace(ChatRef("Tide Pods.png", "other"), null)), chat.followed)
+    }
+
+    @Test
+    fun `the end of the chat and another chat's place are not gone back to`() = runTest {
+        openReadyChat()
+        viewModel.onScreenVisible(true)
+        chat.pageChat.value = ownChat
+        chat.places.emit(ChatPlace(currentChat, "place 1"))
+        chat.places.emit(ChatPlace(currentChat, null))
+        chat.places.emit(ChatPlace(ChatRef("Tide Pods.png", "other"), "place 2"))
+        chat.followed.clear()
+
+        chat.pageChat.value = null
+
+        assertEquals(listOf(ChatPlace(currentChat, null)), chat.followed)
     }
 
     @Test
