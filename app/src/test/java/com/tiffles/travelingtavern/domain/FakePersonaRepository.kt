@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
@@ -16,6 +17,9 @@ class FakePersonaRepository : PersonaRepository {
 
     /** When set, every action fails with this. */
     var failure: PersonaFailure? = null
+
+    /** Whether [create] got the picture there too. */
+    var createSavesPicture = true
 
     /** When set, actions suspend until it completes. */
     var actionGate: CompletableDeferred<Unit>? = null
@@ -44,7 +48,7 @@ class FakePersonaRepository : PersonaRepository {
             ?: fail(PersonaFailure.NotFound)
     }
 
-    override suspend fun create(changes: PersonaChanges): Result<String> = act { created += changes; NEW_ID }
+    override suspend fun create(changes: PersonaChanges): Result<CreatedPersona> = act { created += changes; CreatedPersona(NEW_ID, createSavesPicture) }
 
     override suspend fun save(avatarId: String, changes: PersonaChanges): Result<Unit> = act { saved += avatarId to changes }
 

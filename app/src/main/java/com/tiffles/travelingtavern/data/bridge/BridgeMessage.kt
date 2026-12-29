@@ -167,6 +167,7 @@ sealed interface BridgeMessage {
         val ok: Boolean,
         val error: String? = null,
         val avatarId: String? = null,
+        val pictureSaved: Boolean = true,
         val persona: PersonaDto? = null
     ) : BridgeMessage
 

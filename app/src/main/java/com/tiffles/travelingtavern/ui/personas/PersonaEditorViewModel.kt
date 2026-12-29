@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.personas
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
@@ -74,7 +75,8 @@ class PersonaEditorViewModel @Inject constructor(
     private val tokens: TokenCounter
 ) : ViewModel() {
 
-    private val avatarId: String? = savedStateHandle[Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID]
+    /** The persona being edited; null for a new one until it is saved. */
+    private var avatarId: String? = savedStateHandle[Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID]
 
     private val _uiState = MutableStateFlow<PersonaEditorUiState>(
         if (avatarId == null) PersonaEditorUiState.Editing(PersonaForm(), PersonaForm(), isNew = true)
@@ -109,8 +111,9 @@ class PersonaEditorViewModel @Inject constructor(
         if (!state.canSave) return
         _uiState.value = state.copy(isWorking = true)
         viewModelScope.launch {
-            val result = if (avatarId == null) repository.create(state.newPersona()).map { }
-            else repository.save(avatarId, state.changes())
+            val id = avatarId
+            val result = if (id == null) repository.create(state.newPersona()).mapCatching(::onCreated)
+            else repository.save(id, state.changes())
             result
                 .onSuccess { _done.send(Unit) }
                 .onFailure { error ->
@@ -118,6 +121,14 @@ class PersonaEditorViewModel @Inject constructor(
                     _failed.send((error as? PersonaException)?.failure ?: PersonaFailure.Failed)
                 }
         }
+    }
+
+    /** Without its picture the new persona is edited from here on: another Save sends only the picture, and never makes a second one. */
+    private fun onCreated(persona: CreatedPersona) {
+        if (persona.isPictureSaved) return
+        avatarId = persona.avatarId
+        updateEditing { it.copy(original = it.form, isNew = false) }
+        throw PersonaException(PersonaFailure.PictureNotSaved)
     }
 
     /**

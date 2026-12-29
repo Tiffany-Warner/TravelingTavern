@@ -38,7 +38,7 @@ function merge(target, changes) {
  */
 function makeServer(clock, page) {
     const server = {
-        cards: {}, chats: {}, books: {}, photos: [], down: {}, slow: {}, requests: [], observers: new Set(),
+        cards: {}, chats: {}, books: {}, photos: [], personas: { personas: {}, persona_descriptions: {} }, down: {}, slow: {}, requests: [], observers: new Set(),
         /** The requests to [path]. */
         asked: (path) => server.requests.filter((request) => request.path === path),
         /** How often the model was asked for something. */
@@ -64,7 +64,9 @@ function makeServer(clock, page) {
             if (body.delete_chats) delete server.chats[body.avatar_url];
             return {};
         },
-        '/api/settings/get': () => ({ world_names: Object.keys(server.books), settings: '{}' }),
+        '/api/settings/get': () => ({ world_names: Object.keys(server.books), settings: JSON.stringify({ power_user: server.personas }) }),
+        '/api/settings/save': (body) => { server.personas = copy(body.power_user); return {}; },
+        '/api/avatars/upload': () => ({}),
         // A lorebook that isn't there is answered as an empty one.
         '/api/worldinfo/get': (body) => copy(server.books[body.name]) || { entries: {} },
         '/api/worldinfo/edit': (body) => { server.books[body.name] = copy(body.data); return {}; },
@@ -104,7 +106,7 @@ function makeSillyTavern(clock, server, events, dom) {
     const st = {
         chat, characters: [], characterId: undefined, chatMetadata: {}, onlineStatus: 'Valid', mainApi: 'openai', menuType: 'characters', swipeState: 'none',
         isChatSaving: false, isSendPress: false, chatLoadFailed: false, streamingProcessor: null, reloadMutex: { isBusy: false },
-        bookNames: [], globalBooks: [], charLore: [], settingsSaves: 0, saves: 0, newIds: 0, usedNames: [],
+        personas: { personas: {}, persona_descriptions: {} }, bookNames: [], globalBooks: [], charLore: [], settingsSaves: 0, saves: 0, newIds: 0, usedNames: [],
         /** What the model answers, and how long it takes. */
         model: { answer: 'A new reply.', time: 5000 },
     };
@@ -325,8 +327,41 @@ function makeSillyTavern(clock, server, events, dom) {
         Object.entries(FIELDS).forEach(([arg, field]) => { if (args[arg] !== undefined) changes[field] = changes.data[field] = args[arg]; });
         return changes;
     }
+    /** Says nothing when it fails, except that SETTINGS_UPDATED stays away. */
+    async function saveSettings() {
+        const response = await server.post('/api/settings/save', { power_user: st.personas }).catch(() => null);
+        if (response && response.ok) await events.emit('SETTINGS_UPDATED');
+    }
+    function saveSettingsDebounced() {
+        st.settingsSaves++;
+        clock.setTimeout(saveSettings, 1000);
+    }
+
+    /** Uploads [picture] and says nothing when that fails; SillyTavern's own picture, for a persona without one, does throw. */
+    async function uploadPersonaPicture(picture) {
+        const response = await server.post('/api/avatars/upload', {}).catch(() => null);
+        if (response && response.ok) return true;
+        if (!picture) throw new Error('Failed to upload avatar');
+        return false;
+    }
+
     const commands = {
-        // Both answer an empty text when the server refused, and don't say when only the picture failed.
+        'persona-create': { async callback({ name, title = '', description = '', avatar }) {
+            const id = `${++st.newIds}-${name}.png`;
+            st.personas.personas[id] = name;
+            st.personas.persona_descriptions[id] = { title, description, position: 0 };
+            saveSettingsDebounced();
+            if (!avatar || !await uploadPersonaPicture(avatar)) await uploadPersonaPicture(null);
+            return id;
+        } },
+        'persona-update': { async callback({ persona, name, title, description, avatar }) {
+            if (name !== undefined) st.personas.personas[persona] = name;
+            Object.assign(st.personas.persona_descriptions[persona], title !== undefined && { title }, description !== undefined && { description });
+            if (avatar) await uploadPersonaPicture(avatar);
+            saveSettingsDebounced();
+            return persona;
+        } },
+        // Both answer an empty text when there is no card, and don't say when only the picture failed.
         'char-create': { async callback(args) {
             const avatar = `${args.name}.png`;
             const response = await server.post('/api/characters/create', { ...cardFields(args), avatar, chat: `${args.name} - 1` }).catch(() => null);
@@ -347,7 +382,7 @@ function makeSillyTavern(clock, server, events, dom) {
     const script = {
         get isChatSaving() { return st.isChatSaving; }, get is_send_press() { return st.isSendPress; },
         get chatLoadFailed() { return st.chatLoadFailed; }, get streamingProcessor() { return st.streamingProcessor; }, reloadChatMutex: st.reloadMutex,
-        doNewChat, closeCurrentChat,
+        doNewChat, closeCurrentChat, saveSettings,
         select_selected_character: (index) => { st.pressed.push('editor ' + index); },
         setCharacterName: (name) => { st.usedNames.push(name); },
         async deleteCharacterChatByName(index, file) {
@@ -383,13 +418,13 @@ function makeSillyTavern(clock, server, events, dom) {
         context: () => ({
             eventSource: events, event_types: new Proxy({}, { get: (_, name) => name }),
             characters: st.characters, characterId: st.characterId, chat, chatMetadata: st.chatMetadata, groupId: null, name2: open() ? open().name : '',
-            onlineStatus: st.onlineStatus, mainApi: st.mainApi, menuType: st.menuType, swipe, extensionSettings: {}, powerUserSettings: { personas: {}, persona_descriptions: {} },
+            onlineStatus: st.onlineStatus, mainApi: st.mainApi, menuType: st.menuType, swipe, extensionSettings: {}, powerUserSettings: st.personas,
             constants: { unset: '__unset__' }, SlashCommandParser: { commands },
             getThumbnailUrl: (type, file) => `/thumbnail?type=${type}&file=${file}`,
             getRequestHeaders: () => ({}), getCurrentChatId: () => (open() ? open().chat : undefined),
             getCharacters, getOneCharacter, selectCharacterById, openCharacterChat, reloadCurrentChat, saveChat, saveMetadata: () => saveChat(),
             clearChat: async () => { $('#chat').children.slice().forEach((child) => child.remove()); }, printMessages: async () => draw(),
-            saveSettingsDebounced: () => { st.settingsSaves++; },
+            saveSettingsDebounced,
             stopGeneration: () => { if (reply) reply(); },
             async deleteMessage(id) {
                 chat.splice(id, 1);
@@ -445,6 +480,7 @@ async function openSillyTavern({ setUp, parts } = {}) {
     if (setUp) setUp(server, st);
     st.characters.push(...Object.values(copy(server.cards)));
     st.bookNames = Object.keys(server.books);
+    Object.assign(st.personas, copy(server.personas));
 
     Object.assign(page, {
         ...dom, fetch: server.fetch, performance: { now: clock.now },
@@ -467,6 +503,7 @@ async function openSillyTavern({ setUp, parts } = {}) {
         __ttBridgeParts: parts || [],
     });
     run(page, 'st-selectors.js');
+    run(page, 'app-prompts.js');
     run(page, 'bridge.js');
     await events.emit('APP_READY');
     await clock.advance(100);

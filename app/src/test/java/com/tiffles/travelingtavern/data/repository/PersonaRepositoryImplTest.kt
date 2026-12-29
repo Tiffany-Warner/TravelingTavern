@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.bridge.PersonaInput
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
@@ -104,10 +105,19 @@ class PersonaRepositoryImplTest {
     fun `create encodes the picture and returns the new id`() = runTest {
         coEvery { client.createPersona(any(), any()) } coAnswers { ok(firstArg(), ""","avatarId":"123-Ash.png"""") }
 
-        val id = repository.create(PersonaChanges(name = "Ash", title = "", description = "", pictureUri = "content://ok"))
+        val created = repository.create(PersonaChanges(name = "Ash", title = "", description = "", pictureUri = "content://ok"))
 
-        assertEquals("123-Ash.png", id.getOrThrow())
+        assertEquals(CreatedPersona("123-Ash.png"), created.getOrThrow())
         coVerify { client.createPersona(any(), PersonaInput("Ash", "", "", "data:image/jpeg;base64,AA==")) }
+    }
+
+    @Test
+    fun `create tells when only the picture didn't arrive`() = runTest {
+        coEvery { client.createPersona(any(), any()) } coAnswers { ok(firstArg(), ""","avatarId":"123-Ash.png","pictureSaved":false""") }
+
+        val created = repository.create(PersonaChanges(name = "Ash", title = "", description = "", pictureUri = "content://ok"))
+
+        assertEquals(CreatedPersona("123-Ash.png", isPictureSaved = false), created.getOrThrow())
     }
 
     @Test
@@ -144,7 +154,7 @@ class PersonaRepositoryImplTest {
     fun `a create with no answer in time may have saved, a refused one failed (B2)`() = runTest {
         coEvery { client.createPersona(any(), any()) } returns true
         val timedOut = async { repository.create(PersonaChanges(name = "Ash", title = "", description = "")) }
-        advanceTimeBy(PersonaRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
+        advanceTimeBy(PersonaRepositoryImpl.WRITE_TIMEOUT + 1.milliseconds)
         assertEquals(PersonaFailure.MaybeSaved, failureOf(timedOut.await()))
 
         coEvery { client.createPersona(any(), any()) } returns false

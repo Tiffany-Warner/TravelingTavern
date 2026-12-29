@@ -92,6 +92,7 @@
 - `WebChromeClient` file chooser/permissions ported from Aegis (ISC): keep its copyright/permission notice in ported files
 
 ## JS bridge
+- Never answer that something was saved, created or deleted before the server has it: most of SillyTavern's own functions (`saveWorldInfo`, `saveSettingsDebounced`, `/char-create`, `/persona-update`, …) don't say when the server refused. Watch the request (`watchUpload`, `saveLorebook`, `__ttSaveSettings`) or read it back. Exception: a switch or a choice in SillyTavern's settings, which stays in the page and goes along with its next save
 - `WebViewCompat.addWebMessageListener`, allowed origin = configured server origin only. Never `addJavascriptInterface`
 - If `WEB_MESSAGE_LISTENER` unsupported, show error state
 - Messages: JSON with `v` and `type`, parsed (Kotlin Serialization) into sealed `BridgeMessage`. Unknown types: log and ignore, never crash

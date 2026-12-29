@@ -1696,6 +1696,8 @@
                 remove: 'persona-delete',
             }),
             thumbnailType: 'persona',
+            /** Where the commands upload a picture (personas.js `uploadPersonaAvatar`); they don't say when that failed. Same in 1.19.1 and 1.20.2. */
+            pictureUploadPath: '/api/avatars/upload',
             events: Object.freeze([
                 'PERSONA_CHANGED',
                 'PERSONA_CREATED',

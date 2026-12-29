@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +18,10 @@ enum class PersonaFailure {
     Failed,
 
     /** A create got no answer in time: SillyTavern may still have saved it, so a retry could make a second one. */
-    MaybeSaved
+    MaybeSaved,
+
+    /** The new persona was saved, but its picture wasn't. */
+    PictureNotSaved
 }
 
 /** Carries a [PersonaFailure] inside a [Result]. */
@@ -50,8 +54,8 @@ interface PersonaRepository {
     /** One persona with its full description. */
     suspend fun details(avatarId: String): Result<Persona>
 
-    /** Creates a persona (name required) without selecting it; returns its avatar ID. */
-    suspend fun create(changes: PersonaChanges): Result<String>
+    /** Creates a persona (name required) without selecting it; succeeds also when only its picture is missing. */
+    suspend fun create(changes: PersonaChanges): Result<CreatedPersona>
 
     /** Writes the non-null [changes]; every other field stays as SillyTavern has it. */
     suspend fun save(avatarId: String, changes: PersonaChanges): Result<Unit>

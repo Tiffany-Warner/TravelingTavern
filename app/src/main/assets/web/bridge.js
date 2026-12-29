@@ -1300,6 +1300,8 @@
 
     /** When this page last changed persona settings itself (its save to the server may still be pending). */
     let lastPersonaWriteAt = 0;
+    /** How many personas are being saved right now ([writePersona]). */
+    let personaWrites = 0;
     const PERSONA_SYNC_SETTLE_MS = S.api.settingsSaveDelayMs * 5;
     /**
      * Set by the app (`setExtensionReported`) once this load's `leaseInfo` reports the desktop
@@ -1316,14 +1318,14 @@
      * Copies the server's saved personas, descriptions and default into this page. The page
      * reads settings once, at load, and SillyTavern saves the whole settings file from the
      * page's copy, so a stale page would erase personas made elsewhere (the desktop) the next
-     * time it saves. Skipped right after this page's own persona change, until its debounced
-     * save has reached the server. Best effort: on failure the page keeps its copy.
+     * time it saves. Skipped while this page saves a persona, and right after its own change, until
+     * the debounced save has reached the server. Best effort: on failure the page keeps its copy.
      * Off once the app says the lease's `leaseInfo` reported the desktop extension
      * ([extensionReported]): every page that writes then loaded holding the lease.
      */
     async function syncPersonaSettings(ctx) {
         if (extensionReported) return;
-        if (Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
+        if (personaWrites > 0 || Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
         try {
             const response = await postJson(ctx, S.api.settings, {});
             if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -1414,6 +1416,47 @@
         return Promise.resolve(command.callback(args, ''));
     }
 
+    /** How long SillyTavern's settings, which hold the personas, may take to be saved. With a picture's upload still below the app's own wait. */
+    const PERSONA_SAVE_LIMIT_MS = 30000;
+
+    /**
+     * Runs the /persona-* command [name], which says it worked before anything is saved. Answers with the `id`
+     * it returned, `isPictureSaved` (true without a picture) and `isSaved`: the server has the persona's texts.
+     */
+    async function writePersona(ctx, name, args) {
+        const watch = args.avatar ? watchUpload(P.pictureUploadPath) : null;
+        if (args.avatar && !watch) throw new Error('Cannot watch the picture upload');
+        personaWrites++;
+        try {
+            const id = await personaCommand(ctx, name, args);
+            const isPictureSaved = !watch || await watch.uploaded();
+            const isSaved = !!id && await window.__ttSaveSettings(partKit, Date.now() + PERSONA_SAVE_LIMIT_MS);
+            return { id: id, isPictureSaved: isPictureSaved, isSaved: isSaved };
+        } finally {
+            personaWrites--;
+            if (watch) watch.stop();
+        }
+    }
+
+    /** A new persona, as [writePersona] answers. One whose texts weren't saved is taken out of the page again, or a second try would make two. */
+    async function addPersona(ctx, args) {
+        const before = Object.keys(personaNames(ctx));
+        let made = null;
+        try {
+            made = await writePersona(ctx, P.commands.create, args);
+            return made;
+        } finally {
+            if (!made || !made.isSaved) {
+                Object.keys(personaNames(ctx)).filter(function (id) { return before.indexOf(id) < 0; }).forEach(function (id) {
+                    delete personaNames(ctx)[id];
+                    delete (powerUser(ctx)[P.descriptions] || {})[id];
+                });
+                // The server may have it although its answer was lost: this makes it match the page again.
+                ctx[S.context.saveSettingsDebounced]();
+            }
+        }
+    }
+
     /** Command arguments for the fields present in [fields]: name, title, description, picture (data URL). */
     function personaArgs(fields) {
         const args = {};
@@ -1491,7 +1534,10 @@
             });
         },
 
-        /** Creates a persona from [fields] without selecting it; answers with its avatar id. */
+        /**
+         * Creates a persona from [fields] without selecting it; answers with its avatar id once the server has it, and
+         * `pictureSaved` false when only its picture didn't arrive.
+         */
         createPersona: function (requestId, fields) {
             Promise.resolve()
                 .then(async function () {
@@ -1500,12 +1546,12 @@
                     const ctx = context();
                     await syncPersonaSettings(ctx);
                     lastPersonaWriteAt = Date.now();
-                    return personaCommand(ctx, P.commands.create, args);
+                    return addPersona(ctx, args);
                 })
-                .then(function (id) {
-                    if (typeof id === 'string' && id) {
+                .then(function (made) {
+                    if (made.isSaved) {
                         personaPictureVersion = Date.now();
-                        postPersonaResult(requestId, true, { avatarId: id });
+                        postPersonaResult(requestId, true, { avatarId: made.id, pictureSaved: made.isPictureSaved });
                     } else {
                         postPersonaResult(requestId, false, { error: 'failed' });
                     }
@@ -1517,13 +1563,13 @@
                 });
         },
 
-        /** Saves only the fields present in [fields]; every other persona field stays as it is. */
+        /** Saves only the fields present in [fields]; every other persona field stays as it is. `ok` once the server has all of them. */
         savePersona: function (requestId, id, fields) {
             answerPersona(requestId, id, async function (ctx) {
                 const args = Object.assign(personaArgs(fields || {}), { persona: id });
-                const saved = await personaCommand(ctx, P.commands.update, args);
+                const saved = await writePersona(ctx, P.commands.update, args);
                 if (args.avatar) personaPictureVersion = Date.now();
-                return saved === id;
+                return saved.id === id && saved.isPictureSaved && saved.isSaved;
             }, true);
         },
 
