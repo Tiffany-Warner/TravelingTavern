@@ -22,6 +22,9 @@ enum class VoiceService {
     /** Hearing a sample costs a little: the service has none ready, and it isn't free. */
     val hasPaidSamples: Boolean get() = this == OpenRouter || this == Other
 
+    /** Making the audio of a voice note may cost money: the service isn't free. */
+    val mayCharge: Boolean get() = isOutsidePhone && this != Kokoro
+
     companion object {
         /** The voice services, in the order they are offered. */
         val offered: List<VoiceService> = listOf(ElevenLabs, Kokoro, OpenRouter, Other)

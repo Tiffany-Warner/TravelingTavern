@@ -322,12 +322,13 @@ sealed interface BridgeMessage {
         val characters: Map<String, String> = emptyMap(),
         val toText: String = "phone",
         val textKeys: List<String> = emptyList(),
-        val canDirect: Boolean = false
+        val canDirect: Boolean = false,
+        val answersInVoice: List<String> = emptyList()
     ) : BridgeMessage {
         override fun toString() = "VoiceSettings(service=$service)"
     }
 
-    /** The answer to `setVoiceService`, `chooseServiceVoice` and `setTextService`. [error]: `newer` or `failed`; nothing was changed then. */
+    /** The answer to `setVoiceService`, `chooseServiceVoice`, `setAnswersInVoice` and `setTextService`. [error]: `newer` or `failed`; nothing was changed then. */
     @Serializable
     data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 

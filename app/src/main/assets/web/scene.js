@@ -47,7 +47,7 @@
     /** Goes along with the reply to a voice note of the user's. */
     const HEARD_NOTE = "[{{user}}'s last message is a voice note. It was turned into text automatically, so a word here and there may be wrong. Go by what {{user}} most likely said.]";
     /** Goes along with a typed reply after a voice note of the character's, so the model doesn't go on writing only what is said. */
-    const BACK_NOTE = "[{{char}}'s last message was a voice note. This reply isn't one. Write it the way {{char}}'s other replies in this chat are written, with the same mix of actions, description and dialogue, and at their usual length.]";
+    const BACK_NOTE = "[{{char}}'s last message was a voice note. This reply isn't one. Write it the way {{char}}'s other replies in this chat are written, with the same mix of actions, description and dialogue, at their usual length, and with the tracker or status block they have, if they have one.]";
     /** For replies without a thought, so the model doesn't copy the habit from earlier ones. */
     const NO_THOUGHT_NOTE = "[This reply has no secret thought. Leave it out completely, even if {{char}}'s earlier replies have one: no line with 💭, and nothing set apart in its place. Thoughts shown in earlier replies were never said out loud, so nobody else knows them.]";
     /** By how often: the line only the copy saved in the chat has, since on a computer nothing counts the replies. */

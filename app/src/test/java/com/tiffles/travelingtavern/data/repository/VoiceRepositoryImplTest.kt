@@ -254,6 +254,17 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
+    fun `who answers in voice is saved in SillyTavern, with the phone's voices too`() = runTest(UnconfinedTestDispatcher()) {
+        use("phone", ""","answersInVoice":["Theo.png"]""")
+        assertEquals(setOf("Theo.png"), repository.settings.value?.answersInVoice)
+        coEvery { client.setAnswersInVoice(any(), any(), any()) } answers { requestId = firstArg(); true }
+        val change = async { repository.setAnswersInVoice("Theo.png", false) }
+        page("voiceSettingsResult", ""","requestId":"$requestId","ok":true""")
+        assertEquals(VoiceServiceChange.Saved, change.await())
+        coVerify(exactly = 1) { client.setAnswersInVoice(any(), "Theo.png", false) }
+    }
+
+    @Test
     fun `a service's choice is saved in SillyTavern, the phone's on the phone`() = runTest(UnconfinedTestDispatcher()) {
         use("kokoro")
         coEvery { client.chooseServiceVoice(any(), any(), any()) } answers { requestId = firstArg(); true }

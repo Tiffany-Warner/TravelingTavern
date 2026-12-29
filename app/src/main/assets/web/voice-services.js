@@ -451,6 +451,7 @@
             const hasOther = otherUrl !== null && savedKey('other', endpointOf(otherUrl, '')) !== null;
             const kokoro = saved('kokoro').address;
             return {
+                answersInVoice: Object.keys(byCharacter('answersInVoice')).filter(answersInVoice),
                 quality: saved('elevenlabs').quality === 'natural' ? 'natural' : 'fast',
                 model: trimmed(openRouter.model), modelVoices: trimmed(openRouter.voices),
                 kokoroAddress: typeof kokoro === 'string' ? kokoro : KOKORO_ADDRESS,
@@ -612,21 +613,50 @@
             return window.__ttChangeValues(kit, function () { return set; }, newParts);
         }
 
-        function hasVoices(characterId) {
-            const all = set.valueOf('characters');
-            return isObject(all) && Object.prototype.hasOwnProperty.call(all, characterId);
+        /** The value [name], which has something for each character, by avatar file. */
+        function byCharacter(name) {
+            const saved = set.valueOf(name);
+            return isObject(saved) ? saved : {};
+        }
+
+        /** [characterId] answers a voice note of the user's with one. Off until the user turns it on. */
+        function answersInVoice(characterId) {
+            return byCharacter('answersInVoice')[characterId] === true;
+        }
+
+        /** Saves [answersInVoice] for [characterId]. Null once it is saved, else why not. */
+        function setAnswersInVoice(characterId, isOn) {
+            if (typeof characterId !== 'string' || !characterId) return Promise.resolve('failed');
+            return change(function () {
+                const all = Object.assign({}, byCharacter('answersInVoice'));
+                if (isOn === true) all[characterId] = true;
+                else delete all[characterId];
+                return { answersInVoice: all };
+            });
+        }
+
+        /** Takes what is saved for character [oldId] over to [newId]; null: they are gone. */
+        function moveCharacter(oldId, newId) {
+            const names = ['characters', 'answersInVoice'].filter(function (name) {
+                return Object.prototype.hasOwnProperty.call(byCharacter(name), oldId);
+            });
+            if (names.length === 0) return;
+            change(function () {
+                const parts = {};
+                names.forEach(function (name) {
+                    const all = parts[name] = Object.assign({}, byCharacter(name));
+                    if (newId && all[oldId] !== undefined) all[newId] = all[oldId];
+                    delete all[oldId];
+                });
+                return parts;
+            }).then(options.onChange);
         }
 
         /** SillyTavern may give the file name to a new character, who shouldn't start with this one's voice. */
         function onCharacterDeleted(event) {
             const character = event && event[V.deletedCharacter];
             const id = character ? character[S.character.id] : null;
-            if (id && hasVoices(id)) changeCharacters(function () { return { [id]: null }; }).then(options.onChange);
-        }
-
-        function onCharacterRenamed(oldId, newId) {
-            if (!hasVoices(oldId)) return;
-            changeCharacters(function (all) { return { [newId]: all[oldId], [oldId]: null }; }).then(options.onChange);
+            if (id) moveCharacter(id, null);
         }
 
         // ---- Reading aloud
@@ -928,7 +958,7 @@
                 const events = ctx[S.context.eventSource];
                 const names = ctx[S.context.eventTypes];
                 events.on(names[V.characterDeleted], onCharacterDeleted);
-                events.on(names[V.characterRenamed], onCharacterRenamed);
+                events.on(names[V.characterRenamed], function (oldId, newId) { moveCharacter(oldId, newId); });
                 V.secretEvents.forEach(function (name) { events.on(names[name], options.onChange); });
             }
             loadSecrets().then(options.onChange).catch(function (e) { kit.postError('Keys not read: ' + (e && e.name)); });
@@ -945,7 +975,8 @@
                 },
                 holdElevenLabs: function (signal) { return holdKey(planOf('elevenlabs', saved('elevenlabs')), signal); },
             },
-            names: NAMES, isSetUp: isSetUp, acting: acting, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice, make: make, onReady: onReady,
+            names: NAMES, isSetUp: isSetUp, acting: acting, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice,
+            answersInVoice: answersInVoice, setAnswersInVoice: setAnswersInVoice, make: make, onReady: onReady,
             actions: {
                 connectVoiceService: connect,
                 requestVoiceList: requestVoiceList,

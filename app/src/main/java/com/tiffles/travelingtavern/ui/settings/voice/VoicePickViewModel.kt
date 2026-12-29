@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.model.voice.VoiceFailureException
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
+import com.tiffles.travelingtavern.domain.model.voice.VoiceSettings
 import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
@@ -62,12 +63,20 @@ data class VoiceSample(val voiceId: String?, val isPlaying: Boolean = false, val
 /** Why the sample of [voiceId] (null: the row Default voice) couldn't be heard, or can't be right now. [service]: the one that was asked. */
 data class SampleProblem(val voiceId: String?, val why: VoiceFailure, val service: VoiceService)
 
-/** What went wrong with Save. */
+/** What went wrong with Save, or with the switch. */
 enum class VoicePickProblem { NotSaved, Newer }
+
+/** Answer with voice notes. [mayCharge]: hearing one may cost money. */
+data class AnswerSwitchState(
+    val isOn: Boolean = false,
+    val mayCharge: Boolean = false,
+    val isSaving: Boolean = false,
+    val problem: VoicePickProblem? = null
+)
 
 /**
  * [characterName]: whose voice this is; null: the default voice. [isDefaultPicked]: a character's Default voice is on, which
- * is known without the list too. [service]: whose voices these are; null while that isn't known. [hasPaidSamples]: Play costs a little.
+ * is known without the list too. [answers]: whether the character answers voice notes with one; null: there is nothing to turn on. [service]: whose voices these are; null while that isn't known. [hasPaidSamples]: Play costs a little.
  */
 data class VoicePickUiState(
     val characterName: String? = null,
@@ -78,7 +87,8 @@ data class VoicePickUiState(
     val sampleProblem: SampleProblem? = null,
     val hasPaidSamples: Boolean = false,
     val isSaving: Boolean = false,
-    val problem: VoicePickProblem? = null
+    val problem: VoicePickProblem? = null,
+    val answers: AnswerSwitchState? = null
 ) {
     /** Default voice can be chosen for a character while the voices couldn't be loaded. */
     val canSave: Boolean get() = !isSaving && (list is VoiceList.Loaded || (list == VoiceList.Failed || list == VoiceList.NoKey) && isDefaultPicked)
@@ -104,7 +114,8 @@ class VoicePickViewModel @Inject constructor(
     val saved: Flow<Unit> = _saved.receiveAsFlow()
 
     val uiState: StateFlow<VoicePickUiState> =
-        combine(voices.service, voices.voices, voices.choices, characters.characters, local) { service, known, choices, library, local ->
+        combine(voices.settings, voices.voices, voices.choices, characters.characters, local) { settings, known, choices, library, local ->
+            val service = settings?.setup?.service
             VoicePickUiState(
                 characterName = characterId?.let { id -> library?.find { it.id == id }?.name.orEmpty() },
                 service = service,
@@ -119,7 +130,8 @@ class VoicePickViewModel @Inject constructor(
                 sampleProblem = local.sampleProblem,
                 hasPaidSamples = service?.hasPaidSamples == true,
                 isSaving = local.isSaving,
-                problem = local.problem
+                problem = local.problem,
+                answers = settings?.let { answersOf(it, local) }
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), VoicePickUiState())
 
@@ -142,7 +154,7 @@ class VoicePickViewModel @Inject constructor(
         saving?.cancel()
         stopSample()
         savedStateHandle[KEY_PICKED] = null
-        local.update { it.copy(picked = null, isSaving = false, problem = null, sampleProblem = null) }
+        local.update { it.copy(picked = null, isSaving = false, problem = null, sampleProblem = null, answersProblem = null) }
     }
 
     /** Character voices opens from here: nothing goes on meanwhile, and what was wrong may be put right there. What was tapped stays. */
@@ -219,14 +231,37 @@ class VoicePickViewModel @Inject constructor(
                 list != null -> voices.chooseForEveryone(list.selected ?: list.everyone.id)
                 else -> VoiceServiceChange.Failed
             }
-            val problem = when (result) {
-                VoiceServiceChange.Saved -> null
-                VoiceServiceChange.Newer -> VoicePickProblem.Newer
-                VoiceServiceChange.Failed -> VoicePickProblem.NotSaved
-            }
+            val problem = problemOf(result)
             local.update { it.copy(isSaving = false, problem = problem) }
             if (problem == null) _saved.send(Unit)
         }
+    }
+
+    /** Saved at the tap, unlike the voice. */
+    fun setAnswers(isOn: Boolean) {
+        if (characterId == null || local.value.answersTo != null) return
+        local.update { it.copy(answersTo = isOn, answersProblem = null) }
+        viewModelScope.launch {
+            val problem = problemOf(voices.setAnswersInVoice(characterId, isOn))
+            local.update { it.copy(answersTo = null, answersProblem = problem) }
+        }
+    }
+
+    private fun problemOf(result: VoiceServiceChange): VoicePickProblem? = when (result) {
+        VoiceServiceChange.Saved -> null
+        VoiceServiceChange.Newer -> VoicePickProblem.Newer
+        VoiceServiceChange.Failed -> VoicePickProblem.NotSaved
+    }
+
+    private fun answersOf(settings: VoiceSettings, local: LocalState): AnswerSwitchState? {
+        val service = settings.setup.service
+        if (characterId == null || service == VoiceService.None) return null
+        return AnswerSwitchState(
+            isOn = local.answersTo ?: (characterId in settings.answersInVoice),
+            mayCharge = service.mayCharge,
+            isSaving = local.answersTo != null,
+            problem = local.answersProblem
+        )
     }
 
     private fun listOf(service: VoiceService?, known: Voices, choices: VoiceChoices, picked: String?): VoiceList {
@@ -250,7 +285,10 @@ class VoicePickViewModel @Inject constructor(
         val sample: VoiceSample? = null,
         val sampleProblem: SampleProblem? = null,
         val isSaving: Boolean = false,
-        val problem: VoicePickProblem? = null
+        val problem: VoicePickProblem? = null,
+        /** What the switch is being set to; null: nothing is being saved. */
+        val answersTo: Boolean? = null,
+        val answersProblem: VoicePickProblem? = null
     )
 
     internal companion object {

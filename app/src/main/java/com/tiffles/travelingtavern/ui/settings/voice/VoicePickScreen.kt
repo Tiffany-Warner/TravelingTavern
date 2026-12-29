@@ -27,6 +27,7 @@ import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.settings.voice.components.NoPhoneVoices
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickList
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicePickProblemLine
+import com.tiffles.travelingtavern.ui.settings.voice.components.AnswerSwitch
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesFromLine
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNeedKey
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoicesNotLoaded
@@ -42,7 +43,8 @@ data class VoicePickActions(
     val onToggleSample: (voiceId: String?) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRetry: () -> Unit = {},
-    val onOpenCharacterVoices: () -> Unit = {}
+    val onOpenCharacterVoices: () -> Unit = {},
+    val onAnswers: (Boolean) -> Unit = {}
 )
 
 /**
@@ -67,7 +69,8 @@ fun VoicePickScreen(onBack: () -> Unit, onOpenCharacterVoices: () -> Unit, viewM
             onOpenCharacterVoices = {
                 viewModel.pause()
                 onOpenCharacterVoices()
-            }
+            },
+            onAnswers = viewModel::setAnswers
         )
     )
 }
@@ -92,6 +95,7 @@ fun VoicePickContent(uiState: VoicePickUiState, actions: VoicePickActions, modif
             !hasVoices -> VoicesNotSetUp(actions.onOpenCharacterVoices)
             list is VoiceList.Loaded -> VoicePickList(list, uiState, actions, Modifier.fillMaxSize())
             else -> Column {
+                AnswerSwitch(uiState, actions.onAnswers)
                 VoicesFromLine(uiState.service, actions.onOpenCharacterVoices)
                 Box(Modifier.fillMaxSize()) {
                     when {
@@ -125,7 +129,8 @@ private fun VoicePickPreview() {
                 characterName = "Theo",
                 service = VoiceService.ThisPhone,
                 list = VoiceList.Loaded(voices, selected = "1", everyone = voices.first()),
-                sample = VoiceSample("2", isPlaying = true)
+                sample = VoiceSample("2", isPlaying = true),
+                answers = AnswerSwitchState()
             ),
             VoicePickActions()
         )

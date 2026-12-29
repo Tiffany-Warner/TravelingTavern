@@ -26,7 +26,7 @@
     const TAKE_POLL_MS = 25;
 
     /**
-     * [shared], from voice.js: `{ upload, deleteFile, onSent, onReplyOver, isSetUp, isFree, marksOf, bytesOf, isAbout, isSameChat }`.
+     * [shared], from voice.js: `{ upload, deleteFile, onSent, onReplyOver, answersInVoice, isFree, marksOf, bytesOf, isAbout, isSameChat }`.
      */
     window.__ttOwnVoiceNotes = function (kit, shared) {
         const S = window.__ttSelectors;
@@ -137,7 +137,7 @@
             mine.count = messages().length;
             const sent = new Promise(function (resolve) { mine.onSent = resolve; });
             const text = (mine.text.startsWith('/') ? NO_COMMAND : '') + mine.text;
-            mine.reply = kit.replies().answer(text, shared.isSetUp(), function () { return script[V.send](); });
+            mine.reply = kit.replies().answer(text, shared.answersInVoice(mine.chat.characterId), function () { return script[V.send](); });
             const over = mine.reply.done.then(function () {
                 if (mine.isTaken) shared.onReplyOver(mine.path);
                 return true;
