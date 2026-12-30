@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.core.util.Consumer
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.State
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -396,10 +397,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
         ),
         deepLinks = listOf(navDeepLink { uriPattern = Routes.FullScreen.Chat.DEEP_LINK })
     ) { entry ->
-        // How Review memory or Review summaries ended, left in this entry's handle by closeReviewMemory.
-        val reviewEnd by entry.savedStateHandle
-            .getStateFlow<ReviewMemoryEnd?>(Routes.FullScreen.REVIEW_MEMORY_END, null)
-            .collectAsStateWithLifecycle()
+        val reviewEnd by entry.reviewEnd()
         // Choose messages on Memories: set in this entry's handle on the way back.
         val startPicking by entry.savedStateHandle
             .getStateFlow(Routes.FullScreen.START_PICKING, false)
@@ -437,7 +435,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onSetUpPictures = { navController.navigate(Routes.FullScreen.PICTURE_SETTINGS) },
             onOpenPicture = { navController.navigate(Routes.FullScreen.LARGE_PICTURE) { launchSingleTop = true } },
             reviewEnd = reviewEnd,
-            onReviewEndShown = { entry.savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null },
+            onReviewEndShown = entry::clearReviewEnd,
             startPicking = startPicking,
             onStartPickingTaken = { entry.savedStateHandle[Routes.FullScreen.START_PICKING] = false },
             voicesSetUp = voicesSetUp,
@@ -511,6 +509,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             navArgument(Routes.FullScreen.Memories.ARG_CHAT_FILE) { type = NavType.StringType }
         )
     ) { entry ->
+        val reviewEnd by entry.reviewEnd()
         MemoriesScreen(
             onBack = { navController.popIfTop(entry) },
             onOpenMemory = { book, uid -> navController.navigate(Routes.FullScreen.MemoryEditor.create(book, uid)) },
@@ -520,7 +519,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
                 navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
                 navController.popIfTop(entry)
             },
-            onMakeSummary = { characterId, chatFile -> navController.navigate(Routes.FullScreen.MakeSummary.create(characterId, chatFile)) }
+            onMakeSummary = { characterId, chatFile -> navController.navigate(Routes.FullScreen.MakeSummary.create(characterId, chatFile)) },
+            reviewEnd = reviewEnd,
+            onReviewEndShown = entry::clearReviewEnd
         )
     }
     coveringComposable(
@@ -539,6 +540,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             navArgument(Routes.FullScreen.ContinueChat.ARG_CHAT_FILE) { type = NavType.StringType }
         )
     ) { entry ->
+        val reviewEnd by entry.reviewEnd()
         ContinueChatScreen(
             onBack = { navController.popIfTop(entry) },
             // Chat underneath follows the page to the new chat.
@@ -547,7 +549,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
                 if (navController.currentBackStackEntry?.id == entry.id) navController.openChatInPlace(characterId, chatFile)
             },
             onOpenReview = navController::openReview,
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            reviewEnd = reviewEnd,
+            onReviewEndShown = entry::clearReviewEnd
         )
     }
     editorComposable(
@@ -956,8 +960,17 @@ private fun NavHostController.openReview(review: PendingReview) {
     navigate(route) { launchSingleTop = true }
 }
 
+/** How Review memory or Review summaries over this screen ended, left in its handle by [closeReviewMemory]; null once told. */
+@Composable
+private fun NavBackStackEntry.reviewEnd(): State<ReviewMemoryEnd?> =
+    savedStateHandle.getStateFlow<ReviewMemoryEnd?>(Routes.FullScreen.REVIEW_MEMORY_END, null).collectAsStateWithLifecycle()
+
+private fun NavBackStackEntry.clearReviewEnd() {
+    savedStateHandle[Routes.FullScreen.REVIEW_MEMORY_END] = null
+}
+
 /**
- * Leaves Review memory or Review summaries ([entry], if still on top) and tells the screen under it (Chat) how it ended,
+ * Leaves Review memory or Review summaries ([entry], if still on top) and tells the screen under it how it ended,
  * through that screen's SavedStateHandle.
  */
 private fun NavHostController.closeReviewMemory(entry: NavBackStackEntry, end: ReviewMemoryEnd) {

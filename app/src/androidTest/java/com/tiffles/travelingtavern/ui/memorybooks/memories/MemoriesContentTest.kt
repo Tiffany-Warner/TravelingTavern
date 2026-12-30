@@ -227,4 +227,20 @@ class MemoriesContentTest {
         composeRule.onNodeWithText(context.getString(R.string.memories_summary_dismiss)).performClick()
         assertEquals(listOf("full", "dismiss"), calls)
     }
+
+    @Test
+    fun aMemoryThatFailedIsToldAndCanBeDismissed() {
+        var dismisses = 0
+        composeRule.setContent {
+            TravelingTavernTheme {
+                MemoriesContent(
+                    uiState = MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), null, memoryFailed = true),
+                    actions = MemoriesActions(onDismissMemoryFailure = { dismisses++ })
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.memories_not_made)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memories_summary_dismiss)).performClick()
+        assertEquals(1, dismisses)
+    }
 }

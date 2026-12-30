@@ -16,7 +16,9 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.isChatLoading
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryFailure
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryActivity
+import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryAttempt
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryMaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -48,12 +50,11 @@ internal class MemoriesToBring(
     private val chatFile: String,
     private val scope: CoroutineScope
 ) {
-    private val maker = MemoryMaker(memoryBooks, summaries, chat, characterId, chatFile)
     private val loaded = MutableStateFlow<Loaded>(Loaded.Reading(again = false))
-    private val attempt = MutableStateFlow(Attempt())
+    private val maker = MemoryMaker(memoryBooks, summaries, chat, characterId, chatFile, scope) { bookRead }
 
     val card: StateFlow<MemoriesCard> =
-        combine(loaded, maker.activity, memoryBooks.memoryCommand, memoryBooks.preview, attempt) { loaded, now, command, preview, attempt ->
+        combine(loaded, maker.activity, memoryBooks.memoryCommand, memoryBooks.preview, maker.attempt) { loaded, now, command, preview, attempt ->
             when (loaded) {
                 is Loaded.Reading -> if (loaded.again) MemoriesCard.Rereading else MemoriesCard.Loading
                 Loaded.Failed -> MemoriesCard.Failed
@@ -94,17 +95,7 @@ internal class MemoriesToBring(
                 if (shown == null || shown == name) refresh()
             }
         }
-        scope.launch { watchForFailedJobs() }
-        scope.launch { maker.commandOver.collect { onCommandOver() } }
-        // A review or a pop-up tells its own story: when nothing is saved right after it, that was the user's answer.
-        scope.launch {
-            combine(memoryBooks.preview, memoryBooks.popupWaiting) { preview, waiting -> waiting || preview.isMemoryHere() }
-                .distinctUntilChanged()
-                .collectLatest { asked ->
-                    if (!asked) delay(ANSWER_LIMIT)
-                    attempt.update { it.copy(asked = asked) }
-                }
-        }
+        scope.launch { maker.commandOver.collect { maker.onCommandOver(::readAgain) } }
     }
 
     /** Reads the memories, with the spinner. [again]: the page was loaded anew, so what was read before may no longer hold. */
@@ -157,57 +148,23 @@ internal class MemoriesToBring(
         val book = bookRead ?: return
         val offer = (card.value as? MemoriesCard.Book)?.first as? MemoryFirst.Offer ?: return
         if (offer.block != null) return
-        attempt.value = Attempt(messages = book.newMessages, boundary = book.boundary, isRunning = true)
-        scope.launch {
-            val result = maker.make(book)
-            if (result.isFailure) onFailed(isChatLoading = result.isChatLoading())
-        }
+        scope.launch { maker.make(book) }
     }
 
-    private fun onFailed(isChatLoading: Boolean = false) {
-        attempt.value = Attempt(boundary = bookRead?.boundary, failed = true, chatLoading = isChatLoading)
-    }
-
-    /**
-     * Memory Books is done with the command. Its job tells the rest, if it has one. If not, and nothing new
-     * is saved, the memory failed or was refused.
-     */
-    private suspend fun onCommandOver() {
-        // Before the read, which may take longer than an answer counts.
-        val asked = attempt.value.asked
+    /** Reads the book again and waits for it; null when it couldn't be read. */
+    private suspend fun readAgain(): MemoryBook? {
         refresh()
-        if (!attempt.value.isRunning) return
         do {
             val job = readJob
             job?.join()
         } while (readJob !== job)
-        val tried = attempt.value
-        val book = bookRead.takeIf { isFresh }
-        val isLost = book != null && book.boundary == tried.boundary && !book.processing && !hasJob && review == null
-        if (isLost && !asked) onFailed() else attempt.update { it.copy(isRunning = false) }
+        return bookRead.takeIf { isFresh }
     }
-
-    /** A memory job of this chat that fails from now on says so on the card, until the next one starts. */
-    private suspend fun watchForFailedJobs() {
-        var known = memoryBooks.jobs.value.failedHere()
-        memoryBooks.jobs.collect { jobs ->
-            val failed = jobs.failedHere()
-            if (jobs.any { it.isMemoryHere() && it.state != MemoryJobState.Failed }) attempt.update { it.copy(failed = false) }
-            if ((failed - known).isNotEmpty()) onFailed()
-            // One that is being made again counts as new if it fails again.
-            known = (known - jobs.map { it.id }.toSet()) + failed
-        }
-    }
-
-    /** A failed one stays listed, but tells nothing more. */
-    private val hasJob: Boolean get() = memoryBooks.jobs.value.any { it.isMemoryHere() && it.state != MemoryJobState.Failed }
 
     private val bookRead: MemoryBook? get() = (loaded.value as? Loaded.Book)?.book
 
-    private fun List<MemoryJob>.failedHere(): Set<String> = filter { it.isMemoryHere() && it.state == MemoryJobState.Failed }.map { it.id }.toSet()
-
     /** The card's part about a memory made first; null when every message is in one and nothing runs. */
-    private fun first(book: MemoryBook, now: MemoryActivity, command: MemoryCommand?, preview: PendingReview?, attempt: Attempt): MemoryFirst? {
+    private fun first(book: MemoryBook, now: MemoryActivity, command: MemoryCommand?, preview: PendingReview?, attempt: MemoryAttempt): MemoryFirst? {
         if (book.name == null) return null
         val block = maker.state(book, now).block
         val job = now.memoryJob
@@ -222,24 +179,22 @@ internal class MemoriesToBring(
         }
     }
 
-    private fun offer(book: MemoryBook, block: MakeMemoryBlock?, attempt: Attempt): MemoryFirst? =
+    private fun offer(book: MemoryBook, block: MakeMemoryBlock?, attempt: MemoryAttempt): MemoryFirst? =
         if (book.newMessages == 0) {
             null
         } else {
-            val hasFailed = attempt.failed && attempt.boundary == book.boundary
-            MemoryFirst.Offer(block, hasFailed = hasFailed, isChatLoading = hasFailed && attempt.chatLoading)
+            val failure = maker.failureFor(book, attempt)
+            MemoryFirst.Offer(block, hasFailed = failure != null, isChatLoading = failure == MakeMemoryFailure.ChatLoading)
         }
 
     /** [messages]: the ones the memory is of, when Memory Books says so. Else it is of all that were in none when it started. */
-    private fun making(book: MemoryBook, messages: IntRange?, attempt: Attempt): MemoryFirst.Making {
+    private fun making(book: MemoryBook, messages: IntRange?, attempt: MemoryAttempt): MemoryFirst.Making {
         val isLast = messages == null || messages.last == book.messageCount - 1
         val count = messages?.count() ?: attempt.messages.takeIf { attempt.isRunning } ?: book.newMessages.takeIf { it > 0 }
         return MemoryFirst.Making(lastMessages = count.takeIf { isLast }, messages = messages.takeIf { !isLast }, isReviewed = book.previews)
     }
 
     private val MemoryJob.messages: IntRange? get() = firstMessage?.let { first -> lastMessage?.let { first..it } }
-
-    private fun MemoryJob.isMemoryHere() = kind == MemoryJobKind.Memory && chat.isHere()
 
     /** A tracker's review isn't one: its title can't be changed. */
     private fun PendingReview?.isMemoryHere() = this is MemoryPreview && !titleLocked && chat.isHere()
@@ -248,20 +203,6 @@ internal class MemoriesToBring(
 
     private fun MemoryCommand?.isHere() =
         this != null && chat.characterId == this@MemoriesToBring.characterId && chat.chatFile == this@MemoriesToBring.chatFile
-
-    /**
-     * The user's last Make a memory first: how many [messages] it is of, the Memory Book's [boundary] before
-     * it, and whether SillyTavern [asked] something meanwhile. [failed]: no memory came of it,
-     * [chatLoading] when the chat was still being read.
-     */
-    private data class Attempt(
-        val messages: Int? = null,
-        val boundary: Int? = null,
-        val isRunning: Boolean = false,
-        val asked: Boolean = false,
-        val failed: Boolean = false,
-        val chatLoading: Boolean = false
-    )
 
     /** What the last read found. */
     private sealed interface Loaded {
@@ -274,12 +215,6 @@ internal class MemoriesToBring(
     companion object {
         /** For one read, the page's loading included. */
         val READ_LIMIT = 20.seconds
-
-        /**
-         * How soon after the answer to a review or a pop-up its command is over when the answer was no. Longer
-         * than the 5 seconds the page may still wait for a job to show.
-         */
-        val ANSWER_LIMIT = 8.seconds
     }
 }
 

@@ -17,7 +17,6 @@ import com.tiffles.travelingtavern.domain.repository.isChatLoading
 import com.tiffles.travelingtavern.ui.memorybooks.OwnChat
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.merge
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -47,6 +46,7 @@ sealed interface MemoriesUiState {
      * more than one); [selected] the chip on; [cards] that kind's entries, newest first, without the
      * memories of other chats in the same book, which are [fromOtherChats], newest first.
      * [coverage]: null when there are no memories yet. [make]: the Make a memory button.
+     * [memoryFailed]: Memory Books began a memory of this chat, and it failed.
      * [summaryRun]: a summary that failed, or may have, with no Memory jobs to show it in.
      */
     data class Ready(
@@ -57,6 +57,7 @@ sealed interface MemoriesUiState {
         val coverage: MemoryCoverage?,
         val make: MakeMemoryState = MakeMemoryState(block = null, from = 0, profile = null),
         val summaryRun: SummaryRun? = null,
+        val memoryFailed: Boolean = false,
         val fromOtherChats: List<MemoryEntry> = emptyList()
     ) : MemoriesUiState {
         val bookName: String get() = book.name.orEmpty()
@@ -100,16 +101,19 @@ class MemoriesViewModel @Inject constructor(
     /** What the last read found: null while loading. */
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val selectedKind = MutableStateFlow<MemoryKind?>(null)
-    private val maker = MemoryMaker(memoryBooks, summaries, chat, characterId, chatFile)
+    private val maker = MemoryMaker(memoryBooks, summaries, chat, characterId, chatFile, viewModelScope) { bookRead }
     private val ownChat = OwnChat(characters, chat, characterId, chatFile, viewModelScope) { load(showLoading = loaded.value !is Loaded.Book) }
 
     val uiState: StateFlow<MemoriesUiState> =
-        combine(loaded, selectedKind, maker.activity) { result, kind, now ->
+        combine(loaded, selectedKind, maker.activity, maker.attempt) { result, kind, now, attempt ->
             when (result) {
                 null -> MemoriesUiState.Loading
                 Loaded.Failed -> MemoriesUiState.Failed
                 is Loaded.Book -> if (result.book.name == null) MemoriesUiState.NoBook(result.book.manual)
-                else ready(result.book, kind, maker.state(result.book, now)).copy(summaryRun = now.run?.takeIf { it.state in SHOWN_RUNS })
+                else ready(result.book, kind, maker.state(result.book, now)).copy(
+                    summaryRun = now.run?.takeIf { it.state in SHOWN_RUNS },
+                    memoryFailed = maker.failureFor(result.book, attempt) == MakeMemoryFailure.NotMade
+                )
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, MemoriesUiState.Loading)
 
@@ -119,15 +123,20 @@ class MemoriesViewModel @Inject constructor(
     private var loadJob: Job? = null
     private var checkJob: Job? = null
 
+    /** Whether the last read that wasn't replaced by another one found the book. */
+    private var isFresh = false
+    private val bookRead: MemoryBook? get() = (loaded.value as? Loaded.Book)?.book
+
     init {
         load(showLoading = true)
         viewModelScope.launch {
             memoryBooks.bookChanged.collect { name ->
-                val shown = (loaded.value as? Loaded.Book)?.book?.name
+                val shown = bookRead?.name
                 if (shown == null || shown == name) load(showLoading = false)
             }
         }
-        viewModelScope.launch { merge(maker.changes, maker.commandOver).collect { load(showLoading = false) } }
+        viewModelScope.launch { maker.changes.collect { load(showLoading = false) } }
+        viewModelScope.launch { maker.commandOver.collect { maker.onCommandOver(::readAgain) } }
         viewModelScope.launch {
             summaries.run.collect { run ->
                 if (run?.state == SummaryRunState.Saved && run.chatFile == chatFile && run.characterId == characterId) {
@@ -160,6 +169,9 @@ class MemoriesViewModel @Inject constructor(
     /** The user read that their summary failed, or may have. */
     fun dismissSummaryRun() = summaries.dismissRun()
 
+    /** The user read that the memory failed. */
+    fun dismissMemoryFailure() = maker.dismissFailure()
+
     /** The user's tap on Make a memory: Memory Books makes one from the last memory to the newest message. */
     fun makeMemory() {
         val state = uiState.value as? MemoriesUiState.Ready ?: return
@@ -182,6 +194,7 @@ class MemoriesViewModel @Inject constructor(
         if (showLoading) loaded.value = null
         loadJob = viewModelScope.launch {
             val book = memoryBooks.memoryBook(characterId, chatFile).getOrNull()
+            isFresh = book != null
             when {
                 book != null -> {
                     loaded.value = Loaded.Book(book)
@@ -192,6 +205,16 @@ class MemoriesViewModel @Inject constructor(
                 showLoading || loaded.value !is Loaded.Book -> loaded.value = Loaded.Failed
             }
         }
+    }
+
+    /** Reads the book again and waits for it; null when it couldn't be read. */
+    private suspend fun readAgain(): MemoryBook? {
+        load(showLoading = false)
+        do {
+            val job = loadJob
+            job?.join()
+        } while (loadJob !== job)
+        return bookRead.takeIf { isFresh }
     }
 
     private fun checkAgain(checks: Int) {

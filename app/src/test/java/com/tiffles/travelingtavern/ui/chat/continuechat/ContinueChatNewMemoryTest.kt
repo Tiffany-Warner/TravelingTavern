@@ -319,7 +319,7 @@ class ContinueChatNewMemoryTest {
         vm.makeMemoryFirst()
         memoryBooks.popupWaiting.value = true
         memoryBooks.popupWaiting.value = false
-        advanceTimeBy(MemoriesToBring.ANSWER_LIMIT + 1.milliseconds)
+        advanceTimeBy(MemoryMaker.ANSWER_LIMIT + 1.milliseconds)
         memoryBooks.memoryCommand.value = null
         assertEquals(MemoryFirst.Offer(hasFailed = true), first(vm))
     }

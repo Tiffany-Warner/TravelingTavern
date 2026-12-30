@@ -18,12 +18,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +59,8 @@ import com.tiffles.travelingtavern.ui.components.boldStart
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The screen's taps, grouped so previews and tests stay readable. */
@@ -86,6 +91,8 @@ fun ContinueChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenReview: (PendingReview) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    reviewEnd: ReviewMemoryEnd?,
+    onReviewEndShown: () -> Unit,
     viewModel: ContinueChatViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
@@ -109,7 +116,9 @@ fun ContinueChatScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onHidden() }
     // Nothing opens over a start: it ends with another chat.
     LaunchedEffect(memoryReviewViewModel, uiState.isStarting) { memoryReviewViewModel.onChatShown(!uiState.isStarting) }
+    val snackbar = remember { SnackbarHostState() }
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
+    MemoryReviewEndNotice(reviewEnd, snackbar, onReviewEndShown)
     BackHandler(onBack = viewModel::onBack)
     ContinueChatContent(
         uiState = uiState,
@@ -125,7 +134,8 @@ fun ContinueChatScreen(
             onStart = viewModel::onStart,
             onConfirm = viewModel::onConfirm,
             onCancelQuestion = viewModel::onCancelQuestion
-        )
+        ),
+        snackbar = snackbar
     )
     LorebookSheet(lorebookViewModel, onSettled = viewModel::refreshMemories)
 }
@@ -149,7 +159,12 @@ private enum class OpenSheet { Info, Greetings }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContinueChatContent(uiState: ContinueChatUiState, actions: ContinueChatActions, modifier: Modifier = Modifier) {
+fun ContinueChatContent(
+    uiState: ContinueChatUiState,
+    actions: ContinueChatActions,
+    modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() }
+) {
     var sheet by rememberSaveable { mutableStateOf<OpenSheet?>(null) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -163,7 +178,8 @@ fun ContinueChatContent(uiState: ContinueChatUiState, actions: ContinueChatActio
                 }
             )
         },
-        bottomBar = { StartChatBar(uiState, onStart = actions.onStart) }
+        bottomBar = { StartChatBar(uiState, onStart = actions.onStart) },
+        snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Column(
             modifier = Modifier.padding(innerPadding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

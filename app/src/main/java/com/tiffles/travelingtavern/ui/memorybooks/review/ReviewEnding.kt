@@ -7,7 +7,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** How a review of Memory Books' preview ended: [Done] says nothing; the others tell Chat why nothing was saved. */
+/** How a review of Memory Books' preview ended: [Done] says nothing; the others tell the screen under the review why nothing was saved. */
 enum class ReviewMemoryEnd {
     Done,
 
@@ -22,7 +22,7 @@ enum class ReviewMemoryEnd {
 internal class ReviewEnding {
     private val _ended = Channel<ReviewMemoryEnd>(Channel.BUFFERED)
 
-    /** One-shot: leave the screen; Chat says why when nothing was saved. */
+    /** One-shot: leave the screen; the one under it says why when nothing was saved. */
     val ended: Flow<ReviewMemoryEnd> = _ended.receiveAsFlow()
 
     var hasEnded = false

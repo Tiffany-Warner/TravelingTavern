@@ -1612,6 +1612,7 @@
     <string name="memories_summary_failed">Memory Books couldn\'t make the %1$s.</string>
     <string name="memories_summary_unknown">The app can\'t tell whether the %1$s was made. It may still be running. Check Summaries before you try again.</string>
     <string name="memories_summary_dismiss">Dismiss</string>
+    <string name="memories_not_made">Memory Books couldn\'t make the memory.</string>
     <string name="memories_make_failed">Memory Books didn\'t start the memory. Try again.</string>
     <string name="choose_messages_button">Choose messages</string>
     <string name="choose_messages_title">Choose messages</string>

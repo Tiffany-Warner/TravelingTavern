@@ -134,6 +134,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsAction
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsViewModel
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNoticeBanner
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickViewModel
@@ -525,23 +526,6 @@ private fun ChooseMessagesEffects(viewModel: ChatPickViewModel, snackbarHostStat
     }
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.stop() }
-    }
-}
-
-/** Says why nothing was saved when Review memory or Review summaries ended without the user's answer ([reviewEnd], until shown). */
-@Composable
-private fun MemoryReviewEndNotice(reviewEnd: ReviewMemoryEnd?, snackbarHostState: SnackbarHostState, onShown: () -> Unit) {
-    val resources = LocalResources.current
-    val shown by rememberUpdatedState(onShown)
-    // Cleared only once shown: clearing first would restart this effect and cancel its snackbar.
-    LaunchedEffect(reviewEnd) {
-        val message = when (reviewEnd) {
-            ReviewMemoryEnd.NotSaved -> R.string.memory_review_not_saved
-            ReviewMemoryEnd.SummariesNotSaved -> R.string.summary_review_not_saved
-            ReviewMemoryEnd.Done, null -> null
-        }
-        if (message != null) snackbarHostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Long)
-        if (reviewEnd != null) shown()
     }
 }
 

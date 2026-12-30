@@ -68,6 +68,8 @@ import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.memorybooks.memories.components.MemoryCard
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
+import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
+import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.nameRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -83,7 +85,8 @@ data class MemoriesActions(
     val onChooseMessages: () -> Unit = {},
     val onMakeSummary: () -> Unit = {},
     val onOpenChat: () -> Unit = {},
-    val onDismissSummaryRun: () -> Unit = {}
+    val onDismissSummaryRun: () -> Unit = {},
+    val onDismissMemoryFailure: () -> Unit = {}
 )
 
 /**
@@ -99,6 +102,8 @@ fun MemoriesScreen(
     onOpenReview: (PendingReview) -> Unit,
     onChooseMessages: () -> Unit,
     onMakeSummary: (characterId: String, chatFile: String) -> Unit,
+    reviewEnd: ReviewMemoryEnd?,
+    onReviewEndShown: () -> Unit,
     viewModel: MemoriesViewModel = hiltViewModel(),
     lorebookViewModel: ChatLorebookViewModel = hiltViewModel(),
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel()
@@ -109,6 +114,7 @@ fun MemoriesScreen(
     val resources = LocalResources.current
     LaunchedEffect(memoryReviewViewModel) { memoryReviewViewModel.onChatShown(true) }
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
+    MemoryReviewEndNotice(reviewEnd, snackbar, onReviewEndShown)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             val message = when (event) {
@@ -136,7 +142,8 @@ fun MemoriesScreen(
             onMakeSummary = { onMakeSummary(viewModel.characterId, viewModel.chatFile) },
             // Memories lies over its chat.
             onOpenChat = onBack,
-            onDismissSummaryRun = viewModel::dismissSummaryRun
+            onDismissSummaryRun = viewModel::dismissSummaryRun,
+            onDismissMemoryFailure = viewModel::dismissMemoryFailure
         ),
         snackbar = snackbar
     )
@@ -191,6 +198,7 @@ fun MemoriesContent(
                 is MemoriesUiState.NoBook -> NoBook(uiState, actions)
                 // The banner stays above the list: as its first item it could appear out of sight.
                 is MemoriesUiState.Ready -> Column {
+                    if (uiState.memoryFailed) MemoryFailedBanner(actions.onDismissMemoryFailure)
                     uiState.summaryRun?.let { SummaryRunBanner(it, actions) }
                     MemoryList(uiState, actions)
                 }
@@ -264,6 +272,17 @@ private fun OtherChatsHeader() {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp).semantics { heading() }
     )
+}
+
+/** Memory Books began a memory of this chat, and it failed. */
+@Composable
+private fun MemoryFailedBanner(onDismiss: () -> Unit) {
+    InlineBanner(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        actions = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.memories_summary_dismiss)) } }
+    ) {
+        Text(stringResource(R.string.memories_not_made), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** A summary that failed, or that may or may not have been made, when Memory jobs can't show it. */

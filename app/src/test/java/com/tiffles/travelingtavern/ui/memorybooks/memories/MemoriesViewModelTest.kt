@@ -43,6 +43,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -171,6 +172,45 @@ class MemoriesViewModelTest {
         assertEquals(emptyList<Pair<Int?, Int?>>(), repository.made)
         assertEquals(MemoriesEvent.ChatLoading, vm.events.first())
         assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+    }
+
+    @Test
+    fun `a memory whose job fails is told until dismissed, or until the next one starts`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val here = MemoryChat("Mara.png", "Mara - 1", "Mara")
+        repository.jobs.value = listOf(memoryJob(id = "old", state = MemoryJobState.Failed, chat = here))
+        val vm = viewModel()
+        fun isTold() = (vm.uiState.value as MemoriesUiState.Ready).memoryFailed
+        assertFalse("one that failed before", isTold())
+
+        vm.makeMemory()
+        repository.jobs.value = listOf(memoryJob(id = "new", state = MemoryJobState.Making, chat = here))
+        assertFalse(isTold())
+        repository.jobs.value = listOf(memoryJob(id = "new", state = MemoryJobState.Failed, chat = here))
+        assertTrue(isTold())
+        vm.dismissMemoryFailure()
+        assertFalse(isTold())
+
+        repository.jobs.value = listOf(memoryJob(id = "again", state = MemoryJobState.Failed, chat = here))
+        assertTrue(isTold())
+        repository.jobs.value = listOf(memoryJob(id = "again", state = MemoryJobState.Making, chat = here))
+        assertFalse(isTold())
+    }
+
+    @Test
+    fun `a memory that ends without a job and without being saved is told, a saved one isn't`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        vm.makeMemory()
+        repository.memoryCommand.value = null
+        assertTrue((vm.uiState.value as MemoriesUiState.Ready).memoryFailed)
+
+        advanceTimeBy(11.seconds)
+        vm.makeMemory()
+        assertFalse((vm.uiState.value as MemoriesUiState.Ready).memoryFailed)
+        repository.book = book(listOf(memory(1, 1), memory(2, 2)), boundary = 31)
+        repository.memoryCommand.value = null
+        assertFalse((vm.uiState.value as MemoriesUiState.Ready).memoryFailed)
     }
 
     @Test
