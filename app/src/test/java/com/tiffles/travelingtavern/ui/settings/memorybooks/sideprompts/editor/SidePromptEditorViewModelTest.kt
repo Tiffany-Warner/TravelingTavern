@@ -33,8 +33,9 @@ class SidePromptEditorViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(key: String = "assess") =
-        SidePromptEditorViewModel(SavedStateHandle(mapOf(Routes.FullScreen.SidePrompt.ARG_KEY to key)), repository)
+    private fun handle(key: String) = SavedStateHandle(mapOf(Routes.FullScreen.SidePrompt.ARG_KEY to key))
+
+    private fun viewModel(key: String = "assess") = SidePromptEditorViewModel(handle(key), repository)
 
     private fun SidePromptEditorViewModel.editing() = uiState.value as SidePromptEditorUiState.Editing
 
@@ -137,5 +138,23 @@ class SidePromptEditorViewModelTest {
         assertEquals(SidePromptEditorEvent.Unreadable, failed.await())
         assertEquals("Edited", vm.editing().text)
         assertFalse(vm.editing().working)
+    }
+
+    @Test
+    fun `what was typed is there again after Android closed the app, and a version saved elsewhere still asks`() = runTest(dispatcher) {
+        val handle = handle("assess")
+        val vm = SidePromptEditorViewModel(handle, repository)
+        advanceUntilIdle()
+        vm.updateText("Mine")
+        vm.updateFormat("My format")
+        advanceUntilIdle()
+        repository.sidePrompts[0] = repository.sidePrompts[0].copy(prompt = "Saved on the desktop")
+
+        val again = SidePromptEditorViewModel(handle, repository)
+        advanceUntilIdle()
+        assertEquals(listOf("Assess", "Mine", "My format"), with(again.editing()) { listOf(name, text, format) })
+        again.save()
+        advanceUntilIdle()
+        assertTrue(again.editing().confirmOverwrite)
     }
 }

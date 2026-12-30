@@ -99,6 +99,8 @@
 
 ## JS bridge
 - Never answer that something was saved, created or deleted before the server has it: most of SillyTavern's own functions (`saveWorldInfo`, `saveSettingsDebounced`, `/persona-create`, `/persona-update`, …) don't say when the server refused. Watch the request (`watchUpload`, `saveLorebook`, `__ttSaveSettings`) or read it back. Exception: a switch or a choice in SillyTavern's settings, which stays in the page and goes along with its next save
+- An editor's save goes on when its screen is left: the repository runs it in `LastingSaves`, on the app's scope, and one that fails later is told in a snackbar on whatever screen shows then. Back never waits
+- A lorebook entry or memory is saved or deleted only while the server's version is the one the editor opened (`loaded`); else the answer is `changed`, nothing is written, and the user is asked. The same goes for Memory Books' prompts
 - `WebViewCompat.addWebMessageListener`, allowed origin = configured server origin only. Never `addJavascriptInterface`
 - If `WEB_MESSAGE_LISTENER` unsupported, show error state
 - Messages: JSON with `v` and `type`, parsed (Kotlin Serialization) into sealed `BridgeMessage`. Unknown types: log and ignore, never crash
@@ -114,6 +116,7 @@
 - DataStore (Preferences) for settings
 - Room only for app-owned data (notification history, reminder cache), never ST chats/cards. DAOs return `Flow`. Always migrate, never `fallbackToDestructiveMigration` in prod
 - A new character the user hasn't saved yet is app-owned data, not a stored card: one file and a copy of its picture in the app's private files (`unsaved-character/`), left out of backups, deleted as soon as the character exists in ST or the user discards it. When only its picture didn't get there, that file stays until New character is opened again
+- Unsaved text in the editors for lorebook entries, memories, Memory Books' prompts and its profiles is kept in the screen's saved state (`EditorDraft`), with what it was typed over, so it survives Android closing the app
 - OkHttp for direct HTTP (connection test, images); Retrofit + Kotlin Serialization for TravelingTavern-Bridge APIs later
 - One `@Singleton` `OkHttpClient` adds auth; Coil shares it
 - One repository per feature domain; map to domain models, no DTOs/bridge messages in UI

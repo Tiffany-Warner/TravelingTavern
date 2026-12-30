@@ -22,6 +22,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
+import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
@@ -45,7 +46,8 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
     private val reloader: PromptReloader,
-    private val backup: PromptBackupKeeper
+    private val backup: PromptBackupKeeper,
+    private val saves: LastingSaves
 ) : MemoryBooksSettingsRepository {
 
     private val nextRequestId = AtomicLong()
@@ -62,52 +64,60 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
     override suspend fun setup(): Result<MemoryBooksSetup> =
         exchange("Memory Books settings read") { client.requestMemoryBooksSettings(it) }.map { it.toDomain() }
 
-    override suspend fun set(change: MemoryBooksSettingChange): Result<MemoryBooksSetup> {
+    override suspend fun set(change: MemoryBooksSettingChange): Result<MemoryBooksSetup> = saves.run {
         val (name, value) = change.toPage()
-        return exchange("Memory Books setting") { client.setMemoryBooksSetting(it, name, value) }.map { it.toDomain() }
+        exchange("Memory Books setting") { client.setMemoryBooksSetting(it, name, value) }.map { it.toDomain() }
     }
 
-    override suspend fun setSummaryMinimum(kind: SummaryKind, minimum: Int): Result<MemoryBooksSetup> =
+    override suspend fun setSummaryMinimum(kind: SummaryKind, minimum: Int): Result<MemoryBooksSetup> = saves.run {
         exchange("Memory Books minimum") { client.setSummaryMinimum(it, kind.tier, minimum) }.map { it.toDomain() }
+    }
 
-    override suspend fun saveProfile(profile: ProfileRef, fields: ProfileFields, makeDefault: Boolean): Result<MemoryBooksSetup> =
+    override suspend fun saveProfile(profile: ProfileRef, fields: ProfileFields, makeDefault: Boolean): Result<MemoryBooksSetup> = saves.run {
         exchange("Memory Books profile save") {
             client.saveMemoryBooksProfile(it, profile.index, profile.key, fields.toPage(), makeDefault)
         }.map { it.toDomain() }
+    }
 
-    override suspend fun createProfile(source: ProfileRef, fields: ProfileFields, makeDefault: Boolean): Result<CreatedProfile> =
+    override suspend fun createProfile(source: ProfileRef, fields: ProfileFields, makeDefault: Boolean): Result<CreatedProfile> = saves.run {
         exchange("Memory Books new profile") {
             client.createMemoryBooksProfile(it, source.index, source.key, fields.toPage(), makeDefault)
         }.mapCatching { answer ->
             val index = answer.created ?: throw MemoryBooksException(MemoryBooksFailure.Failed)
             CreatedProfile(answer.toDomain(), index)
         }
+    }
 
-    override suspend fun makeDefault(profile: ProfileRef): Result<MemoryBooksSetup> =
+    override suspend fun makeDefault(profile: ProfileRef): Result<MemoryBooksSetup> = saves.run {
         exchange("Memory Books default profile") { client.setDefaultMemoryBooksProfile(it, profile.index, profile.key) }.map { it.toDomain() }
+    }
 
-    override suspend fun deleteProfile(profile: ProfileRef): Result<MemoryBooksSetup> =
+    override suspend fun deleteProfile(profile: ProfileRef): Result<MemoryBooksSetup> = saves.run {
         exchange("Memory Books profile delete") { client.deleteMemoryBooksProfile(it, profile.index, profile.key) }.map { it.toDomain() }
+    }
 
     override suspend fun prompts(): Result<MemoryPromptList> =
         promptExchange("Memory prompts read", ACTION_TIMEOUT, write = false) { client.requestMemoryPrompts(it) }.map { it.toList() }
 
-    override suspend fun savePrompt(key: String, name: String, text: String, loaded: MemoryPrompt?): Result<MemoryPromptList> =
+    override suspend fun savePrompt(key: String, name: String, text: String, loaded: MemoryPrompt?): Result<MemoryPromptList> = saves.run {
         promptExchange("Memory prompt save", PROMPT_WRITE_TIMEOUT, write = true) {
             client.saveMemoryPrompt(it, key, name, text, loaded?.text, loaded?.name)
         }.map { it.toList() }
+    }
 
-    override suspend fun copyPrompt(key: String, name: String, text: String?): Result<CopiedPrompt> =
+    override suspend fun copyPrompt(key: String, name: String, text: String?): Result<CopiedPrompt> = saves.run {
         promptExchange("Memory prompt copy", PROMPT_WRITE_TIMEOUT, write = true) { client.copyMemoryPrompt(it, key, name, text) }.mapCatching { answer ->
             CopiedPrompt(answer.created ?: throw MemoryBooksException(MemoryBooksFailure.Failed), answer.toList())
         }
+    }
 
-    override suspend fun deletePrompt(key: String): Result<MemoryPromptList> =
+    override suspend fun deletePrompt(key: String): Result<MemoryPromptList> = saves.run {
         promptExchange("Memory prompt delete", PROMPT_WRITE_TIMEOUT, write = true) { client.deleteMemoryPrompt(it, key) }.map { it.toList() }
+    }
 
-    override suspend fun restorePrompts(): Result<MemoryPromptList> {
-        val stored = backup.stored(PromptFileKind.Summary) ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
-        return promptExchange("Memory prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
+    override suspend fun restorePrompts(): Result<MemoryPromptList> = saves.run {
+        val stored = backup.stored(PromptFileKind.Summary) ?: return@run Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        promptExchange("Memory prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
             client.restoreMemoryPrompts(it, stored)
         }.map { it.toList(restored = true) }
     }
@@ -123,21 +133,23 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         prompt: String,
         responseFormat: String,
         loaded: SidePrompt?
-    ): Result<SidePromptList> =
+    ): Result<SidePromptList> = saves.run {
         sideExchange("Side prompt save", PROMPT_WRITE_TIMEOUT, write = true) {
             client.saveSidePrompt(it, key, name, prompt, responseFormat, loaded?.name, loaded?.prompt, loaded?.responseFormat)
         }.map { it.toList() }
+    }
 
-    override suspend fun setSidePromptEnabled(key: String, enabled: Boolean): Result<SidePromptList> =
+    override suspend fun setSidePromptEnabled(key: String, enabled: Boolean): Result<SidePromptList> = saves.run {
         sideExchange("Side prompt switch", PROMPT_WRITE_TIMEOUT, write = true) {
             // Memory Books' own command saves from its copy in the page, which is older than the file
             // while a reload is still to come; then the switch is a file write that joins that reload.
             client.setSidePromptEnabled(it, key, enabled, useCommand = reloader.state.value == PromptReload.Idle)
         }.map { it.toList() }
+    }
 
-    override suspend fun restoreSidePrompts(): Result<SidePromptList> {
-        val stored = backup.stored(PromptFileKind.Side) ?: return Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
-        return sideExchange("Side prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
+    override suspend fun restoreSidePrompts(): Result<SidePromptList> = saves.run {
+        val stored = backup.stored(PromptFileKind.Side) ?: return@run Result.failure(MemoryBooksException(MemoryBooksFailure.Failed))
+        sideExchange("Side prompts restore", PROMPT_WRITE_TIMEOUT, write = true) {
             client.restoreSidePrompts(it, stored)
         }.map { it.toList(restored = true) }
     }

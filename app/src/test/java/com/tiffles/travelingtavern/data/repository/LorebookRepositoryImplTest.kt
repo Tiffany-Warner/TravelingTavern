@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.FakeLastingSaves
 import com.tiffles.travelingtavern.domain.entry
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
@@ -47,7 +48,7 @@ class LorebookRepositoryImplTest {
     private var encodedPhoto: String? = "data:image/jpeg;base64,AAAA"
     private val pictures = PictureEncoder { uri, shape -> encoded += uri to shape; encodedPhoto }
     private val holder: WebViewHolder = mockk(relaxed = true)
-    private val repository = LorebookRepositoryImpl(bridge, client, holder, pictures)
+    private val repository = LorebookRepositoryImpl(bridge, client, holder, pictures, FakeLastingSaves())
 
     @Before
     fun setUp() {
@@ -311,11 +312,11 @@ class LorebookRepositoryImplTest {
     @Test
     fun `a create with no answer in time may have saved (B2)`() = runTest {
         coEvery { client.createLorebook(any(), any()) } returns true
-        coEvery { client.saveLorebookEntry(any(), any(), any()) } returns true
+        coEvery { client.saveLorebookEntry(any(), any(), any(), any()) } returns true
 
         val lorebook = async { repository.create("Eldoria") }
-        val newEntry = async { repository.saveEntry("Eldoria", entry(uid = null)) }
-        val existingEntry = async { repository.saveEntry("Eldoria", entry(uid = 3)) }
+        val newEntry = async { repository.saveEntry("Eldoria", entry(uid = null), loaded = null) }
+        val existingEntry = async { repository.saveEntry("Eldoria", entry(uid = 3), loaded = null) }
         advanceTimeBy(LorebookRepositoryImpl.ACTION_TIMEOUT + 1.milliseconds)
 
         assertEquals(LorebookFailure.MaybeSaved, failureOf(lorebook.await()))
@@ -326,10 +327,10 @@ class LorebookRepositoryImplTest {
     @Test
     fun `a create refused before sending is a plain failure`() = runTest {
         coEvery { client.createLorebook(any(), any()) } returns false
-        coEvery { client.saveLorebookEntry(any(), any(), any()) } returns false
+        coEvery { client.saveLorebookEntry(any(), any(), any(), any()) } returns false
 
         assertEquals(LorebookFailure.Failed, failureOf(repository.create("Eldoria")))
-        assertEquals(LorebookFailure.Failed, failureOf(repository.saveEntry("Eldoria", entry(uid = null))))
+        assertEquals(LorebookFailure.Failed, failureOf(repository.saveEntry("Eldoria", entry(uid = null), loaded = null)))
     }
 
     @Test
@@ -337,11 +338,11 @@ class LorebookRepositoryImplTest {
         val changed = mutableListOf<String>()
         backgroundScope.launch { repository.entriesChanged.collect { changed += it } }
         runCurrent()
-        coEvery { client.saveLorebookEntry(any(), "Eldoria", any()) } coAnswers {
+        coEvery { client.saveLorebookEntry(any(), "Eldoria", any(), any()) } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true,"uid":5}""")
         }
 
-        val uid = repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow()
+        val uid = repository.saveEntry("Eldoria", entry(uid = null), loaded = null).getOrThrow()
         runCurrent()
 
         assertEquals(5, uid)
@@ -369,12 +370,12 @@ class LorebookRepositoryImplTest {
 
     @Test
     fun `a new entry saved without a uid in the answer returns null, not a made-up uid`() = runTest {
-        coEvery { client.saveLorebookEntry(any(), "Eldoria", any()) } coAnswers {
+        coEvery { client.saveLorebookEntry(any(), "Eldoria", any(), any()) } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
         }
 
-        assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow())
-        assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7)).getOrThrow())
+        assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null), loaded = null).getOrThrow())
+        assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7), loaded = null).getOrThrow())
     }
 
     @Test
@@ -393,19 +394,19 @@ class LorebookRepositoryImplTest {
     @Test
     fun `deleting an entry says so to whoever shows the lorebook, but only once it is gone`() = runTest {
         var ok = false
-        coEvery { client.deleteLorebookEntry(any(), any(), any()) } coAnswers {
+        coEvery { client.deleteLorebookEntry(any(), any(), any(), any()) } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":$ok}""")
         }
         val changed = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.entriesChanged.collect { changed += it } }
 
-        assertTrue(repository.deleteEntry("Harbor", uid = 4).isFailure)
+        assertTrue(repository.deleteEntry("Harbor", uid = 4, loaded = null).isFailure)
         assertEquals(emptyList<String>(), changed)
 
         ok = true
-        assertTrue(repository.deleteEntry("Harbor", uid = 4).isSuccess)
+        assertTrue(repository.deleteEntry("Harbor", uid = 4, loaded = null).isSuccess)
         assertEquals(listOf("Harbor"), changed)
-        coVerify(exactly = 2) { client.deleteLorebookEntry(any(), "Harbor", 4) }
+        coVerify(exactly = 2) { client.deleteLorebookEntry(any(), "Harbor", 4, any()) }
     }
 
     @Test
@@ -418,5 +419,26 @@ class LorebookRepositoryImplTest {
         repository.refresh()
         assertEquals(15_000L, currentTime)
         coVerify(exactly = 2) { client.requestLorebooks() }
+    }
+
+    @Test
+    fun `an entry saved somewhere else meanwhile is Changed, and the page gets the entry as it was loaded`() = runTest {
+        val loaded = entry(uid = 3)
+        coEvery { client.saveLorebookEntry(any(), "Eldoria", any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"changed"}""")
+        }
+
+        assertEquals(LorebookFailure.Changed, failureOf(repository.saveEntry("Eldoria", loaded.copy(content = "New"), loaded)))
+
+        coVerify { client.saveLorebookEntry(any(), "Eldoria", match { it.content == "New" }, match { it.content == loaded.content }) }
+    }
+
+    @Test
+    fun `a new entry for a page that never got ready is a plain failure, as nothing was sent`() = runTest {
+        bridge.onPageStarted()
+
+        assertEquals(LorebookFailure.Failed, failureOf(repository.saveEntry("Eldoria", entry(uid = null), loaded = null)))
+
+        coVerify(exactly = 0) { client.saveLorebookEntry(any(), any(), any(), any()) }
     }
 }

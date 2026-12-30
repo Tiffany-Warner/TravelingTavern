@@ -298,10 +298,18 @@ class BridgeClientCommandsTest {
             tap("""setCharacterLorebook("r","kai.png","Harbor",true)""") { setCharacterLorebook("r", "kai.png", "Harbor", tied = true) },
             tap("""addCardLorebook("r","kai.png",true)""") { addCardLorebook("r", "kai.png", again = true) },
             free("""stopCardLorebook()""") { stopCardLorebook() },
-            tap("""saveLorebookEntry("r","Harbor",{"uid":4,"title":"Docks","keys":["dock","pier"],"content":"text","enabled":false})""") {
-                saveLorebookEntry("r", "Harbor", LorebookEntryInput(4, "Docks", listOf("dock", "pier"), "text", enabled = false))
+            tap(
+                """saveLorebookEntry("r","Harbor",{"uid":4,"title":"Docks","keys":["dock","pier"],"content":"text","enabled":false},""" +
+                    """{"uid":4,"title":"Quay","keys":["quay"],"content":"old","enabled":true})"""
+            ) {
+                saveLorebookEntry(
+                    "r",
+                    "Harbor",
+                    LorebookEntryInput(4, "Docks", listOf("dock", "pier"), "text", enabled = false),
+                    loaded = LorebookEntryInput(4, "Quay", listOf("quay"), "old", enabled = true)
+                )
             },
-            tap("""deleteLorebookEntry("r","Harbor",4)""") { deleteLorebookEntry("r", "Harbor", 4) },
+            tap("""deleteLorebookEntry("r","Harbor",4,null)""") { deleteLorebookEntry("r", "Harbor", 4, loaded = null) },
             tap("""clearLorebookEntries("r","Harbor",[4,5])""") { clearLorebookEntries("r", "Harbor", listOf(4, 5)) },
             tap("""setLorebookPicture("r","Harbor",{"a":1})""") { setLorebookPicture("r", "Harbor", FILE) },
             tap("""setLorebookPhoto("r","Harbor","data:p")""") { setLorebookPhoto("r", "Harbor", "data:p") },

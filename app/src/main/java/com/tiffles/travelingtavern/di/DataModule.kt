@@ -78,6 +78,7 @@ import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.media.CardFileReader
 import com.tiffles.travelingtavern.data.media.ContentCardFileReader
 import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.LastingSavesImpl
 import com.tiffles.travelingtavern.data.repository.OwnVoiceNoteRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
@@ -139,6 +140,7 @@ import com.tiffles.travelingtavern.data.voice.SampleDownloader
 import com.tiffles.travelingtavern.data.voice.SamplePlayer
 import com.tiffles.travelingtavern.data.voice.SpeechToText
 import com.tiffles.travelingtavern.data.voice.VoiceRecorder
+import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -181,6 +183,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPageRepository(impl: PageRepositoryImpl): PageRepository
+
+    @Binds
+    abstract fun bindLastingSaves(impl: LastingSavesImpl): LastingSaves
 
     @Binds
     abstract fun bindMemoryBooksRepository(impl: MemoryBooksRepositoryImpl): MemoryBooksRepository

@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
+import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
@@ -37,7 +38,8 @@ class PersonaRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
     private val holder: WebViewHolder,
-    private val pictures: PictureEncoder
+    private val pictures: PictureEncoder,
+    private val saves: LastingSaves
 ) : PersonaRepository {
 
     private val nextRequestId = AtomicLong()
@@ -64,20 +66,20 @@ class PersonaRepositoryImpl @Inject constructor(
         return if (persona != null) Result.success(persona.toDomain()) else failure(answer)
     }
 
-    override suspend fun create(changes: PersonaChanges): Result<CreatedPersona> {
-        val input = changes.toInput().getOrElse { return Result.failure(it) }
+    override suspend fun create(changes: PersonaChanges): Result<CreatedPersona> = saves.run {
+        val input = changes.toInput().getOrElse { return@run Result.failure(it) }
         val reply = request(WRITE_TIMEOUT) { client.createPersona(it, input) }
         // No answer in time: SillyTavern may still have created it, so a retry could make a second.
-        if (reply == BridgeReply.TimedOut) return Result.failure(PersonaException(PersonaFailure.MaybeSaved))
+        if (reply == BridgeReply.TimedOut) return@run Result.failure(PersonaException(PersonaFailure.MaybeSaved))
         val answer = (reply as BridgeReply.Answered).message
         val created = (answer as? BridgeMessage.PersonaResult)?.takeIf { it.ok }
-        val avatarId = created?.avatarId ?: return failure(answer)
-        return Result.success(CreatedPersona(avatarId, created.pictureSaved))
+        val avatarId = created?.avatarId ?: return@run failure(answer)
+        Result.success(CreatedPersona(avatarId, created.pictureSaved))
     }
 
-    override suspend fun save(avatarId: String, changes: PersonaChanges): Result<Unit> {
-        val input = changes.toInput().getOrElse { return Result.failure(it) }
-        return ask(WRITE_TIMEOUT) { client.savePersona(it, avatarId, input) }.toResult()
+    override suspend fun save(avatarId: String, changes: PersonaChanges): Result<Unit> = saves.run {
+        val input = changes.toInput().getOrElse { return@run Result.failure(it) }
+        ask(WRITE_TIMEOUT) { client.savePersona(it, avatarId, input) }.toResult()
     }
 
     override suspend fun delete(avatarId: String): Result<Unit> =
@@ -100,18 +102,22 @@ class PersonaRepositoryImpl @Inject constructor(
         send: suspend (requestId: String) -> Boolean
     ): BridgeMessage? = (request(timeout, send) as? BridgeReply.Answered)?.message
 
-    /** Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. */
+    /**
+     * Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. A page
+     * that never got ready counts as a refusal: nothing was sent.
+     */
     private suspend fun request(
         timeout: Duration = ACTION_TIMEOUT,
         send: suspend (requestId: String) -> Boolean
     ): BridgeReply {
         val requestId = "pe${nextRequestId.incrementAndGet()}"
+        var sent = false
         val reply = withTimeoutOrNull(timeout) {
             bridge.isReady.first { it }
-            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
-        } ?: BridgeReply.TimedOut
-        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a persona request within $timeout")
-        return reply
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId).also { sent = it } }) { it.requestId() == requestId })
+        }
+        if (reply == null) Log.w(TAG, "No answer to a persona request within $timeout")
+        return reply ?: if (sent) BridgeReply.TimedOut else BridgeReply.Answered(null)
     }
 
     private fun BridgeMessage.requestId(): String? = when (this) {

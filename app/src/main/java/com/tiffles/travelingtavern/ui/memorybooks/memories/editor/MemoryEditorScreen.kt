@@ -46,6 +46,7 @@ import com.tiffles.travelingtavern.ui.components.EntryFields
 import com.tiffles.travelingtavern.ui.components.EntryFieldsLabels
 import com.tiffles.travelingtavern.ui.components.EntryForm
 import com.tiffles.travelingtavern.ui.components.KeywordEvents
+import com.tiffles.travelingtavern.ui.components.dialogs.ChangedElsewhereDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -60,7 +61,9 @@ data class MemoryEditorActions(
     val onCancelDelete: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onDiscard: () -> Unit = {},
-    val onKeepEditing: () -> Unit = {}
+    val onKeepEditing: () -> Unit = {},
+    val onConfirmChanged: () -> Unit = {},
+    val onCancelChanged: () -> Unit = {}
 )
 
 @Composable
@@ -84,7 +87,9 @@ fun MemoryEditorScreen(onBack: () -> Unit, viewModel: MemoryEditorViewModel = hi
             onCancelDelete = viewModel::cancelDelete,
             onRetry = viewModel::retry,
             onDiscard = viewModel::discard,
-            onKeepEditing = viewModel::keepEditing
+            onKeepEditing = viewModel::keepEditing,
+            onConfirmChanged = viewModel::confirmChanged,
+            onCancelChanged = viewModel::cancelChanged
         ),
         keywordEvents = remember(viewModel) {
             KeywordEvents(
@@ -183,6 +188,7 @@ private fun EditorDialogs(editing: MemoryEditorUiState.Editing?, actions: Memory
             isWorking = editing.isWorking
         )
     }
+    editing?.changed?.let { ChangedElsewhereDialog(it, onConfirm = actions.onConfirmChanged, onDismiss = actions.onCancelChanged) }
 }
 
 /** "Edit memory" with its messages under it ("Messages 120–160") when Memory Books recorded them. */

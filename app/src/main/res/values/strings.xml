@@ -732,6 +732,9 @@
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_not_found">This entry no longer exists.</string>
+    <string name="entry_changed_save">This was saved somewhere else since you opened it. Saving replaces that version with yours.</string>
+    <string name="entry_changed_delete">This was saved somewhere else since you opened it. Deleting removes that version too.</string>
+    <string name="entry_changed_delete_confirm">Delete anyway</string>
     <string name="entry_load_failed">Couldn\'t load this entry.</string>
     <string name="entry_more_settings">Position, order, depth and other settings stay as they are. Change them in full SillyTavern.</string>
 
@@ -814,6 +817,7 @@
     <string name="lease_update">Update</string>
     <string name="lease_continue_unprotected">Continue without protection</string>
     <string name="lease_still_loading">SillyTavern is still loading, try again in a moment.</string>
+    <string name="save_failed_later">Your last change may not have been saved. Check it.</string>
     <string name="lease_unprotected_banner">Not protected: data from another device can be overwritten</string>
 
     <!-- Session lease: reply in the background -->

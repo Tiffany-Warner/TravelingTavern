@@ -38,7 +38,7 @@ class CreateLorebookUseCaseTest {
 
     @Test
     fun `saving an entry trims keywords and drops blanks`() = runTest {
-        SaveLorebookEntryUseCase(repository)("Eldoria", entry(uid = 1, keywords = listOf(" wood ", "", "  ", "forest")))
+        SaveLorebookEntryUseCase(repository)("Eldoria", entry(uid = 1, keywords = listOf(" wood ", "", "  ", "forest")), loaded = null)
 
         assertEquals(listOf("wood", "forest"), repository.savedEntries.single().second.keywords)
     }

@@ -11,6 +11,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.settings.PromptFileKind
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.FakeLastingSaves
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
@@ -39,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoryBooksSettingsRepositoryImplTest {
@@ -48,7 +50,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     private val reloadState = MutableStateFlow<PromptReload>(PromptReload.Idle)
     private val reloader: PromptReloader = mockk(relaxed = true) { every { state } returns reloadState }
     private val backup: PromptBackupKeeper = mockk(relaxed = true)
-    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client, reloader, backup)
+    private val repository = MemoryBooksSettingsRepositoryImpl(bridge, client, reloader, backup, FakeLastingSaves())
 
     @Before
     fun setUp() {
@@ -393,5 +395,28 @@ class MemoryBooksSettingsRepositoryImplTest {
 
         repository.dismissSidePromptReset()
         coVerify(exactly = 1) { backup.dismiss(PromptFileKind.Side) }
+    }
+
+    @Test
+    fun `a save whose screen is left still gets its reload, and one that waits for a reload still goes out`() = runTest {
+        val lasting = MemoryBooksSettingsRepositoryImpl(bridge, client, reloader, backup, LastingSavesImpl(backgroundScope))
+        var saveId = ""
+        coEvery { client.saveMemoryPrompt(any(), "mine", "N", "T") } answers { saveId = firstArg(); true }
+        coEvery { client.saveMemoryBooksProfile(any(), any(), any(), any(), any()) } returns true
+
+        val save = launch { lasting.savePrompt("mine", "N", "T") }
+        runCurrent()
+        save.cancel()
+        answerPrompts(saveId, """"ok":true,"checked":true,"written":true,"prompts":[]""")
+        runCurrent()
+        verify(exactly = 1) { reloader.request() }
+
+        reloadState.value = PromptReload.Pending
+        val use = launch { lasting.saveProfile(ProfileRef(0, "k0"), ProfileFields(prompt = "mine"), makeDefault = false) }
+        runCurrent()
+        use.cancel()
+        reloadState.value = PromptReload.Idle
+        runCurrent()
+        coVerify(exactly = 1) { client.saveMemoryBooksProfile(any(), 0, "k0", any(), false) }
     }
 }

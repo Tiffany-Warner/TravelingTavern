@@ -40,10 +40,10 @@ class PromptEditorViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(key: String = "mine", isNew: Boolean = false) = PromptEditorViewModel(
-        SavedStateHandle(mapOf(Routes.FullScreen.MemoryPrompt.ARG_KEY to key, Routes.FullScreen.MemoryPrompt.ARG_NEW to isNew)),
-        repository
-    )
+    private fun handle(key: String, isNew: Boolean = false) =
+        SavedStateHandle(mapOf(Routes.FullScreen.MemoryPrompt.ARG_KEY to key, Routes.FullScreen.MemoryPrompt.ARG_NEW to isNew))
+
+    private fun viewModel(key: String = "mine", isNew: Boolean = false) = PromptEditorViewModel(handle(key, isNew), repository)
 
     private fun PromptEditorViewModel.editing() = uiState.value as PromptEditorUiState.Editing
 
@@ -239,5 +239,30 @@ class PromptEditorViewModelTest {
         vm.updateText("$good More.")
         assertFalse(vm.editing().canSave)
         assertEquals(listOf(PromptAction.UseInProfile), vm.editing().actions)
+    }
+
+    @Test
+    fun `what was typed is there again after Android closed the app, and a version saved elsewhere still asks`() = runTest(dispatcher) {
+        val handle = handle("mine")
+        val vm = PromptEditorViewModel(handle, repository)
+        advanceUntilIdle()
+        vm.updateText("$good Mine.")
+        advanceUntilIdle()
+        repository.prompts[0] = repository.prompts[0].copy(text = "$good Saved on the desktop.")
+
+        val again = PromptEditorViewModel(handle, repository)
+        advanceUntilIdle()
+        assertEquals("$good Mine.", again.editing().text)
+        again.save()
+        advanceUntilIdle()
+        assertTrue(again.editing().confirmOverwrite)
+        again.overwrite()
+        advanceUntilIdle()
+        assertFalse(again.editing().hasChanges)
+
+        repository.prompts[0] = repository.prompts[0].copy(text = "$good Later.")
+        val afterSave = PromptEditorViewModel(handle, repository)
+        advanceUntilIdle()
+        assertEquals("$good Later.", afterSave.editing().text)
     }
 }

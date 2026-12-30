@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRules
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.ui.components.EditorDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -26,6 +27,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.round
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.serialization.Serializable
 
 /** Editing a profile, or a new one copied from it (New profile from the default, Duplicate from any). */
 enum class ProfileEditorMode { Edit, New, Duplicate }
@@ -34,6 +37,7 @@ enum class ProfileEditorMode { Edit, New, Duplicate }
 enum class ProfileEditorPicker { Connection, Prompt }
 
 /** The fields the editor shows, as typed. [temperature] is shown even when the profile has none (0.7, Memory Books' own). */
+@Serializable
 data class ProfileDraft(
     val name: String,
     val connection: ProfileConnection,
@@ -42,6 +46,10 @@ data class ProfileDraft(
     val prompt: String?,
     val makeDefault: Boolean
 )
+
+/** What was changed and not saved, with the profile's fields as they were loaded. */
+@Serializable
+private data class UnsavedProfile(val draft: ProfileDraft, val original: ProfileDraft)
 
 /** What the editor lets the user change. */
 data class ProfileAccess(val name: Boolean, val connection: Boolean, val prompt: Boolean, val makeDefault: Boolean)
@@ -125,6 +133,8 @@ class ProfileEditorViewModel @Inject constructor(
     /** Memory Books' profiles when the editor opened: a new profile is one whose key isn't among them. */
     private var profilesAtOpen: List<MemoryBooksProfile> = emptyList()
 
+    private val unsaved = EditorDraft(savedStateHandle, UnsavedProfile.serializer())
+
     private val _uiState = MutableStateFlow<ProfileEditorUiState>(ProfileEditorUiState.Loading)
     val uiState: StateFlow<ProfileEditorUiState> = _uiState.asStateFlow()
 
@@ -133,6 +143,9 @@ class ProfileEditorViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            _uiState.filterIsInstance<ProfileEditorUiState.Editing>().collect { state -> unsaved.keep(if (state.hasChanges) state.unsaved() else null) }
+        }
     }
 
     fun retry() = load()
@@ -147,9 +160,14 @@ class ProfileEditorViewModel @Inject constructor(
             profilesAtOpen = setup.profiles
             val prompts = repository.prompts().getOrNull()?.prompts
             val source = setup.profiles.firstOrNull { it.index == index && it.key == key }
-            _uiState.value = source?.let { editingState(mode, it, setup, prompts) } ?: ProfileEditorUiState.Gone
+            _uiState.value = source?.let { editingState(mode, it, setup, prompts).withUnsaved() } ?: ProfileEditorUiState.Gone
         }
     }
+
+    private fun ProfileEditorUiState.Editing.unsaved() = UnsavedProfile(draft, original)
+
+    private fun ProfileEditorUiState.Editing.withUnsaved(): ProfileEditorUiState.Editing =
+        unsaved.read()?.let { copy(draft = it.draft, original = it.original) } ?: this
 
     /** The temperature keeps one decimal, as the slider shows it. */
     fun update(draft: ProfileDraft) =

@@ -129,6 +129,20 @@ test('Delete removes that entry only', async () => {
     assert.deepEqual(Object.keys(app.server.books.Isles.entries), ['1']);
 });
 
+test('an entry changed on the server since the app read it is neither saved over nor deleted before the user says so', async () => {
+    const app = await openBooks();
+    const loaded = (await app.ask('requestLorebook', ['Isles'])).entries.find((entry) => entry.uid === 0);
+    const mine = { ...loaded, content: 'Mine.' };
+    app.server.books.Isles.entries[0].content = 'Changed on the desktop.';
+    assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', mine, loaded]), { ok: false, error: 'changed' });
+    assert.deepEqual(await app.ask('deleteLorebookEntry', ['Isles', 0, loaded]), { ok: false, error: 'changed' });
+    assert.equal(app.server.asked(EDIT).length, 0);
+    assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', mine, null]), { ok: true, uid: 0 });
+    // The same save once more, as after an answer that got lost.
+    assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', mine, loaded]), { ok: true, uid: 0 });
+    assert.deepEqual(await app.ask('deleteLorebookEntry', ['Isles', 0, mine]), OK);
+});
+
 test('nothing is saved for an entry or a lorebook that is gone, or one that could not be read', async () => {
     const app = await openBooks();
     const entry = { uid: 5, title: 'x', keys: [], content: 'x', enabled: true };

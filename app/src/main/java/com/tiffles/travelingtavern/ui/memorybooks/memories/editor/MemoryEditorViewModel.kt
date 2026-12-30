@@ -7,12 +7,17 @@ import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
+import com.tiffles.travelingtavern.domain.repository.LorebookException
+import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.ui.components.EditorDraft
+import com.tiffles.travelingtavern.ui.components.EntryDraft
 import com.tiffles.travelingtavern.ui.components.EntryForm
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
+import com.tiffles.travelingtavern.ui.components.dialogs.ChangedElsewhere
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,6 +41,7 @@ sealed interface MemoryEditorUiState {
      * prefix (and a tracker's or clip's suffix) to put back on save. [original]: the form as loaded.
      * [showDiscard]: Back asked whether to throw away the changes; [confirmDelete]: Delete asked first.
      * [addedKeywords], [editedAt]: the keyword field's part, as in the lorebook entry editor.
+     * [changed]: the entry was saved somewhere else since it was loaded, and the user is asked whether to go on.
      */
     data class Editing(
         val form: EntryForm,
@@ -47,7 +54,8 @@ sealed interface MemoryEditorUiState {
         val showDiscard: Boolean = false,
         val confirmDelete: Boolean = false,
         val addedKeywords: Set<String> = emptySet(),
-        val editedAt: Int? = null
+        val editedAt: Int? = null,
+        val changed: ChangedElsewhere? = null
     ) : MemoryEditorUiState {
         /** The form as Save would save it: text left in the keyword line added as keywords. */
         val committedForm: EntryForm get() = form.copy(keywords = keywordDraft.committed, keywordLine = "")
@@ -80,6 +88,8 @@ class MemoryEditorViewModel @Inject constructor(
     val book: String = checkNotNull(savedStateHandle[Routes.FullScreen.MemoryEditor.ARG_BOOK])
     private val uid: Int = checkNotNull(savedStateHandle[Routes.FullScreen.MemoryEditor.ARG_UID])
 
+    private val draft = EditorDraft(savedStateHandle, EntryDraft.serializer())
+
     private val _uiState = MutableStateFlow<MemoryEditorUiState>(MemoryEditorUiState.Loading)
     val uiState: StateFlow<MemoryEditorUiState> = _uiState.asStateFlow()
 
@@ -95,6 +105,11 @@ class MemoryEditorViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            _uiState.filterIsInstance<MemoryEditorUiState.Editing>().collect { state ->
+                draft.keep(if (state.hasChanges) EntryDraft(state.form, state.original) else null)
+            }
+        }
     }
 
     fun retry() = load()
@@ -115,30 +130,47 @@ class MemoryEditorViewModel @Inject constructor(
 
     fun editKeyword(keyword: String) = updateEditing { it.withKeywordDraft(it.keywordDraft.edit(keyword)) }
 
-    /** Saves the title (with Memory Books' prefix put back), keywords, content and On. */
-    fun save() {
-        val state = _uiState.value as? MemoryEditorUiState.Editing ?: return
-        if (state.isWorking) return
-        _uiState.value = state.copy(isWorking = true)
-        val form = state.committedForm
-        val entry = LorebookEntry(uid = uid, title = state.title.withText(form.title), keywords = form.keywords, content = form.content, enabled = form.enabled)
-        viewModelScope.launch {
-            lorebooks.saveEntry(book, entry).onSuccess { _done.send(Unit) }.onFailure { fail() }
-        }
-    }
-
     fun requestDelete() = updateEditing { it.copy(confirmDelete = true) }
 
     fun cancelDelete() = updateEditing { it.copy(confirmDelete = false) }
 
-    fun delete() {
-        val state = _uiState.value as? MemoryEditorUiState.Editing ?: return
-        if (state.isWorking) return
-        _uiState.value = state.copy(isWorking = true)
-        viewModelScope.launch {
-            lorebooks.deleteEntry(book, uid).onSuccess { _done.send(Unit) }.onFailure { fail() }
+    fun save() = save(overwrite = false)
+
+    fun delete() = delete(overwrite = false)
+
+    /** Saves or deletes although the entry was saved somewhere else, after the user said so. */
+    fun confirmChanged() {
+        when ((_uiState.value as? MemoryEditorUiState.Editing)?.changed) {
+            ChangedElsewhere.Saving -> save(overwrite = true)
+            ChangedElsewhere.Deleting -> delete(overwrite = true)
+            null -> Unit
         }
     }
+
+    fun cancelChanged() = updateEditing { it.copy(changed = null) }
+
+    private fun save(overwrite: Boolean) = write(ChangedElsewhere.Saving) { state ->
+        lorebooks.saveEntry(book, state.entry(state.committedForm), loaded = state.entry(state.original).takeUnless { overwrite })
+    }
+
+    private fun delete(overwrite: Boolean) = write(ChangedElsewhere.Deleting) { state ->
+        lorebooks.deleteEntry(book, uid, loaded = state.entry(state.original).takeUnless { overwrite })
+    }
+
+    private fun write(change: ChangedElsewhere, send: suspend (MemoryEditorUiState.Editing) -> Result<*>) {
+        val state = _uiState.value as? MemoryEditorUiState.Editing ?: return
+        if (state.isWorking) return
+        _uiState.value = state.copy(isWorking = true, changed = null)
+        viewModelScope.launch {
+            send(state)
+                .onSuccess { _done.send(Unit) }
+                .onFailure { fail(it, change) }
+        }
+    }
+
+    /** [form] as a lorebook entry, with Memory Books' prefix put back in its title. */
+    private fun MemoryEditorUiState.Editing.entry(form: EntryForm) =
+        LorebookEntry(uid = uid, title = title.withText(form.title), keywords = form.keywords, content = form.content, enabled = form.enabled)
 
     /** Back: asks first when changes would be thrown away; never waits. */
     fun back() {
@@ -160,9 +192,10 @@ class MemoryEditorViewModel @Inject constructor(
     private fun updateEditing(change: (MemoryEditorUiState.Editing) -> MemoryEditorUiState.Editing) =
         _uiState.update { if (it is MemoryEditorUiState.Editing) change(it) else it }
 
-    private suspend fun fail() {
-        updateEditing { it.copy(isWorking = false, confirmDelete = false) }
-        _actionFailed.send(Unit)
+    private suspend fun fail(error: Throwable, change: ChangedElsewhere) {
+        val asks = change.takeIf { (error as? LorebookException)?.failure == LorebookFailure.Changed }
+        updateEditing { it.copy(isWorking = false, confirmDelete = false, changed = asks) }
+        if (asks == null) _actionFailed.send(Unit)
     }
 
     private fun load() {
@@ -178,11 +211,17 @@ class MemoryEditorViewModel @Inject constructor(
         }
     }
 
-    private fun editing(entry: MemoryEntry) = MemoryEditorUiState.Editing(
-        form = EntryForm(title = entry.title.text, keywords = entry.keywords, content = entry.content, enabled = entry.enabled),
-        title = entry.title,
-        kind = entry.kind,
-        firstMessage = entry.firstMessage,
-        lastMessage = entry.lastMessage
-    )
+    /** [entry] to edit, with what was typed before Android closed the app, unless that is saved by now. */
+    private fun editing(entry: MemoryEntry): MemoryEditorUiState.Editing {
+        val loaded = EntryForm(title = entry.title.text, keywords = entry.keywords, content = entry.content, enabled = entry.enabled)
+        val kept = draft.read()?.takeIf { it.form != loaded }
+        return MemoryEditorUiState.Editing(
+            form = kept?.form ?: loaded,
+            title = entry.title,
+            kind = entry.kind,
+            firstMessage = entry.firstMessage,
+            lastMessage = entry.lastMessage,
+            original = kept?.original ?: loaded
+        )
+    }
 }

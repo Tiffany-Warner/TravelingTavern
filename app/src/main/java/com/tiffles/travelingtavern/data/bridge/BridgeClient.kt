@@ -740,12 +740,13 @@ class BridgeClient @Inject constructor(
     /** The user no longer wants a card's lorebook: an [addCardLorebook] that still goes on writes nothing more. Not gated. */
     suspend fun stopCardLorebook() = runUnchecked(BridgeScript.call("stopCardLorebook"))
 
-    /** Saves [entry] (uid null = new) into lorebook [name]. */
-    suspend fun saveLorebookEntry(requestId: String, name: String, entry: LorebookEntryInput) =
-        run(BridgeScript.call("saveLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), entry.toJson()))
+    /** Saves [entry] (uid null = new) into lorebook [name], unless it isn't as [loaded] anymore; null doesn't compare. */
+    suspend fun saveLorebookEntry(requestId: String, name: String, entry: LorebookEntryInput, loaded: LorebookEntryInput?) =
+        run(BridgeScript.call("saveLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), entry.toJson(), loaded?.toJson() ?: JsonNull))
 
-    suspend fun deleteLorebookEntry(requestId: String, name: String, uid: Int) =
-        run(BridgeScript.call("deleteLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(uid)))
+    /** [loaded] as in [saveLorebookEntry]. */
+    suspend fun deleteLorebookEntry(requestId: String, name: String, uid: Int, loaded: LorebookEntryInput?) =
+        run(BridgeScript.call("deleteLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(uid), loaded?.toJson() ?: JsonNull))
 
     /** Deletes the entries [uids] of lorebook [name], and nothing else in it, in one save. */
     suspend fun clearLorebookEntries(requestId: String, name: String, uids: List<Int>) =

@@ -54,6 +54,9 @@ class FakeLorebookRepository : LorebookRepository {
 
     /** (characterId, chatFile, lorebook) per chat lorebook write; a write also updates [chatBook]. */
     val chatLorebookChanges = mutableListOf<Triple<String, String, String?>>()
+    /** The entry as the server has it by now; null: as it was loaded. */
+    var onServer: LorebookEntry? = null
+
     val savedEntries = mutableListOf<Pair<String, LorebookEntry>>()
     val deletedEntries = mutableListOf<Pair<String, Int>>()
     val pictureChanges = mutableListOf<Pair<String, LorebookPicture?>>()
@@ -122,10 +125,18 @@ class FakeLorebookRepository : LorebookRepository {
         chatBook = chatBook.copy(name = lorebook)
     }
 
-    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> =
-        act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }
+    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry, loaded: LorebookEntry?): Result<Int?> = act {
+        if (isChanged(loaded)) return fail(LorebookFailure.Changed)
+        savedEntries += lorebook to entry
+        entry.uid ?: NEW_UID
+    }
 
-    override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> = act { deletedEntries += lorebook to uid }
+    override suspend fun deleteEntry(lorebook: String, uid: Int, loaded: LorebookEntry?): Result<Unit> = act {
+        if (isChanged(loaded)) return fail(LorebookFailure.Changed)
+        deletedEntries += lorebook to uid
+    }
+
+    private fun isChanged(loaded: LorebookEntry?) = loaded != null && onServer != null && loaded != onServer
 
     /** (lorebook, uids) per clear; the entries are gone from [entriesByName], as on the server. */
     val clearedEntries = mutableListOf<Pair<String, List<Int>>>()
@@ -143,7 +154,7 @@ class FakeLorebookRepository : LorebookRepository {
         photoCrops += crop
     }
 
-    private suspend fun <T> act(block: () -> T): Result<T> {
+    private suspend inline fun <T> act(block: () -> T): Result<T> {
         actionGate?.await()
         failure?.let { return fail(it) }
         return Result.success(block())

@@ -34,10 +34,11 @@ class ProfileEditorViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(mode: String = Route.MODE_EDIT, index: Int = 1, key: String = "k$index") = ProfileEditorViewModel(
-        SavedStateHandle(mapOf(Route.ARG_MODE to mode, Route.ARG_INDEX to index, Route.ARG_KEY to key)),
-        repository
-    )
+    private fun viewModel(mode: String = Route.MODE_EDIT, index: Int = 1, key: String = "k$index") =
+        ProfileEditorViewModel(handle(mode, index, key), repository)
+
+    private fun handle(mode: String, index: Int, key: String) =
+        SavedStateHandle(mapOf(Route.ARG_MODE to mode, Route.ARG_INDEX to index, Route.ARG_KEY to key))
 
     private fun ProfileEditorViewModel.editing() = uiState.value as ProfileEditorUiState.Editing
 
@@ -215,5 +216,21 @@ class ProfileEditorViewModelTest {
         advanceUntilIdle()
         assertEquals(ProfileEditorEvent.Failed, event.await())
         assertEquals(3, repository.current.profiles.size)
+    }
+
+    @Test
+    fun `what was changed is there again after Android closed the app`() = runTest(dispatcher) {
+        val handle = handle(Route.MODE_EDIT, 1, "k1")
+        val vm = ProfileEditorViewModel(handle, repository)
+        advanceUntilIdle()
+        val changed = vm.editing().draft.copy(name = "Mine", connection = ProfileConnection.Provider("openai", "OpenAI"), model = "m")
+        vm.update(changed)
+        advanceUntilIdle()
+
+        val again = ProfileEditorViewModel(handle, repository)
+        advanceUntilIdle()
+
+        assertEquals(changed, again.editing().draft)
+        assertTrue(again.editing().hasChanges)
     }
 }

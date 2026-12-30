@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.data.bridge.PersonaInput
 import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.FakeLastingSaves
 import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
@@ -40,7 +41,8 @@ class PersonaRepositoryImplTest {
         bridge,
         client,
         mockk<WebViewHolder>(relaxed = true),
-        PictureEncoder { uri, _ -> encodedPictures[uri] }
+        PictureEncoder { uri, _ -> encodedPictures[uri] },
+        FakeLastingSaves()
     )
 
     @Before
@@ -178,5 +180,14 @@ class PersonaRepositoryImplTest {
 
         assertEquals(0L, currentTime)
         coVerify(exactly = 1) { client.requestPersonas(refreshPictures = true) }
+    }
+
+    @Test
+    fun `a new persona for a page that never got ready is a plain failure, as nothing was sent`() = runTest {
+        bridge.onPageStarted()
+
+        assertEquals(PersonaFailure.Failed, failureOf(repository.create(PersonaChanges(name = "Ash", title = "", description = ""))))
+
+        coVerify(exactly = 0) { client.createPersona(any(), any()) }
     }
 }

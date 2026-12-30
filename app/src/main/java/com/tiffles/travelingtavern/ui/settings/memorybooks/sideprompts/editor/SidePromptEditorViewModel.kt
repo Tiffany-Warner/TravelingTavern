@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.ui.components.EditorDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.serialization.Serializable
 
 /** Something for the side prompt editor to do once. */
 sealed interface SidePromptEditorEvent {
@@ -75,6 +78,13 @@ sealed interface SidePromptEditorUiState {
     }
 }
 
+@Serializable
+private data class SidePromptTexts(val name: String, val text: String, val format: String)
+
+/** What was [typed] and not saved, and the texts it was typed over: a change made elsewhere meanwhile is still noticed. */
+@Serializable
+private data class UnsavedSidePrompt(val typed: SidePromptTexts, val loaded: SidePromptTexts)
+
 /**
  * The side prompt editor: a side prompt's name, Prompt and Response format. Save writes only those,
  * on the file read fresh just before, and never over a version saved elsewhere since without the
@@ -88,6 +98,8 @@ class SidePromptEditorViewModel @Inject constructor(
 
     private val key: String = checkNotNull(savedStateHandle[Routes.FullScreen.SidePrompt.ARG_KEY])
 
+    private val unsaved = EditorDraft(savedStateHandle, UnsavedSidePrompt.serializer())
+
     private val _uiState = MutableStateFlow<SidePromptEditorUiState>(SidePromptEditorUiState.Loading)
     val uiState: StateFlow<SidePromptEditorUiState> = _uiState.asStateFlow()
 
@@ -99,6 +111,9 @@ class SidePromptEditorViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            _uiState.filterIsInstance<SidePromptEditorUiState.Editing>().collect { state -> unsaved.keep(if (state.hasChanges) state.unsaved() else null) }
+        }
     }
 
     fun retry() = load()
@@ -118,8 +133,15 @@ class SidePromptEditorViewModel @Inject constructor(
 
     private fun editingState(list: SidePromptList): SidePromptEditorUiState.Editing? {
         val prompt = list.prompts.firstOrNull { it.key == key && !it.assistance } ?: return null
-        return SidePromptEditorUiState.Editing(prompt, prompt.name, prompt.prompt, prompt.responseFormat, list.writable)
+        val kept = unsaved.read()?.takeIf { it.typed != prompt.texts() }
+            ?: return SidePromptEditorUiState.Editing(prompt, prompt.name, prompt.prompt, prompt.responseFormat, list.writable)
+        val loaded = prompt.copy(name = kept.loaded.name, prompt = kept.loaded.text, responseFormat = kept.loaded.format)
+        return SidePromptEditorUiState.Editing(loaded, kept.typed.name, kept.typed.text, kept.typed.format, list.writable)
     }
+
+    private fun SidePromptEditorUiState.Editing.unsaved() = UnsavedSidePrompt(SidePromptTexts(name, text, format), prompt.texts())
+
+    private fun SidePrompt.texts() = SidePromptTexts(name, prompt, responseFormat)
 
     fun updateName(name: String) = updateEditing { it.copy(name = name, saved = false, refusal = null) }
 

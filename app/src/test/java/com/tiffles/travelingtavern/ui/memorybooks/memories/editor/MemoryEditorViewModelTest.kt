@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
+import com.tiffles.travelingtavern.ui.components.dialogs.ChangedElsewhere
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,12 +49,10 @@ class MemoryEditorViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val handle = SavedStateHandle(mapOf(Routes.FullScreen.MemoryEditor.ARG_BOOK to "Harbor", Routes.FullScreen.MemoryEditor.ARG_UID to 12))
+
     private fun TestScope.viewModel(): Pair<MemoryEditorViewModel, MutableList<Unit>> {
-        val vm = MemoryEditorViewModel(
-            SavedStateHandle(mapOf(Routes.FullScreen.MemoryEditor.ARG_BOOK to "Harbor", Routes.FullScreen.MemoryEditor.ARG_UID to 12)),
-            memoryBooks,
-            lorebooks
-        )
+        val vm = MemoryEditorViewModel(handle, memoryBooks, lorebooks)
         val done = mutableListOf<Unit>()
         backgroundScope.launch(dispatcher) { vm.done.collect { done += it } }
         return vm to done
@@ -158,5 +157,44 @@ class MemoryEditorViewModelTest {
         lorebooks.actionGate!!.complete(Unit)
         assertEquals(1, lorebooks.deletedEntries.size)
         assertEquals(1, lorebooks.savedEntries.size)
+    }
+
+    @Test
+    fun `a memory saved somewhere else asks before it is saved over or deleted`() = runTest(dispatcher) {
+        val (vm, done) = viewModel()
+        vm.update(vm.editing().form.copy(content = "Mine"))
+        lorebooks.onServer = LorebookEntry(12, "[012] - The keeper", listOf("lighthouse"), "Changed on the desktop", enabled = true)
+
+        vm.requestDelete()
+        vm.delete()
+        assertEquals(ChangedElsewhere.Deleting, vm.editing().changed)
+        assertFalse(vm.editing().confirmDelete)
+        vm.cancelChanged()
+        vm.save()
+        assertEquals(ChangedElsewhere.Saving, vm.editing().changed)
+        assertTrue(done.isEmpty())
+
+        vm.confirmChanged()
+        assertEquals("Mine", lorebooks.savedEntries.single().second.content)
+        assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `an unchanged memory on the server is no other version`() = runTest(dispatcher) {
+        val (vm, done) = viewModel()
+        lorebooks.onServer = LorebookEntry(12, "[012] - The keeper", listOf("lighthouse"), "Mara met the keeper.", enabled = true)
+        vm.update(vm.editing().form.copy(title = "The warning"))
+        vm.save()
+        assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `what was typed is there again after Android closed the app`() = runTest(dispatcher) {
+        viewModel().first.let { it.update(it.editing().form.copy(content = "Mine")) }
+
+        val again = viewModel().first.editing()
+
+        assertEquals("Mine", again.form.content)
+        assertEquals("Mara met the keeper.", again.original.content)
     }
 }

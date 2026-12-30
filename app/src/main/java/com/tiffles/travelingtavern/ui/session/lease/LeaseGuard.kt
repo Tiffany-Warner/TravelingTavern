@@ -55,7 +55,8 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 /**
  * Wraps the whole app shell (the `Scaffold`, tab bar included) with the session lease's
  * parked scrim, the "Not protected" banner and the "Protection is off" banner. [content] gets the
- * lease's snackbar host for its `Scaffold` (the pre-check's "still loading" message).
+ * lease's snackbar host for its `Scaffold` (the pre-check's "still loading" message, and a save that
+ * failed after its editor was left).
  */
 @Composable
 fun LeaseGuard(
@@ -70,6 +71,11 @@ fun LeaseGuard(
     LaunchedEffect(viewModel) {
         viewModel.stillLoading.collect {
             snackbarHostState.showSnackbar(resources.getString(R.string.lease_still_loading))
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.saveFailedLater.collect {
+            snackbarHostState.showSnackbar(resources.getString(R.string.save_failed_later))
         }
     }
     LeaseGuardContent(

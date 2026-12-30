@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.usecase.lorebooks.DeleteLorebookEntryU
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebookEntriesUseCase
 import com.tiffles.travelingtavern.domain.usecase.lorebooks.SaveLorebookEntryUseCase
 import com.tiffles.travelingtavern.ui.components.EntryForm
+import com.tiffles.travelingtavern.ui.components.dialogs.ChangedElsewhere
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -52,10 +53,12 @@ class LorebookEntryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(uid: Int) = LorebookEntryViewModel(
-        SavedStateHandle(
-            mapOf(Routes.FullScreen.LorebookEntry.ARG_NAME to "Eldoria", Routes.FullScreen.LorebookEntry.ARG_UID to uid)
-        ),
+    private fun handle(uid: Int) = SavedStateHandle(
+        mapOf(Routes.FullScreen.LorebookEntry.ARG_NAME to "Eldoria", Routes.FullScreen.LorebookEntry.ARG_UID to uid)
+    )
+
+    private fun viewModel(uid: Int, handle: SavedStateHandle = handle(uid)) = LorebookEntryViewModel(
+        handle,
         GetLorebookEntriesUseCase(repository),
         SaveLorebookEntryUseCase(repository),
         DeleteLorebookEntryUseCase(repository),
@@ -509,5 +512,82 @@ class LorebookEntryViewModelTest {
         repository.actionGate!!.complete(Unit)
         advanceUntilIdle()
         assertEquals(1, repository.deletedEntries.size)
+    }
+
+    @Test
+    fun `an entry saved somewhere else asks before it is saved over or deleted, and Cancel keeps the typing`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        val (done, failed) = events(vm)
+        advanceUntilIdle()
+        repository.onServer = regexEntry.copy(content = "Changed on the desktop")
+        vm.update(vm.editing.form.copy(content = "Mine"))
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(ChangedElsewhere.Saving, vm.editing.changed)
+        vm.cancelChanged()
+        assertEquals("Mine", vm.editing.form.content)
+        vm.delete()
+        advanceUntilIdle()
+        assertEquals(ChangedElsewhere.Deleting, vm.editing.changed)
+        assertTrue(repository.savedEntries.isEmpty() && repository.deletedEntries.isEmpty() && done.isEmpty() && failed.isEmpty())
+
+        vm.confirmChanged()
+        advanceUntilIdle()
+        assertEquals(listOf("Eldoria" to 4), repository.deletedEntries)
+        assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `what was typed is there again after Android closed the app, still compared with what it was typed over`() = runTest(dispatcher) {
+        val handle = handle(4)
+        val vm = viewModel(4, handle)
+        advanceUntilIdle()
+        vm.update(vm.editing.form.copy(content = "Mine"))
+        advanceUntilIdle()
+        val changed = regexEntry.copy(content = "Changed on the desktop")
+        repository.entriesByName["Eldoria"] = listOf(changed)
+        repository.onServer = changed
+
+        val again = viewModel(4, handle)
+        advanceUntilIdle()
+        assertEquals("Mine", again.editing.form.content)
+        assertEquals("Trees", again.editing.original.content)
+        again.save()
+        advanceUntilIdle()
+        assertEquals(ChangedElsewhere.Saving, again.editing.changed)
+    }
+
+    @Test
+    fun `a new entry's text is kept too, and nothing once it was thrown away by hand`() = runTest(dispatcher) {
+        val handle = handle(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+        val vm = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY, handle)
+        vm.update(EntryForm(content = "A long text"))
+        advanceUntilIdle()
+        assertEquals("A long text", viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY, handle).editing.form.content)
+
+        val emptied = handle(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
+        val other = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY, emptied)
+        other.update(EntryForm(content = "A long text"))
+        advanceUntilIdle()
+        other.update(EntryForm())
+        advanceUntilIdle()
+        assertFalse(viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY, emptied).editing.hasChanges)
+    }
+
+    @Test
+    fun `a form without changes shows the entry as a fresh page has it`() = runTest(dispatcher) {
+        val vm = viewModel(4)
+        advanceUntilIdle()
+        repository.entriesByName["Eldoria"] = listOf(regexEntry.copy(content = "Changed on the desktop"))
+
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        assertEquals("Changed on the desktop", vm.editing.form.content)
+
+        repository.failure = LorebookFailure.Failed
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        assertEquals("Changed on the desktop", vm.editing.form.content)
     }
 }

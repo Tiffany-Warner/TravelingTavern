@@ -46,6 +46,7 @@ import com.tiffles.travelingtavern.ui.components.EntryFields
 import com.tiffles.travelingtavern.ui.components.EntryFieldsLabels
 import com.tiffles.travelingtavern.ui.components.EntryForm
 import com.tiffles.travelingtavern.ui.components.KeywordEvents
+import com.tiffles.travelingtavern.ui.components.dialogs.ChangedElsewhereDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 @Composable
@@ -93,6 +94,16 @@ fun LorebookEntryScreen(onBack: () -> Unit, viewModel: LorebookEntryViewModel = 
             isWorking = editing.isWorking,
             onConfirm = viewModel::delete,
             onDismiss = { deleteSheetOpen = false }
+        )
+    }
+    editing?.changed?.let { change ->
+        ChangedElsewhereDialog(
+            change = change,
+            onConfirm = viewModel::confirmChanged,
+            onDismiss = {
+                deleteSheetOpen = false
+                viewModel.cancelChanged()
+            }
         )
     }
 }

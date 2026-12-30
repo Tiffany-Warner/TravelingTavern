@@ -641,6 +641,12 @@
         };
     }
 
+    /** Whether what the app shows of an entry is the same in [a] and [b], both as [toEntry] makes them. */
+    function isSameEntry(a, b) {
+        const shown = function (entry) { return JSON.stringify([entry.title, entry.keys, entry.content, entry.enabled]); };
+        return shown(a) === shown(b);
+    }
+
     /** Entries in the order SillyTavern's editor shows them by default. */
     function sortedEntries(data) {
         const F = W.entry;
@@ -1206,15 +1212,21 @@
         /**
          * Saves title, keys, content and enabled into an entry ([entry].uid null = a new one),
          * leaving every other field as SillyTavern has it. Answers with the entry's uid once the server has it.
+         * [loaded]: the entry as the app read it, or null. `changed`, with nothing written, when the server's is another one by now.
          */
-        saveLorebookEntry: function (requestId, name, entry) {
+        saveLorebookEntry: function (requestId, name, entry, loaded) {
             answer(requestId, async function () {
                 const wi = await worldInfo();
-                const data = await loadForEdit(wi, name);
+                const data = await readLorebookFresh(name);
                 const isNew = entry.uid === null || entry.uid === undefined;
                 const target = !data ? null : isNew ? wi[W.module.createEntry](name, data) : data[W.entries][entry.uid];
                 if (!target) {
                     postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                // One that is already as wanted was saved by a try whose answer got lost.
+                if (loaded && !isSameEntry(toEntry(target), loaded) && !isSameEntry(toEntry(target), entry)) {
+                    postResult(requestId, false, { error: 'changed' });
                     return;
                 }
                 const F = W.entry;
@@ -1227,10 +1239,16 @@
             });
         },
 
-        deleteLorebookEntry: function (requestId, name, uid) {
+        /** [loaded] and `changed` as in saveLorebookEntry. */
+        deleteLorebookEntry: function (requestId, name, uid, loaded) {
             answer(requestId, async function () {
                 const wi = await worldInfo();
-                const data = await loadForEdit(wi, name);
+                const data = await readLorebookFresh(name);
+                const target = data ? data[W.entries][uid] : null;
+                if (target && loaded && !isSameEntry(toEntry(target), loaded)) {
+                    postResult(requestId, false, { error: 'changed' });
+                    return;
+                }
                 const deleted = data ? await wi[W.module.removeEntry](data, uid, { silent: true }) : false;
                 if (deleted === true) await saveLorebook(wi, name, data);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'notFound' });

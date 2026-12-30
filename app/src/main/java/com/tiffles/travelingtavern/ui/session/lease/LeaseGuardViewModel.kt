@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.session.LeaseAction
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
+import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
@@ -58,7 +59,8 @@ private data class OpenWarning(val action: LeaseAction, val status: LeaseStatus)
 /** Drives the parked scrim, its warning step and the two banners over the whole app shell. */
 @HiltViewModel
 class LeaseGuardViewModel @Inject constructor(
-    private val repository: LeaseRepository
+    private val repository: LeaseRepository,
+    saves: LastingSaves
 ) : ViewModel() {
 
     private val openWarning = MutableStateFlow<OpenWarning?>(null)
@@ -88,6 +90,9 @@ class LeaseGuardViewModel @Inject constructor(
 
     /** One-shot: show "SillyTavern is still loading, try again in a moment." */
     val stillLoading: Flow<Unit> = repository.stillLoading
+
+    /** One-shot: a save failed after its editor was left. */
+    val saveFailedLater: Flow<Unit> = saves.failedLater
 
     /** A scrim or banner button: runs it, or first opens its warning step. */
     fun onAction(action: LeaseAction) {

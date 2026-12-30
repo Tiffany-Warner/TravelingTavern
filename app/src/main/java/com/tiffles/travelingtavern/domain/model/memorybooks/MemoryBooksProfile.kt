@@ -1,20 +1,28 @@
 package com.tiffles.travelingtavern.domain.model.memorybooks
 
+import kotlinx.serialization.Serializable
+
 /** Where a Memory Books profile sends its memory requests. */
+@Serializable
 sealed interface ProfileConnection {
     /** SillyTavern's own connection and model (Memory Books' "Current SillyTavern Settings"). */
+    @Serializable
     data object SameAsSillyTavern : ProfileConnection
 
     /** A Custom OpenAI-compatible connection: SillyTavern's active Custom connection. */
+    @Serializable
     data object Custom : ProfileConnection
 
     /** One of Memory Books' named providers: [id] is its own value, [name] what it shows. */
+    @Serializable
     data class Provider(val id: String, val name: String) : ProfileConnection
 
     /** Full Manual Configuration: its own address and API key. The app never reads either. */
+    @Serializable
     data object OwnKey : ProfileConnection
 
     /** A connection this app doesn't know (a newer Memory Books). */
+    @Serializable
     data object Unknown : ProfileConnection
 }
 

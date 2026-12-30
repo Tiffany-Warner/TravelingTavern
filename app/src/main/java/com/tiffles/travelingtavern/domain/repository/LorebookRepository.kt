@@ -21,6 +21,9 @@ enum class LorebookFailure {
     /** A lorebook with that name (ignoring case and accents) already exists. */
     NameTaken,
 
+    /** The entry was changed somewhere else since the app read it. Nothing was written. */
+    Changed,
+
     /** SillyTavern reported an error, or didn't answer in time. */
     Failed,
 
@@ -128,11 +131,13 @@ interface LorebookRepository {
     /**
      * Saves [entry] into [lorebook] (a new one if its uid is null); returns its uid, or null for
      * a new entry when SillyTavern's answer didn't include one. Fields the app doesn't edit stay
-     * as SillyTavern has them.
+     * as SillyTavern has them. [loaded]: the entry as it was read; one that was changed elsewhere
+     * since isn't written ([LorebookFailure.Changed]). Null doesn't compare.
      */
-    suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?>
+    suspend fun saveEntry(lorebook: String, entry: LorebookEntry, loaded: LorebookEntry?): Result<Int?>
 
-    suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit>
+    /** [loaded] as in [saveEntry]. */
+    suspend fun deleteEntry(lorebook: String, uid: Int, loaded: LorebookEntry?): Result<Unit>
 
     /**
      * Deletes the entries [uids] of [lorebook] in one save. The lorebook stays, with its picture and

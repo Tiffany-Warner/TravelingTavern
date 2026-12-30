@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.ui.components.EditorDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptAction
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.serialization.Serializable
 
 /** Something for the editor screen to do once. */
 sealed interface PromptEditorEvent {
@@ -80,6 +83,10 @@ sealed interface PromptEditorUiState {
     }
 }
 
+/** What was typed and not saved, with the prompt it was typed over: a change made elsewhere meanwhile is still noticed. */
+@Serializable
+private data class UnsavedPrompt(val name: String, val text: String, val loadedName: String, val loadedText: String?)
+
 /**
  * The prompt editor: a prompt's name and text. Save writes only those, on the file read fresh just
  * before; a text that no longer asks for Memory Books' JSON reply asks first. Make a copy (and
@@ -96,6 +103,8 @@ class PromptEditorViewModel @Inject constructor(
     private val isNew: Boolean = savedStateHandle[Routes.FullScreen.MemoryPrompt.ARG_NEW] ?: false
     private var offeredUse = false
 
+    private val unsaved = EditorDraft(savedStateHandle, UnsavedPrompt.serializer())
+
     private val _uiState = MutableStateFlow<PromptEditorUiState>(PromptEditorUiState.Loading)
     val uiState: StateFlow<PromptEditorUiState> = _uiState.asStateFlow()
 
@@ -107,6 +116,9 @@ class PromptEditorViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            _uiState.filterIsInstance<PromptEditorUiState.Editing>().collect { state -> unsaved.keep(if (state.hasChanges) state.unsaved() else null) }
+        }
     }
 
     fun retry() = load()
@@ -127,8 +139,12 @@ class PromptEditorViewModel @Inject constructor(
 
     private fun editingState(list: MemoryPromptList, profiles: List<MemoryBooksProfile>): PromptEditorUiState.Editing? {
         val prompt = list.prompts.firstOrNull { it.key == key && it.inFile } ?: return null
-        return PromptEditorUiState.Editing(prompt, prompt.name, prompt.text.orEmpty(), list.writable, profiles)
+        val kept = unsaved.read()?.takeIf { it.name != prompt.name || it.text != prompt.text }
+            ?: return PromptEditorUiState.Editing(prompt, prompt.name, prompt.text.orEmpty(), list.writable, profiles)
+        return PromptEditorUiState.Editing(prompt.copy(name = kept.loadedName, text = kept.loadedText), kept.name, kept.text, list.writable, profiles)
     }
+
+    private fun PromptEditorUiState.Editing.unsaved() = UnsavedPrompt(name, text, loadedName = prompt.name, loadedText = prompt.text)
 
     fun updateName(name: String) = updateEditing { it.copy(name = name, saved = false) }
 

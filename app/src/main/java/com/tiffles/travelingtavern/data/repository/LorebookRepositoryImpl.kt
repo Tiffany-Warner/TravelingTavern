@@ -20,6 +20,7 @@ import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import com.tiffles.travelingtavern.domain.repository.LorebookException
 import com.tiffles.travelingtavern.domain.repository.LorebookFailure
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
@@ -45,7 +46,8 @@ class LorebookRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
     private val client: BridgeClient,
     private val holder: WebViewHolder,
-    private val pictures: PictureEncoder
+    private val pictures: PictureEncoder,
+    private val saves: LastingSaves
 ) : LorebookRepository {
 
     private val nextRequestId = AtomicLong()
@@ -115,20 +117,20 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun setChatLorebook(characterId: String, chatFile: String, lorebook: String?): Result<Unit> =
         ask(CHAT_SAVE_TIMEOUT) { client.setChatLorebook(it, characterId, chatFile, lorebook) }.toResult { }
 
-    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?> {
+    override suspend fun saveEntry(lorebook: String, entry: LorebookEntry, loaded: LorebookEntry?): Result<Int?> = saves.run {
         val input = entry.toInput()
-        val reply = request { client.saveLorebookEntry(it, lorebook, input) }
+        val reply = request { client.saveLorebookEntry(it, lorebook, input, loaded?.toInput()) }
         // Only a new entry can be made twice by a retry; saving an existing one again is harmless.
         val result = if (entry.uid == null) reply.toCreateResult { it.uid }
         else reply.answer().toResult { it.uid ?: entry.uid }
         if (result.isSuccess) _entriesChanged.tryEmit(lorebook)
-        return result
+        result
     }
 
-    override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> {
-        val result = ask { client.deleteLorebookEntry(it, lorebook, uid) }.toResult { }
+    override suspend fun deleteEntry(lorebook: String, uid: Int, loaded: LorebookEntry?): Result<Unit> = saves.run {
+        val result = ask { client.deleteLorebookEntry(it, lorebook, uid, loaded?.toInput()) }.toResult { }
         if (result.isSuccess) _entriesChanged.tryEmit(lorebook)
-        return result
+        result
     }
 
     /** The same four server round trips as [setPicture], so the same bound. */
@@ -155,18 +157,22 @@ class LorebookRepositoryImpl @Inject constructor(
         send: suspend (requestId: String) -> Boolean
     ): BridgeMessage? = (request(timeout, send) as? BridgeReply.Answered)?.message
 
-    /** Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. */
+    /**
+     * Sends a tagged request (once the page is ready) and tells a refusal apart from no answer in time. A page
+     * that never got ready counts as a refusal: nothing was sent.
+     */
     private suspend fun request(
         timeout: Duration = ACTION_TIMEOUT,
         send: suspend (requestId: String) -> Boolean
     ): BridgeReply {
         val requestId = "lb${nextRequestId.incrementAndGet()}"
+        var sent = false
         val reply = withTimeoutOrNull(timeout) {
             bridge.isReady.first { it }
-            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId) }) { it.requestId() == requestId })
-        } ?: BridgeReply.TimedOut
-        if (reply == BridgeReply.TimedOut) Log.w(TAG, "No answer to a lorebook request within $timeout")
-        return reply
+            BridgeReply.Answered(bridge.messages.sendAndAwait({ send(requestId).also { sent = it } }) { it.requestId() == requestId })
+        }
+        if (reply == null) Log.w(TAG, "No answer to a lorebook request within $timeout")
+        return reply ?: if (sent) BridgeReply.TimedOut else BridgeReply.Answered(null)
     }
 
     private fun BridgeReply.answer(): BridgeMessage? = (this as? BridgeReply.Answered)?.message
@@ -192,6 +198,7 @@ class LorebookRepositoryImpl @Inject constructor(
             ERROR_NOT_FOUND -> LorebookFailure.NotFound
             ERROR_EXISTS -> LorebookFailure.NameTaken
             ERROR_BUSY -> LorebookFailure.Busy
+            ERROR_CHANGED -> LorebookFailure.Changed
             ERROR_LOADING -> LorebookFailure.ChatLoading
             else -> LorebookFailure.Failed
         }
@@ -204,6 +211,7 @@ class LorebookRepositoryImpl @Inject constructor(
         private const val ERROR_NOT_FOUND = "notFound"
         private const val ERROR_EXISTS = "exists"
         private const val ERROR_BUSY = "busy"
+        private const val ERROR_CHANGED = "changed"
         private const val ERROR_LOADING = "loading"
         val ACTION_TIMEOUT = 10.seconds
         val REFRESH_TIMEOUT = 15.seconds
