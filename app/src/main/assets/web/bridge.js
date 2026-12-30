@@ -5253,7 +5253,7 @@
 
     // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, isWorking?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -5352,6 +5352,11 @@
         refreshCharacters: function () { return sendCharacters(true); },
         /** Memory Books is making a memory or a summary. */
         partBusy: function () { return busyPart(function (part) { return !part.busyWith; }).then(Boolean); },
+        /** The same, but not while a memory only waits for the user's review: nothing is written then. For what neither reloads the page nor deletes a lorebook. */
+        partWorking: function () {
+            return Promise.all(parts.map(function (part) { return typeof part.isWorking === 'function' ? part.isWorking() : false; }))
+                .then(function (answers) { return answers.indexOf(true) >= 0; });
+        },
         appInForeground: function () { return appState.foreground; },
         /** How often the app itself has stopped what is written: it can do that before it says that it is in the background. */
         appStops: function () { return appStops; },

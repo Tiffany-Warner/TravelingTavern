@@ -508,12 +508,13 @@ function twoCharacters(server) {
 }
 
 /**
- * A page with SillyTavern and the bridge in it. The server has [twoCharacters], and what [setUp] adds; [parts] join the bridge as the other page scripts do.
+ * A page with SillyTavern and the bridge in it. The server has [twoCharacters], and what [setUp] adds; [parts] join the bridge as the other page scripts do, and
+ * [scripts] are such page scripts themselves, by name.
  *
  * What it gives a test: `call` a command of the app, let time `wait`, read what the app was `posted` or the `result` of one request,
  * and look into the page (`st`) and the `server`.
  */
-async function openSillyTavern({ setUp, parts } = {}) {
+async function openSillyTavern({ setUp, parts, scripts = [] } = {}) {
     const page = emptyPage();
     const clock = makeClock();
     const dom = makeDom();
@@ -554,6 +555,7 @@ async function openSillyTavern({ setUp, parts } = {}) {
     });
     run(page, 'st-selectors.js');
     run(page, 'app-prompts.js');
+    scripts.forEach((name) => run(page, name));
     run(page, 'bridge.js');
     await events.emit('APP_READY');
     await clock.advance(100);

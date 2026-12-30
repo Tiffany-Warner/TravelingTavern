@@ -85,7 +85,7 @@
         async function write(draft, systemPrompt, prompt, minimumLength) {
             const script = await kit.scriptModule();
             const popups = await kit.popupModule();
-            const memoryBusy = await kit.partBusy().catch(function () { return false; });
+            const memoryBusy = await kit.partWorking().catch(function () { return false; });
             // Nothing below waits before the request goes out, so what is checked here still holds then.
             const ctx = kit.context();
             if (draft.stopped) return { ok: false, error: 'stopped' };

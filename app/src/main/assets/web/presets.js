@@ -462,7 +462,7 @@
         }
 
         async function isBusy(ctx) {
-            return kit.replyRunning(ctx) || await kit.partBusy();
+            return kit.replyRunning(ctx) || await kit.partWorking();
         }
 
         /** Why nothing can be done with the presets now, or null. */

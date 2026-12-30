@@ -76,6 +76,7 @@ function makeDom() {
         get id() { return this.attributes.id || ''; }
         set id(value) { this.attributes.id = value; }
         set className(value) { value.split(/\s+/).forEach((name) => this.classList.add(name)); }
+        get isConnected() { return document.contains(this); }
         get lastElementChild() { return this.children[this.children.length - 1] || null; }
         getAttribute(name) { return this.hasAttribute(name) ? this.attributes[name] : null; }
         hasAttribute(name) { return Object.hasOwn(this.attributes, name); }

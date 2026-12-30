@@ -330,7 +330,7 @@
             const first = refusal(chat, describes);
             if (first) return first;
             await Promise.all([kit.scriptModule(), kit.popupModule()]);
-            const isMemoryBusy = describes && await kit.partBusy().catch(function () { return false; });
+            const isMemoryBusy = describes && await kit.partWorking().catch(function () { return false; });
             return refusal(chat, describes) || (isMemoryBusy ? 'memoryBusy' : null);
         }
 
