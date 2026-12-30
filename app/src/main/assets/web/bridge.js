@@ -5442,7 +5442,7 @@
         chatPictures: function () { return parts.map(function (part) { return part.chatPictures; }).find(Boolean); },
         isPicture: isPicture,
         /** Saves [key] as the active key of Chat Completion source [source], as API connections does; true once SillyTavern has it. */
-        saveApiKey: function (source, key) { return writeKey({ rule: A.chatSources[source] }, key); },
+        saveApiKey: async function (source, key) { return !!await writeKey(await secretsApi(), { rule: A.chatSources[source] }, key); },
         /** SillyTavern has an active key for Chat Completion source [source], as far as the page knows. */
         hasApiKey: async function (source) { return activeKeyLabel(await secretsApi(), A.chatSources[source].secret) !== null; },
         utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, withOwnEditor: withOwnEditor, watchUpload: watchUpload,

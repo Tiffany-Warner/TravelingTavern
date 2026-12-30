@@ -71,6 +71,19 @@ test('a new key is the one SillyTavern uses, with and without a picked Custom pr
     }
 });
 
+test('another page script saves a key for its service in SillyTavern', async () => {
+    let kit = null;
+    const app = await openSillyTavern({ parts: [(own) => { kit = own; return {}; }] });
+    const saved = [];
+    Object.assign(app.st.modules['/scripts/secrets.js'], {
+        SECRET_KEYS: { MAKERSUITE: 'api_key_makersuite', OPENROUTER: 'api_key_openrouter' },
+        async writeSecret(slot, key) { saved.push([slot, key]); return key === 'refused' ? null : 'new'; },
+    });
+    assert.equal(await kit.saveApiKey('makersuite', 'typed'), true);
+    assert.equal(await kit.saveApiKey('openrouter', 'refused'), false);
+    assert.deepEqual(saved, [['api_key_makersuite', 'typed'], ['api_key_openrouter', 'refused']]);
+});
+
 test('a new address connects, with the key the connection had', async () => {
     for (const tied of [null, TIED, { mode: 'legacy-custom', id: 'old' }]) {
         const app = await openCustom(tied);
