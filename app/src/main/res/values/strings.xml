@@ -201,6 +201,8 @@
     <string name="edit_character_name_missing">A character needs a name.</string>
     <string name="edit_character_first_message_hint">Used when a new chat starts, and in chats you haven\'t written in yet.</string>
     <string name="edit_character_failed">Couldn\'t save the changes. Try again.</string>
+    <!-- Closes a page whose changes are already kept in the form or review it belongs to -->
+    <string name="form_done">Done</string>
     <!-- The character form's other fields -->
     <string name="character_description_hint">Who they are: looks, personality, history. Any style works.</string>
     <string name="character_section_start">How the chat starts</string>
@@ -208,7 +210,6 @@
     <string name="character_scenario_hint">Where you both are and what is going on. Optional.</string>
     <string name="character_section_talk">How they talk</string>
     <string name="character_list_none">None yet</string>
-    <string name="character_list_done">Done</string>
     <string name="character_list_saved_later">Saved when you save the character.</string>
     <string name="character_list_delete_message">This can\'t be undone.</string>
     <string name="character_greetings">Other greetings</string>
