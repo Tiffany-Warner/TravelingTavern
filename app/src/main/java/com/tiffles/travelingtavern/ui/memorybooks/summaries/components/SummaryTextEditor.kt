@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,10 +24,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.ui.components.DoneBar
 import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
-/** One summary's whole [text] to edit, in place of the cards. Back returns to them; the edits stay. */
+/** One summary's whole [text] to edit, in place of the cards. Done and Back both return to them; the edits stay. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SummaryTextEditor(
@@ -49,9 +49,10 @@ fun SummaryTextEditor(
                     }
                 }
             )
-        }
+        },
+        bottomBar = { DoneBar(onDone = onBack) }
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(modifier = Modifier.padding(innerPadding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             LongTextField(
                 value = text,
                 onValueChange = onTextChange,

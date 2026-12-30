@@ -233,15 +233,15 @@ class ReviewSummariesContentTest {
     }
 
     @Test
-    fun theOpenTextIsEditedFullScreen() {
+    fun theOpenTextIsEditedFullScreen_andDoneGoesBack() {
         show(state.copy(editing = 1))
 
         composeRule.onNodeWithText("Arc 2 of 2").assertIsDisplayed()
         assertAbsent(text(R.string.memory_review_save))
         composeRule.onNode(hasSetTextAction() and hasText("Text 1")).performTextReplacement("Longer")
-        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(R.string.form_done)).performClick()
 
-        assertEquals(listOf("content1:Longer"), calls)
+        assertEquals(listOf("content1:Longer", "back"), calls)
     }
 
     @Test

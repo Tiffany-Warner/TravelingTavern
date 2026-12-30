@@ -54,7 +54,6 @@ import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfo
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterInfoSheet
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenu
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenuActions
-import com.tiffles.travelingtavern.ui.characters.create.components.DoneBar
 import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.characters.create.components.SaveBar
 import com.tiffles.travelingtavern.ui.characters.create.components.TextListPage
@@ -66,6 +65,7 @@ import com.tiffles.travelingtavern.ui.characters.create.draft.components.DraftSh
 import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePicturePage
 import com.tiffles.travelingtavern.ui.characters.create.picture.GeneratePictureViewModel
 import com.tiffles.travelingtavern.ui.characters.list.text
+import com.tiffles.travelingtavern.ui.components.DoneBar
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.PictureOptions
 import com.tiffles.travelingtavern.ui.components.PictureSheet

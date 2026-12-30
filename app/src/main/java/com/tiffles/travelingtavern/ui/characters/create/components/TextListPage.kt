@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,7 +46,6 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.FieldLabel
-import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.components.LongTextField
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -110,12 +108,6 @@ fun TextListPage(
             destructive = true
         )
     }
-}
-
-/** Back to the form, with the changes kept. */
-@Composable
-fun DoneBar(onDone: () -> Unit) {
-    FormBottomBar { Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.character_list_done)) } }
 }
 
 /** Brings a card that was just added into view, once it is laid out. */

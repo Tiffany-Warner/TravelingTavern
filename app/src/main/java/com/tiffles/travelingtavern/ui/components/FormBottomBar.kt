@@ -20,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
@@ -42,6 +44,12 @@ fun FormBottomBar(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** Leaves a page whose changes are already kept: goes back to the form it belongs to. */
+@Composable
+fun DoneBar(onDone: () -> Unit) {
+    FormBottomBar { Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.form_done)) } }
+}
+
 @Composable
 private fun isShortScreen(): Boolean = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
 
@@ -60,4 +68,11 @@ private const val SHORT_SCREEN_DP = 480
 @Composable
 private fun FormBottomBarPreview() {
     TravelingTavernTheme { Surface { FormBottomBar { Button(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Save") } } } }
+}
+
+@Preview(name = "Done · light", showBackground = true)
+@Preview(name = "Done · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DoneBarPreview() {
+    TravelingTavernTheme { Surface { DoneBar(onDone = {}) } }
 }
