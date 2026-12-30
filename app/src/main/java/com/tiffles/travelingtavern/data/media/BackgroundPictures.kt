@@ -3,8 +3,10 @@ package com.tiffles.travelingtavern.data.media
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -27,8 +29,11 @@ interface BackgroundPictures {
      */
     suspend fun copy(uri: String, file: File): Float
 
-    /** Saves the [crop] part of the picture in [original] in [file]. Throws as [copy] does. */
-    suspend fun cut(original: File, crop: PhotoCrop, file: File)
+    /**
+     * Saves the [crop] part of the picture in [original] in [file], and returns how bright its lightest parts are, from 0 to 1.
+     * Throws as [copy] does.
+     */
+    suspend fun cut(original: File, crop: PhotoCrop, file: File): Float
 }
 
 /** The picture can't be read, whatever the reason. */
@@ -44,8 +49,20 @@ class JpegBackgroundPictures @Inject constructor(@ApplicationContext private val
         return aspect
     }
 
-    override suspend fun cut(original: File, crop: PhotoCrop, file: File) =
-        save(decode("${ContentResolver.SCHEME_FILE}://${original.path}", crop, SHOWN_EDGE), file)
+    override suspend fun cut(original: File, crop: PhotoCrop, file: File): Float {
+        val bitmap = decode("${ContentResolver.SCHEME_FILE}://${original.path}", crop, SHOWN_EDGE)
+        save(bitmap, file)
+        return brightness(bitmap)
+    }
+
+    /** Text can stand anywhere on the picture, so its lighter parts count, but not a single lamp or star. */
+    private fun brightness(bitmap: Bitmap): Float {
+        val small = bitmap.scale(SAMPLES_WIDE, SAMPLES_HIGH)
+        val pixels = IntArray(SAMPLES_WIDE * SAMPLES_HIGH)
+        small.getPixels(pixels, 0, SAMPLES_WIDE, 0, 0, SAMPLES_WIDE, SAMPLES_HIGH)
+        val sorted = pixels.map { (0.299f * Color.red(it) + 0.587f * Color.green(it) + 0.114f * Color.blue(it)) / 255 }.sorted()
+        return sorted[(sorted.size * LIGHTER_THAN).toInt()].coerceIn(0f, 1f)
+    }
 
     /** With the app's signed-in client, or from what it keeps of the server's pictures. */
     private suspend fun load(url: String): Bitmap {
@@ -92,5 +109,9 @@ class JpegBackgroundPictures @Inject constructor(@ApplicationContext private val
         /** As tall as the largest phone screens. */
         const val SHOWN_EDGE = 3200
         const val QUALITY = 92
+
+        const val SAMPLES_WIDE = 24
+        const val SAMPLES_HIGH = 48
+        const val LIGHTER_THAN = 0.9f
     }
 }

@@ -100,10 +100,10 @@ class VisualNovelViewModelTest {
     fun `the character's own background is told, not another one's`() = runTest(dispatcher) {
         backgrounds.set("Bob.png", "content://bob", PhotoCrop.Full)
         val viewModel = opened()
-        assertNull(viewModel.uiState.value.backgroundUri)
+        assertNull(viewModel.uiState.value.background)
         backgrounds.set("Ivy.png", "content://ivy", PhotoCrop.Full)
         advanceUntilIdle()
-        assertEquals("content://ivy", viewModel.uiState.value.backgroundUri)
+        assertEquals("content://ivy", viewModel.uiState.value.background?.pictureUri)
     }
 
     @Test

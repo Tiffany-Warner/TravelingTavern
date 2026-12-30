@@ -60,6 +60,13 @@ class JpegBackgroundPicturesTest {
     }
 
     @Test
+    fun theLightestParts_tellHowBrightItIs() = runBlocking {
+        val part = temp.newFile("part.jpg")
+        assertEquals("blue", 0.11f, pictures.cut(photo(400, 200), PhotoCrop(0.6f, 0f, 1f, 1f), part), 0.05f)
+        assertEquals("red counts, though half is blue", 0.3f, pictures.cut(File(temp.root, "photo.png"), PhotoCrop.Full, part), 0.05f)
+    }
+
+    @Test
     fun whatIsntAPicture_isUnreadable() {
         val text = temp.newFile("text.jpg").apply { writeText("not a picture") }
         assertThrows(UnreadablePicture::class.java) { runBlocking { pictures.copy(text.toUri().toString(), temp.newFile("copy.jpg")) } }

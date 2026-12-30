@@ -160,6 +160,7 @@ body.tt-clean.tt-has-bg #chat {
 /* The app draws its own picture behind the page, already dark enough for the text, so the page is see-through. */
 body.tt-clean.tt-own-bg {
     background-color: transparent;
+    --tt-on-picture: rgba(255, 255, 255, 0.94);
     --tt-vn-strip: #0f0f0f;
 }
 
@@ -1345,37 +1346,6 @@ body.tt-clean .tt-picture-offer-cost {
     font-size: 12px;
     line-height: 16px;
     color: var(--tt-on-surface-variant);
-}
-
-/* A picture of the user's own can be as bright as snow. What stands on it without a card gets a dark patch of its own:
-   the names and the counter a small one around the text, the icons a round one. Nothing changes its place. */
-body.tt-clean.tt-own-bg {
-    --tt-patch: rgba(15, 15, 15, 0.6);
-}
-
-body.tt-clean.tt-own-bg #chat .mes::after,
-body.tt-clean.tt-own-bg #chat .mes.last_mes .tt-latest-name,
-body.tt-clean.tt-own-bg #chat :is(.tt-picture-name, .tt-picture-offer-cost) {
-    width: fit-content;
-    margin-top: 4px;
-    padding: 0 8px;
-    border-radius: 8px;
-    background: var(--tt-patch);
-}
-
-body.tt-clean.tt-own-bg #chat .mes.last_mes:not([is_user="true"]) .tt-latest-name,
-body.tt-clean.tt-own-bg #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-latest-actions):not(:has(#curEditTextarea)) .tt-latest-name {
-    margin-top: -6px;
-}
-
-body.tt-clean.tt-own-bg #chat .swipes-counter {
-    padding: 0 6px;
-    border-radius: 8px;
-    background: var(--tt-patch);
-}
-
-body.tt-clean.tt-own-bg #chat :is(.swipe_left, .swipe_right, .tt-latest-action) {
-    background: radial-gradient(circle, var(--tt-patch) 15px, transparent 15.5px);
 }
 
 /* ---- Visual novel mode (visual-novel.js): the app draws the character's picture behind the page, already dark enough for the

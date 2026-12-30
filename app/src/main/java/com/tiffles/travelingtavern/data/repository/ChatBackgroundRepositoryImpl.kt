@@ -74,12 +74,12 @@ class ChatBackgroundRepositoryImpl internal constructor(
     override suspend fun set(characterId: String, uri: String, crop: PhotoCrop): ChatBackgroundResult = save(characterId) {
         val original = newFile()
         val aspect = pictures.copy(uri, original)
-        Saved(picture = cut(original, crop).name, original = original.name, aspect = aspect, crop = crop)
+        saved(original, aspect, crop)
     }
 
     override suspend fun recrop(characterId: String, crop: PhotoCrop): ChatBackgroundResult = save(characterId) { before ->
         if (before == null) throw UnreadablePicture()
-        Saved(picture = cut(File(folder, before.original), crop).name, original = before.original, aspect = before.aspect, crop = crop)
+        saved(File(folder, before.original), before.aspect, crop)
     }
 
     override suspend fun remove(characterId: String): Boolean = locked {
@@ -109,7 +109,12 @@ class ChatBackgroundRepositoryImpl internal constructor(
 
     private suspend fun <T> locked(work: suspend () -> T): T = mutex.withLock { withContext(Dispatchers.IO) { work() } }
 
-    private suspend fun cut(original: File, crop: PhotoCrop): File = newFile().also { pictures.cut(original, crop, it) }
+    /** Cuts the [crop] part into a new file. */
+    private suspend fun saved(original: File, aspect: Float, crop: PhotoCrop): Saved {
+        val picture = newFile()
+        val brightness = pictures.cut(original, crop, picture)
+        return Saved(picture.name, original.name, aspect, crop.left, crop.top, crop.right, crop.bottom, brightness)
+    }
 
     private fun newFile() = File(folder, "${UUID.randomUUID()}.jpg")
 
@@ -150,7 +155,7 @@ class ChatBackgroundRepositoryImpl internal constructor(
     private fun Saved.toDomain(): ChatBackground? {
         val (shown, whole) = File(folder, picture) to File(folder, original)
         if (!shown.exists() || !whole.exists()) return null
-        return ChatBackground(FILE_SCHEME + shown.path, FILE_SCHEME + whole.path, PhotoCrop(left, top, right, bottom), aspect)
+        return ChatBackground(FILE_SCHEME + shown.path, FILE_SCHEME + whole.path, PhotoCrop(left, top, right, bottom), aspect, brightness)
     }
 
     /** [picture] and [original]: file names in the folder. A field added later needs a default. */
@@ -162,11 +167,10 @@ class ChatBackgroundRepositoryImpl internal constructor(
         val left: Float,
         val top: Float,
         val right: Float,
-        val bottom: Float
-    ) {
-        constructor(picture: String, original: String, aspect: Float, crop: PhotoCrop) :
-            this(picture, original, aspect, crop.left, crop.top, crop.right, crop.bottom)
-    }
+        val bottom: Float,
+        /** One saved without it counts as white, which keeps text readable. */
+        val brightness: Float = 1f
+    )
 
     private companion object {
         const val TAG = "ChatBackgrounds"

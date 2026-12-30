@@ -21,24 +21,25 @@ import com.tiffles.travelingtavern.ui.theme.BackgroundDark
 
 /**
  * The user's own picture behind a chat, over the whole screen and cut evenly where its shape is another one, with one dark layer on it that
- * makes all text readable. The app shell draws it under the see-through page. [pictureUri]: null while the chat still opens; the plain
- * color shows then, and when the picture can't be read. Neither the keyboard nor the message box, [inputBarHeight] tall, moves it; only
+ * makes all text readable, darker over a bright picture. The app shell draws it under the see-through page. Without a picture in [scene],
+ * or when it can't be read, the plain color shows. Neither the keyboard nor the message box, [inputBarHeight] tall, moves it; only
  * the dark layer follows them. [shellTop]: how far below the window's top edge the shell begins, in pixels. TalkBack skips it.
  */
 @Composable
-fun ChatBackgroundPicture(pictureUri: String?, inputBarHeight: Dp, shellTop: Int, modifier: Modifier = Modifier) {
+fun ChatBackgroundPicture(scene: ChatBackgroundScene, inputBarHeight: Dp, shellTop: Int, modifier: Modifier = Modifier) {
     LightBarIcons(isBehindStatusBar = shellTop == 0)
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val keyboard = bars.union(WindowInsets.ime)
     Box(modifier.fillMaxSize().background(BackgroundDark).clipToBounds()) {
-        if (pictureUri != null) AsyncImage(pictureUri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        scene.pictureUri?.let { AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         Canvas(Modifier.fillMaxSize()) {
             // The insets are read while drawing, so a moving keyboard only draws this again.
             val stops = backgroundShade(
                 height = size.height,
                 barBottom = (bars.getTop(this) - shellTop).coerceAtLeast(0) + ChatChromeHeight.toPx(),
                 inputTop = size.height - keyboard.getBottom(this) - inputBarHeight.toPx(),
-                dp = density
+                dp = density,
+                dim = backgroundDim(scene.brightness)
             ).map { it.y / size.height to BackgroundDark.copy(alpha = it.alpha) }
             drawRect(Brush.verticalGradient(*stops.toTypedArray()))
         }

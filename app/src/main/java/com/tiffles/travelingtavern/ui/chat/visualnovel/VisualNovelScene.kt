@@ -41,8 +41,8 @@ data class VisualNovelScene(
     val base: Color get() = if (messages == MessageLook.Immersion) tint.toColor() else BackgroundDark
 }
 
-/** The user's own picture behind a chat, while the mode is off. [pictureUri]: null while the chat still opens. */
-data class ChatBackgroundScene(val pictureUri: String?)
+/** The user's own picture behind a chat, while the mode is off. [pictureUri]: null while the chat still opens. [brightness]: see `ChatBackground`. */
+data class ChatBackgroundScene(val pictureUri: String?, val brightness: Float = 1f)
 
 /**
  * What the chat with [characterId] on view asks of the app shell. [scene]: null while it looks as without the mode. [background]: the user's

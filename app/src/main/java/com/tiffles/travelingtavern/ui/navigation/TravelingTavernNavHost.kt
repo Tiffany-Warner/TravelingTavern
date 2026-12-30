@@ -194,7 +194,7 @@ fun TravelingTavernNavHost(
                         val isAtRest by webViewModel.isChatAtRest.collectAsStateWithLifecycle()
                         VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest, isTyping = stages.isTyping)
                     }
-                    stages.current?.background?.let { ChatBackgroundPicture(it.pictureUri, inputBarHeight = inputBarHeight, shellTop = stages.shellTop) }
+                    stages.current?.background?.let { ChatBackgroundPicture(it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop) }
                     SillyTavernWebView(
                         revealed = pageChrome.revealed,
                         cleanMode = pageChrome.clean,

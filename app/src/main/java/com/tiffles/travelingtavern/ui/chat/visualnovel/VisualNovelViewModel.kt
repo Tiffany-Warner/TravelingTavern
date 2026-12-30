@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.model.appearance.ChatBackground
 import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
@@ -54,7 +55,7 @@ enum class VisualNovelSheet {
 /**
  * Visual novel mode in [characterId]'s chat. [settings]: null until they have been read. [shownPortraitUrl]: the portrait behind the
  * chat: the last one that could be loaded, so a new one takes its place only once it is there. [expression]: the picture for the
- * newest reply's emotion, in the portrait's place. [backgroundUri]: the user's own picture behind the chat while the mode is off, null for none.
+ * newest reply's emotion, in the portrait's place. [background]: the user's own picture behind the chat while the mode is off, null for none.
  * [tint]: the portrait's color, null until known. [crop]: the picked picture on the crop screen. [isWaiting]: a reply is written, so the character can't be saved.
  */
 data class VisualNovelUiState(
@@ -67,7 +68,7 @@ data class VisualNovelUiState(
     val sheet: VisualNovelSheet? = null,
     val crop: String? = null,
     val isWaiting: Boolean = false,
-    val backgroundUri: String? = null
+    val background: ChatBackground? = null
 )
 
 /** The mode's switch in Chat's top bar, the character's portrait, and the sheet that explains the mode once per phone. */
@@ -100,10 +101,10 @@ class VisualNovelViewModel @Inject constructor(
     private val expression: Flow<ShownExpression> =
         showExpression(characterId, isOn = repository.settings.map { it?.isOn == true }, isShown = isChatShown).onStart { emit(ShownExpression()) }
 
-    private val looks = combine(repository.settings, backgrounds.backgrounds) { settings, all -> settings to all?.get(characterId)?.pictureUri }
+    private val looks = combine(repository.settings, backgrounds.backgrounds) { settings, all -> settings to all?.get(characterId) }
 
     val uiState: StateFlow<VisualNovelUiState> =
-        combine(looks, characters.characters, characters.generatingChat, own, expression) { (settings, backgroundUri), library, writing, own, expression ->
+        combine(looks, characters.characters, characters.generatingChat, own, expression) { (settings, background), library, writing, own, expression ->
             val character = library?.find { it.id == characterId }
             VisualNovelUiState(
                 characterId = characterId,
@@ -116,12 +117,12 @@ class VisualNovelViewModel @Inject constructor(
                 sheet = own.sheet,
                 crop = own.crop,
                 isWaiting = writing != null,
-                backgroundUri = backgroundUri
+                background = background
             )
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            VisualNovelUiState(characterId, repository.settings.value, backgroundUri = backgrounds.backgrounds.value?.get(characterId)?.pictureUri)
+            VisualNovelUiState(characterId, repository.settings.value, background = backgrounds.backgrounds.value?.get(characterId))
         )
 
     private val _saveFailed = Channel<Unit>(Channel.BUFFERED)

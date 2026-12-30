@@ -34,7 +34,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - Status colors (ok, error, warning) only for actual status — never decoration
 - No gradients, glows, particles, or colored card borders
     - Exception: visual novel mode (1.14.0, approved mockups). One dark layer lies over the character's picture and gets lighter and darker from top to bottom, so that all text can be read on any picture, and the messages fade at their top edge. In Immersion that layer, and with it the whole chat, has a dark color taken from the portrait
-    - Over a character's background (1.17.0) the bars have light text and icons in both themes too, and what stands in the chat without a card (names, arrows, Regenerate and Continue) has a small dark patch behind it, as the picture can be white
+    - Over a character's background (1.17.0) the bars have light text and icons in both themes too, and what stands in the chat without a card (names, arrows, Regenerate and Continue) is nearly white. The dark layer over the whole picture is darker on a bright one, so that it can be read; nothing gets a patch or shadow of its own
     - In visual novel mode the bars have light text and icons in the light theme too, and Immersion is dark in both themes. Menus, sheets and snackbars keep the app's colors
 - Dynamic color (Material You) is **off**. A "Use wallpaper colors" toggle isn't built; it is a later nice-to-have for Appearance
 

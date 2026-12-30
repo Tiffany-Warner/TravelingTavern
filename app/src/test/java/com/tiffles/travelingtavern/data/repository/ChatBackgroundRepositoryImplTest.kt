@@ -52,10 +52,11 @@ class ChatBackgroundRepositoryImplTest {
             return 1.5f
         }
 
-        override suspend fun cut(original: File, crop: PhotoCrop, file: File) {
+        override suspend fun cut(original: File, crop: PhotoCrop, file: File): Float {
             file.writeText("half")
             cutFails?.let { throw it }
             file.writeText("${original.readText()}@${crop.left}")
+            return crop.left
         }
     }
 
@@ -78,6 +79,7 @@ class ChatBackgroundRepositoryImplTest {
         assertEquals(listOf("content://1@0.25", "content://1"), listOf(text(kept.pictureUri), text(kept.originalUri)))
         assertEquals(crop, kept.crop)
         assertEquals(1.5f, kept.originalAspect)
+        assertEquals(0.25f, kept.brightness)
     }
 
     @Test
@@ -89,6 +91,7 @@ class ChatBackgroundRepositoryImplTest {
         assertEquals(before.originalUri, after.originalUri)
         assertNotEquals(before.pictureUri, after.pictureUri)
         assertEquals("content://1@0.5", text(after.pictureUri))
+        assertEquals("measured again", 0.5f, after.brightness)
         assertEquals("the list and two pictures", 3, files().size)
     }
 

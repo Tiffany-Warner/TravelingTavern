@@ -93,11 +93,18 @@ private fun shadeOf(messages: MessageLook, room: TextRoom, places: PicturePlaces
 }
 
 /**
- * The one half-clear layer over the user's own background, as dark as the page's over SillyTavern's background, and darker behind the top
+ * How dark the layer over the user's own background is, for a picture whose lighter parts are this bright (0 to 1): as dark as the page's over
+ * SillyTavern's background, and on a brighter picture as much darker as light text without a card needs (4.5:1).
+ */
+fun backgroundDim(brightness: Float): Float =
+    ((brightness - TEXT_GROUND) / (brightness - DARK_GROUND)).takeIf { brightness > TEXT_GROUND }?.coerceAtLeast(BACKGROUND_DIM) ?: BACKGROUND_DIM
+
+/**
+ * The one half-clear layer over the user's own background, [dim] dark (see [backgroundDim]), and darker behind the top
  * bar and the message box. All in pixels from the top of the app shell, [height] tall; [barBottom], [inputTop] and [dp]: see [PicturePlaces].
  */
-fun backgroundShade(height: Float, barBottom: Float, inputTop: Float, dp: Float): List<ShadeStop> = darkest(
-    listOf(barOverStrip(BACKGROUND_DIM, barBottom), listOf(ShadeStop(0f, BACKGROUND_DIM)), inputBar(inputTop, dp, from = BACKGROUND_DIM)),
+fun backgroundShade(height: Float, barBottom: Float, inputTop: Float, dp: Float, dim: Float): List<ShadeStop> = darkest(
+    listOf(barOverStrip(dim, barBottom), listOf(ShadeStop(0f, dim)), inputBar(inputTop, dp, from = dim)),
     height
 )
 
@@ -146,6 +153,10 @@ private const val INPUT_DIM = 0.86f
 
 /** What `clean-theme.css` has over SillyTavern's own background (`.tt-has-bg #chat`). */
 private const val BACKGROUND_DIM = 0.45f
+
+/** The brightest gray that the page's light text (94 % white) is readable on, and the dark layer's own (`BackgroundDark`). */
+private const val TEXT_GROUND = 0.42f
+private const val DARK_GROUND = 0.06f
 
 /** The upper edge of the strip in `clean-theme.css` (`:is(.tt-vn-full, .tt-own-bg) #sheld::before`). */
 private const val STRIP = 0.62f

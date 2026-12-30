@@ -2,6 +2,8 @@ package com.tiffles.travelingtavern.ui.chat.visualnovel
 
 import com.tiffles.travelingtavern.data.bridge.PageVisualNovel
 import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PhotoCrop
+import com.tiffles.travelingtavern.domain.model.appearance.ChatBackground
 import com.tiffles.travelingtavern.domain.model.appearance.MessageLook
 import com.tiffles.travelingtavern.domain.model.appearance.NeutralTint
 import com.tiffles.travelingtavern.domain.model.appearance.Rgb
@@ -119,12 +121,13 @@ class VisualNovelSceneTest {
 
     @Test
     fun `the background shows with the mode off, once the chat is there, and never together with the mode`() {
-        val off = state.copy(settings = VisualNovelSettings(), backgroundUri = "own")
-        assertEquals(ChatBackgroundScene("own"), off.backgroundOf(ChatUiState.Ready(ivy)))
+        val own = ChatBackground("own", "whole", PhotoCrop.Full, 1f, brightness = 0.3f)
+        val off = state.copy(settings = VisualNovelSettings(), background = own)
+        assertEquals(ChatBackgroundScene("own", 0.3f), off.backgroundOf(ChatUiState.Ready(ivy)))
         assertEquals("only the color", ChatBackgroundScene(null), off.backgroundOf(ChatUiState.Loading(ivy)))
-        assertNull(state.copy(backgroundUri = "own").backgroundOf(ChatUiState.Ready(ivy)))
+        assertNull(state.copy(background = own).backgroundOf(ChatUiState.Ready(ivy)))
         assertNull("not known yet", off.copy(settings = null).backgroundOf(ChatUiState.Ready(ivy)))
-        assertNull("none chosen", off.copy(backgroundUri = null).backgroundOf(ChatUiState.Ready(ivy)))
+        assertNull("none chosen", off.copy(background = null).backgroundOf(ChatUiState.Ready(ivy)))
         listOf(ChatUiState.NotFound, ChatUiState.Error(PageError.Unreachable), ChatUiState.OpenFailed(ivy), ChatUiState.WaitingForReply(ivy))
             .forEach { assertNull("$it", off.backgroundOf(it)) }
     }

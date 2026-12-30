@@ -44,8 +44,8 @@ fun VisualNovelUiState.sceneOf(chat: ChatUiState, isPicking: Boolean, isTallEnou
 
 /** The user's own picture behind the chat: null with the mode on, without one, and while something else than the chat shows. */
 fun VisualNovelUiState.backgroundOf(chat: ChatUiState): ChatBackgroundScene? = when {
-    settings?.isOn != false || backgroundUri == null -> null
-    chat is ChatUiState.Ready -> ChatBackgroundScene(backgroundUri)
+    settings?.isOn != false || background == null -> null
+    chat is ChatUiState.Ready -> ChatBackgroundScene(background.pictureUri, background.brightness)
     chat is ChatUiState.Loading -> ChatBackgroundScene(pictureUri = null)
     else -> null
 }

@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.appearance.pictureTint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
 
 /** A phone of 412 x 915 dp, 1 px per dp, with the keyboard closed and open. */
 class PictureShadeTest {
@@ -143,7 +144,7 @@ class PictureShadeTest {
 
     @Test
     fun `over the user's own background text on the bars reaches 4,5 to 1 on a white picture`() {
-        val stops = backgroundShade(height = 915f, barBottom = 88f, inputTop = 780f, dp = 1f)
+        val stops = backgroundShade(height = 915f, barBottom = 88f, inputTop = 780f, dp = 1f, dim = backgroundDim(0.3f))
         assertEquals("as SillyTavern's background", 0.45f, stops.first { it.y >= 89f }.alpha, 0.001f)
         listOf(0f, 88f, 780f, 915f).forEach { y ->
             val alpha = stops.last { it.y <= y }.alpha
@@ -154,8 +155,24 @@ class PictureShadeTest {
     }
 
     @Test
+    fun `a bright background gets darker until light text is readable on it, a dark one stays as it is`() {
+        listOf(0f, 0.3f, 0.42f, 0.5f).forEach { assertEquals(0.45f, backgroundDim(it), 0.001f) }
+        listOf(0.7f, 0.85f, 1f).forEach { brightness ->
+            val dim = backgroundDim(brightness)
+            val ground = brightness * (1 - dim) + 15f / 255 * dim
+            assertTrue("$brightness: $dim", contrast(ground * 0.06f + 0.94f, ground) >= 4.5f)
+        }
+        assertTrue(backgroundDim(1f) < 0.65f)
+    }
+
+    private fun contrast(light: Float, dark: Float): Float {
+        fun luminance(gray: Float) = if (gray <= 0.04045f) gray / 12.92f else ((gray + 0.055f) / 1.055f).pow(2.4f)
+        return (luminance(light) + 0.05f) / (luminance(dark) + 0.05f)
+    }
+
+    @Test
     fun `a keyboard that leaves no room keeps the background's shade in the screen`() {
-        val stops = backgroundShade(height = 400f, barBottom = 88f, inputTop = -20f, dp = 1f)
+        val stops = backgroundShade(height = 400f, barBottom = 88f, inputTop = -20f, dp = 1f, dim = backgroundDim(1f))
         assertTrue(stops.all { it.y in 0f..400f })
         assertEquals(0.86f, stops.last().alpha, 0.001f)
     }
