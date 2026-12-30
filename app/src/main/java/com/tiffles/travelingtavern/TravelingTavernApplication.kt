@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.tiffles.travelingtavern.data.repository.AppearanceRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.ChatBackgroundRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatDisplayRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.VisualNovelRepositoryImpl
 import com.tiffles.travelingtavern.data.session.LeaseLifecycle
@@ -60,6 +61,10 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var visualNovel: VisualNovelRepositoryImpl
 
+    /** The pictures behind chats, read at every start. */
+    @Inject
+    lateinit var chatBackgrounds: ChatBackgroundRepositoryImpl
+
     /** Makes the audio of a voice note when the page asks for it. */
     @Inject
     lateinit var voiceNoteMaker: VoiceNoteMaker
@@ -69,6 +74,7 @@ class TravelingTavernApplication : Application(), SingletonImageLoader.Factory {
         appearance.start()
         chatDisplay.start()
         visualNovel.start()
+        chatBackgrounds.start()
         foregroundTracker.start()
         leaseLifecycle.start()
         personaSyncSwitch.start()

@@ -65,7 +65,7 @@ import kotlin.math.roundToInt
  * full SillyTavern) does it show loading/error overlays, follow the
  * keyboard, take focus and appear to accessibility services. Screens drawn over it must be
  * opaque and consume touches. Full SillyTavern shows SillyTavern's sign-in page instead of
- * covering it, so the user can sign in there. [stages]: the chat on view, for the page's look in visual novel mode.
+ * covering it, so the user can sign in there. [stages]: the chat on view, for the page's look over a picture the app draws behind it.
  */
 @Composable
 fun SillyTavernWebView(
@@ -87,6 +87,11 @@ fun SillyTavernWebView(
         isTyping = stages.isTyping
     )
     LaunchedEffect(visualNovel != null, visualNovelLook) { if (visualNovel != null) viewModel.setVisualNovel(visualNovelLook) }
+    val backgrounds by viewModel.backgrounds.collectAsStateWithLifecycle()
+    // It goes on while another screen covers the chat, so the page doesn't change under it.
+    // With the mode on it is asked for too, except where the mode steps aside: the page then changes from one to the other at once.
+    val hasBackground = (visualNovel?.isOn == false || visualNovelLook != null) && backgrounds?.containsKey(stages.characterId) == true
+    LaunchedEffect(visualNovel != null, hasBackground) { if (visualNovel != null) viewModel.setChatBackground(hasBackground) }
     // Without boxes the text is light in both themes, and so is all that keeps a card.
     val colorScheme = if (visualNovelLook?.immersion == true) DarkColorScheme else MaterialTheme.colorScheme
     val pageTheme = remember(colorScheme) { colorScheme.toPageTheme() }
@@ -101,7 +106,7 @@ fun SillyTavernWebView(
         // In full SillyTavern the sign-in page, or a page SillyTavern didn't start in, shows as it is.
         val pageShown = !cleanMode && uiState.pageState in PAGE_SHOWN_IN_FULL
         if (revealed && !pageShown) {
-            OnPictureTheme(base = stages.current?.scene?.base) {
+            OnPictureTheme(base = stages.current?.base) {
                 PageStateOverlay(
                     pageState = uiState.pageState,
                     onRetry = viewModel::retry,

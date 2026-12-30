@@ -26,6 +26,9 @@ import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.memorybooks.DisplaySwitch
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
+import com.tiffles.travelingtavern.ui.chat.display.background.ChatBackgroundHost
+import com.tiffles.travelingtavern.ui.chat.display.background.ChatBackgroundSection
+import com.tiffles.travelingtavern.ui.chat.display.background.ChatBackgroundViewModel
 import com.tiffles.travelingtavern.ui.chat.display.components.FontSizeSection
 import com.tiffles.travelingtavern.ui.chat.display.components.LookPage
 import com.tiffles.travelingtavern.ui.chat.display.components.MemoryBooksSection
@@ -36,7 +39,12 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Chat → ⋮ → Chat display. Full-screen, always opened over Chat, which stays as it is below. */
 @Composable
-fun ChatDisplayScreen(onBack: () -> Unit, onOpenExpressions: (characterId: String) -> Unit, viewModel: ChatDisplayViewModel = hiltViewModel()) {
+fun ChatDisplayScreen(
+    onBack: () -> Unit,
+    onOpenExpressions: (characterId: String) -> Unit,
+    viewModel: ChatDisplayViewModel = hiltViewModel(),
+    backgroundViewModel: ChatBackgroundViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Also on the way back from the character's pictures.
     LifecycleResumeEffect(viewModel) {
@@ -60,12 +68,13 @@ fun ChatDisplayScreen(onBack: () -> Unit, onOpenExpressions: (characterId: Strin
                 onOpenLook = { showsLook = true },
                 onOpenExpressions = { onOpenExpressions(viewModel.characterId) }
             ),
-            scroll = scroll
+            scroll = scroll,
+            background = { ChatBackgroundHost(backgroundViewModel) }
         )
     }
 }
 
-/** The page's parts, each on its own card: the text size, visual novel mode, and with Memory Books on its switches. */
+/** The page's parts, each on its own card: the text size, the chat's [background], visual novel mode, and with Memory Books on its switches. */
 @Composable
 fun ChatDisplayContent(
     uiState: ChatDisplayUiState,
@@ -74,7 +83,8 @@ fun ChatDisplayContent(
     onSet: (DisplaySwitch, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     visualNovel: VisualNovelSectionActions = VisualNovelSectionActions(),
-    scroll: ScrollState = rememberScrollState()
+    scroll: ScrollState = rememberScrollState(),
+    background: @Composable () -> Unit = {}
 ) {
     VoicePage(title = stringResource(R.string.chat_display_title), onBack = onBack, modifier = modifier) {
         Column(
@@ -82,6 +92,7 @@ fun ChatDisplayContent(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FontSizeSection(selected = uiState.textSize, onPick = onTextSize)
+            background()
             VisualNovelSection(uiState.visualNovel, uiState.characterName, uiState.expressions, visualNovel)
             uiState.memoryBooks?.let { MemoryBooksSection(state = it, onSet = onSet) }
         }
@@ -102,7 +113,8 @@ private fun ChatDisplayPreview() = TravelingTavernTheme {
         ),
         onBack = {},
         onTextSize = {},
-        onSet = { _, _ -> }
+        onSet = { _, _ -> },
+        background = { ChatBackgroundSection("Ivy", pictureUri = null, onOpen = {}) }
     )
 }
 

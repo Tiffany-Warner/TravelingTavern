@@ -55,6 +55,7 @@ class BridgeInstallerTest {
         val script = scriptsRun().single()
         assertFalse("setTextScale" in script)
         assertFalse("setVisualNovel" in script)
+        assertFalse("setChatBackground" in script)
     }
 
     @Test
@@ -65,5 +66,13 @@ class BridgeInstallerTest {
 
         val call = """__ttBridge.setVisualNovel({"immersion":true,"full":false,"top":232,"tint":"#1e1428","typing":false});"""
         assertEquals(2, scriptsRun().count { call in it })
+    }
+
+    @Test
+    fun `the app's own background goes to the page with every load`() {
+        pageTheme.hasChatBackground = true
+        installer.injectScripts(webView)
+        installer.injectScripts(webView)
+        assertEquals(2, scriptsRun().count { "__ttBridge.setChatBackground(true);" in it })
     }
 }

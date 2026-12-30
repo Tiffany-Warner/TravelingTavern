@@ -4,7 +4,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The app's theme colors, text size and visual novel mode for the clean chat layout, set by the app shell whenever they
+ * The app's theme colors, text size, visual novel mode and chat background for the clean chat layout, set by the app shell whenever they
  * change and re-sent to the page after every load. Main thread only.
  */
 @Singleton
@@ -16,6 +16,9 @@ class PageThemeStore @Inject constructor() {
 
     /** Visual novel mode's look; null while the page looks as without it. */
     var visualNovel: PageVisualNovel? = null
+
+    /** The app draws a picture of its own behind the page, in place of SillyTavern's background. */
+    var hasChatBackground = false
 }
 
 /**

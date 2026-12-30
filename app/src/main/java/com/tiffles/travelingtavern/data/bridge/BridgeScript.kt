@@ -51,6 +51,9 @@ object BridgeScript {
     /** `setTextScale(1.2)`: what the clean layout multiplies the size of messages' text by. */
     fun setTextScale(scale: Double): String = call("setTextScale", JsonPrimitive(scale))
 
+    /** `setChatBackground(true)`: the app draws a picture behind the page, in place of SillyTavern's background. */
+    fun setChatBackground(on: Boolean): String = call("setChatBackground", JsonPrimitive(on))
+
     /** `setVisualNovel({ immersion, full, top, tint, typing })`, or `setVisualNovel(null)` to turn it off (`visual-novel.js`). */
     fun setVisualNovel(look: PageVisualNovel?): String = call(
         "setVisualNovel",

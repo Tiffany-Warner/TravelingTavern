@@ -12,8 +12,10 @@ import com.tiffles.travelingtavern.data.bridge.PageVisualNovel
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.data.webview.WebViewHost
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.appearance.ChatBackground
 import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
+import com.tiffles.travelingtavern.domain.repository.ChatBackgroundRepository
 import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
 import com.tiffles.travelingtavern.domain.repository.VisualNovelRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,11 +43,15 @@ class SillyTavernWebViewModel @Inject constructor(
     private val client: BridgeClient,
     bridge: BridgeRepository,
     chatDisplay: ChatDisplayRepository,
-    visualNovelRepository: VisualNovelRepository
+    visualNovelRepository: VisualNovelRepository,
+    chatBackgrounds: ChatBackgroundRepository
 ) : ViewModel() {
 
     /** Visual novel mode; null until the saved settings have been read. */
     val visualNovel: StateFlow<VisualNovelSettings?> = visualNovelRepository.settings
+
+    /** The pictures behind chats, by character id; null until they have been read. */
+    val backgrounds: StateFlow<Map<String, ChatBackground>?> = chatBackgrounds.backgrounds
 
     /** In visual novel mode's Full screen: the chat is at its end with the keyboard closed, so the face is free. */
     val isChatAtRest: StateFlow<Boolean> = bridge.isChatAtRest
@@ -82,6 +88,11 @@ class SillyTavernWebViewModel @Inject constructor(
     /** Visual novel mode's look for the page's clean layout, null for off; re-sent by the installer after reloads. */
     fun setVisualNovel(look: PageVisualNovel?) {
         viewModelScope.launch { client.setVisualNovel(look) }
+    }
+
+    /** Whether the app draws a picture of its own behind the page; re-sent by the installer after reloads. */
+    fun setChatBackground(on: Boolean) {
+        viewModelScope.launch { client.setChatBackground(on) }
     }
 
     /** Clean theme on or off (off on full SillyTavern); remembered, so re-applied after reloads. */

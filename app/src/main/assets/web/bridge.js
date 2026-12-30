@@ -2268,6 +2268,7 @@
     const C = S.chatScreen;
     const SWIPE_END_CLASS = 'tt-swipe-end';
     const HAS_BACKGROUND_CLASS = 'tt-has-bg';
+    const OWN_BACKGROUND_CLASS = 'tt-own-bg';
     /** Set by visual-novel.js: the character's picture is there instead of SillyTavern's background. */
     const VISUAL_NOVEL_CLASS = 'tt-vn';
     const BACKGROUND_SIZE_VAR = '--tt-bg-size';
@@ -2754,9 +2755,14 @@
         return !image || file === S.dom.transparentBackgroundFile ? 'none' : image;
     }
 
+    /** The app draws a picture of its own behind the page (`setChatBackground`). */
+    let hasOwnBackground = false;
+
+    /** The character's picture in visual novel mode comes first, then the app's own background, then SillyTavern's. */
     function updateBackgroundFlag() {
         const isHidden = document.body.classList.contains(VISUAL_NOVEL_CLASS);
-        document.body.classList.toggle(HAS_BACKGROUND_CLASS, !isHidden && chatBackgroundImage() !== 'none');
+        document.body.classList.toggle(OWN_BACKGROUND_CLASS, !isHidden && hasOwnBackground);
+        document.body.classList.toggle(HAS_BACKGROUND_CLASS, !isHidden && (hasOwnBackground || chatBackgroundImage() !== 'none'));
         updateBackgroundGeometry();
     }
 
@@ -4492,6 +4498,12 @@
                 style.setProperty('--tt-' + key.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }), value);
             });
             document.body.classList.toggle(DARK_CLASS, theme.dark === true);
+        },
+
+        /** Whether the app draws a picture behind the page, which is see-through then and hides SillyTavern's background. */
+        setChatBackground: function (on) {
+            hasOwnBackground = on === true;
+            updateBackgroundFlag();
         },
 
         /** The size of messages' text in the clean layout, as a factor. What is being read stays in view; the same size again does nothing. */

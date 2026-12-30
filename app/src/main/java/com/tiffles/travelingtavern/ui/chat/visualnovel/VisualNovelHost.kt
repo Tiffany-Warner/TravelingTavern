@@ -42,6 +42,14 @@ fun VisualNovelUiState.sceneOf(chat: ChatUiState, isPicking: Boolean, isTallEnou
     )
 }
 
+/** The user's own picture behind the chat: null with the mode on, without one, and while something else than the chat shows. */
+fun VisualNovelUiState.backgroundOf(chat: ChatUiState): ChatBackgroundScene? = when {
+    settings?.isOn != false || backgroundUri == null -> null
+    chat is ChatUiState.Ready -> ChatBackgroundScene(backgroundUri)
+    chat is ChatUiState.Loading -> ChatBackgroundScene(pictureUri = null)
+    else -> null
+}
+
 /**
  * What the page is asked for: null with the mode off and where it steps aside, as in [sceneOf]. It goes on while another screen
  * covers the chat, so the page doesn't change under it. [top]: where messages begin in Half screen, in Full screen at rest, and in
